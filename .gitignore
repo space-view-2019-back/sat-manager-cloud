@@ -1,0 +1,4 @@
+/sat-common/target/
+/sat-gateway/target/classes/
+/.idea/
+/sat-mpg/target/classes/com/ht/cloud/generator/
