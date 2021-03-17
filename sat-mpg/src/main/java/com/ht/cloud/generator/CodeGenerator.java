@@ -45,8 +45,8 @@ public class CodeGenerator {
 
         // 数据源配置
         DataSourceConfig dsc = new DataSourceConfig();
-        // dsc.setUrl("jdbc:postgresql://127.0.0.1:5432/satmanager");
-        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager");
+        // dsc.setUrl("jdbc:postgresql://127.0.0.1:5432/satmanager_cloud");
+        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager_cloud");
         // dsc.setSchemaName("public");
         dsc.setDriverName("org.postgresql.Driver");
         dsc.setUsername("postgres");
