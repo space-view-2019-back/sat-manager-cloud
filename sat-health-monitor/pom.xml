@@ -32,5 +32,10 @@
             <groupId>io.github.openfeign</groupId>
             <artifactId>feign-okhttp</artifactId>
         </dependency>
+        <!-- Sat Common -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>sat-common</artifactId>
+        </dependency>
     </dependencies>
 </project>
