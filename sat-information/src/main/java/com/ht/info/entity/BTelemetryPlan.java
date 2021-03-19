@@ -1,0 +1,163 @@
+package com.ht.info.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * <p>
+ *
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2020-09-28
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class BTelemetryPlan implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键-int8雪花算法
+     */
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 圈次代码
+     */
+    private String code;
+
+    /**
+     * 站点
+     */
+    private String station;
+
+    /**
+     * 计划开始时间
+     */
+    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime scheduledStartTime;
+
+    /**
+     * 计划结束时间
+     */
+    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime scheduledEndTime;
+
+    /**
+     * 实际开始时间
+     */
+    private LocalDateTime actualStartTime;
+
+    /**
+     * 实际结束时间
+     */
+    private LocalDateTime actualEndTime;
+
+    /**
+     * 最高仰角
+     */
+    private String maxElevation;
+
+    /**
+     * 最低仰角
+     */
+    private String minElevation;
+
+    /**
+     * 预计过境时长
+     */
+    private String scheduledDuration;
+
+    /**
+     * 值班人员b_user_id表id
+     */
+    private Long caretakerUserId;
+
+    /**
+     * 数据更新时间
+     */
+    private LocalDateTime updateTime;
+
+    /**
+     * b_satellite表id
+     */
+    private Integer satelliteId;
+
+    /**
+     * 是否是系统自动添加的圈次
+     */
+    private Boolean isAutoAdd;
+
+    /**
+     * 圈次描述
+     */
+    private String description;
+    /*========================以下为自定义参数========================*/
+    /**
+     * b_satellite表中satelliteId对应的实体
+     */
+    @TableField(exist = false)
+    private BSatellite satellite;
+
+    /**
+     * s_user表中userId对应的实体
+     */
+//    @TableField(exist = false)
+//    private SUser caretakerUser;
+
+    /**
+     * 测控圈次对应上注指令条数
+     */
+    @TableField(exist = false)
+    private Integer instructionListCount;
+
+    /**
+     * 测控圈次对应上注指令
+     */
+    @TableField(exist = false)
+    private List<RTelemetryPlanInstruction> instructionList;
+
+    /**
+     * 测控圈次对应遥测帧质量评分
+     */
+    @TableField(exist = false)
+    private Integer qualityScore;
+
+    /**
+     * 测控圈次对应钉钉消息日志信息
+     */
+    @TableField(exist = false)
+    private Integer dingTalkLogListCount;
+
+    /**
+     * 测控圈次对应圈次值班日志
+     */
+    @TableField(exist = false)
+    private Integer planLogListCount;
+
+    /**
+     * 是否过境 0-全部 1-已过境圈次 2-未过境圈次 3-正在过境圈次
+     */
+    @TableField(exist = false)
+    private Integer passType;
+
+    /**
+     * 条件查询用时间类型，1-开始时间 2-结束时间 3-更新时间
+     */
+    @TableField(exist = false)
+    private Integer timeType;
+
+    @TableField(exist = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    LocalDateTime[] timeRange;
+}

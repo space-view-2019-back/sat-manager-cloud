@@ -1,0 +1,16 @@
+package com.ht.info.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.info.entity.BTelemetryPlan;
+
+/**
+ * <p>
+ * 服务类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2020-09-28
+ */
+public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
+
+}

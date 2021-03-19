@@ -1,0 +1,18 @@
+package com.ht.info.service;
+
+import com.ht.info.entity.SDingTalkLog;
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.info.enums.DingTalkLogEnum;
+
+/**
+ * <p>
+ * 服务类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2020-10-13
+ */
+public interface ISDingTalkLogService extends IService<SDingTalkLog> {
+    void save(DingTalkLogEnum dingTalkLogEnum, String title, String content
+            , String webhook, Long satelliteId, Boolean isSendSuccess);
+}

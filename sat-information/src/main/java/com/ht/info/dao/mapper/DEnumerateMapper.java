@@ -1,0 +1,16 @@
+package com.ht.info.dao.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.info.entity.DEnumerate;
+
+/**
+ * <p>
+ *  Mapper 接口
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-03-15
+ */
+public interface DEnumerateMapper extends BaseMapper<DEnumerate> {
+
+}
