@@ -37,7 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-@ServerEndpoint(value = "/infoWebSocket/{userIp}", configurator = SatEndpointConfigure.class)
+@ServerEndpoint(value = "/infoWebSocket/{userId}", configurator = SatEndpointConfigure.class)
 @Scope("prototype")
 public class InfoWebSocket implements RedisMessage{
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
@@ -56,7 +56,7 @@ public class InfoWebSocket implements RedisMessage{
      * 连接建立成功调用的方法
      */
     @OnOpen
-    public void onOpen(@PathParam("userIp") String userId, Session session) {
+    public void onOpen(@PathParam("userId") String userId, Session session) {
         log.info("新客户端连入，用户id：" + userId);
         this.session = session;
         this.setUserId(userId);
@@ -70,7 +70,6 @@ public class InfoWebSocket implements RedisMessage{
                 totalPushMsgs.forEach(e -> sendMessage(e));
             }
         }
-
     }
 
     /**

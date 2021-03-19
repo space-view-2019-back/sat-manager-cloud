@@ -44,6 +44,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	 */
 	@Override
 	public void sendDingTalkMessage(DingTalkMessage msg) {
+		//待移走
 		if(ObjectUtils.isEmpty(msg.getSatelliteId())
 				|| StringUtils.isEmpty(msg.getTitle())
 				|| StringUtils.isEmpty(msg.getContent())
@@ -57,6 +58,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 				Thread.sleep(1000);
 			}catch (Exception e) {}
 			sendDingTalkMessage(msg);
+			return ;
 		}
 		//msg 未含有联系人,且当前机器人有联系人,默认通知当前机器人配置的联系人
 		if(CollectionUtils.isEmpty(msg.getMobileList())

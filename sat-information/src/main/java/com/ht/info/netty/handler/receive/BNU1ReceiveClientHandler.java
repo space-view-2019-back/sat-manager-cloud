@@ -107,7 +107,7 @@ public class BNU1ReceiveClientHandler extends BaseClientHandler {
 
     @Override
     protected void onReaderIdle(ChannelHandlerContext ctx) {
-        ++this.timeCount;
+    	++this.timeCount;
         /* 若一定时间未收到消息，发送遥测参数接收结束 */
         if (this.isReceiving) {
             this.onReceiveFinish();

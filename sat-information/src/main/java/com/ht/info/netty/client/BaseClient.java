@@ -36,8 +36,8 @@ public class BaseClient {
     protected ChannelHandler handler;
     protected String clientDesc;
     protected int curSatelliteId;
-
     private boolean isConnectInterrupted = false;
+    private int connectFailTimes = 0;
 
     public BaseClient(String host, int port, int satelliteId,String clientDesc) {
         this.host = host;
@@ -116,10 +116,15 @@ public class BaseClient {
     }
 
     protected void onConnectFail() {
-        if (!this.isConnectInterrupted) {
+    	connectFailTimes ++;
+    	//首次连接失败 或者连接次数超过10次，仍未连接成功
+    	log.info(clientDesc +" 尝试连接次数==>>" +connectFailTimes);
+        if (!isConnectInterrupted
+        		|| connectFailTimes > 10) {
            DingTalkMessage msg = new DingTalkMessage(curSatelliteId,clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
            msg.setLevel(1);
            DBUtil.dBUtil.dingTalkRobotService.sendDingTalkMessage(msg);
+           connectFailTimes = 0;
         }
         this.isConnectInterrupted = true;
     }
