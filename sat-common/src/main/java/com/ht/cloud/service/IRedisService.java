@@ -12,7 +12,7 @@ import java.util.Set;
  * @create: 2021-03-17
  **/
 
-public interface RedisService {
+public interface IRedisService {
 
     /**
      * 保存属性
