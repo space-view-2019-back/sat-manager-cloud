@@ -89,29 +89,44 @@ public class BaseJacksonConfig {
      */
     @Bean
     public Converter<String, Date> dateConverter() {
-        return source -> {
-            SimpleDateFormat formatter = new SimpleDateFormat(DEFAULT_DATETIME_PATTERN);
-            try {
-                return formatter.parse(source);
-            } catch (Exception e) {
-                throw new RuntimeException(String.format("Error parsing %s to Date", source));
+        return new Converter<String, Date>() {
+            @Override
+            public Date convert(String source) {
+                SimpleDateFormat formatter = new SimpleDateFormat(DEFAULT_DATETIME_PATTERN);
+                try {
+                    return formatter.parse(source);
+                } catch (Exception e) {
+                    throw new RuntimeException(String.format("Error parsing %s to Date", source));
+                }
             }
         };
     }
-
     @Bean
     public Converter<String, LocalTime> localTimeConverter() {
-        return source -> LocalTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_TIME_PATTERN));
+        return new Converter<String, LocalTime>() {
+            @Override
+            public LocalTime convert(String source) {
+                return LocalTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_TIME_PATTERN));
+            }
+        };
     }
-
     @Bean
     public Converter<String, LocalDate> localDateConverter() {
-        return source -> LocalDate.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN));
+        return new Converter<String, LocalDate>() {
+            @Override
+            public LocalDate convert(String source) {
+                return LocalDate.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN));
+            }
+        };
     }
-
     @Bean
     public Converter<String, LocalDateTime> localDateTimeConverter() {
-        return source -> LocalDateTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATETIME_PATTERN));
+        return new Converter<String, LocalDateTime>() {
+            @Override
+            public LocalDateTime convert(String source) {
+                return LocalDateTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATETIME_PATTERN));
+            }
+        };
     }
 
 }
