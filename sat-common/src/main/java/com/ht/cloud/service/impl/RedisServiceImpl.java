@@ -1,6 +1,6 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.service.RedisService;
+import com.ht.cloud.service.IRedisService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 
@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
  * @author: JiachengLai
  * @create: 2021-03-17
  **/
-public class RedisServiceImpl implements RedisService {
+public class RedisServiceImpl implements IRedisService {
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
 

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
-import com.ht.cloud.service.RedisService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.impl.RedisServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -66,7 +66,7 @@ public class BaseRedisConfig {
 
 
     @Bean
-    public RedisService redisService() {
+    public IRedisService redisService() {
         return new RedisServiceImpl();
     }
 }
