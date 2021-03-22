@@ -20,9 +20,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import com.alibaba.fastjson.JSON;
-import com.ht.info.config.redis.RedisMessage;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.info.entity.BParam;
-import com.ht.info.utils.JacksonUtil;
 import com.ht.info.utils.StrUtil;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
@@ -39,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @ServerEndpoint(value = "/infoWebSocket/{userId}", configurator = SatEndpointConfigure.class)
 @Scope("prototype")
-public class InfoWebSocket implements RedisMessage{
+public class InfoWebSocket {
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
     private static final AtomicInteger OnlineCount = new AtomicInteger(0);
 
@@ -200,13 +199,11 @@ public class InfoWebSocket implements RedisMessage{
         OnlineCount.decrementAndGet(); // 在线数减1
     }
 
-	@Override
 	public void receiveMessage(String message) {
 		log.info(message);
 		sendInfo(message);
 	}
 
-	@Override
 	public void receiveNormalMessage(Object[] objArray) {
 		log.info(objArray[0]+"==>>"+objArray[1]);
 		sendNormalInfo(JSON.toJSONString(objArray[0]), objArray[1].toString());
@@ -214,7 +211,6 @@ public class InfoWebSocket implements RedisMessage{
 	}
 
 	@SuppressWarnings("unchecked")
-	@Override
 	public void receiveParamsToSatMessage(Object[] objArray) {
 		Map<String, List<BParam>> paramMap = (Map<String, List<BParam>>)objArray[0];
 		log.info("objArray info ==>>"+JSON.toJSONString(objArray));

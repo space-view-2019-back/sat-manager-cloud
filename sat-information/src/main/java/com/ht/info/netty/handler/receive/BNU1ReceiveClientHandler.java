@@ -5,7 +5,7 @@ import java.util.Date;
 import java.util.List;
 
 import com.ht.info.constant.RedisGlobalConstant;
-import com.ht.info.constant.SystemGlobalConstant;
+import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.entity.BSatellite;
 import com.ht.info.entity.BTelemetryPlan;
 import com.ht.info.netty.client.receive.BNU1ReceiveClient;
@@ -208,7 +208,7 @@ public class BNU1ReceiveClientHandler extends BaseClientHandler {
         NettyClientUtil.bnu1InstructionClient.interruptSendError("遥测接收结束,指令上注程序停止");
         /* 记录遥测结束时间 */
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
-        LocalDateTime actualEndTime = now.minusSeconds(SystemGlobalConstant.PLAN_END_JUDGEMENT_TIME);
+        LocalDateTime actualEndTime = now.minusSeconds(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
         Boolean isAutoAdd = this.currentPlan.getIsAutoAdd();
         DBUtil.dBUtil.telemetryPlanService.lambdaUpdate()
                 .eq(BTelemetryPlan::getId, this.currentPlan.getId())
