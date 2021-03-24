@@ -183,4 +183,11 @@ public interface IRedisService {
      * 从List结构中移除属性
      */
     Long lRemove(String key, long count, Object value);
+    
+    /**
+     * 发布消息
+     * @param channel
+     * @param message
+     */
+    void convertAndSend(String channel, Object message);
 }

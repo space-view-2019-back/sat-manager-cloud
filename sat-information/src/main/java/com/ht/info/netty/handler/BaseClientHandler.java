@@ -1,12 +1,19 @@
 package com.ht.info.netty.handler;
 
+import java.util.concurrent.TimeUnit;
+
 import com.ht.info.netty.client.BaseClient;
+import com.ht.info.netty.client.instruction.BaseInstructionClient;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.EventLoop;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.handler.timeout.IdleState;
+import io.netty.handler.timeout.IdleStateEvent;
+import io.netty.util.CharsetUtil;
 import lombok.extern.log4j.Log4j;
-
-import java.util.concurrent.TimeUnit;
 
 /**
  * @program: SatManager
@@ -16,14 +23,18 @@ import java.util.concurrent.TimeUnit;
  **/
 @Log4j
 public abstract class BaseClientHandler extends SimpleChannelInboundHandler<String> {
-    protected BaseClient client;
+    
+	protected BaseClient client;
     protected String handlerDesc;
-
-    public BaseClientHandler(BaseClient client, String handlerDesc) {
+    protected BaseInstructionClient instructionClient;
+    protected int timeCount;// 30s未发生通信断开重连计时
+    
+    public BaseClientHandler(BaseClient client,BaseInstructionClient instructionClient) {
         this.client = client;
-        this.handlerDesc = handlerDesc;
+        this.handlerDesc = client.getClientDesc();
+        this.instructionClient = instructionClient;
     }
-
+    
     @Override
     protected abstract void channelRead0(ChannelHandlerContext ctx, String msg);
 
@@ -31,6 +42,28 @@ public abstract class BaseClientHandler extends SimpleChannelInboundHandler<Stri
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.error("Client,exceptionCaught");
         cause.printStackTrace();
+    }
+    
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        if (evt instanceof IdleStateEvent) {
+            /* 发送心跳包 */
+            IdleState state = ((IdleStateEvent) evt).state();
+            switch (state) {
+                case READER_IDLE:
+                    this.onReaderIdle(ctx);
+                    break;
+                case WRITER_IDLE:
+                    this.onWriterIdle(ctx);
+                    break;
+                case ALL_IDLE:
+                    this.onAllIdle(ctx);
+                    break;
+                default:
+            }
+        } else {
+            super.userEventTriggered(ctx, evt);
+        }
     }
 
     @Override
@@ -40,10 +73,14 @@ public abstract class BaseClientHandler extends SimpleChannelInboundHandler<Stri
         eventLoop.schedule(() -> client.doConnect(), 100, TimeUnit.MILLISECONDS);
         super.channelInactive(ctx);
     }
+    
+    protected void onWriterIdle(ChannelHandlerContext ctx) {
+        ByteBuf byteBuf = Unpooled.copiedBuffer("1", CharsetUtil.UTF_8);
+        ByteBuf HEARTBEAT_SEQUENCE = Unpooled.unreleasableBuffer(byteBuf);
+        ctx.writeAndFlush(HEARTBEAT_SEQUENCE.duplicate());
+    }
 
     protected abstract void onReaderIdle(ChannelHandlerContext ctx);
-
-    protected abstract void onWriterIdle(ChannelHandlerContext ctx);
 
     protected abstract void onAllIdle(ChannelHandlerContext ctx);
 }

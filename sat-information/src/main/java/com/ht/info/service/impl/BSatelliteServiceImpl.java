@@ -13,7 +13,7 @@ import com.ht.info.service.IBSatelliteService;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author JiachengLai
@@ -24,14 +24,14 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
 	@Resource
 	private RedisTemplate<String, Object> redisTemplate;
-	
+
 	@Override
-	public BSatellite getEntityByCache(Integer satelliteId) {
-		String redisKey = String.format(RedisGlobalConstant.ALL_SATELLITE_OBJ_ID_KEY, satelliteId);
-		if(!redisTemplate.hasKey(redisKey)) {
+	public BSatellite getEntityByCache(Long satelliteId) {
+		String redisKey = String.format(RedisGlobalConstant.INFO_BSATELLITE_ID, satelliteId);
+		if (!redisTemplate.hasKey(redisKey)) {
 			BSatellite ety = lambdaQuery().eq(BSatellite::getId, satelliteId).one();
 			redisTemplate.opsForValue().set(redisKey, ety);
-//			redisTemplate.opsForValue().set(String.format(RedisGlobalConstant.ALL_SATELLITE_OBJ_EN_NAME_KEY, ety.getEnName()), ety);
+			redisTemplate.opsForValue().set(String.format(RedisGlobalConstant.INFO_BSATELLITE_EN_NAME, ety.getEnName()), ety);
 			return ety;
 		}
 		return (BSatellite) redisTemplate.opsForValue().get(redisKey);
@@ -39,17 +39,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
 	@Override
 	public BSatellite getEntityByCache(String enName) {
-		/*
-		 * String redisKey =
-		 * String.format(RedisGlobalConstant.ALL_SATELLITE_OBJ_EN_NAME_KEY, enName);
-		 * if(!redisTemplate.hasKey(redisKey)) { BSatellite ety =
-		 * lambdaQuery().eq(BSatellite::getEnName, enName).one();
-		 * redisTemplate.opsForValue().set(redisKey, ety);
-		 * redisTemplate.opsForValue().set(String.format(RedisGlobalConstant.
-		 * ALL_SATELLITE_OBJ_ID_KEY, ety.getId()), ety); return ety; } return
-		 * (BSatellite) redisTemplate.opsForValue().get(redisKey);
-		 */
-		return null;
+
+		String redisKey = String.format(RedisGlobalConstant.INFO_BSATELLITE_EN_NAME, enName);
+		if (!redisTemplate.hasKey(redisKey)) {
+			BSatellite ety = lambdaQuery().eq(BSatellite::getEnName, enName).one();
+			redisTemplate.opsForValue().set(redisKey, ety);
+			redisTemplate.opsForValue().set(String.format(RedisGlobalConstant.INFO_BSATELLITE_ID, ety.getId()),ety);
+			return ety;
+		}
+		return (BSatellite) redisTemplate.opsForValue().get(redisKey);
+
 	}
 
 }

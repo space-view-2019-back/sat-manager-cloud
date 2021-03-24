@@ -1,22 +1,24 @@
 package com.ht.info.lifecycle;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.service.IRedisService;
 import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.info.constant.SatInfoGlobalConstant;
+import com.ht.info.entity.BSatellite;
 import com.ht.info.entity.DEnumerate;
-import com.ht.info.netty.client.BaseClient;
-import com.ht.info.netty.factory.NettyClientFactory;
+import com.ht.info.netty.client.instruction.BaseInstructionClient;
+import com.ht.info.netty.client.receive.BaseReceiveClientInitializer;
+import com.ht.info.service.IBSatelliteService;
 import com.ht.info.service.IDEnumerateService;
-import com.ht.info.utils.DBUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,64 +27,77 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class RunAtStart implements ApplicationRunner {
 	
-	
 	@Autowired
 	IDEnumerateService iDEnumerateService;
+	
+	@Autowired
+	IBSatelliteService iBSatelliteService;
+	
+	@Autowired
+	public IRedisService redisService;
 
     @Override
     public void run(ApplicationArguments args) {
-        this.runNettyClient();
+        this.runNettyClientFactory();
     }
 
     /**
      * 启动NettyClient
      */
-    private void runNettyClient() {
-
-        List<String> clientList =  new ArrayList<String>();
-        clientList.add("SuSat1Receive@SuSat1遥测帧接收");
-        clientList.add("BNU1Receive@BNU1遥测帧接收");
-        clientList.add("DES1Receive@DES1遥测帧接收");
-        clientList.add("KT1AReceive@KT1A遥测帧接收");
-        clientList.add("SuSat1Instruction@SuSat1指令发送");
-        clientList.add("BNU1Instruction@BNU1指令发送");
+    private void runNettyClientFactory() {
+    	
+    	  // 从redis获取缓存
+        Map<String, DEnumerate> enumLabelDEnumerateListMap  = iDEnumerateService.getMapEntityByCache();
+    	boolean isTestMode = "1".equals(enumLabelDEnumerateListMap.get("IsTestMode").getValue());
         
+    	String instructionLabel = 	isTestMode ? SatInfoGlobalConstant.INSTRUCTION + SatInfoGlobalConstant.TEST : SatInfoGlobalConstant.INSTRUCTION; 
+    	String receiveLabel = 	isTestMode ? SatInfoGlobalConstant.RECEIVE + SatInfoGlobalConstant.TEST : SatInfoGlobalConstant.RECEIVE; 
+        
+    	//发送指令的服务列表
+        List<DEnumerate>  receiveClientsInfo = iDEnumerateService.lambdaQuery().likeLeft(DEnumerate::getLabel, receiveLabel).list();
+        
+        //遥测帧接收的服务列表
+        List<DEnumerate>  instructionClientsInfo = iDEnumerateService.lambdaQuery().likeLeft(DEnumerate::getLabel, instructionLabel).list();
+        
+        //如无配置，按1台机器计算
         DEnumerate runStartConfig = iDEnumerateService.lambdaQuery().eq(DEnumerate::getLabel, "SatInformationServerSzie").one();
         Integer satInformationServerSzie = 1;
         if(null != runStartConfig) {
         	satInformationServerSzie = Integer.valueOf(runStartConfig.getValue());
         }
-        Integer needRunServerSize = clientList.size() / satInformationServerSzie,
-        		unRunServerSize = clientList.size() % satInformationServerSzie,
+        Integer needRunServerSize = receiveClientsInfo.size() / satInformationServerSzie,
+        		unRunServerSize = receiveClientsInfo.size() % satInformationServerSzie,
         		currentRunServerSize = 0;
-        
         // 从redis获取缓存
-        Map<String, DEnumerate> enumLabelDEnumerateListMap  = iDEnumerateService.getMapEntityByCache();
-        String testMode = enumLabelDEnumerateListMap.get("IsTestMode").getValue();
-        for (String clientInfo :clientList) {
-        	String[] clientArray = clientInfo.split("@");
-        	String label = clientArray[0],desc=  clientArray[1];
-        	boolean isTestMode =  testMode.equals("1");
-            String enumLabel = isTestMode ? label + "Test" : label;
-            String clientDesc = isTestMode ? desc + "测试" : desc;
-        	String redisKey = String.format(RedisGlobalConstant.SAT_INFORMATION_SERVER_LOCK_KEY, clientDesc);
+        for (DEnumerate receiveClientInfo :receiveClientsInfo) {
+        	String redisKey = String.format(RedisGlobalConstant.SAT_INFORMATION_SERVER_LOCK_KEY, receiveClientInfo.getName());
         	//已经完成分配的服务,但是含有未完成分配的服务
         	if(currentRunServerSize < needRunServerSize
         			|| (needRunServerSize == currentRunServerSize
                 			&& unRunServerSize != 0)) {
-        		if(!DBUtil.dBUtil.redisTemplate.hasKey(redisKey)) {
+        		if(!redisService.hasKey(redisKey)) {
         			//避免实际启动服务的数量和数据库配置的数量不一致
-            		log.info(clientInfo+" ===>>>> "+redisKey);
-        			DBUtil.dBUtil.redisTemplate.opsForValue().set(redisKey, desc,30,TimeUnit.SECONDS);
+            		log.info(receiveClientInfo.getName()+" ===>>>> "+redisKey);
+        			redisService.set(redisKey, redisKey,30);
             		currentRunServerSize++;
             		new Thread(() -> {
-                    	 String enumValue = enumLabelDEnumerateListMap.get(enumLabel).getValue();
-                        String[] infos = enumValue.split(":");
-                        BaseClient client = NettyClientFactory.makeNettyClient(label, clientDesc, infos[0], infos[1]);
-                        if(null != client) {
-                        	client.connect();
+                        String[] receiveInfos = receiveClientInfo.getValue().split(":");
+                        BSatellite receiveSatelliteInfo = iBSatelliteService.getEntityByCache(receiveClientInfo.getLabel().replace(receiveLabel, StringUtils.EMPTY));
+                        BaseReceiveClientInitializer receiveClient  = new BaseReceiveClientInitializer(receiveInfos[0], Integer.valueOf(receiveInfos[1]),receiveSatelliteInfo.getId(),receiveClientInfo.getName());
+                        String checkLabel = receiveSatelliteInfo.getEnName()+instructionLabel;
+                        //遥测帧接收 有对应的指令发送
+                        for (DEnumerate instructionClientInfo :instructionClientsInfo) {
+                        	if(instructionClientInfo.getLabel().equals(checkLabel)) {
+                        		String[] instructionInfos = instructionClientInfo.getValue().split(":");
+                        		BaseInstructionClient instructionClient  =  new BaseInstructionClient(instructionInfos[0], Integer.valueOf(instructionInfos[1]),receiveSatelliteInfo.getId(),instructionClientInfo.getName());
+                        		if(null != instructionClient) {
+                        			instructionClient.connect();
+                            		receiveClient.setInstructionClient(instructionClient);
+                        		}
+                        	}
                         }
-                    }).start();
+                        receiveClient.connect();
+            		}).start();
             	}
         	}
         

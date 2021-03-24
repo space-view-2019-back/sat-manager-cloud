@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.info.dao.mapper.STelemetryPlanInstructionLogMapper;
 import com.ht.info.entity.STelemetryPlanInstructionLog;
 import com.ht.info.service.ISTelemetryPlanInstructionLogService;
-import com.ht.info.utils.DateUtil;
-import com.ht.info.utils.StrUtil;
 
 import lombok.extern.log4j.Log4j;
 
@@ -43,7 +43,7 @@ public class STelemetryPlanInstructionLogServiceImpl extends ServiceImpl<STeleme
             result = this.save(entity);
         } catch (Exception e) {// 若报错 则说明对应的分区尚未建立 先建立分区
             /* 创建分区 */
-            Integer satelliteId = entity.getSatelliteId();
+            Long satelliteId = entity.getSatelliteId();
             LocalDateTime satelliteTime = entity.getSatelliteTime();
             LocalDateTime insertTime = satelliteTime == null ? entity.getInsertTime() : satelliteTime;
             this.createInsertTimeRangePartitionTable(satelliteId, insertTime);
@@ -64,7 +64,7 @@ public class STelemetryPlanInstructionLogServiceImpl extends ServiceImpl<STeleme
     }
 
     @Override
-    public void createInsertTimeRangePartitionTable(Integer satelliteId, LocalDateTime startTime) {
+    public void createInsertTimeRangePartitionTable(Long satelliteId, LocalDateTime startTime) {
         LocalDateTime beginRange = DateUtil.beginOfMonth(startTime);
 
         /* 生成tableInfo */

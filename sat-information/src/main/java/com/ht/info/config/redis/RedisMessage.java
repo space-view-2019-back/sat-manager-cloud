@@ -16,7 +16,7 @@ public interface RedisMessage {
 	 * @param  objArray[0] ==> message
 	 * @param  objArray[0] ==> userId 
 	 */
-	public void receiveNormalMessage(Object[] objArray);
+	public void receiveNormalMessage(String message);
 	
 	
 	/**
@@ -24,6 +24,6 @@ public interface RedisMessage {
 	 * @param objArray[0] ==>packageCodeTypeBParamsMap
 	 * @param objArray[1] ==> satellite
 	 */
-	public void receiveParamsToSatMessage(Object[] objArray);
+	public void receiveParamsToSatMessage(String message);
 
 }

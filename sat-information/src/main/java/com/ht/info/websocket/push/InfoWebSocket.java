@@ -2,6 +2,7 @@ package com.ht.info.websocket.push;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -20,11 +21,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.info.config.redis.RedisMessage;
 import com.ht.info.entity.BParam;
-import com.ht.info.utils.StrUtil;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
+import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -36,9 +39,9 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-@ServerEndpoint(value = "/infoWebSocket/{userId}", configurator = SatEndpointConfigure.class)
+@ServerEndpoint(value = "/infoWebSocket/{userIp}", configurator = SatEndpointConfigure.class)
 @Scope("prototype")
-public class InfoWebSocket {
+public class InfoWebSocket implements RedisMessage{
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
     private static final AtomicInteger OnlineCount = new AtomicInteger(0);
 
@@ -55,7 +58,7 @@ public class InfoWebSocket {
      * 连接建立成功调用的方法
      */
     @OnOpen
-    public void onOpen(@PathParam("userId") String userId, Session session) {
+    public void onOpen(@PathParam("userIp") String userId, Session session) {
         log.info("新客户端连入，用户id：" + userId);
         this.session = session;
         this.setUserId(userId);
@@ -69,6 +72,7 @@ public class InfoWebSocket {
                 totalPushMsgs.forEach(e -> sendMessage(e));
             }
         }
+
     }
 
     /**
@@ -199,21 +203,27 @@ public class InfoWebSocket {
         OnlineCount.decrementAndGet(); // 在线数减1
     }
 
+	@Override
 	public void receiveMessage(String message) {
 		log.info(message);
-		sendInfo(message);
+//		sendInfo(message);
 	}
 
-	public void receiveNormalMessage(Object[] objArray) {
-		log.info(objArray[0]+"==>>"+objArray[1]);
-		sendNormalInfo(JSON.toJSONString(objArray[0]), objArray[1].toString());
+	@Override
+	public  void receiveNormalMessage(String message) {
+		log.info("receiveNormalMessage: "+message);
+		JSONArray json = JSON.parseArray(message);
+		sendNormalInfo(json.getString(0), json.getString(1));
 		
 	}
 
-	@SuppressWarnings("unchecked")
-	public void receiveParamsToSatMessage(Object[] objArray) {
-		Map<String, List<BParam>> paramMap = (Map<String, List<BParam>>)objArray[0];
-		log.info("objArray info ==>>"+JSON.toJSONString(objArray));
-		sendParamsToSatManager(paramMap, (Integer)objArray[1]);
+	@SuppressWarnings({ "unchecked", "static-access" })
+	@Override
+	public  void receiveParamsToSatMessage(String message) {
+		log.info("receiveParamsToSatMessage: "+message);
+		JSONArray json = JSON.parseArray(message);
+		HashMap<String, List<BParam>> paramMap = json.parseObject(json.getString(0), HashMap.class);
+		sendParamsToSatManager(paramMap,json.getInteger(1));
 	}
+	
 }

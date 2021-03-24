@@ -9,11 +9,11 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.info.enums.DingTalkLogEnum;
-import com.ht.info.enums.ErrorEnum;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ErrorEnum;
+import com.ht.cloud.response.Response;
+import com.ht.cloud.utils.ResponseUtil;
 import com.ht.info.service.IDEnumerateService;
-import com.ht.info.utils.ResponseUtil;
-import com.ht.info.vo.response.Response;
 
 import cn.hutool.core.util.ObjectUtil;
 

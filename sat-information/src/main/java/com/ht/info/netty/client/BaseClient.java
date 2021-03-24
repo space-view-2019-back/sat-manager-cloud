@@ -2,13 +2,13 @@ package com.ht.info.netty.client;
 
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.info.constant.RedisGlobalConstant;
-import com.ht.info.enums.DingTalkLogEnum;
-import com.ht.info.utils.DBUtil;
-import com.ht.info.utils.HexUtil;
-import com.ht.info.vo.DingTalkMessage;
+import com.ht.info.utils.ServiceUtil;
 
-import cn.hutool.core.util.StrUtil;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -19,6 +19,7 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioSocketChannel;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -28,21 +29,23 @@ import lombok.extern.slf4j.Slf4j;
  * @create: 2020-01-14
  **/
 @Slf4j
+@Data
 public class BaseClient {
-    protected String host;
-    protected int port;
-    protected Channel channel;
-    protected Bootstrap bootstrap;
-    protected ChannelHandler handler;
-    protected String clientDesc;
-    protected int curSatelliteId;
+	
+	private String host;
+	private int port;
+    private Channel channel;
+    private Bootstrap bootstrap;
+    private ChannelHandler handler;
+    private String clientDesc;
+    private Long satelliteId;
     private boolean isConnectInterrupted = false;
     private int connectFailTimes = 0;
 
-    public BaseClient(String host, int port, int satelliteId,String clientDesc) {
+    public BaseClient(String host, int port, Long satelliteId,String clientDesc) {
         this.host = host;
         this.port = port;
-        this.curSatelliteId = satelliteId;
+        this.satelliteId = satelliteId;
         this.clientDesc = clientDesc;
     }
 
@@ -102,7 +105,7 @@ public class BaseClient {
     protected void onConnectSuccess() {
         /* 若为一定时间未收到消息程序自动与服务器断开重连则不提示消息 */
     	String checkKey = String.format(RedisGlobalConstant.NETTY_CLIENT_DISABLE_LOG_FLAG_KEY, this.clientDesc);
-    	Object checkVal = DBUtil.dBUtil.redisTemplate.opsForValue().get(checkKey);
+    	Object checkVal = ServiceUtil.util.redisService.get(checkKey);
     	if (null == checkVal
                 || !Boolean.valueOf(checkVal.toString())) {
     		String info = clientDesc + ",成功与服务器连接 "+ this.host+" : "+this.port;
@@ -110,8 +113,8 @@ public class BaseClient {
     	}
     	String redisKey = String.format(RedisGlobalConstant.SAT_INFORMATION_SERVER_LOCK_KEY, clientDesc);
         //避免实际启动服务的数量和数据库配置的数量不一致
-		DBUtil.dBUtil.redisTemplate.opsForValue().set(redisKey, clientDesc,30,TimeUnit.SECONDS);
-    	DBUtil.dBUtil.redisTemplate.opsForValue().set(checkKey, false);
+    	ServiceUtil.util.redisService.set(redisKey, clientDesc,30);
+    	ServiceUtil.util.redisService.set(checkKey, false);
         this.isConnectInterrupted = false;
     }
 
@@ -121,9 +124,9 @@ public class BaseClient {
     	log.info(clientDesc +" 尝试连接次数==>>" +connectFailTimes);
         if (!isConnectInterrupted
         		|| connectFailTimes > 10) {
-           DingTalkMessage msg = new DingTalkMessage(curSatelliteId,clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
+           DingTalkMessage msg = new DingTalkMessage(satelliteId,clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
            msg.setLevel(1);
-           DBUtil.dBUtil.dingTalkRobotService.sendDingTalkMessage(msg);
+           ServiceUtil.util.dingTalkRobotService.sendDingTalkMessage(msg);
            connectFailTimes = 0;
         }
         this.isConnectInterrupted = true;

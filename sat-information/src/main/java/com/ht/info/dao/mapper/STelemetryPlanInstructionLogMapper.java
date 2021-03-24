@@ -27,5 +27,5 @@ public interface STelemetryPlanInstructionLogMapper extends BaseMapper<STelemetr
 
     void createSatelliteIdListPartitionTable(Integer satelliteId);
 
-    void createInsertTimeRangePartitionTable(Integer satelliteId, String tableInfo, String startTime, String endTime);
+    void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String startTime, String endTime);
 }

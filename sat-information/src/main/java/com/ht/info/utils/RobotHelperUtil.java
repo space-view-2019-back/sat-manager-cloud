@@ -14,9 +14,10 @@ import org.springframework.util.CollectionUtils;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiRobotSendRequest;
 import com.dingtalk.api.response.OapiRobotSendResponse;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.info.entity.SDingTalkRobot;
-import com.ht.info.enums.DingTalkLogEnum;
-import com.ht.info.vo.DingTalkMessage;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,10 +57,11 @@ public class RobotHelperUtil {
         	   markdownText.append("@").append(mobile).append(StringUtils.SPACE);
 		}
        }
-       if (msg.getIsAtAll()) {
+       if (msg.getIsAtAll()
+    		   || robot.getLevel().equals(1)) {
            // @all
            OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
-           at.setIsAtAll(msg.getIsAtAll());
+           at.setIsAtAll(true);
            request.setAt(at);
        }
        OapiRobotSendRequest.Markdown markdown = new OapiRobotSendRequest.Markdown();
@@ -75,7 +77,7 @@ public class RobotHelperUtil {
        }
        /* 记录钉钉消息 */
        Boolean isSendSuccess = (null != response  && response.isSuccess());
-       DBUtil.dBUtil.dingTalkLogService.save(DingTalkLogEnum.getEntityByCode(msg.getType()), msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
+       ServiceUtil.util.dingTalkLogService.save(DingTalkLogEnum.getEntityByCode(msg.getType()), msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
    }
    
     /* 根据信息Title 自动在信息第一句加上对应型号名称 */
@@ -115,4 +117,5 @@ public class RobotHelperUtil {
   	  	  }
     	  return new DefaultDingTalkClient(urlBuffer.toString());
     }
+    
 }

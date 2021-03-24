@@ -1,26 +1,25 @@
 package com.ht.info.service.impl;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.Resource;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
 
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.dao.mapper.SDingTalkRobotMapper;
 import com.ht.info.entity.SDingTalkRobot;
-import com.ht.info.enums.DingTalkLogEnum;
 import com.ht.info.service.ISDingTalkRobotService;
 import com.ht.info.utils.RobotHelperUtil;
-import com.ht.info.vo.DingTalkMessage;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -38,6 +37,9 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 
 	@Resource
 	public RedisTemplate<String, Object> redisTemplate;
+	
+	@Autowired
+	SDingTalkRobotMapper sDingTalkRobotMapper;
 	
 	/**
 	 * 发送群消息到钉钉
@@ -60,11 +62,6 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 			sendDingTalkMessage(msg);
 			return ;
 		}
-		//msg 未含有联系人,且当前机器人有联系人,默认通知当前机器人配置的联系人
-		if(CollectionUtils.isEmpty(msg.getMobileList())
-				&& !StringUtils.isEmpty(robot.getContacts())) {
-			msg.setMobileList(Arrays.asList(robot.getContacts().split(",")));
-		}
 		try {
 			RobotHelperUtil.sendMessageByMarkdown(msg, robot);
 		}catch (Exception e) {
@@ -81,7 +78,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	private SDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
 		List<SDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(),msg.getLevel()) ;
 		for (SDingTalkRobot robot : robotList) {
-			String robotCountKey = String.format(RedisGlobalConstant.DING_TALK_ROBOT_MSG_COUNT_KEY, robot.getId());
+			String robotCountKey = String.format(RedisGlobalConstant.INFO_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
 			Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
 			if(robotCount.equals(1L)) {
 				redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);
@@ -97,13 +94,11 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	}
 	
 	@SuppressWarnings("unchecked")
-	private List<SDingTalkRobot> getDingTalkRobot(Integer satelliteId,Integer level) {
-		 String redisKey = String.format(RedisGlobalConstant.DING_TALK_ROBOT_KEY, satelliteId,level);
+	private List<SDingTalkRobot> getDingTalkRobot(Long satelliteId,Integer level) {
+		 String redisKey = String.format(RedisGlobalConstant.INFO_DING_TALK_ROBOT_SATELLITE_ID_LEVEL, satelliteId,level);
 		 Object  robotObj =   redisTemplate.opsForValue().get(redisKey);
 		 if(ObjectUtils.isEmpty(robotObj)) {
-			 List<SDingTalkRobot> robotList =  lambdaQuery().eq(SDingTalkRobot::getSatelliteId, satelliteId)
-						 .eq(SDingTalkRobot::getLevel, level)
-						 .eq(SDingTalkRobot::getStatus, true).list();
+			 List<SDingTalkRobot> robotList =  sDingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level);
 			 redisTemplate.opsForValue().set(redisKey, robotList);
 			 return robotList;
 		 }

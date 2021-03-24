@@ -37,17 +37,17 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
 	@SuppressWarnings("unchecked")
 	@Override
 	public Map<String, DEnumerate> getMapEntityByCache() {
-		if(!redisTemplate.hasKey(RedisGlobalConstant.ALL_DENUMERATE_ETY_LIST_KEY)) {
+		if(!redisTemplate.hasKey(RedisGlobalConstant.INFO_DENUMERATE_ALL)) {
 			List<DEnumerate> enumerateList = this.lambdaQuery()
 	                .eq(DEnumerate::getStatus, 1).orderByAsc(DEnumerate::getLabel, DEnumerate::getSort).list();
 			Map<String, DEnumerate> retMap = new HashMap<String, DEnumerate>();
 			for (DEnumerate dEnumerate : enumerateList) {
 				retMap.put(dEnumerate.getLabel(), dEnumerate);
 			}
-			redisTemplate.opsForValue().set(RedisGlobalConstant.ALL_DENUMERATE_ETY_LIST_KEY, retMap);
+			redisTemplate.opsForValue().set(RedisGlobalConstant.INFO_DENUMERATE_ALL, retMap);
 			return retMap;
 		}else {
-			return  (Map<String, DEnumerate>) redisTemplate.opsForValue().get(RedisGlobalConstant.ALL_DENUMERATE_ETY_LIST_KEY);
+			return  (Map<String, DEnumerate>) redisTemplate.opsForValue().get(RedisGlobalConstant.INFO_DENUMERATE_ALL);
 		}
 	}
 }

@@ -3,6 +3,7 @@ package com.ht.info.entity;
 import java.io.Serializable;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -29,11 +30,6 @@ public class SDingTalkRobot implements Serializable {
     private Long id;
 
     /**
-     * 卫星ID
-     */
-    private Long satelliteId;
-
-    /**
      * 机器人webhook
      */
     private String webhook;
@@ -42,11 +38,6 @@ public class SDingTalkRobot implements Serializable {
      * 机器人自签key
      */
     private String signKey;
-
-    /**
-     * 需要@ 的联系人，以逗号“，”分隔
-     */
-    private String contacts;
 
     /**
      * 备注
@@ -63,6 +54,11 @@ public class SDingTalkRobot implements Serializable {
      * 状态  f 关闭 t 开启
      */
     private Boolean status;
-
+    
+    /**
+     * 卫星ID
+     */
+    @TableField(exist = false)
+    private Long satelliteId;
 
 }

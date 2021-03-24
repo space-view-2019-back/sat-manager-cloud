@@ -25,5 +25,5 @@ public interface ISTelemetryPlanInstructionLogService extends IService<STelemetr
 
     void createSatelliteIdListPartitionTable(Integer satelliteId);
 
-    void createInsertTimeRangePartitionTable(Integer satelliteId, LocalDateTime startTime);
+    void createInsertTimeRangePartitionTable(Long satelliteId, LocalDateTime startTime);
 }

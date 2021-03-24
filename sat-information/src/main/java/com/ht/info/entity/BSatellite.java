@@ -22,7 +22,7 @@ public class BSatellite implements Serializable {
     /**
      * 主键-serial4
      */
-    private Integer id;
+    private Long id;
 
     /**
      * 卫星名称（中文）
@@ -33,11 +33,6 @@ public class BSatellite implements Serializable {
      * 卫星名称（英文）
      */
     private String enName;
-
-    /**
-     * 固定遥测区包识别码（十六进制）
-     */
-    private String fixedPkgCode;
 
     /**
      * 美国航天部队分配给卫星的目录号

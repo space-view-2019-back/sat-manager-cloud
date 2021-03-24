@@ -1,13 +1,14 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.service.IRedisService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
+
+import com.ht.cloud.service.IRedisService;
 
 
 /**
@@ -197,4 +198,9 @@ public class RedisServiceImpl implements IRedisService {
     public Long lRemove(String key, long count, Object value) {
         return redisTemplate.opsForList().remove(key, count, value);
     }
+
+	@Override
+	public void convertAndSend(String channel, Object message) {
+		redisTemplate.convertAndSend(channel, message);
+	}
 }

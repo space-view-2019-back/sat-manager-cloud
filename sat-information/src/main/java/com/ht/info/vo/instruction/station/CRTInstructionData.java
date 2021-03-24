@@ -1,13 +1,13 @@
 package com.ht.info.vo.instruction.station;
 
-import com.ht.info.utils.HexUtil;
-import com.ht.info.utils.StrUtil;
-import com.ht.info.vo.instruction.susat1.InjectionInstructionFrame;
-import com.ht.info.vo.instruction.susat1.DirectInstruction;
-import lombok.Data;
-
 import java.util.ArrayList;
 import java.util.List;
+
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.info.vo.instruction.SuSatInjectionInstructionFrame;
+
+import lombok.Data;
 
 /**
  * @program: sat_manager
@@ -32,59 +32,13 @@ public class CRTInstructionData {
     private String checkSum;                 // N-2：     累加检查（校验和）
     private String tail = "B669FD2E";        // N-1：     信息尾：固定值0xB6 69 FD 2E 为 -1234567890
 
-    /**
-     * 直接指令包装为CRT指令格式
-     */
-    public CRTInstructionData(DirectInstruction directInstruction) {
-        /* 拼接测控数据 */
-        String bootCode = directInstruction.getBootCode();
-        String addressCode = directInstruction.getAddressCode();
-        String patternCode = directInstruction.getPatternCode();
-        String instructionCode = directInstruction.getInstructionCode();
-        String trebleInstructionCode = StrUtil.repeat(instructionCode, 3);
-        String instruction = StrUtil.concat(true, bootCode, addressCode, patternCode, trebleInstructionCode);
-        int ceil = (int) Math.ceil(instruction.length() / 8.0);
-        String paddedTrebleInstruction = StrUtil.padAfter(instruction, ceil << 3, "0");
-        this.instruction = paddedTrebleInstruction;
-
-        /* 获取遥控消息长度 */
-        this.instructionLength = HexUtil.toFixedLengthHexString((long) (paddedTrebleInstruction.length() << 2), 8);
-
-        /* 获取crt消息长度 */
-        this.checkSum = "00000000"; // 先随便给个校验和 用于先求length
-        this.length = "00000000"; // 先随便给个长度 否则求出来的长度不包含length长度
-        this.length = HexUtil.toFixedLengthHexString((long) (this.toString().length() >> 1), 8);
-
-        /* 计算checkSum */
-        this.checkSum = this.calcCheckSum(this);
+    public CRTInstructionData() {
+    	
     }
-
     /**
      * 苏丹注入数据遥控帧包装为CRT指令格式（包含间接指令，程控数据块，程控指令块）
      */
-    public CRTInstructionData(InjectionInstructionFrame injectionInstructionFrame) {
-        /* 拼接测控数据 */
-        String instruction = injectionInstructionFrame.toString();
-        int ceil = (int) Math.ceil(instruction.length() / 8.0);
-        String paddedTrebleInstruction = StrUtil.padAfter(instruction, ceil << 3, "0");
-        this.instruction = paddedTrebleInstruction;
-
-        /* 获取遥控消息长度 */
-        this.instructionLength = HexUtil.toFixedLengthHexString((long) (paddedTrebleInstruction.length() << 2), 8);
-
-        /* 获取crt消息长度 */
-        this.checkSum = "00000000"; // 先随便给个校验和 用于先求length
-        this.length = "00000000"; // 先随便给个长度 否则求出来的长度不包含length长度
-        this.length = HexUtil.toFixedLengthHexString((long) (this.toString().length() >> 1), 8);
-
-        /* 计算checkSum */
-        this.checkSum = this.calcCheckSum(this);
-    }
-
-    /**
-     * 京师注入数据遥控帧包装为CRT指令格式（包含间接指令，程控数据块，程控指令块）
-     */
-    public CRTInstructionData(com.ht.info.vo.instruction.bnu1.InjectionInstructionFrame injectionInstructionFrame) {
+    public void instructionData(SuSatInjectionInstructionFrame injectionInstructionFrame) {
         /* 拼接测控数据 */
         String instruction = injectionInstructionFrame.toString();
         int ceil = (int) Math.ceil(instruction.length() / 8.0);
@@ -179,22 +133,5 @@ public class CRTInstructionData {
     public String toString() {
         return StrUtil.concat(true, head, length, padCode, requestCode
                 , channel, instructionLength, instruction, checkSum, tail);
-    }
-
-    public static void main(String[] args) {
-        /* 测试苏丹直接指令 */
-        DirectInstruction directInstruction = new DirectInstruction("0813AAAA");
-        CRTInstructionData crtInstructionData1 = new CRTInstructionData(directInstruction);
-        // System.out.println(crtInstructionData1.toString());
-        /* 测试苏丹程控数据块 */
-        String dataInject1 = "03A240FF006008008ECCF040ECDE40000000003EAF7E6D3CC81E193EBA79E34CBF410BBFC63D1CC100E6B0404280000000000040ECDE60000000003EAF55E1D90066473EBA5DF8796601EEBFC6339C0EBEDFA4404280000000000040ECDE80000000003EAF34CF9BAE4EB73EBA43C5740A604EBFC62C12AD81ADEB404280000000000040ECDEA0000000003EAF19D6ACD3BFD23EBA29247B2F574EBFC624DD2F1A9FBE404280000000000040ECDEC0000000003EAF027954F42ED73EBA0DA79B557F90BFC61CFFEB074A77404280000000000040ECDEE0000000003EAEE8F63B9799013EB9F52C63F77B6BBFC6137F38C5436C4042800000000000AAAAAADF0C";
-        InjectionInstructionFrame suSat1DataInjectionInstruction1Frame = new InjectionInstructionFrame(dataInject1);
-        CRTInstructionData crtInstructionData2 = new CRTInstructionData(suSat1DataInjectionInstruction1Frame);
-        System.out.println(crtInstructionData2.toString());
-        /* 测试京师程控数据块 */
-        String dataInject2 = "037540FF0080D2001A0E1FE29F3318AAAA0E1FE2A03405AAAA0E1FE2A13313AAAA0E1FE3750A16AAAA0E1FE3760A40AAAA0E1FE389460166AA0E1FE38A4F0066AA0E1FE38B0F03AAAA0E1FE3914F0166AA0E1FE3920F0DAAAA0E1FE3930F10AAAA0E1FE3940E02AAAA0E1FE3970F00AAAA0E1FE39A0E0CAAAA0E1FE3A80E10AAAA0E1FE5EC0E0DAAAA0E1FE5ED3316AAAA0E1FE5EE0F01AAAA0E1FE5EF4F01AA990E1FE5F03314AAAA0E1FE5F13404AAAA0E1FE5F24F00AA990E1FE5F30A41AAAA0E1FE6E30E11AAAA0E1FE6E54601AA990E1FE6E70A17AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF869";
-        com.ht.info.vo.instruction.bnu1.InjectionInstructionFrame injectionInstructionFrame = new com.ht.info.vo.instruction.bnu1.InjectionInstructionFrame(dataInject2);
-        CRTInstructionData crtInstructionData3 = new CRTInstructionData(injectionInstructionFrame);
-        System.out.println(crtInstructionData3.toString());
     }
 }

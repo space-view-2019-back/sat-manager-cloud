@@ -67,7 +67,7 @@ public class STelemetryPlanInstructionLog implements Serializable {
     /**
      * b_satellite表id
      */
-    private Integer satelliteId;
+    private Long satelliteId;
 
     /*========================以下为自定义参数========================*/
     /**

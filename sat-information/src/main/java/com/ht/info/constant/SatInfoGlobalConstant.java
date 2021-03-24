@@ -5,4 +5,9 @@ public class SatInfoGlobalConstant {
     
     public static final Integer PLAN_END_JUDGEMENT_TIME = 10;
 
+    public static final String RECEIVE ="Receive";
+    
+    public static final String INSTRUCTION ="Instruction";
+    
+    public static final String TEST ="Test";
 }

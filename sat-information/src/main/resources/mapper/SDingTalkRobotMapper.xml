@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.info.dao.mapper.SDingTalkRobotMapper">
+	
+	<select id="queryEnableDingTalkRobot" resultType="com.ht.info.entity.SDingTalkRobot">
+		 select
+			sdt.id,
+			sdt.remark,
+			sdt.level,
+			sdt.webhook,
+			sdt.status,
+			sdt.sign_key as signKey,
+			rdt.satellite_id as satelliteId
+		from
+			s_ding_talk_robot sdt
+		inner join r_satellite_ding_robot rdt 
+		on rdt.satellite_id = #{satelliteId}
+		and sdt.level = #{level}
+		and sdt.status = true
+		and sdt.id = rdt.ding_robot_id 
+	</select>
 
 </mapper>

@@ -6,11 +6,9 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
-import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
+import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 
 import com.ht.info.constant.RedisGlobalConstant;
-
-import lombok.extern.slf4j.Slf4j;
 
 @Configuration
 public class RedisPublishConfig {
@@ -49,24 +47,24 @@ public class RedisPublishConfig {
 	MessageListenerAdapter listenerAdapter(RedisMessage receiver) {
 		// 这个地方 是给messageListenerAdapter 传入一个消息接受的处理器，利用反射的方法调用“receiveMessage”
 		MessageListenerAdapter adapter  = new MessageListenerAdapter(receiver, "receiveMessage");
-		JdkSerializationRedisSerializer jdkSerializationRedisSerializer = new JdkSerializationRedisSerializer();
-		adapter.setSerializer(jdkSerializationRedisSerializer);
+		Jackson2JsonRedisSerializer<Object> jacksonSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+		adapter.setSerializer(jacksonSerializer);
 		return adapter;
 	}
 	
 	@Bean
 	MessageListenerAdapter listenerAdapterNormal(RedisMessage receiver) {
 		MessageListenerAdapter adapter  = new MessageListenerAdapter(receiver, "receiveNormalMessage");
-		JdkSerializationRedisSerializer jdkSerializationRedisSerializer = new JdkSerializationRedisSerializer();
-		adapter.setSerializer(jdkSerializationRedisSerializer);
+		Jackson2JsonRedisSerializer<Object> jacksonSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+		adapter.setSerializer(jacksonSerializer);
 		return adapter;
 	}
 	
 	@Bean
 	MessageListenerAdapter listenerAdapterSta(RedisMessage receiver) {
 		MessageListenerAdapter adapter  = new MessageListenerAdapter(receiver, "receiveParamsToSatMessage");
-		JdkSerializationRedisSerializer serializer = new JdkSerializationRedisSerializer();
-		adapter.setSerializer(serializer);
+		Jackson2JsonRedisSerializer<Object> jacksonSerializer = new Jackson2JsonRedisSerializer<>(Object.class);
+		adapter.setSerializer(jacksonSerializer);
 		return adapter;
 	}
  

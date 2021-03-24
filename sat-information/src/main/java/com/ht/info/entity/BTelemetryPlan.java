@@ -91,7 +91,7 @@ public class BTelemetryPlan implements Serializable {
     /**
      * b_satellite表id
      */
-    private Integer satelliteId;
+    private Long satelliteId;
 
     /**
      * 是否是系统自动添加的圈次

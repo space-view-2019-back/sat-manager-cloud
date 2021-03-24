@@ -1,0 +1,90 @@
+server:
+  port: 8001
+
+spring:
+  application:
+    name: sat-information
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+    gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
+      discovery:
+        locator:
+          enabled: true
+  datasource:
+    url: jdbc:postgresql://139.9.206.20:5432/satmanager_cloud
+    username: postgres
+    password: 123456
+    driver-class-name: org.postgresql.Driver
+  mybatis-plus:
+    mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
+    type-aliases-package: com.ht.info.entity  # 注意：对应实体类的路径
+    global-config:
+      db-config:
+        id-type: auto
+  redis:
+    # redis服务器地址（默认为localhost）
+    host: localhost
+    # redis端口（默认为6379）
+    port: 6379
+    # redis访问密码（默认为空）
+    password:
+    lettuce:
+     # redis连接池配置
+      pool:
+       # 从连接池中获取连接最大等待时间（默认为-1，单位为毫秒，负数表示无限）
+        max-wait: 10000
+        # 最大空闲连接数（默认为8，负数表示无限）
+        max-idle: 8
+        # 最大可用连接数（默认为8，负数表示无限）
+        max-active: 8
+    # redis连接超时时间（单位为毫秒）
+    timeout: 5000
+logging:
+  level:
+    root: info
+    com.hr: info
+  datasource:
+    name: postgre_datasource
+    type: com.alibaba.druid.pool.DruidDataSource
+    #druid相关配置
+    druid:
+      #监控统计拦截的filters
+      filters: stat
+      driver-class-name: org.postgresql.Driver
+      #基本属性
+      # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
+      url: jdbc:postgresql://139.9.206.20:5432/satmanager_cloud
+      username: postgres
+      password: 123456
+      #配置初始化大小/最小/最大
+      initial-size: 1
+      min-idle: 1
+      max-active: 35
+      #获取连接等待超时时间
+      max-wait: 60000
+      #间隔多久进行一次检测，检测需要关闭的空闲连接
+      time-between-eviction-runs-millis: 60000
+      #一个连接在池中最小生存的时间
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 'x'
+      test-while-idle: on
+      test-on-borrow: false
+      test-on-return: false
+      #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
+      pool-prepared-statements: false
+      max-pool-prepared-statement-per-connection-size: 35
+# 开启Feign Okhttp
+feign:
+  okhttp:
+    enabled: true
+# Mybatis Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
+  type-aliases-package: com.ht.cloud.entity  # 注意：对应实体类的路径
+  global-config:
+    db-config:
+      id-type: auto
+#  configuration:
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
