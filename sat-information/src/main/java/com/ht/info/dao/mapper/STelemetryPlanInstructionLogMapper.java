@@ -3,7 +3,8 @@ package com.ht.info.dao.mapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
-import com.ht.info.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;

@@ -1,7 +1,7 @@
 package com.ht.info.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.info.entity.BInstructionFormat;
+import com.ht.cloud.entity.BInstructionFormat;
 
 /**
  * <p>

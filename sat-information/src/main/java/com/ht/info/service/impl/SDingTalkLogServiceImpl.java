@@ -5,10 +5,10 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.info.dao.mapper.SDingTalkLogMapper;
-import com.ht.info.entity.SDingTalkLog;
 import com.ht.info.service.ISDingTalkLogService;
 
 /**

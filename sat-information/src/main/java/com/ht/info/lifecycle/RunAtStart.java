@@ -10,11 +10,11 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IRedisService;
 import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.constant.SatInfoGlobalConstant;
-import com.ht.info.entity.BSatellite;
-import com.ht.info.entity.DEnumerate;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
 import com.ht.info.netty.client.receive.BaseReceiveClientInitializer;
 import com.ht.info.service.IBSatelliteService;

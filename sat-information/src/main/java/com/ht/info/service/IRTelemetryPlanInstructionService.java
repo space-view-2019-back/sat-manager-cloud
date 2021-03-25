@@ -1,7 +1,7 @@
 package com.ht.info.service;
 
-import com.ht.info.entity.RTelemetryPlanInstruction;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 
 /**
  * <p>

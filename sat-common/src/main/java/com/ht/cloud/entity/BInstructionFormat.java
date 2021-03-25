@@ -1,4 +1,4 @@
-package com.ht.info.entity;
+package com.ht.cloud.entity;
 
 import java.io.Serializable;
 

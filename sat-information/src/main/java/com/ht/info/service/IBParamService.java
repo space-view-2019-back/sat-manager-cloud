@@ -3,7 +3,7 @@ package com.ht.info.service;
 import java.util.List;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.info.entity.BParam;
+import com.ht.cloud.entity.BParam;
 
 /**
  * <p>

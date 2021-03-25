@@ -22,9 +22,9 @@ import org.springframework.util.CollectionUtils;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.info.config.redis.RedisMessage;
-import com.ht.info.entity.BParam;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
 import cn.hutool.core.util.StrUtil;

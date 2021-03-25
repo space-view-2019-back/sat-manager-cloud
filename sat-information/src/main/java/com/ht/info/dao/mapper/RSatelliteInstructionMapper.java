@@ -1,7 +1,7 @@
 package com.ht.info.dao.mapper;
 
-import com.ht.info.entity.RSatelliteInstruction;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.RSatelliteInstruction;
 
 /**
  * <p>

@@ -5,7 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.info.entity.SDingTalkRobot;
+import com.ht.cloud.entity.SDingTalkRobot;
 
 /**
  * <p>

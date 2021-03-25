@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.info.dao.mapper.SDingTalkRobotMapper">
 	
-	<select id="queryEnableDingTalkRobot" resultType="com.ht.info.entity.SDingTalkRobot">
+	<select id="queryEnableDingTalkRobot" resultType="com.ht.cloud.entity.SDingTalkRobot">
 		 select
 			sdt.id,
 			sdt.remark,

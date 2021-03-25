@@ -4,10 +4,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.entity.BInstructionFormat;
 import com.ht.cloud.service.IRedisService;
 import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.dao.mapper.BInstructionFormatMapper;
-import com.ht.info.entity.BInstructionFormat;
 import com.ht.info.service.IBInstructionFormatService;
 
 /**

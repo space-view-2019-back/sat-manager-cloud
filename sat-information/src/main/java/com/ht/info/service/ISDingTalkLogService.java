@@ -1,7 +1,7 @@
 package com.ht.info.service;
 
+import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.info.entity.SDingTalkLog;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**

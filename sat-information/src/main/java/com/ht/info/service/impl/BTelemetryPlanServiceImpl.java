@@ -3,8 +3,8 @@ package com.ht.info.service.impl;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.info.dao.mapper.BTelemetryPlanMapper;
-import com.ht.info.entity.BTelemetryPlan;
 import com.ht.info.service.IBTelemetryPlanService;
 
 /**

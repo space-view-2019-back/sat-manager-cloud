@@ -14,10 +14,10 @@ import org.springframework.util.CollectionUtils;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiRobotSendRequest;
 import com.dingtalk.api.response.OapiRobotSendResponse;
+import com.ht.cloud.entity.SDingTalkRobot;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.vo.DingTalkMessage;
-import com.ht.info.entity.SDingTalkRobot;
 
 import lombok.extern.slf4j.Slf4j;
 

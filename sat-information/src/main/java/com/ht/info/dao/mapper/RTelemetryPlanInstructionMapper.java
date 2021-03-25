@@ -1,7 +1,7 @@
 package com.ht.info.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.info.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 
 /**
  * <p>
