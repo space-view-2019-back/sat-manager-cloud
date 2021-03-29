@@ -1,4 +1,13 @@
-/sat-common/target/
-/sat-gateway/target/classes/
 /.idea/
-/sat-mpg/target/classes/com/ht/cloud/generator/
+/sat-common/target/
+/sat-data-transmission/target
+/sat-gateway/target/
+/sat-health-monitor/target
+/sat-information/target
+/sat-mpg/target/
+/sat-satellite/target
+/sat-station/target
+/sat-task/target
+/sat-telemetry/target
+/sat-user/target
+/sat-mpg/target
