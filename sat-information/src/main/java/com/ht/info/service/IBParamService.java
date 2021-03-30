@@ -1,7 +1,5 @@
 package com.ht.info.service;
 
-import java.util.List;
-
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BParam;
 
@@ -15,9 +13,6 @@ import com.ht.cloud.entity.BParam;
  */
 public interface IBParamService extends IService<BParam> {
 	
-    List<BParam> listParamByCondition(BParam param);
-    
     BParam getEntityByCache(Long satelliteId,String paraCode);
 
-    // IPage<BParam> listParamsWithJudgePaging(BParam);
 }

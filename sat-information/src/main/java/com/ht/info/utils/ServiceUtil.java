@@ -11,6 +11,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.info.service.IBInstructionFormatService;
 import com.ht.info.service.IBInstructionRuleService;
 import com.ht.info.service.IBPackageService;
+import com.ht.info.service.IBParamDataService;
 import com.ht.info.service.IBParamService;
 import com.ht.info.service.IBSatelliteService;
 import com.ht.info.service.IBTelemetryPlanService;
@@ -72,6 +73,9 @@ public class ServiceUtil {
 	
 	@Autowired
 	public IBParamService paramService;
+	
+	@Autowired
+	public IBParamDataService paramDataService;
 	
 	@Autowired
 	public IBTleService tleService;

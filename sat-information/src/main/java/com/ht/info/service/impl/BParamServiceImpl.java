@@ -31,24 +31,6 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
 	@Autowired
 	public IRedisService redisService;
 	
-    @Override
-    public List<BParam> listParamByCondition(BParam param) {
-        LambdaQueryWrapper<BParam> lambdaQuery = Wrappers.lambdaQuery(BParam.class);
-        String id = param.getId();
-        String paraCode = param.getParaCode();
-        String paraCodeType = param.getParaCodeType();
-        String paraName = param.getParaName();
-        Integer satelliteId = param.getSatelliteId();
-
-        lambdaQuery.eq(StrUtil.isNotBlank(id), BParam::getId, id)
-                .likeRight(StrUtil.isNotBlank(paraCode), BParam::getParaCode, paraCode)
-                .likeRight(StrUtil.isNotBlank(paraCodeType), BParam::getParaCode, paraCodeType)
-                .like(StrUtil.isNotBlank(paraName), BParam::getParaName, paraName)
-                .eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
-                .orderByAsc(BParam::getParaCode);
-        return this.list(lambdaQuery);
-    }
-
     /**
      * 根据卫星ID 和 参数代号获取对应的信息
      */

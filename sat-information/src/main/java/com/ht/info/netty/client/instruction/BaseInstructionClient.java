@@ -10,11 +10,13 @@ import java.util.Map;
 import com.ht.cloud.entity.BInstructionFormat;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RSatelliteInstruction;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.utils.thread.ThreadUtil;
+import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.enums.InstructionStatusEnum;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.BaseClientInitialize;
@@ -50,7 +52,7 @@ public class BaseInstructionClient extends BaseClient {
 		super.connect();
 	}
 	
-    public void sendInstructions() {
+	public void sendInstructions() {
     	
     	/* 检查是否已有相同线程 若有则先停止之前线程 */
         if (this.instructionSendThead != null) {
@@ -80,8 +82,16 @@ public class BaseInstructionClient extends BaseClient {
                 for (String ruleId : beforInstruction.getInstructionRuleId().split(",")) {
                 	BInstructionRule bInstructionRule = ServiceUtil.util.instructionRuleService.getEntityByCache(Long.valueOf(ruleId));
                     BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode());
-                    if (param == null
-                    		|| !bInstructionRule.getRuleValue().equals(param.getParaValue())) {
+                    if (param == null) {
+                        String desc = "前判进行中...";
+                        log.info(msg + desc);
+                        this.setInstructionStatus(temp, InstructionStatusEnum.PREJUDGE_GOING, desc);
+                        ThreadUtil.sleep(this.pollingTime);
+                        continue outer;
+                    }
+                    BParamData dataParam = ServiceUtil.util.paramDataService.lambdaQuery().eq(BParamData::getParamId, param.getId()).orderByDesc(BParamData::getId).last(SatInfoGlobalConstant.FIRST_SQL).one();
+            		if (null == dataParam
+            				|| !bInstructionRule.getRuleValue().equals(dataParam.getParamValue().toString())) {
                         String desc = "前判进行中...";
                         log.info(msg + desc);
                         this.setInstructionStatus(temp, InstructionStatusEnum.PREJUDGE_GOING, desc);
@@ -160,11 +170,13 @@ public class BaseInstructionClient extends BaseClient {
                     	BInstructionRule bInstructionRule = ServiceUtil.util.instructionRuleService.getEntityByCache(Long.valueOf(ruleId));
     					//1。固定值判断不符合预期值
                     	//2。随时间变化类型值 不符合预期值 ，都休眠再次判断 check
-                    	String ruleVal = bInstructionRule.getRuleValue(),
-                    			redisVal = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode()).getParaValue();
-                    	if((bInstructionRule.getRuleType().equals(1) 
-                    			&& !ruleVal.equals(redisVal))
-                    			||(bInstructionRule.getRuleType().equals(2) && ruleVal.equals(redisVal))) {
+                    	String ruleVal = bInstructionRule.getRuleValue();
+                    	BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode());
+                    	BParamData dataParam = ServiceUtil.util.paramDataService.lambdaQuery().eq(BParamData::getParamId, param.getId()).orderByDesc(BParamData::getId).last(SatInfoGlobalConstant.FIRST_SQL).one();
+                    	if(null == dataParam 
+                    			||(bInstructionRule.getRuleType().equals(1) 
+                    			&& !ruleVal.equals(dataParam.getParamValue().toString()))
+                    			||(bInstructionRule.getRuleType().equals(2) && ruleVal.equals(dataParam.getParamValue().toString()))) {
                     		desc = String.format("上注数据块[%s]不符合插入规则", bInstructionRule.getParaCode());
                             log.info(msg + desc);
                             this.setInstructionStatus(temp, InstructionStatusEnum.AFTERJUDGE_GOING, desc);

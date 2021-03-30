@@ -1,15 +1,11 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
 
 /**
  * <p>
@@ -26,10 +22,10 @@ public class BParam implements Serializable, Cloneable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键-UUID
+     * 主键-int8雪花算法
      */
-    @TableId(type = IdType.ASSIGN_UUID)
-    private String id;
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
 
     /**
      * 参数代号
@@ -97,95 +93,7 @@ public class BParam implements Serializable, Cloneable {
     private Double maxValue;
 
     /**
-     * 异常监控类型 1-门限类 2-状态类(DESC中存储的为正常值) 3-状态类(DESC中存储的为异常值) 4-随时间变化类(DESC中存储的为正常变化类型)
-     */
-    private Integer watcherType;
-
-    /**
-     * 异常值描述
-     */
-    private String watcherDesc;
-
-    /**
      * 参数所属卫星id
      */
-    private Integer satelliteId;
-
-    /*========================以下为自定义参数========================*/
-    /**
-     * 是否延遥
-     */
-    @TableField(exist = false)
-    private Boolean isDelay;
-
-    /**
-     * 分包遥测类型： XS-10包 ZB-14包
-     */
-    @TableField(exist = false)
-    private String paraCodeType;
-
-    /**
-     * 源码值未处理前原值
-     */
-    @TableField(exist = false)
-    private String rawValueHex;
-
-    /**
-     * 源码值
-     */
-    @TableField(exist = false)
-    private String rawValue;
-
-    /**
-     * 源码值解析出的工程值
-     */
-    @TableField(exist = false)
-    private String paraValue;
-
-    /**
-     * 源码值解析出的工程值（带符号）
-     */
-    @TableField(exist = false)
-    private String paraValueWithUnit;
-
-    /**
-     * 数据更新时间
-     */
-    @TableField(exist = false)
-    private LocalDateTime dataUpdateTime;
-
-    /**
-     * 星上时间
-     */
-    @TableField(exist = false)
-    private LocalDateTime satelliteTime;
-
-    /**
-     * 遥测包内参数表中参数值是否超出范围
-     */
-    @TableField(exist = false)
-    private Boolean isExceedThreshold;
-
-    /**
-     * 1-超出门限 2-状态类异常 3-随时间变化异常
-     */
-    @TableField(exist = false)
-    private Integer errorFlag;
-
-    /**
-     * 同一参数上一次的工程值
-     */
-    @TableField(exist = false)
-    private String previousParaValue;
-
-    /**
-     * 参数监控设置
-     */
-    @TableField(exist = false)
-    private List<BParamJudge> paramJudgeList;
-
-    @Override
-    public Object clone() throws CloneNotSupportedException {
-        return super.clone();
-    }
+    private Long satelliteId;
 }
