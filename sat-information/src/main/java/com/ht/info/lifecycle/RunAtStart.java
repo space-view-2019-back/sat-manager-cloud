@@ -1,24 +1,25 @@
 package com.ht.info.lifecycle;
 
 import java.util.List;
-import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IRedisService;
-import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
 import com.ht.info.netty.client.receive.BaseReceiveClientInitializer;
 import com.ht.info.service.IBSatelliteService;
 import com.ht.info.service.IDEnumerateService;
+import com.ht.info.utils.TleUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -40,15 +41,24 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.runNettyClientFactory();
     }
+    
+    
+    /**
+     * 临时更新Tle信息，后面通过微服务调用接口
+     */
+    @Scheduled(cron = "0 0 * * * ?")
+    public void tmpRefreshTleInfo() {
+    	TleUtil.getLatestTleData();
+    }
 
     /**
      * 启动NettyClient
      */
     private void runNettyClientFactory() {
     	
-    	  // 从redis获取缓存
-        Map<String, DEnumerate> enumLabelDEnumerateListMap  = iDEnumerateService.getMapEntityByCache();
-    	boolean isTestMode = "1".equals(enumLabelDEnumerateListMap.get("IsTestMode").getValue());
+    	// 从redis获取是否为测试环境
+        DEnumerate demoEnum = iDEnumerateService.getEntityByCache("IsTestMode");
+    	boolean isTestMode = "1".equals(demoEnum.getValue());
         
     	String instructionLabel = 	isTestMode ? SatInfoGlobalConstant.INSTRUCTION + SatInfoGlobalConstant.TEST : SatInfoGlobalConstant.INSTRUCTION; 
     	String receiveLabel = 	isTestMode ? SatInfoGlobalConstant.RECEIVE + SatInfoGlobalConstant.TEST : SatInfoGlobalConstant.RECEIVE; 
@@ -70,7 +80,7 @@ public class RunAtStart implements ApplicationRunner {
         		currentRunServerSize = 0;
         // 从redis获取缓存
         for (DEnumerate receiveClientInfo :receiveClientsInfo) {
-        	String redisKey = String.format(RedisGlobalConstant.SAT_INFORMATION_SERVER_LOCK_KEY, receiveClientInfo.getName());
+        	String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getName());
         	//已经完成分配的服务,但是含有未完成分配的服务
         	if(currentRunServerSize < needRunServerSize
         			|| (needRunServerSize == currentRunServerSize

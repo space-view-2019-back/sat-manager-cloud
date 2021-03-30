@@ -5,7 +5,6 @@ import java.util.concurrent.TimeUnit;
 
 import javax.annotation.Resource;
 
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -13,10 +12,11 @@ import org.springframework.util.ObjectUtils;
 
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.SDingTalkRobot;
-import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.DingTalkMessage;
-import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.dao.mapper.SDingTalkRobotMapper;
 import com.ht.info.service.ISDingTalkRobotService;
 import com.ht.info.utils.RobotHelperUtil;
@@ -39,35 +39,21 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	public RedisTemplate<String, Object> redisTemplate;
 	
 	@Autowired
-	SDingTalkRobotMapper sDingTalkRobotMapper;
+	public SDingTalkRobotMapper sDingTalkRobotMapper;
 	
 	/**
-	 * 发送群消息到钉钉
+	 * 发送群消息到钉钉 true 发送成功 false 失败
 	 */
 	@Override
-	public void sendDingTalkMessage(DingTalkMessage msg) {
-		//待移走
-		if(ObjectUtils.isEmpty(msg.getSatelliteId())
-				|| StringUtils.isEmpty(msg.getTitle())
-				|| StringUtils.isEmpty(msg.getContent())
-				|| ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(msg.getType()))) {
-			log.error("msg error  "+JSON.toJSONString(msg));
-		}
+	public boolean sendDingTalkMessage(DingTalkMessage msg) {
 		SDingTalkRobot robot = getSDingTalkRobot(msg);
-		//没有闲置机器人,1S 后重新尝试匹配
-		if(ObjectUtils.isEmpty(robot)) {
-			try {
-				Thread.sleep(1000);
-			}catch (Exception e) {}
-			sendDingTalkMessage(msg);
-			return ;
-		}
 		try {
-			RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+			return RobotHelperUtil.sendMessageByMarkdown(msg, robot);
 		}catch (Exception e) {
 			log.error(JSON.toJSONString(robot));
-			e.printStackTrace();
+			log.error(e.getMessage());
 		}
+		return false;
 	}
 	
 	/**
@@ -78,7 +64,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	private SDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
 		List<SDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(),msg.getLevel()) ;
 		for (SDingTalkRobot robot : robotList) {
-			String robotCountKey = String.format(RedisGlobalConstant.INFO_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
+			String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
 			Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
 			if(robotCount.equals(1L)) {
 				redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);
@@ -93,15 +79,14 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 		return null;
 	}
 	
-	@SuppressWarnings("unchecked")
 	private List<SDingTalkRobot> getDingTalkRobot(Long satelliteId,Integer level) {
-		 String redisKey = String.format(RedisGlobalConstant.INFO_DING_TALK_ROBOT_SATELLITE_ID_LEVEL, satelliteId,level);
-		 Object  robotObj =   redisTemplate.opsForValue().get(redisKey);
+		 String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL, satelliteId,level);
+		 Object robotObj =   redisTemplate.opsForValue().get(redisKey);
 		 if(ObjectUtils.isEmpty(robotObj)) {
 			 List<SDingTalkRobot> robotList =  sDingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level);
-			 redisTemplate.opsForValue().set(redisKey, robotList);
+			 redisTemplate.opsForValue().set(redisKey,JacksonUtil.toJsonString(robotList));
 			 return robotList;
 		 }
-		 return (List<SDingTalkRobot>) robotObj;
-	 }
+		 return JacksonUtil.parseObject(robotObj.toString(), new TypeReference<List<SDingTalkRobot>>() {});
+	}
 }

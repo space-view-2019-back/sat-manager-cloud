@@ -1,8 +1,5 @@
 package com.ht.info.service;
 
-import java.util.List;
-import java.util.Map;
-
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.DEnumerate;
 
@@ -24,5 +21,5 @@ public interface IDEnumerateService extends IService<DEnumerate> {
            * 枚举d_enumerate表缓存信息，如无缓存，走DB并添加缓存
      * @return
      */
-    Map<String, DEnumerate> getMapEntityByCache();
+    DEnumerate getEntityByCache(String label);
 }

@@ -41,7 +41,6 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
          pipeline.addLast(new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
          pipeline.addLast("encoder", new StringEncoder());
          pipeline.addLast("decoder", new BytesToHexDecoder());
-         log.info(client.getClientDesc()+"==>>"+client.getClass());
          if(client instanceof BaseInstructionClient) {
         	 pipeline.addLast("handler", new BaseInstructionClientHandler(client));
          }else {

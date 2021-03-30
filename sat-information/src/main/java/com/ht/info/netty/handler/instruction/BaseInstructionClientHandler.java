@@ -1,6 +1,6 @@
 package com.ht.info.netty.handler.instruction;
 
-import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.handler.BaseClientHandler;
 import com.ht.info.utils.ServiceUtil;
@@ -26,7 +26,7 @@ public class BaseInstructionClientHandler extends BaseClientHandler {
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3) {
         	//从redis 里获取对于的值
-        	String checkKey = String.format(RedisGlobalConstant.NETTY_CLIENT_DISABLE_LOG_FLAG_KEY, this.handlerDesc);
+        	String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
         	ServiceUtil.util.redisService.set(checkKey,true);
         	this.client.reconnect();
             this.timeCount = 0;

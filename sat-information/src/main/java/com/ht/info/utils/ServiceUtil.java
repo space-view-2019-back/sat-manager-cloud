@@ -1,17 +1,20 @@
 package com.ht.info.utils;
 
 import javax.annotation.PostConstruct;
+import javax.annotation.Resource;
 
+import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.service.IRedisService;
 import com.ht.info.service.IBInstructionFormatService;
 import com.ht.info.service.IBInstructionRuleService;
 import com.ht.info.service.IBPackageService;
+import com.ht.info.service.IBParamService;
 import com.ht.info.service.IBSatelliteService;
 import com.ht.info.service.IBTelemetryPlanService;
+import com.ht.info.service.IBTleService;
 import com.ht.info.service.IDEnumerateService;
 import com.ht.info.service.IRSatelliteInstructionService;
 import com.ht.info.service.IRTelemetryPlanInstructionService;
@@ -66,6 +69,15 @@ public class ServiceUtil {
 	
 	@Autowired
 	public IRedisService redisService;
+	
+	@Autowired
+	public IBParamService paramService;
+	
+	@Autowired
+	public IBTleService tleService;
+	
+	@Resource
+	public DefaultMQProducer defaultMQProducer;
 	
     @PostConstruct
     public void init() {

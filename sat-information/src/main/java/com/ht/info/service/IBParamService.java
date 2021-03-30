@@ -14,7 +14,10 @@ import com.ht.cloud.entity.BParam;
  * @since 2020-06-18
  */
 public interface IBParamService extends IService<BParam> {
+	
     List<BParam> listParamByCondition(BParam param);
+    
+    BParam getEntityByCache(Long satelliteId,String paraCode);
 
     // IPage<BParam> listParamsWithJudgePaging(BParam);
 }

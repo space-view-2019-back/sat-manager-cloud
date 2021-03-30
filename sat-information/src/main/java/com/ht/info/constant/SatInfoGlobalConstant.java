@@ -10,4 +10,7 @@ public class SatInfoGlobalConstant {
     public static final String INSTRUCTION ="Instruction";
     
     public static final String TEST ="Test";
+    
+    /* 项目基目录  */
+    public static final String BASE_PATH = "C:\\satmanager\\";
 }

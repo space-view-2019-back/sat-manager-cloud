@@ -1,17 +1,15 @@
 package com.ht.info.service.impl;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 import javax.annotation.Resource;
 
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.DEnumerate;
-import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.info.dao.mapper.DEnumerateMapper;
 import com.ht.info.service.IDEnumerateService;
 
@@ -27,27 +25,22 @@ import com.ht.info.service.IDEnumerateService;
 public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumerate> implements IDEnumerateService {
 
 	@Resource
-	private RedisTemplate<String, Object> redisTemplate;
+	private IRedisService redisService;
 	
 	@Override
     public DEnumerate getOneByLabel(String label) {
         return this.lambdaQuery().eq(DEnumerate::getLabel, label).one();
     }
 
-	@SuppressWarnings("unchecked")
 	@Override
-	public Map<String, DEnumerate> getMapEntityByCache() {
-		if(!redisTemplate.hasKey(RedisGlobalConstant.INFO_DENUMERATE_ALL)) {
-			List<DEnumerate> enumerateList = this.lambdaQuery()
-	                .eq(DEnumerate::getStatus, 1).orderByAsc(DEnumerate::getLabel, DEnumerate::getSort).list();
-			Map<String, DEnumerate> retMap = new HashMap<String, DEnumerate>();
-			for (DEnumerate dEnumerate : enumerateList) {
-				retMap.put(dEnumerate.getLabel(), dEnumerate);
-			}
-			redisTemplate.opsForValue().set(RedisGlobalConstant.INFO_DENUMERATE_ALL, retMap);
-			return retMap;
-		}else {
-			return  (Map<String, DEnumerate>) redisTemplate.opsForValue().get(RedisGlobalConstant.INFO_DENUMERATE_ALL);
+	public DEnumerate getEntityByCache(String label) {
+		String redisKey = 	String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DENUMERATE_LABLE, label);
+		Object redisObj =   redisService.get(redisKey);
+		if(ObjectUtils.isEmpty(redisObj)) {
+			DEnumerate ety = this.lambdaQuery().eq(DEnumerate::getLabel, label).one();
+			redisService.set(redisKey, ety);
+			return ety;
 		}
+		return  JacksonUtil.parseObject(redisObj.toString(),DEnumerate.class);
 	}
 }

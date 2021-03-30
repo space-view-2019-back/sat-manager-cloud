@@ -69,8 +69,7 @@ public class BaseInstructionClient extends BaseClient {
                     this.stopSendThread = false;
                     break;
                 }
-                Map<String, BParam> paraCodeParamMap = new HashMap<>();
-
+                
                 /* 获取指令 */
                 RTelemetryPlanInstruction temp = instructionList.get(0);
 
@@ -80,7 +79,7 @@ public class BaseInstructionClient extends BaseClient {
                 RSatelliteInstruction beforInstruction = ServiceUtil.util.satelliteInstructionService.getEntityByCache(getSatelliteId(), 1);
                 for (String ruleId : beforInstruction.getInstructionRuleId().split(",")) {
                 	BInstructionRule bInstructionRule = ServiceUtil.util.instructionRuleService.getEntityByCache(Long.valueOf(ruleId));
-                    BParam param = paraCodeParamMap.get(bInstructionRule.getParaCode());
+                    BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode());
                     if (param == null
                     		|| !bInstructionRule.getRuleValue().equals(param.getParaValue())) {
                         String desc = "前判进行中...";
@@ -156,14 +155,13 @@ public class BaseInstructionClient extends BaseClient {
                         }
                     }
                     msg = "数据块上注::指令后判\r\n" + "指令序号为:" + sort + "\r\n指令描述为:" + description + "\r\n";
-                    paraCodeParamMap = new HashMap<>();
                     
                     for (String ruleId : afterInstruction.getInstructionRuleId().split(",")) {
                     	BInstructionRule bInstructionRule = ServiceUtil.util.instructionRuleService.getEntityByCache(Long.valueOf(ruleId));
     					//1。固定值判断不符合预期值
                     	//2。随时间变化类型值 不符合预期值 ，都休眠再次判断 check
                     	String ruleVal = bInstructionRule.getRuleValue(),
-                    			redisVal = paraCodeParamMap.get(bInstructionRule.getParaCode()).getParaValue();
+                    			redisVal = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode()).getParaValue();
                     	if((bInstructionRule.getRuleType().equals(1) 
                     			&& !ruleVal.equals(redisVal))
                     			||(bInstructionRule.getRuleType().equals(2) && ruleVal.equals(redisVal))) {

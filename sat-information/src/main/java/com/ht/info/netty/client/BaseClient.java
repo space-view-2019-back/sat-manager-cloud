@@ -2,11 +2,11 @@ package com.ht.info.netty.client;
 
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.DingTalkMessage;
-import com.ht.info.constant.RedisGlobalConstant;
 import com.ht.info.utils.ServiceUtil;
 
 import io.netty.bootstrap.Bootstrap;
@@ -104,14 +104,14 @@ public class BaseClient {
 
     protected void onConnectSuccess() {
         /* 若为一定时间未收到消息程序自动与服务器断开重连则不提示消息 */
-    	String checkKey = String.format(RedisGlobalConstant.NETTY_CLIENT_DISABLE_LOG_FLAG_KEY, this.clientDesc);
+    	String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
     	Object checkVal = ServiceUtil.util.redisService.get(checkKey);
     	if (null == checkVal
                 || !Boolean.valueOf(checkVal.toString())) {
     		String info = clientDesc + ",成功与服务器连接 "+ this.host+" : "+this.port;
             log.info(info);
     	}
-    	String redisKey = String.format(RedisGlobalConstant.SAT_INFORMATION_SERVER_LOCK_KEY, clientDesc);
+    	String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
         //避免实际启动服务的数量和数据库配置的数量不一致
     	ServiceUtil.util.redisService.set(redisKey, clientDesc,30);
     	ServiceUtil.util.redisService.set(checkKey, false);
@@ -121,7 +121,7 @@ public class BaseClient {
     protected void onConnectFail() {
     	connectFailTimes ++;
     	//首次连接失败 或者连接次数超过10次，仍未连接成功
-    	log.info(clientDesc +" 尝试连接次数==>>" +connectFailTimes);
+    	log.info(clientDesc+":"+this.port +" 尝试连接次数==>>" +connectFailTimes);
         if (!isConnectInterrupted
         		|| connectFailTimes > 10) {
            DingTalkMessage msg = new DingTalkMessage(satelliteId,clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());

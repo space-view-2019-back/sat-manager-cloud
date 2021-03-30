@@ -16,15 +16,18 @@ import javax.websocket.Session;
 import javax.websocket.server.PathParam;
 import javax.websocket.server.ServerEndpoint;
 
+import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
+import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.info.config.redis.RedisMessage;
+import com.ht.cloud.vo.WebSocketMessage;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
 import cn.hutool.core.util.StrUtil;
@@ -40,8 +43,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @ServerEndpoint(value = "/infoWebSocket/{userIp}", configurator = SatEndpointConfigure.class)
+@RocketMQMessageListener(topic ="websocket_push_msg",consumerGroup = "consumer_websocket_push_msg_group")
 @Scope("prototype")
-public class InfoWebSocket implements RedisMessage{
+public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
     private static final AtomicInteger OnlineCount = new AtomicInteger(0);
 
@@ -142,7 +146,7 @@ public class InfoWebSocket implements RedisMessage{
     /**
      * 群发遥测消息
      */
-    public static void sendParamsToSatManager(Map<String, List<BParam>> packageCodeTypeBParamsMap, Integer satellite) {
+    public static void sendParamsToSatManager(Map<String, List<BParam>> packageCodeTypeBParamsMap, Long satellite) {
         for (InfoWebSocket infoWebSocket : webSocketSet) {
             /* id格式为  satManager_satelliteId_packageCode_uuid */
             String userId = infoWebSocket.getUserId();
@@ -159,7 +163,7 @@ public class InfoWebSocket implements RedisMessage{
             if ("undefined".equals(split[1])) {
                 continue;
             }
-            Integer satelliteId = Integer.parseInt(split[1]);
+            Long satelliteId = Long.valueOf(split[1]);
             if (!satelliteId.equals(satellite)) {
                 continue;
             }
@@ -204,26 +208,16 @@ public class InfoWebSocket implements RedisMessage{
     }
 
 	@Override
-	public void receiveMessage(String message) {
-		log.info(message);
-//		sendInfo(message);
-	}
-
-	@Override
-	public  void receiveNormalMessage(String message) {
-		log.info("receiveNormalMessage: "+message);
-		JSONArray json = JSON.parseArray(message);
-		sendNormalInfo(json.getString(0), json.getString(1));
-		
-	}
-
-	@SuppressWarnings({ "unchecked", "static-access" })
-	@Override
-	public  void receiveParamsToSatMessage(String message) {
-		log.info("receiveParamsToSatMessage: "+message);
-		JSONArray json = JSON.parseArray(message);
-		HashMap<String, List<BParam>> paramMap = json.parseObject(json.getString(0), HashMap.class);
-		sendParamsToSatManager(paramMap,json.getInteger(1));
+	public void onMessage(WebSocketMessage message) {
+		log.info("websocket_push_msg => "+JSON.toJSONString(message));
+		if(WebSocketPushEnum.ALL.getType().equals(message.getType())) {
+			sendInfo(message.getContent());
+		}else if(WebSocketPushEnum.USER_ID.getType().equals(message.getType())) {
+			sendNormalInfo(message.getContent(), message.getUserId());
+		}else {
+			HashMap<String, List<BParam>> paramMap = JacksonUtil.parseObject(message.getContent(), new TypeReference<HashMap<String, List<BParam>>>() {});
+			sendParamsToSatManager(paramMap, message.getSatelliteId());
+		}
 	}
 	
 }

@@ -36,7 +36,7 @@ public class RobotHelperUtil {
      */
     private static final String MSG_TYPE_MARKDOWN = "markdown";
 
-    public static void sendMessageByMarkdown(DingTalkMessage msg,SDingTalkRobot robot) {
+    public static boolean sendMessageByMarkdown(DingTalkMessage msg,SDingTalkRobot robot) {
        DefaultDingTalkClient client = getInstanceSignUrl(robot);
        
        StringBuffer markdownText =  new StringBuffer(msg.getContent());
@@ -78,7 +78,8 @@ public class RobotHelperUtil {
        /* 记录钉钉消息 */
        Boolean isSendSuccess = (null != response  && response.isSuccess());
        ServiceUtil.util.dingTalkLogService.save(DingTalkLogEnum.getEntityByCode(msg.getType()), msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
-   }
+       return isSendSuccess;
+    }
    
     /* 根据信息Title 自动在信息第一句加上对应型号名称 */
     private static String addTitleAndTime(String title, String markdownText) {

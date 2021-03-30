@@ -1,15 +1,20 @@
 package com.ht.cloud.generator;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.toolkit.StringPool;
 import com.baomidou.mybatisplus.generator.AutoGenerator;
 import com.baomidou.mybatisplus.generator.InjectionConfig;
-import com.baomidou.mybatisplus.generator.config.*;
+import com.baomidou.mybatisplus.generator.config.DataSourceConfig;
+import com.baomidou.mybatisplus.generator.config.FileOutConfig;
+import com.baomidou.mybatisplus.generator.config.GlobalConfig;
+import com.baomidou.mybatisplus.generator.config.PackageConfig;
+import com.baomidou.mybatisplus.generator.config.StrategyConfig;
+import com.baomidou.mybatisplus.generator.config.TemplateConfig;
 import com.baomidou.mybatisplus.generator.config.po.TableInfo;
 import com.baomidou.mybatisplus.generator.config.rules.NamingStrategy;
 import com.baomidou.mybatisplus.generator.engine.FreemarkerTemplateEngine;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -20,11 +25,11 @@ import java.util.List;
 
 public class CodeGenerator {
     /* 模块名 */
-    private final static String outputModuleName = "sat-common";
+    private final static String outputModuleName = "sat-station";
     /* 模块下包名 */
-    private final static String packageName = "com.ht.cloud";
+    private final static String packageName = "com.ht.station";
     /* 表名，多个英文逗号分割 */
-    private final static String tableName = "b_curve";
+    private final static String tableName = "b_station,r_station_detail";
 
     /**
      * RUN THIS
@@ -39,14 +44,14 @@ public class CodeGenerator {
         String outputPath = projectPath + "/" + outputModuleName + "/src/main/java";
         gc.setOutputDir(outputPath);
         System.out.println("生成文件的路径为： " + outputPath);
-        gc.setAuthor("JiachengLai");
+        gc.setAuthor("wh");
         gc.setOpen(false);
         mpg.setGlobalConfig(gc);
 
         // 数据源配置
         DataSourceConfig dsc = new DataSourceConfig();
         // dsc.setUrl("jdbc:postgresql://127.0.0.1:5432/satmanager_cloud");
-        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager_cloud");
+        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager");
         // dsc.setSchemaName("public");
         dsc.setDriverName("org.postgresql.Driver");
         dsc.setUsername("postgres");
@@ -56,7 +61,7 @@ public class CodeGenerator {
         // 包配置
         PackageConfig pc = new PackageConfig();
         pc.setParent(packageName);
-        // 若这里设置了moduleName 则会变成 com.ht.模块名.xxx
+        // 若这里设置了moduleName 则会变成 com.ht.模名块.xxx
         // pc.setModuleName(scanner("模块名"));
         // pc.setModuleName(outputModuleName);
         // 这里设为null比较好 不适合设为"" 因为生成controller中@RequestMapping("/moduleName/tableName") 设为""会变成 //tableName

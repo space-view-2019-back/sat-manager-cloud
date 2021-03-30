@@ -2,11 +2,13 @@ package com.ht.info.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.service.IRedisService;
-import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.info.dao.mapper.BInstructionRuleMapper;
 import com.ht.info.service.IBInstructionRuleService;
 
@@ -26,12 +28,13 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 	
 	@Override
 	public BInstructionRule getEntityByCache(Long id) {
-		String redisKey = String.format(RedisGlobalConstant.INFO_BINSTRUCTION_RULE_ID, id);
-		if (!redisService.hasKey(redisKey)) {
+		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BINSTRUCTION_RULE_ID, id);
+		Object redisObj =   redisService.get(redisKey);
+		if(ObjectUtils.isEmpty(redisObj)) {
 			BInstructionRule ety = lambdaQuery().eq(BInstructionRule::getId, id).one();
-			redisService.set(redisKey, ety);
+			redisService.set(redisKey,  JacksonUtil.toJsonString(redisObj));
 			return ety;
 		}
-		return (BInstructionRule) redisService.get(redisKey);
+		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionRule.class);
 	}
 }

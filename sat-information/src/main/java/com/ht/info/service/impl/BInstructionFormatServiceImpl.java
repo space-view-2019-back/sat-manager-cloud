@@ -2,11 +2,13 @@ package com.ht.info.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstructionFormat;
 import com.ht.cloud.service.IRedisService;
-import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.info.dao.mapper.BInstructionFormatMapper;
 import com.ht.info.service.IBInstructionFormatService;
 
@@ -26,13 +28,14 @@ public class BInstructionFormatServiceImpl extends ServiceImpl<BInstructionForma
 	
 	@Override
 	public BInstructionFormat getEntityByCache(Long satelliteId) {
-		String redisKey = String.format(RedisGlobalConstant.INFO_BINSTRUCTION_FORMAT_SATELLITE_ID, satelliteId);
-		if (!redisService.hasKey(redisKey)) {
+		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BINSTRUCTION_FORMAT_SATELLITE_ID, satelliteId);
+		Object redisObj =   redisService.get(redisKey);
+		if(ObjectUtils.isEmpty(redisObj)) {
 			BInstructionFormat ety = lambdaQuery().eq(BInstructionFormat::getSatelliteId, satelliteId).one();
-			redisService.set(redisKey, ety);
+			redisService.set(redisKey, JacksonUtil.toJsonString(redisObj));
 			return ety;
 		}
-		return (BInstructionFormat) redisService.get(redisKey);
+		return  JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionFormat.class);
 	}
 
 }

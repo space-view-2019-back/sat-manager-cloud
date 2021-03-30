@@ -15,5 +15,5 @@ import com.ht.cloud.vo.DingTalkMessage;
 public interface ISDingTalkRobotService extends IService<SDingTalkRobot> {
 
 	
-	void sendDingTalkMessage(DingTalkMessage msg);
+	boolean sendDingTalkMessage(DingTalkMessage msg);
 }

@@ -10,6 +10,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>sat-information</artifactId>
+    
+    <properties>
+        <orekit.version>10.2</orekit.version>
+    </properties>
 
     <dependencies>
         <!-- Nacos Discovery -->
@@ -36,6 +40,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        
+        <dependency>
+            <groupId>org.orekit</groupId>
+            <artifactId>orekit</artifactId>
+            <version>${orekit.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
         </dependency>
 
  		<!--钉钉工具包-->

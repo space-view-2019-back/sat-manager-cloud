@@ -4,14 +4,18 @@ import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
-import com.alibaba.fastjson.JSON;
+import org.apache.rocketmq.common.message.Message;
+
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketmqGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.cloud.vo.WarningInfo;
-import com.ht.info.constant.RedisGlobalConstant;
+import com.ht.cloud.vo.WebSocketMessage;
 import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
@@ -47,6 +51,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         if (!this.isReceiving) {
             this.onReceiveBegin();
         }
+        client.sendData("0x00050101");
         //#### call 微服务 进行遥测数据解析
         //service.call(msg);
 
@@ -64,7 +69,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3) {
             //从redis 里获取对于的值
-        	String checkKey = String.format(RedisGlobalConstant.NETTY_CLIENT_DISABLE_LOG_FLAG_KEY, this.handlerDesc);
+        	String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
         	ServiceUtil.util.redisService.set(checkKey,true);
             this.client.reconnect();
             this.timeCount = 0;
@@ -87,8 +92,14 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
-        Object[] objArray = {warningInfo,"trackDisplayPage"};
-        ServiceUtil.util.redisService.convertAndSend(RedisGlobalConstant.REDIS_SEND_NORMAI_INFO_CHANNEL, JSON.toJSON(objArray).toString());
+        WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
+        Message sendMsg = new Message(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(msgInfo).getBytes());
+        try {
+        	 ServiceUtil.util.defaultMQProducer.send(sendMsg);
+		} catch (Exception e) {
+			log.error(e.getMessage());
+			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");
+		}
         
         /* 清空历史错误记录数据 */
         // DataCacheUtil.satelliteIdBParamValueErrorMap.put(satelliteId, new HashMap<>());
@@ -147,9 +158,15 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
        
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
-        Object[] objArray = {warningInfo,"trackDisplayPage"};
-        ServiceUtil.util.redisService.convertAndSend(RedisGlobalConstant.REDIS_SEND_NORMAI_INFO_CHANNEL, objArray);
-
+        WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
+        Message sendMsg = new Message(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(msgInfo).getBytes());
+        try {
+        	 ServiceUtil.util.defaultMQProducer.send(sendMsg);
+		} catch (Exception e) {
+			log.error(e.getMessage());
+			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");
+		}
+        
         /* 停止指令发送程序 */
         if(null != instructionClient) {
         	instructionClient.interruptSendError("遥测接收结束,指令上注程序停止");
