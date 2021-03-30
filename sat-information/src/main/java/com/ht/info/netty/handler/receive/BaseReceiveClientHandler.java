@@ -4,8 +4,6 @@ import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
-import org.apache.rocketmq.common.message.Message;
-
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketmqGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -93,9 +91,8 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
-        Message sendMsg = new Message(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(msgInfo).getBytes());
         try {
-        	 ServiceUtil.util.defaultMQProducer.send(sendMsg);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");
@@ -159,9 +156,8 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
-        Message sendMsg = new Message(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(msgInfo).getBytes());
         try {
-        	 ServiceUtil.util.defaultMQProducer.send(sendMsg);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");

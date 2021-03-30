@@ -4,6 +4,7 @@ import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
 
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -80,8 +81,8 @@ public class ServiceUtil {
 	@Autowired
 	public IBTleService tleService;
 	
-	@Resource
-	public DefaultMQProducer defaultMQProducer;
+	@Autowired
+	public RocketMQTemplate rocketMQTemplate;
 	
     @PostConstruct
     public void init() {
