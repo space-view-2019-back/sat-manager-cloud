@@ -1,0 +1,464 @@
+package com.ht.cloud.bo.pkg;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.utils.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.stream.Collectors;
+
+import static com.ht.cloud.enums.RawValueTypeEnum.getEnumByType;
+
+/**
+ * @program: sat_manager
+ * @description: 苏丹一号遥测包对象
+ * @author: JiachengLai
+ * @create: 2021-01-08
+ **/
+
+@Getter
+@Setter
+@Slf4j
+public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
+    /* 包识别区 */
+    private String version;                     // 版本号(Bin)
+    private String type;                        // 类型，用于与遥控包区分(Bin)
+    private String subHeaderSign;               // 副导头标识(Bin)
+    /* 应用过程识别中包含字段 */
+    private String packageContentType;          // 应用过程识别(包内容种类),二进制
+    private String delayFlag;                   // 延时遥测标志(Bin)
+    private String packageType;                 // 遥测包种类(Bin)
+    /* 包顺序控制区 */
+    private String groupSign;                   // 分组标志(Bin)
+    private String packageCount;                // 包顺序计数(Bin)
+    /* 包长 */
+    private String packageLen;                  // 包长(Bin)
+    /* 包数据域 */
+    private String packageData;                 // 包数据域(Bin)
+
+    /* 自定义参数 */
+    private boolean isDelayed;                  // 是否是延遥,true-延时 false-实时
+    private BPackage bPackage;                  // 对应的遥测包
+    private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
+    List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
+
+
+    public SuSatTypeTelemetryPackage() {
+    }
+
+    @Override
+    public void unpack() {
+        /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
+        long satelliteId = this.frame.getSatelliteId();
+        Object pkgParams = ServiceUtil.serviceUtil.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), this.bPackage.getPkgCode());
+        if (pkgParams == null) {
+            log.info("{},无此类型包（{}）参数", this.frame.getSatellite().getCnName(), this.bPackage.getPkgCode());
+            return;
+        }
+        List<BParam> params = JacksonUtil.parseObject(pkgParams.toString(), new TypeReference<List<BParam>>() {
+        });
+
+        /* 如果是固定遥测包，且所解析参数为星时，则将最新星时放到Redis中备用 */
+        if (this.packageType.equals(this.frame.getFixedPackageCode())) {
+            /* 获取星时配置 */
+            ObjectNode packageConfig = this.frame.getPackageConfig();
+            JsonNode satelliteTimeCode = packageConfig.get("satelliteTimeCode");
+            JsonNode baseTime = packageConfig.get("baseTime");
+            if (satelliteTimeCode.isNull()) {
+                throw new RuntimeException("packageConfig中未配置satelliteTimeCode");
+            }
+            if (baseTime.isNull()) {
+                throw new RuntimeException("packageConfig中未配置baseTime");
+            }
+            /* 获取星时参数解析规则 */
+            String paramJson = ServiceUtil.serviceUtil.redisService.hGet(
+                    String.format(RedisGlobalConstant.HASH_SMC_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
+                    , satelliteTimeCode.asText()).toString();
+            String rawValue = this.getRawValue(JacksonUtil.parseObject(paramJson, BParam.class));
+            /* 获取当前星时 */
+            LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
+            LocalDateTime satelliteTime = baseLocalDateTime.plusSeconds(Integer.parseInt(rawValue, 16));
+            /* 将星时放入缓存 */
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId)
+                    , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime", DateUtil.formatByDefault(satelliteTime), 600);
+        }
+
+        /* 获取当时星时 */
+        Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId)
+                , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
+        if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
+            log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", this.frame.getSatellite().getCnName());
+            Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
+            List<SuSatTypeTelemetryPackage> packageList;
+            if (packages == null) {
+                packageList = new ArrayList<>();
+            } else {
+                packageList = JacksonUtil.parseObject(packages.toString(), new TypeReference<List<SuSatTypeTelemetryPackage>>() {
+                });
+            }
+            packageList.add(this);
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId)
+                    , "telemetryPackages", JacksonUtil.toJsonString(packageList));
+            return;
+        }
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss");
+        int bParamListLength = params.size();
+        final CountDownLatch latch = new CountDownLatch(bParamListLength);
+        for (int i = 0; i < bParamListLength; i++) {
+            int finalI = i;
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    /* 参数解析 */
+                    BParam bParam = params.get(finalI);
+                    String rawValue = this.getRawValue(bParam);
+                    Double unhandledParamValue = this.getUnhandledParamValue(bParam, rawValue);
+                    Double paramValue = this.getParamValue(bParam, unhandledParamValue);
+                    paramValue = Double.parseDouble(String.format("%.4f", paramValue)); // double/float精确到小数点后四位
+                    String paramValueDesc = this.getParamValueDesc(bParam, paramValue);
+
+                    /* 构建BParamData */
+                    BParamData paramData = new BParamData();
+                    paramData.setRawValue(rawValue);
+                    paramData.setParamValue(paramValue);
+                    paramData.setParamValueDetail(paramValueDesc);
+                    paramData.setDelayFlag(this.isDelayed);
+                    paramData.setSatelliteTime(satelliteTime);
+                    paramData.setInsertTime(LocalDateTime.now());
+                    paramData.setParamId(bParam.getId());
+                    paramData.setSatelliteId(bParam.getId());
+
+                    /* MQ发送给健康判断微服务 */
+                    ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, paramData);
+                } catch (Exception e) {
+                    log.error("参数解析异常", e);
+                } finally {
+                    /* 计数器计数 */
+                    latch.countDown();
+                }
+            });
+        }
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * 根据参数在参数表中的偏移量、长度、掩码值获得参数源码的二进制值
+     */
+    public String getRawValue(BParam bParam) {
+        /* 获得参数表中当前参数偏移量 和 长度 及 掩码*/
+        Integer paramOffset = bParam.getParaOffset();
+        Integer paraLen = bParam.getParaLen();
+        String paraMask = bParam.getParaMask().trim().substring(2);// 去掉0x
+        int paraMaskLength = paraMask.length();
+
+        /* 根据值和掩码得出值 */
+        String valueBin = StrUtil.subWithLength(this.packageData, paramOffset << 3, paraLen << 3);
+        Long valueLong = Long.parseLong(valueBin, 2);
+        Long paraMaskLong = Long.parseLong(paraMask, 16);
+        long tempResultLong = valueLong & paraMaskLong;
+
+        /* 根据掩码值中末尾0的个数获得源码二进制值所占位 */
+        String paraMaskBinStr = HexUtil.toFixedLengthBinString(paraMaskLong, paraMaskLength << 2);// 掩码值的二进制字符串
+        int valueOffset = 0;
+        for (int j = paraMaskBinStr.length() - 1; j >= 0; j--) {
+            if (paraMaskBinStr.charAt(j) == '0') {
+                valueOffset++;
+            } else {
+                break;
+            }
+        }
+        Long resultLong = tempResultLong >> valueOffset;
+
+        return HexUtil.toFixedLengthHexString(resultLong, paraMaskLength);
+    }
+
+    @Override
+    Double getUnhandledParamValue(BParam param, String rawValue) {
+        Double unhandledParamValue = null;
+        RawValueTypeEnum rawValueType = getEnumByType(param.getRawValueType());
+        ProcIdTypeEnum procId = ProcIdTypeEnum.getEnumByType(param.getProcId());
+        String rawValueBin = HexUtil.hex2Bin(rawValue);
+        switch (rawValueType) {
+            case DOUBLE:// 双精度
+                /* 双精度可能用于的处理方法为 双精度和补码曲线 */
+                if (ProcIdTypeEnum.COMPLEMENT_CURVE == procId) { // 补码曲线
+                    // 第一位为符号位 截取出来得到最终值
+                    char sign = rawValueBin.charAt(0);// 符号位
+                    String numStr = rawValueBin.substring(1);// 数值
+                    unhandledParamValue = (double) (Integer.parseInt(numStr, 2) * (sign == '0' ? 1 : -1));
+                } else if (ProcIdTypeEnum.DOUBLE == procId) {    // 双精度
+                    // 转为double
+                    unhandledParamValue = HexUtil.radixStr2Double(rawValueBin, 2);
+                }
+                break;
+            case FLOAT:// 浮点数
+                /* 浮点数可能用于的处理方法为 浮点、曲线、温度 */
+                if (ProcIdTypeEnum.TEMPERATURE == procId || ProcIdTypeEnum.CURVE == procId || ProcIdTypeEnum.COMPLEMENT_CURVE == procId) { // 温度/曲线
+                    // 转为无符号整形
+                    unhandledParamValue = (double) Long.parseLong(rawValueBin, 2);
+                } else if (ProcIdTypeEnum.FLOAT == procId) {
+                    // 转为float
+                    unhandledParamValue = Double.valueOf(HexUtil.radixStr2Float(rawValueBin, 2));
+                }
+                break;
+            case UNSIGNED_INTEGER:// 无符号整数
+                // 转为Long达到无符号整数目的
+                unhandledParamValue = (double) Long.parseLong(rawValueBin, 2);
+                break;
+            case SIGNED_INTEGER:// 有符号整数_最高位: 符号位
+                // 第一位为符号位 截取出来得到最终值
+                char sign = rawValueBin.charAt(0);// 符号位
+                String numBinStr = rawValueBin.substring(1);// 数值位
+                unhandledParamValue = (double) (Integer.parseInt(numBinStr, 2) * (sign == '0' ? 1 : -1));// 转Integer
+                break;
+            default:
+        }
+        return unhandledParamValue;
+    }
+
+    @Override
+    Double getParamValue(BParam param, Double unhandledParamValue) {
+        ProcIdTypeEnum procId = ProcIdTypeEnum.getEnumByType(param.getProcId());
+        Double paramValue = null;
+        // 根据proc_id（处理方法）解析对应位置参数
+        switch (procId) {
+            case COMPLEMENT:           // 补码
+                paramValue = this.handleComplement(param, unhandledParamValue);
+                break;
+            case DOUBLE:               // 双精度
+            case DIRECT_READ:          // 直读
+            case FLOAT:                // 浮点数
+            case DESCRIPTION:          // 描述
+                paramValue = unhandledParamValue;
+                break;
+            case CURVE:                // 曲线
+                paramValue = this.handleCurveType(param, unhandledParamValue);
+                break;
+            case COMPLEMENT_CURVE:     // 补码曲线
+                Double complement = this.handleComplement(param, unhandledParamValue);
+                paramValue = this.handleCurveType(param, complement);
+                break;
+            case TEMPERATURE:          // 温度
+                paramValue = this.handleTemperature(param, unhandledParamValue);
+                break;
+            case OTHER_HANDLER:        // 外挂处理
+                paramValue = this.handleOtherHandler(param, unhandledParamValue);
+                break;
+            default:
+                break;
+        }
+        return paramValue;
+    }
+
+    @Override
+    String getParamValueDesc(BParam param, Double paramValue) {
+        ProcIdTypeEnum procId = ProcIdTypeEnum.getEnumByType(param.getProcId());
+        /* 根据描述值类型来进行处理 */
+        if (procId == ProcIdTypeEnum.DESCRIPTION
+                || (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
+            return this.handleDescriptionType(param, paramValue.longValue());
+        } else {
+            String paramValueStr = paramValue.toString();
+            /* 若值中有科学计数e */
+            if (paramValueStr.contains("E")) {
+                paramValueStr = new BigDecimal(paramValueStr).toString();
+            }
+            /* 若值无小数，则去掉.0  */
+            if (paramValueStr.endsWith(".0")) {
+                paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 2);
+            }
+            /* 非描述类型直接加个单位 */
+            return StrUtil.concat(true, paramValueStr, param.getParaUnit());
+        }
+    }
+
+    /**
+     * 处理补码
+     */
+    private Double handleComplement(BParam param, Double unhandledParamValue) {
+        long rawValueInt = unhandledParamValue.longValue();
+        boolean isNegative = rawValueInt < 0;
+
+        if (isNegative) {
+            rawValueInt = Math.abs(rawValueInt);
+            int rawValueBinStrLen = param.getParaMask().trim().substring(2).length() << 2;
+            int rawValueBinStrDataLength = rawValueBinStrLen - 1;
+            String rawValueBinStr = HexUtil.toFixedLengthBinString(rawValueInt, rawValueBinStrDataLength);
+            String complement = HexUtil.getComplementBinStr(true, rawValueBinStr, rawValueBinStrDataLength).substring(1);// 去掉符号位
+            return (double) (Long.parseLong(complement, 2) * -1);
+        } else {// 若源码值为正，补码为其本身
+            return (double) rawValueInt;
+        }
+    }
+
+    /**
+     * 处理曲线
+     */
+    private Double handleCurveType(BParam bParam, Double unhandledParamValue) {
+        String procDesc = StrUtil.deleteWhitespace(bParam.getProcDesc());
+        long satelliteId = this.frame.getSatelliteId();
+        /* 根据Code查找曲线表中对应项 */
+        Object bCurveJson = ServiceUtil.serviceUtil.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), procDesc);
+        if (bCurveJson == null) {
+            log.error("{},参数对应曲线解析方式{}在曲线表中不存在！", this.frame.getSatellite().getCnName(), procDesc);
+            return null;
+        }
+        BCurve bCurve = JacksonUtil.parseObject(bCurveJson.toString(), BCurve.class);
+
+        /*  计算曲线 */
+        Object bCurvePoints = ServiceUtil.serviceUtil.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), bCurve.getId());
+        if (bCurvePoints == null) {
+            log.error("{},参数对应曲线{}对应曲线点不存在！", this.frame.getSatellite().getCnName(), procDesc);
+            return null;
+        }
+        List<BCurvePoint> bCurvePointList = JacksonUtil.parseObject(bCurvePoints.toString(), new TypeReference<List<BCurvePoint>>() {
+        });
+        int curvePointSize = bCurvePointList.size();
+        if (curvePointSize > 2) {// 不属于y=ax+b类型 通过在曲线点表中匹配点求平均值计算
+            List<Double> bCurvePointXList = bCurvePointList.stream().map(BCurvePoint::getPointX).collect(Collectors.toList());
+            int bCurvePointXIndex = 0;
+            /* 二分查找离给定值最近的点 */
+            bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, unhandledParamValue);
+            BCurvePoint firstPoint;
+            BCurvePoint secondPoint;
+            if (bCurvePointXIndex == 0) {// 若匹配到的点为第一个点
+                firstPoint = bCurvePointList.get(bCurvePointXIndex);
+                secondPoint = bCurvePointList.get(bCurvePointXIndex + 1);
+            } else {// 若匹配到的不是第一个点
+                // 取相近点
+                BCurvePoint point = bCurvePointList.get(bCurvePointXIndex);
+                BCurvePoint point1 = bCurvePointList.get(bCurvePointXIndex - 1);
+                BCurvePoint point2 = bCurvePointList.get(bCurvePointXIndex + 1);
+                if (point.getPointX() - point1.getPointX() < point2.getPointX() - point.getPointX()) {
+                    firstPoint = point1;
+                    secondPoint = point;
+                } else {
+                    firstPoint = point;
+                    secondPoint = point2;
+                }
+            }
+            double valueEachPear = (secondPoint.getPointY() - firstPoint.getPointY()) / (secondPoint.getPointX() - firstPoint.getPointX());
+            double xDValue = unhandledParamValue - firstPoint.getPointX();
+            return firstPoint.getPointY() + xDValue * valueEachPear;
+        } else if (curvePointSize == 2) {// 属于y=ax+b类型
+            BCurvePoint bCurvePoint0 = bCurvePointList.get(0);
+            BCurvePoint bCurvePoint1 = bCurvePointList.get(1);
+            double[] constantsFromLinearEquation = CalculateUtil.getConstantsFromLinearEquation(bCurvePoint0.getPointX(), bCurvePoint0.getPointY(), bCurvePoint1.getPointX(), bCurvePoint1.getPointY());
+            return constantsFromLinearEquation[0] * unhandledParamValue + constantsFromLinearEquation[1];
+        } else {
+            log.error("{},参数{}对应曲线解析方式({})在曲线点表中数量不足2点！", this.frame.getSatellite().getCnName(), bParam.getParaCode(), procDesc);
+            return null;
+        }
+    }
+
+    /**
+     * 处理温度
+     */
+    private Double handleTemperature(BParam param, Double unhandledParamValue) {
+        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
+        String satelliteName = this.frame.getSatellite().getCnName();
+        Object bSpecJson = ServiceUtil.serviceUtil.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_BSPEC_SATELLITEID_CODE_BSPEC, param.getSatelliteId()), procDesc);
+        if (bSpecJson == null) {
+            log.error("{},{}温度类型解析异常，找不到对应温度号！", satelliteName, procDesc);
+            return null;
+        }
+        BSpec bSpec = JacksonUtil.parseObject(bSpecJson.toString(), BSpec.class);
+        String paraCode = param.getParaCode();
+        Double valueA = bSpec.getValueA();
+        Double valueB = bSpec.getValueB();
+        Double valueC = bSpec.getValueC();
+        Double valueR = null;
+        switch (satelliteName) {
+            case "苏丹一号":
+                switch (paraCode) {
+                    case "US001":
+                        valueR = 10000 / (255 / unhandledParamValue - 1);
+                        break;
+                    default:
+                }
+                break;
+            case "京师一号":
+                switch (paraCode) {
+                    case "US001":
+                        valueR = 10000 / (255 / unhandledParamValue - 1);
+                        break;
+                    case "NH004":
+                    case "NH006":
+                        valueR = (10000 * unhandledParamValue) / (4096 - unhandledParamValue);
+                        break;
+                    case "NH007":
+                        valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
+                        break;
+                    case "WA021":
+                    case "WA022":
+                        valueR = (10 * unhandledParamValue) / (5 - unhandledParamValue) * 1000 / 50;
+                        break;
+                    default:
+                }
+                break;
+            case "开拓1A":
+                valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
+                break;
+            default:
+                break;
+        }
+
+        if (valueR == null) {
+            log.error("{},{}无此温度类型处理方式！", satelliteName, procDesc);
+            return null;
+        } else {
+            return (2 * valueC) / (-1 * valueB + Math.sqrt(Math.pow(valueB, 2) - 4 * valueC * (valueA - Math.log(valueR)))) - 273.15;
+        }
+    }
+
+    /**
+     * 处理外挂类型
+     */
+    private Double handleOtherHandler(BParam param, Double unhandledParamValue) {
+        if (StrUtil.isNotBlank(param.getProcDesc())) {// 若ProcDesc不为空则为外挂处理类型中的描述类型
+            return unhandledParamValue;
+        } else {
+            String paraValueHex = HexUtil.asciiHexToStr(Long.toHexString(unhandledParamValue.longValue()));
+            return (double) Long.parseLong(paraValueHex, 16);
+        }
+    }
+
+    /**
+     * 处理描述值
+     */
+    public String handleDescriptionType(BParam bParam, Long paramValue) {
+        String procDesc = StrUtil.deleteWhitespace(bParam.getProcDesc());
+        /* 处理描述的proc_desc */
+        String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
+        for (String procDescTemp : splitProcDesc) {
+            String[] split = procDescTemp.split("-");
+            // 匹配原码对应的描述
+            if (split[0].equals(paramValue.toString())) {
+                return paramValue + "-" + split[1];
+            }
+        }
+        return paramValue.toString();
+    }
+}
