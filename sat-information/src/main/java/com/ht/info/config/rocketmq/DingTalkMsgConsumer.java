@@ -17,7 +17,7 @@ import com.alibaba.fastjson.JSON;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkMessage;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.info.service.ISDingTalkRobotService;
 
 import lombok.extern.slf4j.Slf4j;

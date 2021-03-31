@@ -5,15 +5,15 @@ import java.util.Date;
 import java.util.List;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketmqGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkMessage;
-import com.ht.cloud.vo.WarningInfo;
-import com.ht.cloud.vo.WebSocketMessage;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WarningInfo;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
@@ -92,7 +92,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
         try {
-        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");
@@ -157,7 +157,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
         try {
-        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");

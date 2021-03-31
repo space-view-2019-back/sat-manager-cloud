@@ -6,7 +6,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.DingTalkMessage;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.info.utils.ServiceUtil;
 
 import io.netty.bootstrap.Bootstrap;

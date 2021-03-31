@@ -27,7 +27,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.WebSocketMessage;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
 import cn.hutool.core.util.StrUtil;
