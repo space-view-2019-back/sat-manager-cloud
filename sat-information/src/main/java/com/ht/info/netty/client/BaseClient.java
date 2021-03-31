@@ -3,6 +3,8 @@ package com.ht.info.netty.client;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketmqGlobalConstant;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -38,14 +40,14 @@ public class BaseClient {
     private Bootstrap bootstrap;
     private ChannelHandler handler;
     private String clientDesc;
-    private Long satelliteId;
+    private BSatellite satellite;
     private boolean isConnectInterrupted = false;
     private int connectFailTimes = 0;
 
-    public BaseClient(String host, int port, Long satelliteId,String clientDesc) {
+    public BaseClient(String host, int port, BSatellite satellite,String clientDesc) {
         this.host = host;
         this.port = port;
-        this.satelliteId = satelliteId;
+        this.satellite = satellite;
         this.clientDesc = clientDesc;
     }
 
@@ -124,9 +126,9 @@ public class BaseClient {
     	log.info(clientDesc+":"+this.port +" 尝试连接次数==>>" +connectFailTimes);
         if (!isConnectInterrupted
         		|| connectFailTimes > 10) {
-           DingTalkMessage msg = new DingTalkMessage(satelliteId,clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
+           DingTalkMessage msg = new DingTalkMessage(satellite.getId(),clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
            msg.setLevel(1);
-           ServiceUtil.util.dingTalkRobotService.sendDingTalkMessage(msg);
+           ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
            connectFailTimes = 0;
         }
         this.isConnectInterrupted = true;

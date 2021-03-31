@@ -38,7 +38,7 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
 		Object redisObj =   redisService.get(redisKey);
 		if(ObjectUtils.isEmpty(redisObj)) {
 			DEnumerate ety = this.lambdaQuery().eq(DEnumerate::getLabel, label).one();
-			redisService.set(redisKey, JacksonUtil.toJsonString(redisObj));
+			redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			return ety;
 		}
 		return  JacksonUtil.parseObject(redisObj.toString(),DEnumerate.class);

@@ -19,6 +19,7 @@ import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
 import com.ht.info.netty.handler.BaseClientHandler;
 import com.ht.info.utils.MarkdownUtil;
+import com.ht.info.utils.ReceiveMessageUtil;
 import com.ht.info.utils.ServiceUtil;
 
 import io.netty.channel.ChannelHandlerContext;
@@ -49,9 +50,19 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         if (!this.isReceiving) {
             this.onReceiveBegin();
         }
-        client.sendData("0x00050101");
+        
+        //鸿雁卫星需要标记
+        if(needSendReceiveMsg()) {
+        	String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME, client.getSatellite().getEnName());
+        	String redVal = DateUtil.formatByDefault(LocalDateTime.now());
+        	ServiceUtil.util.redisService.set(redKey, redVal);
+        	//防止重复统计
+        	String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, client.getSatellite().getEnName());
+        	ServiceUtil.util.redisService.del(redCountKey);
+        }
         //#### call 微服务 进行遥测数据解析
         //service.call(msg);
+        //如果是鸿雁
 
         ReferenceCountUtil.release(msg);
     }
@@ -72,6 +83,25 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
             this.client.reconnect();
             this.timeCount = 0;
         }
+        
+        String redDateKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME, client.getSatellite().getEnName());
+        Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
+        //可能鸿雁卫星遥测结束,需要发送钉钉群消息
+        if(null != dataInfo && needSendReceiveMsg()) {
+        	String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, client.getSatellite().getEnName());
+        	Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1);
+        	log.info("鸿雁一号日志计时" + checkCount + "/30,开始时间为" + dataInfo);
+        	if(checkCount >= 30) {
+        		LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
+        		/* 减去十分钟才是真正的 */
+        		LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(10);
+                log.info("鸿雁一号已发送日志！开始时间：" + dataInfo + ",结束时间:" + DateUtil.formatByDefault(endTime));
+                DingTalkMessage msg = ReceiveMessageUtil.sendDes1Record(client.getSatellite(), startTime, endTime);
+                ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+                ServiceUtil.util.redisService.del(String.format(redKey));
+        		ServiceUtil.util.redisService.del(redDateKey);
+        	}
+        }
     }
 
 
@@ -84,9 +114,10 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收开始");
-        BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatelliteId());
-        DingTalkMessage msg = new DingTalkMessage(client.getSatelliteId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        ServiceUtil.util.dingTalkRobotService.sendDingTalkMessage(msg);
+        BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
+        DingTalkMessage msg = new DingTalkMessage(client.getSatellite().getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+        
         
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
@@ -109,7 +140,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         /* 找到本圈次 */
         if (this.currentPlan == null) {
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
-                    .eq(BTelemetryPlan::getSatelliteId,client.getSatelliteId())
+                    .eq(BTelemetryPlan::getSatelliteId,client.getSatellite().getId())
                     .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
                     .orderByAsc(BTelemetryPlan::getScheduledStartTime)
                     .list();
@@ -120,11 +151,11 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
                 plan.setScheduledEndTime(now.plusMinutes(30));
                 plan.setActualStartTime(now);
                 plan.setIsAutoAdd(true);
-                plan.setSatelliteId(client.getSatelliteId());
+                plan.setSatelliteId(client.getSatellite().getId());
                 plan.setStation("未知");
                 
                 //从Redis 里面获取
-                BSatellite satellite = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatelliteId());
+                BSatellite satellite = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
                 
                 String enName = satellite.getEnName().toUpperCase();
                 plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
@@ -149,9 +180,9 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         this.isReceiving = false;
         /* 发送遥测参数接收结束消息到钉钉 */
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收结束");
-        BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatelliteId());
-        DingTalkMessage msg = new DingTalkMessage(client.getSatelliteId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        ServiceUtil.util.dingTalkRobotService.sendDingTalkMessage(msg);
+        BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
+        DingTalkMessage msg = new DingTalkMessage(client.getSatellite().getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
        
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
@@ -178,5 +209,9 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
                 .set(BTelemetryPlan::getUpdateTime, now)
                 .update();
         this.currentPlan = null;
+    }
+    
+    private boolean needSendReceiveMsg() {
+    	return "DES1".equals(client.getSatellite().getEnName());
     }
 }

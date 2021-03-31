@@ -11,6 +11,7 @@ import com.ht.cloud.entity.BInstructionFormat;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RSatelliteInstruction;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
@@ -36,8 +37,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class BaseInstructionClient extends BaseClient {
     
-	public BaseInstructionClient(String host, int port, Long satelliteId, String clientDesc) {
-		super(host, port, satelliteId, clientDesc);
+	public BaseInstructionClient(String host, int port, BSatellite satellite, String clientDesc) {
+		super(host, port, satellite, clientDesc);
 	}
 
 	protected Thread instructionSendThead;
@@ -78,10 +79,10 @@ public class BaseInstructionClient extends BaseClient {
                 /* 指令前判 */
                 String msg = "数据块上注::指令前判\r\n";
                 
-                RSatelliteInstruction beforInstruction = ServiceUtil.util.satelliteInstructionService.getEntityByCache(getSatelliteId(), 1);
+                RSatelliteInstruction beforInstruction = ServiceUtil.util.satelliteInstructionService.getEntityByCache(getSatellite().getId(), 1);
                 for (String ruleId : beforInstruction.getInstructionRuleId().split(",")) {
                 	BInstructionRule bInstructionRule = ServiceUtil.util.instructionRuleService.getEntityByCache(Long.valueOf(ruleId));
-                    BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode());
+                    BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatellite().getId(),bInstructionRule.getParaCode());
                     if (param == null) {
                         String desc = "前判进行中...";
                         log.info(msg + desc);
@@ -118,7 +119,7 @@ public class BaseInstructionClient extends BaseClient {
                 String rawContent = pop.getRawContent();
                 
                 // 从 redis 获取指令模板
-                BInstructionFormat format = ServiceUtil.util.instructionFormatService.getEntityByCache(getSatelliteId());
+                BInstructionFormat format = ServiceUtil.util.instructionFormatService.getEntityByCache(getSatellite().getId());
                 try {
                 	 CRTInstructionData crt = new CRTInstructionData();
                      Object obj = ClassUtils.newInstructionInstance(format.getFrameType(), format.getFrameConfig(), rawContent);
@@ -137,7 +138,7 @@ public class BaseInstructionClient extends BaseClient {
                 afterJudgeBeginTime = LocalDateTime.now();
                 
                 
-                RSatelliteInstruction afterInstruction = ServiceUtil.util.satelliteInstructionService.getEntityByCache(getSatelliteId(), 2);
+                RSatelliteInstruction afterInstruction = ServiceUtil.util.satelliteInstructionService.getEntityByCache(getSatellite().getId(), 2);
                 for (; ; ) {
                     /* 判断当前线程是否已被中断 */
                     if (this.stopSendThread) {
@@ -171,7 +172,7 @@ public class BaseInstructionClient extends BaseClient {
     					//1。固定值判断不符合预期值
                     	//2。随时间变化类型值 不符合预期值 ，都休眠再次判断 check
                     	String ruleVal = bInstructionRule.getRuleValue();
-                    	BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatelliteId(),bInstructionRule.getParaCode());
+                    	BParam param = ServiceUtil.util.paramService.getEntityByCache(getSatellite().getId(),bInstructionRule.getParaCode());
                     	BParamData dataParam = ServiceUtil.util.paramDataService.lambdaQuery().eq(BParamData::getParamId, param.getId()).orderByDesc(BParamData::getId).last(SatInfoGlobalConstant.FIRST_SQL).one();
                     	if(null == dataParam 
                     			||(bInstructionRule.getRuleType().equals(1) 
@@ -215,7 +216,7 @@ public class BaseInstructionClient extends BaseClient {
         LocalDateTime now = LocalDateTime.now();
         List<BTelemetryPlan> planList = ServiceUtil.util.telemetryPlanService.lambdaQuery()
                 .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
-                .eq(BTelemetryPlan::getSatelliteId, getSatelliteId())
+                .eq(BTelemetryPlan::getSatelliteId, getSatellite().getId())
                 .orderByAsc(BTelemetryPlan::getScheduledStartTime)
                 .list();
         if (!planList.isEmpty()) {
@@ -260,7 +261,7 @@ public class BaseInstructionClient extends BaseClient {
         /* 实时固定遥测包星时  key-satelliteId,value-实遥星时*/
         //#### 需从redis获取
         Map<Long, LocalDateTime> currentSatelliteTime = new HashMap<>();
-        if (currentSatelliteTime.get(getSatelliteId()) != null) {
+        if (currentSatelliteTime.get(getSatellite().getId()) != null) {
             /* 获取指令原始状态 */
             RTelemetryPlanInstruction oldInstruction = ServiceUtil.util.planInstructionService.getById(instructionId);
             Integer oldStatus = oldInstruction.getStatus() == null ? 0 : oldInstruction.getStatus();
@@ -272,10 +273,10 @@ public class BaseInstructionClient extends BaseClient {
                 instructionLog.setOldDesc(oldStatusDesc);
                 instructionLog.setNewValue(newStatus);
                 instructionLog.setNewDesc(desc);
-                instructionLog.setSatelliteTime(currentSatelliteTime.get(getSatelliteId()));
+                instructionLog.setSatelliteTime(currentSatelliteTime.get(getSatellite().getId()));
                 instructionLog.setInsertTime(LocalDateTime.now());
                 instructionLog.setInstructionId(instructionId);
-                instructionLog.setSatelliteId(getSatelliteId());
+                instructionLog.setSatelliteId(getSatellite().getId());
                 ServiceUtil.util.instructionLogService.saveIntoPartition(instructionLog);
             }
         }

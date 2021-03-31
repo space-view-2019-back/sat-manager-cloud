@@ -57,8 +57,8 @@ public class ServiceUtil {
 	@Autowired
     public IBPackageService packageService;
 	
-	@Autowired
-    public ISDingTalkRobotService dingTalkRobotService;
+//	@Autowired
+//    public ISDingTalkRobotService dingTalkRobotService;
 	
 	@Autowired 
 	public IBInstructionFormatService instructionFormatService;

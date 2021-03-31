@@ -14,6 +14,8 @@ public class SatInfoGlobalConstant {
     /* 项目基目录  */
     public static final String BASE_PATH = "C:\\satmanager\\";
     
+    public static final String BASE_URL = "http://139.9.84.133:8090";
+    
     //获取第一条数据
     public static final String FIRST_SQL=" limit 1 offset 0 ";
 }

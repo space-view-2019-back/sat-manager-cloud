@@ -32,7 +32,7 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 		Object redisObj =   redisService.get(redisKey);
 		if(ObjectUtils.isEmpty(redisObj)) {
 			BInstructionRule ety = lambdaQuery().eq(BInstructionRule::getId, id).one();
-			redisService.set(redisKey,  JacksonUtil.toJsonString(redisObj));
+			redisService.set(redisKey,  JacksonUtil.toJsonString(ety));
 			return ety;
 		}
 		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionRule.class);

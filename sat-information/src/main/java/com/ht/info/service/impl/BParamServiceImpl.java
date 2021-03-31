@@ -41,7 +41,7 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
 		if(ObjectUtils.isEmpty(redisObj)) {
 			BParam ety = lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
 									  .eq(BParam::getParaCode, paraCode).one();
-			redisService.set(redisKey,  JacksonUtil.toJsonString(redisObj));
+			redisService.set(redisKey,  JacksonUtil.toJsonString(ety));
 			return ety;
 		}
 		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), BParam.class);

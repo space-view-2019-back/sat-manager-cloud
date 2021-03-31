@@ -64,13 +64,13 @@ public class RunAtStart implements ApplicationRunner {
     	String receiveLabel = 	isTestMode ? SatInfoGlobalConstant.RECEIVE + SatInfoGlobalConstant.TEST : SatInfoGlobalConstant.RECEIVE; 
         
     	//发送指令的服务列表
-        List<DEnumerate>  receiveClientsInfo = iDEnumerateService.lambdaQuery().likeLeft(DEnumerate::getLabel, receiveLabel).list();
+        List<DEnumerate>  receiveClientsInfo = iDEnumerateService.lambdaQuery().eq(DEnumerate::getStatus, 1).likeLeft(DEnumerate::getLabel, receiveLabel).list();
         
         //遥测帧接收的服务列表
-        List<DEnumerate>  instructionClientsInfo = iDEnumerateService.lambdaQuery().likeLeft(DEnumerate::getLabel, instructionLabel).list();
+        List<DEnumerate>  instructionClientsInfo = iDEnumerateService.lambdaQuery().eq(DEnumerate::getStatus, 1).likeLeft(DEnumerate::getLabel, instructionLabel).list();
         
         //如无配置，按1台机器计算
-        DEnumerate runStartConfig = iDEnumerateService.lambdaQuery().eq(DEnumerate::getLabel, "SatInformationServerSzie").one();
+        DEnumerate runStartConfig = iDEnumerateService.lambdaQuery().eq(DEnumerate::getLabel, "SatInformationServerSzie").eq(DEnumerate::getStatus, 1).one();
         Integer satInformationServerSzie = 1;
         if(null != runStartConfig) {
         	satInformationServerSzie = Integer.valueOf(runStartConfig.getValue());
@@ -93,13 +93,13 @@ public class RunAtStart implements ApplicationRunner {
             		new Thread(() -> {
                         String[] receiveInfos = receiveClientInfo.getValue().split(":");
                         BSatellite receiveSatelliteInfo = iBSatelliteService.getEntityByCache(receiveClientInfo.getLabel().replace(receiveLabel, StringUtils.EMPTY));
-                        BaseReceiveClientInitializer receiveClient  = new BaseReceiveClientInitializer(receiveInfos[0], Integer.valueOf(receiveInfos[1]),receiveSatelliteInfo.getId(),receiveClientInfo.getName());
+                        BaseReceiveClientInitializer receiveClient  = new BaseReceiveClientInitializer(receiveInfos[0], Integer.valueOf(receiveInfos[1]),receiveSatelliteInfo,receiveClientInfo.getName());
                         String checkLabel = receiveSatelliteInfo.getEnName()+instructionLabel;
                         //遥测帧接收 有对应的指令发送
                         for (DEnumerate instructionClientInfo :instructionClientsInfo) {
                         	if(instructionClientInfo.getLabel().equals(checkLabel)) {
                         		String[] instructionInfos = instructionClientInfo.getValue().split(":");
-                        		BaseInstructionClient instructionClient  =  new BaseInstructionClient(instructionInfos[0], Integer.valueOf(instructionInfos[1]),receiveSatelliteInfo.getId(),instructionClientInfo.getName());
+                        		BaseInstructionClient instructionClient  =  new BaseInstructionClient(instructionInfos[0], Integer.valueOf(instructionInfos[1]),receiveSatelliteInfo,instructionClientInfo.getName());
                         		if(null != instructionClient) {
                         			instructionClient.connect();
                             		receiveClient.setInstructionClient(instructionClient);

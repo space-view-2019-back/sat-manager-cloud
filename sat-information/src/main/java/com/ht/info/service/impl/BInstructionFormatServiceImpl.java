@@ -32,7 +32,7 @@ public class BInstructionFormatServiceImpl extends ServiceImpl<BInstructionForma
 		Object redisObj =   redisService.get(redisKey);
 		if(ObjectUtils.isEmpty(redisObj)) {
 			BInstructionFormat ety = lambdaQuery().eq(BInstructionFormat::getSatelliteId, satelliteId).one();
-			redisService.set(redisKey, JacksonUtil.toJsonString(redisObj));
+			redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			return ety;
 		}
 		return  JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionFormat.class);
