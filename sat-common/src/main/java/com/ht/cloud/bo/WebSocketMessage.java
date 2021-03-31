@@ -1,4 +1,4 @@
-package com.ht.cloud.vo;
+package com.ht.cloud.bo;
 
 import java.io.Serializable;
 

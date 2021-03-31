@@ -54,6 +54,7 @@
         <knife4j.version>2.0.4</knife4j.version>
         <nimbus-jose-jwt.version>8.16</nimbus-jose-jwt.version>
         <rocketmq.version>2.0.3</rocketmq.version>
+        <rocketmq-client.version>4.4.0</rocketmq-client.version>
 
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <sat-mbg.version>1.0-SNAPSHOT</sat-mbg.version>
@@ -136,13 +137,19 @@
             <groupId>io.netty</groupId>
             <artifactId>netty-all</artifactId>
         </dependency>
-        
+
         <!--rocketmq-->
         <dependency>
-			<groupId>org.apache.rocketmq</groupId>
-			<artifactId>rocketmq-spring-boot-starter</artifactId>
-			<version>${rocketmq.version}</version>
-		</dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-spring-boot-starter</artifactId>
+            <version>${rocketmq.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <version>${rocketmq-client.version}</version>
+        </dependency>
 
         <!--集成druid连接池-->
         <dependency>

@@ -27,7 +27,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.WebSocketMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
 import cn.hutool.core.util.StrUtil;
@@ -43,7 +44,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @ServerEndpoint(value = "/infoWebSocket/{userIp}", configurator = SatEndpointConfigure.class)
-@RocketMQMessageListener(topic ="websocket_push_msg",consumerGroup = "consumer_websocket_push_msg_group")
+@RocketMQMessageListener(topic =RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,consumerGroup = RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP)
 @Scope("prototype")
 public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。

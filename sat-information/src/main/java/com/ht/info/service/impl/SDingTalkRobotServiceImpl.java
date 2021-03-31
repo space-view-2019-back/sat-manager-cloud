@@ -16,7 +16,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.SDingTalkRobot;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkMessage;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.info.dao.mapper.SDingTalkRobotMapper;
 import com.ht.info.service.ISDingTalkRobotService;
 import com.ht.info.utils.RobotHelperUtil;

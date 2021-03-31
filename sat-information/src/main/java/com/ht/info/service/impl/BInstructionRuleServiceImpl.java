@@ -35,6 +35,6 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 			redisService.set(redisKey,  JacksonUtil.toJsonString(ety));
 			return ety;
 		}
-		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionRule.class);
+		return JacksonUtil.parseObject(redisObj.toString(), BInstructionRule.class);
 	}
 }

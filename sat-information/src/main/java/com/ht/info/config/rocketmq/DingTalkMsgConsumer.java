@@ -14,16 +14,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.alibaba.fastjson.JSON;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.info.service.ISDingTalkRobotService;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Component
-@RocketMQMessageListener(topic ="topic_ding_talk_msg",consumerGroup = "consumer_ding_talk_msg_group")
+@RocketMQMessageListener(topic =RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,consumerGroup = RocketMQGlobalConstant.CONSUMER_DING_TALK_MSG_GROUP)
 @Slf4j
 public class DingTalkMsgConsumer implements RocketMQListener<DingTalkMessage> {
 

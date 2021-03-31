@@ -2,7 +2,7 @@ package com.ht.info.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.SDingTalkRobot;
-import com.ht.cloud.vo.DingTalkMessage;
+import com.ht.cloud.bo.DingTalkMessage;
 
 /**
  * <p>

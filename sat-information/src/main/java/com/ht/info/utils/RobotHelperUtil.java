@@ -17,7 +17,7 @@ import com.dingtalk.api.response.OapiRobotSendResponse;
 import com.ht.cloud.entity.SDingTalkRobot;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.vo.DingTalkMessage;
+import com.ht.cloud.bo.DingTalkMessage;
 
 import lombok.extern.slf4j.Slf4j;
 

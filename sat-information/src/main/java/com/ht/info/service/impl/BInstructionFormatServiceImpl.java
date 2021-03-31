@@ -35,7 +35,7 @@ public class BInstructionFormatServiceImpl extends ServiceImpl<BInstructionForma
 			redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			return ety;
 		}
-		return  JacksonUtil.parseObject(redisService.get(redisKey).toString(), BInstructionFormat.class);
+		return  JacksonUtil.parseObject(redisObj.toString(), BInstructionFormat.class);
 	}
 
 }

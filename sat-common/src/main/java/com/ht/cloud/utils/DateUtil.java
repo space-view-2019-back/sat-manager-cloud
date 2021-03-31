@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.date.DateTime;
+
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
@@ -9,8 +11,6 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
-
-import cn.hutool.core.date.DateTime;
 
 /**
  * @program: sat_manager
@@ -34,7 +34,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return format(localDateTime, "yyyy-MM-dd HH:mm:ss");
     }
 
-
     /**
      * 根据Date获取Calendar
      */
@@ -43,7 +42,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         calendar.setTime(date);
         return calendar;
     }
-
 
     /**
      * 根据Date字符串获取Calendar

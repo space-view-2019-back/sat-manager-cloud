@@ -5,15 +5,15 @@ import java.util.Date;
 import java.util.List;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketmqGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkMessage;
-import com.ht.cloud.vo.WarningInfo;
-import com.ht.cloud.vo.WebSocketMessage;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WarningInfo;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
@@ -97,7 +97,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         		LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(10);
                 log.info("鸿雁一号已发送日志！开始时间：" + dataInfo + ",结束时间:" + DateUtil.formatByDefault(endTime));
                 DingTalkMessage msg = ReceiveMessageUtil.sendDes1Record(client.getSatellite(), startTime, endTime);
-                ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+                ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
                 ServiceUtil.util.redisService.del(String.format(redKey));
         		ServiceUtil.util.redisService.del(redDateKey);
         	}
@@ -116,14 +116,14 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收开始");
         BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
         DingTalkMessage msg = new DingTalkMessage(client.getSatellite().getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
         
         
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
         try {
-        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");
@@ -182,13 +182,13 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收结束");
         BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
         DingTalkMessage msg = new DingTalkMessage(client.getSatellite().getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+        ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
        
         /* 发送遥测参数接受开始消息到卫星轨道展示页面 */
         WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
         WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
         try {
-        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
+        	 ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,msgInfo);
 		} catch (Exception e) {
 			log.error(e.getMessage());
 			log.info("发送遥测参数接受开始消息到卫星轨道展示页面 推送失败");

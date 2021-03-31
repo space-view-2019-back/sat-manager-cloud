@@ -37,7 +37,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 			redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, ety.getEnName()), objJson);
 			return ety;
 		}
-		return  JacksonUtil.parseObject(redisService.get(redisKey).toString(), BSatellite.class);
+		return  JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
 	}
 
 	@Override
@@ -51,7 +51,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 			redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_ID, ety.getId()),objJson);
 			return ety;
 		}
-		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), BSatellite.class);
+		return JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
 	}
 
 }

@@ -35,7 +35,7 @@ public class RSatelliteInstructionServiceImpl extends ServiceImpl<RSatelliteInst
 			redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			return ety;
 		}
-		return JacksonUtil.parseObject(redisService.get(redisKey).toString(), RSatelliteInstruction.class);
+		return JacksonUtil.parseObject(redisObj.toString(), RSatelliteInstruction.class);
 	}
 	
 }

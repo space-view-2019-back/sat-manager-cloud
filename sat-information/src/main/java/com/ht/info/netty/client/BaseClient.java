@@ -2,13 +2,13 @@ package com.ht.info.netty.client;
 
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketmqGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.DingTalkMessage;
 import com.ht.info.utils.ServiceUtil;
 
 import io.netty.bootstrap.Bootstrap;
@@ -128,7 +128,7 @@ public class BaseClient {
         		|| connectFailTimes > 10) {
            DingTalkMessage msg = new DingTalkMessage(satellite.getId(),clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
            msg.setLevel(1);
-           ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketmqGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+           ServiceUtil.util.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
            connectFailTimes = 0;
         }
         this.isConnectInterrupted = true;

@@ -1,13 +1,12 @@
 package com.ht.cloud.entity;
 
+import java.time.LocalDateTime;
+import java.io.Serializable;
+
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -15,7 +14,7 @@ import java.time.LocalDateTime;
  * </p>
  *
  * @author JiachengLai
- * @since 2020-06-18
+ * @since 2021-03-26
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -50,7 +49,7 @@ public class BParamData implements Serializable {
     private Boolean delayFlag;
 
     /**
-     * 异常标识 1-超出门限错误 2-状态类错误 3-随时间变化错误
+     * 异常标识 1-超出门限错误 2-状态类错误 3-随时间变化错误 4-关联判读错误
      */
     private Short errorFlag;
 
@@ -65,24 +64,14 @@ public class BParamData implements Serializable {
     private LocalDateTime insertTime;
 
     /**
-     * b_satellite表id
-     */
-    private Long satelliteId;
-
-    /**
-     * b_frame_data表id
-     */
-    private Long frameDataId;
-
-    /**
      * b_param表id
      */
     private Long paramId;
 
-    /*========================以下为自定义参数========================*/
     /**
-     * paramId对应的param entity
+     * b_satellite表id
      */
-    @TableField(exist = false)
-    private BParam param;
+    private Long satelliteId;
+
+
 }
