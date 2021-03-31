@@ -102,6 +102,20 @@ public class RedisGlobalConstant {
 	  */
 	 public static String  STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
 	 
+	 /**
+	  * key-server name
+	  * INFORMATION 卫星没有可读数据时的统计
+	  */
+	 public static String  STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+	 
+	 
+	 /**
+	  * key-server name
+	  * INFORMATION 卫星接受遥测帧开始时间
+	  */
+	 public static String  STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+	 
+	 
 	/**
 	 * key - robot id
 	 * 钉钉机器人发送消息数量记录
