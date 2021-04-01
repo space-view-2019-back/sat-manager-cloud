@@ -6,13 +6,12 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum CheckSumDataTypeEnum {
-    DECRYPTED_DATA(0, "加扰前数据"),
-    ENCRYPTED_DATA(1, "加扰后数据");
+    DECRYPTED_DATA("加扰前数据"),
+    ENCRYPTED_DATA("加扰后数据");
 
-    private Integer type;
-    private String description;
+    private String type;
 
-    public static CheckSumDataTypeEnum getEnumByType(Integer type) {
+    public static CheckSumDataTypeEnum getEnumByType(String type) {
         CheckSumDataTypeEnum[] enums = CheckSumDataTypeEnum.values();
         for (CheckSumDataTypeEnum temp : enums) {
             if (temp.type.equals(type)) {

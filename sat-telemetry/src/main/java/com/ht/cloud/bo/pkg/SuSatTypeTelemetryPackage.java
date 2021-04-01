@@ -78,13 +78,13 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         if (this.packageType.equals(this.frame.getFixedPackageCode())) {
             /* 获取星时配置 */
             ObjectNode packageConfig = this.frame.getPackageConfig();
-            JsonNode satelliteTimeCode = packageConfig.get("satelliteTimeCode");
-            JsonNode baseTime = packageConfig.get("baseTime");
+            JsonNode satelliteTimeCode = packageConfig.get("星时参数代号");
+            JsonNode baseTime = packageConfig.get("星时基准时间");
             if (satelliteTimeCode.isNull()) {
-                throw new RuntimeException("packageConfig中未配置satelliteTimeCode");
+                throw new RuntimeException("packageConfig中未配置星时参数代号");
             }
             if (baseTime.isNull()) {
-                throw new RuntimeException("packageConfig中未配置baseTime");
+                throw new RuntimeException("packageConfig中未配置星时基准时间");
             }
             /* 获取星时参数解析规则 */
             String paramJson = ServiceUtil.serviceUtil.redisService.hGet(

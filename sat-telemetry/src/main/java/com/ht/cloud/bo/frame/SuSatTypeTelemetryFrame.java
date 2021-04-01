@@ -98,9 +98,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.frameConfig = JacksonUtil.parseObject(frameConfig, ObjectNode.class);
         this.packageConfig = JacksonUtil.parseObject(packageConfig, ObjectNode.class);
         /* 获取包主导头长度 */
-        JsonNode packageHeaderLength = this.packageConfig.get("packageHeaderLength");
+        JsonNode packageHeaderLength = this.packageConfig.get("包主导头二进制长度");
         if (packageHeaderLength.isNull()) {
-            throw new RuntimeException("packageConfig中未配置packageHeaderLength！");
+            throw new RuntimeException("packageConfig中未配置包主导头二进制长度！");
         }
         this.packageHeaderLength = packageHeaderLength.asInt();
         /* 设置帧数据 */
@@ -175,8 +175,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void decrypt() {
         /* SuSatTypeTelemetry解密方法为双字节异或 */
-        String xorKey = frameConfig.get("xorKey").asText();
-        this.decryptedData = CalcUtil.doubleByteXor(this.encryptedData, xorKey);
+        JsonNode xorKey = frameConfig.get("异或码(hex)");
+        if (xorKey.isNull()) {
+            throw new RuntimeException("未设置异或码(hex)！");
+        }
+        this.decryptedData = CalcUtil.doubleByteXor(this.encryptedData, xorKey.asText());
     }
 
     @Override
@@ -188,12 +191,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
     @Override
     public void getCalcCheckSumData() {
-        JsonNode checkSumDataTypeNode = frameConfig.get("checkSumDataType");
+        JsonNode checkSumDataTypeNode = frameConfig.get("校验码数据类型");
         if (checkSumDataTypeNode.isNull()) {
-            throw new RuntimeException("未设置差错控制域所用数据类型！");
+            throw new RuntimeException("未设置差错控制域校验码数据类型！");
         }
-        int checkSumDataType = checkSumDataTypeNode.asInt();
-
+        String checkSumDataType = checkSumDataTypeNode.asText();
         CheckSumDataTypeEnum checkSumDataTypeEnum = CheckSumDataTypeEnum.getEnumByType(checkSumDataType);
 
         String data;
@@ -266,11 +268,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
     @Override
     boolean isPackageDataEmpty() {
-        String emptyFramePackageHeaderIndex = this.frameConfig.get("emptyFramePackageHeaderIndex").asText();
-        if (emptyFramePackageHeaderIndex.equals(this.packageHeaderIndex)) {
-            return true;
+        JsonNode emptyFramePackageHeaderIndex = this.frameConfig.get("空帧主导头(bin)");
+        if (emptyFramePackageHeaderIndex.isNull()) {
+            throw new RuntimeException("未设置空帧主导头(bin)！");
         }
-        return false;
+        return emptyFramePackageHeaderIndex.asText().equals(this.packageHeaderIndex);
     }
 
     @Override
@@ -390,9 +392,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      */
     private SuSatTypeTelemetryPackage getFixedTelemetryPackage() {
         /* 获取对应星固定遥测包的包代号 */
-        JsonNode fixedPackageCode = this.packageConfig.get("fixedPackageCode");
+        JsonNode fixedPackageCode = this.packageConfig.get("固定遥测包代号(bin)");
         if (fixedPackageCode.isNull()) {
-            throw new RuntimeException("packageConfig中未配置fixedPackageCode！");
+            throw new RuntimeException("packageConfig中未配置固定遥测包代号(bin)！");
         }
         this.fixedPackageCode = fixedPackageCode.asText();
         Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(
