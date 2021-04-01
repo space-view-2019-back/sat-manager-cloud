@@ -24,11 +24,13 @@ public class RocketMQGlobalConstant {
      * tcp数据推送渠道号
      * 推送内容： TCP数据
      */
-    public static final String TOPIC_TCP_DATA_PUSH_MSG = "topic_tcp_data_push_msg";
+    public static final String TOPIC_TCP_DATA_MSG = "topic_tcp_data_msg";
+    public static final String CONSUMER_TCP_DATA_MSG_GROUP = "consumer_tcp_data_msg_group";
 
     /**
      * 遥测参数健康状态判断推送渠道号
      * 推送内容： BParamData
      */
-    public static final String TOPIC_PARAM_DATA_HEALTH_PUSH_MSG = "topic_param_data_health_push_msg";
+    public static final String TOPIC_PARAM_DATA_HEALTH_MSG = "topic_param_data_health_msg";
+    public static final String CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP = "consumer_param_data_health_msg_group";
 }

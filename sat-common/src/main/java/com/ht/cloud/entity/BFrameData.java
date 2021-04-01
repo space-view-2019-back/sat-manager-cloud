@@ -1,0 +1,62 @@
+package com.ht.cloud.entity;
+
+import java.time.LocalDateTime;
+import java.io.Serializable;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+/**
+ * <p>
+ * 
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-03-23
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class BFrameData implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键-int8雪花算法
+     */
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 原帧数据
+     */
+    private String frameData;
+
+    /**
+     * 0-无区分 1-实时帧 2-延时帧
+     */
+    private Integer delayFlag;
+
+    /**
+     * 星上时间
+     */
+    private LocalDateTime satelliteTime;
+
+    /**
+     * 入库时间
+     */
+    private LocalDateTime insertTime;
+
+    /**
+     * b_satellite表id
+     */
+    private Long satelliteId;
+
+    /**
+     * 是否有效帧(false-无效 true-有效)
+     */
+    private Boolean isValid;
+
+
+}
