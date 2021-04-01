@@ -7,9 +7,9 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum WebSocketPushEnum {
 	
-	ALL(0), 		//所有用户
+	ALL(0), 		//所有用户推送普通消息
 	USER_ID(1), 	//指定用户
-	SATELLITE(0),;		//指定卫星
+	USER_PARAMS(2);		//推送ParamsData给订阅用户
 	
     private Integer type;
 }

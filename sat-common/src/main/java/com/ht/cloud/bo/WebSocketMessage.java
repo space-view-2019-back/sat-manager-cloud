@@ -40,7 +40,7 @@ public class WebSocketMessage implements Serializable{
 		super();
 		this.satelliteId = satelliteId;
 		this.content = content;
-		this.type = WebSocketPushEnum.SATELLITE.getType();
+		this.type = WebSocketPushEnum.USER_PARAMS.getType();
 	}
 
 	public WebSocketMessage(String userId, String content) {

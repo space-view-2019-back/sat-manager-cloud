@@ -2,9 +2,8 @@ package com.ht.info.websocket.push;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -16,22 +15,22 @@ import javax.websocket.Session;
 import javax.websocket.server.PathParam;
 import javax.websocket.server.ServerEndpoint;
 
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 
 import com.alibaba.fastjson.JSON;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.info.vo.WebSocketTransVo;
 import com.ht.info.websocket.config.SatEndpointConfigure;
 
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -58,7 +57,11 @@ public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
 
     /* 对应的UserId */
     private String userId;
-
+    
+    /* 当前订阅参数 */
+//    private List<BParam> bodyList;
+    private List<String> bodyList;
+    
     /**
      * 连接建立成功调用的方法
      */
@@ -97,11 +100,25 @@ public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
      */
     @OnMessage
     public void onMessage(String message, Session session) {
-        /* 来自WebSocket的心跳包不进行打印 */
-        if (message.contains("heart") && message.contains("beat")) {
-            return;
-        }
-        log.info("用户发送过来的消息为：" + message);
+    	WebSocketTransVo vo  =  JacksonUtil.parseObject(message, WebSocketTransVo.class);
+    	if(null == vo) {
+			log.error("message 格式错误");
+			sendMessage("message_format_error");
+			return;
+		}
+    	 // 参数变更通知 
+    	if("changeParam".equals(vo.getType())) {
+//        	List<BParam> addList = new LinkedList<>();
+//        	for (String paraCode : vo.getParam().split(",")) {
+//        		BParam addEty = new BParam();
+//        		addEty.setParaCode(paraCode);
+//        		addList.add(addEty);
+//			}
+//        	setBodyList(addList);
+    		setBodyList(Arrays.asList(vo.getParam().split(",")));
+    		log.info("用户"+userId+"发送过来的消息为：" + message);
+    	}
+        /* 来自WebSocket的心跳包或其他消息，暂不进行打印或者处理 */
     }
 
     /**
@@ -147,43 +164,19 @@ public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
     /**
      * 群发遥测消息
      */
-    public static void sendParamsToSatManager(Map<String, List<BParam>> packageCodeTypeBParamsMap, Long satellite) {
+    public static void sendParamsToSatManager(BParamData param) {
         for (InfoWebSocket infoWebSocket : webSocketSet) {
-            /* id格式为  satManager_satelliteId_packageCode_uuid */
-            String userId = infoWebSocket.getUserId();
-            String[] split = userId.split("_");
-            if (split.length != 4) {
-                continue;
-            }
-            String systemName = split[0];
-            /* 判断用户所在系统是否为satManager */
-            if (!systemName.equals("satManager")) {
-                continue;
-            }
-            /* 判断卫星型号 */
-            if ("undefined".equals(split[1])) {
-                continue;
-            }
-            Long satelliteId = Long.valueOf(split[1]);
-            if (!satelliteId.equals(satellite)) {
-                continue;
-            }
-            /* 判断用户当前所在页面的包类型 */
-            String packageTypeCode = split[2];
-            if ("undefined".equals(split[2])) {
-                continue;
-            }
-            List<BParam> bParamList = new ArrayList<>();
-            if (StrUtil.isBlank(packageTypeCode)) {
-                for (List<BParam> tempList : packageCodeTypeBParamsMap.values()) {
-                    bParamList.addAll(tempList);
-                }
-            } else {
-                bParamList = packageCodeTypeBParamsMap.get(packageTypeCode);
-            }
-
-            if (!CollectionUtils.isEmpty(bParamList)) {
-                infoWebSocket.sendMessage(JacksonUtil.toJsonString(bParamList));
+        	//对应所属卫星，并且选择的参数不能为空
+            if(!ObjectUtils.isEmpty(infoWebSocket.getBodyList())
+//            		&& !ObjectUtils.isEmpty(infoWebSocket.getBodyList())
+            		&& infoWebSocket.getBodyList().contains(param.getParamId().toString())) {
+            	CachedThreadPoolSingleton.getInstance().execute(() -> {
+            	infoWebSocket.sendMessage(JacksonUtil.toJsonString(param));
+//                    List<BParam> bodyList = infoWebSocket.getBodyList();
+//                    //这里比较耗时，去除未选择参数
+//                	bodyList.retainAll(paramList);
+//                	infoWebSocket.sendMessage(JacksonUtil.toJsonString(bodyList));
+            	});
             }
         }
     }
@@ -196,7 +189,24 @@ public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
         this.userId = userId;
     }
 
-    public static synchronized int getOnlineCount() {
+
+//	public List<BParam> getBodyList() {
+//		return bodyList;
+//	}
+//
+//	public void setBodyList(List<BParam> bodyList) {
+//		this.bodyList = bodyList;
+//	}
+
+	public List<String> getBodyList() {
+		return bodyList;
+	}
+
+	public void setBodyList(List<String> bodyList) {
+		this.bodyList = bodyList;
+	}
+
+	public static synchronized int getOnlineCount() {
         return OnlineCount.get();
     }
 
@@ -216,8 +226,9 @@ public class InfoWebSocket implements RocketMQListener<WebSocketMessage>{
 		}else if(WebSocketPushEnum.USER_ID.getType().equals(message.getType())) {
 			sendNormalInfo(message.getContent(), message.getUserId());
 		}else {
-			HashMap<String, List<BParam>> paramMap = JacksonUtil.parseObject(message.getContent(), new TypeReference<HashMap<String, List<BParam>>>() {});
-			sendParamsToSatManager(paramMap, message.getSatelliteId());
+//			List<BParam> paramList = JacksonUtil.parseObject(message.getContent(), new TypeReference<List<BParam>>() {});
+			BParamData param = JacksonUtil.parseObject(message.getContent(), BParamData.class);
+			sendParamsToSatManager(param);
 		}
 	}
 	
