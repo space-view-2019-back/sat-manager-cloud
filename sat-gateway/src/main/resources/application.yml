@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: sat-gateway
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     nacos:
       discovery:
@@ -36,7 +38,7 @@ spring:
       #一个连接在池中最小生存的时间
       min-evictable-idle-time-millis: 300000
       validation-query: SELECT 'x'
-      test-while-idle: on
+      #test-while-idle: on
       test-on-borrow: false
       test-on-return: false
       #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
