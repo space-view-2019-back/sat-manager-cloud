@@ -18,4 +18,7 @@ public class SatInfoGlobalConstant {
     
     //获取第一条数据
     public static final String FIRST_SQL=" limit 1 offset 0 ";
+    
+  //获取第一条数据
+    public static final String  SPLIT_1ACFFC1D = "1ACFFC1D";
 }

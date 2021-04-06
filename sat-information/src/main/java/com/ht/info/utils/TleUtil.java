@@ -29,6 +29,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 
 import cn.hutool.core.thread.ThreadUtil;
@@ -147,7 +148,8 @@ public class TleUtil {
             ServiceUtil.util.tleService.saveBatch(tleList);
             // tle数据进缓存
             tleList.forEach(item-> {
-            	ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getSatelliteId()), item);
+            	ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getSatelliteId()), 
+            			JacksonUtil.toJsonString(item));
             });
             
         } catch (Exception e) {
@@ -160,7 +162,8 @@ public class TleUtil {
                     try {
                         tle = TleUtil.getTLEByCatId(item.getCatalogNumber());
                         ServiceUtil.util.tleService.save(tle);
-                        ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()), tle);
+                        ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()), 
+                        		JacksonUtil.toJsonString(tle));
                     } catch (Exception e2) {
                     	e2.printStackTrace();
                     	log.error("备份方案失败..");

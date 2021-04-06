@@ -4,6 +4,14 @@ import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
 
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
+
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.bo.WarningInfo;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -11,9 +19,6 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WarningInfo;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.info.constant.SatInfoGlobalConstant;
 import com.ht.info.netty.client.BaseClient;
 import com.ht.info.netty.client.instruction.BaseInstructionClient;
@@ -60,10 +65,22 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
         	String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, client.getSatellite().getEnName());
         	ServiceUtil.util.redisService.del(redCountKey);
         }
-        //#### call 微服务 进行遥测数据解析
-        //service.call(msg);
-        //如果是鸿雁
-
+        //####异步推送至MQ进行遥测数据解析,默认三秒超时
+        TcpDataMessage tcpData = new TcpDataMessage(client.getSatellite().getId(), SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(msg));
+        ServiceUtil.util.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData,new SendCallback() {
+			@Override
+			public void onSuccess(SendResult sendResult) {
+				//发送失败
+				if(!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+					log.error(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG+"发送失败..."+sendResult.getMsgId());
+				}
+			}
+			@Override
+			public void onException(Throwable e) {
+				log.error(e.getMessage(),e);
+			}
+		} );
+        
         ReferenceCountUtil.release(msg);
     }
 

@@ -33,8 +33,7 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
 
 	@Override
      protected void initChannel(SocketChannel socketChannel) {
-         String splitHeader = "1ACFFC1D";
-         ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(splitHeader));//自定义拆包字符
+         ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(SatInfoGlobalConstant.SPLIT_1ACFFC1D));//自定义拆包字符
          ChannelPipeline pipeline = socketChannel.pipeline();
          /* 若10s没有触发读，则调用userEventTriggered() */
          pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效

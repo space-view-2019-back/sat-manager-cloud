@@ -4,7 +4,6 @@ import lombok.Data;
 
 @Data
 public class WebSocketTransVo {
-	Long satelliteId;
-	String param;
+	String params;
 	String type;
 }
