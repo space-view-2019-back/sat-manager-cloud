@@ -267,7 +267,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     @Override
-    boolean isPackageDataEmpty() {
+    public boolean isPackageDataEmpty() {
         JsonNode emptyFramePackageHeaderIndex = this.frameConfig.get("空帧主导头(bin)");
         if (emptyFramePackageHeaderIndex.isNull()) {
             throw new RuntimeException("未设置空帧主导头(bin)！");

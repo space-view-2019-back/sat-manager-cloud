@@ -1,12 +1,19 @@
 package com.ht.cloud.rocketmq;
 
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
-import org.apache.rocketmq.spring.core.RocketMQListener;
+import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
+import org.apache.rocketmq.common.message.MessageExt;
+import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import javax.annotation.PostConstruct;
 
 /**
  * @program: sat-manager-cloud
@@ -17,15 +24,34 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RocketMQMessageListener(consumerGroup = RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP, topic = RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG)
-public class TcpDataMsgConsumer implements RocketMQListener<TcpDataMessage> {
-    @Override
-    public void onMessage(TcpDataMessage tcpDataMessage) {
-        try {
-            new SuSatTypeTelemetryFrame(tcpDataMessage.getSatelliteId(), tcpDataMessage.getMessage())
-                    .unpack();
-        } catch (Exception e) {
-            log.info("TcpDataMsgConsumer消费遥测帧错误！", e);
-        }
+public class TcpDataMsgConsumer {
+    @Autowired
+    private RocketMQProperties properties;
+
+    @PostConstruct
+    public void consume() throws Exception {
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
+        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
+        consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
+        consumer.setConsumeThreadMin(20); // 最大消费线程数
+        consumer.setConsumeThreadMax(64); // 最小消费线程数
+        consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
+        consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, "*");
+        consumer.setMessageListener((MessageListenerConcurrently) (list, consumeConcurrentlyContext) -> {
+            for (MessageExt messageExt : list) {
+                if (messageExt == null) {
+                    return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+                }
+                TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
+                try {
+                    TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
+                } catch (Exception e) {
+                    log.info("TcpDataMsgConsumer消费遥测帧错误！", e);
+                }
+            }
+            return null;
+        });
     }
 }

@@ -141,7 +141,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setSatelliteTime(satelliteTime);
                     paramData.setInsertTime(LocalDateTime.now());
                     paramData.setParamId(bParam.getId());
-                    paramData.setSatelliteId(bParam.getId());
+                    paramData.setSatelliteId(bParam.getSatelliteId());
 
                     /* MQ发送给健康判断微服务 */
                     ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, paramData);
