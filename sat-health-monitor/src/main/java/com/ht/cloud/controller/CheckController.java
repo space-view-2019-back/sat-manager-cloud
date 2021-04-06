@@ -21,10 +21,9 @@ public class CheckController {
     @Autowired
     private IBParamRuleService ibParamRuleService;
 
-
     /*健康状态检查*/
     @RequestMapping("/healthCheck")
-    public void thresholdCheck(@RequestBody BParamData bParamData) {
+    public void healthCheck(@RequestBody BParamData bParamData) {
         /*先取出参数ID与数据库进行比对,看数据库中是否有该参数对应的规则,
          如果有则判断paramValue是否为空,为空则跳过,不为空则进行判读*/
         Long paraId = bParamData.getParamId();
@@ -38,6 +37,7 @@ public class CheckController {
                 log.error("", e);
             }
         });
+
     }
 
     //自定义健康状态检查规则

@@ -1,8 +1,11 @@
 package com.ht.cloud.lifecycle;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.log4j.Log4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -26,13 +29,25 @@ import java.util.List;
 public class RunAtStart implements ApplicationRunner {
     @Autowired
     IBParamDataService paramDataService;
-
     @Autowired
     IRedisService redisService;
+    @Autowired
+    private IBParamDataService ibParamDataService;
+    @Autowired
+    private IBSatelliteService satelliteService;
 
     @Override
     public void run(ApplicationArguments args) {
-        this.partitionTable();
+        //this.partitionTable();
+    }
+
+    /**
+     * 为pg库b_frame_data表创建分区
+     */
+    public void partitionBFrameDataTable() {
+        satelliteService.list().forEach(sat -> {
+            ibParamDataService.createSatelliteIdListPartitionTable(sat.getId());
+        });
     }
 
     /**
@@ -40,9 +55,9 @@ public class RunAtStart implements ApplicationRunner {
      */
     private void partitionTable() {
         /*从Redis里获取数据,判断数据,进行表分区*/
-        // String paramList = (String) redisService.get("bParamList");
-        //  List<BParam> bParamList = JacksonUtil.parseObject(paramList, new TypeReference<List<BParam>>() {
-        // });
+//        String paramList = (String) redisService.get(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID);
+//        List<BParam> bParamList = JacksonUtil.parseObject(paramList, new TypeReference<List<BParam>>() {
+//         });
 
         List<BSatellite> satellites = new ArrayList<>();
         BSatellite ety = new BSatellite();
@@ -50,12 +65,12 @@ public class RunAtStart implements ApplicationRunner {
         satellites.add(ety);
         satellites.forEach(item -> {
             Long satelliteId = item.getId();
-            paramDataService.createSatelliteIdListPartitionTable(satelliteId.intValue());
+            paramDataService.createSatelliteIdListPartitionTable(satelliteId.longValue());
         });
         satellites.forEach(item -> {
             Long satelliteId = item.getId();
-            paramDataService.createInsertTimeRangePartitionTable(satelliteId.intValue());
+            paramDataService.createInsertTimeRangePartitionTable(satelliteId.longValue());
         });
-
     }
+
 }

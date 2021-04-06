@@ -1,6 +1,7 @@
 package com.ht.cloud.rocketmq;
 
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.controller.CheckController;
 import com.ht.cloud.entity.BParamData;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -20,7 +21,11 @@ import org.springframework.stereotype.Component;
 public class ParamDataHealthMsgConsumer implements RocketMQListener<BParamData> {
     @Override
     public void onMessage(BParamData paramData) {
-        // 进行参数健康状态判断
-
+        // 接收到消息后进行健康状态判读
+        try {
+            new CheckController().healthCheck(paramData);
+        } catch (Exception e) {
+            log.info("参数健康状态判读失败",e);
+        }
     }
 }

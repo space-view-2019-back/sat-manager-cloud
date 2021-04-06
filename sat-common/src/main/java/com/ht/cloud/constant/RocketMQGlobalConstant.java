@@ -17,20 +17,20 @@ public class RocketMQGlobalConstant {
      * websocket推送渠道号
      * 推送内容： WebSocketMessage
      */
-    public static final String TOPIC_WEBSOCKET_PUSH_MSG = "topic_websocket_push_msg";
-    public static final String CONSUMER_WEBSOCKET_PUSH_MSG_GROUP = "consumer_websocket_push_msg_group";
+    public static final String TOPIC_WEBSOCKET_PUSH_MSG = "topic_websocket_push_msg1";
+    public static final String CONSUMER_WEBSOCKET_PUSH_MSG_GROUP = "consumer_websocket_push_msg_group1";
 
     /**
      * tcp数据推送渠道号
      * 推送内容： TCP数据
      */
-    public static final String TOPIC_TCP_DATA_MSG = "topic_tcp_data_msg";
-    public static final String CONSUMER_TCP_DATA_MSG_GROUP = "consumer_tcp_data_msg_group";
+    public static final String TOPIC_TCP_DATA_MSG = "topic_tcp_data_msg1";
+    public static final String CONSUMER_TCP_DATA_MSG_GROUP = "consumer_tcp_data_msg_group1";
 
     /**
      * 遥测参数健康状态判断推送渠道号
      * 推送内容： BParamData
      */
-    public static final String TOPIC_PARAM_DATA_HEALTH_MSG = "topic_param_data_health_msg";
-    public static final String CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP = "consumer_param_data_health_msg_group";
+    public static final String TOPIC_PARAM_DATA_HEALTH_MSG = "topic_param_data_health_msg1";
+    public static final String CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP = "consumer_param_data_health_msg_group1";
 }

@@ -1,6 +1,10 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.date.TimeInterval;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.dao.mapper.BParamDataMapper;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
@@ -8,7 +12,11 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +24,7 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * <p>
@@ -25,6 +34,7 @@ import java.util.*;
  * @author LJH
  * @since 2021-03-19
  */
+@Slf4j
 @Service
 public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamRule> implements IBParamRuleService {
 
@@ -33,7 +43,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     @Autowired
     IRedisService redisService;
-
 
     @Override
     public void healthCheck(BParamData bParamData, BParamRule paramRule) {
@@ -66,10 +75,34 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         combineCheck(bParamData, paramRule);
         //将数据放入数据库
         bParamDataMapper.insert(bParamData);
-        // 钉钉推送
-
-        // 推送websocket
-
+        //发送消息队列
+        Long satellieId = bParamData.getSatelliteId();
+        //WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
+        int len = 100000;
+        CountDownLatch countDownLatch = new CountDownLatch(len);
+        try {
+            TimeInterval timer = DateUtil.timer();
+            for (int i = 0; i < len; i++) {
+                //Executors.newFixedThreadPool(20).execute(() -> {
+//                    bParamData.setSatelliteId((long)i);
+                WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
+                ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+//
+                countDownLatch.countDown();
+                //});
+            }
+//            for (int i = 0; i < len; i++) {
+//                bParamData.setSatelliteId((long) i);
+//                WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
+//                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(i));
+//                countDownLatch.countDown();
+//            }
+//            countDownLatch.await();
+            log.info("耗时{}ms", timer.interval());
+        } catch (Exception e) {
+            log.error(e.getMessage());
+            log.info("发送参数数据失败");
+        }
     }
 
 
@@ -87,11 +120,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 paramRules = this.lambdaQuery().in(BParamRule::getId, aLong).list();
                 paramRules.add(0, bParamRule);
                 boolean isHealthy = true;
-
                 List<BParamRule> finalParamRules = paramRules;
                 paramRules.forEach((paramRule) -> {
                     //从redis里面取最新的数据
-                    BParamData dateFormRedis = (BParamData) redisService.get("paramId");
+                    BParamData dateFormRedis = (BParamData) redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE);
                     //遍历判断是不是最新的数据
                     BParamData temp = bParamData;
                     for (int i = 0; i < finalParamRules.size(); i++) {
@@ -128,10 +160,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 isHealthy = false;
                 return paramRules;
             }
-        } else {
-            // 钉钉推送 mq
-
-            // 推送websocket mq
         }
         return null;
     }
@@ -144,12 +172,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         String paramId = bParamRule.getParamId().toString();
         /* 若Map中不存在对应参数的工程值 则进行记录 */
         // 从redis中取历史值
-        Double historyParaValueNum = (Double) redisService.get("paramId");
-        Double previousParamValue = 0d;
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE, paramId);
+        Double historyParaValueNum = (Double) redisService.get(redisKey);
+        Double previousParamValue = paramData.getParamValue();
         if (previousParamValue == null) {/* 若参数没有历史值则把当前值作为历史值 */
             // paramValue放入redis
-            redisService.set(paramId, paramValue);
-            return;
+            redisService.set(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE);
         }
         //判断
         String errorWatcherDesc = bParamRule.getRuleDesc();
@@ -193,8 +221,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      */
     private void doMath(BParamData paramData, BParamRule paramRule) {
         //接收用户传来的计算式字符串,先放入数据库
-        //String ruleDesc = paramRule.getRuleDesc();
-        String ruleDesc = "ns027+ns029*ns031/ns033";
+        String ruleDesc = paramRule.getRuleDesc();
+        // String ruleDesc = "ns027+ns029*ns031/ns033";
         BParamRule bParamRule = new BParamRule();
         bParamRule.setRuleDesc(ruleDesc);
         bParamRule.setRuleType(7);
