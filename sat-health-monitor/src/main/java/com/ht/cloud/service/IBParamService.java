@@ -3,6 +3,8 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BParam;
 
+import java.util.List;
+
 /**
  * <p>
  * 服务类
@@ -13,4 +15,5 @@ import com.ht.cloud.entity.BParam;
  */
 public interface IBParamService extends IService<BParam> {
 
+    List<BParam> selectById(Long id);
 }

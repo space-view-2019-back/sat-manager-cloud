@@ -3,7 +3,9 @@ package com.ht.cloud.entity;
 import java.time.LocalDateTime;
 import java.io.Serializable;
 
+import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -72,6 +74,13 @@ public class BParamData implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
+
+    /*===================自定义参数================*/
+    /**
+     * 消息发送延迟时间
+     */
+    @TableField(exist = false)
+    private DateTime delayTime;
 
 
 }

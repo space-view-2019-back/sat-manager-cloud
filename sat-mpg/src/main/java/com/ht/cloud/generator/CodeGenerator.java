@@ -20,11 +20,11 @@ import java.util.List;
 
 public class CodeGenerator {
     /* 模块名 */
-    private final static String outputModuleName = "sat-telemetry";
+    private final static String outputModuleName = "sat-satellite";
     /* 模块下包名 */
     private final static String packageName = "com.ht.cloud";
     /* 表名，多个英文逗号分割 */
-    private final static String tableName = "b_param_data";
+    private final static String tableName = "b_package";
 
     /**
      * RUN THIS

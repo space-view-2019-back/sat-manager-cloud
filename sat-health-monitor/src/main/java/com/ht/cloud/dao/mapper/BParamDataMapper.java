@@ -14,10 +14,10 @@ import java.time.LocalDateTime;
  * @since 2021-03-19
  */
 public interface BParamDataMapper extends BaseMapper<BParamData> {
-    void createSatelliteIdListPartitionTable(Integer satelliteId);
+    void createSatelliteIdListPartitionTable(Long satelliteId);
 
-    void createInsertTimeRangePartitionTable(Integer satelliteId, LocalDateTime startTime);
+    void createInsertTimeRangePartitionTable(Long satelliteId, LocalDateTime startTime);
 
 
-    void createInsertTimeRangePartitionTable(Integer satelliteId, String tableInfo, String beginRangeStr, String endRangeStr);
+    void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String beginRangeStr, String endRangeStr);
 }

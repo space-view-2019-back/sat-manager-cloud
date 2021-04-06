@@ -1,0 +1,20 @@
+package com.ht.cloud.service.impl;
+
+import com.ht.cloud.entity.BSatelliteStation;
+import com.ht.cloud.dao.mapper.BSatelliteStationMapper;
+import com.ht.cloud.service.IBSatelliteStationService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.stereotype.Service;
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author LJH
+ * @since 2021-03-31
+ */
+@Service
+public class BSatelliteStationServiceImpl extends ServiceImpl<BSatelliteStationMapper, BSatelliteStation> implements IBSatelliteStationService {
+
+}

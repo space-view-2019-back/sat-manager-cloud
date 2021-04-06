@@ -42,7 +42,6 @@ public class CorsConfig {
                     return Mono.empty();
                 }
             }
-
             return chain.filter(ctx);
         };
     }

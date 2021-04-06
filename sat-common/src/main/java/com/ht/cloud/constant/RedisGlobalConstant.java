@@ -106,13 +106,13 @@ public class RedisGlobalConstant {
      * 据 satellite_id和instruction_type 获取对应的RSatelliteInstruction的对象
      */
     public static String HASH_SMC_INFORMATION_SRATELLITE_INSTRUCTION_SATELLITE_ID_TYPE = "SMC:INFORMATION:RSATELLITE_INSTRUCTION:SATELLITEID:%s:TYPE:%s";
-	
+
     /**
      * key  btle id
      * 据 id 获取对应的tle的对象
      */
     public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
-    
+
     /**
      * key-server name
      * INFORMATION 服务启动锁
@@ -130,18 +130,29 @@ public class RedisGlobalConstant {
      * 钉钉机器人发送消息数量记录
      */
     public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT = "SMC:INFORMATION:DINGTALKROBOT:MSGCOUNT:%s";
-	
-	/**
-	  * key-server name
-	  * INFORMATION 卫星没有可读数据时的统计
-	  */
-	 public static String  STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
-	 
-	 
-	 /**
-	  * key-server name
-	  * INFORMATION 卫星接受遥测帧开始时间
-	  */
-	 public static String  STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
 
+    /**
+     * key-server name
+     * INFORMATION 卫星没有可读数据时的统计
+     */
+    public static String  STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+
+
+    /**
+     * key-server name
+     * INFORMATION 卫星接受遥测帧开始时间
+     */
+    public static String  STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+
+	/* =====================  healthMmonitor模块专属Redis Keys ======================================== */
+    /**
+     * sat-health-monitor 微服务所用内容
+     * paramId  参数ID
+     * satellId 接收到的参数中包含的卫星ID
+     * ruleDesc  判读规则
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMID = "SMC:HEALTHMONITOR:PARAMID:%s";
+    public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
+    public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
 }

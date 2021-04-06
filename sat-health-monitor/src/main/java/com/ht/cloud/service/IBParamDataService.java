@@ -15,9 +15,9 @@ import java.time.LocalDateTime;
  */
 public interface IBParamDataService extends IService<BParamData> {
 
-    void createSatelliteIdListPartitionTable(Integer id);
+    void createSatelliteIdListPartitionTable(Long id);
 
-    void createInsertTimeRangePartitionTable(Integer satelliteId);
+    void createInsertTimeRangePartitionTable(Long satelliteId);
 }
 
 
