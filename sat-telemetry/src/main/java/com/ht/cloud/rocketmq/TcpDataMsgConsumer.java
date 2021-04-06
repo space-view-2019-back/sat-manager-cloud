@@ -53,5 +53,6 @@ public class TcpDataMsgConsumer {
             }
             return null;
         });
+        consumer.start();
     }
 }

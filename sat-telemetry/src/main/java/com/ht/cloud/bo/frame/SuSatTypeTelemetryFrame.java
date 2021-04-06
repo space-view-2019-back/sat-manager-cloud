@@ -80,7 +80,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private ObjectNode packageConfig;                               // 遥测包配置
     private int packageHeaderLength;                                // 遥测包主导头Bin长度
 
-    public SuSatTypeTelemetryFrame(long satelliteId, String frame) {
+    public SuSatTypeTelemetryFrame(Long satelliteId, String frame) {
         this.satelliteId = satelliteId;
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
