@@ -12,10 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -64,8 +61,8 @@ public class SatelliteController {
      * @param satelliteId
      * @return
      */
-    @RequestMapping(value = "/queryPackgeAndParam", method = {RequestMethod.POST})
-    public Object query(@RequestParam("satelliteId") Long satelliteId) {
+    @RequestMapping(value = "/queryParamBysatelliteId", method = {RequestMethod.POST})
+    public Object queryParamBysatelliteId(@RequestParam("satelliteId") Long satelliteId) {
 
         //根据卫星ID对param进行分组
         Map<List<BSatellite>, List<BParam>> paramMap = new LinkedHashMap<>();
@@ -73,8 +70,12 @@ public class SatelliteController {
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getMinValue, BParam::getMaxValue, BParam::getSatelliteId)
                 .list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
 
+        //使用查询条件
+        Map<Long,List<BParam>> listMap = new LinkedHashMap<>();
+        listMap.put(satelliteId,satelliteIdBParamsMap.get(satelliteId));
+
         Map<Long, Map<String, List<BParam>>> map = new HashMap<>();
-        satelliteIdBParamsMap.forEach((satId, bParamList) -> {
+        listMap.forEach((satId, bParamList) -> {
             map.put(satId, bParamList.stream().collect(Collectors.groupingBy(e -> {
                 return e.getParaCode().substring(0, 2);
             })));
