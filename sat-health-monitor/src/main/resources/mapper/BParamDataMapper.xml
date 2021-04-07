@@ -14,5 +14,10 @@
 	      PARTITION OF b_param_data_${satelliteId};
     </update>
 
+    <update id="createSatelliteIdParamIdListPartitionTable">
+        CREATE TABLE b_param_data_${satelliteId}_${paramId}
+            PARTITION OF b_param_data_${satelliteId};
+    </update>
+
 
 </mapper>

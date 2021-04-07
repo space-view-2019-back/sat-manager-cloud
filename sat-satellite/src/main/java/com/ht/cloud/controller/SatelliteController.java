@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
@@ -48,7 +47,7 @@ public class SatelliteController {
      *
      * @return
      */
-    @RequestMapping(value = "/queryInfo", method = {RequestMethod.POST})
+    @RequestMapping(value = "/queryInfo", method = {RequestMethod.POST,RequestMethod.GET})
     public Response querySetelliteInfo() {
         List<BSatellite> satellites = ibSatelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
         return ResponseUtil.successResponse(satellites);
@@ -61,7 +60,7 @@ public class SatelliteController {
      * @param satelliteId
      * @return
      */
-    @RequestMapping(value = "/queryParamBysatelliteId", method = {RequestMethod.POST})
+    @RequestMapping(value = "/queryParamBysatelliteId", method = {RequestMethod.POST,RequestMethod.GET})
     public Object queryParamBysatelliteId(@RequestParam("satelliteId") Long satelliteId) {
 
         //根据卫星ID对param进行分组
@@ -112,25 +111,16 @@ public class SatelliteController {
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdateSatellite", method = {RequestMethod.POST})
     public Response saveOrUpdateSatellite(@RequestBody BSatellite bSatellite) {
-        // BSatellite satellite = JacksonUtil.parseObject(satelliteJson, BSatellite.class);
         /*若为新增卫星,则默认设置卫星可用*/
         Long satelliteId = bSatellite.getId();
-        boolean isSave = false;
         if (satelliteId == null) {
             bSatellite.setStatus(true);
-            isSave = true;
         }
         //保存卫星信息
         ibSatelliteService.saveOrUpdate(bSatellite);
         //保存卫星详细信息
         List<BSatellite> satelliteList = bSatellite.getBSatelliteDetails();
-        // 如果是新建卫星，将卫星ID赋给卫星详情
-        if (isSave) {
-            satelliteList.forEach(item -> {
-                item.setId(satelliteId);
-            });
-        }
-        ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, satelliteId).remove();
+        ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, satelliteId).update(bSatellite);
         ibSatelliteService.saveBatch(satelliteList);
         return ResponseUtil.successResponse();
     }

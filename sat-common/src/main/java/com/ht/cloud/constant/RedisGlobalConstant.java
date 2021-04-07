@@ -155,4 +155,5 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
     public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
+    public static  String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
 }

@@ -3,6 +3,9 @@ package com.ht.cloud.dao.mapper;
 import com.ht.cloud.entity.BSatelliteStation;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
+import java.util.List;
+
+
 /**
  * <p>
  *  Mapper 接口

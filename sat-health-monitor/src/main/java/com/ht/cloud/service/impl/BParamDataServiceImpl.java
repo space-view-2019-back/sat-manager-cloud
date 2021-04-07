@@ -28,12 +28,17 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
             bParamDataMapper.createSatelliteIdListPartitionTable(satelliteId);
             log.debug("创建表名为b_param_data_" + satelliteId + "的分区");
         } catch (Exception e) {
-//            log.error("ERROR：创建表名为b_param_data_" + satelliteId + "的分区失败！", e);
+            log.error("ERROR：创建表名为b_param_data_" + satelliteId + "的分区失败！", e);
         }
     }
 
     @Override
     public void createInsertTimeRangePartitionTable(Long satelliteId) {
         bParamDataMapper.createSatelliteIdListPartitionTable(satelliteId);
+    }
+
+    @Override
+    public void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId ) {
+        bParamDataMapper.createSatelliteIdParamIdListPartitionTable(satelliteId,paramId);
     }
 }

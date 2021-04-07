@@ -3,8 +3,6 @@ package com.ht.cloud.service;
 import com.ht.cloud.entity.BParamData;
 import com.baomidou.mybatisplus.extension.service.IService;
 
-import java.time.LocalDateTime;
-
 /**
  * <p>
  *  服务类
@@ -15,9 +13,11 @@ import java.time.LocalDateTime;
  */
 public interface IBParamDataService extends IService<BParamData> {
 
-    void createSatelliteIdListPartitionTable(Long id);
+    void createSatelliteIdListPartitionTable(Long satelliteId);
 
     void createInsertTimeRangePartitionTable(Long satelliteId);
+
+    void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId );
 }
 
 

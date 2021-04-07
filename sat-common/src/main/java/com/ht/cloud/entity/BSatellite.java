@@ -1,10 +1,12 @@
 package com.ht.cloud.entity;
 
 import java.time.LocalDateTime;
+
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import java.io.Serializable;
 import java.util.List;
-
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -13,8 +15,8 @@ import lombok.EqualsAndHashCode;
  * 
  * </p>
  *
- * @author LJH
- * @since 2021-03-30
+ * @author JiachengLai
+ * @since 2021-04-01
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -25,6 +27,7 @@ public class BSatellite implements Serializable {
     /**
      * 主键-int8雪花算法
      */
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -71,17 +74,29 @@ public class BSatellite implements Serializable {
     /**
      * 数传开机时间,单位:秒
      */
-    private Long dataTransmitBootTimeLimit ;
+    private Long dataTransmitBootTimeLimit;
 
     /**
      * 载荷与数传间隔时间,单位:秒
      */
     private Long payloadTransmitIntervalLimit;
-    /*=============================以下为自定义参数===========================*/
-
+/*====================自定义参数=========================*/
     /**
      * 卫星详情信息
      */
     @TableField(exist = false)
     private List<BSatellite> bSatelliteDetails;
+
+    /**
+     * 卫星参数列表
+     */
+    @TableField(exist = false)
+    private List<BParam> paramList;
+    /**
+     * 卫星对应的参数
+     */
+    @TableField(exist = false)
+    private String paramName;
+
+
 }

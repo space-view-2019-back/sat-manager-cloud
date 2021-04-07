@@ -20,4 +20,6 @@ public interface BParamDataMapper extends BaseMapper<BParamData> {
 
 
     void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String beginRangeStr, String endRangeStr);
+
+    void createSatelliteIdParamIdListPartitionTable(Long satelliteId, Long paramId);
 }

@@ -24,7 +24,6 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 import java.util.*;
-import java.util.concurrent.CountDownLatch;
 
 /**
  * <p>
@@ -43,6 +42,25 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     @Autowired
     IRedisService redisService;
+
+    /*健康状态检查*/
+    @Override
+    public void startHealthCheck(BParamData bParamData) {
+        /*先取出参数ID与数据库进行比对,看数据库中是否有该参数对应的规则,
+         如果有则判断paramValue是否为空,为空则跳过,不为空则进行判读*/
+        Long paraId = bParamData.getParamId();
+        // 改为从Redis中取规则
+        List<BParamRule> paramRuleList = this.lambdaQuery()
+                .eq(BParamRule::getParamId, paraId).list();
+        paramRuleList.forEach(paramRule -> {
+            try {
+                this.healthCheck(bParamData, paramRule);
+            } catch (Exception e) {
+                log.error("健康状态检查异常!", e);
+            }
+        });
+
+    }
 
     @Override
     public void healthCheck(BParamData bParamData, BParamRule paramRule) {
@@ -77,34 +95,15 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         bParamDataMapper.insert(bParamData);
         //发送消息队列
         Long satellieId = bParamData.getSatelliteId();
-        //WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
-        int len = 100000;
-        CountDownLatch countDownLatch = new CountDownLatch(len);
         try {
             TimeInterval timer = DateUtil.timer();
-            for (int i = 0; i < len; i++) {
-                //Executors.newFixedThreadPool(20).execute(() -> {
-//                    bParamData.setSatelliteId((long)i);
                 WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
-                ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-//
-                countDownLatch.countDown();
-                //});
-            }
-//            for (int i = 0; i < len; i++) {
-//                bParamData.setSatelliteId((long) i);
-//                WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(bParamData));
-//                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(i));
-//                countDownLatch.countDown();
-//            }
-//            countDownLatch.await();
+                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(satellieId));
             log.info("耗时{}ms", timer.interval());
         } catch (Exception e) {
-            log.error(e.getMessage());
-            log.info("发送参数数据失败");
+            log.error("发送参数数据失败", e);
         }
     }
-
 
     /*关联规则判读*/
     public List<BParamRule> combineCheck(BParamData bParamData, BParamRule bParamRule) {
@@ -112,9 +111,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         if (!"".equals(associatedRuleId) || associatedRuleId == null) {
             List<String> paramRuleIds = Arrays.asList(associatedRuleId.split(","));
             List<BParamRule> paramRules = null;
-    /*    for (BParamRule paramRule : paramRules) {
-            paramRule.setParamValue(bParamData.getParamValue());
-        }*/
             for (String paramRuleId : paramRuleIds) {
                 Long aLong = Long.valueOf(paramRuleId);
                 paramRules = this.lambdaQuery().in(BParamRule::getId, aLong).list();
@@ -241,7 +237,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             Map.Entry<String, Double> entry = iterator.next();
             System.out.println("Key = " + entry.getKey() + ", Value = " + entry.getValue());
         }
-
         //引入eval函数计算引擎进行计算,参数实际值要与计算值得偏差在指定范围内,否则为异常,添加errorFalg= 7
         ScriptEngineManager manager = new ScriptEngineManager();
         ScriptEngine se = manager.getEngineByName("js");
