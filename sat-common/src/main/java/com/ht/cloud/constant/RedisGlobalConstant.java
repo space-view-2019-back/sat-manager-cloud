@@ -1,9 +1,12 @@
 package com.ht.cloud.constant;
 
-
+/**
+ * redis key规范 项目名简写:微服务名:表名:对应表中列名:对应表中列值
+ * SMC:TELEMETRY:BPARAM:PARAMID:xxxx 要求key全大写
+ */
 public class RedisGlobalConstant {
 
-    /* =====================sat-telemetry模块Redis Keys======================================== */
+    /* =====================  sat-telemetry模块Redis Keys  ======================================== */
     /**
      * sat-telemetry微服务所用内容
      * key-satelliteId field-自定义 value-自定义
@@ -12,49 +15,49 @@ public class RedisGlobalConstant {
      * field-telemetryFrame 历史遥测帧数据
      * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
-    public static final String HASH_SMC_SATTELEMETRY_SATELLITEID = "SMC:SATTELEMETRY:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID = "SMC:TELEMETRY:SATTELEMETRY:SATELLITEID:%s";
 
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
      */
-    public static final String HASH_SMC_BTELEMETRYFORMAT = "SMC:BTelemetryFormat";
+    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTelemetryFormat";
 
     /**
      * key-satelliteId field-pkgFlag value-bPkgJson
      */
-    public static final String HASH_SMC_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:BPACKAGE:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
 
     /**
      * key-satelliteId field-pkgCode(paramCode.substring(0,2)) value-bParamsJson
      */
-    public static final String HASH_SMC_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:BPARAM:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
     /**
      * key-satelliteId field-paraCode value-bParamJson
      */
-    public static final String HASH_SMC_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:BPARAM:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
     /**
      * key-satelliteId field-code value-bCurveJson
      */
-    public static final String HASH_SMC_BCURVE_SATELLITEID_CODE_BCURVE = "SMC:BCURVE:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE = "SMC:TELEMETRY:BCURVE:SATELLITEID:%s";
 
     /**
      * key-satelliteId field-curveId value-bCurvePointsJson
      */
-    public static final String HASH_SMC_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS = "SMC:BCURVEPOINT:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS = "SMC:TELEMETRY:BCURVEPOINT:SATELLITEID:%s";
 
     /**
      * key-satelliteId field-code value-bSpecJson
      */
-    public static final String HASH_SMC_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:BSPEC:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
 
     /**
      * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
      */
-    public static final String HASH_SMC_BSATELLITE = "SMC:BSATELLITE";
+    public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
 
-    /* ==================sat-information模块Redis Keys======================= */
+    /* ==================  sat-information模块Redis Keys  ======================= */
     /**
      * key-d_enumerate lable
      * <p>
@@ -135,16 +138,16 @@ public class RedisGlobalConstant {
      * key-server name
      * INFORMATION 卫星没有可读数据时的统计
      */
-    public static String  STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+    public static String STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
 
 
     /**
      * key-server name
      * INFORMATION 卫星接受遥测帧开始时间
      */
-    public static String  STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+    public static String STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
 
-	/* =====================  healthMmonitor模块专属Redis Keys ======================================== */
+    /* =====================  sat-health-monitor模块Redis Keys ======================================== */
     /**
      * sat-health-monitor 微服务所用内容
      * paramId  参数ID

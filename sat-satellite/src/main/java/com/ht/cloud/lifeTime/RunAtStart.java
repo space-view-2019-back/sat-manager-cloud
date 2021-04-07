@@ -5,7 +5,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IRedisService;
-import com.sun.jndi.cosnaming.CNCtx;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -35,7 +34,7 @@ public class RunAtStart implements ApplicationRunner {
             packageList.forEach(pkg -> {
                 pkgCodeBPkgMap.put(pkg.getPkgFlag(), JSON.toJSONString(pkg));
             });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
         });
     }
 
