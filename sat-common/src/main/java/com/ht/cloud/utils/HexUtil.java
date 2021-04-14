@@ -99,40 +99,51 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * To byte array byte [ ].
+     * byte[] to Hex String
+     */
+    public static String bytesToHex(byte[] byteArray) {
+        return new BigInteger(1, byteArray).toString(16).toUpperCase();
+    }
+
+    /**
+     * byte[] to Bin String
+     */
+    public static String bytesToBin(byte[] byteArray) {
+        return StrUtil.padPre(new BigInteger(1, byteArray).toString(2), byteArray.length << 3, "0");
+    }
+
+    /**
+     * bin To byte array byte[].
+     **/
+    public static byte[] binToBytes(String bin) {
+        int binLen = bin.length();
+        if (binLen % 8 != 0) {
+            throw new RuntimeException("传入的二进制字符串长度不为整字节数！");
+        }
+        byte[] b = new byte[binLen >> 3];
+        for (int i = 0; i < b.length; i++) {
+            b[i] = Long.valueOf(StrUtil.subWithLength(bin, i << 3, 8), 2).byteValue();
+        }
+        return b;
+    }
+
+    /**
+     * hex To byte array byte[].
      */
     public static byte[] hexToBytes(String hexString) {
         hexString = hexString.toLowerCase();
         final byte[] byteArray = new byte[hexString.length() >> 1];
         int index = 0;
         for (int i = 0; i < hexString.length(); i++) {
-            if (index > hexString.length() - 1)
+            if (index > hexString.length() - 1) {
                 return byteArray;
+            }
             byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
             byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
             byteArray[i] = (byte) (highDit << 4 | lowDit);
             index += 2;
         }
         return byteArray;
-    }
-
-
-    /**
-     * byte[] to Hex string.
-     */
-    public static String bytesToHex(byte[] byteArray) {
-        final StringBuilder hexString = new StringBuilder("");
-        if (byteArray == null || byteArray.length <= 0)
-            return null;
-        for (byte b : byteArray) {
-            int v = b & 0xFF;
-            String hv = Integer.toHexString(v);
-            if (hv.length() < 2) {
-                hexString.append(0);
-            }
-            hexString.append(hv);
-        }
-        return hexString.toString().toUpperCase();
     }
 
     /**

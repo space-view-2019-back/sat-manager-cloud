@@ -15,7 +15,7 @@ public class RedisGlobalConstant {
      * field-telemetryFrame 历史遥测帧数据
      * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
-    public static final String HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID = "SMC:TELEMETRY:SATTELEMETRY:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
@@ -158,5 +158,17 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
     public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
-    public static  String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
+    public static String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
+
+    /* =====================  sat-data-transmission模块Redis Keys  ======================================== */
+    /**
+     * sat-data-transmission微服务所用内容
+     * key-satelliteId field-自定义 value-自定义
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_CACHE_SATELLITEID = "SMC:DATATRANSMISSION:CACHE:%s";
+
+    /**
+     * field-satelliteId value-BDataTransmissionFrameConfigs
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
 }
