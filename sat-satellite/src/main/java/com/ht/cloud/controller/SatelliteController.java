@@ -34,7 +34,12 @@ public class SatelliteController {
     IRedisService redisService;
 
     //卫星基本属性接口
-    //删除卫星信息
+
+    /**
+     * 删除指定的卫星信息
+     * @param satellite
+     * @return
+     */
     @RequestMapping(value = "/deleteInfo", method = {RequestMethod.DELETE})
     public Response delete(@RequestBody BSatellite satellite) {
         Long id = satellite.getId();
@@ -48,8 +53,8 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/queryInfo", method = {RequestMethod.POST,RequestMethod.GET})
-    public Response querySetelliteInfo() {
-        List<BSatellite> satellites = ibSatelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
+    public Response querySetelliteInfo(@RequestParam("id") Long id) {
+        List<BSatellite> satellites = ibSatelliteService.lambdaQuery().eq(BSatellite::getId, id).orderByAsc(BSatellite::getId).list();
         return ResponseUtil.successResponse(satellites);
     }
 

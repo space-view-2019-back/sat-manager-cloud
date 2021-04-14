@@ -1,0 +1,36 @@
+package com.ht.cloud.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+
+/**
+ * <p>
+ * 
+ * </p>
+ *
+ * @author LJH
+ * @since 2021-04-13
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class RUserMessage implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键-int8雪花算法
+     */
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 消息体
+     */
+    private String message;
+
+
+}

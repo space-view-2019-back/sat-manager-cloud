@@ -11,6 +11,7 @@ import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -44,6 +45,7 @@ public class TcpDataMsgConsumer {
                 if (messageExt == null) {
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }
+                log.info(new String(messageExt.getBody()));
                 TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();

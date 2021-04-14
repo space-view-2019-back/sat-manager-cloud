@@ -44,6 +44,7 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.partitionBParamDataTable();
         this.partitionBFrameDataParamIdTable();
+        this.cacheBTelemetryFormats();
     }
 
     /**
@@ -69,7 +70,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     private void partitionTable() {
         /*从Redis里获取数据,判断数据,进行表分区*/
-        String paramList = (String) redisService.get(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID);
+        String paramList = (String) redisService.get(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT);
         List<BParam> bParamList = JacksonUtil.parseObject(paramList, new TypeReference<List<BParam>>() {
          });
 
@@ -96,7 +97,7 @@ public class RunAtStart implements ApplicationRunner {
         ibParamRuleService.list().forEach(paramRuleFormat -> {
             paramRuleFormatMap.put(String.valueOf(paramRuleFormat.getParamId()), JacksonUtil.toJsonString(paramRuleFormat));
         });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_PARAMRULEFORMAT, paramRuleFormatMap);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT, paramRuleFormatMap);
     }
 
 }
