@@ -84,10 +84,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.satelliteId = satelliteId;
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
-                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_BSATELLITE, String.valueOf(satelliteId)).toString(),
+                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
                 BSatellite.class);
         this.telemetryFormat = JacksonUtil.parseObject(
-                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_BTELEMETRYFORMAT, String.valueOf(satelliteId)).toString(),
+                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, String.valueOf(satelliteId)).toString(),
                 BTelemetryFormat.class
         );
         /* 输出解析日志 */
@@ -235,7 +235,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public boolean isContinuous() {
         /* 获取上一帧数据 */
         Object preFrameJson = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryFrame");
+                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
         if (preFrameJson == null) {
             return false;
         }
@@ -319,7 +319,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             pkg.setPackageData(packageData);
             /* 判断当前遥测包类型 */
             String packageTypeHex = HexUtil.bin2Hex(packageType);
-            Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, this.satelliteId), packageTypeHex);
+            Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, this.satelliteId), packageTypeHex);
             if (pkgObj == null) {// 若包类型不存在则直接截取掉这部分包数据 然后continue
                 log.error("{}包类型({})不存在", this.satellite.getCnName(), packageTypeHex);
                 if (this.allPackageData.length() <= this.packageHeaderLength + packageDataBinLen) {
@@ -351,7 +351,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void saveTelemetryFrame() {
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, this.satelliteId), "satelliteTime");
+                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
 
         /* 入pg过程库 */
         BFrameData frameData = new BFrameData();
@@ -369,7 +369,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void cacheTelemetryFrame() {
         ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, this.satelliteId)
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId)
                 , "telemetryFrame", JacksonUtil.toJsonString(this));
     }
 
@@ -398,7 +398,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
         this.fixedPackageCode = fixedPackageCode.asText();
         Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, this.satelliteId), HexUtil.bin2Hex(this.fixedPackageCode));
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, this.satelliteId), HexUtil.bin2Hex(this.fixedPackageCode));
         SuSatTypeTelemetryPackage pkg = new SuSatTypeTelemetryPackage();
         pkg.setFrame(this);
         pkg.setPackageType(this.fixedPackageCode);
@@ -441,8 +441,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private void unpackNormalPackages() throws Exception {
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         List<SuSatTypeTelemetryPackage> pkgList;
-        Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
-        ServiceUtil.serviceUtil.redisService.hDel(String.format(RedisGlobalConstant.HASH_SMC_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
+        Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
+        ServiceUtil.serviceUtil.redisService.hDel(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
         if (packages == null) {
             pkgList = this.packages;
         } else {

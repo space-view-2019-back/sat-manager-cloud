@@ -20,7 +20,7 @@ public class TelemetryFrameFactory {
     public static BaseTelemetryFrame makeTelemetryFrame(TcpDataMessage tcpDataMessage) {
         final Long satelliteId = tcpDataMessage.getSatelliteId();
         BTelemetryFormat telemetryFormat = JacksonUtil.parseObject(
-                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_BTELEMETRYFORMAT, String.valueOf(satelliteId)).toString(),
+                ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, String.valueOf(satelliteId)).toString(),
                 BTelemetryFormat.class
         );
         final String frameType = telemetryFormat.getFrameType();

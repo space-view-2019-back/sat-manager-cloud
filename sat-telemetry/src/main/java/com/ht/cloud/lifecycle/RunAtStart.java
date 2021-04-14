@@ -86,7 +86,7 @@ public class RunAtStart implements ApplicationRunner {
         telemetryFormatService.list().forEach(telemetryFormat -> {
             satelliteIdBTelemetryFormatMap.put(String.valueOf(telemetryFormat.getSatelliteId()), JacksonUtil.toJsonString(telemetryFormat));
         });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_BTELEMETRYFORMAT, satelliteIdBTelemetryFormatMap);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, satelliteIdBTelemetryFormatMap);
     }
 
     /**
@@ -99,7 +99,7 @@ public class RunAtStart implements ApplicationRunner {
             packageList.forEach(pkg -> {
                 pkgCodeBPkgMap.put(pkg.getPkgFlag(), JSON.toJSONString(pkg));
             });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
         });
     }
 
@@ -113,7 +113,7 @@ public class RunAtStart implements ApplicationRunner {
             Map<String, String> pkgCodeBParamJsonsMap = new HashMap<>();
             bParams.stream().collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2)))
                     .forEach((key, value) -> pkgCodeBParamJsonsMap.put(key, JacksonUtil.toJsonString(value)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
         });
     }
 
@@ -127,7 +127,7 @@ public class RunAtStart implements ApplicationRunner {
             bParams.forEach(param -> {
                 paraCodeBParamMap.put(param.getParaCode(), JacksonUtil.toJsonString(param));
             });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
         });
     }
 
@@ -141,7 +141,7 @@ public class RunAtStart implements ApplicationRunner {
             bCurves.forEach(curve -> {
                 curveCodeBCurveMap.put(curve.getCode(), JacksonUtil.toJsonString(curve));
             });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), curveCodeBCurveMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), curveCodeBCurveMap);
         });
     }
 
@@ -156,7 +156,7 @@ public class RunAtStart implements ApplicationRunner {
             Map<String, String> curveIdBCurvePointsMap = new HashMap<>();
             curvePoints.stream().collect(Collectors.groupingBy(BCurvePoint::getCurveId))
                     .forEach((curveId, curvePointList) -> curveIdBCurvePointsMap.put(curveId, JacksonUtil.toJsonString(curvePointList)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), curveIdBCurvePointsMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), curveIdBCurvePointsMap);
         });
     }
 
@@ -168,7 +168,7 @@ public class RunAtStart implements ApplicationRunner {
         collect.forEach((satelliteId, bSpecList) -> {
             Map<String, String> specCodeBSpecMap = new HashMap<>();
             bSpecList.forEach(e -> specCodeBSpecMap.put(e.getCode(), JacksonUtil.toJsonString(e)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_BSPEC_SATELLITEID_CODE_BSPEC, satelliteId), specCodeBSpecMap);
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC, satelliteId), specCodeBSpecMap);
         });
     }
 
@@ -180,6 +180,6 @@ public class RunAtStart implements ApplicationRunner {
         satelliteService.list().forEach(satellite -> {
             satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
         });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_BSATELLITE, satelliteIdBSatelliteMap);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteIdBSatelliteMap);
     }
 }
