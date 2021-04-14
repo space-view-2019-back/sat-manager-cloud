@@ -235,7 +235,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public boolean isContinuous() {
         /* 获取上一帧数据 */
         Object preFrameJson = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryFrame");
+                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
         if (preFrameJson == null) {
             return false;
         }
@@ -351,7 +351,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void saveTelemetryFrame() {
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, this.satelliteId), "satelliteTime");
+                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
 
         /* 入pg过程库 */
         BFrameData frameData = new BFrameData();
@@ -369,7 +369,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void cacheTelemetryFrame() {
         ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, this.satelliteId)
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId)
                 , "telemetryFrame", JacksonUtil.toJsonString(this));
     }
 
@@ -441,8 +441,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private void unpackNormalPackages() throws Exception {
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         List<SuSatTypeTelemetryPackage> pkgList;
-        Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
-        ServiceUtil.serviceUtil.redisService.hDel(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
+        Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
+        ServiceUtil.serviceUtil.redisService.hDel(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
         if (packages == null) {
             pkgList = this.packages;
         } else {

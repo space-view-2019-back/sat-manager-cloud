@@ -91,7 +91,7 @@ public class CalculateUtil {
      * @param augend    被加数
      * @param circleNum 进位值
      */
-    public static int circleAdd(int addend, int augend, int circleNum) {
+    public static long circleAdd(long addend, long augend, long circleNum) {
         return (addend + augend) % circleNum;
     }
 

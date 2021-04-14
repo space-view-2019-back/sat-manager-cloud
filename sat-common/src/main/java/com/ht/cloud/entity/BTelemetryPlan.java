@@ -1,15 +1,16 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * <p>
@@ -97,6 +98,11 @@ public class BTelemetryPlan implements Serializable {
      * 是否是系统自动添加的圈次
      */
     private Boolean isAutoAdd;
+    
+    /**
+     * 圈次标记，默认1 可以修改，0 不可修改
+     */
+    private Integer flag = 1;
 
     /**
      * 圈次描述
@@ -112,8 +118,8 @@ public class BTelemetryPlan implements Serializable {
     /**
      * s_user表中userId对应的实体
      */
-//    @TableField(exist = false)
-//    private SUser caretakerUser;
+    @TableField(exist = false)
+    private SUser caretakerUser;
 
     /**
      * 测控圈次对应上注指令条数

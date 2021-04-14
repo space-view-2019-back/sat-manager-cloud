@@ -164,6 +164,19 @@ public class RedisGlobalConstant {
      * 获取paramValue
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
+    public static String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
+
+    /* =====================  sat-data-transmission模块Redis Keys  ======================================== */
+    /**
+     * sat-data-transmission微服务所用内容
+     * key-satelliteId field-自定义 value-自定义
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_CACHE_SATELLITEID = "SMC:DATATRANSMISSION:CACHE:%s";
+
+    /**
+     * field-satelliteId value-BDataTransmissionFrameConfigs
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
     /**
      * 初始化参数判读规则到缓存
      */

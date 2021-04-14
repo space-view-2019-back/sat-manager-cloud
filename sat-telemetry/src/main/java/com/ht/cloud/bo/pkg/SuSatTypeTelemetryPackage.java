@@ -95,16 +95,16 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
             LocalDateTime satelliteTime = baseLocalDateTime.plusSeconds(Integer.parseInt(rawValue, 16));
             /* 将星时放入缓存 */
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId)
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
                     , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime", DateUtil.formatByDefault(satelliteTime), 600);
         }
 
         /* 获取当时星时 */
-        Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId)
+        Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
                 , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
         if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
             log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", this.frame.getSatellite().getCnName());
-            Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId), "telemetryPackages");
+            Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
             List<SuSatTypeTelemetryPackage> packageList;
             if (packages == null) {
                 packageList = new ArrayList<>();
@@ -113,7 +113,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 });
             }
             packageList.add(this);
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID, satelliteId)
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
                     , "telemetryPackages", JacksonUtil.toJsonString(packageList));
             return;
         }
