@@ -69,7 +69,7 @@ public class RedisGlobalConstant {
      * key-b_satellite id
      * value - b_satellite
      */
-    public static String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE:ID:%s";
+    public static String HASH_SMC_COMMON_BSATELLITE_ID = "SMC:COMMON:BSATELLITE:ID:%s";
 
     /**
      * key-b_satellite en_name
