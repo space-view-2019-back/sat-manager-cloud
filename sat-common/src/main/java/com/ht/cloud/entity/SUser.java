@@ -7,17 +7,16 @@ import java.util.Set;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
  * <p>
- *
+ * 
  * </p>
  *
  * @author JiachengLai
- * @since 2020-06-18
+ * @since 2021-04-09
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -66,7 +65,12 @@ public class SUser implements Serializable {
      */
     private Boolean status;
 
-    /*========================以下为自定义参数========================*/
+    /**
+     * 用户邮箱
+     */
+    private String eamil;
+
+    /*====================================自定义参数==================================*/
     /**
      * 用户拥有的角色id
      */
@@ -95,6 +99,8 @@ public class SUser implements Serializable {
      * 用户拥有参数权限的参数ID
      */
     @TableField(exist = false)
-    private Set<String> paramIdSet;
+    private Set<Long> paramIdSet;
+
+
 
 }

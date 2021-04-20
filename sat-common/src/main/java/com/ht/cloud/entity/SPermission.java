@@ -1,19 +1,19 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import java.io.Serializable;
-
 /**
  * <p>
- *
+ * 
  * </p>
  *
  * @author JiachengLai
- * @since 2020-08-03
+ * @since 2021-04-09
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -46,5 +46,6 @@ public class SPermission implements Serializable {
      * 是否本菜单必选权限, 1.必选 2非必选 通常是"列表"权限是必选
      */
     private Boolean requiredPermission;
+
 
 }

@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BSatelliteStation;
 import com.ht.cloud.response.Response;
 import com.ht.cloud.service.IBSatelliteStationService;

@@ -15,7 +15,7 @@ public class RedisGlobalConstant {
      * field-telemetryFrame 历史遥测帧数据
      * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
-    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID = "SMC:TELEMETRY:SATTELEMETRY:SATELLITEID:%s";
 
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
@@ -151,12 +151,18 @@ public class RedisGlobalConstant {
     /**
      * sat-health-monitor 微服务所用内容
      * paramId  参数ID
-     * satellId 接收到的参数中包含的卫星ID
-     * ruleDesc  判读规则
+     *根据参数ID获取对应判读规则
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMID = "SMC:HEALTHMONITOR:PARAMID:%s";
+    /**
+     * key satelliteId
+     * 根据satelliteId获取卫星所有的判读规则
+     */
     public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
-    public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
+    /**
+     * key  paramId
+     * 获取paramValue
+     */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
     public static String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
 
@@ -171,4 +177,16 @@ public class RedisGlobalConstant {
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
+    /**
+     * 初始化参数判读规则到缓存
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT = "SMC:BPARAMRULE";
+
+    /*======================sat-user=======================*/
+    /**
+     * key userId
+     * 缓存用户信息
+     */
+    public static final String HASH_SMC_USER_USERINFO_ID = "SMS:USER:USERINFO:ID:%s";
+
 }

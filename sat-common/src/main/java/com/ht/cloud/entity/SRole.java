@@ -6,17 +6,16 @@ import java.util.List;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
  * <p>
- *
+ * 
  * </p>
  *
  * @author JiachengLai
- * @since 2020-06-18
+ * @since 2021-04-09
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -58,4 +57,6 @@ public class SRole implements Serializable {
      */
     @TableField(exist = false)
     private List<BParam> paramList;
+
+
 }

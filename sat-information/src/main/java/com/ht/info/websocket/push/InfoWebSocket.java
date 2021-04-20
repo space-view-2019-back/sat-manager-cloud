@@ -69,6 +69,8 @@ public class InfoWebSocket {
             List<String> totalPushMsgs = new ArrayList<>();
             totalPushMsgs.add(userId + "连接成功，当前在线人数为：" + getOnlineCount());
 
+
+
             if (totalPushMsgs != null && !totalPushMsgs.isEmpty()) {
                 totalPushMsgs.forEach(e -> sendMessage(e));
             }
