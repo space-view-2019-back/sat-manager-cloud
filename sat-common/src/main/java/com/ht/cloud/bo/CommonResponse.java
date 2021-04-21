@@ -79,13 +79,4 @@ public class CommonResponse<T> {
         return new CommonResponse<T>(false, ErrorResponseEnum.VALIDATE_FAILED.getErrorCode(), message, null);
     }
 
-    /**
-     * 自定义构造函数，用于生成错误Response
-     */
-    public CommonResponse(ErrorResponseEnum errorResponseEnum) {
-        this.status = false;
-        this.code = errorResponseEnum.getErrorCode();
-        this.msg = errorResponseEnum.getErrorMsg();
-        this.info = null;
-    }
 }
