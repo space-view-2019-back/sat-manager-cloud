@@ -1,12 +1,11 @@
 package com.ht.cloud.controller;
 
 
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RegexBO;
 import com.ht.cloud.bo.TelemetryFormatBO;
 import com.ht.cloud.entity.BTelemetryFormat;
-import com.ht.cloud.response.Response;
 import com.ht.cloud.service.IBTelemetryFormatService;
-import com.ht.cloud.utils.ResponseUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +28,7 @@ public class TelemetryFormatController {
 
     //新增或修改遥测协议
     @RequestMapping(value = "/saveOrUpdateTelemetry", method = {RequestMethod.POST})
-    public Response saveOrUpdateTelemetry(@RequestBody TelemetryFormatBO telemetryFormatBO) {
+    public CommonResponse<String> saveOrUpdateTelemetry(@RequestBody TelemetryFormatBO telemetryFormatBO) {
 
         //接收数据，处理frame_regex 和package_regex
         // 按照offset进行排序
@@ -80,19 +79,20 @@ public class TelemetryFormatController {
 
         //入库
         ibTelemetryFormatService.saveOrUpdate(bTelemetryFormat);
-        return ResponseUtil.successResponse("新增遥测协议成功");
+        return CommonResponse.success("新增遥测协议成功");
     }
 
     //查询遥测协议
     @RequestMapping(value = "queryTelemetry", method = {RequestMethod.POST})
-    public Response queryTelemetry() {
+    public CommonResponse<List<BTelemetryFormat>> queryTelemetry() {
         List<BTelemetryFormat> satellites = ibTelemetryFormatService.lambdaQuery().orderByAsc(BTelemetryFormat::getSatelliteId).list();
-        return ResponseUtil.successResponse(satellites);
+        return CommonResponse.success(satellites);
     }
+
     //删除遥测协议
-    @RequestMapping(value = "/deleteTelemetry",method = {RequestMethod.POST})
-    public Response deleteTelemetry(Long id){
-        ibTelemetryFormatService.lambdaUpdate().eq(BTelemetryFormat::getId,id).remove();
-        return ResponseUtil.successResponse("删除成功");
+    @RequestMapping(value = "/deleteTelemetry", method = {RequestMethod.POST})
+    public CommonResponse<String> deleteTelemetry(Long id) {
+        ibTelemetryFormatService.lambdaUpdate().eq(BTelemetryFormat::getId, id).remove();
+        return CommonResponse.success("删除成功");
     }
 }

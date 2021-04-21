@@ -2,14 +2,13 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.AuthConstant;
 import com.ht.cloud.dao.mapper.SUserMapper;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.OauthGrantType;
-import com.ht.cloud.response.Response;
 import com.ht.cloud.service.AuthFeignService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.ResponseUtil;
 import com.ht.cloud.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -56,9 +55,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public Response login(String username, String password) {
+    public CommonResponse login(String username, String password) {
         if (StrUtil.isBlank(username) || StrUtil.isBlank(password)) {
-            return ResponseUtil.errorResponse("用户名或密码为空！");
+            return CommonResponse.error("用户名或密码为空！");
         }
         Map<String, String> params = new HashMap<String, String>() {{
             put("client_id", AuthConstant.CLIENT_ID);

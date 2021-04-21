@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.response.Response;
+import com.ht.cloud.bo.CommonResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,6 +17,6 @@ import java.util.Map;
 public interface AuthFeignService {
 
     @PostMapping(value = "/oauth/token")
-    Response getAccessToken(@RequestParam Map<String, String> parameters);
+    CommonResponse getAccessToken(@RequestParam Map<String, String> parameters);
 
 }

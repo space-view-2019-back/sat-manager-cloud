@@ -1,9 +1,8 @@
 package com.ht.cloud.controller;
 
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Oauth2Token;
 import com.ht.cloud.constant.AuthConstant;
-import com.ht.cloud.response.Response;
-import com.ht.cloud.utils.ResponseUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.common.OAuth2AccessToken;
 import org.springframework.security.oauth2.provider.endpoint.TokenEndpoint;
@@ -40,7 +39,7 @@ public class AuthController {
      * -password 登录密码
      */
     @RequestMapping(value = "/token", method = RequestMethod.POST)
-    public Response<Oauth2Token> postAccessToken(Principal principal, @RequestParam Map<String, String> parameters) throws HttpRequestMethodNotSupportedException {
+    public CommonResponse<Oauth2Token> postAccessToken(Principal principal, @RequestParam Map<String, String> parameters) throws HttpRequestMethodNotSupportedException {
         OAuth2AccessToken oAuth2AccessToken = null;
         try {
             oAuth2AccessToken = tokenEndpoint.postAccessToken(principal, parameters).getBody();
@@ -54,6 +53,6 @@ public class AuthController {
                 .expiresIn(oAuth2AccessToken.getExpiresIn())
                 .tokenHead(AuthConstant.JWT_TOKEN_PREFIX).build();
 
-        return ResponseUtil.successResponse(oauth2TokenDto);
+        return CommonResponse.success(oauth2TokenDto);
     }
 }

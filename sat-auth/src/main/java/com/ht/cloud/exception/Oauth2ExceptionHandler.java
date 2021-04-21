@@ -1,7 +1,6 @@
 package com.ht.cloud.exception;
 
-import com.ht.cloud.response.Response;
-import com.ht.cloud.utils.ResponseUtil;
+import com.ht.cloud.bo.CommonResponse;
 import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,8 +16,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 public class Oauth2ExceptionHandler {
     @ResponseBody
     @ExceptionHandler(value = OAuth2Exception.class)
-    public Response handleOauth2(OAuth2Exception e) {
-        return ResponseUtil.errorResponse(e.getMessage());
+    public CommonResponse<Object> handleOauth2(OAuth2Exception e) {
+        return CommonResponse.error(e.getMessage());
     }
 }
 

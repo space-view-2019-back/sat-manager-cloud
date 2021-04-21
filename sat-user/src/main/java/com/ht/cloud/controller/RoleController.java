@@ -1,15 +1,12 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.baomidou.mybatisplus.extension.api.R;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.response.Response;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ResponseUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.omg.CORBA.PUBLIC_MEMBER;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,8 +15,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-@RestController
 @Slf4j
+@RestController
 @RequestMapping("/role")
 public class RoleController {
     @Autowired
@@ -43,17 +40,16 @@ public class RoleController {
      * 添加新角色
      */
     @RequestMapping(value = "/addRole", method = {RequestMethod.POST})
-    public Object addRole() {
-        return ResponseUtil.successResponse();
+    public CommonResponse<Object> addRole() {
+        return CommonResponse.success();
     }
 
 
     /**
      * 获取所有角色的信息（角色用户、角色菜单、角色权限）
      */
-    @ResponseBody
     @RequestMapping(value = "/getAllRoleInfos", method = {RequestMethod.POST})
-    public Object getAllRoleInfos() {
+    public CommonResponse<List<SRole>> getAllRoleInfos() {
         /* 获取所有角色 */
         List<SRole> roleList = roleService.lambdaQuery().orderByAsc(SRole::getId).list();
         /* 获取每个角色对应的用户、菜单、权限 */
@@ -87,15 +83,14 @@ public class RoleController {
                 role.setParamList(new ArrayList<>());
             }
         });
-        return ResponseUtil.successResponse(roleList);
+        return CommonResponse.success(roleList);
     }
 
     /**
      * 更新角色信息
      */
-    @ResponseBody
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
-    public Object saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, String[] paramIds) {
+    public CommonResponse<Object> saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, String[] paramIds) {
         SRole role = JacksonUtil.parseObject(roleJson, SRole.class);
 
         roleService.saveOrUpdate(role);
@@ -132,21 +127,20 @@ public class RoleController {
             roleParamService.saveBatch(paramPermissionList);
         }
 
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
     /**
      * 删除角色(角色本身及角色拥有的菜单权限)
      */
-    @ResponseBody
     @RequestMapping(value = "/removeRole", method = {RequestMethod.POST})
-    public Object removeRole(Long roleId) {
+    public CommonResponse<Object> removeRole(Long roleId) {
         if (roleId == null) {
-            return ResponseUtil.errorResponse("传入的角色id不能为空!");
+            return CommonResponse.validateError("传入的角色id不能为空!");
         }
         SRole role = roleService.getById(roleId);
         if (role == null) {
-            return ResponseUtil.errorResponse("传入id对应角色不存在!");
+            return CommonResponse.validateError("传入id对应角色不存在!");
         }
         /* 删除角色所有的权限 */
         rolePermissionService.lambdaUpdate().eq(RRolePermission::getRoleId, roleId).remove();
@@ -156,17 +150,16 @@ public class RoleController {
         userRoleService.lambdaUpdate().eq(RUserRole::getRoleId, roleId).remove();
         /* 删除角色 */
         roleService.removeById(roleId);
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
     /**
      * 获取所有的角色
      */
-    @ResponseBody
     @RequestMapping(value = "/getAllRole", method = {RequestMethod.POST})
-    public Object getAllRoles() {
+    public CommonResponse<List<SRole>> getAllRoles() {
         List<SRole> roleList = roleService.lambdaQuery().orderByAsc(SRole::getId).list();
-        return ResponseUtil.successResponse(roleList);
+        return CommonResponse.success(roleList);
     }
 
     /**
@@ -174,36 +167,36 @@ public class RoleController {
      *
      * @param roleName 角色名称
      */
-    @ResponseBody
     @RequestMapping(value = "/getByRoleName", method = {RequestMethod.POST})
-    public Response getByRoleName(@RequestParam("roleName") String roleName) {
+    public CommonResponse<List<SUser>> getByRoleName(@RequestParam("roleName") String roleName) {
         if (StrUtil.isBlank(roleName)) {
-            return ResponseUtil.errorResponse("roleName不能为空！");
+            return CommonResponse.validateError("roleName不能为空！");
         }
         SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, roleName).one();
         Long roleId = role.getId();
-        ArrayList<SUser> users = new ArrayList<>();
+        List<SUser> users = new ArrayList<>();
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getRoleId, roleId).list();
         if (CollectionUtil.isEmpty(userRoleList)) {
-            return ResponseUtil.successResponse(users);
+            return CommonResponse.success(users);
         }
         Set<Long> userIdSet = userRoleList.stream().map(RUserRole::getUserId).collect(Collectors.toSet());
         List<SUser> userList = userService.lambdaQuery().in(SUser::getId, userIdSet).list();
-        return ResponseUtil.successResponse(userList);
+        return CommonResponse.success(userList);
     }
+
     /**
      * 为角色添加权限
      */
     @RequestMapping(value = "/addPermission", method = {RequestMethod.POST})
-    public Response addPermission(@RequestBody RRolePermission rolePermission){
+    public CommonResponse<Object> addPermission(@RequestBody RRolePermission rolePermission) {
         Long roleId = rolePermission.getRoleId();
         Long permissionId = rolePermission.getPermissionId();
         if (roleId == null) {
-            return ResponseUtil.errorResponse("传入的角色id不能为空!");
+            return CommonResponse.validateError("传入的角色id不能为空!");
         }
         SRole role = roleService.getById(roleId);
         if (role == null) {
-            return ResponseUtil.errorResponse("传入id对应角色不存在!");
+            return CommonResponse.validateError("传入id对应角色不存在!");
         }
         /* 删除角色所有的权限 */
         rolePermissionService.lambdaUpdate().eq(RRolePermission::getPermissionId, permissionId).remove();
@@ -213,7 +206,7 @@ public class RoleController {
         userRoleService.lambdaUpdate().eq(RUserRole::getRoleId, roleId).remove();
         /* 删除角色 */
         roleService.removeById(roleId);
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
 }

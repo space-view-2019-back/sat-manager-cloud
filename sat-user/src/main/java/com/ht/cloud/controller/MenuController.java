@@ -5,23 +5,21 @@ import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.response.Response;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISPermissionService;
-import com.ht.cloud.utils.ResponseUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.util.*;
 import java.util.stream.Collectors;
 
-@Controller
+@RestController
 @RequestMapping("/menu")
 public class MenuController {
     @Autowired
@@ -39,9 +37,8 @@ public class MenuController {
     /**
      * 根据角色permissions生成菜单树
      */
-    @ResponseBody
     @RequestMapping("/getMenuTreeByPermissions")
-    public Object getMenuTreeByPermissions(HttpServletRequest request) {
+    public CommonResponse<List<SMenu>> getMenuTreeByPermissions(HttpServletRequest request) {
         /* 获取已登录用户信息 */
         HttpSession session = request.getSession();
         SUser user = (SUser) session.getAttribute(RedisGlobalConstant.HASH_SMC_USER_USERINFO_ID);
@@ -111,37 +108,34 @@ public class MenuController {
         }
 
         List<SMenu> sortedMenuTree = this.sortMenuTree(menuTree);
-        return ResponseUtil.successResponse(sortedMenuTree);
+        return CommonResponse.success(sortedMenuTree);
     }
 
     /**
      * 获取菜单权限树
      */
-    @ResponseBody
     @RequestMapping("/getMenuTree")
-    public Object getMenuTree() {
+    public CommonResponse<List<SMenu>> getMenuTree() {
         /* 先获取菜单树 */
         List<SMenu> menuTreeAsc = this.getMenuTreeAsc(SystemGlobalConstant.TOP_MENU_ID);
-        return ResponseUtil.successResponse(menuTreeAsc);
+        return CommonResponse.success(menuTreeAsc);
     }
 
     /**
      * 获取菜单权限树
      */
-    @ResponseBody
     @RequestMapping("/getMenuIdPermissionsMap")
-    public Object getMenuIdPermissionsMap() {
+    public CommonResponse<Map<Long, List<SPermission>>> getMenuIdPermissionsMap() {
         List<SPermission> permissionList = permissionService.lambdaQuery().list();
         Map<Long, List<SPermission>> menuIdPermissionMap = permissionList.stream().collect(Collectors.groupingBy(SPermission::getMenuId));
-        return ResponseUtil.successResponse(menuIdPermissionMap);
+        return CommonResponse.success(menuIdPermissionMap);
     }
 
     /**
      * 通过Url获取整个菜单树
      */
-    @ResponseBody
     @RequestMapping("/getMenuListByUrl")
-    public Object getMenuListByUrl(String url) {
+    public CommonResponse<List<SMenu>> getMenuListByUrl(String url) {
         List<SMenu> sortedMenuList = new ArrayList<>();
         List<SMenu> menuList = menuService.lambdaQuery().eq(SMenu::getUrl, url).list();
         SMenu rootMenu = this.getMenuTreeDesc(menuList).get(0);
@@ -153,7 +147,16 @@ public class MenuController {
             rootMenu = rootMenu.getChildren().get(0);
         }
 
-        return ResponseUtil.successResponse(sortedMenuList);
+        return CommonResponse.success(sortedMenuList);
+    }
+
+    /**
+     * 根据Url找到菜单
+     */
+    @RequestMapping("/getMenuByUrl")
+    public CommonResponse<SMenu> getMenuByUrl(String url) {
+        SMenu menu = menuService.lambdaQuery().eq(SMenu::getUrl, url).one();
+        return CommonResponse.success(menu);
     }
 
     /**
@@ -193,16 +196,6 @@ public class MenuController {
             return parentMenuList;
         }
         return getMenuTreeDesc(parentMenuList);
-    }
-
-    /**
-     * 根据Url找到菜单
-     */
-    @ResponseBody
-    @RequestMapping("/getMenuByUrl")
-    public Response getMenuByUrl(String url) {
-        SMenu menu = menuService.lambdaQuery().eq(SMenu::getUrl, url).one();
-        return ResponseUtil.successResponse(menu);
     }
 
     /**

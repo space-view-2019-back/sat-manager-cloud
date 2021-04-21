@@ -1,22 +1,19 @@
 package com.ht.station.controller;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.station.entity.BStation;
+import com.ht.station.entity.RStationDetail;
+import com.ht.station.service.IBStationService;
+import com.ht.station.service.IRStationDetailService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.cloud.response.Response;
-import com.ht.cloud.utils.ResponseUtil;
-import com.ht.station.entity.BStation;
-import com.ht.station.entity.RStationDetail;
-import com.ht.station.service.IBStationService;
-import com.ht.station.service.IRStationDetailService;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 
 @RestController
 @Slf4j
@@ -33,7 +30,7 @@ public class StationController {
      * 获取satellite
      */
     @RequestMapping("/listStationsByCondition")
-    public Response listStationsByCondition(@RequestBody BStation station) {
+    public CommonResponse<List<BStation>> listStationsByCondition(@RequestBody BStation station) {
         Boolean status = station.getStatus();
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
@@ -55,14 +52,14 @@ public class StationController {
             item.setFunctions(functions);
             item.setStationDetails(details);
         });
-        return ResponseUtil.successResponse(stations);
+        return CommonResponse.success(stations);
     }
 
     /**
      * 新建或修改站点
      */
     @RequestMapping("/saveOrUpdateStation")
-    public Response saveOrUpdateStation(@RequestBody BStation station) {
+    public CommonResponse<Object> saveOrUpdateStation(@RequestBody BStation station) {
         /* 若为新建站点，默认设置站点启用 */
         boolean isSave = false;
         if (station.getId() == null) {
@@ -82,32 +79,31 @@ public class StationController {
         }
         stationDetailService.lambdaUpdate().eq(RStationDetail::getStationId, stationId).remove();
         stationDetailService.saveBatch(stationDetails);
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
     /**
      * 禁用/启用站点
      */
     @RequestMapping("/toggleStationStatus")
-    public Response toggleStationStatus(Long id) {
+    public CommonResponse<Object> toggleStationStatus(Long id) {
         BStation station = stationService.getById(id);
         Boolean status = station.getStatus();
         stationService.lambdaUpdate().set(BStation::getStatus, !status)
                 .eq(BStation::getId, id).update();
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
     /**
      * 删除站点
      */
     @RequestMapping("/removeStation")
-    public Response removeStation(Long id) {
+    public CommonResponse<Object> removeStation(Long id) {
         /* 删除站点 */
         stationService.lambdaUpdate().eq(BStation::getId, id).remove();
         /* 删除站点详情 */
         stationDetailService.lambdaUpdate().eq(RStationDetail::getStationId, id).remove();
-        return ResponseUtil.successResponse();
+        return CommonResponse.success();
     }
 
-	
 }
