@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.enums.ErrorEnum;
+import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.response.Response;
 
 /**
@@ -28,8 +28,8 @@ public class ResponseUtil {
     /**
      * 返回错误信息JSON
      */
-    public static Response errorResponse(ErrorEnum errorEnum) {
-        return new Response(errorEnum);
+    public static Response errorResponse(ErrorResponseEnum errorResponseEnum) {
+        return new Response(errorResponseEnum);
     }
 
     /**

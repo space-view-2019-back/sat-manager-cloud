@@ -87,7 +87,6 @@ public class MenuController {
                     SMenu child = new SMenu();
                     child.setId(IdUtil.getSnowflake(1, 1).nextId());
                     child.setParentId(parentId);
-                    // BPackage bPackage = DataCacheUtil.satIdPkgCodeBPackageMap.get(satId).get(pkgCode);
                     BPackage bPackage = (BPackage) redisService.get(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG);
                     child.setName(pkgCode + bPackage.getPkgDesc());
                     child.setUrl("/telemetryDisplay/" + satId + "/" + pkgCode);
@@ -100,7 +99,7 @@ public class MenuController {
                 SMenu menu = new SMenu();
                 menu.setId(parentId);
                 menu.setParentId(SystemGlobalConstant.TOP_MENU_ID);//顶层菜单ID
-                BSatellite satellite = (BSatellite) redisService.get(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_ID);
+                BSatellite satellite = (BSatellite) redisService.get(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID);
                 menu.setName(satellite.getEnName() + "实时分包遥测");
                 menu.setUrl("/");
                 menu.setSort(parentIndex[0]);

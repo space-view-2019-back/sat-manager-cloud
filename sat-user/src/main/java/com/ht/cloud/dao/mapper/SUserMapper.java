@@ -14,6 +14,4 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 public interface SUserMapper extends BaseMapper<SUser> {
 
     void resetPassword(Long id, String newPassword);
-
-    SUser getUserInfo(String userCode, String password);
 }

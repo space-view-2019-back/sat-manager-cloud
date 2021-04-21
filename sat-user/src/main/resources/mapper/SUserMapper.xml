@@ -7,7 +7,5 @@
         set password = #{newPassword}
         where id = #{id}
     </update>
-    <select id="getUserInfo" resultType="com.ht.cloud.entity.SUser">
-        select * from s_user where user_code =#{userCode} and password=#{password}
-    </select>
+
 </mapper>

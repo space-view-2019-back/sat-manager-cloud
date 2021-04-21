@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ErrorEnum;
+import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.response.Response;
 import com.ht.cloud.utils.ResponseUtil;
 import com.ht.info.service.IDEnumerateService;
@@ -42,7 +42,7 @@ public class DingTalkController {
 				|| StringUtils.isEmpty(title)
 				|| StringUtils.isEmpty(content)
 				|| null == DingTalkLogEnum.getEntityByCode(type)) {
-			ResponseUtil.errorResponse(ErrorEnum.ERROR_90003);
+			ResponseUtil.errorResponse(ErrorResponseEnum.ERROR_90003);
 		}
 //		boolean ret = RobotHelperUtil.sendMessageByMarkdown(satelliteId, DingTalkLogEnum.getEntityByCode(type), title, content, mobileList, isAtAll, isAddTitleAndTime);
 //		if(!ret) {

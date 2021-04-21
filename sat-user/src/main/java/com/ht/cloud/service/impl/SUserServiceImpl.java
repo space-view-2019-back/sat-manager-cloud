@@ -1,15 +1,26 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.dao.mapper.SUserMapper;
-import com.ht.cloud.service.ISUserService;
+import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.AuthConstant;
+import com.ht.cloud.dao.mapper.SUserMapper;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.OauthGrantType;
+import com.ht.cloud.response.Response;
+import com.ht.cloud.service.AuthFeignService;
+import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.utils.ResponseUtil;
+import com.ht.cloud.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author JiachengLai
@@ -20,17 +31,43 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Autowired
     SUserMapper userMapper;
+
+    @Autowired
+    AuthFeignService authFeignService;
+
     @Override
     public void resetPassword(Long id, String newPassword) {
-        userMapper.resetPassword(id,newPassword);
-        return;
+        userMapper.resetPassword(id, newPassword);
     }
 
     @Override
-    public SUser getUserInfo(String userCode, String password) {
-        SUser user = userMapper.getUserInfo(userCode,password);
+    public SUser register(SUser user) {
+        user.setCreateTime(LocalDateTime.now());
+        user.setStatus(true);
+        /* 查询是否存在相同用户名用户 */
+        Integer count = this.lambdaQuery().eq(SUser::getUsername, user.getUsername()).count();
+        if (count > 0) {
+            return null;
+        }
+        /* 对密码进行加密操作 */
+        user.setPassword(BCrypt.hashpw(user.getPassword()));
+        this.save(user);
         return user;
     }
 
+    @Override
+    public Response login(String username, String password) {
+        if (StrUtil.isBlank(username) || StrUtil.isBlank(password)) {
+            return ResponseUtil.errorResponse("用户名或密码为空！");
+        }
+        Map<String, String> params = new HashMap<String, String>() {{
+            put("client_id", AuthConstant.CLIENT_ID);
+            put("client_secret", AuthConstant.CLIENT_SECRET);
+            put("grant_type", OauthGrantType.PASSWORD.getGrantType());
+            put("username", username);
+            put("password", password);
+        }};
+        return authFeignService.getAccessToken(params);
+    }
 
 }

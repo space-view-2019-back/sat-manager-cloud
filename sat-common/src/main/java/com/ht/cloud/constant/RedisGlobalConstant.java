@@ -15,7 +15,7 @@ public class RedisGlobalConstant {
      * field-telemetryFrame 历史遥测帧数据
      * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
-    public static final String HASH_SMC_TELEMETRY_SATTELEMETRY_SATELLITEID = "SMC:TELEMETRY:SATTELEMETRY:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json

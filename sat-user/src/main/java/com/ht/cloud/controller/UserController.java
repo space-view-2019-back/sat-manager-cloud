@@ -1,18 +1,23 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import javax.websocket.Session;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.response.Response;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.MD5Utils;
+import com.ht.cloud.utils.ResponseUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.UserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+
 import javax.servlet.http.HttpServletRequest;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -38,6 +43,7 @@ public class UserController {
 
     @Autowired
     IRRoleParamService roleParamService;
+
     @Autowired
     IRUserParamService userParamService;
 
@@ -45,35 +51,26 @@ public class UserController {
      * 登录
      */
     @RequestMapping("/login")
-    public Object login(Session session, @RequestBody SUser user) {
-        //用户登录并且将登录用户的信息存入session
-        //校验用户信息
-        String userCode = user.getUserCode();
-        String password = user.getPassword();
-        if (StrUtil.isBlank(userCode)) {
-            return ResponseUtil.errorResponse("用户名不能为空");
+    public Object login(SUser user) {
+        return userService.login(user.getUsername(), user.getPassword());
+    }
+
+    @RequestMapping(value = "/register", method = RequestMethod.POST)
+    public Response<SUser> register(SUser user) {
+        user = userService.register(user);
+        if (user == null) {
+            return ResponseUtil.errorResponse("用户创建失败，已存在用户名相同的用户！");
         }
-        if (StrUtil.isBlank(password)) {
-            return ResponseUtil.errorResponse("密码不能为空");
-        }
-        SUser user1 = userService.getUserInfo(userCode, password);
-        if (user1 != null) {
-            //登录成功,将用户信息存入session
-           UserContext.putCurrebtUser(user);
-            return ResponseUtil.successResponse("登录成功");
-        }else {
-            return ResponseUtil.errorResponse("用户名密码错误");
-        }
+        return ResponseUtil.successResponse(user);
     }
 
     /**
      * 查询当前登录用户的信息
      */
-    @ResponseBody
     @RequestMapping("/getInfo")
     public Object getInfo(HttpServletRequest request) {
         //从session中获取当前用户
-       SUser user = UserContext.getCurreentUser();
+        SUser user = UserContext.getCurreentUser();
         /* 获取用户role set */
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().select(RUserRole::getRoleId).eq(RUserRole::getUserId, user.getId()).list();
         Set<Long> roleIdSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
@@ -112,14 +109,12 @@ public class UserController {
 
 
     /**
-     * ZENMS
      * 获取所有用户的信息(id、账号、昵称、手机号、头像、状态、角色)
      */
-    @ResponseBody
     @RequestMapping(value = "/getAllUserInfos", method = {RequestMethod.GET, RequestMethod.POST})
     public Object getAllUserInfos() {
         List<SUser> userList = userService.lambdaQuery()
-                .select(SUser::getId, SUser::getUserCode, SUser::getNickname, SUser::getMobile, SUser::getAvatar, SUser::getStatus)
+                .select(SUser::getId, SUser::getUsername, SUser::getNickname, SUser::getMobile, SUser::getAvatar, SUser::getStatus)
                 .orderByAsc(SUser::getId).list();
         userList.forEach(user -> {
             List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, user.getId()).list();
@@ -139,13 +134,12 @@ public class UserController {
     /**
      * 创建或更新用户
      */
-    @ResponseBody
     @RequestMapping(value = "/createOrUpdateUser", method = {RequestMethod.POST})
     public Object createOrUpdateUser(@RequestBody SUser user) {
         /* 将传入的“”转换为null，防止数据更新时被更新 */
-        String userCode = user.getUserCode();
+        String userCode = user.getUsername();
         if (StrUtil.isBlank(userCode)) {
-            user.setUserCode(null);
+            user.setUsername(null);
         }
         String nickname = user.getNickname();
         if (StrUtil.isBlank(nickname)) {
@@ -166,10 +160,10 @@ public class UserController {
         /* 判断用户的用户名是否已存在 */
         Long userId = user.getId();
         if (userId == null) {
-            if (StrUtil.isBlank(user.getUserCode())) {
+            if (StrUtil.isBlank(user.getUsername())) {
                 return ResponseUtil.errorResponse("userCode不能为空!");
             }
-            Integer count = userService.lambdaQuery().select(SUser::getId).eq(SUser::getUserCode, userCode).count();
+            Integer count = userService.lambdaQuery().select(SUser::getId).eq(SUser::getUsername, userCode).count();
             if (count != 0) {
                 return ResponseUtil.errorResponse("用户名已存在");
             }
@@ -205,7 +199,6 @@ public class UserController {
     /**
      * 删除用户
      */
-    @ResponseBody
     @RequestMapping("/removeUser")
     public Object removeUser(@RequestParam("id") Long id) {
         if (id == null) {
@@ -242,7 +235,6 @@ public class UserController {
     /**
      * 查询用户-角色列表
      */
-    @ResponseBody
     @RequestMapping(value = "/queryRoleByUserId", method = {RequestMethod.GET})
     public Object queryRoleByUserId(@RequestParam("userId") Long userId) {
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).orderByAsc(RUserRole::getRoleId).list();
@@ -250,20 +242,38 @@ public class UserController {
         return ResponseUtil.successResponse(userRoleList);
     }
 
+    /**
+     * 退出登录
+     */
+    @ResponseBody
+    @RequestMapping("/logout")
+    public Object logout() {
+        return ResponseUtil.successResponse();
+    }
 
-
-    ///**
-    // * s
-    // * 退出登录
-    // */
-    //  @ResponseBody
-    //  @RequestMapping("/logout")
-    //  public Object logout() {
-    //      try {
-    //          SecurityUtils.logout();
-    //      } catch (Exception e) {
-    //      }
-    //      return ResponseUtil.successResponse();
-    //
+    /**
+     * 获取所有用户的信息（包含角色、权限、密码） 不允许外界访问！！！
+     */
+    @RequestMapping(value = "/loadByUsername")
+    public SUser loadByUsername(String username) {
+        List<SUser> userList = userService.lambdaQuery()
+                .eq(SUser::getUsername, username)
+                .orderByAsc(SUser::getId).list();
+        if (CollectionUtil.isEmpty(userList)) {
+            return null;
+        }
+        SUser user = userList.get(0);
+        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, user.getId()).list();
+        Set<Long> roleSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
+        List<SRole> roleList = new ArrayList<>();
+        List<Long> roleIdList = new ArrayList<>();
+        if (roleSet.size() != 0) {
+            roleList = roleService.lambdaQuery().in(SRole::getId, roleSet).list();
+            roleIdList = roleList.stream().map(SRole::getId).collect(Collectors.toList());
+        }
+        user.setRoleList(roleList);
+        user.setRoleIdList(roleIdList);
+        return user;
+    }
 
 }

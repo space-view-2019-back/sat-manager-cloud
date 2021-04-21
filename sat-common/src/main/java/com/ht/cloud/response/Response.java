@@ -1,9 +1,9 @@
 package com.ht.cloud.response;
 
-import com.ht.cloud.enums.ErrorEnum;
-
+import com.ht.cloud.enums.ErrorResponseEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * @program: sat_manager
@@ -13,8 +13,9 @@ import lombok.Data;
  **/
 
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
-public class Response {
+public class Response<T> {
     /**
      * 返回状态 true：成功 false：失败
      */
@@ -26,6 +27,7 @@ public class Response {
     private String code;
 
     /**
+     *
      * 错误消息(缺少必填参数等...)
      */
     private String msg;
@@ -33,15 +35,15 @@ public class Response {
     /**
      * 返回数据
      */
-    private Object info;
+    private T info;
 
     /**
      * 自定义构造函数，用于生成错误Response
      */
-    public Response(ErrorEnum errorEnum) {
+    public Response(ErrorResponseEnum errorResponseEnum) {
         this.status = false;
-        this.code = errorEnum.getErrorCode();
-        this.msg = errorEnum.getErrorMsg();
+        this.code = errorResponseEnum.getErrorCode();
+        this.msg = errorResponseEnum.getErrorMsg();
         this.info = null;
     }
 }

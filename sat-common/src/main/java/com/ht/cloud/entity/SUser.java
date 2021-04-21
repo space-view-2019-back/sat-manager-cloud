@@ -1,18 +1,21 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.util.List;
-import java.util.Set;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.response.Response;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -33,7 +36,7 @@ public class SUser implements Serializable {
     /**
      * 用户账号
      */
-    private String userCode;
+    private String username;
 
     /**
      * 用户姓名
@@ -44,11 +47,6 @@ public class SUser implements Serializable {
      * 用户密码
      */
     private String password;
-
-    /**
-     * 盐值
-     */
-    private String salt;
 
     /**
      * 用户手机号
@@ -68,7 +66,19 @@ public class SUser implements Serializable {
     /**
      * 用户邮箱
      */
-    private String eamil;
+    private String email;
+
+    /**
+     * 创建时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime createTime;
+
+    /**
+     * 最后登录时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime loginTime;
 
     /*====================================自定义参数==================================*/
     /**
@@ -100,7 +110,5 @@ public class SUser implements Serializable {
      */
     @TableField(exist = false)
     private Set<Long> paramIdSet;
-
-
 
 }
