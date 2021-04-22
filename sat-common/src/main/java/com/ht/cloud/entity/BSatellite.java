@@ -80,7 +80,11 @@ public class BSatellite implements Serializable {
      * 载荷与数传间隔时间,单位:秒
      */
     private Long payloadTransmitIntervalLimit;
-/*====================自定义参数=========================*/
+    /**
+     * 卫星所属星座
+     */
+    private String constellation;
+    /*====================自定义参数=========================*/
     /**
      * 卫星详情信息
      */

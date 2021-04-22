@@ -13,4 +13,5 @@ import com.ht.cloud.entity.BParam;
  */
 public interface IBParamService extends IService<BParam> {
 
+    BParam getEntityByCache(Long satelliteId);
 }

@@ -46,4 +46,16 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_INSTRUCTION_DATA_MSG = "topic_instruction_data_msg";
     public static final String CONSUMER_INSTRUCTION_DATA_GROUP = "consumer_instruction_data_group";
+
+    /**
+     * 指令健康状态判读前判渠道号
+     */
+    public static final String TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG ="topic_instruction_prejudge_data_msg";
+    public static final String CONSUMER_INSTRUCTION_PREJUDGE_DATA_MSG ="consumer_instruction_prejudge_data_msg";
+
+    /**
+     * 指令健康状态判读后判渠道号
+     */
+    public static final String TOPIC_INSTRUCTION_BACKJUDGE_DATA_MSG ="topic_instruction_backjudge_data_msg";
+    public static final String CONSUMER_INSTRUCTION_BACKPREJUDGE_DATA_MSG ="consumer_instruction_backprejudge_data_msg";
 }

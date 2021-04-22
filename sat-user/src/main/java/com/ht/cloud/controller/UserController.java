@@ -54,6 +54,11 @@ public class UserController {
         return userService.login(user.getUsername(), user.getPassword());
     }
 
+    /**
+     * 创建新用户
+     * @param user
+     * @return
+     */
     @RequestMapping(value = "/register", method = RequestMethod.POST)
     public CommonResponse<SUser> register(SUser user) {
         user = userService.register(user);
@@ -67,7 +72,7 @@ public class UserController {
      * 查询当前登录用户的信息
      */
     @RequestMapping("/getInfo")
-    public CommonResponse<Object> getInfo(HttpServletRequest request) {
+    public CommonResponse<Object> getInfo() {
         //从session中获取当前用户
         SUser user = UserContext.getCurreentUser();
         /* 获取用户role set */

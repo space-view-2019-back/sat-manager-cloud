@@ -9,6 +9,7 @@ public enum InstructionStatusEnum {
     HANDLE_WAITING(0),
     PREJUDGE_GOING(12),
     PREJUDGE_SUCCESS(13),
+    PREJUDGE_WRONG(14),
     SEND_WAITING(21),
     SEND_SUCCESS(23),
     SEND_ERROR(24),

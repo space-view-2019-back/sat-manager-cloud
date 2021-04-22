@@ -1,0 +1,41 @@
+package com.ht.cloud.netty.handler.instruction;
+
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.netty.client.BaseClient;
+import com.ht.cloud.netty.handler.BaseClientHandler;
+import com.ht.cloud.utils.ServiceUtil;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.util.ReferenceCountUtil;
+
+public class BaseInstructionClientHandler extends BaseClientHandler {
+
+
+    public BaseInstructionClientHandler(BaseClient client) {
+        super(client,null);
+    }
+
+    @Override
+    protected void channelRead0(ChannelHandlerContext ctx, String msg) {
+        /* 防内存泄露 手动释放 */
+        ReferenceCountUtil.release(msg);
+    }
+
+    @Override
+    protected void onReaderIdle(ChannelHandlerContext ctx) {
+        ++this.timeCount;
+        /* 一定时间内没收到消息 直接断线重连 */
+        if (this.timeCount == 3) {
+            //从redis 里获取对于的值
+            String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
+            ServiceUtil.util.redisService.set(checkKey,true);
+            this.client.reconnect();
+            this.timeCount = 0;
+        }
+    }
+
+    @Override
+    protected void onAllIdle(ChannelHandlerContext ctx) {
+
+
+    }
+}

@@ -43,8 +43,9 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.partitionBParamDataTable();
-        this.partitionBFrameDataParamIdTable();
+        //this.partitionBFrameDataParamIdTable();
         this.cacheBTelemetryFormats();
+        this.cacheParamDataFormats();
     }
 
     /**
@@ -98,6 +99,17 @@ public class RunAtStart implements ApplicationRunner {
             paramRuleFormatMap.put(String.valueOf(paramRuleFormat.getParamId()), JacksonUtil.toJsonString(paramRuleFormat));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT, paramRuleFormatMap);
+    }
+
+    /**
+     * 缓存b_telemetry_format表中的所有数据,key为卫星id
+     */
+    public void cacheParamDataFormats() {
+        Map<String, String> satelliteIdParamDataFormatMap = new HashMap<>();
+        paramDataService.list().forEach(bParamData -> {
+            satelliteIdParamDataFormatMap.put(String.valueOf(bParamData.getSatelliteId()), JacksonUtil.toJsonString(bParamData));
+        });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID, satelliteIdParamDataFormatMap);
     }
 
 }

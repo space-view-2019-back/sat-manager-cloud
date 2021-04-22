@@ -10,6 +10,7 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISPermissionService;
+import com.ht.cloud.utils.UserContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,10 +39,9 @@ public class MenuController {
      * 根据角色permissions生成菜单树
      */
     @RequestMapping("/getMenuTreeByPermissions")
-    public CommonResponse<List<SMenu>> getMenuTreeByPermissions(HttpServletRequest request) {
+    public CommonResponse<List<SMenu>> getMenuTreeByPermissions() {
         /* 获取已登录用户信息 */
-        HttpSession session = request.getSession();
-        SUser user = (SUser) session.getAttribute(RedisGlobalConstant.HASH_SMC_USER_USERINFO_ID);
+        SUser user = UserContext.getCurreentUser();
         //SUser user = new SUser();
         /* 获取用户拥有权限的菜单 */
         Set<Long> menuIdSet = user.getMenuIdSet();
