@@ -12,4 +12,14 @@ public enum WebSocketPushEnum {
 	USER_PARAMS(2);		//推送ParamsData给订阅用户
 	
     private Integer type;
+    
+    public static WebSocketPushEnum getEtyByType(Integer type) {
+    	WebSocketPushEnum[] enums = WebSocketPushEnum.values();
+        for (WebSocketPushEnum temp : enums) {
+            if (temp.getType().equals(type)) {
+                return temp;
+            }
+        }
+        throw new RuntimeException("type 错误");
+    }
 }

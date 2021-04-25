@@ -91,3 +91,4 @@ secure:
       - "/sat-auth/rsa/publicKey"
       - "/sat-user/user/login"
       - "/sat-user/user/register"
+      - "/sat-information/infoWebSocket/**"

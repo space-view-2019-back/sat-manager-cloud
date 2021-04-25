@@ -31,8 +31,8 @@ public class InstructionDataMessage implements Serializable{
      */
     private String description;
 	
-	/**
-     * 指令类型 1-直接指令 2-间接指令 3-程控指令块 4-程控数据库
+    /**
+     * 指令类型 手动1 自动0
      */
     private Integer type;
    

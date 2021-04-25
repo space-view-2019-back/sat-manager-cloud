@@ -1,0 +1,21 @@
+package com.ht.cloud.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.SServiceLog;
+
+/**
+ * <p>
+ *  服务类
+ * </p>
+ *
+ * @author WangHuan
+ * @since 2021-04-19
+ */
+public interface IServiceLogService extends IService<SServiceLog> {
+
+	IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo, LambdaQueryWrapper<SServiceLog> queryWrapper);
+
+}

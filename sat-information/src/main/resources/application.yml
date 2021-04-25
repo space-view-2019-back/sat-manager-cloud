@@ -19,7 +19,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   mybatis-plus:
     mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
-    type-aliases-package: com.ht.info.entity  # 注意：对应实体类的路径
+    type-aliases-package: com.ht.cloud.entity  # 注意：对应实体类的路径
     global-config:
       db-config:
         id-type: auto
@@ -91,6 +91,7 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
+  #name-server: 139.9.206.20:9876
   name-server: 127.0.0.1:9876
   producer:
     group: sat-information

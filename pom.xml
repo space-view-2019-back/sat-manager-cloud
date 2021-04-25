@@ -23,6 +23,7 @@
         <module>sat-data-transmission</module>
         <module>sat-mpg</module>
         <module>sat-auth</module>
+        <module>sat-log</module>
     </modules>
 
     <parent>
