@@ -163,6 +163,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 根据参数在参数表中的偏移量、长度、掩码值获得参数源码的二进制值
      */
+    @Override
     public String getRawValue(BParam bParam) {
         /* 获得参数表中当前参数偏移量 和 长度 及 掩码*/
         Integer paramOffset = bParam.getParaOffset();

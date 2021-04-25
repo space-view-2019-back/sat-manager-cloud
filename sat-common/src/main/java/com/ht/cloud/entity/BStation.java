@@ -1,19 +1,18 @@
 package com.ht.cloud.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
 import java.io.Serializable;
 import java.util.List;
 import java.util.Set;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author wh
@@ -95,8 +94,8 @@ public class BStation implements Serializable {
      * 地面站描述
      */
     private String description;
-    
-    
+
+
     /*========================以下为自定义参数========================*/
     /**
      * 是否需要站点详情
@@ -117,16 +116,22 @@ public class BStation implements Serializable {
     private Double minElevation;
 
     /**
-     *
+     * 地面站包含的所有频段
      */
     @TableField(exist = false)
     private Set<String> frequencyChannels;
 
     /**
-     * 站点包含的所有
+     * 站点包含的所有功能
      */
     @TableField(exist = false)
     private Set<String> functions;
 
-
+    /**
+     * 任务规划时地面站执行的任务类型
+     * - 数传任务
+     * - 测控任务
+     */
+    @TableField(exist = false)
+    private String taskType;
 }

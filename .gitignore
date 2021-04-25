@@ -11,3 +11,5 @@
 /sat-telemetry/target
 /sat-user/target
 /sat-auth/target
+/sat-instruction/target
+/sat-log/target
