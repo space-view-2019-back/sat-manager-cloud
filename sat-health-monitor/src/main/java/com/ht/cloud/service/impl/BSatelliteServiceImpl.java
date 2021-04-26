@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author LJH
@@ -22,9 +22,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private BSatelliteMapper bSatelliteMapper;
+    @Autowired
+    private IBSatelliteService satelliteService;
+
     @Override
     public List<BSatellite> queryAll() {
-        List<BSatellite> bSatellites = bSatelliteMapper.queryAll();
+        List<BSatellite> bSatellites = satelliteService.list();
         return bSatellites;
     }
 }

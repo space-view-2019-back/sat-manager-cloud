@@ -5,19 +5,19 @@ import com.google.common.collect.Lists;
 
 import cn.hutool.core.date.TimeInterval;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.dao.mapper.BParamDataMapper;
+import com.ht.cloud.dao.mapper.BParamMapper;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
+import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -53,11 +54,17 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     @Autowired
     IRUserMessageService messageService;
+    @Autowired
+    BParamRuleMapper paramRuleMapper;
     //初始化对象
     RUserMessage userMessage = new RUserMessage();
     RUserSubscribe userSubscribe = new RUserSubscribe();
 
-    /*健康状态检查*/
+    /**
+     * 健康状态检查
+     *
+     * @param paramData
+     */
     @Override
     public void startHealthCheck(BParamData paramData) {
         /*先取出参数ID与数据库进行比对,看数据库中是否有该参数对应的规则,
@@ -76,6 +83,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     }
 
+    /**
+     * 参数健康状态判读
+     *
+     * @param paramData
+     * @param paramRule
+     */
     @Override
     public void healthCheck(BParamData paramData, BParamRule paramRule) {
         Integer watcherType = paramRule.getRuleType();
@@ -101,6 +114,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 break;
             case RuleTypeConstant.COMBINE_CHECK://联合计算7
                 dingTalkMessage = doMath(paramData, paramRule);
+            case RuleTypeConstant.MODULE_STACK:  //模加
+                dingTalkMessage = moduleAddition(paramData, paramRule);
             default:
                 break;
         }
@@ -110,8 +125,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             //判读完毕,将有异常的参数消息发送至MQ;
             WebSocketMessage msgInfo = new WebSocketMessage(dingTalkMessage.toString());
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(paramData.getSatelliteId()));
-            //记录异常参数日志(日志框架未集成,先空着)
-
+            //记录异常参数日志
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, dingTalkMessage, null);
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
             //查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户
             Long paraId = paramData.getParamId();
             List<RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paraId).list();
@@ -146,7 +162,38 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         }
     }
 
-    /*关联规则判读*/
+    /**
+     * paramRule类型为4 判断源码值是否含有模加类错误
+     * @param paramData
+     * @param paramRule
+     * @return
+     */
+    private DingTalkMessage moduleAddition(BParamData paramData, BParamRule paramRule) {
+        String ruleDesc = paramRule.getRuleDesc();
+        String[] split = ruleDesc.split(",");
+        //从redis中取出该参数历史值
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, paramData.getParamId().toString());
+        Double hisValue = (Double) redisService.get(redisKey);
+        Double preValue = paramData.getParamValue();
+        BigDecimal p = new BigDecimal(Double.toString(preValue));
+        BigDecimal h = new BigDecimal(Double.toString(hisValue));
+        Double diffValue = p.subtract(h).doubleValue();
+        Double diffValue1 = h.subtract(p).doubleValue();
+        if ((preValue < Double.parseDouble(split[1])) || (preValue > Double.parseDouble(split[2]))
+                || diffValue != Double.parseDouble(split[0]) || diffValue1 != Double.parseDouble(split[0])) {
+            paramData.setErrorFlag((short) 8);
+            return this.constructDingTalkMessage("模加类型异常", "参数:" + paramData.getParamId() + "模加类型异常", paramData.getSatelliteId());
+        }
+        return null;
+    }
+
+    /**
+     * 关联规则判读
+     *
+     * @param paramData
+     * @param bParamRule
+     * @return
+     */
     public DingTalkMessage combineCheck(BParamData paramData, BParamRule bParamRule) {
         String associatedRuleId = bParamRule.getAssociatedRuleId();
         if (!"".equals(associatedRuleId) || associatedRuleId == null) {
@@ -195,14 +242,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     }
                 });
                 isHealthy = false;
-                return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "联合判断异常", paramData.getSatelliteId());
+                return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "关联判断异常", paramData.getSatelliteId());
             }
         }
         return null;
     }
 
     /**
-     * ERROR_WATCHER_TYPE为4 判断源码值是否含有随时间变化类错误
+     * paramRule类型为4/5/6 判断源码值是否含有随时间变化类错误
      */
     private DingTalkMessage isParaValueInErrorChange(BParamData paramData, BParamRule bParamRule) {
         Double paramValue = paramData.getParamValue();
@@ -232,19 +279,19 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     }
 
     /**
-     * ERROR_WATCHER_TYPE为2或3 判断源码值是否含有状态类错误
+     * paramRule类型为2或3 判断源码值是否含有状态类错误
      */
     private DingTalkMessage isParaValueInErrorStatus(BParamData paramData, BParamRule bParamRule) {
         Integer ruleType = bParamRule.getRuleType();
         String ruleDesc = bParamRule.getRuleDesc();
         List<String> list = Arrays.asList(ruleDesc.split("\\|"));
         Double paraValue = paramData.getParamValue();
-        if (!list.contains(paraValue) && ruleType == 2) {
+        if (!list.contains(paraValue) && ruleType != 2) {
             paramData.setErrorFlag((short) 2);
-            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "状态异常", paramData.getSatelliteId());
+            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "不等于正常值", paramData.getSatelliteId());
         } else if (list.contains(paraValue) && ruleType == 3) {
             paramData.setErrorFlag((short) 3);
-            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "状态异常", paramData.getSatelliteId());
+            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "等于异常值", paramData.getSatelliteId());
         }
         return null;
     }
@@ -309,7 +356,11 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         return null;
     }
 
-    //自定义判断规则,数据库中有对应的paramid的规则即更新,没有则创建新的规则
+    /**
+     * 自定义判断规则,数据库中有对应的paramid的规则即更新,没有则创建新的规则
+     *
+     * @param paramRule
+     */
     @Override
     public void setRules(BParamRule paramRule) {
         Integer ruleType = paramRule.getRuleType();
@@ -334,5 +385,17 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         dingTalkMessage.setContent(content);
         dingTalkMessage.setSatelliteId(satelliteId);
         return dingTalkMessage;
+    }
+
+    /**
+     * 根据卫星ID 获取该卫星所有的参数判读规则
+     *
+     * @param satelliteId
+     * @return
+     */
+    @Override
+    public List<BParamRuleBO> getRuleBySatelliteId(Long satelliteId) {
+        List<BParamRuleBO> paramRuleBOS = paramRuleMapper.getBySatelliteId(satelliteId);
+        return paramRuleBOS;
     }
 }

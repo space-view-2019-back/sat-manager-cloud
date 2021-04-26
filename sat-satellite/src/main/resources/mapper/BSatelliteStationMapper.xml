@@ -2,4 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BSatelliteStationMapper">
 
+    <select id="getInfoBySatId" resultType="com.ht.cloud.bo.SatelliteStationBo" parameterType="java.lang.Long">
+        SELECT bss.*,
+               sat.cn_name as satelliteName,
+               sta."name"  as stationName
+        FROM b_satellite_station bss,
+             b_satellite sat,
+             b_station sta
+        WHERE bss.station_id = sta."id"
+          AND bss.satellite_id = sat."id"
+          AND sat."id" = #{satelliteId}
+    </select>
 </mapper>

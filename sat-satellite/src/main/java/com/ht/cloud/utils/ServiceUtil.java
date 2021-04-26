@@ -16,66 +16,60 @@ import javax.annotation.PostConstruct;
  **/
 @Component
 public class ServiceUtil {
-	
-	 /* 用于调用 @Autowired注入的参数 */
+
+    /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil util;
-    
-	@Autowired
+
+    @Autowired
     public IBTelemetryPlanService telemetryPlanService;
-	
-	@Autowired
+
+    @Autowired
     public IRTelemetryPlanInstructionService planInstructionService;
 
-	@Autowired
+    @Autowired
     public ISTelemetryPlanInstructionLogService instructionLogService;
 
-	@Autowired
-	public IBSatelliteService satelliteService;
-	
-	@Autowired
+    @Autowired
+    public IBSatelliteService satelliteService;
+
+    @Autowired
     public IDEnumerateService enumerateService;
-	
-	@Autowired
-	public ISDingTalkLogService dingTalkLogService;
-	
-	@Autowired
+
+    @Autowired
+    public ISDingTalkLogService dingTalkLogService;
+
+    @Autowired
     public IBPackageService packageService;
-	
-//	@Autowired
-//    public ISDingTalkRobotService dingTalkRobotService;
-	
-	@Autowired 
-	public IBInstructionFormatService instructionFormatService;
-	
-	@Autowired 
-	public IBInstructionRuleService instructionRuleService;
-	
-	@Autowired 
-	public IRSatelliteInstructionService satelliteInstructionService;
-	
-	@Autowired
-	public IRedisService redisService;
-	
-	@Autowired
-	public IBParamService paramService;
-	
-	@Autowired
-	public IBParamDataService paramDataService;
-	
-	@Autowired
-	public IBTleService tleService;
-	
-	@Autowired
-	public RocketMQTemplate rocketMQTemplate;
+
+    @Autowired
+    public ISDingTalkRobotService dingTalkRobotService;
 
 
-	/* 用于调用 @Autowired注入的参数 */
-	public static ServiceUtil serviceUtil;
+    @Autowired
+    public IRSatelliteInstructionService satelliteInstructionService;
+
+    @Autowired
+    public IRedisService redisService;
+
+    @Autowired
+    public IBParamService paramService;
+
+    @Autowired
+    public IBParamDataService paramDataService;
+
+    @Autowired
+    public IBTleService tleService;
+
+    @Autowired
+    public RocketMQTemplate rocketMQTemplate;
 
 
+    /* 用于调用 @Autowired注入的参数 */
+    public static ServiceUtil serviceUtil;
 
-	@PostConstruct
+
+    @PostConstruct
     public void init() {
-		serviceUtil = this;
+        serviceUtil = this;
     }
 }

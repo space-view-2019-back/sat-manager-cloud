@@ -32,11 +32,20 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         }
     }
 
+    /**
+     * 根据时间建立分区
+     * @param satelliteId
+     */
     @Override
     public void createInsertTimeRangePartitionTable(Long satelliteId) {
         bParamDataMapper.createSatelliteIdListPartitionTable(satelliteId);
     }
 
+    /**
+     * 根据卫星id和参数id建立数据库分区
+     * @param satelliteId
+     * @param paramId
+     */
     @Override
     public void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId ) {
         bParamDataMapper.createSatelliteIdParamIdListPartitionTable(satelliteId,paramId);

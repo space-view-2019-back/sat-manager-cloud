@@ -1,10 +1,12 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 import javax.script.ScriptException;
+import java.util.List;
 
 /**
  * <p>
@@ -21,4 +23,5 @@ public interface IBParamRuleService extends IService<BParamRule> {
 
     void setRules(BParamRule paramRule);
 
+    List<BParamRuleBO> getRuleBySatelliteId(Long satelliteId);
 }

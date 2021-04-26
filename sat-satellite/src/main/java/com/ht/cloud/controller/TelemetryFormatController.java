@@ -26,7 +26,11 @@ public class TelemetryFormatController {
     @Autowired
     private IBTelemetryFormatService ibTelemetryFormatService;
 
-    //新增或修改遥测协议
+    /**
+     * 新增或修改遥测处理规则
+     * @param telemetryFormatBO
+     * @return
+     */
     @RequestMapping(value = "/saveOrUpdateTelemetry", method = {RequestMethod.POST})
     public CommonResponse<String> saveOrUpdateTelemetry(@RequestBody TelemetryFormatBO telemetryFormatBO) {
 
@@ -82,14 +86,21 @@ public class TelemetryFormatController {
         return CommonResponse.success("新增遥测协议成功");
     }
 
-    //查询遥测协议
+    /**
+     * 查询遥测协议
+     * @return
+     */
     @RequestMapping(value = "queryTelemetry", method = {RequestMethod.POST})
     public CommonResponse<List<BTelemetryFormat>> queryTelemetry() {
         List<BTelemetryFormat> satellites = ibTelemetryFormatService.lambdaQuery().orderByAsc(BTelemetryFormat::getSatelliteId).list();
         return CommonResponse.success(satellites);
     }
 
-    //删除遥测协议
+    /**
+     * 删除遥测协议
+     * @param id
+     * @return
+     */
     @RequestMapping(value = "/deleteTelemetry", method = {RequestMethod.POST})
     public CommonResponse<String> deleteTelemetry(Long id) {
         ibTelemetryFormatService.lambdaUpdate().eq(BTelemetryFormat::getId, id).remove();

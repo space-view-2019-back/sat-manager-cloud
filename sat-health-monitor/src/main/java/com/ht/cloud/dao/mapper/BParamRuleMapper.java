@@ -1,7 +1,10 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.entity.BParamRule;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,5 +16,5 @@ import com.ht.cloud.entity.BParamRule;
  */
 public interface BParamRuleMapper extends BaseMapper<BParamRule> {
 
-    //List<BParamRule> selectByParamId(Long paramId);
+    List<BParamRuleBO> getBySatelliteId(Long satelliteId);
 }

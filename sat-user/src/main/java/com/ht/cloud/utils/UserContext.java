@@ -9,7 +9,7 @@ import javax.servlet.http.HttpSession;
  * 保存和获取当前用户的工具类
  */
 public class UserContext {
-        private static final String CURRENT_USER_IN_SESSION = "logininfo";
+        private static final String CURRENT_USER_IN_SESSION = "login";
         /**
          * 得到session
          */

@@ -1,5 +1,6 @@
 package com.ht.cloud.entity;
 
+
 import java.io.Serializable;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -9,7 +10,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 
  * @author WangHuan
  * @date 2021年4月16日
  */
@@ -34,5 +34,4 @@ public class RSatelliteDingRobot implements Serializable {
      * 钉钉机器人ID
      */
     private Long dingRobotId;
-
 }

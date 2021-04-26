@@ -4,18 +4,26 @@ import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.AuthConstant;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.UserController;
 import com.ht.cloud.dao.mapper.SUserMapper;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.OauthGrantType;
 import com.ht.cloud.service.AuthFeignService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.UserContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * <p>
@@ -34,6 +42,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Autowired
     AuthFeignService authFeignService;
 
+    @Autowired
+    IRedisService redisService;
+
     @Override
     public void resetPassword(Long id, String newPassword) {
         userMapper.resetPassword(id, newPassword);
@@ -50,12 +61,20 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
         /* 对密码进行加密操作 */
         user.setPassword(BCrypt.hashpw(user.getPassword()));
+        //校验手机号格式
+        Pattern p = Pattern.compile("1\\d{10}");
+        boolean b = p.matcher(user.getMobile()).matches();
+        if (!b) {
+            return null;
+        }
         this.save(user);
         return user;
     }
 
     @Override
-    public CommonResponse login(String username, String password) {
+    public CommonResponse login(SUser user) {
+        String username = user.getUsername();
+        String password = user.getPassword();
         if (StrUtil.isBlank(username) || StrUtil.isBlank(password)) {
             return CommonResponse.error("用户名或密码为空！");
         }
@@ -66,7 +85,21 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("username", username);
             put("password", password);
         }};
+        UserContext.putCurrebtUser(user);
         return authFeignService.getAccessToken(params);
     }
 
+    @Override
+    public SUser getEntityByCache(Long id) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, id);
+        Object redisObj = redisService.get(redisKey);
+        if (ObjectUtils.isEmpty(redisObj)) {
+            SUser user = lambdaQuery().eq(SUser::getId, id).one();
+            String objJson = JacksonUtil.toJsonString(user);
+            redisService.set(redisKey, redisObj);
+            redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, user.getId()), objJson);
+            return user;
+        }
+        return JacksonUtil.parseObject(redisObj.toString(), SUser.class);
+    }
 }

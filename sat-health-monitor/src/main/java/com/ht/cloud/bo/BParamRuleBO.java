@@ -1,15 +1,16 @@
-package com.ht.cloud.entity;
-
-import java.io.Serializable;
+package com.ht.cloud.bo;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author LJH
@@ -17,7 +18,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class BInstructionRule implements Serializable {
+public class BParamRuleBO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -34,9 +35,9 @@ public class BInstructionRule implements Serializable {
 
     /**
      * 判读规则
-1 - 阈值 
-2 - 状态(rule_desc中存正常值) 
-3 - 状态(rule_desc中存异常值) 
+1 - 阈值
+2 - 状态(rule_desc中存正常值)
+3 - 状态(rule_desc中存异常值)
 4 - 随时间不变
 5 - 随时间递减
 6 - 随时间递增
@@ -47,7 +48,7 @@ public class BInstructionRule implements Serializable {
 
     /**
      * 判读描述
-描述值为rule_type字段
+     * 描述值为rule_type字段
      */
     private String ruleDesc;
 

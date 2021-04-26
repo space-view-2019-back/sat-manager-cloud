@@ -28,4 +28,8 @@ public class ServiceUtil {
         serviceUtil = this;
     }
 
+    /* 用于调用 @Autowired注入的参数 */
+    public static ServiceUtil util;
+
+
 }

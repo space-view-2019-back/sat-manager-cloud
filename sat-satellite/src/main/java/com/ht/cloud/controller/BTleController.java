@@ -25,7 +25,11 @@ public class BTleController {
     @Autowired
     IBTleService ibTleService;
 
-    //获取最新的两行数
+    /**
+     * 查询最新的两行数
+     * @param bTle
+     * @return
+     */
     @RequestMapping(value = "/getLatestTleBySatelliteId", method = {RequestMethod.GET, RequestMethod.POST})
     public CommonResponse<BTle> getLatestTleBySatelliteId(@RequestBody BTle bTle) {
         Long satelliteId = bTle.getSatelliteId();
@@ -33,7 +37,11 @@ public class BTleController {
         return CommonResponse.success(tle);
     }
 
-    //新增一条两行数,适用于操作人员手动新增数据
+    /**
+     * /新增一条两行数,适用于操作人员手动新增数据
+     * @param bTle
+     * @return
+     */
     @RequestMapping(value = "/insertOrUpdate", method = {RequestMethod.POST})
     public CommonResponse<String> insert(@RequestBody BTle bTle) {
         Long id = bTle.getId();
@@ -46,7 +54,11 @@ public class BTleController {
         }
     }
 
-    //删除一条两行数
+    /**
+     * 删除一条两行数
+     * @param bTle
+     * @return
+     */
     @RequestMapping(value = "/delete", method = {RequestMethod.DELETE})
     public CommonResponse<String> delete(@RequestBody BTle bTle) {
         Long bTleId = bTle.getId();
@@ -54,7 +66,10 @@ public class BTleController {
         return CommonResponse.success("删除id为" + bTleId + "的数据成功");
     }
 
-    //查询所有的两行数
+    /**
+     * 查询所有的两行数
+     * @return
+     */
     @RequestMapping(value = "/queryInfo",method = {RequestMethod.GET})
     public CommonResponse<List<BTle>> queryAll(){
         List<BTle> bTleList = ibTleService.lambdaQuery().orderByAsc(BTle::getId).list();

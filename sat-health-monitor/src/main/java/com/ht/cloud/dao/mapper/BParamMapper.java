@@ -15,5 +15,4 @@ import java.util.List;
  */
 public interface BParamMapper extends BaseMapper<BParam> {
 
-    List<BParam> selectBySatelliteId(Long id);
 }

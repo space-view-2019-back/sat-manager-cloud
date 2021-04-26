@@ -1,14 +1,21 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.BSatelliteStation;
+import com.ht.cloud.bo.SatelliteStationBo;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSatelliteStationService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 @RestController
@@ -17,43 +24,77 @@ import java.util.List;
 public class SatelliteStationController {
     @Autowired
     private IBSatelliteStationService ibSatelliteStationService;
+    @Autowired
+    private IBSatelliteService satelliteService;
+    @Autowired
+    private IBStationService stationService;
 
-    //新增或修改卫星和地面站关联
+    /**
+     * 新增或修改卫星和地面站关联
+     *
+     * @param bSatelliteStation
+     * @return
+     */
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
-    public CommonResponse<String> saveOrUpdate(@RequestBody BSatelliteStation bSatelliteStation) {
+    public CommonResponse saveOrUpdate(@RequestBody BSatelliteStation bSatelliteStation) {
         //检查数据库中是否有对应的关联,无则新增,有则修改
         //如果库中无对应的satellite和stationId,则返回,如果有则新增;
         Long satelliteId = bSatelliteStation.getSatelliteId();
         Long stationId = bSatelliteStation.getStationId();
-        if (satelliteId != null && stationId != null) {
-            ibSatelliteStationService.saveOrUpdate(bSatelliteStation);
-            return CommonResponse.success("新增卫星和地面站关联成功");
-        } else {
-            return CommonResponse.error("参数错误");
+        //查询数据库中是否有对应的卫星和地面站,若无则返回错误信息,有则新增或修改
+        BSatellite bSatellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
+        BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
+        if (bSatellite == null) {
+            return CommonResponse.error("该卫星不存在");
+        } else if (station == null) {
+            return CommonResponse.error("该地面站不存在");
         }
+        ibSatelliteStationService.saveOrUpdate(bSatelliteStation);
+        //记录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 关联成功", null);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+        return CommonResponse.success("卫星:" + bSatellite.getCnName() + "和地面站:" + station.getName() + "关联成功");
     }
 
-    //删除地面站和卫星的关联
+    /**
+     * 删除地面站和卫星的关联
+     *
+     * @param satelliteStation
+     * @return
+     */
     @RequestMapping(value = "/deleteSatelliteStation", method = {RequestMethod.DELETE})
     public CommonResponse<String> deleteSatelliteStation(@RequestBody BSatelliteStation satelliteStation) {
         try {
+            Long satelliteId = satelliteStation.getSatelliteId();
+            Long stationId = satelliteStation.getStationId();
+            //查询数据库中是否有对应的卫星和地面站,若无则返回错误信息,有则新增或修改
+            BSatellite bSatellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
+            BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
             ibSatelliteStationService.lambdaUpdate().eq(BSatelliteStation::getId, satelliteStation.getId()).remove();
-            return CommonResponse.success("卫星和地面站关联删除成功");
+            //记录日志
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 解除关联成功", null);
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+            return CommonResponse.success("卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 解除关联成功");
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("卫星和地面站关联删除失败");
         }
     }
 
-    //卫星-地面站列表
+    /**
+     * 根据卫星id查询该卫星与地面站的列表
+     * key satellite
+     *
+     * @param satelliteId
+     * @return
+     */
     @RequestMapping(value = "/querySatelliteStation", method = {RequestMethod.POST})
-    public CommonResponse<Object> querySatelliteStation(@RequestBody BSatelliteStation satelliteStation) {
-        try {
-            List<BSatelliteStation> satelliteAndStation = ibSatelliteStationService.lambdaQuery().orderByAsc(BSatelliteStation::getSatelliteId).list();
-            return CommonResponse.success(satelliteAndStation);
-        } catch (Exception e) {
-            return CommonResponse.error("查询失败");
-        }
+    public CommonResponse<Object> querySatelliteStation(@RequestParam("satelliteId") Long satelliteId) {
+        List<SatelliteStationBo> list = ibSatelliteStationService.getInfoBySatId(satelliteId);
+        Map<Long, List<SatelliteStationBo>> map = new HashMap<>();
+        map.put(satelliteId, list);
+        System.out.println(map);
+        return CommonResponse.success(map);
     }
 }

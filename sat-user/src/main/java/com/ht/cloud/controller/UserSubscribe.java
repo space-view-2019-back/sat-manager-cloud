@@ -37,7 +37,7 @@ public class UserSubscribe {
     @RequestMapping(value = "/saveSubscribe", method = {RequestMethod.POST})
     public CommonResponse<String> saveOrUpdate(@RequestBody RUserParam userParam) {
         //保存订阅信息,订阅参数信息
-        userParamService.save(userParam);
+        userParamService.saveOrUpdate(userParam);
         return CommonResponse.success("订阅成功");
     }
 

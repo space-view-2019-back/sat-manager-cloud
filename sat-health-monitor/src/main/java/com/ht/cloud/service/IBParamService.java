@@ -15,5 +15,5 @@ import java.util.List;
  */
 public interface IBParamService extends IService<BParam> {
 
-    List<BParam> selectById(Long id);
+    List<BParam> listParamByCondition(BParam param);
 }

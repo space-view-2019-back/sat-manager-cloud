@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.bo.SatelliteStationBo;
 import com.ht.cloud.entity.BSatelliteStation;
 import com.ht.cloud.dao.mapper.BSatelliteStationMapper;
 import com.ht.cloud.service.IBSatelliteStationService;
@@ -20,4 +21,12 @@ import java.util.List;
 @Service
 public class BSatelliteStationServiceImpl extends ServiceImpl<BSatelliteStationMapper, BSatelliteStation> implements IBSatelliteStationService {
 
+    @Autowired
+    private BSatelliteStationMapper satelliteStationMapper;
+
+    @Override
+    public List<SatelliteStationBo> getInfoBySatId(Long satelliteId) {
+        List<SatelliteStationBo> list = satelliteStationMapper.getInfoBySatId(satelliteId);
+        return list;
+    }
 }

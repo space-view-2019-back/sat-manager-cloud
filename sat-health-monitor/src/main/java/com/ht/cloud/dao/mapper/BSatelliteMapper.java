@@ -15,5 +15,4 @@ import java.util.List;
  */
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
 
-    List<BSatellite> queryAll();
 }

@@ -8,4 +8,5 @@ public class RuleTypeConstant {
     public static final int DECREASE_WITH_TIME = 5;   //随时间递减
     public static final int INCREASE_WITH_TIME = 6;   //随时间递增
     public static final int COMBINE_CHECK = 7;        //联合计算
+    public static final int MODULE_STACK = 8;         //模加
 }

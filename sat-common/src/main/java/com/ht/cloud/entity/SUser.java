@@ -110,4 +110,5 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private Set<Long> paramIdSet;
 
+
 }

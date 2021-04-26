@@ -234,8 +234,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public boolean isContinuous() {
         /* 获取上一帧数据 */
-        Object preFrameJson = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
+        Object preFrameJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
         if (preFrameJson == null) {
             return false;
         }

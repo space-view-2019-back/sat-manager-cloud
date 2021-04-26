@@ -26,12 +26,15 @@ public enum ServiceLogTypeEnum {
 	
 	STATION_MANAGE(SatGlobalConstant.SAT_STATION,12,true, "地面站资源"),
 	
-	SATELLITE_MANAGE(SatGlobalConstant.SAT_SATELLITE,13,true, "地面站资源"),
+	SATELLITE_MANAGE(SatGlobalConstant.SAT_SATELLITE,13,true, "卫星资源"),
 	
 	USER_MANAGE(SatGlobalConstant.SAT_USER,14,false, "用户管理"),
 	USER_ROLE_MANAGE(SatGlobalConstant.SAT_USER,15,false, "角色管理"),
 	USER_PERMISSION_MANAGE(SatGlobalConstant.SAT_USER,16,false, "权限管理"),
 	USER_SUBSCRIBE_MANAGE(SatGlobalConstant.SAT_USER,17,false, "订阅管理"),
+
+	PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR,18,false, "参数判读");
+
 	
 	;
 

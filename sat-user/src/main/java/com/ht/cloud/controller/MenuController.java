@@ -42,7 +42,6 @@ public class MenuController {
     public CommonResponse<List<SMenu>> getMenuTreeByPermissions() {
         /* 获取已登录用户信息 */
         SUser user = UserContext.getCurreentUser();
-        //SUser user = new SUser();
         /* 获取用户拥有权限的菜单 */
         Set<Long> menuIdSet = user.getMenuIdSet();
         List<SMenu> menuList = menuService.lambdaQuery()
@@ -50,6 +49,10 @@ public class MenuController {
                 .eq(SMenu::getStatus, true)
                 .orderByAsc(SMenu::getParentId, SMenu::getSort)
                 .list();
+
+        //从Redis中取出用户所拥有的菜单权限
+        //Object menu = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_USER_MENU_USERID, user.getId()), "menu");
+
 
         /* 根据用户拥有权限的菜单生成菜单树 */
         List<SMenu> menuTree = getMenuTreeDesc(menuList);

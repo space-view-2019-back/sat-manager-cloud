@@ -1,12 +1,13 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.digest.BCrypt;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.MD5Utils;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.UserContext;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -51,11 +52,12 @@ public class UserController {
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        return userService.login(user.getUsername(), user.getPassword());
+        return userService.login(user);
     }
 
     /**
      * 创建新用户
+     *
      * @param user
      * @return
      */
@@ -196,6 +198,9 @@ public class UserController {
             userRoleList.add(userRole);
         });
         userRoleService.saveBatch(userRoleList);
+        // 推送至日志MQ
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, "参数判读异常", null);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,"用户"+user.getUsername()+"更新了信息",user.getId().toString());
         return CommonResponse.success();
     }
 
@@ -215,6 +220,7 @@ public class UserController {
         if (!userRemoveStatus) {
             return CommonResponse.error("用户删除失败");
         }
+
         return CommonResponse.success();
     }
 
@@ -222,18 +228,20 @@ public class UserController {
      * 重设密码
      */
     @RequestMapping("/resetPassword")
-    public CommonResponse<Object> resetPassword(@RequestParam("oldPassword") String oldPassword,
-                                                @RequestParam("newPassword") String newPassword,
-                                                @RequestParam("id") Long id) {
+    public CommonResponse resetPassword(@RequestParam("oldPassword") String oldPassword,
+                                        @RequestParam("newPassword") String newPassword,
+                                        @RequestParam("id") Long id) {
         // 先匹配旧密码是否正确
         // 不正确则返回信息,正确则加密新密码入库
-        SUser user = userService.getById(id);
-        if (MD5Utils.toMD5(oldPassword) == user.getPassword()) {
-            userService.resetPassword(id, newPassword);
-            return CommonResponse.success("修改成功");
+        SUser user = userService.lambdaQuery().eq(SUser::getId, id).one();
+        boolean c = BCrypt.checkpw(oldPassword, user.getPassword());
+        if (c) {
+            user.setPassword(BCrypt.hashpw(newPassword));
+            userService.saveOrUpdate(user);
         } else {
             return CommonResponse.error("旧密码输入错误");
         }
+        return null;
     }
 
     /**
@@ -279,4 +287,9 @@ public class UserController {
         return user;
     }
 
+    @RequestMapping(value = "queryAllUser")
+    public CommonResponse<List<SUser>> queryAllUser() {
+        List<SUser> users = userService.lambdaQuery().list();
+        return CommonResponse.success(users);
+    }
 }

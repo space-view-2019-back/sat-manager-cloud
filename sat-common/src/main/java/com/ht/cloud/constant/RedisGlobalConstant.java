@@ -171,6 +171,16 @@ public class RedisGlobalConstant {
      * 获取paramdate
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID = "SMC:PARAMFORMAT:SATELLITE:D:%s";
+    /**
+     * key satelliteId
+     * 缓存所有的paramValue
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID = "SMC:HEALTHMONITOR:PARAMRULE:SATELLITEID:%s";
+    /**
+     * key sateilliteId
+     * 缓存所有的paramValue
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE_SATELLITEID ="SMC:HEALTHMONITOR:PARAMVALUE:SATELLITEID:%s";
     /* =====================  sat-data-transmission模块Redis Keys  ======================================== */
     /**
      * sat-data-transmission微服务所用内容
@@ -192,6 +202,17 @@ public class RedisGlobalConstant {
      * key userId
      * 缓存用户信息
      */
-    public static final String HASH_SMC_USER_USERINFO_ID = "SMS:USER:USERINFO:ID:%s";
+    public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
+    /**
+     * key userID
+     * 缓存用户所拥有的菜单
+     */
+    public static final String HASH_SMC_USER_MENU_USERID = "SMC:USER:MENU:USERID:%s";
+    /*=====================sat-satellite======================*/
+    /**
+     * key satellite
+     * 缓存所有的两行数
+     */
+    public static final String HASH_SMC_SATELLITE_TLE_SATELLITE = "SMC:SATELLITE:TLE:SATELLITEID:%s";
 
 }

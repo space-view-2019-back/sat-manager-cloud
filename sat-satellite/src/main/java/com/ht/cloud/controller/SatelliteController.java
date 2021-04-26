@@ -1,10 +1,15 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -14,7 +19,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 卫星相关Controller
+ * 卫星基本属性Controller
  */
 @Slf4j
 @RestController
@@ -32,7 +37,7 @@ public class SatelliteController {
     @Autowired
     IRedisService redisService;
 
-    //卫星基本属性接口
+
 
     /**
      * 删除指定的卫星信息
@@ -43,6 +48,9 @@ public class SatelliteController {
     public CommonResponse delete(@RequestBody BSatellite satellite) {
         Long id = satellite.getId();
         ibSatelliteService.removeById(id);
+        //记录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "删除" + satellite.getCnName() + "成功", null);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("删除" + satellite.getCnName() + "成功");
     }
 
@@ -112,7 +120,11 @@ public class SatelliteController {
         return CommonResponse.success(result);
     }
 
-    // 启用/禁用卫星
+    /**
+     * 启用/禁用卫星
+     * @param bSatellite
+     * @return
+     */
     @ResponseBody
     @RequestMapping(value = "/toggleSatelliteStatus", method = {RequestMethod.POST})
     public CommonResponse toggleSatelliteStatus(@RequestBody BSatellite bSatellite) {
@@ -121,10 +133,18 @@ public class SatelliteController {
         Boolean status = satellite.getStatus();
         ibSatelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
                 .eq(BSatellite::getId, id).update();
+        //记录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", null);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("ok");
+
     }
 
-    //修改或新增卫星信息
+    /**
+     * 修改或新增卫星信息
+     * @param bSatellite
+     * @return
+     */
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdateSatellite", method = {RequestMethod.POST})
     public CommonResponse saveOrUpdateSatellite(@RequestBody BSatellite bSatellite) {
@@ -132,13 +152,20 @@ public class SatelliteController {
         Long satelliteId = bSatellite.getId();
         if (satelliteId == null) {
             bSatellite.setStatus(true);
+            ibSatelliteService.save(bSatellite);
+            //记录日志
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", null);
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+        }else {
+            //保存卫星信息
+            List<BSatellite> satelliteList = bSatellite.getBSatelliteDetails();
+            ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, satelliteId).update(bSatellite);
+            ibSatelliteService.saveBatch(satelliteList);
+            //记录日志
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功", null);
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         }
-        //保存卫星信息
-        ibSatelliteService.saveOrUpdate(bSatellite);
-        //保存卫星详细信息
-        List<BSatellite> satelliteList = bSatellite.getBSatelliteDetails();
-        ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, satelliteId).update(bSatellite);
-        ibSatelliteService.saveBatch(satelliteList);
+
         return CommonResponse.success();
     }
 }

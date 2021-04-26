@@ -9,7 +9,7 @@ import java.io.Serializable;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author LJH
@@ -36,6 +36,10 @@ public class RUserParam implements Serializable {
      * 用户订阅卫星参数ID
      */
     private Long paramId;
+    /**
+     * 用户订阅卫星id
+     */
+    private Long satelliteId;
 
 
 }

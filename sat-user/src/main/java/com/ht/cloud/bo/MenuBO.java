@@ -56,4 +56,9 @@ public class MenuBO {
      */
     @TableField(exist = false)
     private List<SMenu> children;
+    /**
+     * children menu
+     */
+    @TableField(exist = false)
+    private Long userId;
 }
