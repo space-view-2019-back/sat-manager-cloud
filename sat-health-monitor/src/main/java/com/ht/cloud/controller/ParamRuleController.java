@@ -41,7 +41,7 @@ public class ParamRuleController {
      * 查询参数对应的判读规则
      * @param bParamRule
      * @return
-     */
+     */ @RequestMapping("/queryRuleByParamId")
     public CommonResponse<List<BParamRule>> queryRuleByParamId(@RequestBody BParamRule bParamRule) {
         Long paramId = bParamRule.getParamId();
         List<BParamRule> paramRuleList = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, paramId).list();

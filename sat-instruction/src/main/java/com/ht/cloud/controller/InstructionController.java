@@ -1,8 +1,16 @@
 package com.ht.cloud.controller;
 
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.service.IBInstructionService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -15,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/instruction")
 public class InstructionController {
+    @Autowired
+    private IBInstructionService instructionService;
 
     /**
      * 指令发送开始
@@ -56,4 +66,19 @@ public class InstructionController {
 
     }
 
+    /**
+     * 根据卫星ID查询可用的指令分组
+     *
+     * @param satelliteID
+     * @return
+     */
+    @RequestMapping(value = "/queryInsGroupBySatId")
+    public CommonResponse queryInsGroupBySatId(Long satelliteID) {
+        Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
+                eq(BInstruction::getSatelliteId, satelliteID).
+                eq(BInstruction::getIsDisable, false).
+                orderByAsc(BInstruction::getCategory).
+                list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
+        return CommonResponse.success(insMap);
+    }
 }
