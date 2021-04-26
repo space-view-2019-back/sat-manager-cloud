@@ -1,6 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
@@ -10,9 +9,7 @@ import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRedisService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
-import javax.management.Query;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;

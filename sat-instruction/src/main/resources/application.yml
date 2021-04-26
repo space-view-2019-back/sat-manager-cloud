@@ -1,9 +1,9 @@
 server:
-  port: 8021
+  port: 8081
 
 spring:
   application:
-    name: sat-telemetry
+    name: sat-instruction
   cloud:
     nacos:
       discovery:
@@ -76,4 +76,4 @@ mybatis-plus:
 rocketmq:
   name-server: 139.9.206.20:9876
   producer:
-    group: sat-telemetry
+    group: sat-instruction

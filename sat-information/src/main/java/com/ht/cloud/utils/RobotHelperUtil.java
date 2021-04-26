@@ -19,7 +19,6 @@ import com.ht.cloud.entity.SDingTalkRobot;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 

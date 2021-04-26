@@ -15,7 +15,6 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.vo.LogParam;
 import com.ht.cloud.vo.TimeSeriesChartData;
