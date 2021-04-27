@@ -2,6 +2,9 @@ package com.ht.cloud.utils;
 
 import lombok.extern.slf4j.Slf4j;
 
+import javax.script.ScriptEngine;
+import javax.script.ScriptEngineManager;
+import javax.script.ScriptException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -37,8 +40,10 @@ public class ParamValidateUtil {
      * @param normalValues 正常值List
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateNormalStatus(Long value, List<Long> normalValues) {
-        return normalValues.contains(value);
+    public static Boolean validateNormalStatus(Number value, List<? extends Number> normalValues) {
+        Long valueL = Long.parseLong(value.toString());
+        List<Long> valueList = normalValues.stream().map(e -> Long.parseLong(e.toString())).collect(Collectors.toList());
+        return valueList.contains(valueL);
     }
 
     /**
@@ -48,7 +53,7 @@ public class ParamValidateUtil {
      * @param normalValues 正常值Arr
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateNormalStatus(Long value, String[] normalValues) {
+    public static Boolean validateNormalStatus(Number value, String[] normalValues) {
         List<Long> normalValueList = Arrays.stream(normalValues)
                 .map(Long::parseLong).collect(Collectors.toList());
         return ParamValidateUtil.validateNormalStatus(value, normalValueList);
@@ -61,7 +66,7 @@ public class ParamValidateUtil {
      * @param abnormalStatus 异常值List
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateAbnormalStatus(Long value, List<Long> abnormalStatus) {
+    public static Boolean validateAbnormalStatus(Number value, List<? extends Number> abnormalStatus) {
         return !ParamValidateUtil.validateNormalStatus(value, abnormalStatus);
     }
 
@@ -72,7 +77,7 @@ public class ParamValidateUtil {
      * @param abnormalStatus 异常值Arr
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateAbnormalStatus(Long value, String[] abnormalStatus) {
+    public static Boolean validateAbnormalStatus(Number value, String[] abnormalStatus) {
         return !ParamValidateUtil.validateNormalStatus(value, abnormalStatus);
     }
 
@@ -137,4 +142,31 @@ public class ParamValidateUtil {
         return currentValueL == CalculateUtil.circleAdd(preValueL, addend, circleNum);
     }
 
+    /**
+     * 判断公式计算结果
+     */
+    public static Boolean validateAlgorithmicCalculation(Number targetValue, String algorithm, Double range) {
+        double targetValueD = Double.parseDouble(targetValue.toString());
+        ScriptEngineManager manager = new ScriptEngineManager();
+        ScriptEngine se = manager.getEngineByName("js");
+        Number result;
+        try {
+            result = (Number) se.eval(algorithm);
+        } catch (ScriptException e) {
+            log.error("eval函数调用异常！", e);
+            return false;
+        }
+        double resultD = Double.parseDouble(result.toString());
+        double max = resultD * (1 + range);
+        double min = resultD * (1 - range);
+        return (targetValueD <= max && targetValueD >= min);
+    }
+
+    public static void main(String[] args) {
+        Long[] arr = new Long[]{1L, 2L, 3L, 4L};
+        String[] split = "1,2,3,4".split(",");
+        List<Long> longs = Arrays.asList(arr);
+        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3.1, "1+2", 0.2);
+        System.out.println(aBoolean);
+    }
 }
