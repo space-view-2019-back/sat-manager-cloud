@@ -144,6 +144,11 @@ public class ParamValidateUtil {
 
     /**
      * 判断公式计算结果
+     *
+     * @param targetValue 公式计算目标值
+     * @param algorithm   计算公式
+     * @param range       计算结果可偏差范围，小数
+     * @return true-状态正常 false-状态异常
      */
     public static Boolean validateAlgorithmicCalculation(Number targetValue, String algorithm, Double range) {
         double targetValueD = Double.parseDouble(targetValue.toString());
