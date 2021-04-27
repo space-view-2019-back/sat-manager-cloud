@@ -162,16 +162,16 @@ public class ParamValidateUtil {
             return false;
         }
         double resultD = Double.parseDouble(result.toString());
-        double max = resultD * (1 + range);
-        double min = resultD * (1 - range);
-        return (targetValueD <= max && targetValueD >= min);
+        double targetValueMax = targetValueD * (1 + range);
+        double targetValueMin = targetValueD * (1 - range);
+        return (resultD <= targetValueMax && resultD >= targetValueMin);
     }
 
     public static void main(String[] args) {
         Long[] arr = new Long[]{1L, 2L, 3L, 4L};
         String[] split = "1,2,3,4".split(",");
         List<Long> longs = Arrays.asList(arr);
-        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3.1, "1+2", 0.2);
+        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3, "1+2", 0.2);
         System.out.println(aBoolean);
     }
 }
