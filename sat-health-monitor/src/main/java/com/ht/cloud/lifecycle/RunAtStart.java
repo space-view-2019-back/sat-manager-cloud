@@ -4,14 +4,15 @@ import com.alibaba.fastjson.JSON;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
-import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.cache.CacheProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +30,7 @@ import java.util.stream.Collectors;
  **/
 
 @Profile("!test")
-@Log4j
+@Slf4j
 @Component
 public class RunAtStart implements ApplicationRunner {
     @Autowired
@@ -147,16 +148,16 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
- //   /**
- //    * 缓存所有的两行数
- //    */
- //   public void cacheTleBySatelliteId(){
- //       Map<Long,List<BTle>> listMap = tleService.list().stream().collect(Collectors.groupingBy(BTle::getSatelliteId));
- //       listMap.forEach((satelliteId,tleList)->{
- //           Map<String,String> tleMap = new HashMap<>();
- //           tleList.stream().collect(Collectors.groupingBy(BTle::getId))
- //                   .forEach((tleId,tles) -> tleMap.put(String.valueOf(tleId),JacksonUtil.toJsonString(tles)));
- //           redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SATELLITE_TLE_SATELLITE, satelliteId), tleMap);
- //       });
- //   }
+    //   /**
+    //    * 缓存所有的两行数
+    //    */
+    //   public void cacheTleBySatelliteId(){
+    //       Map<Long,List<BTle>> listMap = tleService.list().stream().collect(Collectors.groupingBy(BTle::getSatelliteId));
+    //       listMap.forEach((satelliteId,tleList)->{
+    //           Map<String,String> tleMap = new HashMap<>();
+    //           tleList.stream().collect(Collectors.groupingBy(BTle::getId))
+    //                   .forEach((tleId,tles) -> tleMap.put(String.valueOf(tleId),JacksonUtil.toJsonString(tles)));
+    //           redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SATELLITE_TLE_SATELLITE, satelliteId), tleMap);
+    //       });
+    //   }
 }

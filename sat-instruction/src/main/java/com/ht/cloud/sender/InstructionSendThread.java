@@ -1,7 +1,7 @@
 package com.ht.cloud.sender;
 
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.utils.thread.ThreadUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
