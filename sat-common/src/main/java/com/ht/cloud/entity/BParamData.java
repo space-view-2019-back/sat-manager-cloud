@@ -79,12 +79,4 @@ public class BParamData implements Serializable {
      */
     private Long satelliteId;
 
-    /*===================自定义参数================*/
-    /**
-     * 消息发送延迟时间
-     */
-    @TableField(exist = false)
-    private DateTime delayTime;
-
-
 }

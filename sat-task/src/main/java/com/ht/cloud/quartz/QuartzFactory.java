@@ -10,6 +10,7 @@ import com.ht.cloud.entity.SScheduleJob;
 
 import cn.hutool.extra.spring.SpringUtil;
 import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: SatManager
@@ -18,7 +19,7 @@ import lombok.extern.log4j.Log4j;
  * @create: 2020-01-16
  **/
 @Profile("!test")
-@Log4j
+@Slf4j
 public class QuartzFactory implements Job {
 
     @Override

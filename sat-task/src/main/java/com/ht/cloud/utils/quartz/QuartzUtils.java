@@ -10,7 +10,7 @@ import org.quartz.impl.triggers.CronTriggerImpl;
 
 import com.ht.cloud.utils.StrUtil;
 
-import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: SatManager
@@ -19,7 +19,7 @@ import lombok.extern.log4j.Log4j;
  * @create: 2020-01-16
  **/
 
-@Log4j
+@Slf4j
 public class QuartzUtils {
     /**
      * 校验定时任务格式

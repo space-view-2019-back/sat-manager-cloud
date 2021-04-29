@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.WebSocketClientInfo;
 import com.ht.cloud.websocket.config.SatEndpointConfigure;
@@ -96,7 +97,11 @@ public class InfoWebSocket {
 			log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
 			// 用户类型，这里需要把param 里的token解析为具体的ID
 			if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
-				clientInfo.setParams(clientInfo.getParams());
+				try {
+					clientInfo.setParams(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
+				}catch (Exception e) {
+					log.error("token 错误 !!!!!!!!");
+				}
 			}
 		}
 	}

@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.Iterator;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,8 +18,8 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SCaretakerLog;
 import com.ht.cloud.enums.UpdateFlagEnum;
 import com.ht.cloud.service.ISCaretakerLogService;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.UserUtils;
 
 
 @RestController
@@ -33,7 +35,7 @@ public class CaretakerLogController {
 	 * @return
 	 */
 	@RequestMapping(value = "/saveBatch",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> saveBatch(String data) {
+	public CommonResponse<Object> saveBatch(HttpServletRequest request,String data) {
 		if(!StringUtils.isEmpty(data)) {
 			List<SCaretakerLog> dataList = JacksonUtil.parseObject(data, new TypeReference<List<SCaretakerLog>>() {});
 			//最低包含一条日志
@@ -54,7 +56,7 @@ public class CaretakerLogController {
 	                logIterator.remove();
 	            } else {
 	            	//需要获取当前插入数据的用户
-	            	item.setInsertUserId(UserUtils.currentUser().getId());
+	            	item.setInsertUserId(AuthUtil.getUserInfo(request).getId());
 	            	item.setUpdateTime(LocalDateTime.now());
 	                item.setInsertTime(LocalDateTime.now());
 	            }

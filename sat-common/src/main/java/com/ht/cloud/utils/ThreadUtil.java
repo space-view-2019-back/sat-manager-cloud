@@ -1,4 +1,4 @@
-package com.ht.cloud.utils.thread;
+package com.ht.cloud.utils;
 
 /**
  * @program: sat_manager

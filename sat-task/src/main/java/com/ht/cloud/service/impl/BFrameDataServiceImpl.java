@@ -11,11 +11,13 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BFrameDataMapper;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.quartz.QuartzFactory;
 import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;
 
 import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -25,7 +27,7 @@ import lombok.extern.log4j.Log4j;
  * @author JiachengLai
  * @since 2020-06-18
  */
-@Log4j
+@Slf4j
 @Service
 public class BFrameDataServiceImpl extends ServiceImpl<BFrameDataMapper, BFrameData> implements IBFrameDataService {
 
