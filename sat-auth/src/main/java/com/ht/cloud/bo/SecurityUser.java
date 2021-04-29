@@ -2,6 +2,7 @@ package com.ht.cloud.bo;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.UserStatusEnum;
 import lombok.Data;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -47,7 +48,7 @@ public class SecurityUser implements UserDetails {
         this.setId(user.getId());
         this.setUsername(user.getUsername());
         this.setPassword(user.getPassword());
-        this.setEnabled(user.getStatus());
+        this.setEnabled(user.getStatus().equals(UserStatusEnum.ENABLED.getStatus()));
         if (CollectionUtil.isNotEmpty(user.getRoleList())) {
             authorities = new ArrayList<>();
             user.getRoleIdList().forEach(roleId -> {

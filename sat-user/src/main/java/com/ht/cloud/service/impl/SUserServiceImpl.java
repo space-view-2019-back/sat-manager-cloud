@@ -10,6 +10,7 @@ import com.ht.cloud.dao.mapper.SUserMapper;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.OauthGrantType;
+import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.AuthFeignService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
@@ -53,7 +54,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public SUser register(SUser user) {
         user.setCreateTime(LocalDateTime.now());
-        user.setStatus(true);
+        user.setStatus(UserStatusEnum.ENABLED.getStatus());
         /* 查询是否存在相同用户名用户 */
         Integer count = this.lambdaQuery().eq(SUser::getUsername, user.getUsername()).count();
         if (count > 0) {
