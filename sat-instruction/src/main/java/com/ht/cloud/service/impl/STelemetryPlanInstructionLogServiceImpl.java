@@ -14,7 +14,7 @@ import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;
 
-import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -24,7 +24,7 @@ import lombok.extern.log4j.Log4j;
  * @author JiachengLai
  * @since 2020-09-16
  */
-@Log4j
+@Slf4j
 @Service
 public class STelemetryPlanInstructionLogServiceImpl
 		extends ServiceImpl<STelemetryPlanInstructionLogMapper, STelemetryPlanInstructionLog>

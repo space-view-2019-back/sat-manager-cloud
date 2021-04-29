@@ -10,14 +10,14 @@ import org.springframework.stereotype.Service;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
 
-import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 
  * @author WangHuan
  * @date 2021年4月14日
  */
-@Log4j
+@Slf4j
 @Service
 public class RocketMQServiceImpl implements RocketMQService {
 
