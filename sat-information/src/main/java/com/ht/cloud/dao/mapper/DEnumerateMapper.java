@@ -4,12 +4,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.DEnumerate;
 
 /**
- * <p>
- * Mapper 接口
- * </p>
- *
- * @author JiachengLai
- * @since 2021-03-15
+ * 
+ * @author WangHuan
+ * @date 2021年4月28日
  */
 public interface DEnumerateMapper extends BaseMapper<DEnumerate> {
 

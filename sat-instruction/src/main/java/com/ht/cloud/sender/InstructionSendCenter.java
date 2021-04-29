@@ -15,7 +15,7 @@ public class InstructionSendCenter {
     /**
      * key-satelliteId value-指令发送线程的Map
      */
-    Map<Long, Thread> satIdSendThreadMap = new HashMap<>();
+    public static Map<Long, InstructionSendThread> satIdSendThreadMap = new HashMap<>();
 
 
 

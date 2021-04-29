@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.ObjectUtils;
 
 import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.TcpTelemetryInfo;
+import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -51,14 +51,14 @@ public class BaseClient {
 	private boolean isConnectInterrupted = false;
 	private int connectFailTimes = 0;
 	// 链路保持信息日志
-	private TcpTelemetryInfo tcpReceive;
+	private TelemetryInfo tcpReceive;
 
 	public BaseClient(String host, int port, BSatellite satellite, String clientDesc) {
 		this.host = host;
 		this.port = port;
 		this.satellite = satellite;
 		this.clientDesc = clientDesc;
-		tcpReceive = new TcpTelemetryInfo(satellite.getCnName());
+		tcpReceive = new TelemetryInfo(satellite.getCnName());
 	}
 
 	public void connect() {

@@ -12,16 +12,15 @@ import javax.websocket.Session;
 import javax.websocket.server.PathParam;
 import javax.websocket.server.ServerEndpoint;
 
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.WebSocketTransVo;
+import com.ht.cloud.vo.WebSocketClientInfo;
 import com.ht.cloud.websocket.config.SatEndpointConfigure;
 
 import lombok.extern.slf4j.Slf4j;
@@ -35,8 +34,8 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-@ServerEndpoint(value = "/infoWebSocket/{userIp}", configurator = SatEndpointConfigure.class, subprotocols = { "chat",
-		"" })//"chat"是测试工具的子协议
+@ServerEndpoint(value = "/infoWebSocket/{clientId}", configurator = SatEndpointConfigure.class, subprotocols = { "chat",
+		"" }) // "chat"是测试工具的子协议
 @Scope("prototype")
 public class InfoWebSocket {
 	// 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
@@ -48,24 +47,21 @@ public class InfoWebSocket {
 	// 与某个客户端的连接会话，需要通过它来给客户端发送数据
 	private Session session;
 
-	/* 对应的UserId */
-	private String userId;
-
-	/* 当前订阅参数 */
-	private String params;
+	// 客户端连接信息
+	private WebSocketClientInfo clientInfo;
 
 	/**
 	 * 连接建立成功调用的方法
 	 */
 	@OnOpen
-	public void onOpen(@PathParam("userIp") String userId, Session session) {
-		if (StringUtils.isNotEmpty(userId)) {
-			log.info("新客户端连入，用户id：" + userId);
+	public void onOpen(@PathParam("clientId") String clientId, Session session) {
+		if (StringUtils.isNotEmpty(clientId)) {
+			log.info("新客户端连入，用户id：" + clientId);
 			this.session = session;
-			this.setUserId(userId);
 			webSocketSet.add(this); // 加入set中
 			addOnlineCount(); // 在线数加1
-			sendMessage(userId + "连接成功，当前在线人数为：" + getOnlineCount());
+			sendMessage(clientId + "连接成功，当前在线人数为：" + getOnlineCount());
+			clientInfo = new WebSocketClientInfo(clientId);
 		}
 	}
 
@@ -86,20 +82,25 @@ public class InfoWebSocket {
 	 */
 	@OnMessage
 	public void onMessage(String message, Session session) {
-		WebSocketTransVo vo = JacksonUtil.parseObject(message, WebSocketTransVo.class);
-		if (null == vo) {
+		WebSocketClientInfo info = JacksonUtil.parseObject(message, WebSocketClientInfo.class);
+		// 消息体不符合规则
+		if (null == info || StringUtils.isNotEmpty(info.getClientId())
+				|| StringUtils.isEmpty(info.getType())) {
 			log.error("message 格式错误" + message);
 			sendMessage("message_format_error");
 			return;
 		}
-		// 参数变更通知
-		if ("changeParam".equals(vo.getType())) {
-			setParams(vo.getParams());
-			log.info("用户" + userId + "发送过来的消息为：" + message);
+		/* 来自WebSocket的心跳包，暂不进行打印或者处理 */
+		if (!WebSocketPushEnum.HEART.getType().equals(info.getType())) {
+			BeanUtils.copyProperties(info, clientInfo,"clientId");
+			log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
+			// 用户类型，这里需要把param 里的token解析为具体的ID
+			if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
+				clientInfo.setParams(clientInfo.getParams());
+			}
 		}
-		/* 来自WebSocket的心跳包或其他消息，暂不进行打印或者处理 */
 	}
-
+	
 	/**
 	 * 发生错误时调用
 	 */
@@ -108,6 +109,11 @@ public class InfoWebSocket {
 		log.error("websocket出现错误,原因为" + error.getMessage());
 	}
 
+	/**
+	 * 推送信息到客户端
+	 * 
+	 * @param message 信息内容
+	 */
 	public void sendMessage(String message) {
 		try {
 			// 解决The remote endpoint was in state [TEXT_FULL_WRITING] which is an invalid
@@ -120,67 +126,8 @@ public class InfoWebSocket {
 		}
 	}
 
-	/**
-	 * 群发自定义消息
-	 */
-	public static void sendInfo(String message) {
-		for (InfoWebSocket infoWebSocket : webSocketSet) {
-			infoWebSocket.sendMessage(message);
-		}
-	}
-
-	/**
-	 * 给固定，且已经订阅了对应卫星的渠道，发送消息
-	 */
-	public static void sendNormalInfo(WebSocketMessage message) {
-		for (InfoWebSocket infoWebSocket : webSocketSet) {
-			//渠道一致
-			if (infoWebSocket.getUserId().equals(message.getUserId())) {
-				//给匹配渠道ID发消息
-				if(ObjectUtils.isEmpty(message.getSatelliteId())) {
-					infoWebSocket.sendMessage(message.getContent());
-				}else {
-					//给对应的卫星发信息
-					if(message.getSatelliteId().toString().equals(infoWebSocket.getParams())) {
-						infoWebSocket.sendMessage(message.getContent());
-					}
-				}
-			}
-		}
-	}
-
-	/**
-	 * 群发遥测消息
-	 */
-	public static void sendParamsToSatManager(WebSocketMessage message) {
-		BParamData param = JacksonUtil.parseObject(message.getContent(), BParamData.class);
-		for (InfoWebSocket infoWebSocket : webSocketSet) {
-			// 对应所属卫星，并且选择的参数不能为空
-			if (StringUtils.isNotEmpty(infoWebSocket.getParams())
-					&& infoWebSocket.getParams().contains(param.getParamId().toString())) {
-				infoWebSocket.sendMessage(message.getContent());
-			}
-		}
-	}
-
-	public String getUserId() {
-		return userId;
-	}
-
-	public void setUserId(String userId) {
-		this.userId = userId;
-	}
-
 	public static synchronized int getOnlineCount() {
 		return OnlineCount.get();
-	}
-
-	public String getParams() {
-		return params;
-	}
-
-	public void setParams(String params) {
-		this.params = params;
 	}
 
 	public static synchronized void addOnlineCount() {
@@ -192,23 +139,26 @@ public class InfoWebSocket {
 	}
 
 	public static void onMessage(WebSocketMessage message) {
-		try {
-			log.info("websocket_push_msg => "+JacksonUtil.toJsonString(message));
-			switch (WebSocketPushEnum.getEtyByType(message.getType())) {
-			case ALL:
-				sendInfo(message.getContent());
-				break;
-			case USER_ID:
-				sendNormalInfo(message);
-				break;
-			default:
-				sendParamsToSatManager(message);
-				break;
-			} 
-		} catch (Exception e) {
-			log.error(e.getMessage());
+		log.info("websocket_push_msg => " + JacksonUtil.toJsonString(message));
+
+		for (InfoWebSocket infoWebSocket : webSocketSet) {
+			String clientParam = infoWebSocket.getClientInfo().getParams();
+			//推送渠道一致
+			if (infoWebSocket.getClientInfo().getType().equals(message.getType())) {
+				//向所有客户端发送信息
+				if(StringUtils.isEmpty(message.getTarget())) {
+					infoWebSocket.sendMessage(message.getContent());
+				//向订阅相关参数的客户端送信息
+				}else if(StringUtils.isNotEmpty(clientParam)&& clientParam.contains(message.getTarget())) {
+					infoWebSocket.sendMessage(message.getContent());
+				}
+			}
 		}
 
+	}
+
+	public WebSocketClientInfo getClientInfo() {
+		return clientInfo;
 	}
 
 }

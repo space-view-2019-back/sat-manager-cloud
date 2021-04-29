@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 @Data
-public class TcpTelemetryInfo implements Serializable {
+public class TelemetryInfo implements Serializable {
 	/**
 	 * 
 	 */
@@ -27,7 +27,7 @@ public class TcpTelemetryInfo implements Serializable {
 	 */
 	private String satelliteName;
 
-	public TcpTelemetryInfo(String satelliteName) {
+	public TelemetryInfo(String satelliteName) {
 		super();
 		this.satelliteName = satelliteName;
 	}

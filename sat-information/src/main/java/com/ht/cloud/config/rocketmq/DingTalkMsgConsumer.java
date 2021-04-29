@@ -93,7 +93,7 @@ public class DingTalkMsgConsumer {
 			}
 		});
 		consumer.start();
-		log.info("WebSocketMsgConsumer  start");
+		log.info("DingTalkMsgConsumer  start");
 	}
 
 	@PostConstruct

@@ -1,0 +1,46 @@
+package com.ht.cloud.vo;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class InstructionMessageVo implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键-int8雪花算法
+     */
+    private Long id;
+
+    /**
+     * 指令描述
+     */
+    private String description;
+
+    /**
+     * 0-等待处理 
+	12-前判中 13-前判通过
+	21-等待发送 22-发送中 23-发送成功 24-发送失败
+	31-等待后判 32-后判中 33-后判成功 34-后判失败
+	41-上注成功 51 中止
+	 */
+    private Integer sendStatus;
+
+    /**
+     * 指令状态更新时间
+     */
+    private LocalDateTime updateTime;
+    
+    
+    /**
+     * 指令日志
+     */
+    private Map<Object, Object> judgeLog;
+
+}
