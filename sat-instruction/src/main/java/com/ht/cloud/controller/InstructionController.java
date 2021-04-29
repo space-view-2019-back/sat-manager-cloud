@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,8 +28,8 @@ import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.UserUtils;
-import com.ht.cloud.utils.thread.ThreadUtil;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InstructionMessageVo;
 import com.ht.cloud.vo.InstructionVo;
 
@@ -133,7 +135,7 @@ public class InstructionController {
 			if(!thread.isSuspend()) {
 				return CommonResponse.error("当前卫星没有暂停，请先暂停！！");
 			}
-			thread.beginThread();
+			thread.resumeThread();
 			return CommonResponse.success();
 		}
 		return CommonResponse.error("当前卫星已经出境！！");
@@ -157,14 +159,51 @@ public class InstructionController {
 		return CommonResponse.error("当前卫星已经出境！！");
     }
     
+    /**
+     * 移除指令队列中的指令
+     * 
+     * @param satelliteId	卫星ID
+     * @param insId			指令ID
+     * @return	移除状态
+     */
+    @RequestMapping(value = "/removeIns")
+    public CommonResponse<Object> removeIns(@RequestParam("satelliteId") Long satelliteId,@RequestParam("insId") Long insId) {
+		/* 校验当前卫星过境圈次 */
+    	Long telemetryPlanId = validateSatelliteEntry(satelliteId);
+    	/* 当前卫星有过境，可以做移除指令的操作 */
+    	if(ObjectUtils.isNotEmpty(telemetryPlanId)) {
+    		InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
+    		/* 队列必须暂停才能插入指令 */
+    		if(ObjectUtils.isEmpty(thread)
+    				|| thread.isStop()
+    				|| !thread.isSuspend()) {
+    			return CommonResponse.error("请先暂停，再进行指令发送！！！");
+    		}
+    		RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
+        			.eq(RTelemetryPlanInstruction::getTelemetryPlanId,telemetryPlanId)
+        			.eq(RTelemetryPlanInstruction::getId, insId).one();
+    		if(ObjectUtils.isNotEmpty(dbPlanIns)) {
+    			telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc,dbPlanIns.getSendDesc().concat("--手动移除"))
+    				.eq(RTelemetryPlanInstruction::getId, insId).update();
+    			thread.getInstructionList().remove(dbPlanIns);
+    		}
+    	}
+		return CommonResponse.error("当前卫星已经出境！！");
+    }
     
     /**
      * 插入指令
-     *
-     * @parma satelliteId 卫星ID
+     * 
+     * @param request 
+     * @param satelliteId	卫星ID 
+     * @param insId	 		待插入当前指令ID
+     * @param insList	 	指令list
+     * @param insList.id	指令ID
+     * @param insList.sort	指令序号
+     * @return
      */
     @RequestMapping(value = "/insertIns")
-    public CommonResponse<Object> insertIns(@RequestBody InstructionVo insInfo) {
+    public CommonResponse<Object> insertIns(HttpServletRequest request,@RequestBody InstructionVo insInfo) {
 		/* 校验当前卫星过境圈次 */
     	Long telemetryPlanId = validateSatelliteEntry(insInfo.getSatelliteId());
 		/* 当前卫星有过境，可以做插入指令的操作 */
@@ -209,7 +248,7 @@ public class InstructionController {
         			ety.setTaskType(dbPlanIns.getTaskType());
         			ety.setTaskId(dbPlanIns.getTaskId());
         			ety.setSendType(2);
-        			ety.setInsertUserId(UserUtils.currentUser().getId());
+        			ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
         			addList.add(ety);
 				}
 				/* 更新当前插入节点之后的指令排序 */
