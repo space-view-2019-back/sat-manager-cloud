@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,8 +27,8 @@ import com.ht.cloud.enums.PlanTypeEnum;
 import com.ht.cloud.service.ISCaretakerPlanManaageService;
 import com.ht.cloud.service.ISLoadParamInfoService;
 import com.ht.cloud.service.ISLoadPlanService;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.UserUtils;
 import com.ht.cloud.vo.SLoadPlanVo;
 
 
@@ -48,7 +50,7 @@ public class LoadPlanController {
 	 * @return
 	 */
 	@RequestMapping(value = "/startPlan",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> startPlan(@RequestBody SLoadPlan data) {
+	public CommonResponse<Object> startPlan(HttpServletRequest request,@RequestBody SLoadPlan data) {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getId())
 				|| null == EnableStatusEnum.getEnumByType(data.getDataAchieve())
@@ -72,7 +74,7 @@ public class LoadPlanController {
 		SLoadPlan etyInfo =  loadPlanService.lambdaQuery().eq(SLoadPlan::getId, data.getId()).one();
 		etyInfo.setStatus(LoadPlanStatusEnum.HANDLE.getCode());
 		//####更新人获取
-		etyInfo.setUpdateBy(UserUtils.currentUser().getId());
+		etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
 		etyInfo.setUpdateTime(LocalDateTime.now());
 		etyInfo.setActualStartTime(LocalDateTime.now());
 		etyInfo.setDataAchieve(data.getDataAchieve());
@@ -107,7 +109,7 @@ public class LoadPlanController {
 	 * @return
 	 */
 	@RequestMapping(value = "/endPlan",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> confirm(@RequestBody SLoadPlanVo data) {
+	public CommonResponse<Object> confirm(HttpServletRequest request,@RequestBody SLoadPlanVo data) {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getId())
 				|| !LoadPlanStatusEnum.COMPLETE.getCode().equals(data.getStatus())) {
@@ -123,7 +125,7 @@ public class LoadPlanController {
 		etyInfo.setActualEndTime(LocalDateTime.now());
 		etyInfo.setUpdateTime(LocalDateTime.now());
 		//####更新人获取
-		etyInfo.setUpdateBy(UserUtils.currentUser().getId());
+		etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
 		etyInfo.setStatus(data.getStatus());
 		loadPlanService.saveOrUpdate(etyInfo);
 		

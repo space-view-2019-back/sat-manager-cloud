@@ -2,6 +2,8 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,15 +16,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.UserInfo;
 import com.ht.cloud.entity.SCaretakerLog;
 import com.ht.cloud.entity.SCaretakerLogApproval;
 import com.ht.cloud.enums.ApprovalStatusEnum;
-import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.service.ISCaretakerLogApprovalService;
 import com.ht.cloud.service.ISCaretakerLogService;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.UserUtils;
 
 @RestController
 @RequestMapping("/caretakerLogApproval")
@@ -66,17 +66,17 @@ public class CaretakerLogApprovalController {
 	 * @return
 	 */
 	@RequestMapping(value = "/approval",method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> approval(@RequestBody SCaretakerLogApproval log) {
+    public CommonResponse<Object> approval(HttpServletRequest request,@RequestBody SCaretakerLogApproval log) {
 		if(!ApprovalStatusEnum.REJECT.getCode().equals(log.getApprovalStatus())
 				&& !ApprovalStatusEnum.APPROVAL.getCode().equals(log.getApprovalStatus())) {
 			return CommonResponse.validateError("approvalStatus错误！");
 		}
-		//获取当前登录用户
+		//获取当前登录用户，并更新
 		boolean updateSuccess = caretakerLogApprovalService.lambdaUpdate()
 				.eq(SCaretakerLogApproval::getId, log.getId())
 				.eq(SCaretakerLogApproval::getApprovalStatus,ApprovalStatusEnum.CONFIRM.getCode())
 				.set(SCaretakerLogApproval::getApprovalTime, LocalDateTime.now())
-				.set(SCaretakerLogApproval::getApprovalUserId,UserUtils.currentUser().getId())
+				.set(SCaretakerLogApproval::getApprovalUserId,AuthUtil.getUserInfo(request).getId())
 				.set(SCaretakerLogApproval::getApprovalStatus,log.getApprovalStatus())
 				.set(!StringUtils.isEmpty(log.getApprovalReply()),SCaretakerLogApproval::getApprovalReply,log.getApprovalReply())
 				.update();

@@ -10,11 +10,13 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SScheduleJobMapper;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.enums.JobOperateEnum;
+import com.ht.cloud.quartz.QuartzFactory;
 import com.ht.cloud.service.IQuartzService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.utils.quartz.QuartzUtils;
 
 import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -25,7 +27,7 @@ import lombok.extern.log4j.Log4j;
  * @since 2020-06-18
  */
 
-@Log4j
+@Slf4j
 @Transactional
 @Service
 public class SScheduleJobServiceImpl extends ServiceImpl<SScheduleJobMapper, SScheduleJob> implements ISScheduleJobService {

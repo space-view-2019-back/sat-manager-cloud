@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -33,7 +35,7 @@ import com.ht.cloud.service.ISCaretakerPlanManaageService;
 import com.ht.cloud.service.ISLoadParamInfoService;
 import com.ht.cloud.service.ISLoadPlanService;
 import com.ht.cloud.service.ISLoadTaskService;
-import com.ht.cloud.utils.UserUtils;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.vo.SLoadPlanVo;
 import com.ht.cloud.vo.SLoadTaskVo;
 
@@ -63,7 +65,7 @@ public class LoadTaskController {
 	 * @return
 	 */
 	@RequestMapping(value = "/saveOrUpdate",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> saveOrUpdate(@RequestBody SLoadTaskVo data) {
+	public CommonResponse<Object> saveOrUpdate(HttpServletRequest request,@RequestBody SLoadTaskVo data) {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getStartTime())
 				|| ObjectUtils.isEmpty(data.getEndTime())
@@ -109,7 +111,7 @@ public class LoadTaskController {
 		BeanUtils.copyProperties(data, etyInfo);
 		
 		//####创建人获取
-		etyInfo.setInsertBy(UserUtils.currentUser().getId());
+		etyInfo.setInsertBy(AuthUtil.getUserInfo(request).getId());
 		etyInfo.setInsertTime(LocalDateTime.now());
 		etyInfo.setStatus(ApprovalStatusEnum.CONFIRM.getCode());
 				
@@ -151,7 +153,7 @@ public class LoadTaskController {
 	 * @return
 	 */
 	@RequestMapping(value = "/confirm",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> confirm(@RequestBody SLoadPlanVo data) {
+	public CommonResponse<Object> confirm(HttpServletRequest request,@RequestBody SLoadPlanVo data) {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getTaskId())
 				|| (!ApprovalStatusEnum.APPROVAL.getCode().equals(data.getStatus())
@@ -188,7 +190,8 @@ public class LoadTaskController {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
 		}
 		etyInfo.setStatus(data.getStatus());
-		
+		etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
+		etyInfo.setUpdateTime(LocalDateTime.now());
 		SCaretakerPlanManaage planInfo = new SCaretakerPlanManaage();
 		planInfo.setPlanId(etyInfo.getId());
 		planInfo.setPlanType(etyInfo.getPlanType());

@@ -1,9 +1,10 @@
 package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -29,11 +30,11 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 
 import cn.hutool.core.util.StrUtil;
-import lombok.extern.log4j.Log4j;
 
 /**
  * @program: sat_manager
@@ -42,7 +43,6 @@ import lombok.extern.log4j.Log4j;
  * @create: 2020-06-29
  **/
 
-@Log4j
 @Controller
 @RequestMapping("/dataTransmissionTask")
 public class DataTransmissionTaskController {
@@ -94,7 +94,7 @@ public class DataTransmissionTaskController {
 	 */
     @ResponseBody
     @RequestMapping("/update")
-    public CommonResponse<Object> update(String task) {
+    public CommonResponse<Object> update(HttpServletRequest request,String task) {
         BDataTransmissionTask tempTask = JacksonUtil.parseObject(task, BDataTransmissionTask.class);
         Integer satelliteId = tempTask.getSatelliteId();
         Long taskId = tempTask.getId();
@@ -118,8 +118,7 @@ public class DataTransmissionTaskController {
             Integer sentInstructionCount = planInstructionService.lambdaQuery()
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, oldPlanId)
                     .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
-                    .eq(RTelemetryPlanInstruction::getDataTransmissionTaskId, taskId)
-                    .ne(RTelemetryPlanInstruction::getStatus, 0)
+                    .ne(RTelemetryPlanInstruction::getSendStatus, 0)
                     .count();
             if (sentInstructionCount > 0) {
                 return CommonResponse.validateError("此数传圈次指令已在上注过程中无法进行修改！");
@@ -128,33 +127,30 @@ public class DataTransmissionTaskController {
             planInstructionService.lambdaUpdate()
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, oldPlanId)
                     .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
-                    .eq(RTelemetryPlanInstruction::getDataTransmissionTaskId, taskId)
-                    .eq(RTelemetryPlanInstruction::getStatus, 0)
+                    .eq(RTelemetryPlanInstruction::getSendStatus, 0)
                     .remove();
             /* 生成新的遥测圈次指令 */
             //####dataBlock = this.getTransmissionDataBlock(satelliteId, typeEnum, startTime, tempTask.getEndTime());
             dataBlock="";
             /* 生成新数传指令 */
             RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
-            planInstruction.setType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getStatus());
+            planInstruction.setInstructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getStatus());
             String description = (dataBlock.length() >> 1) + " "
                     + "程控指令块（" + typeEnum.getDescription() + "数传-" + newPlan.getStation()
                     + ",起始时间：" + DateUtil.formatByDefault(startTime) + "）";
             planInstruction.setDescription(description);
-            planInstruction.setRawContent(dataBlock);
-            planInstruction.setStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());// 等待处理
+            planInstruction.setContent(dataBlock);
+            planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());// 等待处理
             planInstruction.setTelemetryPlanId(newPlanId);
-            planInstruction.setExecTime(oldTask.getStartTime());
             planInstruction.setUpdateTime(LocalDateTime.now());
             planInstruction.setInstructionType(InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus());// 数传指令
-            planInstruction.setDataTransmissionTaskId(taskId);
+            planInstruction.setInsertTime(LocalDateTime.now());
+            planInstruction.setInsertUserId(AuthUtil.getUserInfo(request).getId());
+            
             /* 读取出圈次所有指令并排序 */
             List<RTelemetryPlanInstruction> newPlanInsList = planInstructionService.lambdaQuery()
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, newPlanId).list();
             newPlanInsList.add(planInstruction);
-            newPlanInsList = newPlanInsList.stream()
-                    .sorted(Comparator.comparing(RTelemetryPlanInstruction::getExecTime, Comparator.nullsLast(LocalDateTime::compareTo)))
-                    .collect(Collectors.toList());
             for (int i = 0, len = newPlanInsList.size(); i < len; i++) {
                 newPlanInsList.get(i).setSort(i);
             }
@@ -187,7 +183,7 @@ public class DataTransmissionTaskController {
         List<RTelemetryPlanInstruction> insList = planInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId)
                 .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
-                .eq(RTelemetryPlanInstruction::getDataTransmissionTaskId, id)
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
                 .list();
         List<Long> insIdList = insList.stream().map(RTelemetryPlanInstruction::getId).collect(Collectors.toList());
         /* 删除数传任务指令日志，否则关联查询会报错 */

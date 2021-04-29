@@ -5,9 +5,7 @@ import javax.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.IBInstructionFormatService;
-import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamService;
@@ -17,6 +15,7 @@ import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRSatelliteInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.RocketMQService;
@@ -59,9 +58,6 @@ public class ServiceUtil {
 
 	@Autowired
 	public IBInstructionFormatService instructionFormatService;
-
-	@Autowired
-	public IBInstructionRuleService instructionRuleService;
 
 	@Autowired
 	public IRSatelliteInstructionService satelliteInstructionService;

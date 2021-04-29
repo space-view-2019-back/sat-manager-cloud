@@ -1,11 +1,37 @@
 package com.ht.cloud.sender;
 
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.utils.thread.ThreadUtil;
-import lombok.extern.slf4j.Slf4j;
-
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BInstructionRule;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.util.StringUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.thread.ThreadUtil;
+import com.ht.cloud.vo.InstructionMessageVo;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -16,134 +42,378 @@ import java.util.List;
 
 @Slf4j
 public class InstructionSendThread extends Thread {
-    /**
-     * 线程锁
-     */
-    private final Object lock = new Object();
+	/**
+	 * 线程锁
+	 */
+	private final Object lock = new Object();
 
-    /**
-     * 线程名
-     */
-    private String threadName;
+	/**
+	 * 数据体
+	 */
+	private InstructionDataMessage instructionData;
 
-    /**
-     * 暂停标志
-     */
-    private Boolean isSuspend = false;
+	/**
+	 * 暂停标志
+	 */
+	private volatile Boolean isSuspend = false;
 
-    /**
-     * 中止标志
-     */
-    private Boolean isStop = false;
+	/**
+	 * 中止标志
+	 */
+	private volatile Boolean isStop = false;
+	
+	/**
+	 * 休眠时间
+	 */
+	private final Long sleepMillis = 500L;
+	/**
+	 * 待发送的指令List
+	 */
+	private LinkedList<RTelemetryPlanInstruction> instructionList = new LinkedList<>();
 
-    /**
-     * 待发送的指令List
-     */
-    private List<RTelemetryPlanInstruction> instructionList = new ArrayList<>();
+	public InstructionSendThread(InstructionDataMessage data) {
+		this.instructionData = data;
+		setName(this.instructionData.getSatelliteName());
+		log.info("{}指令发送线程已创建！", getName());
+	}
 
-    /**
-     * 指令对应的遥测圈次
-     */
-    private Long telemetryPlanId;
+	@Override
+	public void run() {
+		while (true) {
+			/* 暂停线程 */
+			if (!this.isStop && this.isSuspend) {
+				log.info("插入暂停命令....");
+				this.onSuspend();
+			}
+			/* 执行线程内容 */
+			this.onRunning();
+			/* 中止线程 */
+			if (this.isStop) {
+				log.info("{}指令发送线程，已结束！", getName());
+				break;
+			}
+			/* 一段时间执行一次 */
+			ThreadUtil.safeSleep(sleepMillis);
+		}
+	}
 
-    public InstructionSendThread(String threadName) {
-        this.threadName = threadName;
-        log.info("{}指令发送线程已创建！", this.threadName);
-    }
+	public void initInstructionList() {
+		log.info("{} 初始化上注指令列表", getName());
+		if (ObjectUtils.isEmpty(instructionData.getTelemetryPlanId())) {
+			log.error("{} 上注指令的遥测圈次id 为空！中止线程继续运行", getName());
+			stopThread();
+			return ;
+		}
+		/* 获取当前圈次指令 */
+		List<RTelemetryPlanInstruction> insList = ServiceUtil.util.rtelemetryPlanInstructionService
+				.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionData.getTelemetryPlanId())
+				.ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus())
+				.orderByAsc(RTelemetryPlanInstruction::getSort).list();
+		//首次初始化需要推送
+		if (!insList.isEmpty()
+				&& ObjectUtils.isEmpty(instructionList)) {
+			List<InstructionMessageVo> dataList = new ArrayList<>();
+			insList.forEach(instruction ->{
+				InstructionMessageVo sendData = new InstructionMessageVo();
+				//深copy 避免影响当前实体
+				BeanUtils.copyProperties(instruction, sendData);
+				dataList.add(sendData);
+			});
+			//把当前列表推通过MQ ，推给用户
+			WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(dataList));
+			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
+			/* 初始化指令队列 */
+			this.instructionList = new LinkedList<>(insList);
+			return;
+		}
+		log.error("{} 上注指令列表为空！中止线程继续运行", getName());
+		stopThread();
+		return ;
+	}
+	
+	public void start() {
+		/* 初始化指令队列 */
+		this.initInstructionList();
+		/* 等待初始化完成 */
+		ThreadUtil.safeSleep(100);
+		super.start();
+	}
 
-    @Override
-    public void run() {
-        while (true) {
-            /* 暂停线程 */
-            while (!this.isStop && this.isSuspend) {
-                this.onSuspend();
-            }
+	/**
+	 * 线程暂停
+	 */
+	public void suspendThread() {
+		this.isSuspend = true;
+	}
+	
+	/**
+	 * 是否暂停
+	 * @return
+	 */
+	public boolean isSuspend() {
+		return isSuspend;
+	}
+	
+	/**
+	 * 是否停止
+	 * @return
+	 */
+	public boolean isStop() {
+		return isStop;
+	}
 
-            /* 执行线程内容 */
-            this.onRunning();
+	/**
+	 * 线程继续
+	 */
+	public void resumeThread() {
+		this.isSuspend = false;
+		synchronized (this.lock) {
+			this.lock.notify();
+		}
+	}
 
-            /* 中止线程 */
-            if (this.isStop) {
-                log.info("{}指令发送线程，已结束！", this.threadName);
-                break;
-            }
+	/**
+	 * 线程中止
+	 */
+	public void stopThread() {
+		this.isStop = true;
+	}
+	
+	/**
+	 * 线程继续运行
+	 */
+	public void beginThread() {
+		this.isStop = false;
+	}
 
-            /* 一段时间执行一次 */
-            ThreadUtil.safeSleep(500);
-        }
-    }
+	/**
+	 * 这个方法只能在run 方法中实现，不然会阻塞主线程，导致页面无响应
+	 */
+	private void onSuspend() {
+		log.info("{}指令发送线程，已暂停！", getName());
+		synchronized (this.lock) {
+			try {
+				this.lock.wait();
+			} catch (InterruptedException e) {
+				e.printStackTrace();
+			}
+		}
+	}
 
-    /**
-     * 线程暂停
-     */
-    public void suspendThread() {
-        this.isSuspend = true;
-    }
+	/**
+	 * 线程工作时执行的内容
+	 */
+	private void onRunning() {
+		/* 队列里还有指令未发送 */
+		if(ObjectUtils.isNotEmpty(instructionList)) {
+			/* 获取当前指令 */
+			RTelemetryPlanInstruction currInstruction = instructionList.poll();
+			setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_GOING, "前胖中..");
+			boolean isSuccess = false;
+			//获取前判失败 重试次数
+			String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("PreJudgeErrorResendCount").getValue();
+			for (int index = 0; index < Integer.valueOf(resendCount); index++) {
+				isSuccess = runValidate("前胖",currInstruction,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionStageTypeEnum.BEFOR_JUDGE);
+				/*如果前判成功，直接跳出循环*/
+				if(isSuccess) {
+					setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+					break;
+				}
+			}
+			log.info("{}指令前胖，完成！执行结果为{}", getName(),isSuccess);
+			//前胖通过
+			if(isSuccess) {
+				//判断完成，没有异常，更改指令圈次状态，生成指令日志
+				setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_SUCCESS, "前胖完成..");
+				//通知 信息交互之前，需要再次判断是否可能 中止或者暂停
+				if(isStop || isSuspend) return;
+				//通知 信息交互微服务， 尝试发送指令到地面站,只要成功一次即可
+				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+				isSuccess = notifyInformationSendInstruction(currInstruction);
+				//失败
+				if(!isSuccess) {
+					instructionList.push(currInstruction);
+					setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
+					return;
+				}
+				setInstructionStatus(currInstruction, InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
+				
+				//获取前判失败 重试次数
+				resendCount = ServiceUtil.util.enumerateService.getEntityByCache("AfterJudgeErrorResendCount").getValue();
+				/* 如果都失败，直接中止操作*/
+				for (int index = 0; index < Integer.valueOf(resendCount); index++) {
+					isSuccess = runValidate("后胖",currInstruction,InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE);
+					/*如果后判成功，直接跳出循环，执行下一条指令的判断*/
+					if(isSuccess) {
+						setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+						return;
+					}
+				}
+				setInstructionStatus(currInstruction, InstructionStatusEnum.AFTERJUDGE_ERROR, "后胖含有异常,待检查...");
+				stopThread();
+				return;
+			}
+			//判断完成，有异常，更改指令圈次状态，生成指令日志,并中断判断#####需要推送给前台
+			setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_WRONG, "前胖含有异常,待检查...");
+		}else {
+			stopThread();
+			log.info("{}指令发送线程，已完成当前圈次{}！", getName(),instructionData.getTelemetryPlanId());
+		}
+	}
+	
+	/**
+	 * 通知信息交互微服务，发送指令
+	 * @param currInstruction 指令对象
+	 * @return
+	 */
+	private boolean notifyInformationSendInstruction(RTelemetryPlanInstruction currInstruction) {
+		this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
+		InstructionDataMessage sendData = new InstructionDataMessage();
+		//深copy 避免影响当前实体
+		BeanUtils.copyProperties(currInstruction, sendData);
+		sendData.setRawContent(currInstruction.getContent());
+		sendData.setDescription(currInstruction.getDescription());
+		sendData.setSendType(currInstruction.getSendType());
+		//获取对地面站发送信息失败的重发次数
+		String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
+		for (int index = 0; index < Integer.valueOf(resendCount); index++) {
+			CommonResponse<Object> ret = ServiceUtil.util.informationFeignService.sendInstruction(sendData);
+			log.info("informationFeign return ::: {}"+JacksonUtil.toJsonString(ret));
+			/*成功，更改指令圈次状态，生成指令日志*/
+			if(ret.isStatus()) {
+				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
+				pushInstructionData(InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站");
+				return true;
+			}
+			//失败等待在发送
+			ThreadUtil.safeSleep(200);
+		}
+		return false;
+	}
+	
+	/**
+	 * 
+	 * @param msgType  消息类型
+	 * @param currInstruction	当前校验指令
+	 * @param common  公共判断类型【公共前胖，公共后判】
+	 * @param other   其他判断类型【私有前胖，私有后判】
+	 * @return 校验当前指令是否符合规则
+	 */
+	private boolean runValidate(String msgType,RTelemetryPlanInstruction currInstruction,
+			InstructionStageTypeEnum common,InstructionStageTypeEnum other) {
+		log.info("{}=>>{}指令{}....", currInstruction.getDescription(),msgType, currInstruction.getId());
+		 /* 指令规则获取 */
+        List<BInstructionRule> rules = getInstructionRule(common,other,currInstruction.getInstructionType());
+		log.info("{}=>>{}指令{}规则获取完成，规则判读中....", currInstruction.getDescription(),msgType, currInstruction.getId());
+		
+		for (BInstructionRule rule : rules) {
+			BParamData paramData = ServiceUtil.util.paramDataService.lambdaQuery().eq(BParamData::getParamId, rule.getParamId()).orderByDesc(BParamData::getInsertTime).one();
+			/* 校验并获取规则描述 */
+			String ruleDesc = ServiceUtil.util.instructionValidateService.validateParamInfo(paramData, rule);
+			boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
+			//如果失败直接跳出循环
+			if(!isSuccess) {
+				return false;
+			}
+			//查询出Param用来做推送展示处理
+			BParam bParam = ServiceUtil.util.paramService.lambdaQuery()
+					.eq(BParam::getId, rule.getParamId()).one();
+			//描述解析处理
+			String parseDesc= StringUtil.parseProcDesc(bParam.getParaName(), bParam.getProcDesc(), ruleDesc);
+			pushInstructionData(currInstruction.getSendStatus()+1, bParam.getParaCode().concat(StringUtils.SPACE).concat(parseDesc));
+		}
+		return true;
+	}
+	
+	/**
+	 * 把推送instructionData 至 websocket Mq，并记录
+	 * @param sendStatus 发送状态
+	 * @param parseDesc 源码值描述
+	 */
+	private void pushInstructionData(Integer sendStatus, String parseDesc) {
+		//推送至 websocket 队列MQ
+		instructionData.setSendStatus(sendStatus);
+		instructionData.setDescription(parseDesc);
+		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(instructionData));
+		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
+		
+		//这里需要把推送的消息记录到redis,用户有可能会刷新页面
+		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instructionData.getTelemetryPlanInstructionId());
+		List<String> instructionLogList = new ArrayList<>();
+		Object redisObj = ServiceUtil.util.redisService.hGet(redisKey, instructionData.getSendStatus().toString());
+		if(ObjectUtils.isNotEmpty(redisObj)) {
+			instructionLogList = JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<String>>() {
+			});
+		}
+		instructionLogList.add(parseDesc);
+		ServiceUtil.util.redisService.hSet(redisKey, instructionData.getSendStatus().toString(), instructionLogList,60*60);
+	}
+	
+	/**
+	 * 
+	 * @param instructionType	指令类型
+	 * @param common  公共判断类型【公共前胖，公共后判】
+	 * @param other   其他判断类型【私有前胖，私有后判】
+	 * @return 指令校验规则列表
+	 */
+	private List<BInstructionRule> getInstructionRule(InstructionStageTypeEnum common,InstructionStageTypeEnum other,Integer instructionType) {
+		 /* 指令规则 */
+        List<BInstructionRule> rules = new ArrayList<>();
+		/* 公共前后胖规则获取 */
+        List<BInstructionRule> commonAfterRules = ServiceUtil.util.instructionRuleService.getEntityByCache(common,instructionData.getSatelliteId(), null);
+		if(ObjectUtils.isNotEmpty(commonAfterRules)) {
+			rules.addAll(commonAfterRules);
+		}
+		/* 若为直接/间接指令，需要去找指令对应的指令判断规则 */
+		if(InstructionTypeEnum.DIRECT_INSTRUCTION.getStatus().equals(instructionType)
+				|| InstructionTypeEnum.INDIRECT_INSTRUCTION.getStatus().equals(instructionType)) {
+			 List<BInstructionRule> beforRules = ServiceUtil.util.instructionRuleService.getEntityByCache(other,instructionData.getSatelliteId(), null);
+			 if(ObjectUtils.isNotEmpty(beforRules)) {
+					rules.addAll(beforRules);
+			 }
+		}
+		return rules;
+	}
+	/**
+	 * 更新圈次状态，插入指令变更日志
+	 * 
+	 * @param instruction 圈次指令
+	 * @param statusEnum 状态枚举
+	 * @param desc	描述
+	 */
+	 private void setInstructionStatus(RTelemetryPlanInstruction instruction, InstructionStatusEnum statusEnum, String desc) {
+	        Integer newStatus = statusEnum.getStatus();
+	        Long instructionId = instruction.getId();
+	        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
+					String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, instructionData.getSatelliteId()),
+					"satelliteTime");
+	        if (null != currentSatelliteTime) {
+	            /* 获取指令原始状态 */
+	            RTelemetryPlanInstruction oldInstruction = ServiceUtil.util.rtelemetryPlanInstructionService.getById(instructionId);
+	            Integer oldStatus = ObjectUtils.isEmpty(oldInstruction.getSendStatus()) ? 0 : oldInstruction.getSendStatus();
+	            String oldStatusDesc = ObjectUtils.isEmpty(oldInstruction.getSendDesc()) ? StringUtil.EMPTY : oldInstruction.getSendDesc();
+	            if (!newStatus.equals(oldStatus)) {
+	                /* 插入指令变更日志 */
+	                STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
+	                instructionLog.setOldValue(oldStatus);
+	                instructionLog.setOldDesc(oldStatusDesc);
+	                instructionLog.setNewValue(newStatus);
+	                instructionLog.setNewDesc(desc);
+	                instructionLog.setSatelliteTime(
+							DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss"));
+	                instructionLog.setInsertTime(LocalDateTime.now());
+	                instructionLog.setInstructionId(instructionId);
+	                instructionLog.setSatelliteId(instructionData.getSatelliteId());
+	                ServiceUtil.util.instructionLogService.saveIntoPartition(instructionLog);
+	            }
+	        }
+	        /* 变更指令表中当前指令状态 */
+	        ServiceUtil.util.rtelemetryPlanInstructionService.lambdaUpdate()
+	                .eq(RTelemetryPlanInstruction::getId, instructionId)
+	                .set(RTelemetryPlanInstruction::getSendStatus, newStatus)
+	                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
+	                .set(RTelemetryPlanInstruction::getSendDesc, desc).update();
+	    }
 
-    /**
-     * 线程继续
-     */
-    public void resumeThread() {
-        this.isSuspend = false;
-        synchronized (this.lock) {
-            this.lock.notify();
-        }
-    }
 
-    /**
-     * 线程中止
-     */
-    public void stopThread() {
-        this.isStop = true;
-    }
-
-    /**
-     * 这个方法只能在run 方法中实现，不然会阻塞主线程，导致页面无响应
-     */
-    private void onSuspend() {
-        log.info("{}指令发送线程，已暂停！", this.threadName);
-        synchronized (this.lock) {
-            try {
-                this.lock.wait();
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
-    }
-
-    /**
-     * 线程工作时执行的内容
-     */
-    private void onRunning() {
-        log.info("{}指令发送线程，正在工作中！", this.threadName);
-    }
-
-    /**
-     * 在待发送指令队列末尾添加新指令
-     */
-    public void addInstructionToLast(List<RTelemetryPlanInstruction> data) {
-        this.instructionList.addAll(data);
-    }
-
-    /**
-     * 在待发送指令队列末尾添加新指令
-     */
-    public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
-        data.addAll(this.instructionList);
-        this.instructionList = data;
-    }
-
-
-    public static void main(String[] args) {
-        InstructionSendThread sendThread = new InstructionSendThread("苏丹一号");
-        Thread thread = new Thread(sendThread);
-        thread.start();
-        ThreadUtil.safeSleep(2000);
-        sendThread.suspendThread();
-        ThreadUtil.safeSleep(2000);
-        sendThread.resumeThread();
-        ThreadUtil.safeSleep(2000);
-        sendThread.stopThread();
-    }
 }
-

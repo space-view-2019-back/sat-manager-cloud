@@ -42,7 +42,7 @@ public class WebSocketMsgConsumer {
 		consumer.setConsumeConcurrentlyMaxSpan(5000);
 		// 是拉消息本地队列缓存消息最大数
 		consumer.setPullThresholdForQueue(2500);
-		// 广播模式
+		// 广播模式,避免不同服务器上的用户丢失消息
 		consumer.setMessageModel(MessageModel.BROADCASTING);
 
 		consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");

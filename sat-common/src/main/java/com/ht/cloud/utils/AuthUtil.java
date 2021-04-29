@@ -1,12 +1,14 @@
 package com.ht.cloud.utils;
 
-import cn.hutool.core.util.StrUtil;
+import java.text.ParseException;
+
+import javax.servlet.http.HttpServletRequest;
+
 import com.ht.cloud.constant.AuthConstant;
 import com.ht.cloud.entity.SUser;
 import com.nimbusds.jose.JWSObject;
 
-import javax.servlet.http.HttpServletRequest;
-import java.text.ParseException;
+import cn.hutool.core.util.StrUtil;
 
 /**
  * @program: sat-manager-cloud
@@ -30,9 +32,18 @@ public class AuthUtil {
         }
         /* 若用户登录直接放行 */
         String realToken = token.replace(AuthConstant.JWT_TOKEN_PREFIX, "");
+        return getUserInfo(realToken);
+    }
+    
+    /**
+     * 根据Token获取用户信息
+     * @param token 
+     * @return 用户对象，其中包含用户ID
+     */
+    public static SUser getUserInfo(String token) {
         JWSObject jwsObject = null;
         try {
-            jwsObject = JWSObject.parse(realToken);
+            jwsObject = JWSObject.parse(token);
         } catch (ParseException e) {
             e.printStackTrace();
         }

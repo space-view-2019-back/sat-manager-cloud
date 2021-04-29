@@ -5,8 +5,9 @@ import java.util.Date;
 import java.util.List;
 
 import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.TcpTelemetryInfo;
+import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.bo.WarningInfo;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -16,6 +17,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
@@ -43,16 +45,16 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 	private boolean isReceiving = false;// 遥测参数接收是否开始
 	private BTelemetryPlan currentPlan;
 	// 遥测接收日志
-	private TcpTelemetryInfo tcpTelemetryReceive;
+	private TelemetryInfo tcpTelemetryReceive;
 
 	public BaseReceiveClientHandler(BaseClient client, BaseInstructionClient instructionClient) {
 		super(client, instructionClient);
-		tcpTelemetryReceive = new TcpTelemetryInfo(client.getSatellite().getCnName());
+		tcpTelemetryReceive = new TelemetryInfo(client.getSatellite().getCnName());
 	}
 
 	@Override
 	protected void channelRead0(ChannelHandlerContext ctx, String msg) {
-		log.info("===>>>  开始解析  {}"+client.getSatellite().getCnName());
+		log.info("===>>>  开始解析  {}",client.getSatellite().getCnName());
 		log.info(msg);
 		/* 钉钉提示遥测参数接收开始 */
 		if (!this.isReceiving) {
@@ -75,7 +77,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
 		ReferenceCountUtil.release(msg);
 		
-		log.info("<<===>>>  解析结束  {}"+client.getSatellite().getCnName());
+		log.info("<<===>>>  解析结束  {}",client.getSatellite().getCnName());
 	}
 
 	@Override
@@ -130,16 +132,13 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		DingTalkMessage msg = new DingTalkMessage(client.getSatellite().getId(), satelliteInfo.getCnName(), warningMsg,
 				DingTalkLogEnum.EXIT_ENTRY.getValue());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-		log.info("{} 发送遥测参数接收开始消息到钉钉"+client.getSatellite().getCnName());
-		/* 发送遥测参数接受开始消息到卫星轨道展示页面 */
+		log.info("{} 发送遥测参数接收开始消息到钉钉",client.getSatellite().getCnName());
+		
+		/* 发送遥测参数接受开始消息到卫星轨道展示页面
 		WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
 		WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-		log.info("{} 发送遥测参数接受开始消息到卫星轨道展示页面"+client.getSatellite().getCnName());
-
-		/* 清空历史错误记录数据 */
-		// DataCacheUtil.satelliteIdBParamValueErrorMap.put(satelliteId, new
-		// HashMap<>());
+		log.info("{} 发送遥测参数接受开始消息到卫星轨道展示页面",client.getSatellite().getCnName()); */
 
 		/* 唤醒指令发送程序 */
 		if (null != instructionClient) {
@@ -191,14 +190,14 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				DingTalkLogEnum.EXIT_ENTRY.getValue());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
 		log.info("{} 发送遥测参数接收结束消息到钉钉",client.getSatellite().getCnName());
-		/* 发送遥测参数接结束始消息到卫星轨道展示页面 */
+		/* 发送遥测参数接结束始消息到卫星轨道展示页面 
 		WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
 		WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-		log.info("{} 发送遥测参数接结束始消息到卫星轨道展示页面",client.getSatellite().getCnName());
+		log.info("{} 发送遥测参数接结束始消息到卫星轨道展示页面",client.getSatellite().getCnName());*/
 		/* 停止指令发送程序 */
 		if (null != instructionClient) {
-			log.info("{} 遥测接收结束,CALL MQ 停止指令上注",client.getSatellite().getCnName());
+			log.info("{} 遥测接收结束,CALL service 停止指令上注",client.getSatellite().getCnName());
 			//#####
 		}
 		/* 记录遥测结束时间 */
@@ -211,11 +210,22 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		tcpTelemetryReceive.setEndTime(now);
 
 		// 推送至日志MQ,清除信息
-		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE,
+		SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE,
 				tcpTelemetryReceive, null);
-		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
 		cleanTcpTelemetryReceive();
-
+		
+		
+		InstructionDataMessage sendData = new InstructionDataMessage();
+		sendData.setSatelliteId(client.getSatellite().getId());
+		sendData.setTelemetryPlanId(currentPlan.getId());
+		sendData.setSatelliteName(client.getSatellite().getCnName());
+		sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
+		
+		/* CALL 指令 MQ##### */
+		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,
+				sendData);
+		log.info("卫星ID {},圈次指令Id{},已推送至MQ，等待中止操作",sendData.getSatelliteName(),sendData.getTelemetryPlanId());
 		this.currentPlan = null;
 	}
 

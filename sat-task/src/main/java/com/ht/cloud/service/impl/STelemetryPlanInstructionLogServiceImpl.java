@@ -10,12 +10,14 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.STelemetryPlanInstructionLogMapper;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.quartz.QuartzFactory;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.STelemetryPlanInstructionLogService;
 import com.ht.cloud.utils.DateUtil;
 
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -25,7 +27,7 @@ import lombok.extern.log4j.Log4j;
  * @author JiachengLai
  * @since 2020-09-16
  */
-@Log4j
+@Slf4j
 @Service
 public class STelemetryPlanInstructionLogServiceImpl extends ServiceImpl<STelemetryPlanInstructionLogMapper, STelemetryPlanInstructionLog> implements ISTelemetryPlanInstructionLogService, STelemetryPlanInstructionLogService {
     @Autowired
