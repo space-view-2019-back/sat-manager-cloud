@@ -1,5 +1,6 @@
 package com.ht.cloud.enums;
 
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -7,19 +8,26 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum WebSocketPushEnum {
 	
-	ALL(0), 		//所有用户推送普通消息
-	USER_ID(1), 	//指定用户
-	USER_PARAMS(2);		//推送ParamsData给订阅用户
+	HEART("heart", "心跳"), 
 	
-    private Integer type;
+	INSTRUCTION("instruction", "指令"), //推指令更新情况
+	
+	PARAM("param", "参数"),//推参数更新情况
+	
+	USER("user", "用户"); //推用户信息
+
+    private String type;
     
-    public static WebSocketPushEnum getEtyByType(Integer type) {
+    private String description;
+    
+    
+    public static WebSocketPushEnum getEnum(Integer type) {
     	WebSocketPushEnum[] enums = WebSocketPushEnum.values();
         for (WebSocketPushEnum temp : enums) {
             if (temp.getType().equals(type)) {
                 return temp;
             }
         }
-        throw new RuntimeException("type 错误");
+        return null;
     }
 }

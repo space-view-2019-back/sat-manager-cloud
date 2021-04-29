@@ -1,6 +1,10 @@
 package com.ht.cloud.entity;
 
 import java.time.LocalDateTime;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+
 import java.io.Serializable;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -22,6 +26,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     /**
      * 主键-int8雪花算法
      */
+    @TableId(type = IdType.ASSIGN_UUID)
     private Long id;
 
     /**
@@ -87,6 +92,16 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令对应的任务id
      */
     private Long taskId;
+    
+    /**
+     * 1-自动上注 2-手动上注
+     */
+    private Integer sendType;
+    
+    /**
+     * 指令插入人员
+     */
+    private Long insertUserId;
 
 
 }

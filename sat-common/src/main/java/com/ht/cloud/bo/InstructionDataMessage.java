@@ -13,18 +13,26 @@ public class InstructionDataMessage implements Serializable{
 	 */
 	private static final long serialVersionUID = 1L;
 	
-	private Long id;
+	/**
+	 * 上注指令的遥测圈次id
+	 */
+	private Long telemetryPlanId;
 	
 	/**
 	 * 卫星ID
 	 */
 	private Long satelliteId;
 	
+	
+	/**
+	 * 卫星名字
+	 */
+	private String satelliteName;
+	
 	 /**
      * 指令原内容
      */
     private String rawContent;
-	
 	
 	/**
      * 指令描述
@@ -32,14 +40,10 @@ public class InstructionDataMessage implements Serializable{
     private String description;
 	
     /**
-     * 指令类型 手动1 自动0
+     * 1-自动上注 2-手动上注
      */
-    private Integer type;
-   
-    /**
-     * 指令执行顺序
-     */
-    private Integer sort;
+    private Integer sendType;
+    
     
     /**
      * 0-等待处理
@@ -47,6 +51,11 @@ public class InstructionDataMessage implements Serializable{
      * 21-等待发送 22-发送中 23-发送成功 24-发送失败
      * 31-等待后判 32-后判中 33-后判成功 34-后判失败
      */
-    private Integer status;
+    private Integer sendStatus;
+    
+    /**
+	 * 上注指令的遥测圈次指令id
+	 */
+	private Long telemetryPlanInstructionId;
 	
 }

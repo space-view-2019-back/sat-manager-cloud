@@ -5,9 +5,11 @@ import java.io.Serializable;
 import com.ht.cloud.enums.WebSocketPushEnum;
 
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 
 @Data
+@NoArgsConstructor
 public class WebSocketMessage implements Serializable{
 	
     /**
@@ -15,15 +17,11 @@ public class WebSocketMessage implements Serializable{
 	 */
 	private static final long serialVersionUID = 1L;
 	
-	/**
-	 * 卫星ID
-	 */
-	private Long satelliteId;
 	
 	/**
-	 * 推给具体的某个websocket订阅者
+	 * 用户ID，Param ID 等,如果为空，推送当前类型下所有已经连接的客户端
 	 */
-	private String userId;
+	private String target;
 	
 	/**
 	 *  内容
@@ -31,31 +29,14 @@ public class WebSocketMessage implements Serializable{
 	private String content;
 	
 	/**
-	 *  默认0 推送给所有用户
 	 *  详见 WebSocketPushEnum
 	 */
-    private Integer type = 0;
+    private String type;
 
-	public WebSocketMessage(Long satelliteId, String content) {
-		super();
-		this.satelliteId = satelliteId;
-		this.content = content;
-		this.type = WebSocketPushEnum.USER_PARAMS.getType();
-	}
-
-	public WebSocketMessage(String userId, String content) {
-		super();
-		this.userId = userId;
-		this.content = content;
-		this.type = WebSocketPushEnum.USER_ID.getType();
-	}
-
-	public WebSocketMessage(String content) {
+	public WebSocketMessage(WebSocketPushEnum push,Object target, String content) {
 		super();
 		this.content = content;
-		this.type = WebSocketPushEnum.ALL.getType();
-	}
-	
-	public WebSocketMessage() {
+		this.target = null == target ? null:String.valueOf(target);
+		this.type = push.getType();
 	}
 }

@@ -6,11 +6,6 @@ package com.ht.cloud.constant;
 public class SatGlobalConstant {
 	
 	/**
-	 * 固定WebSocket渠道 推送指令信息
-	 */
-	public static final String WEBSOCKET_INSTRUCTION_INFO_PUSH="instruction_info";
-	
-	/**
 	 *  "数传微服务"
 	 */
 	public static final String SAT_DATA_TRANSMISSION="data_transmission";

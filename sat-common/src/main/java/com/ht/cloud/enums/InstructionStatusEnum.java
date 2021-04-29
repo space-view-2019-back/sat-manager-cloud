@@ -16,7 +16,8 @@ public enum InstructionStatusEnum {
     AFTERJUDGE_WAITING(31),
     AFTERJUDGE_GOING(32),
     AFTERJUDGE_ERROR(34),
-    HANDLE_SUCCESS(43);
+    HANDLE_SUCCESS(43),
+    STOP_SEND(51);
 
     private Integer status;
 }
