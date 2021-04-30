@@ -9,7 +9,7 @@ import java.io.Serializable;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author LJH
@@ -31,6 +31,18 @@ public class RUserMessage implements Serializable {
      * 消息体
      */
     private String message;
+
+    /**
+     * 消息标题
+     */
+    private String title;
+    /**
+     * 消息类型
+     * 1 - 正常信息
+     * 2 - 警告信息
+     * 3 - 错误信息
+     */
+    private Integer type;
 
 
 }

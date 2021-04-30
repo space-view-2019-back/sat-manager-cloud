@@ -267,8 +267,8 @@ public class InstructionController {
      * @param satelliteId 卫星id
      * @return 返回key-指令类型 value-指令List的Map
      */
-    @RequestMapping(value = "/queryInsGroupBySatId")
-    public CommonResponse<Object> queryInsGroupBySatId(Long satelliteId) {
+    @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
+    public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
         Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
                 eq(BInstruction::getSatelliteId, satelliteId).
                 eq(BInstruction::getIsDisable, false).

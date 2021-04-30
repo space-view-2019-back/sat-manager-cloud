@@ -63,7 +63,8 @@ public class UserController {
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        return userService.login(user);
+        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername,user.getUsername()).one();
+        return userService.login(user,user1);
     }
 
     /**

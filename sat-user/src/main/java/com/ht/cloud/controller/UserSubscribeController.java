@@ -1,10 +1,14 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.RUserParamBO;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.Date;
@@ -24,7 +29,7 @@ import java.util.List;
 @RestController
 @RequestMapping("subscribe")
 @RefreshScope
-public class UserSubscribe {
+public class UserSubscribeController {
     @Autowired
     IRUserParamService userParamService;
     @Autowired
@@ -35,6 +40,8 @@ public class UserSubscribe {
     ISUserService userService;
     @Autowired
     IBParamService paramService;
+    @Autowired
+    IBSatelliteService satelliteService;
 
     /**
      * 用户订阅信息
@@ -81,13 +88,13 @@ public class UserSubscribe {
      * 查询所有订阅信息
      */
     @RequestMapping("/queryAllSubscribe")
-    public CommonResponse<List<RUserParam>> queryAllSubscribe(Long userId) {
-        List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).orderByAsc(RUserParam::getId).list();
+    public CommonResponse<List<RUserParamBO>> querySubscribeInfo(Long userId) {
+        List<RUserParamBO> userParamList = userParamService.querySubscribeInfo(userId);
         return CommonResponse.success(userParamList);
     }
 
     /**
-     * 用户查看订阅信息,记录用户查看信息时间
+     * 记录用户查看订阅信息时间
      */
     @RequestMapping(value = "/viewSubscribe", method = {RequestMethod.POST})
     public CommonResponse<Object> viewSubscribe(@RequestBody RUserSubscribe userSubscribe) {
@@ -96,5 +103,28 @@ public class UserSubscribe {
         userSubscribe.setReadTime(LocalDateTime.parse(format.format(date)));
         userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getMessageId, userSubscribe.getMessageId()).update(userSubscribe);
         return CommonResponse.success();
+    }
+
+    /**
+     * 推送用户订阅卫星信息,内部调用,不允许外部调用
+     *
+     * @param satelliteId 卫星id
+     * @param type        消息类型  1-卫星过境  2-卫星出境
+     */
+    @RequestMapping("/pushUserSatelliteMsg")
+    public void pushUserSatelliteMsg(Long satelliteId, Integer type) {
+        Long userId = null;
+        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
+        List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
+        for (RUserParam rUserParam : userParamList) {
+            userId = rUserParam.getUserId();
+            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userId, "卫星" + satellite.getCnName() + (type == 1 ? "正在过境" : "正在出境"));
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, userId.toString());
+            RUserMessage userMessage = new RUserMessage();
+            userMessage.setMessage(msgInfo.getContent());
+            userMessage.setTitle("卫星过境信息");
+            userMessage.setType(1);
+            userMessageService.save(userMessage);
+        }
     }
 }
