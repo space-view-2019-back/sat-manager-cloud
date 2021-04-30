@@ -28,7 +28,6 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * <p>
@@ -85,7 +84,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("password", password);
         }};
         //记录用户登录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + "在" + LocalDateTime.now() + "登录系统", 19L);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + "在" + LocalDateTime.now() + "登录系统", user.getId(), null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
         return authFeignService.getAccessToken(params);
     }

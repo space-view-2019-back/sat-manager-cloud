@@ -43,7 +43,6 @@ public class ParamController {
      */
     @RequestMapping("saveOrUpdate")
     public CommonResponse saveOrUpdate(@RequestBody BParam bParam) {
-        String paramCode = bParam.getParaCode();
         ibParamService.saveOrUpdate(bParam);
         return CommonResponse.success("");
     }

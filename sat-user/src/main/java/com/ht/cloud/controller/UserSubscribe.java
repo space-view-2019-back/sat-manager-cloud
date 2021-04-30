@@ -1,11 +1,12 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.RUserParam;
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserParamService;
-import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -30,6 +31,10 @@ public class UserSubscribe {
     IRUserMessageService userMessageService;
     @Autowired
     IRUserSubscribeService userSubscribeService;
+    @Autowired
+    ISUserService userService;
+    @Autowired
+    IBParamService paramService;
 
     /**
      * 用户订阅信息
@@ -41,6 +46,13 @@ public class UserSubscribe {
     public CommonResponse<String> saveOrUpdate(@RequestBody RUserParam userParam) {
         //保存订阅信息,订阅参数信息
         userParamService.saveOrUpdate(userParam);
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+        BParam param = paramService.lambdaQuery().eq(BParam::getId, userParam.getParamId()).one();
+        //记录用户登录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
+                "用户:" + user.getUsername() + "在" + LocalDateTime.now() + "订阅了参数" + param.getParaName(), userParam.getId(),
+                param.getSatelliteId());
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
         return CommonResponse.success("订阅成功");
     }
 
@@ -55,6 +67,13 @@ public class UserSubscribe {
         //保存订阅信息,订阅参数信息
         Long id = userParam.getId();
         userParamService.lambdaUpdate().eq(RUserParam::getId, id).remove();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+        BParam param = paramService.lambdaQuery().eq(BParam::getId, userParam.getParamId()).one();
+        //记录用户登录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
+                "用户:" + user.getUsername() + "在" + LocalDateTime.now() + "取消订阅了参数 " + param.getParaName(), userParam.getId(),
+                param.getSatelliteId());
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
         return CommonResponse.success("取消订阅成功");
     }
 

@@ -52,7 +52,7 @@ public class SatelliteStationController {
         }
         ibSatelliteStationService.saveOrUpdate(bSatelliteStation);
         //记录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 关联成功", null);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 关联成功", satelliteId, satelliteId);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("卫星:" + bSatellite.getCnName() + "和地面站:" + station.getName() + "关联成功");
     }
@@ -73,7 +73,7 @@ public class SatelliteStationController {
             BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
             ibSatelliteStationService.lambdaUpdate().eq(BSatelliteStation::getId, satelliteStation.getId()).remove();
             //记录日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 解除关联成功", null);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 解除关联成功", satelliteId, satelliteId);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
             return CommonResponse.success("卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 解除关联成功");
         } catch (Exception e) {
