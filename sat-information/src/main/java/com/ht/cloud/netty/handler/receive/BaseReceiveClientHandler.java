@@ -1,15 +1,12 @@
 package com.ht.cloud.netty.handler.receive;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
 
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.TelemetryInfo;
-import com.ht.cloud.bo.WarningInfo;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
@@ -23,7 +20,6 @@ import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseClientHandler;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ReceiveMessageUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
@@ -179,6 +175,8 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				log.info("{} ,{}是计划中圈次，记录遥测开始时间",client.getSatellite().getCnName(),currentPlan.getId());
 			}
 		}
+		/* 通知 user模块，卫星过境 */
+		ServiceUtil.util.userFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 1);
 	}
 
 	private void onReceiveFinish() {
@@ -227,6 +225,9 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				sendData);
 		log.info("卫星ID {},圈次指令Id{},已推送至MQ，等待中止操作",sendData.getSatelliteName(),sendData.getTelemetryPlanId());
 		this.currentPlan = null;
+		
+		/* 通知 user模块，卫星出境 */
+		ServiceUtil.util.userFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 2);
 	}
 
 	private void cleanTcpTelemetryReceive() {
