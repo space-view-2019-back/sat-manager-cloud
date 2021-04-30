@@ -14,6 +14,9 @@ import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -144,7 +147,22 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setSatelliteId(bParam.getSatelliteId());
 
                     /* MQ发送给健康判断微服务 */
-                    ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, JacksonUtil.toJsonString(paramData));
+                    String message = JacksonUtil.toJsonString(paramData);
+                    ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, new SendCallback() {
+                        @Override
+                        public void onSuccess(SendResult sendResult) {
+                            //发送失败
+                            if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+                                log.error("参数{}发送给健康判读微服务失败！", message);
+                            }
+                        }
+
+                        @Override
+                        public void onException(Throwable throwable) {
+                            log.error("参数{}发送给健康判读微服务失败！", message);
+                        }
+                    });
+
                 } catch (Exception e) {
                     log.error("参数解析异常", e);
                 } finally {

@@ -58,9 +58,11 @@ public class SUser implements Serializable {
     private String avatar;
 
     /**
-     * 用户状态 true-启用 false-停用
+     * 用户状态
+     * 1 - 启用
+     * 2 - 禁用
      */
-    private Boolean status;
+    private Integer status;
 
     /**
      * 用户邮箱

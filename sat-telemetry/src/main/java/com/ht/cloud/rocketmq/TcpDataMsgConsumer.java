@@ -1,9 +1,13 @@
 package com.ht.cloud.rocketmq;
 
 import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SatLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
@@ -44,12 +48,20 @@ public class TcpDataMsgConsumer {
                 if (messageExt == null) {
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }
-                log.info(new String(messageExt.getBody()));
                 TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
+                /* 获取对应卫星 */
+                Long satelliteId = tcpDataMessage.getSatelliteId();
+                BSatellite satellite = JacksonUtil.parseObject(
+                        ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
+                        BSatellite.class);
+                /* 遥测帧解析 */
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
-                    log.info("TcpDataMsgConsumer消费遥测帧错误！", e);
+                    /* 记录解析异常日志 */
+                    String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
+                    log.info(logInfo);
+                    SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
                 }
             }
             return null;
