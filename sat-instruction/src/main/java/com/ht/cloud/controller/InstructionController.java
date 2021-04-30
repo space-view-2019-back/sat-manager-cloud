@@ -1,5 +1,21 @@
 package com.ht.cloud.controller;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
@@ -16,20 +32,6 @@ import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InstructionMessageVo;
 import com.ht.cloud.vo.InstructionVo;
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import javax.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -102,7 +104,7 @@ public class InstructionController {
     }
 
     /**
-     * 指令发送暂停
+     * 暂停指令发送
      *
      * @param satelliteId 卫星ID
      */
@@ -190,9 +192,12 @@ public class InstructionController {
 
     /**
      * 插入指令
-     *
-     * @param request httpRequest
-     * @param insInfo 指令信息
+     * @param request  				httpRequest
+     * @param satelliteId			卫星ID 
+     * @param insId	 				当前节点的指令ID
+     * @param insInfo 				指令信息
+     * @param insInfo.insList	 	指令list
+     * @param insInfo.insList.id	指令ID
      * @return
      */
     @RequestMapping(value = "/insertIns")
@@ -212,7 +217,6 @@ public class InstructionController {
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
-
             /* 插入指令的节点正确，并且含有插入指令 */
             if (ObjectUtils.isNotEmpty(dbPlanIns)
                     && ObjectUtils.isNotEmpty(insInfo.getInsList())) {
@@ -225,8 +229,7 @@ public class InstructionController {
                             .eq(BInstruction::getIsDisable, false).one();
                     /* 校验前台传过来的ID */
                     if (ObjectUtils.isEmpty(dbIns)) {
-                        String str = "序号 %s 指令错误！！请检查指令！！";
-                        return CommonResponse.error(String.format(str, ins.getSort()));
+                        return CommonResponse.error("指令错误！！请检查指令！！");
                     }
                     /* 实体生成 */
                     RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
@@ -251,7 +254,7 @@ public class InstructionController {
                 telemetryPlanInstructionService.saveBatch(addList);
                 /* 等待插入 */
                 ThreadUtil.safeSleep(50);
-                thread.start();
+                thread.initInstructionList();
                 return CommonResponse.success();
             }
         }

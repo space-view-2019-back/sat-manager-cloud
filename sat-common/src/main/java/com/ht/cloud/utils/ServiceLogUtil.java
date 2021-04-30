@@ -1,12 +1,16 @@
 package com.ht.cloud.utils;
 
+
+import java.time.LocalDateTime;
+
+import org.apache.commons.lang3.ObjectUtils;
+
 import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 
-import java.time.LocalDateTime;
+import lombok.extern.slf4j.Slf4j;
+
 
 /**
  * @author WangHuan
@@ -15,9 +19,10 @@ import java.time.LocalDateTime;
 @Slf4j
 public class ServiceLogUtil {
 
+
     private static final String ERROR_INFO = "service=%s type=%s description=%s content=%s,typeInfo=%s 参数错误:%s";
 
-    public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum, Object content, Number typeInfo) {
+    public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum, Object content, Number typeInfo,Long satelliteId) {
         Long typeInfoL = Long.valueOf(typeInfo.toString());
         /* 可直接传递消息或对象 */
         String logContent;
@@ -39,6 +44,7 @@ public class ServiceLogUtil {
         log.setService(typeEnum.getService());
         log.setType(typeEnum.getType());
         log.setTypeInfo(typeEnum.isNeedId() ? typeInfoL : null);
+        log.setSatelliteId(satelliteId);
         return log;
     }
 

@@ -211,7 +211,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 
 		// 推送至日志MQ,清除信息
 		SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE,
-				tcpTelemetryReceive, null);
+				tcpTelemetryReceive, null,client.getSatellite().getId());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
 		cleanTcpTelemetryReceive();
 		

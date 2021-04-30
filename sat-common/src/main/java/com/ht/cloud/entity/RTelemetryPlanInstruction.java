@@ -1,13 +1,12 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 
-import java.io.Serializable;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * <p>
@@ -18,7 +17,6 @@ import lombok.EqualsAndHashCode;
  * @since 2021-04-26
  */
 @Data
-@EqualsAndHashCode(callSuper = false)
 public class RTelemetryPlanInstruction implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -103,5 +101,29 @@ public class RTelemetryPlanInstruction implements Serializable {
      */
     private Long insertUserId;
 
+	@Override
+	public boolean equals(Object obj) {
+		if (this == obj)
+			return true;
+		if (obj == null)
+			return false;
+		if (getClass() != obj.getClass())
+			return false;
+		RTelemetryPlanInstruction other = (RTelemetryPlanInstruction) obj;
+		if (id == null) {
+			if (other.id != null)
+				return false;
+		} else if (!id.equals(other.id))
+			return false;
+		return true;
+	}
+
+	@Override
+	public int hashCode() {
+		final int prime = 31;
+		int result = 1;
+		result = prime * result + ((id == null) ? 0 : id.hashCode());
+		return result;
+	}
 
 }

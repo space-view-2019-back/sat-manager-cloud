@@ -155,7 +155,7 @@ public class TleUtil {
 			});
 
 			// 推送至日志MQ
-			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tleList, null);
+			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tleList, null,null);
 			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -172,7 +172,7 @@ public class TleUtil {
 								JacksonUtil.toJsonString(tle));
 						// 推送至日志MQ
 						SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tle,
-								null);
+								null,item.getId());
 						ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 					} catch (Exception e2) {
 						e2.printStackTrace();

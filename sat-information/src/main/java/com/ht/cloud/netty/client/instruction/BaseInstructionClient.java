@@ -97,7 +97,7 @@ public class BaseInstructionClient extends BaseClient {
 
 		// 推送至日志MQ
 		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
-				data.getTelemetryPlanInstructionId());
+				data.getTelemetryPlanInstructionId(),getSatellite().getId());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 		return isSuccess;
 	}
