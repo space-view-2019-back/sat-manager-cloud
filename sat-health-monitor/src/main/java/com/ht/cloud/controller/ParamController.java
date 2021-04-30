@@ -3,18 +3,16 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.UserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -28,16 +26,21 @@ public class ParamController {
     /**
      * 查询卫星下所有的参数
      *
-     * @param bParam
-     * @return
+     * @param satId 卫星ID
+     * @return paramList    该卫星下所有的参数list
      */
     @RequestMapping("selectBySatelliteId")
-    public CommonResponse<List<BParam>> selectBySatelliteId(@RequestBody BParam bParam) {
-        Long id = bParam.getSatelliteId();
-        List<BParam> paramList = ibParamService.lambdaQuery().eq(BParam::getSatelliteId, id).list();
+    public CommonResponse<List<BParam>> selectBySatelliteId(Long satId) {
+        List<BParam> paramList = ibParamService.lambdaQuery().eq(BParam::getSatelliteId, satId).list();
         return CommonResponse.success(paramList);
     }
 
+    /**
+     * 新增或修改参数内容
+     *
+     * @param bParam 了          参数内容对象
+     * @return CommonResponse    返回信息
+     */
     @RequestMapping("saveOrUpdate")
     public CommonResponse saveOrUpdate(@RequestBody BParam bParam) {
         String paramCode = bParam.getParaCode();
@@ -65,33 +68,5 @@ public class ParamController {
             return builder.toString();
         }).collect(Collectors.toList());
         return CommonResponse.success(options);
-    }
-
-    /**
-     * 获取符合条件的用户拥有权限的参数
-     */
-    @ResponseBody
-    @RequestMapping("/getRoleParamsByCondition")
-    public CommonResponse getRoleParamsByCondition(@RequestParam("condition") String condition) {
-        // 获取当前登录用户的参数权限
-        SUser user = UserContext.getCurreentUser();
-        Set<Long> userParamIdSet = user.getParamIdSet();
-
-        // 获取符合条件的数据
-        BParam bParam = JacksonUtil.parseObject(condition, BParam.class);
-        String paraCode = bParam.getParaCode();
-        String paraName = bParam.getParaName();
-        Long satelliteId = bParam.getSatelliteId();
-
-        List<BParam> conditionParams = ibParamService.lambdaQuery()
-                .likeRight(StrUtil.isNotBlank(paraCode), BParam::getParaCode, paraCode)
-                .likeRight(StrUtil.isNotBlank(paraName), BParam::getParaName, paraName)
-                .eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
-                .orderByAsc(BParam::getParaCode)
-                .list();
-
-        // 取交集
-        conditionParams.removeIf(e -> !userParamIdSet.contains(e.getId()));
-        return CommonResponse.success(conditionParams);
     }
 }

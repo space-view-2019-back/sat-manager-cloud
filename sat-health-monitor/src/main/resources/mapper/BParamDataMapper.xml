@@ -8,15 +8,11 @@
             FOR VALUES IN ( ${satelliteId} );
     </update>
 
-
-    <update id="createInsertTimeRangePartitionTable">
-       CREATE TABLE b_param_data_${satelliteId}_${paramId}
-	      PARTITION OF b_param_data_${satelliteId};
-    </update>
-
     <update id="createSatelliteIdParamIdListPartitionTable">
-        CREATE TABLE b_param_data_${satelliteId}_${paramId}
-            PARTITION OF b_param_data_${satelliteId};
+        CREATE TABLE if not exists
+            b_param_data_${satelliteId}_${paramId}
+            PARTITION OF b_param_data_${satelliteId}
+            FOR VALUES IN (${paramId});;
     </update>
 
 

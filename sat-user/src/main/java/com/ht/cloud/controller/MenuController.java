@@ -6,15 +6,15 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISPermissionService;
-import com.ht.cloud.utils.UserContext;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.fasterxml.jackson.core.type.TypeReference;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -32,29 +32,23 @@ public class MenuController {
 
     @Autowired
     IRedisService redisService;
+    @Autowired
+    ISUserService userService;
 
     /**
      * 根据角色permissions生成菜单树
      */
     @RequestMapping("/getMenuTreeByPermissions")
-    public CommonResponse<List<SMenu>> getMenuTreeByPermissions() {
+    public CommonResponse<List<SMenu>> getMenuTreeByPermissions(HttpServletRequest request) {
         /* 获取已登录用户信息 */
-        SUser user = UserContext.getCurreentUser();
-        /* 获取用户拥有权限的菜单 */
-        Set<Long> menuIdSet = user.getMenuIdSet();
-        List<SMenu> menuList = menuService.lambdaQuery()
-                .in(SMenu::getId, menuIdSet)
-                .eq(SMenu::getStatus, true)
-                .orderByAsc(SMenu::getParentId, SMenu::getSort)
-                .list();
-
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         //从Redis中取出用户所拥有的菜单权限
-        //Object menu = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_USER_MENU_USERID, user.getId()), "menu");
-
-
+        Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
+        List<SMenu> menuList = JacksonUtil.parseObject(menuListJson.toString(), new TypeReference<List<SMenu>>() {
+        });
         /* 根据用户拥有权限的菜单生成菜单树 */
         List<SMenu> menuTree = getMenuTreeDesc(menuList);
-
         /* 获取用户拥有权限的参数 */
         Set<Long> paramIdSet = user.getParamIdSet();
         if (CollectionUtil.isNotEmpty(paramIdSet)) {
@@ -107,7 +101,6 @@ public class MenuController {
                 menuTree.add(menu);
             });
         }
-
         List<SMenu> sortedMenuTree = this.sortMenuTree(menuTree);
         return CommonResponse.success(sortedMenuTree);
     }
@@ -147,7 +140,6 @@ public class MenuController {
             sortedMenuList.add(tempMenu.get(0));
             rootMenu = rootMenu.getChildren().get(0);
         }
-
         return CommonResponse.success(sortedMenuList);
     }
 
@@ -201,6 +193,9 @@ public class MenuController {
 
     /**
      * 生成MenuTree后菜单会不按sort排序，通过此方法时菜单树按照sort排序
+     *
+     * @param menuTrees 未排序的菜单树
+     * @return menuTrees  排好序的菜单树
      */
     private List<SMenu> sortMenuTree(List<SMenu> menuTrees) {
         if (CollectionUtil.isEmpty(menuTrees)) {

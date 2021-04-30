@@ -2,4 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BTleMapper">
 
+    <select id="getByTime" resultType="com.ht.cloud.entity.BTle">
+        SELECT *
+        FROM "b_tle"
+        WHERE satellite_id = #{satelliteId}
+        ORDER BY abs(EXTRACT(epoch FROM age(#{time}, tle_time))) limit #{count};
+    </select>
 </mapper>

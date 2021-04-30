@@ -63,7 +63,7 @@ public class SatelliteStationController {
      * @param satelliteStation
      * @return
      */
-    @RequestMapping(value = "/deleteSatelliteStation", method = {RequestMethod.DELETE})
+    @RequestMapping(value = "/deleteSatelliteStation")
     public CommonResponse<String> deleteSatelliteStation(@RequestBody BSatelliteStation satelliteStation) {
         try {
             Long satelliteId = satelliteStation.getSatelliteId();

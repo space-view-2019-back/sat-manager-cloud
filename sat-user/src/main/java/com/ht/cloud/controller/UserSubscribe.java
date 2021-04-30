@@ -33,6 +33,9 @@ public class UserSubscribe {
 
     /**
      * 用户订阅信息
+     *
+     * @param userParam 用户订阅参数信息
+     * @return 订阅成功
      */
     @RequestMapping(value = "/saveSubscribe", method = {RequestMethod.POST})
     public CommonResponse<String> saveOrUpdate(@RequestBody RUserParam userParam) {
@@ -43,6 +46,9 @@ public class UserSubscribe {
 
     /**
      * 取消订阅参数信息
+     *
+     * @param userParam 用户订阅参数信息
+     * @return 取消订阅成功
      */
     @RequestMapping(value = "/deleteSubscribe")
     public CommonResponse<String> deleteSubscribe(@RequestBody RUserParam userParam) {

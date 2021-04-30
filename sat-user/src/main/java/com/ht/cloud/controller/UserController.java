@@ -2,9 +2,13 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.crypto.digest.BCrypt;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -14,6 +18,7 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +29,8 @@ import java.util.stream.Collectors;
 @RequestMapping("user")
 @RefreshScope
 public class UserController {
+    @Autowired
+    IRedisService redisService;
 
     @Autowired
     ISUserService userService;
@@ -45,6 +52,11 @@ public class UserController {
 
     @Autowired
     IRUserParamService userParamService;
+
+    @Autowired
+    IBParamService paramService;
+    @Autowired
+    ISServiceLogService logService;
 
     /**
      * 登录
@@ -73,9 +85,10 @@ public class UserController {
      * 查询当前登录用户的信息
      */
     @RequestMapping("/getInfo")
-    public CommonResponse<Object> getInfo() {
+    public CommonResponse<Object> getInfo(HttpServletRequest request) {
         //从session中获取当前用户
-        SUser user = UserContext.getCurreentUser();
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         /* 获取用户role set */
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().select(RUserRole::getRoleId).eq(RUserRole::getUserId, user.getId()).list();
         Set<Long> roleIdSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
@@ -108,7 +121,6 @@ public class UserController {
         user.setParamIdSet(paramIds);
 
         /* 将包含权限信息的user对象放入session */
-        UserContext.putCurrebtUser(user);
         return CommonResponse.success(user);
     }
 
@@ -198,11 +210,10 @@ public class UserController {
         });
         userRoleService.saveBatch(userRoleList);
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, "参数判读异常", null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,"用户"+user.getUsername()+"更新了信息",user.getId().toString());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
-
 
     /**
      * 删除用户
@@ -219,7 +230,6 @@ public class UserController {
         if (!userRemoveStatus) {
             return CommonResponse.error("用户删除失败");
         }
-
         return CommonResponse.success();
     }
 
@@ -233,8 +243,8 @@ public class UserController {
         // 先匹配旧密码是否正确
         // 不正确则返回信息,正确则加密新密码入库
         SUser user = userService.lambdaQuery().eq(SUser::getId, id).one();
-        boolean c = BCrypt.checkpw(oldPassword, user.getPassword());
-        if (c) {
+        boolean ifRight = BCrypt.checkpw(oldPassword, user.getPassword());
+        if (ifRight) {
             user.setPassword(BCrypt.hashpw(newPassword));
             userService.saveOrUpdate(user);
         } else {
@@ -255,9 +265,11 @@ public class UserController {
     /**
      * 退出登录
      */
-    @ResponseBody
     @RequestMapping("/logout")
-    public CommonResponse<Object> logout() {
+    public CommonResponse logout(SUser user) {
+        // 推送至日志MQ
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户 " + user.getUsername() + "退出登录", user.getId());
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
 
@@ -286,9 +298,100 @@ public class UserController {
         return user;
     }
 
-    @RequestMapping(value = "queryAllUser")
+    @RequestMapping(value = "/queryAllUser")
     public CommonResponse<List<SUser>> queryAllUser() {
         List<SUser> users = userService.lambdaQuery().list();
         return CommonResponse.success(users);
+    }
+
+    /**
+     * 是否放行
+     *
+     * @param request 请求
+     * @param url     url
+     * @return 返回信息
+     */
+    @RequestMapping("/isPass")
+    public CommonResponse<Object> isPass(HttpServletRequest request, String url) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
+        List<SMenu> menuList = JacksonUtil.parseObject(menuListJson.toString(), new TypeReference<List<SMenu>>() {
+        });
+        long count = menuList.stream().filter(e -> e.getUrl().equals(url)).count();
+        if (url.contains("/telemetryDisplay")) { // 由参数权限动态生成的菜单不在s_menu表中 直接放行
+            return CommonResponse.success(menuList);
+        }
+        if (count == 0) {
+            return CommonResponse.error(ErrorResponseEnum.FORBIDDEN);
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取符合条件的用户拥有权限的参数
+     *
+     * @param condition 查询条件
+     * @param request   请求
+     * @return 符合条件的参数集合
+     */
+    @RequestMapping("/getRoleParamsByCondition")
+    public CommonResponse getRoleParamsByCondition(@RequestParam("condition") String condition, HttpServletRequest request) {
+        // 获取当前登录用户的参数权限
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
+        Set<Long> userParamIdSet = user.getParamIdSet();
+        // 获取符合条件的数据
+        BParam bParam = JacksonUtil.parseObject(condition, BParam.class);
+        String paraCode = bParam.getParaCode();
+        String paraName = bParam.getParaName();
+        Long satelliteId = bParam.getSatelliteId();
+
+        List<BParam> conditionParams = paramService.lambdaQuery()
+                .likeRight(StrUtil.isNotBlank(paraCode), BParam::getParaCode, paraCode)
+                .likeRight(StrUtil.isNotBlank(paraName), BParam::getParaName, paraName)
+                .eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
+                .orderByAsc(BParam::getParaCode)
+                .list();
+
+        // 取交集
+        conditionParams.removeIf(e -> !userParamIdSet.contains(e.getId()));
+        return CommonResponse.success(conditionParams);
+    }
+
+    /**
+     * 显示所有用户分页(仅管理员可用)
+     *
+     * @param page 分页参数
+     * @return 分页list
+     */
+    @RequestMapping("/allUsers")
+    public CommonResponse<List<SUser>> allUsers(String page) {
+        Page<SServiceLog> pageInfo = JacksonUtil.parseObject(page, Page.class);
+        List<SUser> allUser = userService.queryAllUser(pageInfo);
+        return CommonResponse.success(allUser);
+    }
+
+    /**
+     * 启用或禁用用户
+     *
+     * @param id     用户id
+     * @param status 状态
+     * @return 返回信息
+     */
+    @RequestMapping("/toogleUserStatus")
+    public CommonResponse toogleUserStatus(Long id, Integer status) {
+        SUser user = userService.lambdaQuery().eq(SUser::getId, id).one();
+        user.setStatus(status);
+        userService.lambdaUpdate().update(user);
+        return CommonResponse.success("");
+    }
+
+    /**
+     * 获取用户登录信息
+     */
+    @RequestMapping("/queryLoginRecord")
+    public CommonResponse queryLoginRecord(Long id) {
+        List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
+        return CommonResponse.success();
     }
 }

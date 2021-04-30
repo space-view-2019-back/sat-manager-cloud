@@ -1,5 +1,7 @@
 package com.ht.cloud.constant;
 
+import org.omg.CORBA.PUBLIC_MEMBER;
+
 /**
  * redis key规范 项目名简写:微服务名:表名:对应表中列名:对应表中列值
  * SMC:TELEMETRY:BPARAM:PARAMID:xxxx 要求key全大写
@@ -166,6 +168,7 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
     public static String HASH_SMC_PARAMRULEFORMAT = "SMC:BPARAMRULE";
+    public static final String HASH_SMC_PARAM_PARAMID = "SMC:PARAM:PARAMID";
     /**
      * KEY SATELLITE_ID
      * 获取paramdate
@@ -207,7 +210,7 @@ public class RedisGlobalConstant {
      * key userID
      * 缓存用户所拥有的菜单
      */
-    public static final String HASH_SMC_USER_MENU_USERID = "SMC:USER:MENU:USERID:%s";
+    public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU";
     /*=====================sat-satellite======================*/
     /**
      * key satellite

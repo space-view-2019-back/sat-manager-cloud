@@ -21,7 +21,7 @@ public interface IBParamRuleService extends IService<BParamRule> {
 
     void healthCheck(BParamData bParamData, BParamRule paramRule) throws ScriptException;
 
-    void setRules(BParamRule paramRule);
+
 
     List<BParamRuleBO> getRuleBySatelliteId(Long satelliteId);
 }

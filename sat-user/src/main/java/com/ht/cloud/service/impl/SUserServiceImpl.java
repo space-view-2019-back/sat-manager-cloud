@@ -1,28 +1,32 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.crypto.digest.BCrypt;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.AuthConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.controller.UserController;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.SUserMapper;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.OauthGrantType;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.AuthFeignService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.UserContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -62,12 +66,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
         /* 对密码进行加密操作 */
         user.setPassword(BCrypt.hashpw(user.getPassword()));
-        //校验手机号格式
-        Pattern p = Pattern.compile("1\\d{10}");
-        boolean b = p.matcher(user.getMobile()).matches();
-        if (!b) {
-            return null;
-        }
         this.save(user);
         return user;
     }
@@ -86,7 +84,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("username", username);
             put("password", password);
         }};
-        UserContext.putCurrebtUser(user);
+        //记录用户登录日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + "在" + LocalDateTime.now() + "登录系统", 19L);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
         return authFeignService.getAccessToken(params);
     }
 
@@ -102,5 +102,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             return user;
         }
         return JacksonUtil.parseObject(redisObj.toString(), SUser.class);
+    }
+
+    @Override
+    public List<SUser> queryAllUser(Page<SServiceLog> pageInfo) {
+        return userMapper.queryAllUser(pageInfo);
     }
 }

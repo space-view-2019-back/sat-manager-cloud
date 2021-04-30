@@ -3,6 +3,8 @@ package com.ht.cloud.service.impl;
 import ch.qos.logback.core.db.dialect.DBUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.thread.ThreadUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.dao.mapper.BTleMapper;
@@ -33,7 +35,7 @@ import java.util.stream.Collectors;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author LJH
@@ -57,5 +59,16 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
                     .orderByDesc(BTle::getInsertTime).last("limit 1 offset 0").one();
         }
         return tle;
+    }
+
+    @Override
+    public List<BTle> getTleByCondition(Long satelliteId, LocalDateTime time, Integer count) {
+        List<BTle> tles = tleMapper.getByTime(satelliteId, time, count);
+        return tles;
+    }
+
+    @Override
+    public List<BTle> listWithTlePaging(Page<BTle> pageInfo, LambdaQueryWrapper<BTle> queryWrapper) {
+        return tleMapper.listWithTlePaging(pageInfo,queryWrapper);
     }
 }

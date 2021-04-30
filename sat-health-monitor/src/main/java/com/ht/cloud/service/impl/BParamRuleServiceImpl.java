@@ -2,6 +2,8 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.google.j2objc.annotations.AutoreleasePool;
 import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -9,10 +11,10 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.dao.mapper.BParamDataMapper;
-import com.ht.cloud.dao.mapper.BParamMapper;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -53,9 +55,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     IRUserMessageService messageService;
     @Autowired
     BParamRuleMapper paramRuleMapper;
-    //初始化对象
-    RUserMessage userMessage = new RUserMessage();
-    RUserSubscribe userSubscribe = new RUserSubscribe();
 
     /**
      * 健康状态检查
@@ -67,7 +66,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         /*先取出参数ID与数据库进行比对,看数据库中是否有该参数对应的规则,
          如果有则判断paramValue是否为空,为空则跳过,不为空则进行判读*/
         Long paraId = paramData.getParamId();
+        Long satelliteId = paramData.getSatelliteId();
         // 改为从Redis中取规则
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID, satelliteId);
         List<BParamRule> paramRuleList = this.lambdaQuery()
                 .eq(BParamRule::getParamId, paraId).list();
         paramRuleList.forEach(paramRule -> {
@@ -77,7 +78,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 log.error("健康状态检查异常!", e);
             }
         });
-
     }
 
     /**
@@ -111,19 +111,17 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 break;
             case RuleTypeConstant.COMBINE_CHECK://联合计算7
                 dingTalkMessage = doMath(paramData, paramRule);
+                break;
             case RuleTypeConstant.MODULE_STACK:  //模加
                 dingTalkMessage = moduleAddition(paramData, paramRule);
+                break;
             default:
                 break;
         }
-        dingTalkMessage = combineCheck(paramData, paramRule);
-
+        //dingTalkMessage = combineCheck(paramData, paramRule);
         if (dingTalkMessage != null) {
-            //判读完毕,将有异常的参数消息发送至MQ;
-            WebSocketMessage msgInfo = new WebSocketMessage(dingTalkMessage.toString());
-            ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(paramData.getSatelliteId()));
             //记录异常参数日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, dingTalkMessage, null);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, dingTalkMessage, 18L);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
             //查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户
             Long paraId = paramData.getParamId();
@@ -134,10 +132,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 for (int i = 0; i < userParams.size(); i++) {
                     userId = userParams.get(i).getUserId();
                     //推送MQ
-                    WebSocketMessage msgInfo1 = new WebSocketMessage(userId, dingTalkMessage.toString());
+                    WebSocketMessage msgInfo1 = new WebSocketMessage(WebSocketPushEnum.PARAM, userId, dingTalkMessage.toString());
                     ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo1, userId.toString());
                 }
                 //将用户订阅信息分别放入message表和subscribe 表
+                RUserSubscribe userSubscribe = new RUserSubscribe();
+                RUserMessage userMessage = new RUserMessage();
                 userMessage.setMessage(dingTalkMessage.toString());
                 messageService.saveOrUpdate(userMessage);
                 userSubscribe.setUserId(userId);
@@ -151,37 +151,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         Long satellieId = paramData.getSatelliteId();
         try {
             TimeInterval timer = DateUtil.timer();
-            WebSocketMessage msgInfo = new WebSocketMessage(satellieId, JacksonUtil.toJsonString(paramData));
+            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.PARAM,satellieId, JacksonUtil.toJsonString(paramData));
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, String.valueOf(satellieId));
             log.info("耗时{}ms", timer.interval());
         } catch (Exception e) {
             log.error("发送参数数据失败", e);
         }
-    }
-
-    /**
-     * paramRule类型为4 判断源码值是否含有模加类错误
-     * @param paramData
-     * @param paramRule
-     * @return
-     */
-    private DingTalkMessage moduleAddition(BParamData paramData, BParamRule paramRule) {
-        String ruleDesc = paramRule.getRuleDesc();
-        String[] split = ruleDesc.split(",");
-        //从redis中取出该参数历史值
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, paramData.getParamId().toString());
-        Double hisValue = (Double) redisService.get(redisKey);
-        Double preValue = paramData.getParamValue();
-        BigDecimal p = new BigDecimal(Double.toString(preValue));
-        BigDecimal h = new BigDecimal(Double.toString(hisValue));
-        Double diffValue = p.subtract(h).doubleValue();
-        Double diffValue1 = h.subtract(p).doubleValue();
-        if ((preValue < Double.parseDouble(split[1])) || (preValue > Double.parseDouble(split[2]))
-                || diffValue != Double.parseDouble(split[0]) || diffValue1 != Double.parseDouble(split[0])) {
-            paramData.setErrorFlag((short) 8);
-            return this.constructDingTalkMessage("模加类型异常", "参数:" + paramData.getParamId() + "模加类型异常", paramData.getSatelliteId());
-        }
-        return null;
     }
 
     /**
@@ -204,7 +179,13 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 List<BParamRule> finalParamRules = paramRules;
                 paramRules.forEach((paramRule) -> {
                     //从redis里面取最新的数据
-                    BParamData dateFormRedis = (BParamData) redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE);
+                    Object paraDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getParamId().toString());
+                    List<BParamData> dataList = JacksonUtil.parseObject(paraDataJson.toString(), new TypeReference<List<BParamData>>() {
+                    });
+                    BParamData dateFormRedis = null;
+                    for (BParamData bParamData : dataList) {
+                        dateFormRedis = bParamData;
+                    }
                     //遍历判断是不是最新的数据
                     BParamData temp = paramData;
                     for (int i = 0; i < finalParamRules.size(); i++) {
@@ -246,31 +227,18 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     }
 
     /**
-     * paramRule类型为4/5/6 判断源码值是否含有随时间变化类错误
+     * 类型为1 判断阈值 判断其是否超出范围
      */
-    private DingTalkMessage isParaValueInErrorChange(BParamData paramData, BParamRule bParamRule) {
-        Double paramValue = paramData.getParamValue();
-        String paramId = bParamRule.getParamId().toString();
-        /* 若Map中不存在对应参数的工程值 则进行记录 */
-        // 从redis中取历史值
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE, paramId);
-        Double historyParaValueNum = (Double) redisService.get(redisKey);
-        Double previousParamValue = paramData.getParamValue();
-        if (previousParamValue == null) {/* 若参数没有历史值则把当前值作为历史值 */
-            // paramValue放入redis
-            redisService.set(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMID, RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE);
-        }
-        //判断
-        String errorWatcherDesc = bParamRule.getRuleDesc();
-        if ("5".equals(errorWatcherDesc) && (paramValue > historyParaValueNum)) {
-            paramData.setErrorFlag((short) 5);
-            return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "随时间递增", paramData.getSatelliteId());
-        } else if ("4".equals(errorWatcherDesc) && (paramValue != historyParaValueNum) && (paramValue != 0)) {
-            paramData.setErrorFlag((short) 4);
-            return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "不等于历史值", paramData.getSatelliteId());
-        } else if (("6".equals(errorWatcherDesc) && (paramValue < historyParaValueNum) && (paramValue != 0))) {
-            paramData.setErrorFlag((short) 4);
-            return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "随时间递减", paramData.getSatelliteId());
+    private DingTalkMessage isParaValueOutOfRange(BParamData paramData, BParamRule paramRule) {
+        //判断paramvalue是否是数字;
+        Number value = paramData.getParamValue();
+        String[] split = paramRule.getRuleDesc().split(",");
+        Number min = Integer.getInteger(split[0]);
+        Number max = Integer.getInteger(split[1]);
+        boolean a = ParamValidateUtil.validateThreshold(value, min, max);
+        if (!a) {
+            paramData.setErrorFlag((short) 1);
+            return this.constructDingTalkMessage("阈值判读异常", "参数:" + paramData.getParamId() + "超出阈值", paramData.getSatelliteId());
         }
         return null;
     }
@@ -279,74 +247,100 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * paramRule类型为2或3 判断源码值是否含有状态类错误
      */
     private DingTalkMessage isParaValueInErrorStatus(BParamData paramData, BParamRule bParamRule) {
+        Number value = paramData.getParamValue();
         Integer ruleType = bParamRule.getRuleType();
-        String ruleDesc = bParamRule.getRuleDesc();
-        List<String> list = Arrays.asList(ruleDesc.split("\\|"));
-        Double paraValue = paramData.getParamValue();
-        if (!list.contains(paraValue) && ruleType != 2) {
-            paramData.setErrorFlag((short) 2);
-            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "不等于正常值", paramData.getSatelliteId());
-        } else if (list.contains(paraValue) && ruleType == 3) {
-            paramData.setErrorFlag((short) 3);
-            return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "等于异常值", paramData.getSatelliteId());
+        if (ruleType == 2) {
+            String[] normalValues = bParamRule.getRuleDesc().split(",");
+            boolean a = ParamValidateUtil.validateNormalStatus(value, normalValues);
+            if (!a) {
+                paramData.setErrorFlag((short) 2);
+                return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "不等于正常值", paramData.getSatelliteId());
+            }
+        } else if (ruleType == 3) {
+            String[] abnormalStatus = bParamRule.getRuleDesc().split(",");
+            boolean a = ParamValidateUtil.validateAbnormalStatus(value, abnormalStatus);
+            if (a) {
+                paramData.setErrorFlag((short) 3);
+                return this.constructDingTalkMessage("参数状态异常", "参数:" + paramData.getParamId() + "等于异常值", paramData.getSatelliteId());
+            }
         }
         return null;
     }
 
     /**
-     * 对paraValue的值进行判断 判断其是否超出范围
+     * paramRule类型为4/5/6 判断源码值是否含有随时间变化类错误
      */
-    private DingTalkMessage isParaValueOutOfRange(BParamData paramData, BParamRule paramRule) {
-        /* 判断其paraValue是否是数字 */
-        Double paraValue = paramData.getParamValue();
-        String[] split = paramRule.getRuleDesc().split(",");
-        if (paraValue > Double.parseDouble(split[1]) || paraValue < Double.parseDouble(split[0])) {
-            paramData.setErrorFlag((short) 1);
-            //参数异常,发送钉钉消息通知
-            return this.constructDingTalkMessage("阈值判读异常", "参数:" + paramData.getParamId() + "超出阈值", paramData.getSatelliteId());
+    private DingTalkMessage isParaValueInErrorChange(BParamData paramData, BParamRule bParamRule) {
+        Long paramId = paramData.getParamId();
+        /* 若Map中不存在对应参数的工程值 则进行记录 */
+        // 从redis中取历史值
+        Object paraDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramId.toString());
+        List<BParamData> dataList = JacksonUtil.parseObject(paraDataJson.toString(), new TypeReference<List<BParamData>>() {
+        });
+        Double preValue = null;
+        for (BParamData bParamData : dataList) {
+            preValue = bParamData.getParamValue();
+        }
+        Double currentValue = paramData.getParamValue();
+        if (preValue == null) {/* 若参数没有历史值则把当前值作为历史值 */
+            Map<String, String> map = new HashMap<>();
+            String a = paramData.toString();
+            map.put(paramId.toString(), a);
+            // paramValue放入redis
+            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE_SATELLITEID, paramId), map);
+        }
+        //判断
+        Integer type = bParamRule.getRuleType();
+        if (type == 4) {
+            boolean unchanged = ParamValidateUtil.validateUnchanged(preValue, currentValue);
+            if (!unchanged) {
+                paramData.setErrorFlag((short) 4);
+                return this.constructDingTalkMessage("随时间无变化", "参数:" + paramData.getParamId() + "等于历史值", paramData.getSatelliteId());
+            }
+        } else if (type == 5) {
+            boolean decrease = ParamValidateUtil.validateDecrease(preValue, currentValue);
+            if (!decrease) {
+                paramData.setErrorFlag((short) 5);
+                return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "随时间递减", paramData.getSatelliteId());
+            }
+        } else if (type == 6) {
+            boolean increase = ParamValidateUtil.validateIncrease(preValue, currentValue);
+            if (!increase) {
+                paramData.setErrorFlag((short) 6);
+                return this.constructDingTalkMessage("随时间变化异常", "参数:" + paramData.getParamId() + "随时间递增", paramData.getSatelliteId());
+            }
         }
         return null;
     }
 
     /**
      * 使用用户规定的计算规则对参数进行计算
+     *
+     * @param paramData 参数值
+     * @param paramRule 参数判读规则
+     * @return DingTalkMessage 钉钉消息
      */
     private DingTalkMessage doMath(BParamData paramData, BParamRule paramRule) {
-        //接收用户传来的计算式字符串,先放入数据库
-        String ruleDesc = paramRule.getRuleDesc();
-        // String ruleDesc = "ns027+ns029*ns031/ns033";
-        BParamRule bParamRule = new BParamRule();
-        bParamRule.setRuleDesc(ruleDesc);
-        bParamRule.setRuleType(7);
-        bParamRule.setParamId(bParamRule.getParamId());
         //获得value
-        Double paramValue = paramData.getParamValue();
+        Number targetValue = paramData.getParamValue();
+        //获取计算式内容
+        String algorithm = paramRule.getRuleDesc();
+        //获取error_range
+        Double range = Double.parseDouble(paramRule.getErrorRange());
         //取出算式中包含的参数代号
-        String[] paramCode = RegexUtil.getNumAndLetter(ruleDesc);
+        String[] paramCode = RegexUtil.getNumAndLetter(algorithm);
         //获取参数对应的value,并替换掉算式中对应的参数code//
         HashMap<String, Double> stringDoubleHashMap = new HashMap<>();
         for (int i = 0; i < paramCode.length; i++) {
-            ruleDesc = ruleDesc.replace(paramCode[i], redisService.get(paramCode[i]).toString());
+            algorithm = algorithm.replace(paramCode[i], redisService.get(paramCode[i]).toString());
         }
         Iterator<Map.Entry<String, Double>> iterator = stringDoubleHashMap.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<String, Double> entry = iterator.next();
             System.out.println("Key = " + entry.getKey() + ", Value = " + entry.getValue());
         }
-        //引入eval函数计算引擎进行计算,参数实际值要与计算值得偏差在指定范围内,否则为异常,添加errorFalg= 7
-        ScriptEngineManager manager = new ScriptEngineManager();
-        ScriptEngine se = manager.getEngineByName("js");
-        Object count = null;
-        try {
-            count = se.eval(ruleDesc);
-        } catch (ScriptException e) {
-            log.error("", e);
-        }
-        //计算值的允许范围
-        String[] split = paramRule.getErrorRange().split(",");
-        //得出计算值与实际值的比值
-        Double d = (Double) count / paramValue;
-        if (d > Double.parseDouble(split[1]) || d < Double.parseDouble(split[0])) {
+        boolean Calculation = ParamValidateUtil.validateAlgorithmicCalculation(targetValue, algorithm, range);
+        if (!Calculation) {
             paramData.setErrorFlag((short) 7);
             return this.constructDingTalkMessage("关联计算异常", "参数:" + paramData.getParamId() + "关联计算异常", paramData.getSatelliteId());
         }
@@ -354,28 +348,43 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     }
 
     /**
-     * 自定义判断规则,数据库中有对应的paramid的规则即更新,没有则创建新的规则
+     * paramRule类型为8 判断模加类型
      *
+     * @param paramData
      * @param paramRule
+     * @return * @param addend       加数
+     * * @param circleNum    模值
      */
-    @Override
-    public void setRules(BParamRule paramRule) {
-        Integer ruleType = paramRule.getRuleType();
-        Long paramId = paramRule.getParamId();
-        String associatedParamId = paramRule.getAssociatedParamId();
-        String associatedRuleId = paramRule.getAssociatedRuleId();
-        if (null != ruleType && null != paramId) {
-            paramRule.setAssociatedParamId(associatedParamId);
-            paramRule.setAssociatedRuleId(associatedRuleId);
-        } else {
-            paramRule.setParamId(paramId);
-            paramRule.setRuleType(ruleType);
-            paramRule.setAssociatedParamId(associatedParamId);
-            paramRule.setAssociatedRuleId(associatedRuleId);
+    private DingTalkMessage moduleAddition(BParamData paramData, BParamRule paramRule) {
+        //获取历史值
+        Object paraDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getParamId().toString());
+        List<BParamData> dataList = JacksonUtil.parseObject(paraDataJson.toString(), new TypeReference<List<BParamData>>() {
+        });
+        Double preValue = null;
+        for (BParamData bParamData : dataList) {
+            preValue = bParamData.getParamValue();
         }
-        return;
+        Double currentValue = paramData.getParamValue();
+        String ruleDesc = paramRule.getRuleDesc();
+        String[] split = ruleDesc.split(",");
+        Long addend = Long.getLong(split[0]);
+        Long circleNum = Long.getLong(split[2]);
+        boolean modularAddition = ParamValidateUtil.validateModularAddition(preValue, currentValue, addend, circleNum);
+        if (!modularAddition) {
+            paramData.setErrorFlag((short) 8);
+            return this.constructDingTalkMessage("模加类型异常", "参数:" + paramData.getParamId() + "模加类型异常", paramData.getSatelliteId());
+        }
+        return null;
     }
 
+    /**
+     * 初始化钉钉消息
+     *
+     * @param title
+     * @param content
+     * @param satelliteId
+     * @return
+     */
     private DingTalkMessage constructDingTalkMessage(String title, String content, Long satelliteId) {
         DingTalkMessage dingTalkMessage = new DingTalkMessage();
         dingTalkMessage.setTitle(title);

@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
 @Slf4j
 @Component
 public class RunAtStart implements ApplicationRunner {
@@ -32,18 +33,19 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.cacheTleBySatelliteId();
+
     }
+
     /**
      * 缓存所有的两行数
      * key satelliteId
      */
-    public void cacheTleBySatelliteId(){
-        Map<Long,List<BTle>> listMap = tleService.list().stream().collect(Collectors.groupingBy(BTle::getSatelliteId));
-        listMap.forEach((satelliteId,tleList)->{
-            Map<String,String> tleMap = new HashMap<>();
-           tleList.stream().collect(Collectors.groupingBy(BTle::getId))
-                   .forEach((tleId,tles) -> tleMap.put(String.valueOf(tleId),JacksonUtil.toJsonString(tles)));
+    public void cacheTleBySatelliteId() {
+        Map<Long, List<BTle>> listMap = tleService.list().stream().collect(Collectors.groupingBy(BTle::getSatelliteId));
+        listMap.forEach((satelliteId, tleList) -> {
+            Map<String, String> tleMap = new HashMap<>();
+            tleList.stream().collect(Collectors.groupingBy(BTle::getId))
+                    .forEach((tleId, tles) -> tleMap.put(String.valueOf(tleId), JacksonUtil.toJsonString(tles)));
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_SATELLITE_TLE_SATELLITE, satelliteId), tleMap);
         });
     }

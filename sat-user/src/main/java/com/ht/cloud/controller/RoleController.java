@@ -47,6 +47,8 @@ public class RoleController {
 
     /**
      * 获取所有角色的信息（角色用户、角色菜单、角色权限）
+     *
+     * @return 所有角色list
      */
     @RequestMapping(value = "/getAllRoleInfos", method = {RequestMethod.POST})
     public CommonResponse<List<SRole>> getAllRoleInfos() {
@@ -92,13 +94,11 @@ public class RoleController {
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
     public CommonResponse<Object> saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, String[] paramIds) {
         SRole role = JacksonUtil.parseObject(roleJson, SRole.class);
-
         roleService.saveOrUpdate(role);
         Long roleId = null;
         if (role != null) {
             roleId = role.getId();
         }
-
         /* 更新角色菜单权限 */
         if (roleId != null) {
             rolePermissionService.lambdaUpdate().eq(RRolePermission::getRoleId, roleId).remove();
@@ -126,7 +126,6 @@ public class RoleController {
             }
             roleParamService.saveBatch(paramPermissionList);
         }
-
         return CommonResponse.success();
     }
 
@@ -186,26 +185,21 @@ public class RoleController {
 
     /**
      * 为角色添加权限
+     *
+     * @param rolePermission 角色权限参数
+     * @return 返回信息
      */
     @RequestMapping(value = "/addPermission", method = {RequestMethod.POST})
     public CommonResponse<Object> addPermission(@RequestBody RRolePermission rolePermission) {
         Long roleId = rolePermission.getRoleId();
         Long permissionId = rolePermission.getPermissionId();
-        if (roleId == null) {
-            return CommonResponse.validateError("传入的角色id不能为空!");
+        if (roleId == null || permissionId == null) {
+            return CommonResponse.error("参数异常");
         }
-        SRole role = roleService.getById(roleId);
-        if (role == null) {
-            return CommonResponse.validateError("传入id对应角色不存在!");
-        }
-        /* 删除角色所有的权限 */
-        rolePermissionService.lambdaUpdate().eq(RRolePermission::getPermissionId, permissionId).remove();
-        /* 删除角色所有的参数权限 */
-        roleParamService.lambdaUpdate().eq(RRoleParam::getRoleId, roleId).remove();
-        /* 删除r_user_role表中用户角色关系 */
-        userRoleService.lambdaUpdate().eq(RUserRole::getRoleId, roleId).remove();
-        /* 删除角色 */
-        roleService.removeById(roleId);
+        //默认可用
+        rolePermission.setStatus(true);
+        /* 为角色添加权限 */
+        rolePermissionService.saveOrUpdate(rolePermission);
         return CommonResponse.success();
     }
 

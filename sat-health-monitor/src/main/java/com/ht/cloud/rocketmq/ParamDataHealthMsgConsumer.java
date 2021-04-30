@@ -31,6 +31,11 @@ public class ParamDataHealthMsgConsumer {
     @Autowired
     private IBParamRuleService paramRuleService;
 
+    /**
+     * recketMq健康判读消费类
+     *
+     * @throws Exception
+     */
     @PostConstruct
     public void consume() throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);

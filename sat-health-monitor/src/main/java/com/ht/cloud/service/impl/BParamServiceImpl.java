@@ -28,6 +28,12 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
     @Autowired
     private IBParamService ibParamService;
 
+    /**
+     * 根据卫星id获取所有的参数
+     *
+     * @param param 参数信息
+     * @return 参数list
+     */
     @Override
     public List<BParam> listParamByCondition(BParam param) {
         LambdaQueryWrapper<BParam> lambdaQuery = Wrappers.lambdaQuery(BParam.class);
