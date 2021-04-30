@@ -27,7 +27,7 @@ public interface ISUserService extends IService<SUser> {
 
     SUser register(SUser user);
 
-    CommonResponse login(SUser user);
+    CommonResponse login(SUser user,SUser user1);
 
     SUser getEntityByCache(Long id);
 

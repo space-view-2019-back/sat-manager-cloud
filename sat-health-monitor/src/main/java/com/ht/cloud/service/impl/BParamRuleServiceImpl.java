@@ -121,7 +121,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         //dingTalkMessage = combineCheck(paramData, paramRule);
         if (dingTalkMessage != null) {
             //记录异常参数日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, dingTalkMessage, 18L);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR, dingTalkMessage, paramData.getParamId(), paramData.getSatelliteId());
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
             //查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户
             Long paraId = paramData.getParamId();

@@ -1,7 +1,10 @@
 package com.ht.cloud.dao.mapper;
 
+import com.ht.cloud.bo.RUserParamBO;
 import com.ht.cloud.entity.RUserParam;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface RUserParamMapper extends BaseMapper<RUserParam> {
 
+    List<RUserParamBO> querySubscribeInfo(Long userId);
 }

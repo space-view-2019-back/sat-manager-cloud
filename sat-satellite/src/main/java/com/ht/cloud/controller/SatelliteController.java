@@ -49,7 +49,7 @@ public class SatelliteController {
         Long id = satellite.getId();
         ibSatelliteService.removeById(id);
         //记录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "删除" + satellite.getCnName() + "成功", 13L);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "删除" + satellite.getCnName() + "成功", id, id);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("删除" + satellite.getCnName() + "成功");
     }
@@ -135,7 +135,7 @@ public class SatelliteController {
         ibSatelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
                 .eq(BSatellite::getId, id).update();
         //记录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", 13L);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", id,id);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("ok");
 
@@ -151,20 +151,20 @@ public class SatelliteController {
     @RequestMapping(value = "/saveOrUpdateSatellite", method = {RequestMethod.POST})
     public CommonResponse saveOrUpdateSatellite(@RequestBody BSatellite bSatellite) {
         /*若为新增卫星,则默认设置卫星可用*/
-        Long satelliteId = bSatellite.getId();
-        if (satelliteId == null) {
+        Long id = bSatellite.getId();
+        if (id == null) {
             bSatellite.setStatus(true);
             ibSatelliteService.save(bSatellite);
             //记录日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", 13L);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", id,id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         } else {
             //保存卫星信息
             List<BSatellite> satelliteList = bSatellite.getBSatelliteDetails();
-            ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, satelliteId).update(bSatellite);
+            ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, id).update(bSatellite);
             ibSatelliteService.saveBatch(satelliteList);
             //记录日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功", 13L);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功",  id,id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         }
 

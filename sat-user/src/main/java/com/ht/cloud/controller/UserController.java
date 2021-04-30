@@ -63,7 +63,8 @@ public class UserController {
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        return userService.login(user);
+        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername,user.getUsername()).one();
+        return userService.login(user,user1);
     }
 
     /**
@@ -210,7 +211,7 @@ public class UserController {
         });
         userRoleService.saveBatch(userRoleList);
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId, null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -268,7 +269,7 @@ public class UserController {
     @RequestMapping("/logout")
     public CommonResponse logout(SUser user) {
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户 " + user.getUsername() + "退出登录", user.getId());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户 " + user.getUsername() + "退出登录", user.getId(), null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }

@@ -18,7 +18,7 @@ public enum ServiceLogTypeEnum {
     INFORMATION_API_TLE_GAIN(SatGlobalConstant.SAT_INFORMATION, 8, false, "外部信息TLE获取"),
 
     /* sat-telemetry */
-    TELEMETRY_UNPACK(SatGlobalConstant.SAT_TELEMETRY, 9, true, "遥测解析"),
+    TELEMETRY_UNPACK(SatGlobalConstant.SAT_TELEMETRY, 9, false, "遥测解析"),
 
     /* sat-data-transmission */
     DATA_TRANSMISSION_PARSE(SatGlobalConstant.SAT_DATA_TRANSMISSION, 10, true, "数传解析"),
@@ -31,6 +31,8 @@ public enum ServiceLogTypeEnum {
 
     /* sat-satellite */
     SATELLITE_MANAGE(SatGlobalConstant.SAT_SATELLITE, 13, true, "卫星资源"),
+    SATELLITE_SATTION_CONNECT(SatGlobalConstant.SAT_SATELLITE, 21, true, "卫星资源"),
+    SATELLITE_SATTION_DISCONNECT(SatGlobalConstant.SAT_SATELLITE, 22, true, "卫星资源"),
 
     /* sat-user */
     USER_MANAGE(SatGlobalConstant.SAT_USER, 14, false, "用户管理"),
