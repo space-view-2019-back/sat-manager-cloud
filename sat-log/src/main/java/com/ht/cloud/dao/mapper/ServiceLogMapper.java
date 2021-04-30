@@ -18,7 +18,7 @@ import com.ht.cloud.entity.SServiceLog;
  * @author WangHuan
  * @since 2021-04-19
  */
-public interface ServiceLogMapper extends BaseMapper<SServiceLog> {
+public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
 
 	@Select("select * from s_service_log  ${ew.customSqlSegment}")
 	IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo, 

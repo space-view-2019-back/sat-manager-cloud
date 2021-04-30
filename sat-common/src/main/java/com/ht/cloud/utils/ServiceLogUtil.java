@@ -22,8 +22,13 @@ public class ServiceLogUtil {
 
     private static final String ERROR_INFO = "service=%s type=%s description=%s content=%s,typeInfo=%s 参数错误:%s";
 
-    public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum, Object content, Number typeInfo,Long satelliteId) {
-        Long typeInfoL = Long.valueOf(typeInfo.toString());
+    public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum, Object content, Number typeInfo, Long satelliteId) {
+        Long typeInfoL;
+        if (typeInfo == null) {
+            typeInfoL = null;
+        } else {
+            typeInfoL = Long.valueOf(typeInfo.toString());
+        }
         /* 可直接传递消息或对象 */
         String logContent;
         if (content instanceof String) {

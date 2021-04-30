@@ -35,14 +35,14 @@ public enum ServiceLogTypeEnum {
     SATELLITE_SATTION_DISCONNECT(SatGlobalConstant.SAT_SATELLITE, 22, true, "卫星资源"),
 
     /* sat-user */
-    USER_MANAGE(SatGlobalConstant.SAT_USER, 14, false, "用户管理"),
-    USER_ROLE_MANAGE(SatGlobalConstant.SAT_USER, 15, false, "角色管理"),
-    USER_PERMISSION_MANAGE(SatGlobalConstant.SAT_USER, 16, false, "权限管理"),
-    USER_SUBSCRIBE_MANAGE(SatGlobalConstant.SAT_USER, 17, false, "订阅管理"),
-    USER_LOGIN(SatGlobalConstant.SAT_USER, 19, false, "用户登录"),
-    USER_LOGOUT(SatGlobalConstant.SAT_USER, 20, false, "用户退出"),
+    USER_MANAGE(SatGlobalConstant.SAT_USER, 14, true, "用户管理"),
+    USER_ROLE_MANAGE(SatGlobalConstant.SAT_USER, 15, true, "角色管理"),
+    USER_PERMISSION_MANAGE(SatGlobalConstant.SAT_USER, 16, true, "权限管理"),
+    USER_SUBSCRIBE_MANAGE(SatGlobalConstant.SAT_USER, 17, true, "订阅管理"),
+    USER_LOGIN(SatGlobalConstant.SAT_USER, 19, true, "用户登录"),
+    USER_LOGOUT(SatGlobalConstant.SAT_USER, 20, true, "用户退出"),
     /* sat-health-monitor */
-    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 18, false, "参数判读");;
+    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 18, true, "参数判读");
 
     /**
      * 对应的微服务名
