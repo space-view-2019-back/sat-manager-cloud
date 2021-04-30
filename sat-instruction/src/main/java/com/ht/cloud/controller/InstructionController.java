@@ -105,7 +105,7 @@ public class InstructionController {
 
 
     /**
-     * 指令发送暂停
+     * 暂停指令发送
      *
      * @parma satelliteId 卫星ID
      */
@@ -196,7 +196,7 @@ public class InstructionController {
      * 
      * @param request 
      * @param satelliteId	卫星ID 
-     * @param insId	 		待插入当前指令ID
+     * @param insId	 		当前节点的指令ID
      * @param insList	 	指令list
      * @param insList.id	指令ID
      * @param insList.sort	指令序号
@@ -232,8 +232,8 @@ public class InstructionController {
         				.eq(BInstruction::getIsDisable, false).one();
 					/* 校验前台传过来的ID */
         			if(ObjectUtils.isEmpty(dbIns)) {
-        				String str="序号 %s 指令错误！！请检查指令！！";
-        				return CommonResponse.error(String.format(str, ins.getSort()));
+        				String str="指令错误！！请检查指令！！";
+        				return CommonResponse.error(str);
         			}
 					/* 实体生成 */
         			RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
@@ -275,7 +275,7 @@ public class InstructionController {
     public CommonResponse<Object> queryInsGroupBySatId(Long satelliteID) {
         Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
                 eq(BInstruction::getSatelliteId, satelliteID).
-                eq(BInstruction::getIsDisable, false).
+                eq(BInstruction::getIsDisable, false).last("limit 20").
                 orderByAsc(BInstruction::getCategory).
                 list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
         return CommonResponse.success(insMap);

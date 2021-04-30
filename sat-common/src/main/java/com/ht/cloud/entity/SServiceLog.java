@@ -53,6 +53,12 @@ public class SServiceLog implements Serializable {
      * 日志内容
      */
     private String content;
+    
+    
+    /**
+     * 卫星ID
+     */
+    private Long satelliteId;
 
     /**
      * 插入时间

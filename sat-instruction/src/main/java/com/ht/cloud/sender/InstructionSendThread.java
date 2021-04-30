@@ -208,7 +208,7 @@ public class InstructionSendThread extends Thread {
 			//获取前判失败 重试次数
 			String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("PreJudgeErrorResendCount").getValue();
 			for (int index = 0; index < Integer.valueOf(resendCount); index++) {
-				isSuccess = runValidate("pre_judge",currInstruction,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionStageTypeEnum.BEFOR_JUDGE);
+				isSuccess = runValidate("preJudge",currInstruction,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionStageTypeEnum.BEFOR_JUDGE);
 				/*如果前判成功，直接跳出循环*/
 				if(isSuccess) {
 					setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
@@ -237,7 +237,7 @@ public class InstructionSendThread extends Thread {
 				resendCount = ServiceUtil.util.enumerateService.getEntityByCache("AfterJudgeErrorResendCount").getValue();
 				/* 如果都失败，直接中止操作*/
 				for (int index = 0; index < Integer.valueOf(resendCount); index++) {
-					isSuccess = runValidate("after_judge",currInstruction,InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE);
+					isSuccess = runValidate("afterJudge",currInstruction,InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE);
 					/*如果后判成功，直接跳出循环，执行下一条指令的判断*/
 					if(isSuccess) {
 						setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
@@ -277,7 +277,7 @@ public class InstructionSendThread extends Thread {
 			/*成功，更改指令圈次状态，生成指令日志*/
 			if(ret.isStatus()) {
 				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
-				pushInstructionData("instruction_send",InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站");
+				pushInstructionData("instructionSend",InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站");
 				return true;
 			}
 			//失败等待在发送
@@ -421,43 +421,5 @@ public class InstructionSendThread extends Thread {
 	}
 
 	public static void main(String[] args) {
-		
-		 Map<String,List<InstructionDataMessage>> map = new HashMap<>();
-		 List<InstructionDataMessage> pre_judge = new ArrayList<>();
-		 List<InstructionDataMessage> after_judge = new ArrayList<>();
-		 List<InstructionDataMessage> instruction_send = new ArrayList<>();
-		 
-		 InstructionDataMessage add1 = new InstructionDataMessage();
-		 add1.setSendStatus(41);
-		 add1.setDescription("XS001 程控数据块计数+1");
-		 
-		 InstructionDataMessage add2 = new InstructionDataMessage();
-		 add2.setSendStatus(41);
-		 add2.setDescription("XS002 程控数据块计数+1");
-		 
-		 pre_judge.add(add1);
-		 pre_judge.add(add2);
-		 
-		 after_judge.add(add1);
-		 
-		 InstructionDataMessage add3 = new InstructionDataMessage();
-		 add3.setSendStatus(32);
-		 add3.setDescription("XS002 程控数据块计数+1");
-		 
-		 after_judge.add(add2);
-		 
-		 
-		 InstructionDataMessage add4 = new InstructionDataMessage();
-		 add4.setSendStatus(41);
-		 add4.setDescription("指令发往地面站");
-		 
-		 instruction_send.add(add4);
-		 
-		 map.put("pre_judge", pre_judge);
-		 map.put("after_judge", after_judge);
-		 map.put("instruction_send",instruction_send);
-		 
-		 System.out.println(JacksonUtil.toJsonString(map));
-		 
-	 }
+}
 }

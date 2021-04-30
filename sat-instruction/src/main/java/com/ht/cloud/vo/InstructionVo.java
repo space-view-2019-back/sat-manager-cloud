@@ -18,11 +18,6 @@ public class InstructionVo implements Serializable {
     private Long id;
 
     /**
-     * 排序
-     */
-    private Long sort;
-    
-    /**
      * 卫星ID
      */
     private Long satelliteId;

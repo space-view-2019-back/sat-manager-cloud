@@ -17,15 +17,16 @@ public class ServiceLogUtil {
 	
 	private static final String ERROR_INFO="service=%s type=%s description=%s content=%s,typeInfo=%s 参数错误:%s";
 	
-	public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum,Object contentObj,Long typeInfo) {
+	public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum,Object contentObj,Long typeInfo,Long satelliteId) {
 		String content = JacksonUtil.toJsonString(contentObj);
 		checkSuccess(typeEnum,content, typeInfo);
 		SServiceLog log = new SServiceLog();
 		log.setContent(content);
+		log.setSatelliteId(satelliteId);
 		log.setInsertTime(LocalDateTime.now());
 		log.setService(typeEnum.getService());
 		log.setType(typeEnum.getType());
-		log.setTypeInfo(ObjectUtils.isEmpty(typeInfo)?0L:typeInfo);
+		log.setTypeInfo(typeInfo);
 		return log;
 	}
 	

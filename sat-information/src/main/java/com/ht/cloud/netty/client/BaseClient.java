@@ -130,7 +130,7 @@ public class BaseClient {
 			tcpReceive.setEndTime(LocalDateTime.now());
 			// 推送至日志MQ,清除信息
 			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_LINK_RETENTION, tcpReceive,
-					null);
+					null,getSatellite().getId());
 			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 			tcpReceive.setEndTime(null);
 			tcpReceive.setStartTime(null);

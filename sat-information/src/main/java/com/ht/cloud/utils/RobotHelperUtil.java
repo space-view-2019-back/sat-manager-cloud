@@ -85,7 +85,7 @@ public class RobotHelperUtil {
 				msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
 
 		// 推送至日志MQ,清除信息
-		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH, ety, null);
+		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH, ety, null,null);
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 
 		return isSendSuccess;
