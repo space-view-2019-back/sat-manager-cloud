@@ -99,6 +99,7 @@ public class InfoWebSocket {
 			if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
 				try {
 					clientInfo.setParams(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
+					log.info("用户ID=====》》》{}",clientInfo.getParams());
 				}catch (Exception e) {
 					log.error("token 错误 !!!!!!!!");
 				}

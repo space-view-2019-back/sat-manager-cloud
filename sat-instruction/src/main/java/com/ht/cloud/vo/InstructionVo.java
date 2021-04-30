@@ -23,9 +23,10 @@ public class InstructionVo implements Serializable {
     private Long satelliteId;
     
     /**
-     * 待插入当前指令ID
+     * 1插入队列当前位置
+     * 2追加至当前队列尾部
      */
-    private Long insId;
+    private Integer insertType;
     
     /**
      * 指令队列

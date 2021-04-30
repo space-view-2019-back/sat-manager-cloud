@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -65,7 +66,20 @@ public class InstructionController {
             /* 获取当前圈次指令 */
             List<RTelemetryPlanInstruction> instructionList = ServiceUtil.util.rtelemetryPlanInstructionService
                     .lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                    .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
                     .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+            Map<String,Object> retMap = new HashMap<>();
+            /**
+             * queueStatus = 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
+             * queueStatus = 1  暂停状态，可以发送指令和操作【开始】按钮 ，显示暂停按钮
+             * queueStatus = 2  正常状态，不可以发送指令和操作【暂停】按钮，显示【开始】按钮
+             */
+            retMap.put("queueStatus", 0);
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
+            if(null != thread) {
+            	//暂停状态，可用点击继续还有发送指令按钮
+            	retMap.put("updateQueue", thread.isSuspend() ? 1:2);
+            }
             List<InstructionMessageVo> dataList = new ArrayList<>();
             if (!instructionList.isEmpty()) {
                 /* 初始化指令队列 */
@@ -84,6 +98,7 @@ public class InstructionController {
                     dataList.add(sendData);
                 });
             }
+            retMap.put("queueData", dataList);
             return CommonResponse.success(dataList);
         }
         return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
@@ -183,8 +198,10 @@ public class InstructionController {
                     .eq(RTelemetryPlanInstruction::getId, insId).one();
             if (ObjectUtils.isNotEmpty(dbPlanIns)) {
                 telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc().concat("--手动移除"))
-                        .eq(RTelemetryPlanInstruction::getId, insId).update();
-                thread.getInstructionList().remove(dbPlanIns);
+                .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
+                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now()) 
+                .eq(RTelemetryPlanInstruction::getId, insId).update();
+                thread.removeInstruction(dbPlanIns);
             }
         }
         return CommonResponse.error("当前卫星已经出境！！");
@@ -206,10 +223,7 @@ public class InstructionController {
         Long telemetryPlanId = validateSatelliteEntry(insInfo.getSatelliteId());
         /* 当前卫星有过境，可以做插入指令的操作 */
         if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
-            RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
-                    .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                    .eq(RTelemetryPlanInstruction::getId, insInfo.getInsId()).one();
-
+        	
             InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(insInfo.getSatelliteId());
             /* 队列必须暂停才能插入指令 */
             if (ObjectUtils.isEmpty(thread)
@@ -217,6 +231,7 @@ public class InstructionController {
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
+            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insInfo.getInsertType()); 
             /* 插入指令的节点正确，并且含有插入指令 */
             if (ObjectUtils.isNotEmpty(dbPlanIns)
                     && ObjectUtils.isNotEmpty(insInfo.getInsList())) {
@@ -254,7 +269,10 @@ public class InstructionController {
                 telemetryPlanInstructionService.saveBatch(addList);
                 /* 等待插入 */
                 ThreadUtil.safeSleep(50);
-                thread.initInstructionList();
+                if(insInfo.getInsertType().equals(1)) {
+                	thread.addInstructionToFirst(addList);
+                }
+                thread.addInstructionToLast(addList);
                 return CommonResponse.success();
             }
         }

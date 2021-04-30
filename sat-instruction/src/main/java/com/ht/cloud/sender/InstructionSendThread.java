@@ -2,10 +2,8 @@ package com.ht.cloud.sender;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -33,6 +31,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InstructionMessageVo;
 
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -99,7 +98,7 @@ public class InstructionSendThread extends Thread {
 		}
 	}
 
-	public void initInstructionList() {
+	private void initInstructionList() {
 		log.info("{} 初始化上注指令列表", getName());
 		if (ObjectUtils.isEmpty(instructionData.getTelemetryPlanId())) {
 			log.error("{} 上注指令的遥测圈次id 为空！中止线程继续运行", getName());
@@ -179,6 +178,11 @@ public class InstructionSendThread extends Thread {
 	 */
 	public void stopThread() {
 		this.isStop = true;
+		//推送信息，告诉前台，当前队列已经中止
+		InstructionMessageVo vo  = new InstructionMessageVo();
+		vo.setQueueStatus(0);
+		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(vo));
+		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
 	}
 
 	/**
@@ -277,7 +281,7 @@ public class InstructionSendThread extends Thread {
 			/*成功，更改指令圈次状态，生成指令日志*/
 			if(ret.isStatus()) {
 				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
-				pushInstructionData("instructionSend",InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站");
+				pushInstructionData("instructionSend",currInstruction.getUpdateTime(), InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站");
 				return true;
 			}
 			//失败等待在发送
@@ -315,7 +319,7 @@ public class InstructionSendThread extends Thread {
 					.eq(BParam::getId, rule.getParamId()).one();
 			//描述解析处理
 			String parseDesc= StringUtil.parseProcDesc(bParam.getParaName(), bParam.getProcDesc(), ruleDesc);
-			pushInstructionData(msgType,currInstruction.getSendStatus()+1, bParam.getParaCode().concat(StringUtils.SPACE).concat(parseDesc));
+			pushInstructionData(msgType,LocalDateTime.now(),currInstruction.getSendStatus()+1, bParam.getParaCode().concat(StringUtils.SPACE).concat(parseDesc));
 		}
 		return true;
 	}
@@ -326,23 +330,24 @@ public class InstructionSendThread extends Thread {
 	 * @param sendStatus 发送状态
 	 * @param parseDesc 源码值描述
 	 */
-	private void pushInstructionData(String msgType,Integer sendStatus, String parseDesc) {
+	private void pushInstructionData(String msgType,LocalDateTime updateTime,Integer sendStatus, String parseDesc) {
 		//跟新对象
 		instructionData.setSendStatus(sendStatus);
 		instructionData.setDescription(parseDesc);
 		
-		InstructionDataMessage dataMsg = new InstructionDataMessage();
+		InstructionMessageVo dataMsg = new InstructionMessageVo();
 		BeanUtils.copyProperties(instructionData, dataMsg);
+		dataMsg.setUpdateTime(updateTime);
 		//推送至 websocket 队列MQ
 		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(dataMsg));
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
 		
 		//这里需要把推送的消息记录到redis,用户有可能会刷新页面
 		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instructionData.getTelemetryPlanInstructionId());
-		List<InstructionDataMessage> instructionLogList = new ArrayList<>();
+		List<InstructionMessageVo> instructionLogList = new ArrayList<>();
 		Object redisObj = ServiceUtil.util.redisService.hGet(redisKey, instructionData.getSendStatus().toString());
 		if(ObjectUtils.isNotEmpty(redisObj)) {
-			instructionLogList = JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<InstructionDataMessage>>() {
+			instructionLogList = JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<InstructionMessageVo>>() {
 			});
 		}
 		instructionLogList.add(dataMsg);
@@ -407,18 +412,53 @@ public class InstructionSendThread extends Thread {
 	                ServiceUtil.util.instructionLogService.saveIntoPartition(instructionLog);
 	            }
 	        }
+	        instruction.setUpdateTime(LocalDateTime.now());
 	        /* 变更指令表中当前指令状态 */
 	        ServiceUtil.util.rtelemetryPlanInstructionService.lambdaUpdate()
 	                .eq(RTelemetryPlanInstruction::getId, instructionId)
 	                .set(RTelemetryPlanInstruction::getSendStatus, newStatus)
-	                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
+	                .set(RTelemetryPlanInstruction::getUpdateTime, instruction.getUpdateTime())
 	                .set(RTelemetryPlanInstruction::getSendDesc, desc).update();
 	    }
 
-
-	 public LinkedList<RTelemetryPlanInstruction> getInstructionList() {
-		return instructionList;
+	 /**
+	  * 移除队列中的指令
+	  * @param instruction 指令
+	  * @return
+	  */
+	public void removeInstruction(RTelemetryPlanInstruction instruction) {
+		 instructionList.remove(instruction);
 	}
+	
+	/**
+	 * 
+	 * @param insertType
+	 * 1插入队列当前位置
+     * 2追加至当前队列尾部
+	 * @return
+	 */
+	public RTelemetryPlanInstruction getNodeInstruction(Integer insertType) {
+		if(insertType.equals(1) && !ObjectUtil.isEmpty(instructionList)) {
+			return instructionList.peekFirst();
+		}
+		if(insertType.equals(2) && !ObjectUtil.isEmpty(instructionList)) {
+			return instructionList.peekLast();
+		}
+		return null;
+	}
+	
+    /**
+     * 在待发送指令队列末尾添加新指令
+     */
+    public void addInstructionToLast(List<RTelemetryPlanInstruction> data) {
+        this.instructionList.addAll(data);
+    }
+    /**
+     * 在待发送指令队列末尾添加新指令
+     */
+    public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
+        this.instructionList.addAll(0, data);
+    }
 
 	public static void main(String[] args) {
 }
