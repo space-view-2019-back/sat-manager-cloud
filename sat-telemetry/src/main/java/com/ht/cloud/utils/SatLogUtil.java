@@ -20,7 +20,7 @@ public class SatLogUtil {
      * @param satelliteId 卫星id
      */
     public static void sendTelemetryUnpackLog(Object logInfo, Long satelliteId) {
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.TELEMETRY_UNPACK, logInfo, satelliteId);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.TELEMETRY_UNPACK, logInfo, null, satelliteId);
         ServiceUtil.serviceUtil.rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
     }
 }
