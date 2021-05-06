@@ -53,9 +53,10 @@ mybatis-plus:
       id-type: auto
 #  configuration:
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
 # RocketMQ配置
 rocketmq:
-  #name-server: 139.9.206.20:9876
-  name-server: 127.0.0.1:9876
+  name-server: 139.9.206.20:9876
+  #  name-server: 127.0.0.1:9876
   producer:
     group: sat-log

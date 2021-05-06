@@ -45,8 +45,8 @@ spring:
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
   redis:
-    # host: 139.9.206.20
-    host: 127.0.0.1
+    host: 139.9.206.20
+    #    host: 127.0.0.1
     port: 6379
     password:
     database: 0
