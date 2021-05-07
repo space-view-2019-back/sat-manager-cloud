@@ -155,7 +155,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	private BParamData getHistoryData(BParamData paramData) {
 		// 获取历史值
 		//Object dbData = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE_SATELLITEID, paramData.getSatelliteId()),paramData.getParamId().toString());
-		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getId().toString());
+		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getId().toString());
 		if(ObjectUtils.isEmpty(dbData)) {
 			throw new RuntimeException(paramData.getParamId()+"获取历史值错误");
 		}
