@@ -168,6 +168,11 @@ public interface IRedisService {
      * 向List结构中添加属性
      */
     Long lPush(String key, Object value, long time);
+    
+    /**
+     * 向List结构中左侧添加属性
+     */
+    Long lPushLeft(String key, Object value, long time);
 
     /**
      * 向List结构中批量添加属性

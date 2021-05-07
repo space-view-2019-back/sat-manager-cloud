@@ -17,10 +17,12 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
 import lombok.extern.slf4j.Slf4j;
+import net.logstash.logback.encoder.org.apache.commons.lang3.ObjectUtils;
 
 @Slf4j
 @Component
@@ -58,7 +60,9 @@ public class WebSocketMsgConsumer {
 					String msgInfo = new String(msg.getBody());
 					log.info("<<<===== {} ===>>>", msgInfo);
 					WebSocketMessage message = JacksonUtil.parseObject(msgInfo, WebSocketMessage.class);
-					InfoWebSocket.onMessage(message);
+					if(ObjectUtils.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
+						InfoWebSocket.onMessage(message);
+					}
 				}
 				return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 			}

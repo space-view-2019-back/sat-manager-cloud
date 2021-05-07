@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * @date 2021年4月30日
  */
 @FeignClient("sat-user")
-public interface UserFeignService {
+public interface SatUserFeignService {
 	
 	 /**
      * 推送用户订阅卫星信息,内部调用,不允许外部调用

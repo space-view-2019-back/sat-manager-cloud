@@ -5,6 +5,9 @@ import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
+
 import javax.annotation.PostConstruct;
 
 /**
@@ -21,7 +24,12 @@ public class ServiceUtil {
 
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
-
+    
+    @Autowired
+    public IBParamService paramService;
+    
+    @Autowired
+    public IBParamDataService paramDataService;
 
     @PostConstruct
     public void init() {

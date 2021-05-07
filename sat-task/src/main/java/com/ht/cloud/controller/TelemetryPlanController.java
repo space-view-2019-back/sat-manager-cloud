@@ -1,16 +1,14 @@
 package com.ht.cloud.controller;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -24,18 +22,13 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SCaretakerPlanManaage;
-import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.PlanTypeEnum;
 import com.ht.cloud.enums.UpdateFlagEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
@@ -47,8 +40,7 @@ import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.vo.TelemetryPlanVo;
 
 /**
  * 测控计划Controller
@@ -84,165 +76,57 @@ public class TelemetryPlanController {
     
     @Autowired
     private IRedisService redisService;
-
+    
     /**
-     * 获取最新的n条遥测计划
+     * 获取最新的遥测计划
+     * @param vo  查询条件
+     * 	{</br>
+		    "satelliteId": 1, 	//卫星ID</br>
+		    "timeRange": [		//圈次计划结束时间范围</br>
+		        "2021-05-06 09:36:03", </br>
+		        "2021-05-06 11:55:30"</br>
+		    ],</br>
+		    "page": {</br>
+			    "size": 50, 		//每页显示条数</br>
+			    "total": 1, 		//总数</br>
+			    "current": 1		//当前页</br>
+			}</br>
+		}</br>
+     * @return 遥测计划列表
      */
     @ResponseBody
-    @RequestMapping("/getTelemetryPlansPaging")
-    public CommonResponse<Object> getTelemetryPlansPaging(@RequestParam("condition") String conditionJson
-            , @RequestParam("page") String pageJson) {
-        Page<BTelemetryPlan> page = JSON.parseObject(pageJson, Page.class);
-        BTelemetryPlan condition = JSON.parseObject(conditionJson, BTelemetryPlan.class);
-
-        Integer passType = condition.getPassType();
-        Long satelliteId = condition.getSatelliteId();
-        String station = condition.getStation();
-        Integer timeType = condition.getTimeType();
-        LocalDateTime[] timeRange = condition.getTimeRange();
-        Long conditionCaretakerUserId = condition.getCaretakerUserId();
+    @RequestMapping("/getTelemetryPlans")
+    public CommonResponse<Object> getTelemetryPlans(@RequestBody TelemetryPlanVo vo) {
+        Page<BTelemetryPlan> page = vo.getPage();
+        Long satelliteId = vo.getSatelliteId();
+        LocalDateTime[] timeRange = vo.getTimeRange();
 
         LambdaQueryWrapper<BTelemetryPlan> query = Wrappers.lambdaQuery();
-
-        /* 筛选是否过境 */
-        if (passType != null) {
-            switch (passType) {
-                case 0: // 全部圈次
-                    query.orderByDesc(BTelemetryPlan::getScheduledStartTime);
-                    query.orderByAsc(BTelemetryPlan::getSatelliteId);
-                    break;
-                case 1: // 已过境圈次
-                    query.le(BTelemetryPlan::getScheduledEndTime, LocalDateTime.now());
-                    query.orderByDesc(BTelemetryPlan::getScheduledStartTime);
-                    query.orderByAsc(BTelemetryPlan::getSatelliteId);
-                    break;
-                case 2: // 未过境圈次
-                    query.ge(BTelemetryPlan::getScheduledEndTime, LocalDateTime.now());
-                    query.orderByAsc(BTelemetryPlan::getScheduledStartTime, BTelemetryPlan::getSatelliteId);
-                    break;
-                case 3: // 正在过境圈次
-                    query.isNotNull(BTelemetryPlan::getActualStartTime);
-                    query.isNull(BTelemetryPlan::getActualEndTime);
-                    query.orderByDesc(BTelemetryPlan::getScheduledStartTime);
-                    query.orderByAsc(BTelemetryPlan::getSatelliteId);
-                    break;
-                default:
-            }
-        } else {
-            query.orderByDesc(BTelemetryPlan::getScheduledStartTime);
-            query.orderByAsc(BTelemetryPlan::getSatelliteId);
-        }
-
         /* 筛选卫星 */
-        query.eq(satelliteId != null, BTelemetryPlan::getSatelliteId, satelliteId);
-        /* 筛选时间 */
-        if (timeRange != null && timeRange.length == 2) {
-            switch (timeType) {
-                case 1: // 根据圈次计划开始时间筛选
-                    query.between(BTelemetryPlan::getScheduledStartTime, timeRange[0], timeRange[1]);
-                    break;
-                case 2: // 根据圈次计划结束时间筛选
-                    query.between(BTelemetryPlan::getScheduledEndTime, timeRange[0], timeRange[1]);
-                    break;
-                case 3: // 根据圈次计划开始时间筛选
-                    query.between(BTelemetryPlan::getActualStartTime, timeRange[0], timeRange[1]);
-                    break;
-                case 4: // 根据圈次实际结束时间筛选
-                    query.between(BTelemetryPlan::getActualEndTime, timeRange[0], timeRange[1]);
-                    break;
-                default:
-            }
-        }
-        /* 筛选站点 */
-        query.likeRight(StrUtil.isNotBlank(station), BTelemetryPlan::getStation, station);
+        query.eq(ObjectUtils.isNotEmpty(satelliteId), BTelemetryPlan::getSatelliteId, satelliteId);
         
-        /* 筛选值班人员 */
-        query.eq(conditionCaretakerUserId != null, BTelemetryPlan::getCaretakerUserId, conditionCaretakerUserId);
+        // 未过境圈次
+        query.ge(BTelemetryPlan::getScheduledEndTime, LocalDateTime.now());
+        
+        // 根据圈次计划结束时间筛选
+        query.between(BTelemetryPlan::getScheduledEndTime, timeRange[0], timeRange[1]);
+		
+        /* 按开始时间排序 */
+        query.orderByAsc(BTelemetryPlan::getScheduledStartTime);
 
         IPage<BTelemetryPlan> telemetryPlanIPage = telemetryPlanService.listWithSatellitePaging(page, query);
 
         /* 获取值班人员名称 */
-        Map<Long, SUser> idUserMap = userService.lambdaQuery()
-                .select(SUser::getId, SUser::getNickname, SUser::getMobile).list()
+        Map<Long, SUser> idUserMap =  userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID)
                 .stream().collect(Collectors.toMap(SUser::getId, e -> e));
-
         /* 获取圈次详情 */
         List<BTelemetryPlan> telemetryPlanList = telemetryPlanIPage.getRecords();
-        int telemetryPlansSize = telemetryPlanList.size();
-        final CountDownLatch latch = new CountDownLatch(telemetryPlansSize);
-        for (int i = 0; i < telemetryPlansSize; i++) {
-            int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BTelemetryPlan plan = telemetryPlanList.get(finalI);
-                Long tempPlanId = plan.getId();
-                Long tempSatelliteId = plan.getSatelliteId();
-                LocalDateTime tempActualStartTime = plan.getActualStartTime();
-                LocalDateTime tempActualEndTime = plan.getActualEndTime();
-                LocalDateTime tempScheduledEndTime = plan.getScheduledEndTime();
-
-                Long caretakerUserId = plan.getCaretakerUserId();
-                /* 设置值班人员信息 */
-                if (caretakerUserId != null) {
-                    SUser user = idUserMap.get(caretakerUserId);
-                    plan.setCaretakerUser(user);
-                }
-
-                /* 只有tempActualStartTime不为空，即已经开始过境了才有以下信息 */
-                if (tempActualStartTime != null) {
-                    LocalDateTime searchStartTime = tempActualStartTime;
-                    LocalDateTime searchEndTime = tempActualEndTime == null ? tempScheduledEndTime.plusMinutes(10) : tempActualEndTime;
-
-                    /* 设置异常报警信息日志 */
-                    Integer dingTalkLogListCount = dingTalkLogService.lambdaQuery()
-                            .eq(SDingTalkLog::getSatelliteId, tempSatelliteId)
-                            .between(SDingTalkLog::getInsertTime, searchStartTime, searchEndTime)
-                            .eq(SDingTalkLog::getType, DingTalkLogEnum.PARAM_ERROR.getValue()).count();
-                    plan.setDingTalkLogListCount(dingTalkLogListCount);
-
-                    /* 设置值班人员日志 */
-                    Long planLogListCount = caretakerLogService.logCount(tempPlanId,PlanTypeEnum.TELEMETRY_PLAN.getType());
-                    plan.setPlanLogListCount(planLogListCount.intValue());
-
-                    /* 计算遥测帧质量评分 */
-                    List<BFrameData> frameDataList = frameDataService.lambdaQuery()
-                            .between(BFrameData::getInsertTime, searchStartTime, searchEndTime)
-                            .eq(BFrameData::getSatelliteId, tempSatelliteId).list();
-                    Map<String, BFrameData> collect = frameDataList.stream()
-                            .collect(Collectors.toMap(e -> DateUtil.formatByDefault(e.getInsertTime()), e -> e
-                                    , (k1, k2) -> {
-                                        if (k1.getIsValid()) {
-                                            return k2;
-                                        } else {
-                                            return k1;
-                                        }
-                                    }));
-                    AtomicReference<Integer> rightFrameAR = new AtomicReference<>(0);
-                    collect.forEach((key, value) -> {
-                        if (value.getIsValid()) {
-                            rightFrameAR.set(rightFrameAR.get() + 1);
-                        }
-                    });
-
-                    int totalFrameCount = (int) (Duration.between(searchStartTime, searchEndTime).toMillis() / 1e3);
-                    Integer rightFrameCount = rightFrameAR.get();
-                    plan.setQualityScore((int) Math.floor((rightFrameCount * 100.0) / totalFrameCount));
-                }
-
-                /* 设置指令发送信息 */
-                Integer instructionListCount = planInstructionService.lambdaQuery()
-                        .eq(RTelemetryPlanInstruction::getTelemetryPlanId, tempPlanId)
-                        .count();
-                plan.setInstructionListCount(instructionListCount);
-                latch.countDown();
-            });
-        }
-
-        try {
-            latch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
+        telemetryPlanList.forEach(telemetryPlan->{
+        	/* 设置值班人员信息 */
+            if (ObjectUtils.isNotEmpty(telemetryPlan.getCaretakerUserId())) {
+                telemetryPlan.setCaretakerUser(idUserMap.get(telemetryPlan.getCaretakerUserId()));
+            }
+        });
         telemetryPlanIPage.setRecords(telemetryPlanList);
         return CommonResponse.success(telemetryPlanIPage);
     }

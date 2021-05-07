@@ -11,13 +11,17 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
 import com.ht.cloud.util.StringUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ParamValidateUtil;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 public class InstructionValidateServiceImpl implements InstructionValidateService {
 
 	@Autowired
-	private static IRedisService redisService;
+	private IRedisService redisService;
 
 	@Override
 	public String validateParamInfo(BParamData paramData, BInstructionRule instructionRule) {
@@ -66,6 +70,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 				Double.valueOf(values[1]))) {
         	return String.format(StringUtil.BRACKETS_FORMAT, ruleDesc);
         }
+        log.error("判断阈值 出现错误。。。{}==>>{}",paramValue,ruleDesc);
         return null;
     }
 	
@@ -79,6 +84,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         if(ParamValidateUtil.validateNormalStatus(paramValue.longValue(), ruleDesc.split(","))) {
         	return String.format(StringUtil.BRACKETS_FORMAT, ruleDesc);
         }
+        log.error("判断异常值 出现错误。。。{}==>>{}",paramValue,ruleDesc);
         return null;
     }
 	
@@ -92,6 +98,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         if(ParamValidateUtil.validateAbnormalStatus(paramValue.longValue(), ruleDesc.split(","))) {
         	return String.format(StringUtil.BRACKETS_FORMAT, ruleDesc);
         }
+        log.error("判断异常值 出现错误。。。{}==>>{},{}",paramValue,ruleDesc);
         return null;
     }
 
@@ -107,6 +114,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 		if(ParamValidateUtil.validateModularAddition(historyParaValue.longValue(), paramData.getParamValue().longValue(), Long.valueOf(split[0]), Long.valueOf(split[2]))) {
 			return StringUtil.ADD_STR+Long.valueOf(split[0]);
 		}
+		log.error("判断模加 出现错误。。。{}==>>{},{}",historyParaValue.longValue(), paramData.getParamValue().longValue(), Long.valueOf(split[0]), Long.valueOf(split[2]));
 		return null;
 	}
 	
@@ -121,6 +129,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 		if(ParamValidateUtil.validateUnchanged(historyParaValue, paramData.getParamValue())) {
 			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue);
 		}
+		log.error("判断随时间不变 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
 		return null;
 	}
 
@@ -135,6 +144,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 		if(ParamValidateUtil.validateIncrease(historyParaValue, paramData.getParamValue())) {
 			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue,paramData.getParamValue());
 		}
+		log.error("判断随时间递增 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
 		return null;
 	}
 
@@ -149,17 +159,17 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 		if(ParamValidateUtil.validateDecrease(historyParaValue, paramData.getParamValue())) {
 			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue,paramData.getParamValue());
 		}
+		log.error("判断随时间递减 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
 		return null;
 	}
 	
 	private BParamData getHistoryData(BParamData paramData) {
 		// 获取历史值
-		//Object dbData = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE_SATELLITEID, paramData.getSatelliteId()),paramData.getParamId().toString());
-		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getId().toString());
+		Object dbData = redisService.hGet("SMC:PARAMDATA:PARAMID", paramData.getParamId().toString());
 		if(ObjectUtils.isEmpty(dbData)) {
 			throw new RuntimeException(paramData.getParamId()+"获取历史值错误");
 		}
-		return (BParamData) dbData;
+		return JacksonUtil.parseObject(dbData.toString(),BParamData.class) ;
 	}
 
 }

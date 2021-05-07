@@ -2,7 +2,10 @@ package com.ht.cloud.vo;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -35,6 +38,7 @@ public class InstructionMessageVo implements Serializable {
     /**
      * 指令状态更新时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
 
     /**
@@ -45,8 +49,13 @@ public class InstructionMessageVo implements Serializable {
     private Integer queueStatus = 2; 
     
     /**
-     * 指令日志
+     * 指令前后判日志
      */
     private Map<Object, Object> judgeLog;
+    
+    /**
+     * 遥测参数列表
+     */
+    private List<Object> paramData;
 
 }

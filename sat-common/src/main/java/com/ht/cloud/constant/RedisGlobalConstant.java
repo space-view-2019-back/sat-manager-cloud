@@ -235,6 +235,12 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s";
 
+    /**
+     * TELEMETRY_PLAN_INSTRUCTION ID 圈次ID
+     * 获取发送指令的前后判参数信息InstructionParamVo
+     */
+    public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s:PARAM";
+
     
     /**
      * SATELLITEID 卫星ID

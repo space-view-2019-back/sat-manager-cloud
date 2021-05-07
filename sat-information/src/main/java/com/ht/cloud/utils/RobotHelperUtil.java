@@ -14,13 +14,13 @@ import org.springframework.util.CollectionUtils;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiRobotSendRequest;
 import com.dingtalk.api.response.OapiRobotSendResponse;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.entity.SDingTalkRobot;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -126,4 +126,18 @@ public class RobotHelperUtil {
 		return new DefaultDingTalkClient(urlBuffer.toString());
 	}
 
+	
+	public static void main(String[] args) {
+		DingTalkMessage msg = new DingTalkMessage();
+		msg.setContent("1111111111");
+		msg.setTitle("111111");
+		msg.setLevel(0);
+		msg.setIsAtAll(false);
+		SDingTalkRobot robot = new SDingTalkRobot();
+		robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=7992f316d2d6ff23e58b505cb6f65ad9f9fc7308660cffe6443992004abab82e");
+		robot.setSignKey("SEC839e6224d60a5c95409ba3a0e9f146ff7d87023f87596e4c15a03a19fb141048");
+		robot.setLevel(0);
+		sendMessageByMarkdown(msg, robot);
+		
+	}
 }

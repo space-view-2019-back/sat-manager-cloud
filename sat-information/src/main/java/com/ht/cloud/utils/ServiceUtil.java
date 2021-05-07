@@ -19,7 +19,8 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.service.feign.UserFeignService;
+import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 
 /**
  * @program: sat_manager
@@ -79,7 +80,10 @@ public class ServiceUtil {
 	public RocketMQService rocketMQService;
 	
 	@Autowired
-	public UserFeignService userFeignService;
+	public SatUserFeignService satUserFeignService;
+	
+	@Autowired
+	public SatHealthMonitorFeignService satHealthMonitorFeignService;
 
 	@PostConstruct
 	public void init() {

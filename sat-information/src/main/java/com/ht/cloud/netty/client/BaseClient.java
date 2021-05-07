@@ -141,7 +141,7 @@ public class BaseClient {
 	protected void onConnectFail() {
 		connectFailTimes++;
 		// 首次连接失败 或者连接次数超过10次，仍未连接成功
-		log.info(clientDesc + ":" + this.port + " 尝试连接次数==>>" + connectFailTimes);
+		log.info("{} {}:{} 尝试连接次数==>> {}",clientDesc,this.host,this.port,connectFailTimes);
 		if (!isConnectInterrupted || connectFailTimes > 10) {
 			DingTalkMessage msg = new DingTalkMessage(satellite.getId(), clientDesc,
 					"温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());

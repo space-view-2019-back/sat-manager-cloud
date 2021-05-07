@@ -31,8 +31,8 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
-import com.ht.cloud.vo.InstructionVo;
 
 /**
  * @program: sat-manager-cloud
@@ -60,7 +60,7 @@ public class InstructionController {
      * @param satelliteId 卫星ID
      */
     @RequestMapping(value = "/getInsList")
-    public CommonResponse<List<InstructionMessageVo>> getInsList(@RequestParam Long satelliteId) {
+    public CommonResponse<Object> getInsList(@RequestParam Long satelliteId) {
         Long telemetryPlanId = validateSatelliteEntry(satelliteId);
         if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
             /* 获取当前圈次指令 */
@@ -92,14 +92,18 @@ public class InstructionController {
                             && !InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(instruction.getSendStatus())
                             && !InstructionStatusEnum.STOP_SEND.getStatus().equals(instruction.getSendStatus())) {
                         String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
-                        /* 获取缓存的状态日志 */
+                        /* 获取缓存的前后判日志 */
                         sendData.setJudgeLog(ServiceUtil.util.redisService.hGetAll(redisKey));
+                        /* 获取缓存的前后判参数*/
+                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,redisKey);
+                        sendData.setParamData(ServiceUtil.util.redisService.lRange(paramKey, 0,-1));
+            		
                     }
                     dataList.add(sendData);
                 });
             }
             retMap.put("queueData", dataList);
-            return CommonResponse.success(dataList);
+            return CommonResponse.success(retMap);
         }
         return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
     }
@@ -218,7 +222,7 @@ public class InstructionController {
      * @return
      */
     @RequestMapping(value = "/insertIns")
-    public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestBody InstructionVo insInfo) {
+    public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestBody InsertInstructionVo insInfo) {
         /* 校验当前卫星过境圈次 */
         Long telemetryPlanId = validateSatelliteEntry(insInfo.getSatelliteId());
         /* 当前卫星有过境，可以做插入指令的操作 */
@@ -238,7 +242,7 @@ public class InstructionController {
                 /* 生成指令队列 */
                 List<RTelemetryPlanInstruction> addList = new ArrayList<>();
                 for (int index = 0; index < insInfo.getInsList().size(); index++) {
-                    InstructionVo ins = insInfo.getInsList().get(index);
+                    InsertInstructionVo ins = insInfo.getInsList().get(index);
                     BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, ins.getId())
                             .eq(BInstruction::getSatelliteId, insInfo.getSatelliteId())
                             .eq(BInstruction::getIsDisable, false).one();

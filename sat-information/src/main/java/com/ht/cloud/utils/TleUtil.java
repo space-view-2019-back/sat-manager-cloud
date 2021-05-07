@@ -32,7 +32,6 @@ import com.ht.cloud.entity.BTle;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 
-import cn.hutool.core.thread.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -153,9 +152,8 @@ public class TleUtil {
 						String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getSatelliteId()),
 						JacksonUtil.toJsonString(item));
 			});
-
 			// 推送至日志MQ
-			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tleList, null,null);
+			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, JacksonUtil.toJsonString(tleList), null,null);
 			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -163,22 +161,18 @@ public class TleUtil {
 			/* 获取数据失败 采用备份方案 */
 			satelliteList.forEach(item -> {
 				BTle tle = null;
-				while (tle == null) {
-					try {
-						tle = TleUtil.getTLEByCatId(item.getCatalogNumber());
-						ServiceUtil.util.tleService.save(tle);
-						ServiceUtil.util.redisService.set(
-								String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()),
-								JacksonUtil.toJsonString(tle));
-						// 推送至日志MQ
-						SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tle,
-								null,item.getId());
-						ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
-					} catch (Exception e2) {
-						e2.printStackTrace();
-						log.error("备份方案失败..");
-						ThreadUtil.safeSleep(3000);
-					}
+				try {
+					tle = TleUtil.getTLEByCatId(item.getCatalogNumber());
+					ServiceUtil.util.tleService.save(tle);
+					ServiceUtil.util.redisService.set(
+							String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()),
+							JacksonUtil.toJsonString(tle));
+					// 推送至日志MQ
+					SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tle,
+							null,item.getId());
+					ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+				} catch (Exception e2) {
+					log.error("备份方案失败..{}",e2.getMessage());
 				}
 			});
 		}

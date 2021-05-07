@@ -21,7 +21,6 @@ import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseClientHandler;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ReceiveMessageUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
@@ -56,17 +55,16 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		if (!this.isReceiving) {
 			this.onReceiveBegin();
 		}
-		// 鸿雁卫星需要标记
-		if (needSendReceiveMsg()) {
-			String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME,
-					client.getSatellite().getEnName());
-			String redVal = DateUtil.formatByDefault(LocalDateTime.now());
-			ServiceUtil.util.redisService.set(redKey, redVal);
-			// 防止重复统计
-			String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT,
-					client.getSatellite().getEnName());
-			ServiceUtil.util.redisService.del(redCountKey);
-		}
+		// 标记入境
+		String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME,
+				client.getSatellite().getEnName());
+		String redVal = DateUtil.formatByDefault(LocalDateTime.now());
+		ServiceUtil.util.redisService.set(redKey, redVal);
+		// 防止重复统计
+		String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT,
+				client.getSatellite().getEnName());
+		ServiceUtil.util.redisService.del(redCountKey);
+		
 		// 异步推送至MQ进行遥测数据解析,默认三秒超时
 		TcpDataMessage tcpData = new TcpDataMessage(client.getSatellite().getId(),
 				SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(msg));
@@ -91,25 +89,36 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 			this.client.reconnect();
 			this.timeCount = 0;
 		}
-
+		//查询缓存未连接时间
 		String redDateKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME,
 				client.getSatellite().getEnName());
 		Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
-		// 可能鸿雁卫星遥测结束,需要发送钉钉群消息
-		if (null != dataInfo && needSendReceiveMsg()) {
+		if (null != dataInfo) {
 			String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT,
 					client.getSatellite().getEnName());
 			Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1);
-			log.info("鸿雁一号日志计时" + checkCount + "/60,开始时间为" + dataInfo);
+			log.info("{} 日志计时 {} /60,开始时间为 {}",client.getSatellite().getCnName(),checkCount,dataInfo);
 			if (checkCount >= 60) {
 				LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
 				/* 减去十分钟才是真正的卫星出境时间 */
 				LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(10);
-				log.info("鸿雁一号已发送日志！开始时间：" + dataInfo + ",结束时间:" + DateUtil.formatByDefault(endTime));
-				DingTalkMessage msg = ReceiveMessageUtil.sendDes1Record(client.getSatellite(), startTime, endTime);
-				ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-				ServiceUtil.util.redisService.del(String.format(redKey));
+				log.info("{} !!！开始时间：{},结束时间:{}", client.getSatellite().getCnName(),dataInfo, DateUtil.formatByDefault(endTime));
+				ServiceUtil.util.redisService.del(redKey);
 				ServiceUtil.util.redisService.del(redDateKey);
+				
+				/* 通知健康判读微服务，生成对应的观测日志 */
+				if(needSendReceiveLog()) {
+					ServiceUtil.util.satHealthMonitorFeignService.observeLogGenerate(client.getSatellite().getId(),client.getSatellite().getCnName(), startTime, endTime);
+				}
+				//超过十分钟，认为已经出境，需要中断指令发送
+				InstructionDataMessage sendData = new InstructionDataMessage();
+				sendData.setSatelliteId(client.getSatellite().getId());
+				sendData.setTelemetryPlanId(currentPlan.getId());
+				sendData.setSatelliteName(client.getSatellite().getCnName());
+				sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
+				/* CALL 指令 MQ##### */
+				ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,sendData);
+				log.info("卫星ID {},圈次指令Id{},已推送至MQ，等待中止操作",sendData.getSatelliteName(),sendData.getTelemetryPlanId());
 			}
 		}
 	}
@@ -130,12 +139,6 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
 		log.info("{} 发送遥测参数接收开始消息到钉钉",client.getSatellite().getCnName());
 		
-		/* 发送遥测参数接受开始消息到卫星轨道展示页面
-		WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
-		WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
-		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-		log.info("{} 发送遥测参数接受开始消息到卫星轨道展示页面",client.getSatellite().getCnName()); */
-
 		/* 唤醒指令发送程序 */
 		if (null != instructionClient) {
 			instructionClient.getInstructions();
@@ -156,9 +159,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				plan.setSatelliteId(client.getSatellite().getId());
 				plan.setStation("未知");
 				// 从Redis 里面获取
-				BSatellite satellite = ServiceUtil.util.satelliteService
-						.getEntityByCache(client.getSatellite().getId());
-
+				BSatellite satellite = ServiceUtil.util.satelliteService.getEntityByCache(client.getSatellite().getId());
 				String enName = satellite.getEnName().toUpperCase();
 				plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
 				plan.setUpdateTime(now);
@@ -176,7 +177,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 			}
 		}
 		/* 通知 user模块，卫星过境 */
-		ServiceUtil.util.userFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 1);
+		ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 1);
 	}
 
 	private void onReceiveFinish() {
@@ -188,15 +189,10 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				DingTalkLogEnum.EXIT_ENTRY.getValue());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
 		log.info("{} 发送遥测参数接收结束消息到钉钉",client.getSatellite().getCnName());
-		/* 发送遥测参数接结束始消息到卫星轨道展示页面 
-		WarningInfo warningInfo = new WarningInfo(this.handlerDesc, warningMsg, new Date());
-		WebSocketMessage msgInfo = new WebSocketMessage("trackDisplayPage", JacksonUtil.toJsonString(warningInfo));
-		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-		log.info("{} 发送遥测参数接结束始消息到卫星轨道展示页面",client.getSatellite().getCnName());*/
+		
 		/* 停止指令发送程序 */
 		if (null != instructionClient) {
 			log.info("{} 遥测接收结束,CALL service 停止指令上注",client.getSatellite().getCnName());
-			//#####
 		}
 		/* 记录遥测结束时间 */
 		LocalDateTime now = DateUtil.nowWithoutMillisecond();
@@ -213,21 +209,9 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
 		cleanTcpTelemetryReceive();
 		
-		
-		InstructionDataMessage sendData = new InstructionDataMessage();
-		sendData.setSatelliteId(client.getSatellite().getId());
-		sendData.setTelemetryPlanId(currentPlan.getId());
-		sendData.setSatelliteName(client.getSatellite().getCnName());
-		sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
-		
-		/* CALL 指令 MQ##### */
-		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,
-				sendData);
-		log.info("卫星ID {},圈次指令Id{},已推送至MQ，等待中止操作",sendData.getSatelliteName(),sendData.getTelemetryPlanId());
 		this.currentPlan = null;
-		
 		/* 通知 user模块，卫星出境 */
-		ServiceUtil.util.userFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 2);
+		ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 2);
 	}
 
 	private void cleanTcpTelemetryReceive() {
@@ -235,7 +219,11 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		this.tcpTelemetryReceive.setStartTime(null);
 	}
 
-	private boolean needSendReceiveMsg() {
+	/**
+	 * 是否需要发送观测日志
+	 * @return
+	 */
+	private boolean needSendReceiveLog() {
 		return "DES1".equals(client.getSatellite().getEnName());
 	}
 	

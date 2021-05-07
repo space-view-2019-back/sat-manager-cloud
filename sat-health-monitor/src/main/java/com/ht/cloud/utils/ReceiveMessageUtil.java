@@ -15,22 +15,20 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.vo.LogParam;
-import com.ht.cloud.vo.TimeSeriesChartData;
 
 public class ReceiveMessageUtil {
 
 	/**
 	 * 发送鸿雁观测日志到钉钉群
 	 */
-	public static DingTalkMessage sendDes1Record(BSatellite satellite, LocalDateTime startTime, LocalDateTime endTime) {
+	public static DingTalkMessage sendDes1Record(Long satelliteId,String satelliteName, LocalDateTime startTime, LocalDateTime endTime) {
 		List<LogParam> watchedParamList = new ArrayList<>();
 
 		LogParam logParam = new LogParam();
 		logParam.setParamCode("NS012");
 		logParam.setDelayFlag(0);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setMinThreshold(0.005);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(true);
@@ -40,7 +38,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS012");
 		logParam.setDelayFlag(1);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setMinThreshold(0.005);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(true);
@@ -50,7 +48,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS010");
 		logParam.setDelayFlag(0);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedTimeSeriesChart(true);
 		watchedParamList.add(logParam);
@@ -58,7 +56,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS010");
 		logParam.setDelayFlag(1);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedTimeSeriesChart(true);
 		watchedParamList.add(logParam);
@@ -66,7 +64,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS011");
 		logParam.setDelayFlag(0);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedTimeSeriesChart(true);
 		watchedParamList.add(logParam);
@@ -74,7 +72,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS011");
 		logParam.setDelayFlag(1);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedTimeSeriesChart(true);
 		watchedParamList.add(logParam);
@@ -82,7 +80,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS013");
 		logParam.setDelayFlag(0);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(true);
 		logParam.setNeedTimeSeriesChart(true);
@@ -91,7 +89,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("NS013");
 		logParam.setDelayFlag(1);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(true);
 		logParam.setNeedTimeSeriesChart(true);
@@ -100,7 +98,7 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("ZA012");
 		logParam.setDelayFlag(0);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(false);
 		logParam.setNeedTimeSeriesChart(true);
@@ -109,21 +107,21 @@ public class ReceiveMessageUtil {
 		logParam = new LogParam();
 		logParam.setParamCode("ZA012");
 		logParam.setDelayFlag(1);
-		logParam.setSatelliteId(satellite.getId());
+		logParam.setSatelliteId(satelliteId);
 		logParam.setNeedRange(true);
 		logParam.setNeedAverage(false);
 		logParam.setNeedTimeSeriesChart(true);
 		watchedParamList.add(logParam);
 
-		String msgInfo = autoGenerateMessage(startTime, endTime, satellite.getId(), watchedParamList);
+		String msgInfo = autoGenerateMessage(startTime, endTime, satelliteId, watchedParamList);
 
 		DingTalkMessage msg = new DingTalkMessage();
 		msg.setContent(msgInfo);
 		msg.setIsAddTitleAndTime(false);
-		msg.setSatelliteId(satellite.getId());
+		msg.setSatelliteId(satelliteId);
 		msg.setLevel(0);
 		msg.setType(DingTalkLogEnum.PARAM_LOG.getValue());
-		msg.setTitle(satellite.getCnName());
+		msg.setTitle(satelliteName);
 		return msg;
 	}
 
@@ -168,35 +166,11 @@ public class ReceiveMessageUtil {
 				thisSB.append("> ").append("对应参数本次遥测无数据:").append("\n\n");
 				continue;
 			}
-
 			/* 绘制时序曲线图 */
 			if (realTimeParam.isNeedTimeSeriesChart()) {
-				List<TimeSeriesChartData> chartDataList = new ArrayList<>();
-				for (BParamData paramData : paramDataList) {
-					TimeSeriesChartData timeSeriesChartData = new TimeSeriesChartData();
-					timeSeriesChartData.setTime(DateUtil.toDate(paramData.getSatelliteTime()));
-					timeSeriesChartData.setValue(paramData.getParamValue());
-					chartDataList.add(timeSeriesChartData);
-				}
-				String title = paraName + delayFlagStr + "参数监视情况表";
-				String yLabel = paraName + "(" + bParam.getParaUnit() + ")";
-				String xLabel = "星上时间";
-				Date satelliteTime = DateUtil.toDate(paramDataList.get(0).getSatelliteTime());
-				String yyyyMMdd = DateUtil.format(satelliteTime, "yyyyMMdd");
-				String outputDirectory = SatInfoGlobalConstant.BASE_PATH + "/chart/" + yyyyMMdd + "/";
-				String yyyyMMddHHmmss = DateUtil.format(satelliteTime, "yyyyMMddHHmmss");
-				String fileName = paraName + "(" + bParam.getParaCode() + ")" + delayFlagStr + "_" + yyyyMMddHHmmss
-						+ ".png";
-				String outputPath = outputDirectory + fileName;
-				File directoryFile = new File(outputDirectory);
-				if (!directoryFile.exists()) {
-					directoryFile.mkdirs();
-				}
-				JFreeChartUtil.createTimeSeriesChartAndExport(chartDataList, title, yLabel, xLabel, outputPath);
-
 				String linkDescription = paraName + "(" + bParam.getParaCode() + ")";
-				String linkUrl = SatInfoGlobalConstant.BASE_URL + "/OTA/" + yyyyMMdd + "/" + fileName;
-				thisSB.append(MarkdownUtil.generateLink(linkDescription, linkUrl)).append("\n\n");
+				//待完成。。。。。
+				thisSB.append(MarkdownUtil.generateLink(linkDescription, "222222")).append("\n\n");
 			} else {
 				thisSB.append(MarkdownUtil.generateBoldContent(paraName + "(" + bParam.getParaCode() + ")"))
 						.append("\n\n");
@@ -256,7 +230,7 @@ public class ReceiveMessageUtil {
 		msgSB.append("### ").append(MarkdownUtil.generateBoldContent("实时遥测参数监视情况")).append("\n\n");
 		msgSB.append(MarkdownUtil.generateBoldContent("卫星工作模式")).append("\n\n");
 		LambdaQueryChainWrapper<BParamData> paramDataLambdaQuery = ServiceUtil.util.paramDataService.lambdaQuery();
-		BParam paramInfo = ServiceUtil.util.paramService.getEntityByCache(satelliteId, "ZA005");
+		BParam paramInfo = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId).eq(BParam::getParaCode, "ZA005").one();
 		List<BParamData> paramDataList = paramDataLambdaQuery.eq(BParamData::getParamId, paramInfo.getId())
 				.eq(BParamData::getDelayFlag, 0).between(BParamData::getInsertTime, startTime, endTime)
 				.orderByAsc(BParamData::getSatelliteTime).list();
@@ -271,7 +245,6 @@ public class ReceiveMessageUtil {
 
 		msgSB.append("### ").append(MarkdownUtil.generateBoldContent("延时遥测参数监视情况")).append("\n\n");
 		msgSB.append(delaySB);
-
 		return msgSB.toString();
 	}
 }

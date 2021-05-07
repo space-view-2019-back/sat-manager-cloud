@@ -21,7 +21,7 @@ public enum WebSocketPushEnum {
     private String description;
     
     
-    public static WebSocketPushEnum getEnum(Integer type) {
+    public static WebSocketPushEnum getEnum(String type) {
     	WebSocketPushEnum[] enums = WebSocketPushEnum.values();
         for (WebSocketPushEnum temp : enums) {
             if (temp.getType().equals(type)) {

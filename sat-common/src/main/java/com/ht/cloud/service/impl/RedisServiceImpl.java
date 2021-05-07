@@ -203,4 +203,11 @@ public class RedisServiceImpl implements IRedisService {
 	public void convertAndSend(String channel, Object message) {
 		redisTemplate.convertAndSend(channel, message);
 	}
+
+	@Override
+	public Long lPushLeft(String key, Object value, long time) {
+		 Long index = redisTemplate.opsForList().leftPush(key, value);
+		 expire(key, time);
+		 return index;
+	}
 }

@@ -56,14 +56,12 @@ public class ServiceLogMsgConsumer {
                 SServiceLog message = JacksonUtil.parseObject(msgStr, SServiceLog.class);
                 log.info("ServiceLogMsgConsumer 接收到日志{}", msgStr);
                 //检查实体格式
-                try {
-                    if (ServiceLogUtil.checkSuccess(ServiceLogTypeEnum.getEtyByType(message.getType()), message.getContent(), message.getTypeInfo())
-                            && ServiceLogUtil.isJsonFormat(message.getContent())) {
-                        serviceLogService.save(message);
-                    }
-                } catch (Exception e) {
-                    log.error("message 格式错误，请检查{},{}", msgStr, e.getMessage());
+                if (!ServiceLogUtil.checkSuccess(ServiceLogTypeEnum.getEtyByType(message.getType()), message.getContent(), message.getTypeInfo())
+                        ||  !ServiceLogUtil.isJsonFormat(message.getContent())) {
+                    log.error("message 格式错误，请检查{}", msgStr);
+                    continue;
                 }
+                serviceLogService.save(message);
             }
             return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
         });

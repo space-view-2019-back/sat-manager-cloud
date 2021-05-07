@@ -23,9 +23,9 @@ import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.service.ISDingTalkRobotService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.service.ISDingTalkRobotService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -72,11 +72,12 @@ public class DingTalkMsgConsumer {
 							|| StringUtils.isEmpty(message.getContent())
 							|| ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(message.getType()))) {
 						log.error("message 格式错误，请检查" + JSON.toJSONString(message));
+						return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 					}
 					boolean isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
 					// 如果没有发送成功,放至延时队列
 					if (!isSendSuccess) {
-						log.info("{}:未匹配到机器人，延时10S再次尝试{}=={}", DateUtil.formatByDefault(LocalDateTime.now()),
+						log.info("{}:未匹配到机器人，延时10S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
 								message.getSatelliteId(), message.getLevel());
 						Message sendMsg = new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,
 								JacksonUtil.toJsonString(message).getBytes());

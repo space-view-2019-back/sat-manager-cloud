@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class InstructionVo implements Serializable {
+public class InsertInstructionVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -31,6 +31,6 @@ public class InstructionVo implements Serializable {
     /**
      * 指令队列
      */
-    private List<InstructionVo> insList;
-
+    private List<InsertInstructionVo> insList;
+    
 }

@@ -1,26 +1,31 @@
 package com.ht.cloud.lifecycle;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.BParamRuleBO;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.JacksonUtil;
-import lombok.extern.log4j.Log4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.BParamRuleBO;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
+
+import lombok.extern.log4j.Log4j;
 
 /**
  * @program: sat_manager
@@ -157,12 +162,9 @@ public class RunAtStart implements ApplicationRunner {
         List<BParam> allParam = paramService.list();
         for (BParam bParam : allParam) {
             paramId = bParam.getId();
-            List<BParamData> paramDataList = paramDataService.lambdaQuery().eq(BParamData::getParamId, paramId)
-                    .orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").list();
-            Map<Long, List<BParamData>> paramDataMap = paramDataList.stream().collect(Collectors.groupingBy(BParamData::getParamId));
-            paramDataMap.forEach((paraId, paraDataList) -> {
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paraId.toString(), JacksonUtil.toJsonString(paraDataList));
-            });
+            BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, paramId)
+                    .orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getId().toString(), JacksonUtil.toJsonString(paramData));
         }
     }
 

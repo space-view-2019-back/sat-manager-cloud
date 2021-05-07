@@ -69,7 +69,8 @@ public class ServiceLogUtil {
         try {
             JSONObject.parseObject(content);
         } catch (Exception e) {
-            throw new RuntimeException("JsonFormat Error ");
+        	log.error("JsonFormat Error ");
+            return false;
         }
         return true;
     }
