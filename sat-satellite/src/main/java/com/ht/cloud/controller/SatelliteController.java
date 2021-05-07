@@ -86,18 +86,18 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/queryParamBySatelliteId", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBysatelliteId(@RequestParam("satelliteId") Long satelliteId) {
+    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(@RequestParam("satelliteId") Long satelliteId) {
 
         //根据卫星ID对param进行分组
         Map<List<BSatellite>, List<BParam>> paramMap = new LinkedHashMap<>();
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getMinValue, BParam::getMaxValue, BParam::getSatelliteId)
+                .eq(satelliteId != null, BParam::getSatelliteId, satelliteId).orderByAsc(BParam::getParaCode)
                 .list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
 
         //使用查询条件
         Map<Long, List<BParam>> listMap = new LinkedHashMap<>();
         listMap.put(satelliteId, satelliteIdBParamsMap.get(satelliteId));
-
         Map<Long, Map<String, List<BParam>>> map = new HashMap<>();
         listMap.forEach((satId, bParamList) -> {
             map.put(satId, bParamList.stream().collect(Collectors.groupingBy(e -> {
@@ -107,14 +107,13 @@ public class SatelliteController {
 
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
         map.forEach((satId, pkgCodeBParamsMap) -> {
-            Map<String, List<BParam>> temp = new HashMap<>();
+            Map<String, List<BParam>> temp = new LinkedHashMap<>();
             pkgCodeBParamsMap.forEach((pkgCode, bParams) -> {
-                try {
-                    BPackage pkg = packageService.lambdaQuery().eq(BPackage::getPkgCode, pkgCode).eq(BPackage::getSatelliteId, satId).list().get(0);
-                    temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
+                    List<BPackage> packge = packageService.lambdaQuery().orderByAsc(BPackage::getPkgCode).eq(BPackage::getSatelliteId, satId).list();
+                    for (BPackage pkg : packge) {
+                        temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
+                    }
                     result.put(satId, temp);
-                } catch (Exception e) {
-                }
             });
         });
         return CommonResponse.success(result);
@@ -135,7 +134,7 @@ public class SatelliteController {
         ibSatelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
                 .eq(BSatellite::getId, id).update();
         //记录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", id,id);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", id, id);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("ok");
 
@@ -156,7 +155,7 @@ public class SatelliteController {
             bSatellite.setStatus(true);
             ibSatelliteService.save(bSatellite);
             //记录日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", id,id);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", id, id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         } else {
             //保存卫星信息
@@ -164,7 +163,7 @@ public class SatelliteController {
             ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, id).update(bSatellite);
             ibSatelliteService.saveBatch(satelliteList);
             //记录日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功",  id,id);
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功", id, id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         }
 

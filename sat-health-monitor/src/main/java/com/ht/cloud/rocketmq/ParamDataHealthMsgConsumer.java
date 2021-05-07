@@ -1,8 +1,14 @@
 package com.ht.cloud.rocketmq;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -10,10 +16,13 @@ import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
+import org.omg.CORBA.PRIVATE_MEMBER;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import javax.script.ScriptException;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * @program: sat-manager-cloud
@@ -26,10 +35,14 @@ import javax.annotation.PostConstruct;
 @Component
 public class ParamDataHealthMsgConsumer {
     @Autowired
-    private RocketMQProperties properties;
+    RocketMQProperties properties;
 
     @Autowired
-    private IBParamRuleService paramRuleService;
+    IBParamRuleService paramRuleService;
+    @Autowired
+    IBParamDataService paramDataService;
+    @Autowired
+    IRedisService redisService;
 
     /**
      * recketMq健康判读消费类
@@ -52,13 +65,31 @@ public class ParamDataHealthMsgConsumer {
                 if (messageExt == null) {
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }
+                //从mq中获取paramData
                 BParamData paramData = JacksonUtil.parseObject(new String(messageExt.getBody()), BParamData.class);
-
-                // 接收到消息后进行健康状态判读
-                try {
-                    paramRuleService.startHealthCheck(paramData);
-                } catch (Exception e) {
-                    log.info("参数健康状态判读失败", e);
+                //如果为延时类型,直接入库
+                if (paramData.getDelayFlag()) {
+                    paramDataService.save(paramData);
+                } else {
+                    //如果诶非延时类型,则判读
+                    Long paraId = paramData.getParamId();
+                    //参数对应的卫星
+                    BSatellite satellite = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID, paramData.getSatelliteId().toString()).toString(), BSatellite.class);
+                    Object paraDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paraId.toString());
+                    BParamRule paramRule = JacksonUtil.parseObject(paraDataJson.toString(), BParamRule.class);
+                    // 获取对应的参数信息
+                    Object paraDataJson1 = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramData.getParamId().toString());
+                    BParam bParam = JacksonUtil.parseObject(paraDataJson1.toString(), BParam.class);
+                    // 接收到消息后进行健康状态判读
+                    if (null != paramRule) {
+                        try {
+                            paramRuleService.healthCheck(bParam,satellite, paramData, paramRule);
+                        } catch (ScriptException e) {
+                            log.info("判读错误", e);
+                        }
+                    } else {
+                        log.info("该参数无判读规则");
+                    }
                 }
             }
             return null;

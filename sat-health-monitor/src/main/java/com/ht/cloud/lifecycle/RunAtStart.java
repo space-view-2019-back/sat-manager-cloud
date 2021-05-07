@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -13,10 +12,10 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamRuleService;
@@ -51,16 +50,15 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     IBParamService paramService;
 
+    public final static long TEN_MINUTES = 10 * 60 * 1000;
+    public final static long ONE_DAY = 24 * 60 * 60 * 1000;
+
     @Override
     public void run(ApplicationArguments args) {
         this.partitionBParamDataTable();
-        //  this.partitionBPrameDataParamIdTable();
-        //       this.cacheBTelemetryFormats();
-        //      this.cacheParamDataFormats();
-        //this.getParamRuleBySatelliteCache();
         this.cacheLatestparamData();
-        //  this.getAllParamValueCache();
-
+        this.cacheParamRule();
+        this.cacheParam();
     }
 
     /**
@@ -77,7 +75,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void partitionBPrameDataParamIdTable() {
         ibParamDataService.list().forEach(sat -> {
-            ibParamDataService.createSatelliteIdParamIdListPartitionTable( sat.getSatelliteId(),sat.getParamId());
+            ibParamDataService.createSatelliteIdParamIdListPartitionTable(sat.getSatelliteId(), sat.getParamId());
         });
     }
 
@@ -126,37 +124,11 @@ public class RunAtStart implements ApplicationRunner {
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID, satelliteIdParamDataFormatMap);
     }
 
-    //缓存所有的paramRule,主键为satelliteID
-    public void getParamRuleBySatelliteCache() {
-        //获取所有satelliteId
-        Long satId = null;
-        List<BParam> allParam = paramService.list();
-        for (BParam bParam : allParam) {
-            satId = bParam.getSatelliteId();
-            Map<Long, List<BParamRuleBO>> paramRuleMap = ibParamRuleService.getRuleBySatelliteId(satId).stream().collect(Collectors.groupingBy(BParamRuleBO::getSatelliteId));
-            paramRuleMap.forEach((satelliteId, paramRule) -> {
-                Map<String, String> paramValueMap = new HashMap<>();
-                paramRule.stream().collect(Collectors.groupingBy(e -> e.getSatelliteId().toString())).forEach((key, value) -> paramValueMap.put(String.valueOf(key), JacksonUtil.toJsonString(value)));
-                redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID, satelliteId), paramValueMap);
-            });
-        }
-    }
-
-    //缓存所有的paramvalue  仅存paramValue 和 satelliteTime
-    public void getAllParamValueCache() {
-        Map<Long, List<BParamData>> listMap = paramDataService.lambdaQuery().list().stream().limit(1L).collect(Collectors.groupingBy(BParamData::getSatelliteId));
-        listMap.forEach((satelliteId, paramDataList) -> {
-            Map<String, String> dataMap = new HashMap<>();
-            paramDataList.stream().collect(Collectors.groupingBy(BParamData::getId))
-                    .forEach((satId, data) -> dataMap.put(String.valueOf(satId), JacksonUtil.toJsonString(data)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMVALUE_SATELLITEID, satelliteId), dataMap);
-        });
-    }
-
     /**
-     * 缓存每颗星所有参数最新的paramData
+     * 缓存所有参数最新的paramData
      * key paramId
      */
+
     public void cacheLatestparamData() {
         Long paramId = null;
         List<BParam> allParam = paramService.list();
@@ -164,37 +136,45 @@ public class RunAtStart implements ApplicationRunner {
             paramId = bParam.getId();
             BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, paramId)
                     .orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_PARAM_PARAMID, paramData.getId().toString(), JacksonUtil.toJsonString(paramData));
+            if (paramData != null) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId.toString(), JacksonUtil.toJsonString(paramData));
+            }
         }
     }
 
+    /**
+     * 缓存所有参数的rule
+     * key paramId
+     */
 
-//        /* 优先缓存中获取 */
-//        BTle tle = (BTle) redisService.get(Long.toString(satelliteId));
-//        /* 缓存中没有数据则从数据库中获取 */
-//        if (tle == null) {
-//            tle = this.lambdaQuery().eq(BTle::getSatelliteId, satelliteId)
-//                    .orderByDesc(BTle::getInsertTime).last("limit 1 offset 0").one();
-//        }
-//        return tle;
+    public void cacheParamRule() {
+        Long paramId = null;
+        List<BParam> allParam = paramService.list();
+        for (BParam bParam : allParam) {
+            paramId = bParam.getId();
+            BParamRule paramRule = ibParamRuleService.lambdaQuery().eq(BParamRule::getParamId, paramId).one();
+            if (paramRule != null) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramId.toString(), JacksonUtil.toJsonString(paramRule));
+            }
+        }
+    }
+
+    /**
+     * 缓存所有参数信息
+     */
+
+    public void cacheParam() {
+        Long paramId = null;
+        List<BParam> allParam = paramService.list();
+        for (BParam bParam : allParam) {
+            paramId = bParam.getId();
+            BParam param = paramService.lambdaQuery().eq(BParam::getId, paramId).one();
+            if (param != null) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramId.toString(), JacksonUtil.toJsonString(param));
+            }
+        }
+    }
 }
-
-
-//    //缓存用户所拥有的菜单信息到Redis
-//    public void getEntityByCache() {
-//        //获取所有userId
-//        Long userId = null;
-//        List<SUser> allUser = userService.list();
-//        for (SUser user : allUser) {
-//            userId = user.getId();
-//            List<MenuBO> allMenu = isMenuService.getMenuByUserId(userId);
-//            Map<Long, List<MenuBO>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(MenuBO::getUserId));
-//            userIdMenuMap.forEach((uId, menuList) -> {
-//                redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU,uId.toString(),JacksonUtil.toJsonString(menuList));
-//            });
-//        }
-//    }
-//}
 
 
 
