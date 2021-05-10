@@ -34,6 +34,21 @@ public class ParamValidateUtil {
     }
 
     /**
+     * 判断阈值
+     *
+     * @param value 判读值
+     * @param min   最小值
+     * @param max   最大值
+     * @return true-状态正常 false-状态异常
+     */
+    public static Boolean validateThreshold(String value, String min, String max) {
+        double valueD = Double.parseDouble(value);
+        double minD = Double.parseDouble(min);
+        double maxD = Double.parseDouble(max);
+        return ParamValidateUtil.validateThreshold(valueD, minD, maxD);
+    }
+
+    /**
      * 判断正常值
      *
      * @param value        判读值
