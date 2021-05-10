@@ -149,7 +149,7 @@ public class ParamDataHealthMsgConsumer {
                             paramDataMap.put(checkResult.getParamData().getParamId().toString(),JacksonUtil.toJsonString(checkResult.getParamData()));
 
                             // 推送WebSocket
-                            WebSocketMessage paramWebsocketMsg = new WebSocketMessage(WebSocketPushEnum.PARAM, paramData.getParamId(), JacksonUtil.toJsonString(paramData));
+                            WebSocketMessage paramWebsocketMsg = new WebSocketMessage(WebSocketPushEnum.PARAM, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
                             messageList.add(new Message(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, JacksonUtil.toJsonString(paramWebsocketMsg).getBytes()));
 
                             if (ObjectUtils.isEmpty(checkResult.getParamValidateEnum())) {
@@ -171,7 +171,7 @@ public class ParamDataHealthMsgConsumer {
                             messageList.add(new Message(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log).getBytes()));
                         } else {
                             //发送参数
-                            WebSocketMessage paramWebsocketMsg = new WebSocketMessage(WebSocketPushEnum.PARAM, paramData.getParamId(), JacksonUtil.toJsonString(paramData));
+                            WebSocketMessage paramWebsocketMsg = new WebSocketMessage(WebSocketPushEnum.PARAM, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
                             messageList.add(new Message(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, JacksonUtil.toJsonString(paramWebsocketMsg).getBytes()));
                         }
                     }
@@ -197,7 +197,7 @@ public class ParamDataHealthMsgConsumer {
                                        //生成钉钉消息对象
                                        messageList.add(new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, JacksonUtil.toJsonString(transToDingTalkMessage(currMsg.getSatellite(), currMsg.getMessage(), "11111111")).getBytes()));
                                        /* 生成用户推送消息*/
-                                       WebSocketMessage websocketMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId(), currMsg.getMessage());
+                                       WebSocketMessage websocketMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId().toString(), currMsg.getMessage());
                                        messageList.add(new Message(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, JacksonUtil.toJsonString(websocketMsg).getBytes()));
                                        RUserSubscribe addMsg = new RUserSubscribe();
                                        addMsg.setUserId(userParam.getUserId());
