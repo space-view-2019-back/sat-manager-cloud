@@ -18,7 +18,7 @@ public class CalculateUtil {
      * @param xorKey     被双字节异或的字符串,十六进制
      */
     public static String doubleByteXorForHex(String xorContent, String xorKey) {
-        if (xorContent.length() != 4) {
+        if (xorKey.length() != 4) {
             throw new RuntimeException("用来双字节异或的值不为双字节！");
         }
 
@@ -63,7 +63,7 @@ public class CalculateUtil {
      * @param xorKey     被双字节异或的字符串,十六进制
      */
     public static String doubleByteXorForBin(String xorContent, String xorKey) {
-        if (xorContent.length() != 4) {
+        if (xorKey.length() != 4) {
             throw new RuntimeException("用来双字节异或的值不为双字节！");
         }
 
