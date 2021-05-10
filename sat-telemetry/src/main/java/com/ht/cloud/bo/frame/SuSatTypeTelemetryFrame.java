@@ -183,7 +183,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         if (xorKey.isNull()) {
             throw new RuntimeException("未设置异或码(hex)！");
         }
-        this.decryptedData = CalcUtil.doubleByteXor(this.encryptedData, xorKey.asText());
+        this.decryptedData = CalculateUtil.doubleByteXorForBin(this.encryptedData, xorKey.asText());
     }
 
     @Override
@@ -249,7 +249,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 计算帧计数循环最大值 */
         int circleNum = 2 << (this.frameCount.length() - 1);
         /* 判断遥测帧是否连续 */
-        if (CalcUtil.circleAdd(preFrameCount, 1, circleNum) == currentFrameCount) {
+        if (CalculateUtil.circleAdd(preFrameCount, 1, circleNum) == currentFrameCount) {
             return true;
         }
         this.preFrame = null;

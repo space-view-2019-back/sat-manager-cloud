@@ -66,7 +66,7 @@ public class SuSatInjectionInstructionFrame {
     }
 
     public String calcXorInsCode() {
-        return CalculateUtil.doubleByteXorForHexStr(this.dataField.toString(), this.xorKey);
+        return CalculateUtil.doubleByteXorForHex(this.dataField.toString(), this.xorKey);
     }
 
     public String calcCRC() {

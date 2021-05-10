@@ -21,6 +21,7 @@ import org.apache.rocketmq.client.producer.SendStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
@@ -121,14 +122,17 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             return;
         }
         LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss");
+
+        /* 遥测包各参数解析 */
         int bParamListLength = params.size();
+        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
         final CountDownLatch latch = new CountDownLatch(bParamListLength);
         for (int i = 0; i < bParamListLength; i++) {
             int finalI = i;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
+                BParam bParam = params.get(finalI);
                 try {
-                    /* 参数解析 */
-                    BParam bParam = params.get(finalI);
+                    /* 获取工程值，源码值，源码值详情 */
                     String rawValue = this.getRawValue(bParam);
                     Double unhandledParamValue = this.getUnhandledParamValue(bParam, rawValue);
                     Double paramValue = this.getParamValue(bParam, unhandledParamValue);
@@ -147,35 +151,37 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setSatelliteId(bParam.getSatelliteId());
 
                     /* MQ发送给健康判断微服务 */
-                    String message = JacksonUtil.toJsonString(paramData);
-                    ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, new SendCallback() {
-                        @Override
-                        public void onSuccess(SendResult sendResult) {
-                            //发送失败
-                            if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                                log.error("参数{}发送给健康判读微服务失败！", message);
-                            }
-                        }
+                    paramDataList.add(paramData);
 
-                        @Override
-                        public void onException(Throwable throwable) {
-                            log.error("参数{}发送给健康判读微服务失败！", message);
-                        }
-                    });
-
-                } catch (Exception e) {
-                    log.error("参数解析异常", e);
-                } finally {
                     /* 计数器计数 */
                     latch.countDown();
+                } catch (Exception e) {
+                    log.error(this.frame.getSatellite().getCnName() + "遥测帧解析异常，", e);
                 }
             });
         }
+
         try {
             latch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+        } catch (Exception e) {
         }
+
+        /* 按包发送遥测参数消息给健康判读所用MQ */
+        String message = JacksonUtil.toJsonString(paramDataList);
+        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, new SendCallback() {
+            @Override
+            public void onSuccess(SendResult sendResult) {
+                //发送失败
+                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+                    log.error("参数{}发送给健康判读微服务失败！", message);
+                }
+            }
+
+            @Override
+            public void onException(Throwable throwable) {
+                log.error("参数{}发送给健康判读微服务失败！", message);
+            }
+        });
     }
 
     /**

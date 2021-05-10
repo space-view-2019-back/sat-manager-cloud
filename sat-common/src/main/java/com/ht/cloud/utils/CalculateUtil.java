@@ -13,11 +13,12 @@ public class CalculateUtil {
 
     /**
      * 十六进制字符串双字节异或
-     * HexStr: 被双字节异或的字符串
-     * xorHexValue：用来双字节异或的值
+     *
+     * @param xorContent 双字节异或的内容,十六进制
+     * @param xorKey     被双字节异或的字符串,十六进制
      */
-    public static String doubleByteXorForHexStr(String HexStr, String xorHexValue) {
-        if (xorHexValue.length() != 4) {
+    public static String doubleByteXorForHex(String xorContent, String xorKey) {
+        if (xorContent.length() != 4) {
             throw new RuntimeException("用来双字节异或的值不为双字节！");
         }
 
@@ -25,10 +26,10 @@ public class CalculateUtil {
         StringBuilder decryptedDataSB = new StringBuilder();
 
         int index = 0;
-        int len = HexStr.length();
+        int len = xorKey.length();
         int stepLen = 12;// 步进stepLen/2字节
 
-        String tripleXorHexValue = StrUtil.repeatByLength(xorHexValue, stepLen);
+        String tripleXorHexValue = StrUtil.repeatByLength(xorContent, stepLen);
         Long xorValue = Long.parseLong(tripleXorHexValue, 16);// 6个字节
 
 
@@ -42,7 +43,7 @@ public class CalculateUtil {
             }
 
             // 取stepLen/2个字节
-            String calcByte = HexStr.substring(index, index + stepLen);
+            String calcByte = xorKey.substring(index, index + stepLen);
             // 进行双字节异或操作
             String decryptedDataTemp = "";
 
@@ -56,15 +57,59 @@ public class CalculateUtil {
     }
 
     /**
-     * 计算累加校验和
+     * 十六进制字符串双字节异或
+     *
+     * @param xorContent 双字节异或的内容,二进制
+     * @param xorKey     被双字节异或的字符串,十六进制
      */
-    public static String calculateCheckSum(String calculateStr) {
+    public static String doubleByteXorForBin(String xorContent, String xorKey) {
+        if (xorContent.length() != 4) {
+            throw new RuntimeException("用来双字节异或的值不为双字节！");
+        }
+
+        StringBuilder decryptedDataSB = new StringBuilder();
+
+        /* 传进来的是二进制字符故除4 */
+        int len = xorContent.length() >> 2;
+
+        /* 一次异或6个字节，以减少循环次数 */
+        int stepLen = 12;// 步进stepLen/2字节
+        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
+        long xorValue = Long.parseLong(tripleXorHexValue, 16);// 6个字节
+
+        int index = 0;
+        while (index < len) {
+            if (index + stepLen > len) {
+                stepLen = (len - index);
+                xorValue = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
+            }
+
+            // 取stepLen/2个字节
+            String calcByte = xorContent.substring(index << 2, (index + stepLen) << 2);
+            // 进行双字节异或操作
+            String decryptedDataTemp = "";
+
+            decryptedDataTemp = HexUtil.toFixedLengthBinString(Long.parseLong(calcByte, 2) ^ xorValue, stepLen << 2);
+            decryptedDataSB.append(decryptedDataTemp);
+
+            index += stepLen;
+        }
+
+        return decryptedDataSB.toString();
+    }
+
+    /**
+     * 计算累加校验和
+     *
+     * @param content 计算内容，十六进制
+     */
+    public static String getXorSum(String content) {
         int total = 0;
-        int len = calculateStr.length();
+        int len = content.length();
         int index = 0;
         while (index < len) {
             // 双字节累加
-            String s = calculateStr.substring(index, index + 4);
+            String s = content.substring(index, index + 4);
             total += Integer.parseInt(s, 16);
             index += 4;
         }
@@ -72,7 +117,6 @@ public class CalculateUtil {
         /*取低2字节*/
         int mod = total & 0xFFFF;
         return HexUtil.toFixedLengthHexString((long) mod, 4).toUpperCase();
-
     }
 
     /**
