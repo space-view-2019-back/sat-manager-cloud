@@ -113,13 +113,14 @@ public class SatelliteController {
 
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
         map.forEach((satId, pkgCodeBParamsMap) -> {
-            Map<String, List<BParam>> temp = new LinkedHashMap<>();
+            Map<String, List<BParam>> temp = new HashMap<>();
             pkgCodeBParamsMap.forEach((pkgCode, bParams) -> {
-                    List<BPackage> packge = packageService.lambdaQuery().orderByAsc(BPackage::getPkgCode).eq(BPackage::getSatelliteId, satId).list();
-                    for (BPackage pkg : packge) {
-                        temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
-                    }
+                try {
+                    BPackage pkg = packageService.lambdaQuery().eq(BPackage::getPkgCode, pkgCode).eq(BPackage::getSatelliteId, satId).list().get(0);
+                    temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
                     result.put(satId, temp);
+                } catch (Exception e) {
+                }
             });
         });
         return CommonResponse.success(result);
