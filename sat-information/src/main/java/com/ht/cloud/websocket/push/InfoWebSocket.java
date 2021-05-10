@@ -1,6 +1,9 @@
 package com.ht.cloud.websocket.push;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -20,6 +23,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -114,16 +118,19 @@ public class InfoWebSocket {
 			// 用户类型，这里需要把param 里的token解析为具体的ID
 			if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
 				try {
-					clientInfo.setParams(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
+					clientInfo.getParamsSet().add(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
 					log.info("用户ID=====》》》{}",clientInfo.getParams());
 				}catch (Exception e) {
 					log.error("token 错误 !!!!!!!!");
 					sendMessage("token 错误 !!!!!!!!");
 					return;
 				}
+			}else {
+				String[] parsms = clientInfo.getParams().split(SystemGlobalConstant.COMMA);
+				if(null != parsms && parsms.length > 0) {
+					clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
+				}
 			}
-			//添加分隔符，用于匹配字符串
-			clientInfo.setParams(appendComma(clientInfo.getParams()));
 			//添加至map
 			webSocketMap.get(info.getType()).add(this);
 		}
@@ -172,18 +179,36 @@ public class InfoWebSocket {
 		for (InfoWebSocket infoWebSocket : webSocketMap.get(message.getType())) {
 			//推送渠道一致
 			if (infoWebSocket.getClientInfo().getType().equals(message.getType())) {
-				String clientParam = infoWebSocket.getClientInfo().getParams();
+				Set<String> paramSet = infoWebSocket.getClientInfo().getParamsSet();
 				//向所有客户端发送信息
-				if(StringUtils.isEmpty(message.getTarget())) {
+				if(ObjectUtils.isEmpty(message.getTargetSet())) {
 					infoWebSocket.sendMessage(message.getContent());
 				//向订阅相关参数的客户端送信息
-				}else if(StringUtils.isNotEmpty(clientParam)
-						&& (clientParam.contains(appendComma(message.getTarget()))
-								|| appendComma(message.getTarget()).contains(clientParam))) {
+				}else if(hasRetain(paramSet, message.getTargetSet())) {
 					infoWebSocket.sendMessage(message.getContent());
 				}
 			}
 		}
+	}
+	
+	/**
+	 * 查询2个set是否有交集
+	 * @param set1
+	 * @param set2
+	 * @return true or false
+	 */
+	private static boolean hasRetain(Set<String> set1,Set<String> set2){
+		//取长度最小的集合做迭代器
+		Iterator<String> iterator =  set1.size() > set2.size() ? set2.iterator(): set1.iterator();
+		//取长度最小的集合用来查找
+		Set<String> checkSet =  set1.size() > set2.size() ? set1:set2;
+		while (iterator.hasNext()) {  
+		  String key = iterator.next();  
+		  if(checkSet.contains(key)) {
+			  return true;
+		  }
+		}
+		return false;
 	}
 
 	public WebSocketClientInfo getClientInfo() {
@@ -193,12 +218,6 @@ public class InfoWebSocket {
 	
 	private CopyOnWriteArraySet<InfoWebSocket> getWebsocketSet(){
 		return webSocketMap.get(this.clientInfo.getType());
-	}
-	/**
-	 * 字符串前后增加逗号
-	 */
-	private static String appendComma(String str) {
-		return  String.format(",%s,", str);
 	}
 
 }

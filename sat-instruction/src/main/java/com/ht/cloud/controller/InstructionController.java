@@ -30,7 +30,6 @@ import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
 
@@ -71,8 +70,8 @@ public class InstructionController {
             Map<String,Object> retMap = new HashMap<>();
             /**
              * queueStatus = 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
-             * queueStatus = 1  暂停状态，可以发送指令和操作【开始】按钮 ，显示暂停按钮
-             * queueStatus = 2  正常状态，不可以发送指令和操作【暂停】按钮，显示【开始】按钮
+             * queueStatus = 1  暂停状态，可以发送指令和操作【开始】按钮 ，显示【开始】按钮
+             * queueStatus = 2  正常状态，不可以发送指令和操作【开始】按钮，显示【暂停】按钮
              */
             retMap.put("queueStatus", 0);
             InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
@@ -87,10 +86,10 @@ public class InstructionController {
                     InstructionMessageVo sendData = new InstructionMessageVo();
                     //深copy 避免影响当前实体
                     BeanUtils.copyProperties(instruction, sendData);
-                    //【等待处理】【上注成功】【中止发送】 三种情况之外需要处理
-                    if (!InstructionStatusEnum.HANDLE_WAITING.getStatus().equals(instruction.getSendStatus())
-                            && !InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(instruction.getSendStatus())
-                            && !InstructionStatusEnum.STOP_SEND.getStatus().equals(instruction.getSendStatus())) {
+                    //【前判成功】【上注成功】【中止发送】 三种情况之外需要处理
+                    if (!InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(instruction.getSendStatus())
+                            && !InstructionStatusEnum.SEND_WAITING.getStatus().equals(instruction.getSendStatus())
+                            && !InstructionStatusEnum.AFTERJUDGE_WAITING.getStatus().equals(instruction.getSendStatus())) {
                         String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
                         /* 获取缓存的前后判日志 */
                         sendData.setJudgeLog(ServiceUtil.util.redisService.hGetAll(redisKey));
@@ -271,12 +270,11 @@ public class InstructionController {
                         .ge(RTelemetryPlanInstruction::getSort, dbPlanIns.getSort()).update();
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
-                /* 等待插入 */
-                ThreadUtil.safeSleep(50);
                 if(insInfo.getInsertType().equals(1)) {
                 	thread.addInstructionToFirst(addList);
+                }else {
+                	thread.addInstructionToLast(addList);
                 }
-                thread.addInstructionToLast(addList);
                 return CommonResponse.success();
             }
         }
@@ -299,32 +297,3 @@ public class InstructionController {
         return CommonResponse.success(insMap);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

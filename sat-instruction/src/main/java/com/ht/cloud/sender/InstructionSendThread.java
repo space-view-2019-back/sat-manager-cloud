@@ -126,7 +126,7 @@ public class InstructionSendThread extends Thread {
 				dataList.add(sendData);
 			});
 			//把当前列表推通过MQ ，推给用户
-			WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(dataList));
+			WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,StringUtils.EMPTY, JacksonUtil.toJsonString(dataList));
 			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
 			/* 初始化指令队列 */
 			this.instructionList = new LinkedList<>(insList);
@@ -184,7 +184,7 @@ public class InstructionSendThread extends Thread {
 		//推送信息，告诉前台，当前队列已经中止
 		InstructionMessageVo vo  = new InstructionMessageVo();
 		vo.setQueueStatus(0);
-		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(vo));
+		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,StringUtils.EMPTY, JacksonUtil.toJsonString(vo));
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
 	}
 
@@ -368,7 +368,7 @@ public class InstructionSendThread extends Thread {
 		}
 		
 		//推送至 websocket 队列MQ
-		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,null, JacksonUtil.toJsonString(dataMsg));
+		WebSocketMessage msg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION,StringUtils.EMPTY, JacksonUtil.toJsonString(dataMsg));
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msg);
 		
 		Object redisObj = ServiceUtil.util.redisService.hGet(redisKey, msgType);
@@ -480,12 +480,9 @@ public class InstructionSendThread extends Thread {
         this.instructionList.addAll(data);
     }
     /**
-     * 在待发送指令队列末尾添加新指令
+     * 在待发送指令队列最前端添加新指令
      */
     public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
         this.instructionList.addAll(0, data);
     }
-
-	public static void main(String[] args) {
-}
 }

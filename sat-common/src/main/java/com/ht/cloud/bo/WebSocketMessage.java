@@ -1,7 +1,13 @@
 package com.ht.cloud.bo;
 
 import java.io.Serializable;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
+
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.enums.WebSocketPushEnum;
 
 import lombok.Data;
@@ -19,9 +25,9 @@ public class WebSocketMessage implements Serializable{
 	
 	
 	/**
-	 * 用户ID，Param ID 等,如果为空，推送当前类型下所有已经连接的客户端
+	 * 用户ID，Param ID集合，如果为空，推送当前类型下所有已经连接的客户端
 	 */
-	private String target;
+	private Set<String> targetSet = new HashSet<>();
 	
 	/**
 	 *  内容
@@ -33,10 +39,31 @@ public class WebSocketMessage implements Serializable{
 	 */
     private String type;
 
-	public WebSocketMessage(WebSocketPushEnum push,Object target, String content) {
+    /**
+     * 
+     * @param push  推送类型
+     * @param target 推送目标，如果是空，推送所有，如果是iD集合，用逗号(,)隔开
+     * @param content 消息内容
+     */
+	public WebSocketMessage(WebSocketPushEnum push,String target, String content) {
 		super();
 		this.content = content;
-		this.target = null == target ? null:String.valueOf(target);
+		this.type = push.getType();
+		if(StringUtils.isNotBlank(target)) {
+			this.targetSet.addAll(Arrays.asList(target.split(SystemGlobalConstant.COMMA)));
+		}
+	}
+	
+	/**
+	 * 
+	 * @param push	推送类型
+	 * @param targetSet iD集合
+	 * @param content	消息内容
+	 */
+	public WebSocketMessage(WebSocketPushEnum push,Set<String> targetSet, String content) {
+		super();
+		this.content = content;
+		this.targetSet = targetSet;
 		this.type = push.getType();
 	}
 }
