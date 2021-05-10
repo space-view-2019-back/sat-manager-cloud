@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -43,6 +44,12 @@ public class RUserMessage implements Serializable {
      * 3 - 错误信息
      */
     private Integer type;
+
+    @TableField(exist = false)
+    private Long paramId;
+
+    @TableField(exist = false)
+    private BSatellite satellite;
 
 
 }

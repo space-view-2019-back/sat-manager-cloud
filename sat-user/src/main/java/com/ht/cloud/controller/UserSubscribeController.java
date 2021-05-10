@@ -116,9 +116,20 @@ public class UserSubscribeController {
         Long userId = null;
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
         List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
+        String userIds = "";
+        for(int i=0;i<userParamList.size();i++) {
+            for (int j = userParamList.size() - 1; j > i; j--) {
+                if (userParamList.get(j).getUserId().equals(userParamList.get(i).getUserId())){
+                    userParamList.remove(j);
+                }
+            }
+        }
+        for (int i = 0; i < userParamList.size(); i++) {
+            userIds += userParamList.get(i).getUserId() + ",";
+        }
         for (RUserParam rUserParam : userParamList) {
             userId = rUserParam.getUserId();
-            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userId, "卫星" + satellite.getCnName() + (type == 1 ? "正在过境" : "正在出境"));
+            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, "卫星" + satellite.getCnName() + (type == 1 ? "正在过境" : "正在出境"));
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, userId.toString());
             RUserMessage userMessage = new RUserMessage();
             userMessage.setMessage(msgInfo.getContent());

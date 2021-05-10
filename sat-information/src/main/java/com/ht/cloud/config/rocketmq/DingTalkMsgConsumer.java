@@ -74,21 +74,21 @@ public class DingTalkMsgConsumer {
 						log.error("message 格式错误，请检查" + JSON.toJSONString(message));
 						return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 					}
-					boolean isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
-					// 如果没有发送成功,放至延时队列
-					if (!isSendSuccess) {
-						log.info("{}:未匹配到机器人，延时10S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
-								message.getSatelliteId(), message.getLevel());
-						Message sendMsg = new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,
-								JacksonUtil.toJsonString(message).getBytes());
-						// 设置延时等级3,这个消息将在10s之后发送(现在只支持固定的几个时间,详看delayTimeLevel)
-						sendMsg.setDelayTimeLevel(3);
-						try {
-							defaultMQProducer.send(sendMsg);
-						} catch (Exception e) {
-							log.error(e.getMessage());
-						}
-					}
+//					boolean isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
+//					// 如果没有发送成功,放至延时队列
+//					if (!isSendSuccess) {
+//						log.info("{}:未匹配到机器人，延时10S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
+//								message.getSatelliteId(), message.getLevel());
+//						Message sendMsg = new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,
+//								JacksonUtil.toJsonString(message).getBytes());
+//						// 设置延时等级3,这个消息将在10s之后发送(现在只支持固定的几个时间,详看delayTimeLevel)
+//						sendMsg.setDelayTimeLevel(3);
+//						try {
+//							defaultMQProducer.send(sendMsg);
+//						} catch (Exception e) {
+//							log.error(e.getMessage());
+//						}
+//					}
 				}
 				return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 			}

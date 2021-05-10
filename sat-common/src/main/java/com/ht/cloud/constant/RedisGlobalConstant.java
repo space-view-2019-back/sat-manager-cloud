@@ -58,8 +58,8 @@ public class RedisGlobalConstant {
 	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
 	 */
 	public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
-	public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
 	/* ================== sat-information模块Redis Keys ======================= */
+	public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
 	/**
 	 * key-d_enumerate lable
 	 * <p>
@@ -134,8 +134,7 @@ public class RedisGlobalConstant {
 	public static String STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
 
 	/*
-	 * ===================== sat-health-monitor模块Redis Keys
-	 * ========================================
+	 * ===================== sat-health-monitor模块Redis Keys========================================
 	 */
 	/**
 	 * sat-health-monitor 微服务所用内容 paramId 参数ID 根据参数ID获取对应判读规则
@@ -161,9 +160,14 @@ public class RedisGlobalConstant {
 	 * key satelliteId 缓存所有的paramValue
 	 */
 	public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID = "SMC:HEALTHMONITOR:PARAMRULE:SATELLITEID:%s";
+
+	/**
+	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
+	 */
+	public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
+
 	/*
-	 * ===================== sat-data-transmission模块Redis Keys
-	 * ========================================
+	 * ===================== sat-data-transmission模块Redis Keys ========================================
 	 */
 	/**
 	 * sat-data-transmission微服务所用内容 key-satelliteId field-自定义 value-自定义
