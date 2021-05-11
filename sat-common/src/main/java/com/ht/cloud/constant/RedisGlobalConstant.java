@@ -1,7 +1,5 @@
 package com.ht.cloud.constant;
 
-import org.omg.CORBA.PUBLIC_MEMBER;
-
 /**
  * redis key规范 项目名简写:微服务名:表名:对应表中列名:对应表中列值 SMC:TELEMETRY:BPARAM:PARAMID:xxxx
  * 要求key全大写
@@ -132,6 +130,11 @@ public class RedisGlobalConstant {
 	 * key-server name INFORMATION 卫星接受遥测帧开始时间
 	 */
 	public static String STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+	
+	/**
+	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
+	 */
+	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITE:ID:%s:TELEMETRYPLAN";
 
 	/*
 	 * ===================== sat-health-monitor模块Redis Keys========================================
@@ -165,7 +168,12 @@ public class RedisGlobalConstant {
 	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
 	 */
 	public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
-
+	
+	/**
+	 * 缓存参数ID 对应的订阅用户信息
+	 */
+	public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
+	
 	/*
 	 * ===================== sat-data-transmission模块Redis Keys ========================================
 	 */
@@ -188,6 +196,8 @@ public class RedisGlobalConstant {
 	 * key userId 缓存用户信息
 	 */
 	public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
+	
+	
 	/**
 	 * key userID 缓存用户所拥有的菜单
 	 */
@@ -214,10 +224,5 @@ public class RedisGlobalConstant {
 	 * TELEMETRY_PLAN_INSTRUCTION ID 圈次ID 获取发送指令的前后判参数信息InstructionParamVo
 	 */
 	public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s:PARAM";
-
-	/**
-	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
-	 */
-	public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
 
 }

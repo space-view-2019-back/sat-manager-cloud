@@ -12,10 +12,6 @@ public class InsertInstructionVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 主键-int8雪花算法
-     */
-    private Long id;
 
     /**
      * 卫星ID
@@ -29,8 +25,8 @@ public class InsertInstructionVo implements Serializable {
     private Integer insertType;
     
     /**
-     * 指令队列
+     * 指令队列ID 集合
      */
-    private List<InsertInstructionVo> insList;
+    private List<Long> insList;
     
 }

@@ -15,13 +15,13 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRUserParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 
@@ -49,6 +49,8 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBParamRuleService ibParamRuleService;
     @Autowired
+    private IRUserParamService userParamService;
+    @Autowired
     IBParamService paramService;
 
     @Override
@@ -57,6 +59,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheParamRule();
         this.cacheParam();
         this.cacheBSatellites();
+        this.initUserParamCache();
     }
 
     /**
@@ -135,6 +138,13 @@ public class RunAtStart implements ApplicationRunner {
             satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, satelliteIdBSatelliteMap);
+    }
+    
+    /**
+     * 缓存用户订阅参数及手机号
+     */
+    public void initUserParamCache() {
+    	userParamService.initUserParamCache();
     }
 }
 

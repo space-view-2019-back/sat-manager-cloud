@@ -20,6 +20,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InstructionStageTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
@@ -463,14 +464,16 @@ public class InstructionSendThread extends Thread {
      * 2追加至当前队列尾部
 	 * @return
 	 */
-	public RTelemetryPlanInstruction getNodeInstruction(Integer insertType) {
-		if(insertType.equals(1)) {
-			return instructionList.peekFirst();
+	public RTelemetryPlanInstruction getNodeInstruction(InsInsertTypeEnum insertType) {
+		switch (insertType) {
+			case FIRST_NODE:
+				return instructionList.peekFirst();
+			case LAST_NODE:
+	
+				return instructionList.peekLast();
+			default:
+				return null;
 		}
-		if(insertType.equals(2)) {
-			return instructionList.peekLast();
-		}
-		return null;
 	}
 	
     /**

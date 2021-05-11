@@ -22,6 +22,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.ErrorResponseEnum;
+import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
@@ -113,7 +114,7 @@ public class InstructionController {
      * @return 过境返回具体的圈次，否则为null
      */
     private Long validateSatelliteEntry(Long satelliteId) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, satelliteId);
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
         Object objData = redisService.get(redisKey);
         if (ObjectUtils.isNotEmpty(objData)) {
             return Long.valueOf(objData.toString());
@@ -226,7 +227,6 @@ public class InstructionController {
         Long telemetryPlanId = validateSatelliteEntry(insInfo.getSatelliteId());
         /* 当前卫星有过境，可以做插入指令的操作 */
         if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
-        	
             InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(insInfo.getSatelliteId());
             /* 队列必须暂停才能插入指令 */
             if (ObjectUtils.isEmpty(thread)
@@ -234,15 +234,20 @@ public class InstructionController {
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
-            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insInfo.getInsertType()); 
+            
+            InsInsertTypeEnum insertType = InsInsertTypeEnum.getEnum(insInfo.getInsertType());
+            if(ObjectUtils.isEmpty(insertType)) {
+            	return CommonResponse.error("插入类型【insertType】不正确！！！");
+            }
+            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertType); 
             /* 插入指令的节点正确，并且含有插入指令 */
             if (ObjectUtils.isNotEmpty(dbPlanIns)
                     && ObjectUtils.isNotEmpty(insInfo.getInsList())) {
                 /* 生成指令队列 */
                 List<RTelemetryPlanInstruction> addList = new ArrayList<>();
                 for (int index = 0; index < insInfo.getInsList().size(); index++) {
-                    InsertInstructionVo ins = insInfo.getInsList().get(index);
-                    BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, ins.getId())
+                    Long insId = insInfo.getInsList().get(index);
+                    BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, insId)
                             .eq(BInstruction::getSatelliteId, insInfo.getSatelliteId())
                             .eq(BInstruction::getIsDisable, false).one();
                     /* 校验前台传过来的ID */

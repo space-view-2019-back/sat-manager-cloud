@@ -8,6 +8,8 @@ package com.ht.cloud.utils;
  **/
 
 public class StrUtil extends cn.hutool.core.util.StrUtil {
+	
+	public static final String LEFT_BRACKET = "[";
     /**
      * 清空字符串中的空白,若str为null,会返回""
      */
@@ -30,5 +32,12 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
         } else {
             return new String(chs, 0, count);
         }
+    }
+    
+    /**
+     * 是否含有字符串"["
+     */
+    public static boolean isLeftBracket(String str) {
+    	return LEFT_BRACKET.equals(str);
     }
 }

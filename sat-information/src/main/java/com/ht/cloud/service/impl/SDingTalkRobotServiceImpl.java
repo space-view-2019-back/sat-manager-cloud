@@ -48,7 +48,18 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	public boolean sendDingTalkMessage(DingTalkMessage msg) {
 		SDingTalkRobot robot = getSDingTalkRobot(msg);
 		try {
-			return RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+			if(null == robot) {
+				log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
+				return false;
+			}
+			boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+			/* 其他行为导致发送失败，不要计数 */
+			if(!isSendSuccess) {
+				String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
+						robot.getId());
+				redisTemplate.opsForValue().decrement(robotCountKey);
+			}
+			return isSendSuccess;
 		} catch (Exception e) {
 			log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
 		}

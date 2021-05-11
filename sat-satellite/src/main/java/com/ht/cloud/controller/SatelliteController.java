@@ -186,7 +186,7 @@ public class SatelliteController {
     @ResponseBody
     @RequestMapping(value = "/telemetryPlan", method = {RequestMethod.POST})
     public CommonResponse<Object> transitTime(@RequestParam Long satelliteId) {
-    	 String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, satelliteId);
+    	 String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
          Object objData = redisService.get(redisKey);
          if (ObjectUtils.isNotEmpty(objData)) {
         	 return CommonResponse.validateError("当前卫星已出境");

@@ -1,6 +1,7 @@
 package com.ht.cloud.config.rocketmq;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.PostConstruct;
@@ -20,12 +21,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.alibaba.fastjson.JSON;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.service.ISDingTalkRobotService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -66,29 +69,40 @@ public class DingTalkMsgConsumer {
 						log.info("返回失败消息自行重发");
 						return ConsumeConcurrentlyStatus.RECONSUME_LATER;
 					}
-					DingTalkMessage message = JacksonUtil.parseObject(new String(msg.getBody()), DingTalkMessage.class);
-					// 检查实体格式
-					if (ObjectUtils.isEmpty(message.getSatelliteId()) || StringUtils.isEmpty(message.getTitle())
-							|| StringUtils.isEmpty(message.getContent())
-							|| ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(message.getType()))) {
-						log.error("message 格式错误，请检查" + JSON.toJSONString(message));
-						return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+					String msgBody = new String(msg.getBody());
+					List<DingTalkMessage> messageList = new ArrayList<>();
+					//截取第一个字符串，判读是否为数组
+					if(StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+						messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<DingTalkMessage>>() {});
+					}else {
+						DingTalkMessage message = JacksonUtil.parseObject(msgBody, DingTalkMessage.class);
+						messageList.add(message);
 					}
-//					boolean isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
-//					// 如果没有发送成功,放至延时队列
-//					if (!isSendSuccess) {
-//						log.info("{}:未匹配到机器人，延时10S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
-//								message.getSatelliteId(), message.getLevel());
-//						Message sendMsg = new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,
-//								JacksonUtil.toJsonString(message).getBytes());
-//						// 设置延时等级3,这个消息将在10s之后发送(现在只支持固定的几个时间,详看delayTimeLevel)
-//						sendMsg.setDelayTimeLevel(3);
-//						try {
-//							defaultMQProducer.send(sendMsg);
-//						} catch (Exception e) {
-//							log.error(e.getMessage());
-//						}
-//					}
+					for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
+						DingTalkMessage message = messageList.get(index);
+						// 检查实体格式
+						if (ObjectUtils.isEmpty(message.getSatelliteId()) || StringUtils.isEmpty(message.getTitle())
+								|| StringUtils.isEmpty(message.getContent())
+								|| ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(message.getType()))) {
+							log.error("message 格式错误，请检查" + JSON.toJSONString(message));
+							return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+						}
+						boolean isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
+						// 如果没有发送成功,放至延时队列
+						if (!isSendSuccess) {
+							log.info("{}:未发送成功，延时10S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
+									message.getSatelliteId(), message.getLevel());
+							Message sendMsg = new Message(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,
+									JacksonUtil.toJsonString(message).getBytes());
+							// 设置延时等级3,这个消息将在10s之后发送(现在只支持固定的几个时间,详看delayTimeLevel)
+							sendMsg.setDelayTimeLevel(3);
+							try {
+								defaultMQProducer.send(sendMsg);
+							} catch (Exception e) {
+								log.error(e.getMessage());
+							}
+						}
+					}
 				}
 				return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
 			}

@@ -55,12 +55,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		if (!this.isReceiving) {
 			this.onReceiveBegin();
 		}
-		// 标记入境
-		String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME,
-				client.getSatellite().getEnName());
-		String redVal = DateUtil.formatByDefault(LocalDateTime.now());
-		ServiceUtil.util.redisService.set(redKey, redVal);
-		// 防止重复统计
+		//重置计数
 		String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT,
 				client.getSatellite().getEnName());
 		ServiceUtil.util.redisService.del(redCountKey);
@@ -176,6 +171,17 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				log.info("{} ,{}是计划中圈次，记录遥测开始时间",client.getSatellite().getCnName(),currentPlan.getId());
 			}
 		}
+		
+		// 标记入境
+		String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_TIME,
+				client.getSatellite().getEnName());
+		String redVal = DateUtil.formatByDefault(LocalDateTime.now());
+		ServiceUtil.util.redisService.set(redKey, redVal);
+				
+		//标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
+		String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, this.client.getSatellite().getId());
+		ServiceUtil.util.redisService.set(redisKey, currentPlan.getId());
+		
 		/* 通知 user模块，卫星过境 */
 		ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(this.client.getSatellite().getId(), 1);
 	}

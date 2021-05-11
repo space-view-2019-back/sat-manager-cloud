@@ -1,5 +1,6 @@
 package com.ht.cloud.config.rocketmq;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.PostConstruct;
@@ -15,10 +16,12 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +38,6 @@ public class WebSocketMsgConsumer {
 		DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
 				RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
 		consumer.setNamesrvAddr(rocketMQProperties.getNameServer());
-
 		// 消费者去broker拉取消息时，一次拉取多少条
 		consumer.setPullBatchSize(1024);
 		// 消费线程数最大值
@@ -59,9 +61,20 @@ public class WebSocketMsgConsumer {
 					}
 					String msgInfo = new String(msg.getBody());
 					log.info("<<<===== {} ===>>>", msgInfo);
-					WebSocketMessage message = JacksonUtil.parseObject(msgInfo, WebSocketMessage.class);
-					if(ObjectUtils.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
-						InfoWebSocket.onMessage(message);
+					String msgBody = new String(msg.getBody());
+					List<WebSocketMessage> messageList = new ArrayList<>();
+					//截取第一个字符串，判读是否为数组
+					if(StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+						messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {});
+					}else {
+						WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
+						messageList.add(message);
+					}
+					for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
+						WebSocketMessage message = messageList.get(index);
+						if(ObjectUtils.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
+							InfoWebSocket.onMessage(message);
+						}
 					}
 				}
 				return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;

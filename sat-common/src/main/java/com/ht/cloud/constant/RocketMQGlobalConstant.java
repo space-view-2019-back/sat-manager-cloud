@@ -3,9 +3,7 @@ package com.ht.cloud.constant;
 /**
  * Rocketmq推送常量类
  */
-public class RocketMQGlobalConstant {
-
-    /**
+public class RocketMQGlobalConstant { /**
      * 钉钉机器人推送渠道号
      * 推送内容： DingTalkMessage
      */
@@ -62,4 +60,4 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_SATELLITE_MANAGE_MSG = "topic_satellite_manage_msg";
     public static final String CONSUMER_SATELLITE_MANAGE_MSG = "consumer_satellite_manage_msg";
-}
+    }

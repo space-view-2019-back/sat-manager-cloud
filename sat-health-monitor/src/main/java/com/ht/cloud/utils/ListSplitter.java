@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 public class ListSplitter implements Iterator<List<Message>> {
-    private final int SIZE_LIMIT = 1000 * 1000;
+	/* 数据大小为2M */
+    private final int SIZE_LIMIT = 1000 * 1000 * 2;
     private final List<Message> messages;
     private int currIndex;
 

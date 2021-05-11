@@ -63,9 +63,6 @@ public class InstructionMessageConsumer {
 						InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getSatelliteId());
 						//需要开始指令前判
 						if(InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(message.getSendStatus())) {
-							//标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
-							String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, message.getSatelliteId());
-							redisService.set(redisKey, message.getTelemetryPlanId(), 60*60);
 							thread = new InstructionSendThread(message);
 							//放入map ,线程启动
 							InstructionSendCenter.satIdSendThreadMap.put(message.getSatelliteId(), thread);

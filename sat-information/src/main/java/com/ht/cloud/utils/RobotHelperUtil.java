@@ -1,8 +1,10 @@
 package com.ht.cloud.utils;
 
 import java.net.URLEncoder;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -56,8 +58,8 @@ public class RobotHelperUtil {
 			// 发送消息并@ 以下手机号联系人
 			OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
 			at.setAtMobiles(msg.getMobileList());
-			;
 			request.setAt(at);
+			markdownText.append("\n\n");
 			for (String mobile : msg.getMobileList()) {
 				markdownText.append("@").append(mobile).append(StringUtils.SPACE);
 			}
@@ -85,7 +87,7 @@ public class RobotHelperUtil {
 				msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
 
 		// 推送至日志MQ,清除信息
-		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH, ety, null,null);
+		SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH, ety, null,msg.getSatelliteId());
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 
 		return isSendSuccess;
@@ -129,15 +131,17 @@ public class RobotHelperUtil {
 	
 	public static void main(String[] args) {
 		DingTalkMessage msg = new DingTalkMessage();
-		msg.setContent("1111111111");
-		msg.setTitle("111111");
-		msg.setLevel(0);
+		msg.setContent("22222");
+		msg.setTitle("piao");
+		msg.setLevel(1);
 		msg.setIsAtAll(false);
+		List<String> mobileList = new ArrayList<>();
+		mobileList.add("18899776079");
+		msg.setMobileList(mobileList);
 		SDingTalkRobot robot = new SDingTalkRobot();
-		robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=7992f316d2d6ff23e58b505cb6f65ad9f9fc7308660cffe6443992004abab82e");
-		robot.setSignKey("SEC839e6224d60a5c95409ba3a0e9f146ff7d87023f87596e4c15a03a19fb141048");
-		robot.setLevel(0);
+		robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=9e7a0a0320ecde6378f7ffaaea744aed26466c29a455ddbbd3ccd95c4c09808d");
+		robot.setSignKey("SEC9a50b6b2b22ed687e8a5c8680706d8d18dd8d91a3e93116ee4b3ad8e433d20da");
+		robot.setLevel(1);
 		sendMessageByMarkdown(msg, robot);
-		
 	}
 }
