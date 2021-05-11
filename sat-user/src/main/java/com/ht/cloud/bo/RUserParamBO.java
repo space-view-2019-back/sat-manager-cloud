@@ -43,11 +43,11 @@ public class RUserParamBO implements Serializable {
     /**
      * 参数code
      */
-    private String code;
+    private String paraCode;
     /**
      * 参数名
      */
-    private String paramName;
+    private String paraName;
     /**
      * 卫星名
      */

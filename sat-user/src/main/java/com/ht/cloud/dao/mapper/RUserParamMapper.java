@@ -16,5 +16,5 @@ import java.util.List;
  */
 public interface RUserParamMapper extends BaseMapper<RUserParam> {
 
-    List<RUserParamBO> querySubscribeInfo(Long userId);
+    List<RUserParamBO> querySubscribeInfo(Long userId,Long satelliteId);
 }

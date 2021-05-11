@@ -16,5 +16,5 @@ import java.util.List;
  */
 public interface IRUserParamService extends IService<RUserParam> {
 
-    List<RUserParamBO> querySubscribeInfo(Long userId);
+    List<RUserParamBO> querySubscribeInfo(Long userId,Long satelliteId);
 }

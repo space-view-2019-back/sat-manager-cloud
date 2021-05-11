@@ -57,14 +57,16 @@ public class UserController {
     IBParamService paramService;
     @Autowired
     ISServiceLogService logService;
+    @Autowired
+    IRUserSequenceService userSequenceService;
 
     /**
      * 登录
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername,user.getUsername()).one();
-        return userService.login(user,user1);
+        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername, user.getUsername()).one();
+        return userService.login(user, user1);
     }
 
     /**
@@ -395,4 +397,26 @@ public class UserController {
         List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
         return CommonResponse.success();
     }
+
+    /**
+     * 用户自定义快速序列
+     *
+     * @param satelliteId  卫星id
+     * @param userSequence 快速队列信息
+     * @param request      请求
+     * @return null
+     */
+    @RequestMapping(value = "/addQuickSequence")
+    public CommonResponse addQuickSequence(String[] arr, Long satelliteId,RUserSequence userSequence, HttpServletRequest request) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        RUserSequence sequence = new RUserSequence();
+        sequence.setContent(String.valueOf(arr));
+        sequence.setUserId(userId);
+        sequence.setSatelliteId(satelliteId);
+        sequence.setName(userSequence.getName());
+        sequence.setDesc(userSequence.getDesc());
+        userSequenceService.save(sequence);
+        return CommonResponse.success("添加成功");
+    }
+
 }

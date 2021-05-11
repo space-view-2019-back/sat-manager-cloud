@@ -84,8 +84,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("password", password);
         }};
         //记录用户登录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + "在" + LocalDateTime.now() + "登录系统", user1.getId(), null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
+        //SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + "在" + LocalDateTime.now() + "登录系统", user1.getId(), null);
+        //ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return authFeignService.getAccessToken(params);
     }
 

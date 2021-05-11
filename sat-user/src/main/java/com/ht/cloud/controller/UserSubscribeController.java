@@ -88,8 +88,10 @@ public class UserSubscribeController {
      * 查询所有订阅信息
      */
     @RequestMapping("/queryAllSubscribe")
-    public CommonResponse<List<RUserParamBO>> querySubscribeInfo(Long userId) {
-        List<RUserParamBO> userParamList = userParamService.querySubscribeInfo(userId);
+    public CommonResponse<List<RUserParamBO>> querySubscribeInfo(Long satelliteId,HttpServletRequest request) {
+        //获取用户ID
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List<RUserParamBO> userParamList = userParamService.querySubscribeInfo(userId,satelliteId);
         return CommonResponse.success(userParamList);
     }
 
