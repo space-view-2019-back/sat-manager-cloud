@@ -26,10 +26,10 @@ public class CalculateUtil {
         StringBuilder decryptedDataSB = new StringBuilder();
 
         int index = 0;
-        int len = xorKey.length();
+        int len = xorContent.length();
         int stepLen = 12;// 步进stepLen/2字节
 
-        String tripleXorHexValue = StrUtil.repeatByLength(xorContent, stepLen);
+        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
         Long xorValue = Long.parseLong(tripleXorHexValue, 16);// 6个字节
 
 
@@ -43,7 +43,7 @@ public class CalculateUtil {
             }
 
             // 取stepLen/2个字节
-            String calcByte = xorKey.substring(index, index + stepLen);
+            String calcByte = xorContent.substring(index, index + stepLen);
             // 进行双字节异或操作
             String decryptedDataTemp = "";
 
@@ -101,22 +101,66 @@ public class CalculateUtil {
     /**
      * 计算累加校验和
      *
-     * @param content 计算内容，十六进制
+     * @param hexData 计算内容，十六进制
      */
-    public static String getXorSum(String content) {
-        int total = 0;
-        int len = content.length();
+    public static String getXorSumForHex(String hexData) {
+        int totalSingle = 0;
+        int len = hexData.length();
         int index = 0;
         while (index < len) {
             // 双字节累加
-            String s = content.substring(index, index + 4);
+            String s1 = hexData.substring(index, index + 4);
+            totalSingle = totalSingle ^ Integer.parseInt(s1, 16);
+            index += 4;
+        }
+
+        /* 取低2字节 */
+        int mod = totalSingle & 0xFFFF;
+
+        return HexUtil.toFixedLengthHexString(mod, 4);
+    }
+
+    /**
+     * 计算累加校验和
+     *
+     * @param hexData 计算内容，十六进制
+     */
+    public static String getCheckSumForHex(String hexData) {
+        int len = hexData.length();
+        int index = 0;
+        int total = 0;
+        while (index < len) {
+            // 双字节累加
+            String s = hexData.substring(index, index + 4);
             total += Integer.parseInt(s, 16);
             index += 4;
         }
 
         /*取低2字节*/
         int mod = total & 0xFFFF;
-        return HexUtil.toFixedLengthHexString((long) mod, 4).toUpperCase();
+        return HexUtil.toFixedLengthHexString(mod, 4);
+    }
+
+    /**
+     * 计算累加校验和
+     *
+     * @param binData 计算内容，二进制
+     */
+    public static String getCheckSumForBin(String binData) {
+        int len = binData.length();
+
+        int index = 0;
+        int total = 0;
+        while (index < len) {
+            // 双字节累加
+            String s = binData.substring(index, index + 16);
+            total += Integer.parseInt(s, 2);
+            index += 16;
+        }
+
+        /*取低2字节*/
+        int mod = total & 0xFFFF;
+        return HexUtil.toFixedLengthBinString(mod, 16);
     }
 
     /**

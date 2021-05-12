@@ -219,20 +219,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
     @Override
     public void calcCheckSum() {
-        int len = this.calcCheckSumData.length();
-
-        int index = 0;
-        int total = 0;
-        while (index < len) {
-            // 双字节累加
-            String s = this.calcCheckSumData.substring(index, index + 16);
-            total += Integer.parseInt(s, 2);
-            index += 16;
-        }
-
-        /*取低2字节*/
-        int mod = total & 0xFFFF;
-        this.calcCheckSum = HexUtil.toFixedLengthBinString((long) mod, 16);
+        this.calcCheckSum = CalculateUtil.getCheckSumForBin(this.calcCheckSumData);
     }
 
     @Override

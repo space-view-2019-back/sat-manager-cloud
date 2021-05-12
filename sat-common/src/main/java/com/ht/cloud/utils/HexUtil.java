@@ -38,22 +38,24 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * 将正数转为指定长度的十六进制字符串，长度不够则前面补0
      */
-    public static String toFixedLengthHexString(Long num, Integer length) {
-        if (num < 0) {
+    public static String toFixedLengthHexString(Number num, Integer length) {
+        long numL = Long.parseLong(num.toString());
+        if (numL < 0) {
             return "0";
         }
-        String hexStr = Long.toHexString(num);
+        String hexStr = Long.toHexString(numL);
         return StrUtil.padPre(hexStr.toUpperCase(), length, '0');
     }
 
     /**
      * 将正数转为指定长度的二进制字符串，长度不够则前面补0
      */
-    public static String toFixedLengthBinString(Long num, Integer length) {
-        if (num < 0) {
+    public static String toFixedLengthBinString(Number num, Integer length) {
+        long numL = Long.parseLong(num.toString());
+        if (numL < 0) {
             return "0";
         }
-        String binStr = Long.toBinaryString(num);
+        String binStr = Long.toBinaryString(numL);
         return StrUtil.padPre(binStr.toUpperCase(), length, '0');
     }
 
