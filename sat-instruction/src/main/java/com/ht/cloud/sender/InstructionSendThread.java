@@ -25,8 +25,8 @@ import com.ht.cloud.enums.InstructionStageTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.util.StringUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -112,7 +112,7 @@ public class InstructionSendThread extends Thread {
 			return ;
 		}
 		/* 获取当前圈次指令 */
-		List<RTelemetryPlanInstruction> insList = ServiceUtil.util.rtelemetryPlanInstructionService
+		List<RTelemetryPlanInstruction> insList = ServiceUtil.util.telemetryPlanInstructionService
 				.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionData.getTelemetryPlanId())
 				.ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus())
 				.orderByAsc(RTelemetryPlanInstruction::getSort).list();
@@ -421,7 +421,7 @@ public class InstructionSendThread extends Thread {
 					"satelliteTime");
 	        if (null != currentSatelliteTime) {
 	            /* 获取指令原始状态 */
-	            RTelemetryPlanInstruction oldInstruction = ServiceUtil.util.rtelemetryPlanInstructionService.getById(instructionId);
+	            RTelemetryPlanInstruction oldInstruction = ServiceUtil.util.telemetryPlanInstructionService.getById(instructionId);
 	            Integer oldStatus = ObjectUtils.isEmpty(oldInstruction.getSendStatus()) ? 0 : oldInstruction.getSendStatus();
 	            String oldStatusDesc = ObjectUtils.isEmpty(oldInstruction.getSendDesc()) ? StringUtil.EMPTY : oldInstruction.getSendDesc();
 	            if (!newStatus.equals(oldStatus)) {
@@ -441,7 +441,7 @@ public class InstructionSendThread extends Thread {
 	        }
 	        instruction.setUpdateTime(LocalDateTime.now());
 	        /* 变更指令表中当前指令状态 */
-	        ServiceUtil.util.rtelemetryPlanInstructionService.lambdaUpdate()
+	        ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
 	                .eq(RTelemetryPlanInstruction::getId, instructionId)
 	                .set(RTelemetryPlanInstruction::getSendStatus, newStatus)
 	                .set(RTelemetryPlanInstruction::getUpdateTime, instruction.getUpdateTime())

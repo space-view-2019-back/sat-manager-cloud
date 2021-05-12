@@ -10,7 +10,7 @@ import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.util.StringUtil;
+import com.ht.cloud.utils.StringUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ParamValidateUtil;
 

@@ -29,7 +29,7 @@ import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
@@ -64,7 +64,7 @@ public class InstructionController {
         Long telemetryPlanId = validateSatelliteEntry(satelliteId);
         if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
             /* 获取当前圈次指令 */
-            List<RTelemetryPlanInstruction> instructionList = ServiceUtil.util.rtelemetryPlanInstructionService
+            List<RTelemetryPlanInstruction> instructionList = ServiceUtil.util.telemetryPlanInstructionService
                     .lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
                     .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
                     .orderByAsc(RTelemetryPlanInstruction::getSort).list();

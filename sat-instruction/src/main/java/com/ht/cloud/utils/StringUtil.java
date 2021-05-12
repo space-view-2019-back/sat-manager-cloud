@@ -1,4 +1,4 @@
-package com.ht.cloud.util;
+package com.ht.cloud.utils;
 
 /**
  * 
