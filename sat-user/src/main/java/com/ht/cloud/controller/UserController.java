@@ -19,7 +19,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -59,6 +61,8 @@ public class UserController {
     ISServiceLogService logService;
     @Autowired
     IRUserSequenceService userSequenceService;
+    @Autowired
+    IBInstructionService instructionService;
 
     /**
      * 登录
@@ -214,7 +218,7 @@ public class UserController {
         userRoleService.saveBatch(userRoleList);
         // 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId, null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, JacksonUtil.toJsonString(log));
         return CommonResponse.success();
     }
 
@@ -257,21 +261,13 @@ public class UserController {
     }
 
     /**
-     * 查询用户-角色列表
-     */
-    @RequestMapping(value = "/queryRoleByUserId", method = {RequestMethod.GET})
-    public CommonResponse<List<RUserRole>> queryRoleByUserId(@RequestParam("userId") Long userId) {
-        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).orderByAsc(RUserRole::getRoleId).list();
-        return CommonResponse.success(userRoleList);
-    }
-
-    /**
      * 退出登录
      */
     @RequestMapping("/logout")
     public CommonResponse logout(SUser user) {
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户 " + user.getUsername() + "退出登录", user.getId(), null);
+        String data = new SimpleDateFormat("yyyy"+"年"+"MM"+"月"+"dd"+"日"+"hh"+"点"+"mm"+"分"+"ss"+"秒").format(new Date());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户: " + user.getUsername()+" 在"+data + "退出登录", user.getId(), null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -393,30 +389,80 @@ public class UserController {
      * 获取用户登录信息
      */
     @RequestMapping("/queryLoginRecord")
-    public CommonResponse queryLoginRecord(Long id) {
+    public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
         List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
-        return CommonResponse.success();
+        return CommonResponse.success(logList);
     }
 
     /**
      * 用户自定义快速序列
      *
-     * @param satelliteId  卫星id
-     * @param userSequence 快速队列信息
-     * @param request      请求
+     * @param satelliteId 卫星id
+     * @param request     请求
      * @return null
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] arr, Long satelliteId,RUserSequence userSequence, HttpServletRequest request) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
-        sequence.setContent(String.valueOf(arr));
+        List<Object> list = new ArrayList<>();
+        if (insList.length > 0) {
+            for (Object o : insList) {
+                list.add(o);
+            }
+        }
+        sequence.setContent(String.valueOf(list).replaceAll("(?:\\[|null|\\]| +)", ""));
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
-        sequence.setName(userSequence.getName());
-        sequence.setDesc(userSequence.getDesc());
+        sequence.setName(name);
         userSequenceService.save(sequence);
         return CommonResponse.success("添加成功");
     }
 
+    /**
+     * 查询快速列表
+     *
+     * @param request
+     * @return
+     */
+    @RequestMapping(value = "/querySequenceList")
+    public CommonResponse<List<RUserSequence>> queryQuickSequence(Long satelliteId, HttpServletRequest request) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List<RUserSequence> sequenceList = userSequenceService.lambdaQuery()
+                .select(RUserSequence::getId, RUserSequence::getName, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
+                .eq(RUserSequence::getSatelliteId, satelliteId).list();
+        for (RUserSequence userSequence : sequenceList) {
+            List<Long> insId = new ArrayList<>();
+            for (String idStr : userSequence.getContent().split(",")) {
+                insId.add(Long.valueOf(idStr));
+            }
+            List<BInstruction> instructions = instructionService.lambdaQuery().
+                    select(BInstruction::getId, BInstruction::getCode, BInstruction::getName).
+                    in(BInstruction::getId, insId).list();
+            userSequence.setInstructionList(instructions);
+        }
+        return CommonResponse.success(sequenceList);
+    }
+
+    /**
+     * 查询用户-角色列表
+     */
+    @RequestMapping(value = "/queryRoleByUserId", method = {RequestMethod.GET})
+    public CommonResponse<List<RUserRole>> queryRoleByUserId(@RequestParam("userId") Long userId) {
+        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).orderByAsc(RUserRole::getRoleId).list();
+        for (RUserRole userRole : userRoleList) {
+            List<Long> roleIds = new ArrayList<>();
+            roleIds.add(userRole.getRoleId());
+            List<SRole> roles = roleService.lambdaQuery().in(SRole::getId, roleIds).list();
+            userRole.setRoleList(roles);
+        }
+        return CommonResponse.success(userRoleList);
+    }
+
+
+    @RequestMapping(value = "/removeSequenceList")
+    public CommonResponse removeSequenceList(Long id) {
+        userSequenceService.lambdaUpdate().eq(RUserSequence::getId, id).remove();
+        return CommonResponse.success();
+    }
 }

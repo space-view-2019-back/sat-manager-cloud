@@ -1,11 +1,13 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.util.List;
 
 /**
  * <p>
@@ -37,5 +39,7 @@ public class RUserRole implements Serializable {
      */
     private Long roleId;
 
+    @TableField (exist = false)
+    List<SRole> roleList;
 
 }

@@ -3,12 +3,14 @@ package com.ht.cloud.controller;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RUserParamBO;
 import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +44,8 @@ public class UserSubscribeController {
     IBParamService paramService;
     @Autowired
     IBSatelliteService satelliteService;
+    @Autowired
+    IRedisService redisService;
 
     /**
      * 用户订阅信息
@@ -54,12 +58,15 @@ public class UserSubscribeController {
         //保存订阅信息,订阅参数信息
         userParamService.saveOrUpdate(userParam);
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-        BParam param = paramService.lambdaQuery().eq(BParam::getId, userParam.getParamId()).one();
+        BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
+                userParam.getParamId().toString()).toString(), BParam.class);
+        //刷新用户订阅信息redis缓存
+        ServiceUtil.serviceUtil.satHealthMonitorFeignService.initUserParamCache();
         //记录用户登录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
-                "用户:" + user.getUsername() + "在" + LocalDateTime.now() + "订阅了参数" + param.getParaName(), userParam.getId(),
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
+                "用户:" + user.getUsername() + "在 " + LocalDateTime.now() + "订阅了参数: " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return CommonResponse.success("订阅成功");
     }
 
@@ -71,16 +78,19 @@ public class UserSubscribeController {
      */
     @RequestMapping(value = "/deleteSubscribe")
     public CommonResponse<String> deleteSubscribe(@RequestBody RUserParam userParam) {
-        //保存订阅信息,订阅参数信息
+        /*保存订阅信息,订阅参数信息*/
         Long id = userParam.getId();
         userParamService.lambdaUpdate().eq(RUserParam::getId, id).remove();
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-        BParam param = paramService.lambdaQuery().eq(BParam::getId, userParam.getParamId()).one();
-        //记录用户登录日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
+        BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
+                userParam.getParamId().toString()).toString(), BParam.class);
+        /*刷新用户订阅信息redis缓存*/
+        ServiceUtil.serviceUtil.satHealthMonitorFeignService.initUserParamCache();
+        /*记录用户取消订阅参数日志*/
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_UNSUBSCRIBE,
                 "用户:" + user.getUsername() + "在" + LocalDateTime.now() + "取消订阅了参数 " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_PARAM_CHECK_DATA_MSG, log);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return CommonResponse.success("取消订阅成功");
     }
 
@@ -88,10 +98,10 @@ public class UserSubscribeController {
      * 查询所有订阅信息
      */
     @RequestMapping("/queryAllSubscribe")
-    public CommonResponse<List<RUserParamBO>> querySubscribeInfo(Long satelliteId,HttpServletRequest request) {
+    public CommonResponse<List<RUserParamBO>> querySubscribeInfo(Long satelliteId, HttpServletRequest request) {
         //获取用户ID
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserParamBO> userParamList = userParamService.querySubscribeInfo(userId,satelliteId);
+        List<RUserParamBO> userParamList = userParamService.querySubscribeInfo(userId, satelliteId);
         return CommonResponse.success(userParamList);
     }
 
@@ -119,9 +129,9 @@ public class UserSubscribeController {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
         List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
         String userIds = "";
-        for(int i=0;i<userParamList.size();i++) {
+        for (int i = 0; i < userParamList.size(); i++) {
             for (int j = userParamList.size() - 1; j > i; j--) {
-                if (userParamList.get(j).getUserId().equals(userParamList.get(i).getUserId())){
+                if (userParamList.get(j).getUserId().equals(userParamList.get(i).getUserId())) {
                     userParamList.remove(j);
                 }
             }

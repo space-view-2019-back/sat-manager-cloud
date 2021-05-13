@@ -1,15 +1,15 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.RUserSequence;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.RUserSequence;
 
 /**
  * <p>
  *  服务类
  * </p>
  *
- * @author JiachengLai
- * @since 2021-05-11
+ * @author LJH
+ * @since 2021-05-13
  */
 public interface IRUserSequenceService extends IService<RUserSequence> {
 

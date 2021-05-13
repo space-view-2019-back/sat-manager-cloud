@@ -5,6 +5,7 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IRUserParamService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -28,6 +29,8 @@ public class ParamController {
     private IBParamService ibParamService;
     @Autowired
     private ISUserService userService;
+    @Autowired
+    private IRUserParamService userParamService;
 
     /**
      * 查询卫星下所有的参数
@@ -101,5 +104,13 @@ public class ParamController {
         // 取交集
         conditionParams.removeIf(e -> !userParamIdSet.contains(e.getId()));
         return CommonResponse.success(conditionParams);
+    }
+
+    /**
+     * 刷新用户订阅参数缓存
+     */
+    @RequestMapping("/initUserParamCache")
+    public void initUserParamCache(){
+        userParamService.initUserParamCache();
     }
 }

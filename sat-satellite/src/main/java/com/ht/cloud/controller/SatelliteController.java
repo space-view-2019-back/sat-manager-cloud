@@ -3,17 +3,12 @@ package com.ht.cloud.controller;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
-
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -146,6 +141,27 @@ public class SatelliteController {
         return CommonResponse.success("ok");
 
     }
+    /**
+     *
+     * 返回当前卫星过境时的圈次信息
+     * @param satelliteId 卫星ID
+     * @return　圈次信息
+     */
+    @ResponseBody
+    @RequestMapping(value = "/telemetryPlan", method = {RequestMethod.POST})
+    public CommonResponse<Object> transitTime(@RequestParam Long satelliteId) {
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
+        Object objData = redisService.get(redisKey);
+        if (ObjectUtils.isNotEmpty(objData)) {
+            return CommonResponse.validateError("当前卫星已出境");
+        }
+        BTelemetryPlan  telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
+                BTelemetryPlan::getScheduledStartTime,
+                BTelemetryPlan::getScheduledEndTime,
+                BTelemetryPlan::getActualStartTime,
+                BTelemetryPlan::getActualEndTime).eq(BTelemetryPlan::getId, Long.valueOf(objData.toString())).one();
+        return CommonResponse.success(telemetryPlan);
+    }
 
     /**
      * 修改或新增卫星信息
@@ -176,27 +192,4 @@ public class SatelliteController {
 
         return CommonResponse.success();
     }
-    
-    /**
-     * 
-     * 返回当前卫星过境时的圈次信息
-     * @param satelliteId 卫星ID
-     * @return　圈次信息
-     */
-    @ResponseBody
-    @RequestMapping(value = "/telemetryPlan", method = {RequestMethod.POST})
-    public CommonResponse<Object> transitTime(@RequestParam Long satelliteId) {
-    	 String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
-         Object objData = redisService.get(redisKey);
-         if (ObjectUtils.isNotEmpty(objData)) {
-        	 return CommonResponse.validateError("当前卫星已出境");
-         }
-         BTelemetryPlan  telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
-        		 BTelemetryPlan::getScheduledStartTime,
-        		 BTelemetryPlan::getScheduledEndTime,
-        		 BTelemetryPlan::getActualStartTime,
-        		 BTelemetryPlan::getActualEndTime).eq(BTelemetryPlan::getId, Long.valueOf(objData.toString())).one();
-         return CommonResponse.success(telemetryPlan);
-    }
-    
 }

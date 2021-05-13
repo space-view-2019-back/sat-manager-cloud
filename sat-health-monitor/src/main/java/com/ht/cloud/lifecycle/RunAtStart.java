@@ -1,31 +1,24 @@
 package com.ht.cloud.lifecycle;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.log4j.Log4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRUserParamService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-
-import lombok.extern.log4j.Log4j;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -60,6 +53,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheParam();
         this.cacheBSatellites();
         this.initUserParamCache();
+        this.partitionBPrameDataParamIdTable();
     }
 
     /**
@@ -75,8 +69,8 @@ public class RunAtStart implements ApplicationRunner {
      * 为pg库b_param_data表创建satellite_paramid分区
      */
     public void partitionBPrameDataParamIdTable() {
-        ibParamDataService.list().forEach(sat -> {
-            ibParamDataService.createSatelliteIdParamIdListPartitionTable(sat.getSatelliteId(), sat.getParamId());
+        paramService.list().forEach(param -> {
+            ibParamDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
         });
     }
 
@@ -139,12 +133,12 @@ public class RunAtStart implements ApplicationRunner {
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, satelliteIdBSatelliteMap);
     }
-    
+
     /**
      * 缓存用户订阅参数及手机号
      */
     public void initUserParamCache() {
-    	userParamService.initUserParamCache();
+        userParamService.initUserParamCache();
     }
 }
 

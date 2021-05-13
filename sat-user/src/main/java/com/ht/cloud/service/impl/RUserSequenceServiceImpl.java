@@ -1,9 +1,9 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.RUserSequence;
-import com.ht.cloud.dao.mapper.RUserSequenceMapper;
-import com.ht.cloud.service.IRUserSequenceService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RUserSequenceMapper;
+import com.ht.cloud.entity.RUserSequence;
+import com.ht.cloud.service.IRUserSequenceService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -11,8 +11,8 @@ import org.springframework.stereotype.Service;
  *  服务实现类
  * </p>
  *
- * @author JiachengLai
- * @since 2021-05-11
+ * @author LJH
+ * @since 2021-05-13
  */
 @Service
 public class RUserSequenceServiceImpl extends ServiceImpl<RUserSequenceMapper, RUserSequence> implements IRUserSequenceService {

@@ -2,7 +2,9 @@ package com.ht.cloud.lifeCycle;
 
 import com.ht.cloud.bo.MenuBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.RUserParam;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.service.IRUserParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISUserService;
@@ -27,14 +29,18 @@ public class RunAtStart implements ApplicationRunner {
     ISMenuService isMenuService;
     @Autowired
     ISUserService userService;
+    @Autowired
+    IRUserParamService userParamService;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        this.getEntityByCache();
+        this.cacheUserMenu();
+        this.cacheUserParam();
+        this.cacheUser();
     }
 
     //缓存用户所拥有的菜单信息到Redis
-    public void getEntityByCache() {
+    public void cacheUserMenu() {
         //获取所有userId
         Long userId = null;
         List<SUser> allUser = userService.list();
@@ -43,9 +49,34 @@ public class RunAtStart implements ApplicationRunner {
             List<MenuBO> allMenu = isMenuService.getMenuByUserId(userId);
             Map<Long, List<MenuBO>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(MenuBO::getUserId));
             userIdMenuMap.forEach((uId, menuList) -> {
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU,uId.toString(),JacksonUtil.toJsonString(menuList));
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU, uId.toString(), JacksonUtil.toJsonString(menuList));
             });
         }
+    }
+
+    //缓存用户订阅信息到Redis
+    public void cacheUserParam() {
+        //获取所有userId
+        Long userId = null;
+        List<SUser> allUser = userService.list();
+        for (SUser user : allUser) {
+            userId = user.getId();
+            List<RUserParam> allMenu = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).list();
+            Map<Long, List<RUserParam>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserParam::getUserId));
+            userParamMap.forEach((uId, paramList) -> {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+            });
+        }
+    }
+
+    //缓存用户到Redis
+    public void cacheUser() {
+        List<SUser> userList = userService.list();
+        Map<String, String> userMap = new HashMap<>();
+        userList.forEach(user -> {
+            userMap.put(String.valueOf(user.getId()), JacksonUtil.toJsonString(user));
+        });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USER, userMap);
     }
 }
 
