@@ -152,7 +152,7 @@ public class SatelliteController {
     public CommonResponse<Object> transitTime(@RequestParam Long satelliteId) {
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
         Object objData = redisService.get(redisKey);
-        if (ObjectUtils.isNotEmpty(objData)) {
+        if (ObjectUtils.isEmpty(objData)) {
             return CommonResponse.validateError("当前卫星已出境");
         }
         BTelemetryPlan  telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
