@@ -5,6 +5,7 @@ import java.util.List;
 
 import javax.annotation.PostConstruct;
 
+import cn.hutool.core.util.ObjectUtil;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
@@ -25,7 +26,6 @@ import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
 import lombok.extern.slf4j.Slf4j;
-import net.logstash.logback.encoder.org.apache.commons.lang3.ObjectUtils;
 
 @Slf4j
 @Component
@@ -72,7 +72,7 @@ public class WebSocketMsgConsumer {
 					}
 					for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
 						WebSocketMessage message = messageList.get(index);
-						if(ObjectUtils.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
+						if(ObjectUtil.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
 							InfoWebSocket.onMessage(message);
 						}
 					}
