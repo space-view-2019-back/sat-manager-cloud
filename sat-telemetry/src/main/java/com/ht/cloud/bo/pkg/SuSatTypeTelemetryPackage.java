@@ -1,5 +1,6 @@
 package com.ht.cloud.bo.pkg;
 
+import cn.hutool.core.util.IdUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -168,7 +169,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /* 按包发送遥测参数消息给健康判读所用MQ */
         String message = JacksonUtil.toJsonString(paramDataList);
-        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, new SendCallback() {
+        String hashKey = String.valueOf(IdUtil.getSnowflake(1, 1).nextId());
+        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, hashKey, new SendCallback() {
             @Override
             public void onSuccess(SendResult sendResult) {
                 //发送失败
