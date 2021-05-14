@@ -176,7 +176,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         } else {
             isValid = ParamValidateUtil.validateAbnormalStatus(paramValue.intValue(), split);
         }
-        if (!isValid) {
+        if (isValid) {
             return null;
         }
         String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:") + "\n\n"
