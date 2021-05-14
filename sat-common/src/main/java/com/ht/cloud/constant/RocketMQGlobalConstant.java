@@ -41,8 +41,8 @@ public class RocketMQGlobalConstant { /**
     /**
      * 指令健康状态判读前判渠道号
      */
-    public static final String TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG = "topic_instruction_prejudge_data_msg";
-    public static final String CONSUMER_INSTRUCTION_PREJUDGE_DATA_MSG = "consumer_instruction_prejudge_data_msg";
+    public static final String TOPIC_INSTRUCTION_STATUS_MSG = "topic_instruction_status_msg";
+    public static final String CONSUMER_INSTRUCTION_STATUS_MSG_GROUP = "consumer_instruction_status_msg_group";
 
 
     /**

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
@@ -33,4 +34,23 @@ public class TcpServiceController {
 		}
 		return clientInfo.sendInstructions(data) ? CommonResponse.success(): CommonResponse.error("指令发送失败！");
 	}
+	
+	
+	/**
+	 * tcp 断线重连
+	 * @return
+	 */
+	@RequestMapping(value = "/reconnectServer", method = RequestMethod.POST)
+	public CommonResponse<Boolean> reconnectServer(@RequestParam("satelliteId") Long satelliteId) {
+		//匹配对应的卫星指令发送服务
+		BaseInstructionClient clientInfo = InstructionFactory.getInstance().get(satelliteId);
+		// 匹配失败，
+		if (null == clientInfo) {
+			return CommonResponse.error("未找到相应的卫星指令发送服务...");
+		}
+		//断线重连
+		clientInfo.reconnect();
+		return CommonResponse.success();
+	}
+	
 }

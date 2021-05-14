@@ -112,7 +112,7 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 				sendData.setSatelliteName(client.getSatellite().getCnName());
 				sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
 				/* CALL 指令 MQ##### */
-				ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_PREJUDGE_DATA_MSG,sendData);
+				ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG,sendData);
 				log.info("卫星ID {},圈次指令Id{},已推送至MQ，等待中止操作",sendData.getSatelliteName(),sendData.getTelemetryPlanId());
 			}
 		}
@@ -196,9 +196,10 @@ public class BaseReceiveClientHandler extends BaseClientHandler {
 		ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
 		log.info("{} 发送遥测参数接收结束消息到钉钉",client.getSatellite().getCnName());
 		
-		/* 停止指令发送程序 */
+		/* 暂停指令发送程序 */
 		if (null != instructionClient) {
-			log.info("{} 遥测接收结束,CALL service 停止指令上注",client.getSatellite().getCnName());
+			log.info("{} 遥测接收结束,CALL MQ暂停指令上注",client.getSatellite().getCnName());
+			instructionClient.suspendSendInstructions(currentPlan);
 		}
 		/* 记录遥测结束时间 */
 		LocalDateTime now = DateUtil.nowWithoutMillisecond();

@@ -84,7 +84,7 @@ public class ServiceUtil {
 	
 	@Autowired
 	public SatHealthMonitorFeignService satHealthMonitorFeignService;
-
+	
 	@PostConstruct
 	public void init() {
 		util = this;

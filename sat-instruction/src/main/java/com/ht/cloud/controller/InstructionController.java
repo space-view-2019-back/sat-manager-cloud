@@ -12,25 +12,28 @@ import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
 
@@ -301,4 +304,55 @@ public class InstructionController {
                 list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
         return CommonResponse.success(insMap);
     }
+    
+    
+    /**
+     * 根据卫星ID包装指令内容
+     * @param satelliteId 卫星id
+     * @param content 待包装的指令内容
+     * @param insType 指令类型
+     * @return 包装好的指令内容
+     */
+    @RequestMapping(value = "/generateInstruction")
+    public CommonResponse<String> generateInstruction(Long satelliteId,String content,Integer insType) {
+    	InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+        InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
+    	 switch (insTypeEnum) {
+    	 	//直接指令
+    		case DIRECT_INSTRUCTION:
+    			return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
+    		//间接指令
+    		case INDIRECT_INSTRUCTION:
+    			return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
+    		default:
+    			break;
+    		}
+         return CommonResponse.error("generateInstruction 参数错误");
+    }
+    
+    /**
+     * 根据 指令模板包装 生成指令块
+     * @param satelliteId 卫星id
+     * @param templateId 指令模板ID
+     * @param configMap  模板配置
+     * @param startTime	 任务开始时间
+     * @param endTime	任务结束时间
+     * @return 指令块
+     */
+    @PostMapping(value = "/generateInstructionBlock")
+    public CommonResponse<String> generateInstructionBlock(@RequestBody Map<String,Object> paramMap) {
+    	String startTime=paramMap.get("startTime").toString(),
+    		   endTime=paramMap.get("endTime").toString();
+    	Long templateId = Long.valueOf(paramMap.get("templateId").toString()),
+    			satelliteId = Long.valueOf(paramMap.get("satelliteId").toString());
+    	@SuppressWarnings("unchecked")
+		Map<Long, String> configMap = (Map<Long, String>) paramMap.get("configMap");
+    	InstructionFactory susatInstructionFactory = new InstructionFactory(satelliteId);
+        try {
+        	return CommonResponse.success(susatInstructionFactory.generateInstructionBlock(templateId, configMap, startTime, endTime));
+        }catch (Exception e) {
+        	return CommonResponse.error(e.getMessage());
+		}
+    }
+   
 }

@@ -21,4 +21,15 @@ public enum InstructionStatusEnum {
     REMOVE(52);
 
     private Integer status;
+    
+    public static InstructionStatusEnum getEnum(Integer status) {
+    	InstructionStatusEnum[] enums = InstructionStatusEnum.values();
+        for (InstructionStatusEnum temp : enums) {
+            if (temp.getStatus().equals(status)) {
+                return temp;
+            }
+        }
+        return null;
+    }
+    
 }
