@@ -1,19 +1,21 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.util.List;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
- * @author JiachengLai
- * @since 2021-05-11
+ * @author LJH
+ * @since 2021-05-13
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -38,11 +40,6 @@ public class RUserSequence implements Serializable {
     private String content;
 
     /**
-     * 序列描述
-     */
-    private String desc;
-
-    /**
      * satellite表主键
      */
     private Long satelliteId;
@@ -51,6 +48,11 @@ public class RUserSequence implements Serializable {
      * user表主键
      */
     private Long userId;
+    /**
+     * 快速队列包含的指令集合
+     */
+    @TableField(exist = false)
+    private List<BInstruction> instructionList;
 
 
 }

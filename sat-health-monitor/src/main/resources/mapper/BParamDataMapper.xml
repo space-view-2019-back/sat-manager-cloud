@@ -5,14 +5,15 @@
     <update id="createSatelliteIdListPartitionTable">
          CREATE TABLE if not exists b_param_data_${satelliteId}
             PARTITION OF b_param_data
-            FOR VALUES IN ( ${satelliteId} );
+            FOR VALUES IN ( ${satelliteId} )
+            PARTITION BY LIST ( param_id );
     </update>
 
     <update id="createSatelliteIdParamIdListPartitionTable">
         CREATE TABLE if not exists
             b_param_data_${satelliteId}_${paramId}
             PARTITION OF b_param_data_${satelliteId}
-            FOR VALUES IN (${paramId});;
+            FOR VALUES IN (${paramId});
     </update>
 
 

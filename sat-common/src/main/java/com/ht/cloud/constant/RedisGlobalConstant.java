@@ -135,7 +135,10 @@ public class RedisGlobalConstant {
 	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
 	 */
 	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITE:ID:%s:TELEMETRYPLAN";
-
+	/**
+	 * 缓存订阅了某个参数的所有用户
+	 */
+	public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_PARAMID ="SMC:HEALTHMONITOR:USERPARAM:PARAMID";
 	/*
 	 * ===================== sat-health-monitor模块Redis Keys========================================
 	 */
@@ -201,7 +204,12 @@ public class RedisGlobalConstant {
 	/**
 	 * key userID 缓存用户所拥有的菜单
 	 */
-	public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU";
+	public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU:USERID";
+	/**
+	 * key paramId 缓存用户订阅的参数信息
+	 */
+	public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM";
+	public static final String HASH_SMC_USER_USER ="SMC:USER:USER:USERID";
 	/* =====================sat-satellite====================== */
 	/**
 	 * key satellite 缓存所有的两行数
@@ -224,5 +232,10 @@ public class RedisGlobalConstant {
 	 * TELEMETRY_PLAN_INSTRUCTION ID 圈次ID 获取发送指令的前后判参数信息InstructionParamVo
 	 */
 	public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s:PARAM";
+
+	/**
+	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
+	 */
+	public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
 
 }

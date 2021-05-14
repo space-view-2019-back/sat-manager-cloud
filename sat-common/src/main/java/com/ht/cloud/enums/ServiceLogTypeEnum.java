@@ -41,6 +41,8 @@ public enum ServiceLogTypeEnum {
     USER_SUBSCRIBE_MANAGE(SatGlobalConstant.SAT_USER, 17, true, "订阅管理"),
     USER_LOGIN(SatGlobalConstant.SAT_USER, 19, true, "用户登录"),
     USER_LOGOUT(SatGlobalConstant.SAT_USER, 20, true, "用户退出"),
+    USRE_SUBSCRIPTION(SatGlobalConstant.SAT_USER, 21, true, "用户新增参数订阅"),
+    USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 22, true, "用户取消参数订阅"),
     /* sat-health-monitor */
     PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 18, true, "参数判读");
 

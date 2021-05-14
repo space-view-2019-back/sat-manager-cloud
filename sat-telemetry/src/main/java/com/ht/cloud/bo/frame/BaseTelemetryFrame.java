@@ -1,5 +1,17 @@
 package com.ht.cloud.bo.frame;
 
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
+
+import java.util.Collections;
+import java.util.HashSet;
+
 /**
  * @program: sat_manager
  * @description: 遥测帧接口
@@ -54,7 +66,7 @@ public abstract class BaseTelemetryFrame {
     public abstract void doIfContinuous();
 
     /**
-     * 判断帧数据域中是否无数据包
+     * 判断帧数据域中是否无数据包WebSocketMessage
      */
     public abstract boolean isPackageDataEmpty();
 
@@ -62,6 +74,26 @@ public abstract class BaseTelemetryFrame {
      * 获取遥测帧中遥测包
      */
     public abstract void getTelemetryPackage();
+
+    /**
+     * 推送遥测帧到前端页面
+     */
+    public void pushTelemetryFrame(BFrameData frameData) {
+        WebSocketMessage message = new WebSocketMessage(WebSocketPushEnum.TELEMETRY_FRAME,
+                new HashSet<>(Collections.singletonList(frameData.getSatelliteId().toString()))
+                , JacksonUtil.toJsonString(frameData));
+        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, message, new SendCallback() {
+            @Override
+            public void onSuccess(SendResult sendResult) {
+
+            }
+
+            @Override
+            public void onException(Throwable throwable) {
+
+            }
+        });
+    }
 
     /**
      * 持久化遥测帧数据

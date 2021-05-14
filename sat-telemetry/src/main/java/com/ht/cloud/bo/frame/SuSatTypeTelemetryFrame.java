@@ -354,6 +354,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
         ServiceUtil.serviceUtil.frameDataService.save(frameData);
+
+        /* 将FrameData推送到前端 */
+        super.pushTelemetryFrame(frameData);
     }
 
     @Override
