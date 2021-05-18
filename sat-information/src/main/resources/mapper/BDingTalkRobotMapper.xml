@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SDingTalkRobotMapper">
 	
-	<select id="queryEnableDingTalkRobot" resultType="com.ht.cloud.entity.SDingTalkRobot">
+	<select id="queryEnableDingTalkRobot" resultType="com.ht.cloud.entity.BDingTalkRobot">
 		 select
 			sdt.id,
 			sdt.remark,
@@ -12,7 +12,7 @@
 			sdt.sign_key as signKey,
 			rdt.satellite_id as satelliteId
 		from
-			s_ding_talk_robot sdt
+			b_ding_talk_robot sdt
 		inner join r_satellite_ding_robot rdt 
 		on rdt.satellite_id = #{satelliteId}
 		and sdt.level = #{level}
