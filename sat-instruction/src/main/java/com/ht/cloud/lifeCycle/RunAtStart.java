@@ -5,7 +5,7 @@ import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
-import lombok.extern.log4j.Log4j;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  **/
 
 @Profile("!test")
-@Log4j
+@Slf4j
 @Component
 public class RunAtStart implements ApplicationRunner {
     @Autowired
