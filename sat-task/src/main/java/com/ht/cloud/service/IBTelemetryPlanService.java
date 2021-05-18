@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.vo.QueryTelemetryPlanVo;
 
 /**
  * <p>
@@ -21,4 +22,6 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
     List<BTelemetryPlan> listWithSatellite(Wrapper<BTelemetryPlan> queryWrapper);
 
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, Wrapper<BTelemetryPlan> queryWrapper);
+
+	IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page,QueryTelemetryPlanVo query);
 }

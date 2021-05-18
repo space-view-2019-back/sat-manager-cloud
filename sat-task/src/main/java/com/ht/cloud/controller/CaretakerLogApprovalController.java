@@ -17,9 +17,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SCaretakerLog;
-import com.ht.cloud.entity.SCaretakerLogApproval;
+import com.ht.cloud.entity.BCaretakerLogApproval;
 import com.ht.cloud.enums.ApprovalStatusEnum;
-import com.ht.cloud.service.ISCaretakerLogApprovalService;
+import com.ht.cloud.service.IBCaretakerLogApprovalService;
 import com.ht.cloud.service.ISCaretakerLogService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -29,7 +29,7 @@ import com.ht.cloud.utils.JacksonUtil;
 public class CaretakerLogApprovalController {
 	
 	@Autowired
-	private ISCaretakerLogApprovalService caretakerLogApprovalService;
+	private IBCaretakerLogApprovalService caretakerLogApprovalService;
 	
 	@Autowired
 	private ISCaretakerLogService 	caretakerLogService;
@@ -42,18 +42,18 @@ public class CaretakerLogApprovalController {
 	 */
 	@RequestMapping(value = "/list",method = {RequestMethod.POST,RequestMethod.GET})
 	@SuppressWarnings("unchecked")
-	public CommonResponse<IPage<SCaretakerLogApproval>> list(String condition,String page) {
-		Page<SCaretakerLogApproval> pageInfo = JacksonUtil.parseObject(page, Page.class);
-		LambdaQueryWrapper<SCaretakerLogApproval> queryWrapper = Wrappers.lambdaQuery();
+	public CommonResponse<IPage<BCaretakerLogApproval>> list(String condition,String page) {
+		Page<BCaretakerLogApproval> pageInfo = JacksonUtil.parseObject(page, Page.class);
+		LambdaQueryWrapper<BCaretakerLogApproval> queryWrapper = Wrappers.lambdaQuery();
 		if(!StringUtils.isEmpty(condition)) {
-			SCaretakerLogApproval queryInfo = JacksonUtil.parseObject(condition, SCaretakerLogApproval.class);
+			BCaretakerLogApproval queryInfo = JacksonUtil.parseObject(condition, BCaretakerLogApproval.class);
 			LocalDateTime[] timeRange = queryInfo.getTimeRange();
-			queryWrapper.eq(null != queryInfo.getCaretakerPlanId(),SCaretakerLogApproval::getCaretakerPlanId, queryInfo.getCaretakerPlanId())
-			 .between(timeRange != null && timeRange.length == 2, SCaretakerLogApproval::getInsertTime
+			queryWrapper.eq(null != queryInfo.getCaretakerPlanId(),BCaretakerLogApproval::getCaretakerPlanId, queryInfo.getCaretakerPlanId())
+			 .between(timeRange != null && timeRange.length == 2, BCaretakerLogApproval::getInsertTime
              , timeRange == null ? null : timeRange[0], timeRange == null ? null : timeRange[1]);
 		}
-		queryWrapper.orderByDesc(SCaretakerLogApproval::getInsertTime);
-		IPage<SCaretakerLogApproval> queryList = caretakerLogApprovalService.listWithDetailPaging(pageInfo, queryWrapper);
+		queryWrapper.orderByDesc(BCaretakerLogApproval::getInsertTime);
+		IPage<BCaretakerLogApproval> queryList = caretakerLogApprovalService.listWithDetailPaging(pageInfo, queryWrapper);
 		queryList.getRecords().forEach(item -> {
 			item.setCaretakerLogList(caretakerLogService.lambdaQuery().eq(SCaretakerLog::getCaretakerPlanId,item.getCaretakerPlanId()).orderByDesc(SCaretakerLog::getInsertTime).list());
         });
@@ -66,19 +66,19 @@ public class CaretakerLogApprovalController {
 	 * @return
 	 */
 	@RequestMapping(value = "/approval",method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> approval(HttpServletRequest request,@RequestBody SCaretakerLogApproval log) {
+    public CommonResponse<Object> approval(HttpServletRequest request,@RequestBody BCaretakerLogApproval log) {
 		if(!ApprovalStatusEnum.REJECT.getCode().equals(log.getApprovalStatus())
 				&& !ApprovalStatusEnum.APPROVAL.getCode().equals(log.getApprovalStatus())) {
 			return CommonResponse.validateError("approvalStatus错误！");
 		}
 		//获取当前登录用户，并更新
 		boolean updateSuccess = caretakerLogApprovalService.lambdaUpdate()
-				.eq(SCaretakerLogApproval::getId, log.getId())
-				.eq(SCaretakerLogApproval::getApprovalStatus,ApprovalStatusEnum.CONFIRM.getCode())
-				.set(SCaretakerLogApproval::getApprovalTime, LocalDateTime.now())
-				.set(SCaretakerLogApproval::getApprovalUserId,AuthUtil.getUserInfo(request).getId())
-				.set(SCaretakerLogApproval::getApprovalStatus,log.getApprovalStatus())
-				.set(!StringUtils.isEmpty(log.getApprovalReply()),SCaretakerLogApproval::getApprovalReply,log.getApprovalReply())
+				.eq(BCaretakerLogApproval::getId, log.getId())
+				.eq(BCaretakerLogApproval::getApprovalStatus,ApprovalStatusEnum.CONFIRM.getCode())
+				.set(BCaretakerLogApproval::getApprovalTime, LocalDateTime.now())
+				.set(BCaretakerLogApproval::getApprovalUserId,AuthUtil.getUserInfo(request).getId())
+				.set(BCaretakerLogApproval::getApprovalStatus,log.getApprovalStatus())
+				.set(!StringUtils.isEmpty(log.getApprovalReply()),BCaretakerLogApproval::getApprovalReply,log.getApprovalReply())
 				.update();
 		if(!updateSuccess) {
 			return CommonResponse.validateError("该数据不能修改");

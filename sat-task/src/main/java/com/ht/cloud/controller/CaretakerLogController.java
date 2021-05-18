@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SCaretakerLog;
-import com.ht.cloud.enums.UpdateFlagEnum;
 import com.ht.cloud.service.ISCaretakerLogService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -42,12 +41,12 @@ public class CaretakerLogController {
 			SCaretakerLog first = dataList.get(0);
 	        Long planId = first.getCaretakerPlanId();
 	        //不可修改
-	        Integer count = caretakerLogService.lambdaQuery().eq(SCaretakerLog::getCaretakerPlanId, planId).eq(SCaretakerLog::getFlag, UpdateFlagEnum.UN_UPDATE.getCode()).count();
-	        if(count > 0) {
-	        	return CommonResponse.validateError("该数据不可修改！");
-	        }
+//	        Integer count = caretakerLogService.lambdaQuery().eq(SCaretakerLog::getCaretakerPlanId, planId).eq(SCaretakerLog::getFlag, UpdateFlagEnum.UN_UPDATE.getCode()).count();
+//	        if(count > 0) {
+//	        	return CommonResponse.validateError("该数据不可修改！");
+//	        }
 	        /*  清空日志 */
-	        caretakerLogService.lambdaUpdate().eq(SCaretakerLog::getCaretakerPlanId, planId).eq(SCaretakerLog::getFlag, UpdateFlagEnum.UPDATE.getCode()).remove();
+//	        caretakerLogService.lambdaUpdate().eq(SCaretakerLog::getCaretakerPlanId, planId).eq(SCaretakerLog::getFlag, UpdateFlagEnum.UPDATE.getCode()).remove();
 	        /* 插入新的日志 */
 	        Iterator<SCaretakerLog> logIterator = dataList.iterator();
 	        while (logIterator.hasNext()) {

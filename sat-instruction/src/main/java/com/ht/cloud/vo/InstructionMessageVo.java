@@ -51,11 +51,11 @@ public class InstructionMessageVo implements Serializable {
     /**
      * 指令前后判日志
      */
-    private Map<Object, Object> judgeLog;
+    private Map<String, List<InstructionMessageVo>> judgeLog;
     
     /**
      * 遥测参数列表
      */
-    private List<Object> paramData;
+    private List<InstructionMessageVo> paramData;
 
 }

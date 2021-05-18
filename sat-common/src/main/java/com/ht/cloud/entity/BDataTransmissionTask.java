@@ -4,7 +4,6 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
@@ -40,18 +39,18 @@ public class BDataTransmissionTask implements Serializable {
      * 数传任务开始时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime startTime;
+    private LocalDateTime scheduledStartTime;
 
     /**
      * 数传任务结束时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime endTime;
+    private LocalDateTime scheduledEndTime;
 
     /**
      * 数传任务持续时间（分）
      */
-    private Double duration;
+    private String scheduledDuration;
 
     /**
      * 数传模式：顺序回放/按地址回放/视频回放
@@ -91,7 +90,7 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * b_satellite表id，卫星ID
      */
-    private Integer satelliteId;
+    private Long satelliteId;
 
     /**
      * b_telemetry表id，计划上注圈次id
@@ -106,50 +105,32 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * b_station表id，数传目标地面站id
      */
-    private Long targetStationId;
+    private Long stationId;
+    
+    /**
+     * 状态 1 正常 2 取消  3禁用编辑
+     */
+    private Integer status = 1;
+    
+    /**
+     * 地面站
+     */
+    private String Station;
+    
+    /**
+     * 最高仰角
+     */
+    private String maxElevation;
+
+    /**
+     * 最低仰角
+     */
+    private String minElevation;
+    
 
     /**
      * 数传任务接收图像数
      */
     private Integer receivePictureNumber;
-    /*========================以下为自定义参数========================*/
-    /**
-     * b_satellite表中satelliteId对应的实体
-     */
-    @TableField(exist = false)
-    private BSatellite satellite;
-
-    /**
-     * b_telemetry表中telemetryId对应的实体
-     */
-    @TableField(exist = false)
-    private BTelemetryPlan scheduledPlan;
-
-    /**
-     * b_telemetry表中telemetryId对应的实体
-     */
-    @TableField(exist = false)
-    private BTelemetryPlan actualPlan;
-
-    /**
-     * b_station表中stationId对应的实体
-     */
-    @TableField(exist = false)
-    private BStation targetStation;
-
-    /**
-     * 目标地面站的名称
-     */
-    @TableField(exist = false)
-    private String targetStationName;
-
-    /**
-     * 数传模式名称
-     */
-    @TableField(exist = false)
-    private String modeDescription;
-
-    @TableField(exist = false)
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    LocalDateTime[] timeRange;
+    
 }

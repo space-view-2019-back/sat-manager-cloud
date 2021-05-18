@@ -19,7 +19,7 @@ import com.dingtalk.api.response.OapiRobotSendResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.SDingTalkLog;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
@@ -41,7 +41,7 @@ public class RobotHelperUtil {
 	 */
 	private static final String MSG_TYPE_MARKDOWN = "markdown";
 
-	public static boolean sendMessageByMarkdown(DingTalkMessage msg, SDingTalkRobot robot) {
+	public static boolean sendMessageByMarkdown(DingTalkMessage msg, BDingTalkRobot robot) {
 		DefaultDingTalkClient client = getInstanceSignUrl(robot);
 
 		StringBuffer markdownText = new StringBuffer();
@@ -103,7 +103,7 @@ public class RobotHelperUtil {
 	/**
 	 * 根据serverUrl获取对应的 DefaultDingTalkClient 自签实例
 	 */
-	public static DefaultDingTalkClient getInstanceSignUrl(SDingTalkRobot robot) {
+	public static DefaultDingTalkClient getInstanceSignUrl(BDingTalkRobot robot) {
 		StringBuffer urlBuffer = new StringBuffer(robot.getWebhook());
 		// 获取时间戳
 		Long timestamp = System.currentTimeMillis();
@@ -132,16 +132,16 @@ public class RobotHelperUtil {
 	public static void main(String[] args) {
 		DingTalkMessage msg = new DingTalkMessage();
 		msg.setContent("22222");
-		msg.setTitle("piao");
-		msg.setLevel(1);
+		msg.setTitle("222222");
+		msg.setLevel(0);
 		msg.setIsAtAll(false);
 		List<String> mobileList = new ArrayList<>();
-		mobileList.add("18899776079");
+//		mobileList.add("18899776079");
 		msg.setMobileList(mobileList);
-		SDingTalkRobot robot = new SDingTalkRobot();
-		robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=9e7a0a0320ecde6378f7ffaaea744aed26466c29a455ddbbd3ccd95c4c09808d");
-		robot.setSignKey("SEC9a50b6b2b22ed687e8a5c8680706d8d18dd8d91a3e93116ee4b3ad8e433d20da");
-		robot.setLevel(1);
+		BDingTalkRobot robot = new BDingTalkRobot();
+		robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=3ed5dda3ecdee1db3ce6728d4108b2b09651d0d88b573a9b31d9dbadcd1dd94f");
+		robot.setSignKey("SECb827d39d2e81b3547c1120b069f840fe3ea79d732626e6a77a9c9fb7ded2bee0");
+		robot.setLevel(0);
 		sendMessageByMarkdown(msg, robot);
 	}
 }

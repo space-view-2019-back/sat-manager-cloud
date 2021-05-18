@@ -1,16 +1,12 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
-
-import org.apache.commons.lang3.time.DateUtils;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
-
-import java.io.Serializable;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -66,5 +62,8 @@ public class SServiceLog implements Serializable {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime insertTime;
 
-
+    /**
+     * 创建人s_user表ID
+     */
+    private Long operateUserId;
 }

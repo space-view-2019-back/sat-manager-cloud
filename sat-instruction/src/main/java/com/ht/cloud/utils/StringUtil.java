@@ -25,13 +25,10 @@ public class StringUtil extends org.apache.commons.lang3.StringUtils {
      */
     public static String parseProcDesc(String paraName,String procDesc,String ruleDesc) {
     	if(isEmpty(procDesc)) {
-    		return paraName;
+    		return paraName+ruleDesc;
     	}
     	//取第一个字符串
     	String checkStr = ruleDesc.substring(1,ruleDesc.length()-1).split(",")[0];
-    	if(ruleDesc.contains(ADD_STR)) {
-    		return paraName+checkStr;
-    	}
     	for (String desc : procDesc.split("\\|")) {
     		String checkDesc = (checkStr+SUB_STR);
     		if(desc.contains(checkDesc)) {

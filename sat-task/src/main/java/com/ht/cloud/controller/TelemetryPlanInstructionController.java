@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.enums.InstructionContentTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.AuthUtil;
@@ -60,7 +59,7 @@ public class TelemetryPlanInstructionController {
         /* 获取本圈次所有指令 */
         List<RTelemetryPlanInstruction> instructionList = planInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, planId)
-                .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
+//                .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
                 .list();
         /* 判断本圈次是否存在已上注指令 */
         long count = instructionList.stream().filter(e -> e.getSendStatus() != 0).count();

@@ -1,21 +1,25 @@
 package com.ht.cloud.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.dao.mapper.SDingTalkRobotMapper;
-import com.ht.cloud.entity.SDingTalkRobot;
-import com.ht.cloud.service.ISDingTalkRobotService;
-import com.ht.cloud.utils.JacksonUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+
+import javax.annotation.Resource;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
-import javax.annotation.Resource;
-import java.util.List;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.dao.mapper.BDingTalkRobotMapper;
+import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.service.IBDingTalkRobotService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RobotHelperUtil;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -27,37 +31,37 @@ import java.util.List;
  */
 @Service
 @Slf4j
-public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper, SDingTalkRobot>
-		implements ISDingTalkRobotService {
+public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper, BDingTalkRobot>
+		implements IBDingTalkRobotService {
 
 	@Resource
 	public RedisTemplate<String, Object> redisTemplate;
 
 	@Autowired
-	public SDingTalkRobotMapper sDingTalkRobotMapper;
+	public BDingTalkRobotMapper sDingTalkRobotMapper;
 
 	/**
 	 * 发送群消息到钉钉 true 发送成功 false 失败
 	 */
 	@Override
 	public boolean sendDingTalkMessage(DingTalkMessage msg) {
-		SDingTalkRobot robot = getSDingTalkRobot(msg);
-//		try {
-//			if(null == robot) {
-//				log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
-//				return false;
-//			}
-//			boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
-//			/* 其他行为导致发送失败，不要计数 */
-//			if(!isSendSuccess) {
-//				String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
-//						robot.getId());
-//				redisTemplate.opsForValue().decrement(robotCountKey);
-//			}
-//			return isSendSuccess;
-//		} catch (Exception e) {
-//			log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
-//		}
+		BDingTalkRobot robot = getSDingTalkRobot(msg);
+		try {
+			if(null == robot) {
+				log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
+				return false;
+			}
+			boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+			/* 其他行为导致发送失败，不要计数 */
+			if(!isSendSuccess) {
+				String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
+						robot.getId());
+				redisTemplate.opsForValue().decrement(robotCountKey);
+			}
+			return isSendSuccess;
+		} catch (Exception e) {
+			log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
+		}
 		return false;
 	}
 
@@ -67,8 +71,8 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 	 * @param msg
 	 * @return
 	 */
-	private SDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
-		List<SDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
+	private BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
+		List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
 //		for (SDingTalkRobot robot : robotList) {
 //			String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
 //					robot.getId());
@@ -86,16 +90,16 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper,
 		return null;
 	}
 
-	private List<SDingTalkRobot> getDingTalkRobot(Long satelliteId, Integer level) {
+	private List<BDingTalkRobot> getDingTalkRobot(Long satelliteId, Integer level) {
 		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
 				satelliteId, level);
 		Object robotObj = redisTemplate.opsForValue().get(redisKey);
 		if (ObjectUtils.isEmpty(robotObj)) {
-			List<SDingTalkRobot> robotList = sDingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level);
+			List<BDingTalkRobot> robotList = sDingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level);
 			redisTemplate.opsForValue().set(redisKey, JacksonUtil.toJsonString(robotList));
 			return robotList;
 		}
-		return JacksonUtil.parseObject(robotObj.toString(), new TypeReference<List<SDingTalkRobot>>() {
+		return JacksonUtil.parseObject(robotObj.toString(), new TypeReference<List<BDingTalkRobot>>() {
 		});
 	}
 }

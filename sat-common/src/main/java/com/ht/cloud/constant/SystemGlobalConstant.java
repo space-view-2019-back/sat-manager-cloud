@@ -7,4 +7,10 @@ public class SystemGlobalConstant {
     public static final long TOP_MENU_ID = 0;
     
     public static final String COMMA = ",";
+    
+    /* 卫星入境提前多久提示(min) */
+    public static final Integer MIN_AHEAD_OF_SCHEDULE = 10;
+    
+    /* Quartz Delay Time(s) */
+    public static final Integer QUARTZ_START_DELAY_TIME = 10;
 }

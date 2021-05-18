@@ -41,6 +41,11 @@ public class BTelemetryPlan implements Serializable {
      * 站点
      */
     private String station;
+    
+    /**
+     * 站点ID
+     */
+    private Long stationId;
 
     /**
      * 计划开始时间
@@ -100,9 +105,9 @@ public class BTelemetryPlan implements Serializable {
     private Boolean isAutoAdd;
     
     /**
-     * 圈次标记，默认1 可以修改，0 不可修改
+     * 状态 1 正常 2 取消  3禁用编辑
      */
-    private Integer flag = 1;
+    private Integer status = 1;
 
     /**
      * 圈次描述
@@ -156,6 +161,9 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private Integer passType;
+    
+    @TableField(exist = false)
+    private Integer taskType;
 
     /**
      * 条件查询用时间类型，1-开始时间 2-结束时间 3-更新时间

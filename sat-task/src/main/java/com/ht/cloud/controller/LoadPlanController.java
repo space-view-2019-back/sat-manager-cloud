@@ -16,17 +16,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.LoadAttributeBo;
-import com.ht.cloud.entity.SCaretakerPlanManaage;
-import com.ht.cloud.entity.SLoadParamInfo;
-import com.ht.cloud.entity.SLoadPlan;
+import com.ht.cloud.entity.BCaretakerPlanManaage;
+import com.ht.cloud.entity.BLoadParamInfo;
+import com.ht.cloud.entity.BLoadPlan;
 import com.ht.cloud.enums.EnableStatusEnum;
 import com.ht.cloud.enums.FunctionTypeEnum;
 import com.ht.cloud.enums.LoadPlanStatusEnum;
 import com.ht.cloud.enums.LoadTaskAttributeEnum;
-import com.ht.cloud.enums.PlanTypeEnum;
-import com.ht.cloud.service.ISCaretakerPlanManaageService;
-import com.ht.cloud.service.ISLoadParamInfoService;
-import com.ht.cloud.service.ISLoadPlanService;
+import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.service.IBCaretakerPlanManaageService;
+import com.ht.cloud.service.IBLoadParamInfoService;
+import com.ht.cloud.service.IBLoadPlanService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.SLoadPlanVo;
@@ -37,20 +37,20 @@ import com.ht.cloud.vo.SLoadPlanVo;
 public class LoadPlanController {
 	
 	@Autowired
-	private ISLoadPlanService loadPlanService;
+	private IBLoadPlanService loadPlanService;
 	
 	@Autowired
-	private ISLoadParamInfoService loadParamInfoService;
+	private IBLoadParamInfoService loadParamInfoService;
 	
 	@Autowired
-	private ISCaretakerPlanManaageService caretakerPlanManaageService;
+	private IBCaretakerPlanManaageService caretakerPlanManaageService;
 	
 	/**
 	 * 任务计划开始或更新
 	 * @return
 	 */
 	@RequestMapping(value = "/startPlan",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> startPlan(HttpServletRequest request,@RequestBody SLoadPlan data) {
+	public CommonResponse<Object> startPlan(HttpServletRequest request,@RequestBody BLoadPlan data) {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getId())
 				|| null == EnableStatusEnum.getEnumByType(data.getDataAchieve())
@@ -61,7 +61,7 @@ public class LoadPlanController {
 		List<LoadAttributeBo> attributeList = new ArrayList<>();
 		//任务需求参数列表校验
 		for (LoadAttributeBo vo : data.getAttributeList()) {
-			LoadTaskAttributeEnum checkEnum = LoadTaskAttributeEnum.checkAttribute(vo.getCode(), PlanTypeEnum.REMOTE_SENSING_TASK.getType());
+			LoadTaskAttributeEnum checkEnum = LoadTaskAttributeEnum.checkAttribute(vo.getCode(), TaskTypeEnum.REMOTE_SENSING_TASK.getType());
 			if(StringUtils.isEmpty(vo.getValue())
 					|| null == checkEnum) {
 				return CommonResponse.validateError(JacksonUtil.toJsonString(vo)+"不能为空!");
@@ -71,7 +71,7 @@ public class LoadPlanController {
 			attributeList.add(vo);
 		}
 		
-		SLoadPlan etyInfo =  loadPlanService.lambdaQuery().eq(SLoadPlan::getId, data.getId()).one();
+		BLoadPlan etyInfo =  loadPlanService.lambdaQuery().eq(BLoadPlan::getId, data.getId()).one();
 		etyInfo.setStatus(LoadPlanStatusEnum.HANDLE.getCode());
 		//####更新人获取
 		etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
@@ -83,13 +83,13 @@ public class LoadPlanController {
 		loadPlanService.saveOrUpdate(etyInfo);
 		
 		//需求参数可能更改，删除重新插入
-		loadParamInfoService.lambdaUpdate().eq(SLoadParamInfo::getLoadTaskId,data.getId())
-			.eq(SLoadParamInfo::getPlanType,data.getPlanType())
-			.eq(SLoadParamInfo::getFunctionType,FunctionTypeEnum.TASK.getCode()).remove();
+		loadParamInfoService.lambdaUpdate().eq(BLoadParamInfo::getLoadTaskId,data.getId())
+			.eq(BLoadParamInfo::getPlanType,data.getPlanType())
+			.eq(BLoadParamInfo::getFunctionType,FunctionTypeEnum.TASK.getCode()).remove();
 				
-		List<SLoadParamInfo> paramList = new ArrayList<>();
+		List<BLoadParamInfo> paramList = new ArrayList<>();
 		attributeList.forEach(attribute->{
-			SLoadParamInfo ety = new SLoadParamInfo();
+			BLoadParamInfo ety = new BLoadParamInfo();
 			ety.setLoadTaskId(data.getId());
 			ety.setParamDesc(attribute.getDesc());
 			ety.setParamValue(attribute.getValue());
@@ -117,7 +117,7 @@ public class LoadPlanController {
 		}
 		
 		//避免需求重复确认
-		SLoadPlan etyInfo =  loadPlanService.lambdaQuery().eq(SLoadPlan::getId, data.getId()).one();
+		BLoadPlan etyInfo =  loadPlanService.lambdaQuery().eq(BLoadPlan::getId, data.getId()).one();
 		if(LoadPlanStatusEnum.COMPLETE.getCode().equals(data.getStatus())) {
 			return CommonResponse.validateError("该数据已不能修改");
 		}
@@ -133,7 +133,7 @@ public class LoadPlanController {
 			etyInfo.setDescription(data.getDescription());
 		}
 		
-		SCaretakerPlanManaage planInfo = caretakerPlanManaageService.lambdaQuery().eq(SCaretakerPlanManaage::getId, etyInfo.getTaskId()).one();
+		BCaretakerPlanManaage planInfo = caretakerPlanManaageService.lambdaQuery().eq(BCaretakerPlanManaage::getId, etyInfo.getTaskId()).one();
 		//流程结束
 		String msg= "方案执行完成，详情请查看...";
 		caretakerPlanManaageService.endPlan(planInfo,msg);

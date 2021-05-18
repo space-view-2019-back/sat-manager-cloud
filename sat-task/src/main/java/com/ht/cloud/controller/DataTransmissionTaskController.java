@@ -1,7 +1,9 @@
 package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
@@ -22,9 +24,9 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.enums.DataTransmissionTypeEnum;
-import com.ht.cloud.enums.InstructionContentTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
@@ -57,36 +59,6 @@ public class DataTransmissionTaskController {
     @Autowired
     private ISTelemetryPlanInstructionLogService planInstructionLogService;
 
-    /**
-	 * 获取数传任务
-	 * @param task
-	 * @return
-	 */
-    @ResponseBody
-    @RequestMapping("/getDataTransmissionTasksPaging")
-    public CommonResponse<IPage<BDataTransmissionTask>> getDataTransmissionTasksPaging(String condition, @RequestParam("page") String pageJson) {
-        Page<BDataTransmissionTask> page = JacksonUtil.parseObject(pageJson, Page.class);
-
-        LambdaQueryWrapper<BDataTransmissionTask> wrapper = Wrappers.lambdaQuery();
-        if (StrUtil.isNotBlank(condition)) {
-            BDataTransmissionTask conditionTask = JacksonUtil.parseObject(condition, BDataTransmissionTask.class);
-            Integer satelliteId = conditionTask.getSatelliteId();
-            String targetStationName = conditionTask.getTargetStationName();
-            LocalDateTime[] timeRange = conditionTask.getTimeRange();
-            wrapper.eq(satelliteId != null, BDataTransmissionTask::getSatelliteId, satelliteId)
-                    .like(StrUtil.isNotBlank(targetStationName), BDataTransmissionTask::getCode, targetStationName)
-                    .between(timeRange != null && timeRange.length == 2, BDataTransmissionTask::getStartTime
-                            , timeRange == null ? null : timeRange[0], timeRange == null ? null : timeRange[1]);
-        }
-        wrapper.orderByDesc(BDataTransmissionTask::getStartTime);
-        IPage<BDataTransmissionTask> taskList = dataTransmissionTaskService.listWithDetailPaging(page, wrapper);
-        taskList.getRecords().forEach(item -> {
-            Integer mode = item.getMode();
-            DataTransmissionTypeEnum type = DataTransmissionTypeEnum.getEnumByType(mode);
-            item.setModeDescription(type.getDescription());
-        });
-        return CommonResponse.success(taskList);
-    }
 	/**
 	 * 更新数传任务
 	 * @param task
@@ -95,11 +67,12 @@ public class DataTransmissionTaskController {
     @ResponseBody
     @RequestMapping("/update")
     public CommonResponse<Object> update(HttpServletRequest request,String task) {
+    	
         BDataTransmissionTask tempTask = JacksonUtil.parseObject(task, BDataTransmissionTask.class);
-        Integer satelliteId = tempTask.getSatelliteId();
+        Long satelliteId = tempTask.getSatelliteId();
         Long taskId = tempTask.getId();
-        LocalDateTime startTime = tempTask.getStartTime();
-        DataTransmissionTypeEnum typeEnum = DataTransmissionTypeEnum.getEnumByDescription(tempTask.getModeDescription());
+        LocalDateTime startTime = tempTask.getScheduledStartTime();
+        DataTransmissionTypeEnum typeEnum = DataTransmissionTypeEnum.getEnumByType(tempTask.getMode());
 
         /* 获取当前任务原始信息 */
         BDataTransmissionTask oldTask = dataTransmissionTaskService.getById(taskId);
@@ -117,7 +90,8 @@ public class DataTransmissionTaskController {
             /* 获取数传任务已发送指令数 */
             Integer sentInstructionCount = planInstructionService.lambdaQuery()
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, oldPlanId)
-                    .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
+                    .eq(RTelemetryPlanInstruction::getInstructionType, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+                    .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
                     .ne(RTelemetryPlanInstruction::getSendStatus, 0)
                     .count();
             if (sentInstructionCount > 0) {
@@ -126,24 +100,43 @@ public class DataTransmissionTaskController {
             /* 删除遥测圈次中的对应指令 */
             planInstructionService.lambdaUpdate()
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, oldPlanId)
-                    .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
+                    .eq(RTelemetryPlanInstruction::getInstructionType, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+                    .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
                     .eq(RTelemetryPlanInstruction::getSendStatus, 0)
                     .remove();
             /* 生成新的遥测圈次指令 */
-            //####dataBlock = this.getTransmissionDataBlock(satelliteId, typeEnum, startTime, tempTask.getEndTime());
-            dataBlock="";
+            
+          //指令数据库获取
+//   		 Map<String,Object> paramMap = new HashMap<>();
+//   		 paramMap.put("satelliteId", satellite.getId());
+//   		 paramMap.put("templateId", taskPlan.getTemplateId());
+//   		 paramMap.put("configMap", taskPlan.getConfigMap());
+//   		 paramMap.put("startTime", startTime);
+//   		 paramMap.put("endTime", endTime);         
+//   		 try {
+//			 CommonResponse<String> generateRet= satInstructionFeignService.generateInstructionBlock(paramMap);
+//				if(!generateRet.isStatus()) {
+//					return generateRet.getMsg();
+//				}
+//				dataBlock = generateRet.getInfo();
+//		 }catch (Exception e) {
+//			log.error(e.getMessage(),e);
+//			return "指令模板错误！！！";
+//		}
+            dataBlock="ppxppxppxppxppx";
             /* 生成新数传指令 */
             RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
-            planInstruction.setInstructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getStatus());
-            String description = (dataBlock.length() >> 1) + " "
-                    + "程控指令块（" + typeEnum.getDescription() + "数传-" + newPlan.getStation()
-                    + ",起始时间：" + DateUtil.formatByDefault(startTime) + "）";
+//            planInstruction.setInstructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getStatus());
+            String descFormat = "程控指令块(%s数传-%s,起始时间：%s)";
+//            String description = String.format(descFormat, typeEnum.getDescription(),stationDetailInfoVo.getName(),startTime);
+           
+            String description ="23232323";
             planInstruction.setDescription(description);
             planInstruction.setContent(dataBlock);
             planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());// 等待处理
             planInstruction.setTelemetryPlanId(newPlanId);
             planInstruction.setUpdateTime(LocalDateTime.now());
-            planInstruction.setInstructionType(InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus());// 数传指令
+//            planInstruction.setInstructionType(InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus());// 数传指令
             planInstruction.setInsertTime(LocalDateTime.now());
             planInstruction.setInsertUserId(AuthUtil.getUserInfo(request).getId());
             
@@ -182,7 +175,8 @@ public class DataTransmissionTaskController {
         /* 先找到对应指令 */
         List<RTelemetryPlanInstruction> insList = planInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId)
-                .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
+                .eq(RTelemetryPlanInstruction::getInstructionType, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
                 .list();
         List<Long> insIdList = insList.stream().map(RTelemetryPlanInstruction::getId).collect(Collectors.toList());

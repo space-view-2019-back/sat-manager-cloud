@@ -22,20 +22,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BCaretakerPlanManaage;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SCaretakerPlanManaage;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.PlanTypeEnum;
-import com.ht.cloud.enums.UpdateFlagEnum;
-import com.ht.cloud.service.IBFrameDataService;
+import com.ht.cloud.enums.TaskStatusEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.service.IBCaretakerPlanManaageService;
 import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISCaretakerLogService;
-import com.ht.cloud.service.ISCaretakerPlanManaageService;
-import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.DateUtil;
@@ -56,23 +52,10 @@ public class TelemetryPlanController {
     private ISScheduleJobService scheduleJobService;
 
     @Autowired
-    private IRTelemetryPlanInstructionService planInstructionService;
-
-    @Autowired
     private ISUserService userService;
 
     @Autowired
-    private ISDingTalkLogService dingTalkLogService;
-
-    @Autowired
-    private IBFrameDataService frameDataService;
-    
-    @Autowired
-    private ISCaretakerPlanManaageService caretakerPlanManaageService;
-    
-
-    @Autowired
-    private ISCaretakerLogService caretakerLogService;
+    private IBCaretakerPlanManaageService caretakerPlanManaageService;
     
     @Autowired
     private IRedisService redisService;
@@ -194,10 +177,10 @@ public class TelemetryPlanController {
         
         //手动指定运管人员
         if(ObjectUtils.isNotEmpty(plan.getCaretakerUserId())
-        		&& UpdateFlagEnum.UPDATE.getCode().equals(plan.getFlag())) {
-        	SCaretakerPlanManaage ety = new SCaretakerPlanManaage();
+        		&& !TaskStatusEnum.UN_EDIT.getStatus().equals(plan.getStatus())) {
+        	BCaretakerPlanManaage ety = new BCaretakerPlanManaage();
         	ety.setCaretakerUserId(plan.getCaretakerUserId());
-        	ety.setPlanType(PlanTypeEnum.TELEMETRY_PLAN.getType());
+        	ety.setPlanType(TaskTypeEnum.TELEMETRY_PLAN.getType());
         	ety.setPlanId(plan.getId());
         	ety.setSatelliteId(plan.getSatelliteId());
         	caretakerPlanManaageService.manuallyAssignToCaretakerUser(ety);

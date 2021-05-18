@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.SLoadParamInfo;
+import com.ht.cloud.entity.BLoadParamInfo;
 import com.ht.cloud.enums.FunctionTypeEnum;
 import com.ht.cloud.enums.LoadPlanAttributeEnum;
 import com.ht.cloud.enums.LoadTaskAttributeEnum;
-import com.ht.cloud.enums.PlanTypeEnum;
-import com.ht.cloud.service.ISLoadParamInfoService;
+import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.service.IBLoadParamInfoService;
 
 
 @RestController
@@ -23,7 +23,7 @@ import com.ht.cloud.service.ISLoadParamInfoService;
 public class LoadParamDetailController {
 	
 	@Autowired
-	private ISLoadParamInfoService 	loadParamInfoService;
+	private IBLoadParamInfoService 	loadParamInfoService;
 	
 	/**
 	 * 获取任务需求需要填写的属性
@@ -31,7 +31,7 @@ public class LoadParamDetailController {
 	 */
 	@RequestMapping(value = "/taskAttributeList",method = {RequestMethod.POST,RequestMethod.GET})
 	public CommonResponse<Object> taskAttributeList(@RequestParam("planType") Integer planType) {
-		if(null == PlanTypeEnum.getEnumByType(planType)) {
+		if(null == TaskTypeEnum.getEnumByType(planType)) {
 			return CommonResponse.validateError("planType错误！");
 		}
 		return CommonResponse.success(LoadTaskAttributeEnum.getEnumByType(planType));
@@ -44,7 +44,7 @@ public class LoadParamDetailController {
 	 */
 	@RequestMapping(value = "/planAttributeList",method = {RequestMethod.POST,RequestMethod.GET})
 	public CommonResponse<Object> planAttributeList(@RequestParam("planType") Integer planType) {
-		if(null == PlanTypeEnum.getEnumByType(planType)) {
+		if(null == TaskTypeEnum.getEnumByType(planType)) {
 			return  CommonResponse.validateError("planType错误！");
 		}
 		return CommonResponse.success(LoadPlanAttributeEnum.getEnumByType(planType));
@@ -60,13 +60,13 @@ public class LoadParamDetailController {
 		if(ObjectUtils.isEmpty(id)) {
 			return CommonResponse.validateError("id不能为空！");
 		}
-		if(null == PlanTypeEnum.getEnumByType(planType)) {
+		if(null == TaskTypeEnum.getEnumByType(planType)) {
 			return CommonResponse.validateError("planType错误！");
 		}
-		List<SLoadParamInfo> queryList = loadParamInfoService.lambdaQuery()
-				.eq(SLoadParamInfo::getLoadTaskId, Long.valueOf(id))
-				.eq(SLoadParamInfo::getPlanType, Integer.valueOf(planType))
-				.eq(SLoadParamInfo::getFunctionType, FunctionTypeEnum.TASK.getCode()).list();
+		List<BLoadParamInfo> queryList = loadParamInfoService.lambdaQuery()
+				.eq(BLoadParamInfo::getLoadTaskId, Long.valueOf(id))
+				.eq(BLoadParamInfo::getPlanType, Integer.valueOf(planType))
+				.eq(BLoadParamInfo::getFunctionType, FunctionTypeEnum.TASK.getCode()).list();
 		return CommonResponse.success(queryList);
 	}
 	
@@ -81,13 +81,13 @@ public class LoadParamDetailController {
 		if(ObjectUtils.isEmpty(id)) {
 			return CommonResponse.validateError("id不能为空！");
 		}
-		if(null == PlanTypeEnum.getEnumByType(planType)) {
+		if(null == TaskTypeEnum.getEnumByType(planType)) {
 			return CommonResponse.validateError("planType错误！");
 		}
-		List<SLoadParamInfo> queryList = loadParamInfoService.lambdaQuery()
-				.eq(SLoadParamInfo::getLoadTaskId, Long.valueOf(id))
-				.eq(SLoadParamInfo::getPlanType, Integer.valueOf(planType))
-				.eq(SLoadParamInfo::getFunctionType, FunctionTypeEnum.PLAN.getCode()).list();
+		List<BLoadParamInfo> queryList = loadParamInfoService.lambdaQuery()
+				.eq(BLoadParamInfo::getLoadTaskId, Long.valueOf(id))
+				.eq(BLoadParamInfo::getPlanType, Integer.valueOf(planType))
+				.eq(BLoadParamInfo::getFunctionType, FunctionTypeEnum.PLAN.getCode()).list();
 		return CommonResponse.success(queryList);
 	}
 	

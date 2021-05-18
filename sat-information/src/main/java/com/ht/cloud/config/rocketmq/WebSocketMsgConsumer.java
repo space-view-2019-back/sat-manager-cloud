@@ -5,14 +5,12 @@ import java.util.List;
 
 import javax.annotation.PostConstruct;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
-import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyContext;
-import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
-import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
+import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyContext;
+import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageExt;
-import org.apache.rocketmq.common.protocol.heartbeat.MessageModel;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -25,6 +23,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -47,20 +46,20 @@ public class WebSocketMsgConsumer {
 		// 是拉消息本地队列缓存消息最大数
 		consumer.setPullThresholdForQueue(2500);
 		// 广播模式,避免不同服务器上的用户丢失消息
-		consumer.setMessageModel(MessageModel.BROADCASTING);
+//		consumer.setMessageModel(MessageModel.BROADCASTING);
 
 		consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");
-		consumer.setMessageListener(new MessageListenerConcurrently() {
+		consumer.setMessageListener(new MessageListenerOrderly() {
 			@Override
-			public ConsumeConcurrentlyStatus consumeMessage(List<MessageExt> msgs, ConsumeConcurrentlyContext context) {
+			public ConsumeOrderlyStatus consumeMessage(List<MessageExt> msgs, ConsumeOrderlyContext context) {
 				for (Message msg : msgs) {
 					// 返回失败消息会自行重发
 					if (null == msg) {
 						log.info("返回失败消息自行重发");
-						return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+						return ConsumeOrderlyStatus.SUCCESS;
 					}
 					String msgInfo = new String(msg.getBody());
-					log.info("<<<===== {} ===>>>", msgInfo);
+//					log.info("<<<===== {} ===>>>", msgInfo);
 					String msgBody = new String(msg.getBody());
 					List<WebSocketMessage> messageList = new ArrayList<>();
 					//截取第一个字符串，判读是否为数组
@@ -77,7 +76,7 @@ public class WebSocketMsgConsumer {
 						}
 					}
 				}
-				return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+				return ConsumeOrderlyStatus.SUCCESS;
 			}
 		});
 		consumer.start();

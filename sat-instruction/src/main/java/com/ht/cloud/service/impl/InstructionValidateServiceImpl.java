@@ -10,9 +10,9 @@ import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.utils.StringUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ParamValidateUtil;
+import com.ht.cloud.utils.StringUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -98,7 +98,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         if(ParamValidateUtil.validateAbnormalStatus(paramValue.longValue(), ruleDesc.split(","))) {
         	return String.format(StringUtil.BRACKETS_FORMAT, ruleDesc);
         }
-        log.error("判断异常值 出现错误。。。{}==>>{},{}",paramValue,ruleDesc);
+        log.error("判断异常值 出现错误。。。{}==>>{}",paramValue,ruleDesc);
         return null;
     }
 
@@ -110,11 +110,11 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 */
 	private  String validateModularAddition(BParamData paramData, String ruleDesc) {
 		String[] split = ruleDesc.split(",");
-		Double historyParaValue = getHistoryData(paramData).getParamValue();
-		if(ParamValidateUtil.validateModularAddition(historyParaValue.longValue(), paramData.getParamValue().longValue(), Long.valueOf(split[0]), Long.valueOf(split[2]))) {
+		Double newParaValue = getNewParamData(paramData).getParamValue();
+		if(ParamValidateUtil.validateModularAddition(paramData.getParamValue().longValue(),newParaValue.longValue(), Long.valueOf(split[0]), Long.valueOf(split[1]))) {
 			return StringUtil.ADD_STR+Long.valueOf(split[0]);
 		}
-		log.error("判断模加 出现错误。。。{}==>>{},{}",historyParaValue.longValue(), paramData.getParamValue().longValue(), Long.valueOf(split[0]), Long.valueOf(split[2]));
+		log.error("判断模加 出现错误。。。{} + {}==>>{}", paramData.getParamValue().longValue(),Long.valueOf(split[0]), newParaValue.longValue());
 		return null;
 	}
 	
@@ -125,11 +125,11 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateUnChanged(BParamData paramData) {
-		Double historyParaValue = getHistoryData(paramData).getParamValue();
-		if(ParamValidateUtil.validateUnchanged(historyParaValue, paramData.getParamValue())) {
-			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue);
+		Double newParaValue = getNewParamData(paramData).getParamValue();
+		if(ParamValidateUtil.validateUnchanged(paramData.getParamValue(),newParaValue)) {
+			return String.format(StringUtil.BRACKETS_FORMAT, newParaValue);
 		}
-		log.error("判断随时间不变 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
+		log.error("判断随时间不变 出现错误。。。{}==>>{}",paramData.getParamValue(),newParaValue);
 		return null;
 	}
 
@@ -140,11 +140,11 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateIncrease(BParamData paramData) {
-		Double historyParaValue = getHistoryData(paramData).getParamValue();
-		if(ParamValidateUtil.validateIncrease(historyParaValue, paramData.getParamValue())) {
-			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue,paramData.getParamValue());
+		Double newParaValue = getNewParamData(paramData).getParamValue();
+		if(ParamValidateUtil.validateIncrease(paramData.getParamValue(),newParaValue)) {
+			return String.format(StringUtil.BRACKETS_FORMAT, paramData.getParamValue(),newParaValue);
 		}
-		log.error("判断随时间递增 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
+		log.error("判断随时间递增 出现错误。。。{}==>>{}",paramData.getParamValue(),newParaValue);
 		return null;
 	}
 
@@ -155,17 +155,22 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateDecrease(BParamData paramData) {
-		Double historyParaValue = getHistoryData(paramData).getParamValue();
-		if(ParamValidateUtil.validateDecrease(historyParaValue, paramData.getParamValue())) {
-			return String.format(StringUtil.BRACKETS_FORMAT, historyParaValue,paramData.getParamValue());
+		Double newParaValue = getNewParamData(paramData).getParamValue();
+		if(ParamValidateUtil.validateDecrease(paramData.getParamValue(),newParaValue)) {
+			return String.format(StringUtil.BRACKETS_FORMAT, paramData.getParamValue(),newParaValue);
 		}
-		log.error("判断随时间递减 出现错误。。。{}==>>{}",historyParaValue, paramData.getParamValue());
+		log.error("判断随时间递减 出现错误。。。{}==>>{}",paramData.getParamValue(),newParaValue);
 		return null;
 	}
 	
-	private BParamData getHistoryData(BParamData paramData) {
-		// 获取历史值
-		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getId().toString());
+	/**
+	 * 获取缓存最新的paramData
+	 * @param paramData
+	 * @return
+	 */
+	private BParamData getNewParamData(BParamData paramData) {
+		// 获取最新值
+		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString());
 		if(ObjectUtils.isEmpty(dbData)) {
 			throw new RuntimeException(paramData.getParamId()+"获取历史值错误");
 		}

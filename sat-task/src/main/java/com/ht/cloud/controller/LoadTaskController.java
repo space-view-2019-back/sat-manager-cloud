@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.LoadAttributeBo;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.SCaretakerPlanManaage;
-import com.ht.cloud.entity.SLoadParamInfo;
-import com.ht.cloud.entity.SLoadPlan;
-import com.ht.cloud.entity.SLoadTask;
+import com.ht.cloud.entity.BCaretakerPlanManaage;
+import com.ht.cloud.entity.BLoadParamInfo;
+import com.ht.cloud.entity.BLoadPlan;
+import com.ht.cloud.entity.BLoadTask;
 import com.ht.cloud.enums.ApprovalStatusEnum;
 import com.ht.cloud.enums.DemandTypeEnum;
 import com.ht.cloud.enums.ErrorResponseEnum;
@@ -29,12 +29,12 @@ import com.ht.cloud.enums.FunctionTypeEnum;
 import com.ht.cloud.enums.LoadPlanAttributeEnum;
 import com.ht.cloud.enums.LoadPlanStatusEnum;
 import com.ht.cloud.enums.LoadTaskAttributeEnum;
-import com.ht.cloud.enums.PlanTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISCaretakerPlanManaageService;
-import com.ht.cloud.service.ISLoadParamInfoService;
-import com.ht.cloud.service.ISLoadPlanService;
-import com.ht.cloud.service.ISLoadTaskService;
+import com.ht.cloud.service.IBCaretakerPlanManaageService;
+import com.ht.cloud.service.IBLoadParamInfoService;
+import com.ht.cloud.service.IBLoadPlanService;
+import com.ht.cloud.service.IBLoadTaskService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.vo.SLoadPlanVo;
 import com.ht.cloud.vo.SLoadTaskVo;
@@ -46,16 +46,16 @@ import com.ht.cloud.vo.SLoadTaskVo;
 public class LoadTaskController {
 	
 	@Autowired
-	private ISLoadTaskService loadTaskService;
+	private IBLoadTaskService loadTaskService;
 	
 	@Autowired
-	private ISLoadPlanService loadPlanService;
+	private IBLoadPlanService loadPlanService;
 	
 	@Autowired
-	private ISLoadParamInfoService loadParamInfoService;
+	private IBLoadParamInfoService loadParamInfoService;
 	
 	@Autowired
-	private ISCaretakerPlanManaageService caretakerPlanManaageService;
+	private IBCaretakerPlanManaageService caretakerPlanManaageService;
 	
 	@Autowired
     private IRedisService redisService;
@@ -69,7 +69,7 @@ public class LoadTaskController {
 		//参数合格校验
 		if(ObjectUtils.isEmpty(data.getStartTime())
 				|| ObjectUtils.isEmpty(data.getEndTime())
-				|| null == PlanTypeEnum.getEnumByType(data.getPlanType())
+				|| null == TaskTypeEnum.getEnumByType(data.getPlanType())
 				|| null == DemandTypeEnum.getEnumByType(data.getDemandType())
 				|| ObjectUtils.isEmpty(data.getDemandLevel())
 				|| ObjectUtils.isEmpty(data.getAttributeList())
@@ -81,7 +81,7 @@ public class LoadTaskController {
 		List<LoadAttributeBo> attributeList = new ArrayList<>();
 		//任务需求参数列表校验
 		for (LoadAttributeBo vo : data.getAttributeList()) {
-			LoadTaskAttributeEnum checkEnum = LoadTaskAttributeEnum.checkAttribute(vo.getCode(), PlanTypeEnum.REMOTE_SENSING_TASK.getType());
+			LoadTaskAttributeEnum checkEnum = LoadTaskAttributeEnum.checkAttribute(vo.getCode(), TaskTypeEnum.REMOTE_SENSING_TASK.getType());
 			if(StringUtils.isEmpty(vo.getValue())
 					|| null == checkEnum) {
 				return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
@@ -93,9 +93,9 @@ public class LoadTaskController {
 		boolean isUpdate = !ObjectUtils.isEmpty(data.getId());
 		//如果是更新，判断该数据是否可用更新
 		if(isUpdate) {
-			Integer count =  loadTaskService.lambdaQuery().eq(SLoadTask::getId, data.getId())
-					.eq(SLoadTask::getPlanType, data.getPlanType())
-					.eq(SLoadTask::getStatus,ApprovalStatusEnum.APPROVAL.getCode()).count();
+			Integer count =  loadTaskService.lambdaQuery().eq(BLoadTask::getId, data.getId())
+					.eq(BLoadTask::getPlanType, data.getPlanType())
+					.eq(BLoadTask::getStatus,ApprovalStatusEnum.APPROVAL.getCode()).count();
 			if(1== count) {
 				return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
 			}
@@ -106,7 +106,7 @@ public class LoadTaskController {
 		if(null == satellite) {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
 		}
-		SLoadTask etyInfo = new SLoadTask();
+		BLoadTask etyInfo = new BLoadTask();
 		etyInfo.setInsertTime(LocalDateTime.now());
 		BeanUtils.copyProperties(data, etyInfo);
 		
@@ -117,14 +117,14 @@ public class LoadTaskController {
 				
 		loadTaskService.saveOrUpdate(etyInfo);
 		//需求参数可能更改，删除重新插入
-		loadParamInfoService.lambdaUpdate().eq(SLoadParamInfo::getLoadTaskId,etyInfo.getId())
-			.eq(SLoadParamInfo::getPlanType,etyInfo.getPlanType())
-			.eq(SLoadParamInfo::getFunctionType,FunctionTypeEnum.TASK.getCode()).remove();
+		loadParamInfoService.lambdaUpdate().eq(BLoadParamInfo::getLoadTaskId,etyInfo.getId())
+			.eq(BLoadParamInfo::getPlanType,etyInfo.getPlanType())
+			.eq(BLoadParamInfo::getFunctionType,FunctionTypeEnum.TASK.getCode()).remove();
 		
 		//批量新增需求参数消息
-		List<SLoadParamInfo> paramList = new ArrayList<>();
+		List<BLoadParamInfo> paramList = new ArrayList<>();
 		attributeList.forEach(attribute->{
-			SLoadParamInfo ety = new SLoadParamInfo();
+			BLoadParamInfo ety = new BLoadParamInfo();
 			ety.setLoadTaskId(etyInfo.getId());
 			ety.setParamDesc(attribute.getDesc());
 			ety.setParamValue(attribute.getValue());
@@ -137,7 +137,7 @@ public class LoadTaskController {
 		
 		//如果是添加，自动分配具体的值班计划
 		if(!isUpdate) {
-			SCaretakerPlanManaage planInfo = new SCaretakerPlanManaage();
+			BCaretakerPlanManaage planInfo = new BCaretakerPlanManaage();
 			planInfo.setPlanId(etyInfo.getId());
 			planInfo.setPlanType(etyInfo.getPlanType());
 			planInfo.setSatelliteId(etyInfo.getSatelliteId());
@@ -170,7 +170,7 @@ public class LoadTaskController {
 			}
 			//任务计划参数列表校验
 			for (LoadAttributeBo vo : data.getAttributeList()) {
-				LoadPlanAttributeEnum checkEnum = LoadPlanAttributeEnum.checkAttribute(vo.getCode(), PlanTypeEnum.REMOTE_SENSING_TASK.getType());
+				LoadPlanAttributeEnum checkEnum = LoadPlanAttributeEnum.checkAttribute(vo.getCode(), TaskTypeEnum.REMOTE_SENSING_TASK.getType());
 				if(StringUtils.isEmpty(vo.getValue())
 						|| null == checkEnum) {
 					return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
@@ -180,7 +180,7 @@ public class LoadTaskController {
 				attributeList.add(vo);
 			}
 		}
-		SLoadTask etyInfo =  loadTaskService.lambdaQuery().eq(SLoadTask::getId, data.getTaskId()).one();
+		BLoadTask etyInfo =  loadTaskService.lambdaQuery().eq(BLoadTask::getId, data.getTaskId()).one();
 		//错误ID
 		if(ObjectUtils.isEmpty(etyInfo)) {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
@@ -192,7 +192,7 @@ public class LoadTaskController {
 		etyInfo.setStatus(data.getStatus());
 		etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
 		etyInfo.setUpdateTime(LocalDateTime.now());
-		SCaretakerPlanManaage planInfo = new SCaretakerPlanManaage();
+		BCaretakerPlanManaage planInfo = new BCaretakerPlanManaage();
 		planInfo.setPlanId(etyInfo.getId());
 		planInfo.setPlanType(etyInfo.getPlanType());
 		planInfo.setSatelliteId(etyInfo.getSatelliteId());
@@ -203,7 +203,7 @@ public class LoadTaskController {
 			data.setStatus(LoadPlanStatusEnum.UN_START.getCode());
 			
 			//复制属性
-			SLoadPlan ety = new SLoadPlan();
+			BLoadPlan ety = new BLoadPlan();
 			ety.setInsertTime(LocalDateTime.now());
 			BeanUtils.copyProperties(data, ety);
 			ety.setPlanType(etyInfo.getPlanType());
@@ -211,9 +211,9 @@ public class LoadTaskController {
 			loadTaskService.saveOrUpdate(etyInfo);
 			loadPlanService.saveOrUpdate(ety);
 			//添加任务计划参数
-			List<SLoadParamInfo> paramList = new ArrayList<>();
+			List<BLoadParamInfo> paramList = new ArrayList<>();
 			attributeList.forEach(attribute->{
-				SLoadParamInfo addEty = new SLoadParamInfo();
+				BLoadParamInfo addEty = new BLoadParamInfo();
 				addEty.setLoadTaskId(ety.getId());
 				addEty.setParamDesc(attribute.getDesc());
 				addEty.setParamValue(attribute.getValue());

@@ -36,4 +36,62 @@
             <result property="statusDesc" column="instruction_status_desc"/>
         </collection>
     </resultMap>
+    
+    <select id="queryDataTelemetryPlanPaging" resultType="com.ht.cloud.entity.BTelemetryPlan">
+		select * from (
+		<if test="query.queryTaskType == 1 or query.queryTaskType ==9">
+			SELECT id ,
+			code,
+			1 as taskType,
+			station_id as stationId,
+			station,
+			scheduled_start_time as scheduledStartTime,
+			scheduled_end_time as scheduledEndTime,
+			min_elevation as minElevation,
+			max_elevation as maxElevation,
+			scheduled_duration as scheduledDuration,
+			status
+			FROM
+			b_data_transmission_task
+			WHERE
+			satellite_id = #{query.satelliteId}
+			<if test="null != query.status">
+				and status = #{query.status}
+			</if>
+			<if test="null != query.timeRange">
+				and scheduled_start_time BETWEEN #{query.timeRange[0]} and #{query.timeRange[1]}
+			</if>
+		</if>
+	
+		<if test="query.queryTaskType ==9">
+			UNION ALL
+		</if>
+	
+		<if test="query.queryTaskType == 2 or query.queryTaskType ==9">
+			SELECT id ,
+			code,
+			2 as taskType,
+			station_id as stationId,
+			station,
+			scheduled_start_time as scheduledStartTime,
+			scheduled_end_time as scheduledEndTime,
+			min_elevation as minElevation,
+			max_elevation as maxElevation,
+			scheduled_duration as scheduledDuration,
+			status
+			FROM
+			b_telemetry_plan
+			WHERE
+			satellite_id = #{query.satelliteId}
+			<if test="null != query.status">
+				and status = #{query.status}
+			</if>
+			<if test="null != query.timeRange">
+				and scheduled_start_time BETWEEN #{query.timeRange[0]} and #{query.timeRange[1]}
+			</if>
+		</if>
+		) tmp order by tmp.scheduledEndTime desc
+	
+    </select>
+    
 </mapper>

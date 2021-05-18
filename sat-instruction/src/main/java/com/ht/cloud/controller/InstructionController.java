@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -33,6 +34,7 @@ import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
@@ -94,13 +96,20 @@ public class InstructionController {
                     if (!InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(instruction.getSendStatus())
                             && !InstructionStatusEnum.SEND_WAITING.getStatus().equals(instruction.getSendStatus())
                             && !InstructionStatusEnum.AFTERJUDGE_WAITING.getStatus().equals(instruction.getSendStatus())) {
-                        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
-                        /* 获取缓存的前后判日志 */
-                        sendData.setJudgeLog(ServiceUtil.util.redisService.hGetAll(redisKey));
-                        /* 获取缓存的前后判参数*/
-                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,redisKey);
-                        sendData.setParamData(ServiceUtil.util.redisService.lRange(paramKey, 0,-1));
-            		
+                    	/* 获取缓存的前后判日志并转成对象 */
+                    	String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
+                        Map<String, List<InstructionMessageVo>> judgeLogMap = new HashMap<>();
+                        ServiceUtil.util.redisService.hGetAll(redisKey).forEach((logType,logList)->{
+                        	judgeLogMap.put(logType.toString(), JacksonUtil.parseObject(logList.toString(), new TypeReference<List<InstructionMessageVo>>() {}));
+                        });
+                        sendData.setJudgeLog(judgeLogMap);
+                        /* 获取缓存的前后判参数并转成对象*/
+                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,instruction.getId());
+                        List<InstructionMessageVo> paramDataList = new ArrayList<>();
+             			ServiceUtil.util.redisService.lRange(paramKey, 0,-1).forEach(item->{
+             				paramDataList.add(JacksonUtil.parseObject(item.toString(), InstructionMessageVo.class));
+             			});
+                        sendData.setParamData(paramDataList);
                     }
                     dataList.add(sendData);
                 });

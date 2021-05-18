@@ -9,10 +9,10 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.SCaretakerPlanManaage;
+import com.ht.cloud.entity.BCaretakerPlanManaage;
 import com.ht.cloud.enums.ErrorResponseEnum;
-import com.ht.cloud.enums.PlanTypeEnum;
-import com.ht.cloud.service.ISCaretakerPlanManaageService;
+import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.service.IBCaretakerPlanManaageService;
 
 /**
  * 测控计划Controller
@@ -23,7 +23,7 @@ import com.ht.cloud.service.ISCaretakerPlanManaageService;
 public class CaretakerPlanManaageController {
 	
 	@Autowired
-	private ISCaretakerPlanManaageService caretakerPlanManaageService;
+	private IBCaretakerPlanManaageService caretakerPlanManaageService;
 	
 	/**
 	 * 根据任务类型，手动分配值班计划
@@ -31,8 +31,8 @@ public class CaretakerPlanManaageController {
 	 * @return
 	 */
 	@RequestMapping(value = "/assignCaretakerUser",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> assignCaretakerUser(@RequestBody SCaretakerPlanManaage data) {
-		PlanTypeEnum planType = PlanTypeEnum.getEnumByType(data.getPlanType());
+	public CommonResponse<Object> assignCaretakerUser(@RequestBody BCaretakerPlanManaage data) {
+		TaskTypeEnum planType = TaskTypeEnum.getEnumByType(data.getPlanType());
 		if(ObjectUtils.isEmpty(planType)
 				|| ObjectUtils.isEmpty(data.getPlanId())
 				|| ObjectUtils.isEmpty(data.getSatelliteId())
@@ -52,7 +52,7 @@ public class CaretakerPlanManaageController {
 	 * @return
 	 */
 	@RequestMapping(value = "/startPlan",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> startPlan(@RequestBody SCaretakerPlanManaage data) {
+	public CommonResponse<Object> startPlan(@RequestBody BCaretakerPlanManaage data) {
 		if(ObjectUtils.isEmpty(data.getPlanType())
 				|| ObjectUtils.isEmpty(data.getPlanId())) {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
@@ -71,7 +71,7 @@ public class CaretakerPlanManaageController {
 	 * @return
 	 */
 	@RequestMapping(value = "/endPlan",method = {RequestMethod.POST,RequestMethod.GET})
-	public CommonResponse<Object> endPlan(@RequestBody SCaretakerPlanManaage data) {
+	public CommonResponse<Object> endPlan(@RequestBody BCaretakerPlanManaage data) {
 		if(ObjectUtils.isEmpty(data.getPlanType())
 				|| ObjectUtils.isEmpty(data.getPlanId())) {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);

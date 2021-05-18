@@ -52,6 +52,12 @@ public class ServiceLogUtil {
         log.setSatelliteId(satelliteId);
         return log;
     }
+    
+    public static SServiceLog getLogInfo(ServiceLogTypeEnum typeEnum, Object content, Number typeInfo, Long satelliteId,Long userId) {
+    	SServiceLog log =  getLogInfo(typeEnum, content, typeInfo, satelliteId);
+    	log.setOperateUserId(userId);
+    	return log;
+    }
 
     public static boolean checkSuccess(ServiceLogTypeEnum typeEnum, String content, Long typeInfo) {
         if (StrUtil.isBlank(content)) {

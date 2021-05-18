@@ -16,6 +16,7 @@ import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -71,9 +72,14 @@ public class InstructionSendThread extends Thread {
 	private final Long sleepMillis = 500L;
 	
 	/**
-	 * 出现异常情况的休眠时间
+	 * 后判出现异常情况的休眠时间
 	 */
-	private final Long errorSleepMillis = 1200L; 
+	private final Long errorSleepMillis = 300L; 
+	
+	/**
+	 * 当前圈次指令
+	 */
+	private RTelemetryPlanInstruction currInstruction;
 	/**
 	 * 待发送的指令List
 	 */
@@ -232,56 +238,52 @@ public class InstructionSendThread extends Thread {
 		/* 队列里还有指令未发送 */
 		if(ObjectUtils.isNotEmpty(instructionList)) {
 			/* 获取当前指令 */
-			RTelemetryPlanInstruction currInstruction = instructionList.element();
+			currInstruction = instructionList.element();
 			this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
-			setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
-			boolean isSuccess = runValidate("preJudge",currInstruction,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionStageTypeEnum.BEFOR_JUDGE);
+			setInstructionStatus(InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
+			boolean isSuccess = validateRuleLink(false,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionStageTypeEnum.BEFOR_JUDGE,null,null);
 			/*如果前判失败，入队列持续到判读成功为止*/
 			if(!isSuccess) {
-				setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "前判进行中...");
+				setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "前判进行中...");
 				return;
 			}
 			log.info("{}指令前判，完成！执行结果为{}", getName(),isSuccess);
 			//前判通过
 			if(isSuccess) {
 				//判断完成，没有异常，更改指令圈次状态，生成指令日志
-				setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
+				setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
 				//通知 信息交互之前，需要再次判断是否可能 中止或者暂停
 				if(isStop || isSuspend) return;
 				//通知 信息交互微服务， 尝试发送指令到地面站,只要成功一次即可
-				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
-				isSuccess = notifyInformationSendInstruction(currInstruction);
+				setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+				isSuccess = notifyInformationSendInstruction();
 				//失败
 				if(!isSuccess) {
-					setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
+					setInstructionStatus( InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
 					return;
 				}
-				setInstructionStatus(currInstruction, InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
-				currInstruction=instructionList.poll();
-				//获取后判失败 重试次数
-				String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("AfterJudgeErrorResendCount").getValue();
-				/* 如果都失败，直接中止操作*/
-				for (int index = 0; index < Integer.valueOf(resendCount); index++) {
-					isSuccess = runValidate("afterJudge",currInstruction,InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionStageTypeEnum.AFTER_JUDGE);
-					/*如果后判成功，直接跳出循环，执行下一条指令的判断*/
-					if(isSuccess) {
-						setInstructionStatus(currInstruction, InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
-						return;
-					}
-					//通知信息交互，断线重连
-					ServiceUtil.util.informationFeignService.reconnectServer(instructionData.getSatelliteId());
-					ThreadUtil.safeSleep(errorSleepMillis);
+				//后判之前，需要再次判断是否可能 中止或者暂停
+				if(isStop || isSuspend) return;
+				setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
+				isSuccess = validateRuleLink(true,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionStageTypeEnum.AFTER_JUDGE,"AfterJudgeErrorResendCount",500L);
+				/* 后判校验成功，移除元素并更新状态 */
+				if(isSuccess) {
+					instructionList.poll();
+					setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
+					return;
 				}
-				setInstructionStatus(currInstruction, InstructionStatusEnum.AFTERJUDGE_ERROR, "后判含有异常,待检查...");
-				//后判失败，推送钉钉信息
-				stopThread();
+				//通知信息交互，断线重连
+				ServiceUtil.util.informationFeignService.reconnectServer(instructionData.getSatelliteId());
+				ThreadUtil.safeSleep(errorSleepMillis);
+				setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_ERROR, "后判含有异常,待检查...");
+				log.info("后判含有异常，已端口重连TCP，重新进行前判");
 				return;
 			}
 			//判断完成，有异常，更改指令圈次状态，生成指令日志,并中断判断#####需要推送给前台
-			setInstructionStatus(currInstruction, InstructionStatusEnum.PREJUDGE_WRONG, "前判含有异常,待检查...");
+			setInstructionStatus(InstructionStatusEnum.PREJUDGE_WRONG, "前判含有异常,待检查...");
 		}else {
-			stopThread();
-			log.info("{}指令发送线程，已完成当前圈次{}！", getName(),instructionData.getTelemetryPlanId());
+			suspendThread();
+			log.info("{}已完成当前圈次{}！", getName(),instructionData.getTelemetryPlanId());
 		}
 	}
 	
@@ -290,10 +292,10 @@ public class InstructionSendThread extends Thread {
 	 * @param currInstruction 指令对象
 	 * @return
 	 */
-	private boolean notifyInformationSendInstruction(RTelemetryPlanInstruction currInstruction) {
+	private boolean notifyInformationSendInstruction() {
 		InstructionDataMessage sendData = new InstructionDataMessage();
 		//深copy 避免影响当前实体
-		BeanUtils.copyProperties(currInstruction, sendData);
+		BeanUtils.copyProperties(currInstruction,sendData);
 		sendData.setRawContent(currInstruction.getContent());
 		sendData.setDescription(currInstruction.getDescription());
 		sendData.setSendType(currInstruction.getSendType());
@@ -305,7 +307,7 @@ public class InstructionSendThread extends Thread {
 			log.info("informationFeign return ::: {}"+JacksonUtil.toJsonString(ret));
 			/*成功，更改指令圈次状态，生成指令日志*/
 			if(ret.isStatus()) {
-				setInstructionStatus(currInstruction, InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
+				setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
 				pushInstructionData("instructionSend",currInstruction.getUpdateTime(), InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站",null);
 				return true;
 			}
@@ -317,49 +319,109 @@ public class InstructionSendThread extends Thread {
 	
 	/**
 	 * 
-	 * @param msgType  消息类型
-	 * @param currInstruction	当前校验指令
+	 * @param isAfterJudge  是否为后判
 	 * @param common  公共判断类型【公共前判，公共后判】
 	 * @param other   其他判断类型【私有前判，私有后判】
+	 * @param resendCountKey 重试判断次数的缓存KEY
+	 * @param sleepMillis 每次重试的时间间隔
 	 * @return 校验当前指令是否符合规则
 	 */
-	private boolean runValidate(String msgType,RTelemetryPlanInstruction currInstruction,
-			InstructionStageTypeEnum common,InstructionStageTypeEnum other) {
+	private boolean validateRuleLink(boolean isAfterJudge,InstructionStageTypeEnum common,InstructionStageTypeEnum other,String resendCountKey,Long sleepMillis) {
+		String msgType = isAfterJudge?"afterJudge":"preJudge";
 		log.info("{}=>>{}指令{}....", currInstruction.getDescription(),msgType, currInstruction.getId());
-		 /* 指令规则获取 */
-        List<BInstructionRule> rules = getInstructionRule(common,other,currInstruction);
-		log.info("{}=>>{} {}规则获取完成，规则判读中....", currInstruction.getDescription(),msgType, currInstruction.getId());
-		
-		for (BInstructionRule rule : rules) {
-			BParamData paramData = ServiceUtil.util.paramDataService.lambdaQuery().eq(BParamData::getSatelliteId, rule.getSatelliteId()).eq(BParamData::getParamId, rule.getParamId()).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
-			//如果没有获取到BParamData，直接跳出循环
-			if(ObjectUtils.isEmpty(paramData)) {
-				log.error("paramData 获取错误 ，ParamId {} ",rule.getParamId());
-				return false;
-			}
-			/* 校验并获取规则描述 */
-			String ruleDesc = ServiceUtil.util.instructionValidateService.validateParamInfo(paramData, rule);
-			boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
-			//如果失败直接跳出循环
-			if(!isSuccess) {
-				return false;
-			}
-			
-			Object paramObj = paramMap.get(rule.getParamId().toString());
-			if(ObjectUtils.isEmpty(paramObj)) {
-				log.error("查找param失败，id为{}",rule.getParamId());
-				return false;
-			}
-			//查询出Param用来做推送展示处理
-			BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-			//描述解析处理
-			String parseDesc= StringUtil.parseProcDesc(bParam.getParaName(), bParam.getProcDesc(), ruleDesc);
-			//实时遥测速览实体生成
-			InstructionParamVo  paramVo = new InstructionParamVo(bParam.getParaCode(),bParam.getParaName(), bParam.getId());
-			BeanUtils.copyProperties(paramData, paramVo);
-			pushInstructionData(msgType,LocalDateTime.now(),currInstruction.getSendStatus()+1, bParam.getParaCode().concat(StringUtils.SPACE).concat(parseDesc),paramVo);
+		/* 指令规则获取 */
+        LinkedList<BInstructionRule> rules = new LinkedList<BInstructionRule>();
+        rules.addAll(getInstructionRule(common,other));
+		//如果有判端次数限制，则获取
+         int resendCount = 999999;
+        if(StringUtils.isNotBlank(resendCountKey)) {
+           //获取判断失败 重试次数
+        	resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache(resendCountKey).getValue());
 		}
-		return true;
+        //尝试次数
+        int tryResendCount = 0;
+        //缓存data
+        BParamData beforParamData = null;
+        /* 开始遍历队列*/
+        while (!rules.isEmpty()) {
+			BInstructionRule rule = rules.element();
+			BParamData paramData = null;
+			/* 没有缓存data就去数据库取最新的 */
+			if(null == beforParamData) {
+				paramData = ServiceUtil.util.paramDataService.lambdaQuery()
+						.eq(BParamData::getSatelliteId, rule.getSatelliteId())
+						.eq(BParamData::getParamId, rule.getParamId())
+						.eq(BParamData::getDelayFlag,false)
+						.orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
+			}else {
+				paramData = beforParamData;
+			}
+			/* 校验数据 */
+			boolean isSuccess = validateInstructionRule(paramData,rule, msgType);
+			/* 如果校验成功，移除缓存data */
+			if(isSuccess) {
+				beforParamData = null;
+				rules.pop();
+			}else {
+				/*
+				 * 4判断随时间无变化
+				   5判断随时间递减
+				   6判断随时间递增
+				   8模加  以上判读类型，如果判断失败，保留上一帧的数据
+				 */
+				tryResendCount++;
+				if(isAfterJudge && (rule.getRuleType().equals(RuleTypeConstant.NO_CHANGE_OVER_TIME)
+						|| rule.getRuleType().equals(RuleTypeConstant.DECREASE_WITH_TIME)
+						|| rule.getRuleType().equals(RuleTypeConstant.INCREASE_WITH_TIME)
+						|| rule.getRuleType().equals(RuleTypeConstant.MODULE_STACK))) {
+					beforParamData = paramData;
+					log.info("判断失败，保留上一帧的数据");
+				}
+				if(tryResendCount > resendCount) {
+					return false;
+				}
+				log.info("尝试再次{}，当前尝试次数{}",msgType,tryResendCount);
+				ThreadUtil.safeSleep(sleepMillis);
+			}
+		}
+		return rules.isEmpty();
+	}
+	
+	private  boolean validateInstructionRule(BParamData paramData,BInstructionRule rule,String msgType) {
+		//如果没有获取到BParamData，直接跳出循环
+		if(ObjectUtils.isEmpty(paramData)) {
+			log.error("{} ## paramData 获取错误 ，ParamId {} ",msgType,rule.getParamId());
+			ThreadUtil.safeSleep(100);
+			return false;
+		}
+		Object paramObj = paramMap.get(rule.getParamId().toString());
+		if(ObjectUtils.isEmpty(paramObj)) {
+			log.error("{} ## 查找param失败，id为{}",msgType,rule.getParamId());
+			return false;
+		}
+		/* 校验并获取规则描述 */
+		String ruleDesc = null;
+		try {
+			ruleDesc =ServiceUtil.util.instructionValidateService.validateParamInfo(paramData, rule);
+		}catch (Exception e) {
+			log.error(e.getMessage(),e);
+		}
+		boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
+		//查询出Param用来做推送展示处理
+		BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+		log.info("{}## ParamId【{}】 校验{}【{}】结果{}",msgType,rule.getParamId(),bParam.getParaCode(),bParam.getParaName(),isSuccess);
+		//如果失败直接跳出循环
+		if(!isSuccess) {
+			return false;
+		}
+		//描述解析处理
+		String parseDesc= StringUtil.parseProcDesc(bParam.getParaName(), bParam.getProcDesc(), ruleDesc);
+		//实时遥测速览实体生成
+		InstructionParamVo  paramVo = new InstructionParamVo(bParam.getParaCode(),bParam.getParaName(), bParam.getId());
+		BeanUtils.copyProperties(paramData, paramVo);
+		Integer sendStatus = isSuccess?currInstruction.getSendStatus()+1:currInstruction.getSendStatus()+2;
+		pushInstructionData(msgType,LocalDateTime.now(),sendStatus, bParam.getParaCode().concat(StringUtils.SPACE).concat(parseDesc),paramVo);
+		return isSuccess;
 	}
 	
 	/**
@@ -370,6 +432,7 @@ public class InstructionSendThread extends Thread {
 	 * @param parseDesc 源码值描述
 	 * @param paramVo 当前的paramData信息展示
 	 */
+	
 	private void pushInstructionData(String msgType,LocalDateTime updateTime,Integer sendStatus, String parseDesc,InstructionParamVo  paramVo) {
 		//跟新对象
 		instructionData.setSendStatus(sendStatus);
@@ -377,6 +440,7 @@ public class InstructionSendThread extends Thread {
 		
 		InstructionMessageVo dataMsg = new InstructionMessageVo();
 		BeanUtils.copyProperties(instructionData, dataMsg);
+		dataMsg.setId(instructionData.getTelemetryPlanInstructionId());
 		dataMsg.setUpdateTime(updateTime);
 		
 		//这里需要把推送的消息记录到redis,用户有可能会刷新页面
@@ -384,9 +448,13 @@ public class InstructionSendThread extends Thread {
 		List<InstructionMessageVo> instructionLogList = new ArrayList<>();
 		
 		if(!ObjectUtils.isEmpty(paramVo)) {
-			String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,redisKey);
+			String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,instructionData.getTelemetryPlanInstructionId());
  			ServiceUtil.util.redisService.lPushLeft(paramKey, JacksonUtil.toJsonString(paramVo),60*60);
-			dataMsg.setParamData(ServiceUtil.util.redisService.lRange(paramKey, 0,-1));
+ 			List<InstructionMessageVo> paramDataList = new ArrayList<>();
+ 			ServiceUtil.util.redisService.lRange(paramKey, 0,-1).forEach(item->{
+ 				paramDataList.add(JacksonUtil.parseObject(item.toString(), InstructionMessageVo.class));
+ 			});
+ 			dataMsg.setParamData(paramDataList);
 		}
 		
 		//推送至 websocket 队列MQ
@@ -409,7 +477,7 @@ public class InstructionSendThread extends Thread {
 	 * @param other   其他判断类型【私有前判，私有后判】
 	 * @return 指令校验规则列表
 	 */
-	private List<BInstructionRule> getInstructionRule(InstructionStageTypeEnum common,InstructionStageTypeEnum other,RTelemetryPlanInstruction currInstruction) {
+	private List<BInstructionRule> getInstructionRule(InstructionStageTypeEnum common,InstructionStageTypeEnum other) {
 		 /* 指令规则 */
         List<BInstructionRule> rules = new ArrayList<>();
 		/* 公共前后判规则获取 */
@@ -434,9 +502,10 @@ public class InstructionSendThread extends Thread {
 	 * @param statusEnum 状态枚举
 	 * @param desc	描述
 	 */
-	 private void setInstructionStatus(RTelemetryPlanInstruction instruction, InstructionStatusEnum statusEnum, String desc) {
+	 private void setInstructionStatus(InstructionStatusEnum statusEnum, String desc) {
+		    currInstruction.setSendStatus(statusEnum.getStatus());
 	        Integer newStatus = statusEnum.getStatus();
-	        Long instructionId = instruction.getId();
+	        Long instructionId = currInstruction.getId();
 	        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
 					String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, instructionData.getSatelliteId()),
 					"satelliteTime");
@@ -460,12 +529,12 @@ public class InstructionSendThread extends Thread {
 	                ServiceUtil.util.instructionLogService.saveIntoPartition(instructionLog);
 	            }
 	        }
-	        instruction.setUpdateTime(LocalDateTime.now());
+	        currInstruction.setUpdateTime(LocalDateTime.now());
 	        /* 变更指令表中当前指令状态 */
 	        ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
 	                .eq(RTelemetryPlanInstruction::getId, instructionId)
 	                .set(RTelemetryPlanInstruction::getSendStatus, newStatus)
-	                .set(RTelemetryPlanInstruction::getUpdateTime, instruction.getUpdateTime())
+	                .set(RTelemetryPlanInstruction::getUpdateTime, currInstruction.getUpdateTime())
 	                .set(RTelemetryPlanInstruction::getSendDesc, desc).update();
 	    }
 
@@ -508,4 +577,5 @@ public class InstructionSendThread extends Thread {
     public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
         this.instructionList.addAll(0, data);
     }
+
 }

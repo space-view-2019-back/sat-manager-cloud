@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.vo.QueryTelemetryPlanVo;
 
 /**
  * <p>
@@ -36,4 +37,9 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     public IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, Wrapper<BTelemetryPlan> queryWrapper) {
         return telemetryPlanMapper.listWithSatellitePaging(page,queryWrapper);
     }
+
+	@Override
+	public IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page, QueryTelemetryPlanVo query) {
+		return telemetryPlanMapper.queryDataTelemetryPlanPaging(page,query);
+	}
 }

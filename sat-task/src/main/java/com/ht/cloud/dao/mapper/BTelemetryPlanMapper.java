@@ -14,6 +14,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.vo.QueryTelemetryPlanVo;
 
 /**
  * <p>
@@ -39,4 +40,6 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     })
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, @Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
+    
+	IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page, @Param("query") QueryTelemetryPlanVo  query);
 }

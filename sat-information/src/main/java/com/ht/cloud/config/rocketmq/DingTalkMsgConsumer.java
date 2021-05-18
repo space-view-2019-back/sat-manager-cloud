@@ -25,7 +25,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.service.ISDingTalkRobotService;
+import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -37,7 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 public class DingTalkMsgConsumer {
 
 	@Autowired
-	public ISDingTalkRobotService dingTalkRobotService;
+	public IBDingTalkRobotService dingTalkRobotService;
 
 	@Resource
 	private DefaultMQProducer defaultMQProducer;
