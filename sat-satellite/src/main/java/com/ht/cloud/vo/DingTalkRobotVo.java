@@ -2,10 +2,8 @@ package com.ht.cloud.vo;
 
 import java.io.Serializable;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -17,7 +15,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class DingTalkRobotVo extends SDingTalkRobot implements Serializable {
+public class DingTalkRobotVo extends BDingTalkRobot implements Serializable {
 
     private static final long serialVersionUID = 1L;
 

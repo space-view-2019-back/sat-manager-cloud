@@ -42,7 +42,7 @@ public class ServiceUtil {
     public IBPackageService packageService;
 
     @Autowired
-    public ISDingTalkRobotService dingTalkRobotService;
+    public IBDingTalkRobotService dingTalkRobotService;
 
 
     @Autowired

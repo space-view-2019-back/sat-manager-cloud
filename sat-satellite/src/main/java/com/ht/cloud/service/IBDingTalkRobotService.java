@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 
 /**
  * <p>
@@ -14,9 +14,9 @@ import com.ht.cloud.entity.SDingTalkRobot;
  * @author Wh
  * @since 2021-03-18
  */
-public interface ISDingTalkRobotService extends IService<SDingTalkRobot> {
+public interface IBDingTalkRobotService extends IService<BDingTalkRobot> {
 
-	IPage<SDingTalkRobot> listWithDetailPaging(Page<SDingTalkRobot> pageInfo,
-			LambdaQueryWrapper<SDingTalkRobot> queryWrapper);
+	IPage<BDingTalkRobot> listWithDetailPaging(Page<BDingTalkRobot> pageInfo,
+			LambdaQueryWrapper<BDingTalkRobot> queryWrapper);
 
 }

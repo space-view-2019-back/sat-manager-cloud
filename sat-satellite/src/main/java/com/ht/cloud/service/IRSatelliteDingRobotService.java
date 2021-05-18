@@ -1,14 +1,9 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.RSatelliteDingRobot;
-import com.ht.cloud.vo.DingTalkRobotVo;
+import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.RSatelliteDingRobot;
 
 /**
  * <p>
@@ -20,7 +15,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IRSatelliteDingRobotService extends IService<RSatelliteDingRobot> {
 	
-	IPage<DingTalkRobotVo> listWithDetailPaging(Page<DingTalkRobotVo> pageInfo,
-			LambdaQueryWrapper<DingTalkRobotVo> queryWrapper);
-
+	List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId);
+	
 }

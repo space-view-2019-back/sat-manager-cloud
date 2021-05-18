@@ -4,6 +4,7 @@ package com.ht.cloud.entity;
 import java.io.Serializable;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -34,4 +35,7 @@ public class RSatelliteDingRobot implements Serializable {
      * 钉钉机器人ID
      */
     private Long dingRobotId;
+    
+    @TableField(exist = false)
+    private BDingTalkRobot  robotInfo;
 }

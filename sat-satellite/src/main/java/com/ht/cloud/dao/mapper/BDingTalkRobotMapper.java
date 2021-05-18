@@ -8,7 +8,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 
 /**
  * <p>
@@ -18,10 +18,10 @@ import com.ht.cloud.entity.SDingTalkRobot;
  * @author Wh
  * @since 2021-03-18
  */
-public interface SDingTalkRobotMapper extends BaseMapper<SDingTalkRobot> {
+public interface BDingTalkRobotMapper extends BaseMapper<BDingTalkRobot> {
 
-	@Select("select * from s_ding_talk_robot ${ew.customSqlSegment}")
-	IPage<SDingTalkRobot> listWithDetailPaging(Page<SDingTalkRobot> pageInfo,
-			@Param(Constants.WRAPPER) LambdaQueryWrapper<SDingTalkRobot> queryWrapper);
+	@Select("select * from b_ding_talk_robot ${ew.customSqlSegment}")
+	IPage<BDingTalkRobot> listWithDetailPaging(Page<BDingTalkRobot> pageInfo,
+			@Param(Constants.WRAPPER) LambdaQueryWrapper<BDingTalkRobot> queryWrapper);
 	
 }

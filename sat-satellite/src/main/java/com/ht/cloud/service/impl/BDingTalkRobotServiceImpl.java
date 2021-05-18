@@ -7,9 +7,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.dao.mapper.SDingTalkRobotMapper;
-import com.ht.cloud.entity.SDingTalkRobot;
-import com.ht.cloud.service.ISDingTalkRobotService;
+import com.ht.cloud.dao.mapper.BDingTalkRobotMapper;
+import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.service.IBDingTalkRobotService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,14 +22,14 @@ import lombok.extern.slf4j.Slf4j;
  * @since 2021-03-18
  */
 @Service
-public class SDingTalkRobotServiceImpl extends ServiceImpl<SDingTalkRobotMapper, SDingTalkRobot> implements ISDingTalkRobotService {
+public class BDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper, BDingTalkRobot> implements IBDingTalkRobotService {
 	
 	@Autowired
-	SDingTalkRobotMapper dingTalkRobotMapper;
+	BDingTalkRobotMapper dingTalkRobotMapper;
 	
 	@Override
-	public IPage<SDingTalkRobot> listWithDetailPaging(Page<SDingTalkRobot> pageInfo,
-			LambdaQueryWrapper<SDingTalkRobot> queryWrapper) {
+	public IPage<BDingTalkRobot> listWithDetailPaging(Page<BDingTalkRobot> pageInfo,
+			LambdaQueryWrapper<BDingTalkRobot> queryWrapper) {
 		return dingTalkRobotMapper.listWithDetailPaging(pageInfo,queryWrapper);
 	}
 

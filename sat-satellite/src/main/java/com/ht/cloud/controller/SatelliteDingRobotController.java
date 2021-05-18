@@ -1,29 +1,24 @@
 package com.ht.cloud.controller;
 
 import java.util.Arrays;
+import java.util.List;
 
 import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.RSatelliteDingRobot;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IRSatelliteDingRobotService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISDingTalkRobotService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DingTalkRobotVo;
+import com.ht.cloud.service.IBDingTalkRobotService;
 
 @RestController
 @RequestMapping("satelliteDingRobot")
@@ -33,33 +28,21 @@ public class SatelliteDingRobotController {
 	private IRSatelliteDingRobotService satelliteDingRobotService;
 
 	@Autowired
-	private ISDingTalkRobotService dingTalkRobotService;
+	private IBDingTalkRobotService dingTalkRobotService;
 
 	@Autowired
 	private IRedisService redisService;
-
+	
+	
 	/**
-	 * 查询钉钉机器人分配情况
-	 * 
-	 * @param condition
-	 * @param page
+	 * 查询与卫星ID关联的钉钉机器列表
+	 * @param satelliteId  卫星ID
 	 * @return
 	 */
 	@ResponseBody
-	@RequestMapping(value = "/list", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<IPage<DingTalkRobotVo>> list(String condition, String page) {
-		Page<DingTalkRobotVo> pageInfo = JacksonUtil.parseObject(page, Page.class);
-		LambdaQueryWrapper<DingTalkRobotVo> queryWrapper = Wrappers.lambdaQuery();
-		if (StringUtils.isNotEmpty(condition)) {
-			DingTalkRobotVo query = JacksonUtil.parseObject(condition, DingTalkRobotVo.class);
-			queryWrapper.eq(ObjectUtils.isNotEmpty(query.getLevel()), DingTalkRobotVo::getLevel, query.getLevel())
-					.eq(StringUtils.isNotEmpty(query.getSignKey()), DingTalkRobotVo::getSignKey, query.getSignKey())
-					.eq(ObjectUtils.isNotEmpty(query.getStatus()), DingTalkRobotVo::getStatus, query.getStatus())
-					.like(StringUtils.isNotEmpty(query.getRemark()), DingTalkRobotVo::getRemark, query.getRemark());
-		}
-		queryWrapper.orderByDesc(DingTalkRobotVo::getId);
-		IPage<DingTalkRobotVo> queryList = satelliteDingRobotService.listWithDetailPaging(pageInfo, queryWrapper);
-		return CommonResponse.success(queryList);
+	@RequestMapping(value = "/listRelation", method = { RequestMethod.POST, RequestMethod.GET })
+	public CommonResponse<List<RSatelliteDingRobot>> list(@RequestParam("satelliteId") Long satelliteId) {
+		return CommonResponse.success(satelliteDingRobotService.listSatelliteDingRobot(satelliteId));
 	}
 
 	/**
@@ -68,8 +51,8 @@ public class SatelliteDingRobotController {
 	 * @return
 	 */
 	@ResponseBody
-	@RequestMapping(value = "/saveOrUpdate", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> saveOrUpdate(@RequestBody RSatelliteDingRobot[] data) {
+	@RequestMapping(value = "/addRelation", method = { RequestMethod.POST, RequestMethod.GET })
+	public CommonResponse<Object> addRelation(@RequestBody RSatelliteDingRobot[] data) {
 		// 校验参数
 		Long firstSatelliteId = null;
 		for (RSatelliteDingRobot info : data) {
@@ -86,7 +69,7 @@ public class SatelliteDingRobotController {
 				return CommonResponse.validateError("satelliteId不存在!");
 			}
 			// 检查机器人ID
-			Integer count = dingTalkRobotService.lambdaQuery().eq(SDingTalkRobot::getId, info.getDingRobotId()).count();
+			Integer count = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, info.getDingRobotId()).count();
 			if (count < 1) {
 				return CommonResponse.validateError("dingRobotId不存在!");
 			}

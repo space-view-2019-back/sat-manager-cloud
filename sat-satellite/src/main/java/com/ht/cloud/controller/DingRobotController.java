@@ -15,9 +15,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RSatelliteDingRobot;
-import com.ht.cloud.entity.SDingTalkRobot;
+import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IRSatelliteDingRobotService;
-import com.ht.cloud.service.ISDingTalkRobotService;
+import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.utils.JacksonUtil;
 
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 public class DingRobotController {
 
 	@Autowired
-	private ISDingTalkRobotService dingTalkRobotService;
+	private IBDingTalkRobotService dingTalkRobotService;
 
 	@Autowired
 	private IRSatelliteDingRobotService satelliteDingRobotService;
@@ -42,18 +42,18 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/list", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<IPage<SDingTalkRobot>> list(String condition, String page) {
-		Page<SDingTalkRobot> pageInfo = JacksonUtil.parseObject(page, Page.class);
-		LambdaQueryWrapper<SDingTalkRobot> queryWrapper = Wrappers.lambdaQuery();
+	public CommonResponse<IPage<BDingTalkRobot>> list(String condition, String page) {
+		Page<BDingTalkRobot> pageInfo = JacksonUtil.parseObject(page, Page.class);
+		LambdaQueryWrapper<BDingTalkRobot> queryWrapper = Wrappers.lambdaQuery();
 		if (StringUtils.isNotEmpty(condition)) {
-			SDingTalkRobot query = JacksonUtil.parseObject(condition, SDingTalkRobot.class);
-			queryWrapper.eq(ObjectUtils.isNotEmpty(query.getLevel()), SDingTalkRobot::getLevel, query.getLevel())
-					.eq(StringUtils.isNotEmpty(query.getSignKey()), SDingTalkRobot::getSignKey, query.getSignKey())
-					.eq(ObjectUtils.isNotEmpty(query.getStatus()), SDingTalkRobot::getStatus, query.getStatus())
-					.like(StringUtils.isNotEmpty(query.getRemark()), SDingTalkRobot::getRemark, query.getRemark());
+			BDingTalkRobot query = JacksonUtil.parseObject(condition, BDingTalkRobot.class);
+			queryWrapper.eq(ObjectUtils.isNotEmpty(query.getLevel()), BDingTalkRobot::getLevel, query.getLevel())
+					.eq(StringUtils.isNotEmpty(query.getSignKey()), BDingTalkRobot::getSignKey, query.getSignKey())
+					.eq(ObjectUtils.isNotEmpty(query.getStatus()), BDingTalkRobot::getStatus, query.getStatus())
+					.like(StringUtils.isNotEmpty(query.getRemark()), BDingTalkRobot::getRemark, query.getRemark());
 		}
-		queryWrapper.orderByDesc(SDingTalkRobot::getId);
-		IPage<SDingTalkRobot> queryList = dingTalkRobotService.listWithDetailPaging(pageInfo, queryWrapper);
+		queryWrapper.orderByDesc(BDingTalkRobot::getId);
+		IPage<BDingTalkRobot> queryList = dingTalkRobotService.listWithDetailPaging(pageInfo, queryWrapper);
 		return CommonResponse.success(queryList);
 	}
 
@@ -64,7 +64,7 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/saveOrUpdate", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> saveOrUpdate(@RequestBody SDingTalkRobot data) {
+	public CommonResponse<Object> saveOrUpdate(@RequestBody BDingTalkRobot data) {
 		if (StringUtils.isEmpty(data.getSignKey())) {
 			return CommonResponse.validateError("signKey不能为空!");
 		}
@@ -95,11 +95,11 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/remove", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> remove(@RequestBody SDingTalkRobot data) {
+	public CommonResponse<Object> remove(@RequestBody BDingTalkRobot data) {
 		if (ObjectUtils.isEmpty(data.getId())) {
 			return CommonResponse.validateError("id不能为空!");
 		}
-		SDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(SDingTalkRobot::getId, data.getId()).one();
+		BDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, data.getId()).one();
 		if (ObjectUtils.isEmpty(dbEty)) {
 			CommonResponse.validateError("id 不存在!");
 		}
