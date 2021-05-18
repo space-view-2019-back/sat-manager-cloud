@@ -17,7 +17,6 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication
-@MapperScan("com.ht.station.dao.mapper")
 public class SatStationApplication {
     public static void main(String[] args) {
         SpringApplication.run(SatStationApplication.class, args);
