@@ -6,19 +6,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.annotation.PostConstruct;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
-import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
-import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
@@ -42,7 +35,6 @@ import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.factory.DataHealthThreadFactory;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRUserMessageService;
@@ -88,7 +80,7 @@ public class ParamDataHealthMsgConsumer {
 
 	@Autowired
 	private IRedisService redisService;
-	/* 定义校验paramdata线程池 */
+	/* 定义校验paramdata线程池
 	private ExecutorService validateThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			Runtime.getRuntime().availableProcessors() + 1, // 最大线程数:CPU核数+1个线程的线程池【计算密集型】
 			60L, // 空闲线程闲置时间
@@ -96,8 +88,8 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("validatekParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	);
-	/* 定义校验入库线程池 */
+	); */
+	/* 定义校验入库线程池 
 	private ExecutorService saveDataThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			50, // 最大线程数
 			60L, // 空闲线程闲置时间
@@ -105,7 +97,7 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("insertParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	);
+	);*/
 
 	/**
 	 * recketMq健康判读消费类
@@ -150,7 +142,6 @@ public class ParamDataHealthMsgConsumer {
 				Map<Object, Object> paramRulesMap = redisService
 						.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
 				int paramDataSize = paramDataList.size();
-				AtomicInteger atomicInteger = new AtomicInteger();
 				CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
 				for (int paramDataIndex = 0; paramDataIndex < paramDataSize; paramDataIndex++) {
 					final BParamData paramData = paramDataList.get(paramDataIndex);
@@ -206,12 +197,6 @@ public class ParamDataHealthMsgConsumer {
 						} catch (Exception e) {
 							log.error(e.getMessage(), e);
 						} finally {
-							atomicInteger.incrementAndGet();
-
-							log.info("countdown-->{}", atomicInteger.get());
-							if (atomicInteger.get() == paramDataSize) {
-								log.info("{}======{}", atomicInteger.get(), paramDataSize);
-							}
 							countDownLatch.countDown();
 						}
 					});
@@ -233,7 +218,6 @@ public class ParamDataHealthMsgConsumer {
 					// 计时工具
 					TimeInterval timer2 = DateUtil.timer();
 					paramDataService.saveBatch(paramDatasToSave, 500);
-					
 					if (CollectionUtil.isNotEmpty(userMessageToSave)) {
 						userMessageService.saveBatch(userMessageToSave);
 						List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
