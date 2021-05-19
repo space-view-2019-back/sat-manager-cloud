@@ -14,7 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -26,9 +29,7 @@ import java.util.stream.Collectors;
 @RefreshScope
 public class SatelliteController {
     @Autowired
-    private IBTleService ibTleService;
-    @Autowired
-    private IBSatelliteService ibSatelliteService;
+    private IBSatelliteService satelliteService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
@@ -48,7 +49,7 @@ public class SatelliteController {
     @RequestMapping(value = "/deleteInfo")
     public CommonResponse delete(BSatellite satellite) {
         Long id = satellite.getId();
-        ibSatelliteService.removeById(id);
+        satelliteService.removeById(id);
         //记录日志
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "删除" + satellite.getCnName() + "成功", id, id);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
@@ -60,25 +61,13 @@ public class SatelliteController {
      *
      * @return
      */
-    @RequestMapping(value = "/queryInfo", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<List<Map<String, List<BSatellite>>>> querySetelliteInfo() {
-        Map<String, List<BSatellite>> satelliteMap = new HashMap<>();
-        List<BSatellite> satellites = ibSatelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
-        for (BSatellite satellite : satellites) {
-            if (satelliteMap.get(satellite.getConstellation()) == null) {
-                ArrayList<BSatellite> list = new ArrayList<>();
-                list.add(satellite);
-                satelliteMap.put(satellite.getConstellation(), list);
-            } else {
-                List<BSatellite> list = satelliteMap.get(satellite.getConstellation());
-                list.add(satellite);
-            }
-        }
-        List<Map<String, List<BSatellite>>> list = new ArrayList<Map<String, List<BSatellite>>>();
-        list.add(satelliteMap);
-        return CommonResponse.success(list);
+    @RequestMapping(value = "/querySatelliteGroup")
+    public CommonResponse<Map<String, List<BSatellite>>> querySatelliteGroup() {
+        List<BSatellite> satellites = satelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
+        Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
+                .collect(Collectors.groupingBy(BSatellite::getConstellation));
+        return CommonResponse.success(constellationSatellitesMap);
     }
-
 
     /**
      * 获取卫星对应的包信息和参数信息
@@ -131,9 +120,9 @@ public class SatelliteController {
     @RequestMapping(value = "/toggleSatelliteStatus", method = {RequestMethod.POST})
     public CommonResponse toggleSatelliteStatus(@RequestBody BSatellite bSatellite) {
         Long id = bSatellite.getId();
-        BSatellite satellite = ibSatelliteService.getById(id);
+        BSatellite satellite = satelliteService.getById(id);
         Boolean status = satellite.getStatus();
-        ibSatelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
+        satelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
                 .eq(BSatellite::getId, id).update();
         //记录日志
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + satellite.getCnName() + "可用状态修改成功", id, id);
@@ -141,9 +130,10 @@ public class SatelliteController {
         return CommonResponse.success("ok");
 
     }
+
     /**
-     *
      * 返回当前卫星过境时的圈次信息
+     *
      * @param satelliteId 卫星ID
      * @return　圈次信息
      */
@@ -155,7 +145,7 @@ public class SatelliteController {
         if (ObjectUtils.isEmpty(objData)) {
             return CommonResponse.validateError("当前卫星已出境");
         }
-        BTelemetryPlan  telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
+        BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
                 BTelemetryPlan::getScheduledStartTime,
                 BTelemetryPlan::getScheduledEndTime,
                 BTelemetryPlan::getActualStartTime,
@@ -176,15 +166,15 @@ public class SatelliteController {
         Long id = bSatellite.getId();
         if (id == null) {
             bSatellite.setStatus(true);
-            ibSatelliteService.save(bSatellite);
+            satelliteService.save(bSatellite);
             //记录日志
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "新增卫星:" + bSatellite.getCnName() + "成功", id, id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         } else {
             //保存卫星信息
             List<BSatellite> satelliteList = bSatellite.getBSatelliteDetails();
-            ibSatelliteService.lambdaUpdate().eq(BSatellite::getId, id).update(bSatellite);
-            ibSatelliteService.saveBatch(satelliteList);
+            satelliteService.lambdaUpdate().eq(BSatellite::getId, id).update(bSatellite);
+            satelliteService.saveBatch(satelliteList);
             //记录日志
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功", id, id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
