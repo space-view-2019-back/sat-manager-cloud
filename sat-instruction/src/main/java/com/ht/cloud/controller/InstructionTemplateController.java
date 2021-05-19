@@ -68,8 +68,6 @@ public class InstructionTemplateController {
 
     /**
      * 获取卫星对应的指令模板内容
-     *
-     * @param satelliteId 卫星ID
      * @return
      */
     @RequestMapping(value = "/queryInsTemplateBySatid")

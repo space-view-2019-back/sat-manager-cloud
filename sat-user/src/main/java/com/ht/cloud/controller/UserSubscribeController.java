@@ -1,8 +1,8 @@
 package com.ht.cloud.controller;
 
-import com.alibaba.fastjson.JSONArray;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RUserParamBO;
+import com.ht.cloud.bo.RUserSubscribeBO;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -100,11 +100,11 @@ public class UserSubscribeController {
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
                 userParam.getParamId().toString()).toString(), BParam.class);
-            //记录用户取消订阅日志
-            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
-                    "用户: " + user.getUsername() + "在 " + LocalDateTime.now() + "取消订阅参数: " + param.getParaName(), userParam.getId(),
-                    param.getSatelliteId());
-            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+        //记录用户取消订阅日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
+                "用户: " + user.getUsername() + "在 " + LocalDateTime.now() + "取消订阅参数: " + param.getParaName(), userParam.getId(),
+                param.getSatelliteId());
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return CommonResponse.success("取消订阅成功");
     }
 
@@ -169,7 +169,7 @@ public class UserSubscribeController {
     @RequestMapping("/userUnreadMessage")
     public CommonResponse userUnreadMessage(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserSubscribe> list = userSubscribeService.queryUnReadMessage(userId);
+        List<RUserSubscribeBO> list = userSubscribeService.queryUnReadMessage(userId);
         return CommonResponse.success(list);
     }
 }

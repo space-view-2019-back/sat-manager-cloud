@@ -1,9 +1,10 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.dao.mapper.RUserSubscribeMapper;
-import com.ht.cloud.service.IRUserSubscribeService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.RUserSubscribeBO;
+import com.ht.cloud.dao.mapper.RUserSubscribeMapper;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.service.IRUserSubscribeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +25,7 @@ public class RUserSubscribeServiceImpl extends ServiceImpl<RUserSubscribeMapper,
     RUserSubscribeMapper userSubscribeMapper;
 
     @Override
-    public List<RUserSubscribe> queryUnReadMessage(Long userId) {
+    public List<RUserSubscribeBO> queryUnReadMessage(Long userId) {
         return userSubscribeMapper.queryUnReadMessage(userId);
     }
 }
