@@ -2,21 +2,26 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRUserParamService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.omg.CORBA.PRIVATE_MEMBER;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -31,6 +36,8 @@ public class ParamController {
     private ISUserService userService;
     @Autowired
     private IRUserParamService userParamService;
+    @Autowired
+    private IRedisService redisService;
 
     /**
      * 查询卫星下所有的参数
@@ -53,6 +60,8 @@ public class ParamController {
     @RequestMapping("saveOrUpdate")
     public CommonResponse saveOrUpdate(@RequestBody BParam bParam) {
         ibParamService.saveOrUpdate(bParam);
+        //刷新参数Redis缓存
+        initUserParamCache();
         return CommonResponse.success("");
     }
 
@@ -110,7 +119,12 @@ public class ParamController {
      * 刷新用户订阅参数缓存
      */
     @RequestMapping("/initUserParamCache")
-    public void initUserParamCache(){
-        userParamService.initUserParamCache();
+    public void initUserParamCache() {
+        List<BParam> allParam = ibParamService.list();
+        Map<String, String> idBParamMap = new HashMap<>();
+        allParam.forEach(param -> {
+            idBParamMap.put(String.valueOf(param.getId()), JacksonUtil.toJsonString(param));
+        });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, idBParamMap);
     }
 }

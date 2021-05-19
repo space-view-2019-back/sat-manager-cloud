@@ -48,6 +48,11 @@ public class RUserSequence implements Serializable {
      * user表主键
      */
     private Long userId;
+
+    /**
+     * 队列描述
+     */
+    private String explaination;
     /**
      * 快速队列包含的指令集合
      */

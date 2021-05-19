@@ -38,6 +38,7 @@ public class RoleController {
 
     /**
      * 添加新角色
+     * @return
      */
     @RequestMapping(value = "/addRole", method = {RequestMethod.POST})
     public CommonResponse<Object> addRole() {
@@ -90,6 +91,10 @@ public class RoleController {
 
     /**
      * 更新角色信息
+     * @param roleJson 角色信息
+     * @param permissionIds 权限信息
+     * @param paramIds 参数id
+     * @return
      */
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
     public CommonResponse<Object> saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, String[] paramIds) {
@@ -131,6 +136,8 @@ public class RoleController {
 
     /**
      * 删除角色(角色本身及角色拥有的菜单权限)
+     * @param roleId
+     * @return
      */
     @RequestMapping(value = "/removeRole", method = {RequestMethod.POST})
     public CommonResponse<Object> removeRole(Long roleId) {
@@ -154,6 +161,7 @@ public class RoleController {
 
     /**
      * 获取所有的角色
+     * @return
      */
     @RequestMapping(value = "/getAllRole", method = {RequestMethod.POST})
     public CommonResponse<List<SRole>> getAllRoles() {

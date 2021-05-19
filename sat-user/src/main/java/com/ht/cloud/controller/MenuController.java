@@ -37,6 +37,9 @@ public class MenuController {
 
     /**
      * 根据角色permissions生成菜单树
+     *
+     * @param request 请求
+     * @return
      */
     @RequestMapping("/getMenuTreeByPermissions")
     public CommonResponse<List<SMenu>> getMenuTreeByPermissions(HttpServletRequest request) {
@@ -107,6 +110,8 @@ public class MenuController {
 
     /**
      * 获取菜单权限树
+     *
+     * @return
      */
     @RequestMapping("/getMenuTree")
     public CommonResponse<List<SMenu>> getMenuTree() {
@@ -117,6 +122,8 @@ public class MenuController {
 
     /**
      * 获取菜单权限树
+     *
+     * @return
      */
     @RequestMapping("/getMenuIdPermissionsMap")
     public CommonResponse<Map<Long, List<SPermission>>> getMenuIdPermissionsMap() {
@@ -127,6 +134,9 @@ public class MenuController {
 
     /**
      * 通过Url获取整个菜单树
+     *
+     * @param url url
+     * @return
      */
     @RequestMapping("/getMenuListByUrl")
     public CommonResponse<List<SMenu>> getMenuListByUrl(String url) {
@@ -145,6 +155,9 @@ public class MenuController {
 
     /**
      * 根据Url找到菜单
+     *
+     * @param url url
+     * @return
      */
     @RequestMapping("/getMenuByUrl")
     public CommonResponse<SMenu> getMenuByUrl(String url) {
@@ -154,6 +167,9 @@ public class MenuController {
 
     /**
      * 从父Menu Id倒推子Menu，从而形成菜单树
+     *
+     * @param parentMenuId
+     * @return
      */
     private List<SMenu> getMenuTreeAsc(Long parentMenuId) {
         List<SMenu> childrenMenus = menuService.lambdaQuery()
@@ -169,6 +185,9 @@ public class MenuController {
 
     /**
      * 从子Menu倒推父Menu，从而形成菜单树
+     *
+     * @param menuList
+     * @return
      */
     private List<SMenu> getMenuTreeDesc(List<SMenu> menuList) {
         List<SMenu> parentMenuList = new ArrayList<>();

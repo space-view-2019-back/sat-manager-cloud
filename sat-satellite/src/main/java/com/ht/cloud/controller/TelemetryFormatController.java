@@ -43,7 +43,7 @@ public class TelemetryFormatController {
         Collections.sort(FrameRegexBOS);
         BTelemetryFormat bTelemetryFormat = new BTelemetryFormat();
 
-        //帧解析与分包规则
+        /*帧解析与分包规则*/
         //处理 frameRegex
         StringBuilder stringBuilder1 = new StringBuilder();
         FrameRegexBOS.forEach(frameRegexBO -> {

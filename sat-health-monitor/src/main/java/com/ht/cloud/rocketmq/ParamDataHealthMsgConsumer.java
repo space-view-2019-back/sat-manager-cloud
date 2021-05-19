@@ -5,10 +5,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.*;
 
 import javax.annotation.PostConstruct;
 
+import com.ht.cloud.factory.DataHealthThreadFactory;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -80,7 +81,7 @@ public class ParamDataHealthMsgConsumer {
 
 	@Autowired
 	private IRedisService redisService;
-	/* 定义校验paramdata线程池
+	//定义校验paramdata线程池
 	private ExecutorService validateThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			Runtime.getRuntime().availableProcessors() + 1, // 最大线程数:CPU核数+1个线程的线程池【计算密集型】
 			60L, // 空闲线程闲置时间
@@ -88,8 +89,8 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("validatekParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	); */
-	/* 定义校验入库线程池 
+	);
+	// 定义校验入库线程池
 	private ExecutorService saveDataThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			50, // 最大线程数
 			60L, // 空闲线程闲置时间
@@ -97,7 +98,7 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("insertParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	);*/
+	);
 
 	/**
 	 * recketMq健康判读消费类
