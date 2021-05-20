@@ -1,14 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import java.util.List;
-
-import javax.annotation.Resource;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
-
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -18,8 +9,14 @@ import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RobotHelperUtil;
-
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
+
+import javax.annotation.Resource;
+import java.util.List;
 
 /**
  * <p>
@@ -73,7 +70,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
 	 */
 	private BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
 		List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
-//		for (SDingTalkRobot robot : robotList) {
+//		for (BDingTalkRobot robot : robotList) {
 //			String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
 //					robot.getId());
 //			Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);

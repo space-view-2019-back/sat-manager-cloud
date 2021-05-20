@@ -160,7 +160,7 @@ public class UserSubscribeController {
             RUserMessage userMessage = new RUserMessage();
             userMessage.setMessage(msgInfo.getContent());
             userMessage.setTitle("卫星过境信息");
-            userMessage.setType(1);
+            userMessage.setType(type);
             userMessageService.save(userMessage);
         }
     }
