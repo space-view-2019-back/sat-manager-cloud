@@ -1,10 +1,10 @@
 package com.ht.cloud.vo;
 
-import java.io.Serializable;
-import java.util.List;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.util.List;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -17,16 +17,16 @@ public class InsertInstructionVo implements Serializable {
      * 卫星ID
      */
     private Long satelliteId;
-    
+
     /**
      * 1插入队列当前位置
      * 2追加至当前队列尾部
      */
     private Integer insertType;
-    
+
     /**
      * 指令队列ID 集合
      */
     private List<Long> insList;
-    
+
 }

@@ -350,7 +350,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         if (satelliteTimeObj != null) {
             frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss"));
         }
-        frameData.setInsertTime(LocalDateTime.now());
+        frameData.setInsertTime(DateUtil.nowWithoutMillisecond());
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
         ServiceUtil.serviceUtil.frameDataService.save(frameData);

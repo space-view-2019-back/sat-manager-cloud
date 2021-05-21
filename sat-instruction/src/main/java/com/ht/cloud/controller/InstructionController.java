@@ -1,23 +1,5 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
@@ -38,6 +20,18 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
 import com.ht.cloud.vo.InstructionMessageVo;
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -73,7 +67,7 @@ public class InstructionController {
                     .lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
                     .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
                     .orderByAsc(RTelemetryPlanInstruction::getSort).list();
-            Map<String,Object> retMap = new HashMap<>();
+            Map<String, Object> retMap = new HashMap<>();
             /**
              * queueStatus = 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
              * queueStatus = 1  暂停状态，可以发送指令和操作【开始】按钮 ，显示【开始】按钮
@@ -81,9 +75,9 @@ public class InstructionController {
              */
             retMap.put("queueStatus", 0);
             InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
-            if(null != thread) {
-            	//暂停状态，可用点击继续还有发送指令按钮
-            	retMap.put("updateQueue", thread.isSuspend() ? 1:2);
+            if (null != thread) {
+                //暂停状态，可用点击继续还有发送指令按钮
+                retMap.put("updateQueue", thread.isSuspend() ? 1 : 2);
             }
             List<InstructionMessageVo> dataList = new ArrayList<>();
             if (!instructionList.isEmpty()) {
@@ -96,19 +90,20 @@ public class InstructionController {
                     if (!InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(instruction.getSendStatus())
                             && !InstructionStatusEnum.SEND_WAITING.getStatus().equals(instruction.getSendStatus())
                             && !InstructionStatusEnum.AFTERJUDGE_WAITING.getStatus().equals(instruction.getSendStatus())) {
-                    	/* 获取缓存的前后判日志并转成对象 */
-                    	String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
+                        /* 获取缓存的前后判日志并转成对象 */
+                        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
                         Map<String, List<InstructionMessageVo>> judgeLogMap = new HashMap<>();
-                        ServiceUtil.util.redisService.hGetAll(redisKey).forEach((logType,logList)->{
-                        	judgeLogMap.put(logType.toString(), JacksonUtil.parseObject(logList.toString(), new TypeReference<List<InstructionMessageVo>>() {}));
+                        ServiceUtil.util.redisService.hGetAll(redisKey).forEach((logType, logList) -> {
+                            judgeLogMap.put(logType.toString(), JacksonUtil.parseObject(logList.toString(), new TypeReference<List<InstructionMessageVo>>() {
+                            }));
                         });
                         sendData.setJudgeLog(judgeLogMap);
                         /* 获取缓存的前后判参数并转成对象*/
-                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,instruction.getId());
+                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM, instruction.getId());
                         List<InstructionMessageVo> paramDataList = new ArrayList<>();
-             			ServiceUtil.util.redisService.lRange(paramKey, 0,-1).forEach(item->{
-             				paramDataList.add(JacksonUtil.parseObject(item.toString(), InstructionMessageVo.class));
-             			});
+                        ServiceUtil.util.redisService.lRange(paramKey, 0, -1).forEach(item -> {
+                            paramDataList.add(JacksonUtil.parseObject(item.toString(), InstructionMessageVo.class));
+                        });
                         sendData.setParamData(paramDataList);
                     }
                     dataList.add(sendData);
@@ -214,9 +209,9 @@ public class InstructionController {
                     .eq(RTelemetryPlanInstruction::getId, insId).one();
             if (ObjectUtils.isNotEmpty(dbPlanIns)) {
                 telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc().concat("--手动移除"))
-                .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
-                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now()) 
-                .eq(RTelemetryPlanInstruction::getId, insId).update();
+                        .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
+                        .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
+                        .eq(RTelemetryPlanInstruction::getId, insId).update();
                 thread.removeInstruction(dbPlanIns);
             }
         }
@@ -225,13 +220,9 @@ public class InstructionController {
 
     /**
      * 插入指令
-     * @param request  				httpRequest
-     * @param satelliteId			卫星ID 
-     * @param insId	 				当前节点的指令ID
-     * @param insInfo 				指令信息
-     * @param insInfo.insList	 	指令list
-     * @param insInfo.insList.id	指令ID
-     * @return
+     *
+     * @param request            httpRequest
+     * @param insInfo            指令信息
      */
     @RequestMapping(value = "/insertIns")
     public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestBody InsertInstructionVo insInfo) {
@@ -246,12 +237,12 @@ public class InstructionController {
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
-            
+
             InsInsertTypeEnum insertType = InsInsertTypeEnum.getEnum(insInfo.getInsertType());
-            if(ObjectUtils.isEmpty(insertType)) {
-            	return CommonResponse.error("插入类型【insertType】不正确！！！");
+            if (ObjectUtils.isEmpty(insertType)) {
+                return CommonResponse.error("插入类型【insertType】不正确！！！");
             }
-            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertType); 
+            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertType);
             /* 插入指令的节点正确，并且含有插入指令 */
             if (ObjectUtils.isNotEmpty(dbPlanIns)
                     && ObjectUtils.isNotEmpty(insInfo.getInsList())) {
@@ -287,10 +278,10 @@ public class InstructionController {
                         .ge(RTelemetryPlanInstruction::getSort, dbPlanIns.getSort()).update();
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
-                if(insInfo.getInsertType().equals(1)) {
-                	thread.addInstructionToFirst(addList);
-                }else {
-                	thread.addInstructionToLast(addList);
+                if (insInfo.getInsertType().equals(1)) {
+                    thread.addInstructionToFirst(addList);
+                } else {
+                    thread.addInstructionToLast(addList);
                 }
                 return CommonResponse.success();
             }
@@ -309,59 +300,60 @@ public class InstructionController {
         Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
                 eq(BInstruction::getSatelliteId, satelliteId).
                 eq(BInstruction::getIsDisable, false).
-                orderByAsc(BInstruction::getCategory).
+                orderByAsc(BInstruction::getCategory, BInstruction::getCode).
                 list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
         return CommonResponse.success(insMap);
     }
-    
-    
+
+
     /**
      * 根据卫星ID包装指令内容
+     *
      * @param satelliteId 卫星id
-     * @param content 待包装的指令内容
-     * @param insType 指令类型
+     * @param content     待包装的指令内容
+     * @param insType     指令类型
      * @return 包装好的指令内容
      */
     @RequestMapping(value = "/generateInstruction")
-    public CommonResponse<String> generateInstruction(Long satelliteId,String content,Integer insType) {
-    	InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+    public CommonResponse<String> generateInstruction(Long satelliteId, String content, Integer insType) {
+        InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
-    	 switch (insTypeEnum) {
-    	 	//直接指令
-    		case DIRECT_INSTRUCTION:
-    			return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
-    		//间接指令
-    		case INDIRECT_INSTRUCTION:
-    			return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
-    		default:
-    			break;
-    		}
-         return CommonResponse.error("generateInstruction 参数错误");
+        switch (insTypeEnum) {
+            //直接指令
+            case DIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
+            //间接指令
+            case INDIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
+            default:
+                break;
+        }
+        return CommonResponse.error("generateInstruction 参数错误");
     }
-    
+
     /**
      * 根据 指令模板包装 生成指令块
+     *
      * @param satelliteId 卫星id
-     * @param templateId 指令模板ID
-     * @param configMap  模板配置
-     * @param startTime	 任务开始时间
-     * @param endTime	任务结束时间
+     * @param templateId  指令模板ID
+     * @param configMap   模板配置
+     * @param startTime   任务开始时间
+     * @param endTime     任务结束时间
      * @return 指令块
      */
     @PostMapping(value = "/generateInstructionBlock")
-    public CommonResponse<String> generateInstructionBlock(@RequestBody Map<String,Object> paramMap) {
-    	String startTime=paramMap.get("startTime").toString(),
-    		   endTime=paramMap.get("endTime").toString();
-    	Long templateId = Long.valueOf(paramMap.get("templateId").toString()),
-    			satelliteId = Long.valueOf(paramMap.get("satelliteId").toString());
-    	@SuppressWarnings("unchecked")
-		Map<Long, String> configMap = (Map<Long, String>) paramMap.get("configMap");
-    	InstructionFactory susatInstructionFactory = new InstructionFactory(satelliteId);
+    public CommonResponse<String> generateInstructionBlock(@RequestBody Map<String, Object> paramMap) {
+        String startTime = paramMap.get("startTime").toString(),
+                endTime = paramMap.get("endTime").toString();
+        Long templateId = Long.valueOf(paramMap.get("templateId").toString()),
+                satelliteId = Long.valueOf(paramMap.get("satelliteId").toString());
+        Map<Long, String> configMap = (Map<Long, String>) paramMap.get("configMap");
+        InstructionFactory susatInstructionFactory = new InstructionFactory(satelliteId);
         try {
-        	return CommonResponse.success(susatInstructionFactory.generateInstructionBlock(templateId, configMap, startTime, endTime));
-        }catch (Exception e) {
-        	return CommonResponse.error(e.getMessage());
-		}
+            return CommonResponse.success(susatInstructionFactory.generateInstructionBlock(templateId, configMap, startTime, endTime));
+        } catch (Exception e) {
+            return CommonResponse.error(e.getMessage());
+        }
     }
-   
+
 }
