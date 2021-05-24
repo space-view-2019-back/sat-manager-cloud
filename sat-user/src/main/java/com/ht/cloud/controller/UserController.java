@@ -237,17 +237,11 @@ public class UserController {
      * 删除用户
      */
     @RequestMapping("/removeUser")
-    public CommonResponse<Object> removeUser(@RequestParam("id") Long id) {
-        if (id == null) {
-            return CommonResponse.validateError("传入的用户id不能为空");
-        }
+    public CommonResponse<Object> removeUser(@RequestParam("id") Long userId) {
         /* 删除用户角色 */
-        boolean roleRemoveStatus = userRoleService.lambdaUpdate().eq(RUserRole::getUserId, id).remove();
+        userRoleService.lambdaUpdate().eq(RUserRole::getUserId, userId).remove();
         /* 删除用户 */
-        boolean userRemoveStatus = userService.removeById(id);
-        if (!userRemoveStatus) {
-            return CommonResponse.error("用户删除失败");
-        }
+        userService.lambdaUpdate().eq(SUser::getId, userId).remove();
         return CommonResponse.success();
     }
 

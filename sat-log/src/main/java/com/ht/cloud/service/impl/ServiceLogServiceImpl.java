@@ -1,15 +1,17 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.dao.mapper.ServiceLogMapper;
-import com.ht.cloud.service.IServiceLogService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-
+import com.ht.cloud.bo.SServiceLogBO;
+import com.ht.cloud.dao.mapper.ServiceLogMapper;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.service.IServiceLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * <p>
@@ -27,9 +29,14 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
 	
 	@Override
 	public IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo,
-			LambdaQueryWrapper<SServiceLog> queryWrapper) {
+												   LambdaQueryWrapper<SServiceLog> queryWrapper) {
 		// TODO Auto-generated method stub
 		return serviceLogMapper.listWithDetailPaging(pageInfo,queryWrapper);
+	}
+
+	@Override
+	public List<SServiceLogBO> queryLog(SServiceLogBO serviceLog) {
+		return serviceLogMapper.queryLog(serviceLog);
 	}
 
 }

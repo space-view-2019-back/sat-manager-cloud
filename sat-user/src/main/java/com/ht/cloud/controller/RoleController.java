@@ -1,8 +1,9 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.entity.*;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.RRolePermissionBO;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -38,6 +40,7 @@ public class RoleController {
 
     /**
      * 添加新角色
+     *
      * @return
      */
     @RequestMapping(value = "/addRole", method = {RequestMethod.POST})
@@ -91,9 +94,10 @@ public class RoleController {
 
     /**
      * 更新角色信息
-     * @param roleJson 角色信息
+     *
+     * @param roleJson      角色信息
      * @param permissionIds 权限信息
-     * @param paramIds 参数id
+     * @param paramIds      参数id
      * @return
      */
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
@@ -136,6 +140,7 @@ public class RoleController {
 
     /**
      * 删除角色(角色本身及角色拥有的菜单权限)
+     *
      * @param roleId
      * @return
      */
@@ -161,6 +166,7 @@ public class RoleController {
 
     /**
      * 获取所有的角色
+     *
      * @return
      */
     @RequestMapping(value = "/getAllRole", method = {RequestMethod.POST})
@@ -192,23 +198,46 @@ public class RoleController {
     }
 
     /**
-     * 为角色添加权限
+     * 新增或修改角色权限
      *
      * @param rolePermission 角色权限参数
      * @return 返回信息
      */
-    @RequestMapping(value = "/addPermission", method = {RequestMethod.POST})
-    public CommonResponse<Object> addPermission(@RequestBody RRolePermission rolePermission) {
+    @RequestMapping(value = "/saveOrUpdateRolePermission", method = {RequestMethod.POST})
+    public CommonResponse addPermission(@RequestBody RRolePermission rolePermission) {
         Long roleId = rolePermission.getRoleId();
         Long permissionId = rolePermission.getPermissionId();
         if (roleId == null || permissionId == null) {
-            return CommonResponse.error("参数异常");
+            return CommonResponse.error("角色或权限不能为空");
         }
-        //默认可用
+        //新增权限默认可用
         rolePermission.setStatus(true);
         /* 为角色添加权限 */
         rolePermissionService.saveOrUpdate(rolePermission);
         return CommonResponse.success();
     }
 
+    /**
+     * 查询角色权限
+     *
+     * @return
+     */
+    @RequestMapping("queryRolePermission")
+    public CommonResponse< Map<String, List<RRolePermissionBO>>> queryRolePermission() {
+        List<RRolePermissionBO> list = rolePermissionService.queryRolePermisison();
+        Map<String, List<RRolePermissionBO>> map = list.stream().collect(Collectors.groupingBy(RRolePermissionBO::getRoleName));
+        return CommonResponse.success(map);
+    }
+
+    /**
+     * 删除角色权限
+     *
+     * @param id id
+     * @return
+     */
+    @RequestMapping("/deleteRolePermission")
+    public CommonResponse deleteRolePermission(Long id) {
+        rolePermissionService.lambdaUpdate().eq(RRolePermission::getId, id).remove();
+        return CommonResponse.success();
+    }
 }

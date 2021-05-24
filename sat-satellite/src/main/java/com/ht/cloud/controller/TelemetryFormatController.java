@@ -77,8 +77,8 @@ public class TelemetryFormatController {
             stringBuilder2.append(stringBuilder);
             bTelemetryFormat.setPackageRegex(stringBuilder2.toString());
         });
-        bTelemetryFormat.setPackageConfig(telemetryFormatBO.getPackageConfig());
-        bTelemetryFormat.setFrameConfig(telemetryFormatBO.getFrameConfig());
+        bTelemetryFormat.setPackageConfig(telemetryFormatBO.getPackageConfig1().toString());
+        bTelemetryFormat.setFrameConfig(telemetryFormatBO.getFrameConfig1().toString());
         bTelemetryFormat.setFrameType(telemetryFormatBO.getFrameType());
         bTelemetryFormat.setSatelliteId(telemetryFormatBO.getSatelliteId());
 

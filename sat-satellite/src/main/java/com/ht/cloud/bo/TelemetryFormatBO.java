@@ -1,5 +1,6 @@
 package com.ht.cloud.bo;
 
+import cn.hutool.json.JSONObject;
 import lombok.Data;
 
 import java.util.List;
@@ -54,4 +55,8 @@ public class TelemetryFormatBO {
     private List<RegexBO> packgeFormatBOs;
 
     private List<RegexBO> frameRegexBOS;
+
+    private JSONObject frameConfig1;
+    private JSONObject packageConfig1;
+
 }
