@@ -29,5 +29,6 @@
                 and ssl.operate_user_id = #{operateUserId}
             </if>
         </where>
+        order by ssl.insert_time desc
     </select>
 </mapper>
