@@ -165,7 +165,13 @@ public class UserSubscribeController {
         }
     }
 
-    /*显示用户未读消息*/
+
+    /**
+     * 用户未读消息
+     *
+     * @param request
+     * @return
+     */
     @RequestMapping("/userUnreadMessage")
     public CommonResponse userUnreadMessage(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();

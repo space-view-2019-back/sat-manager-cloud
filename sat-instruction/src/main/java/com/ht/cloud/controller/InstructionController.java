@@ -1,20 +1,21 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.RUserInstructionSequence;
+import com.ht.cloud.entity.RUserSequence;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -27,10 +28,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -52,6 +50,12 @@ public class InstructionController {
 
     @Autowired
     public IRedisService redisService;
+
+    @Autowired
+    private IRUserInstructionSequenceService instructionSequenceService;
+
+    @Autowired
+    private IRUserSequenceService userSequenceService;
 
     /**
      * 获取指令发送队列
@@ -221,8 +225,8 @@ public class InstructionController {
     /**
      * 插入指令
      *
-     * @param request            httpRequest
-     * @param insInfo            指令信息
+     * @param request httpRequest
+     * @param insInfo 指令信息
      */
     @RequestMapping(value = "/insertIns")
     public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestBody InsertInstructionVo insInfo) {
@@ -334,11 +338,6 @@ public class InstructionController {
     /**
      * 根据 指令模板包装 生成指令块
      *
-     * @param satelliteId 卫星id
-     * @param templateId  指令模板ID
-     * @param configMap   模板配置
-     * @param startTime   任务开始时间
-     * @param endTime     任务结束时间
      * @return 指令块
      */
     @PostMapping(value = "/generateInstructionBlock")
@@ -356,4 +355,43 @@ public class InstructionController {
         }
     }
 
+    /**
+     * 删除指令
+     */
+    @RequestMapping("/deleteIntruction")
+    public CommonResponse deleteIntruction(Long instructionId) {
+        /*删除指令*/
+        instructionService.lambdaUpdate().eq(BInstruction::getId, instructionId).remove();
+        /*获取指令与队列关联表*/
+        List<RUserInstructionSequence> instructionSequences = instructionSequenceService.lambdaQuery().
+                eq(RUserInstructionSequence::getInstructionId, instructionId).list();
+        for (RUserInstructionSequence userInstructionSequence : instructionSequences) {
+            Long sequenceId = userInstructionSequence.getSequenceId();
+            RUserSequence userSequences = userSequenceService.lambdaQuery().eq(RUserSequence::getId, sequenceId).one();
+            String content = userSequences.getContent();
+            List<String> list = Arrays.asList(content.split(","));
+            ArrayList arrayList = new ArrayList(list);
+            List<String> removeList = new ArrayList<>();
+            for (String s : list) {
+                Long s1 = Long.parseLong(s);
+                if (s1.equals(instructionId)) {
+                    removeList.add(s);
+                }
+            }
+            if (removeList.size() > 0) {
+                arrayList.removeAll(removeList);
+                System.out.println(arrayList);
+            }
+            //删除指令id后如果为不为空更新快速队列,为空则删除整个快速队列
+            if (CollectionUtil.isNotEmpty(arrayList)) {
+                String content1 = String.valueOf(arrayList).replaceAll("(?:\\[|null|\\]| +)", "");
+                userSequences.setContent(content1);
+                userSequenceService.saveOrUpdate(userSequences);
+            } else {
+                userSequenceService.lambdaUpdate().eq(RUserSequence::getId, sequenceId).remove();
+            }
+        }
+        instructionSequenceService.lambdaUpdate().eq(RUserInstructionSequence::getInstructionId, instructionId).remove();
+        return CommonResponse.success();
+    }
 }

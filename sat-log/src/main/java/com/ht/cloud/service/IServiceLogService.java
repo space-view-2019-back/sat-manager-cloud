@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.entity.SServiceLog;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -21,5 +22,6 @@ public interface IServiceLogService extends IService<SServiceLog> {
 
 	IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo, LambdaQueryWrapper<SServiceLog> queryWrapper);
 
-    List<SServiceLogBO> queryLog(SServiceLogBO serviceLog);
+
+    List<SServiceLogBO> queryLogByCondition(Number type, Long typeInfo,LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId);
 }

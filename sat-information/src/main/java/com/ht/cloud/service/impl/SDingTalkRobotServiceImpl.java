@@ -8,7 +8,6 @@ import com.ht.cloud.dao.mapper.BDingTalkRobotMapper;
 import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RobotHelperUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -17,6 +16,7 @@ import org.springframework.util.ObjectUtils;
 
 import javax.annotation.Resource;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * <p>
@@ -43,22 +43,22 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
 	@Override
 	public boolean sendDingTalkMessage(DingTalkMessage msg) {
 		BDingTalkRobot robot = getSDingTalkRobot(msg);
-		try {
-			if(null == robot) {
-				log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
-				return false;
-			}
-			boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
-			/* 其他行为导致发送失败，不要计数 */
-			if(!isSendSuccess) {
-				String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
-						robot.getId());
-				redisTemplate.opsForValue().decrement(robotCountKey);
-			}
-			return isSendSuccess;
-		} catch (Exception e) {
-			log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
-		}
+//		try {
+//			if(null == robot) {
+//				log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
+//				return false;
+//			}
+//			boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+//			/* 其他行为导致发送失败，不要计数 */
+//			if(!isSendSuccess) {
+//				String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
+//						robot.getId());
+//				redisTemplate.opsForValue().decrement(robotCountKey);
+//			}
+//			return isSendSuccess;
+//		} catch (Exception e) {
+//			log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
+//		}
 		return false;
 	}
 
@@ -70,20 +70,20 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
 	 */
 	private BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
 		List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
-//		for (BDingTalkRobot robot : robotList) {
-//			String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
-//					robot.getId());
-//			Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
-//			log.info("robotCountKey ==>>> {}", robotCount);
-//			if (robotCount.equals(1L)) {
-//				redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);
-//				return robot;
-//			}
-//			// 每分钟发送消息<19次
-//			if (robotCount <= 19) {
-//				return robot;
-//			}
-//		}
+		for (BDingTalkRobot robot : robotList) {
+			String robotCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT,
+					robot.getId());
+			Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
+			log.info("robotCountKey ==>>> {}", robotCount);
+			if (robotCount.equals(1L)) {
+				redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);
+				return robot;
+			}
+			// 每分钟发送消息<19次
+			if (robotCount <= 19) {
+				return robot;
+			}
+		}
 		return null;
 	}
 

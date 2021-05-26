@@ -10,6 +10,7 @@ import com.ht.cloud.entity.SServiceLog;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -27,5 +28,5 @@ public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
 											@Param(Constants.WRAPPER) LambdaQueryWrapper<SServiceLog> queryWrapper);
 
 
-	List<SServiceLogBO> queryLog(SServiceLogBO serviceLog);
+	List<SServiceLogBO> queryLogByCondition(Number type,Long typeInfo, LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId);
 }

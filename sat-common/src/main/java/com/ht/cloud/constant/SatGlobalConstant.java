@@ -37,5 +37,9 @@ public class SatGlobalConstant {
      * "用户微服务"
      */
     public static final String SAT_USER = "sat-user";
+    /**
+     * "用户微服务"
+     */
+    public static final String SAT_INSTRUCTRION = "sat-instruction";
 
 }

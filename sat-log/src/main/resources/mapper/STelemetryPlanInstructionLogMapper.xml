@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.STelemetryPlanInstructionLogMapper">
+
+
+    <select id="queryTelInsLog" resultType="com.ht.cloud.bo.TelemetryInstructionBO">
+        SELECT
+        stpil.old_value AS oldValue,
+        stpil.old_desc AS oldDesc,
+        stpil.new_value AS newValue,
+        stpil.new_desc AS newDesc,
+        stpil.insert_time AS insertTime,
+        rtpi.ID AS telemetryId,
+        rtpi.CONTENT AS CONTENT,
+        rtpi.sort AS sort,
+        rtpi.description AS description,
+        rtpi.send_desc AS sendDesc,
+        rtpi.insert_user_id AS insertUserId,
+        btp.code AS telemetryCode,
+        btp.scheduled_start_time AS scheduledStartTime,
+        btp.scheduled_end_time AS scheduledEndTime,
+        btp.actual_start_time AS actualStartTime,
+        btp.actual_end_time AS actualEndTime,
+        bi.code AS code,
+        bi.NAME AS NAME,
+        bi.category AS category
+        FROM
+        s_telemetry_plan_instruction_log stpil,
+        r_telemetry_plan_instruction rtpi,
+        b_telemetry_plan btp,
+        b_instruction bi
+        WHERE
+        bi."id" = rtpi.instruction_id
+        <if test="satelliteId != null and satelliteId != ''">
+            and bi.satellite_id = #{satelliteId}
+        </if>
+        <if test="instructionId != null and instructionId != ''">
+            and bi.ID = #{instructionId}
+        </if>
+        and rtpi.telemetry_plan_id = btp.ID
+        and stpil.instruction_id = rtpi.ID
+        <if test="startTime != null">
+            and stpil.insert_time <![CDATA[ >= ]]> #{startTime}
+        </if>
+        <if test="startTime != null">
+            and stpil.insert_time <![CDATA[ <= ]]> #{endTime}
+        </if>
+    </select>
+</mapper>

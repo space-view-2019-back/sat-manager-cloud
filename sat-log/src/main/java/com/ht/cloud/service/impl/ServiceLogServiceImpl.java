@@ -11,6 +11,7 @@ import com.ht.cloud.service.IServiceLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -34,9 +35,11 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
 		return serviceLogMapper.listWithDetailPaging(pageInfo,queryWrapper);
 	}
 
+
 	@Override
-	public List<SServiceLogBO> queryLog(SServiceLogBO serviceLog) {
-		return serviceLogMapper.queryLog(serviceLog);
+	public List<SServiceLogBO> queryLogByCondition(Number type, Long typeInfo,LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId) {
+		return serviceLogMapper.queryLogByCondition(type,typeInfo,startTime,endTime,satelliteId,userId);
 	}
+
 
 }

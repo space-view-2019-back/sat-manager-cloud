@@ -25,14 +25,16 @@ public enum ServiceLogTypeEnum {
 
     /* sat-task */
     TASK_MANAGE(SatGlobalConstant.SAT_TASK, 401, true, "任务管理"),
+    TASK_CARETAKER(SatGlobalConstant.SAT_TASK, 402, true, "值班计划"),
+    TASK_CARETAKER_APPROVAL(SatGlobalConstant.SAT_TASK, 403, true, "值班计划审批"),
 
     /* sat-station */
     STATION_MANAGE(SatGlobalConstant.SAT_STATION, 501, false, "地面站资源"),
 
     /* sat-satellite */
     SATELLITE_MANAGE(SatGlobalConstant.SAT_SATELLITE, 601, true, "卫星资源"),
-    SATELLITE_SATTION_CONNECT(SatGlobalConstant.SAT_SATELLITE, 602, true, "卫星资源"),
-    SATELLITE_SATTION_DISCONNECT(SatGlobalConstant.SAT_SATELLITE, 603, true, "卫星资源"),
+    SATELLITE_SATTION_CONNECT(SatGlobalConstant.SAT_SATELLITE, 602, true, "卫星地面站关联"),
+    SATELLITE_SATTION_DISCONNECT(SatGlobalConstant.SAT_SATELLITE, 603, true, "卫星地面站解除关联"),
 
     /* sat-user */
     USER_MANAGE(SatGlobalConstant.SAT_USER, 701, true, "用户管理"),
@@ -42,9 +44,11 @@ public enum ServiceLogTypeEnum {
     USER_LOGIN(SatGlobalConstant.SAT_USER, 705, true, "用户登录"),
     USER_LOGOUT(SatGlobalConstant.SAT_USER, 706, true, "用户退出"),
     USRE_SUBSCRIPTION(SatGlobalConstant.SAT_USER, 707, true, "用户新增参数订阅"),
-    USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 707, true, "用户取消参数订阅"),
+    USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 708, true, "用户取消参数订阅"),
     /* sat-health-monitor */
-    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读");
+    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读"),
+    /*sat-instruction*/
+    INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判");
 
     /**
      * 对应的微服务名

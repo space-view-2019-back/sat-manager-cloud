@@ -63,6 +63,8 @@ public class UserController {
     IRUserSequenceService userSequenceService;
     @Autowired
     IBInstructionService instructionService;
+    @Autowired
+    IRUserInstructionSequenceService userInstructionSequenceService;
 
     /**
      * 登录
@@ -415,15 +417,15 @@ public class UserController {
     /**
      * 用户自定义快速序列
      *
-     * @param insList      指令id列表
-     * @param satelliteId  卫星ID
-     * @param name         自定义队列名称
-     * @param explaination 自定义队列描述
-     * @param request      请求
+     * @param insList     指令id列表
+     * @param satelliteId 卫星ID
+     * @param name        自定义队列名称
+     * @param description 自定义队列描述
+     * @param request     请求
      * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String explaination, HttpServletRequest request) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
         List<Object> list = new ArrayList<>();
@@ -435,9 +437,19 @@ public class UserController {
         sequence.setContent(String.valueOf(list).replaceAll("(?:\\[|null|\\]| +)", ""));
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
-        sequence.setName(name);
-        sequence.setExplaination(explaination);
-        userSequenceService.save(sequence);
+        sequence.setLabel(name);
+        sequence.setDescription(description);
+        userSequenceService.saveOrUpdate(sequence);
+        /*新增指令-快速列表中间表*/
+
+        for (int i = 0; i < insList.length; i++) {
+            RUserInstructionSequence userInstructionSequences = new RUserInstructionSequence();
+            userInstructionSequences.setInstructionId(Long.parseLong(insList[i]));
+            userInstructionSequences.setSequenceId(sequence.getId());
+            userInstructionSequences.setUserId(userId);
+            userInstructionSequences.setSatelliteId(satelliteId);
+            userInstructionSequenceService.save(userInstructionSequences);
+        }
         return CommonResponse.success("添加成功");
     }
 
@@ -452,7 +464,7 @@ public class UserController {
     public CommonResponse<List<RUserSequence>> queryQuickSequence(Long satelliteId, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserSequence> sequenceList = userSequenceService.lambdaQuery()
-                .select(RUserSequence::getId, RUserSequence::getName, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
+                .select(RUserSequence::getId, RUserSequence::getLabel, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
                 .eq(RUserSequence::getSatelliteId, satelliteId).list();
         for (RUserSequence userSequence : sequenceList) {
             List<Long> insId = new ArrayList<>();
