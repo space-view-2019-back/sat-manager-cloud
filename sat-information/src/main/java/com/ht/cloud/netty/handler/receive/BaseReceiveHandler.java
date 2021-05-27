@@ -196,7 +196,7 @@ public class BaseReceiveHandler extends BaseHandler {
         ServiceUtil.util.redisService.set(redisKey, currentPlanMap.get(satellite.getId()).getId());
 
         /* 通知 user模块，卫星过境 */
-        // ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+         ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
     }
 
 }

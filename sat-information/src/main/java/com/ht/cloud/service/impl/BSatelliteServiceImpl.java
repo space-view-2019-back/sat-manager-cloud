@@ -195,7 +195,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                         serviceLog);
                 }
                 /* 通知 user模块，卫星出境 */
-                // ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
+                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
             }
         }
     }
