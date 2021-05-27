@@ -113,8 +113,8 @@ public class SutaProvider extends BaseProvider {
         StringBuffer dataBlock = new StringBuffer();
         dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
             satelliteConfig.getCodeLength()));
-        dataBlock.append("00000001"); // 信源地址
-        dataBlock.append("21520001"); // 目标地址
+        dataBlock.append(provider.getSrcMark()); // 信源地址
+        dataBlock.append(provider.getTarMark()); // 目标地址
         dataBlock.append(InformationTypeEnum.INSTRUCTION.getHexCode());
         dataBlock.append(HexUtil.toFixedLengthHexString(getPackageSequence(), packageSeqConfig.getCodeLength())); // 包序号
         LocalDateTime now = LocalDateTime.now();
@@ -176,8 +176,8 @@ public class SutaProvider extends BaseProvider {
         StringBuffer dataBlock = new StringBuffer();
         dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
             satelliteConfig.getCodeLength()));
-        dataBlock.append("00000001"); // 信源地址
-        dataBlock.append("21520001"); // 目标地址
+        dataBlock.append(provider.getSrcMark()); // 信源地址
+        dataBlock.append(provider.getTarMark()); // 目标地址
         dataBlock.append(InformationTypeEnum.TELEMETRY.getHexCode());
         dataBlock.append(HexUtil.toFixedLengthHexString(1, packageSeqConfig.getCodeLength())); // 包序号
         LocalDateTime now = LocalDateTime.now();
@@ -201,8 +201,8 @@ public class SutaProvider extends BaseProvider {
         StringBuffer dataBlock = new StringBuffer();
         dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
             satelliteConfig.getCodeLength()));
-        dataBlock.append("00000001"); // 信源地址
-        dataBlock.append(provider.getBitMark()); // 目标地址
+        dataBlock.append(provider.getSrcMark()); // 信源地址
+        dataBlock.append(provider.getTarMark()); // 目标地址
         dataBlock.append(InformationTypeEnum.INSTRUCTION.getHexCode());
         dataBlock.append(HexUtil.toFixedLengthHexString(getPackageSequence(), packageSeqConfig.getCodeLength())); // 包序号
         LocalDateTime now = LocalDateTime.now();

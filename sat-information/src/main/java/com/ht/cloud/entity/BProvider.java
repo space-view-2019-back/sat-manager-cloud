@@ -25,7 +25,9 @@ public class BProvider implements Serializable {
 
     private String enName;
 
-    private String bitMark;
+    private String srcMark;
+    
+    private String tarMark;
 
     private Boolean isDisable;
 }
