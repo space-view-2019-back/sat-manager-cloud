@@ -47,7 +47,8 @@ public class ParamController {
      */
     @RequestMapping("selectBySatelliteId")
     public CommonResponse<List<BParam>> selectBySatelliteId(Long satId) {
-        List<BParam> paramList = ibParamService.lambdaQuery().eq(BParam::getSatelliteId, satId).list();
+        List<BParam> paramList = ibParamService.lambdaQuery().eq(BParam::getSatelliteId, satId).
+                orderByAsc(BParam::getParaCode).list();
         return CommonResponse.success(paramList);
     }
 

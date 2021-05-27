@@ -4,32 +4,32 @@
     <select id="queryLogByCondition" resultType="com.ht.cloud.bo.SServiceLogBO">
         SELECT
         ssl.*,
-        su.nickname AS userName,
-        bs.cn_name AS satelliteName
+        bs.cn_name as satelliteName,
+        su.nickname as userName
         FROM
         s_service_log ssl,
-        s_user su,
-        b_satellite bs
+        b_satellite bs,
+        s_user su
         <where>
-            and ssl.type = #{type}
+            ssl.TYPE = #{type}
             <if test="typeInfo != null and typeInfo != ''">
                 and ssl.type_info = #{typeInfo}
-            </if>
-            and bs.id = ssl.satellite_id
-            <if test="satelliteId != null and satelliteId != ''">
-                and ssl.satellite_id = #{satelliteId}
-            </if>
-            and su.id = ssl.operate_user_id
-            <if test="userId != null and userId != ''">
-                and ssl.operate_user_id = #{userId}
             </if>
             <if test="startTime != null">
                 and ssl.insert_time <![CDATA[ >= ]]> #{startTime}
             </if>
-            <if test="startTime != null">
+            <if test="endTime != null">
                 and ssl.insert_time <![CDATA[ <= ]]> #{endTime}
             </if>
+            <if test="satelliteId != null and satelliteId != ''">
+                and ssl.satellite_id = bs.id
+                and bs.id = #{satelliteId}
+            </if>
+            <if test="userId != null and userId != ''">
+                and ssl.operate_user_id = su.id
+                and su.id = #{userId}
+            </if>
         </where>
-        order by ssl.insert_time desc limit 500 offset 0
+        order by ssl.insert_time desc limit 1000 offset 0
     </select>
 </mapper>

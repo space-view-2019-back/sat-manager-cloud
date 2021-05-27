@@ -85,25 +85,28 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("username", username);
             put("password", password);
         }};
+        user1.setLoginTime(LocalDateTime.now());
+        userMapper.updateById(user1);
         //记录用户登录日志
         String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + " 在" + data + "登录系统", user1.getId(), null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return authFeignService.getAccessToken(params);
     }
 
     @Override
     public SUser getEntityByCache(Long id) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, id);
-        Object redisObj = redisService.get(redisKey);
-        if (ObjectUtils.isEmpty(redisObj)) {
-            SUser user = lambdaQuery().eq(SUser::getId, id).one();
-            String objJson = JacksonUtil.toJsonString(user);
-            redisService.set(redisKey, redisObj);
-            redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, user.getId()), objJson);
-            return user;
-        }
-        return JacksonUtil.parseObject(redisObj.toString(), SUser.class);
+//        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, id);
+//        Object redisObj = redisService.get(redisKey);
+//        if (ObjectUtils.isEmpty(redisObj)) {
+//            SUser user = lambdaQuery().eq(SUser::getId, id).one();
+//            String objJson = JacksonUtil.toJsonString(user);
+//            redisService.set(redisKey, redisObj);
+//            redisService.set(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BSATELLITE_EN_NAME, user.getId()), objJson);
+//            return user;
+//        }
+//        return JacksonUtil.parseObject(redisObj.toString(), SUser.class);
+        return null;
     }
 
     @Override

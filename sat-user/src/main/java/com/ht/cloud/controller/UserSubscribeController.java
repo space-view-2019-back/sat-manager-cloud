@@ -74,7 +74,7 @@ public class UserSubscribeController {
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
                 "用户:" + user.getUsername() + "在 " + LocalDateTime.now() + "订阅了参数: " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success("订阅成功");
     }
 
@@ -104,7 +104,7 @@ public class UserSubscribeController {
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
                 "用户: " + user.getUsername() + "在 " + LocalDateTime.now() + "取消订阅参数: " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,log);
         return CommonResponse.success("取消订阅成功");
     }
 
@@ -156,7 +156,7 @@ public class UserSubscribeController {
         for (RUserParam rUserParam : userParamList) {
             userId = rUserParam.getUserId();
             WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, "卫星" + satellite.getCnName() + (type == 1 ? "正在过境" : "正在出境"));
-            ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo, userId.toString());
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
             RUserMessage userMessage = new RUserMessage();
             userMessage.setMessage(msgInfo.getContent());
             userMessage.setTitle("卫星过境信息");
