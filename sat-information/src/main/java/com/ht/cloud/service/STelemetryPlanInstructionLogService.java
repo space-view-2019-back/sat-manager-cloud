@@ -6,5 +6,4 @@ package com.ht.cloud.service;
  * @author: JiachengLai
  * @create: 2020-09-21
  **/
-public interface STelemetryPlanInstructionLogService {
-}
+public interface STelemetryPlanInstructionLogService {}

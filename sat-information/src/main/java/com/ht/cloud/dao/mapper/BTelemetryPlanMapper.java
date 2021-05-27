@@ -13,4 +13,6 @@ import com.ht.cloud.entity.BTelemetryPlan;
  */
 public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
 
+    void receiveFinish(BTelemetryPlan plan);
+
 }

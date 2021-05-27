@@ -55,6 +55,42 @@ public class CalculateUtil {
 
         return decryptedDataSB.toString();
     }
+    
+    /**
+     * 十六进制字符串多字节异或
+     *
+     * @param xorContent 双字节异或的内容,十六进制
+     * @param xorKey     被字节异或的字符串,十六进制
+     */
+    public static String xorForHex(String xorContent, String xorKey) {
+        /* 大量字符串拼接用StringBuilder优化效率 */
+        StringBuilder decryptedDataSB = new StringBuilder();
+
+        int index = 0;
+        int len = xorContent.length();
+        int stepLen = xorKey.length() * 2;// 被字节异或字符串长度的2倍
+
+        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
+        Long xorValue = Long.parseLong(tripleXorHexValue, 16);
+
+        while (index < len) {
+            if (index + stepLen > len) {
+                if (index == len) {
+                    continue;
+                }
+                stepLen = (len - index);
+                xorValue = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
+            }
+            // 截取需要计算的字节字符串
+            String calcByte = xorContent.substring(index, index + stepLen);
+            // 进行字节异或操作
+            String decryptedDataTemp = "";
+            decryptedDataTemp = HexUtil.toFixedLengthHexString(Long.parseLong(calcByte, 16) ^ xorValue, stepLen);
+            decryptedDataSB.append(decryptedDataTemp);
+            index += stepLen;
+        }
+        return decryptedDataSB.toString();
+    }
 
     /**
      * 十六进制字符串双字节异或
@@ -183,7 +219,4 @@ public class CalculateUtil {
         return (addend + augend) % circleNum;
     }
 
-    public static void main(String[] args) {
-        System.out.println(circleAdd(256, 3, 256));
-    }
 }

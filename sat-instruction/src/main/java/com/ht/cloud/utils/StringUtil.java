@@ -12,6 +12,11 @@ public class StringUtil extends org.apache.commons.lang3.StringUtils {
 	public final  static String SUB_STR ="-";
 	public final  static String ADD_STR ="+";
 	
+	public final  static String BEFOR_JUDGE ="beforJudge";
+	public final  static String AFTER_JUDGE ="afterJudge";
+	public final  static String SEND_STATION ="sendStation";
+	
+	
     /**
      * 
      * 

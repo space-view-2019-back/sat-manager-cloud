@@ -30,65 +30,65 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class WebSocketMsgConsumer {
 
-	@Autowired
-	private RocketMQProperties rocketMQProperties;
+    @Autowired
+    private RocketMQProperties rocketMqProperties;
 
-	public void start() throws Exception {
-		DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
-				RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
-		consumer.setNamesrvAddr(rocketMQProperties.getNameServer());
-		// 消费者去broker拉取消息时，一次拉取多少条
-		consumer.setPullBatchSize(1024);
-		// 消费线程数最大值
-		consumer.setConsumeThreadMax(40);
-		// 单队列并行消费允许的最大跨度取值范围
-		consumer.setConsumeConcurrentlyMaxSpan(5000);
-		// 是拉消息本地队列缓存消息最大数
-		consumer.setPullThresholdForQueue(2500);
-		// 广播模式,避免不同服务器上的用户丢失消息
-//		consumer.setMessageModel(MessageModel.BROADCASTING);
+    public void start() throws Exception {
+        DefaultMQPushConsumer consumer =
+            new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
+        consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
+        // 消费者去broker拉取消息时，一次拉取多少条
+        consumer.setPullBatchSize(1024);
+        // 消费线程数最大值
+        consumer.setConsumeThreadMax(40);
+        // 单队列并行消费允许的最大跨度取值范围
+        consumer.setConsumeConcurrentlyMaxSpan(5000);
+        // 是拉消息本地队列缓存消息最大数
+        consumer.setPullThresholdForQueue(2500);
+        // 广播模式,避免不同服务器上的用户丢失消息
+        // consumer.setMessageModel(MessageModel.BROADCASTING);
 
-		consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");
-		consumer.setMessageListener(new MessageListenerOrderly() {
-			@Override
-			public ConsumeOrderlyStatus consumeMessage(List<MessageExt> msgs, ConsumeOrderlyContext context) {
-				for (Message msg : msgs) {
-					// 返回失败消息会自行重发
-					if (null == msg) {
-						log.info("返回失败消息自行重发");
-						return ConsumeOrderlyStatus.SUCCESS;
-					}
-					String msgInfo = new String(msg.getBody());
-//					log.info("<<<===== {} ===>>>", msgInfo);
-					String msgBody = new String(msg.getBody());
-					List<WebSocketMessage> messageList = new ArrayList<>();
-					//截取第一个字符串，判读是否为数组
-					if(StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-						messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {});
-					}else {
-						WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
-						messageList.add(message);
-					}
-					for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
-						WebSocketMessage message = messageList.get(index);
-						if(ObjectUtil.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
-							InfoWebSocket.onMessage(message);
-						}
-					}
-				}
-				return ConsumeOrderlyStatus.SUCCESS;
-			}
-		});
-		consumer.start();
-		log.info("WebSocketMsgConsumer  start");
-	}
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");
+        consumer.setMessageListener(new MessageListenerOrderly() {
+            @Override
+            public ConsumeOrderlyStatus consumeMessage(List<MessageExt> msgs, ConsumeOrderlyContext context) {
+                for (Message msg : msgs) {
+                    // 返回失败消息会自行重发
+                    if (null == msg) {
+                        log.info("返回失败消息自行重发");
+                        return ConsumeOrderlyStatus.SUCCESS;
+                    }
+                    String msgInfo = new String(msg.getBody());
+                    // log.info("<<<===== {} ===>>>", msgInfo);
+                    String msgBody = new String(msg.getBody());
+                    List<WebSocketMessage> messageList = new ArrayList<>();
+                    // 截取第一个字符串，判读是否为数组
+                    if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {});
+                    } else {
+                        WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
+                        messageList.add(message);
+                    }
+                    for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
+                        WebSocketMessage message = messageList.get(index);
+                        if (ObjectUtil.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
+                            InfoWebSocket.onMessage(message);
+                        }
+                    }
+                }
+                return ConsumeOrderlyStatus.SUCCESS;
+            }
+        });
+        consumer.start();
+        log.info("WebSocketMsgConsumer  start");
+    }
 
-	@PostConstruct
-	public void init() throws Exception {
-		try {
-			start();
-		} catch (Exception e) {
-			log.info(e.getMessage(), e);
-		}
-	}
+    @PostConstruct
+    public void init() throws Exception {
+        try {
+            start();
+        } catch (Exception e) {
+            log.info(e.getMessage(), e);
+        }
+    }
 }

@@ -13,4 +13,6 @@ import com.ht.cloud.entity.BTelemetryPlan;
  */
 public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
 
+    void receiveFinish(BTelemetryPlan plan);
+
 }

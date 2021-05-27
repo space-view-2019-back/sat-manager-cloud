@@ -11,5 +11,4 @@ import com.ht.cloud.entity.BTle;
  * @author JiachengLai
  * @since 2020-11-26
  */
-public interface IBTleService extends IService<BTle> {
-}
+public interface IBTleService extends IService<BTle> {}

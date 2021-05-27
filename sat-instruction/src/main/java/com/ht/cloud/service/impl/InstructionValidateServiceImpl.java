@@ -84,7 +84,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         if(ParamValidateUtil.validateNormalStatus(paramValue.longValue(), ruleDesc.split(","))) {
         	return String.format(StringUtil.BRACKETS_FORMAT, ruleDesc);
         }
-        log.error("判断异常值 出现错误。。。{}==>>{}",paramValue,ruleDesc);
+        log.error("判断正常值 出现错误。。。{}==>>{}",paramValue,ruleDesc);
         return null;
     }
 	
@@ -110,7 +110,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 */
 	private  String validateModularAddition(BParamData paramData, String ruleDesc) {
 		String[] split = ruleDesc.split(",");
-		Double newParaValue = getNewParamData(paramData).getParamValue();
+		Double newParaValue = getNewParamData(paramData.getParamId()).getParamValue();
 		if(ParamValidateUtil.validateModularAddition(paramData.getParamValue().longValue(),newParaValue.longValue(), Long.valueOf(split[0]), Long.valueOf(split[1]))) {
 			return StringUtil.ADD_STR+Long.valueOf(split[0]);
 		}
@@ -125,7 +125,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateUnChanged(BParamData paramData) {
-		Double newParaValue = getNewParamData(paramData).getParamValue();
+		Double newParaValue = getNewParamData(paramData.getParamId()).getParamValue();
 		if(ParamValidateUtil.validateUnchanged(paramData.getParamValue(),newParaValue)) {
 			return String.format(StringUtil.BRACKETS_FORMAT, newParaValue);
 		}
@@ -140,7 +140,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateIncrease(BParamData paramData) {
-		Double newParaValue = getNewParamData(paramData).getParamValue();
+		Double newParaValue = getNewParamData(paramData.getParamId()).getParamValue();
 		if(ParamValidateUtil.validateIncrease(paramData.getParamValue(),newParaValue)) {
 			return String.format(StringUtil.BRACKETS_FORMAT, paramData.getParamValue(),newParaValue);
 		}
@@ -155,7 +155,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @return 校验正确，返回描述，校验失败 返回null
 	 */
 	private String validateDecrease(BParamData paramData) {
-		Double newParaValue = getNewParamData(paramData).getParamValue();
+		Double newParaValue = getNewParamData(paramData.getParamId()).getParamValue();
 		if(ParamValidateUtil.validateDecrease(paramData.getParamValue(),newParaValue)) {
 			return String.format(StringUtil.BRACKETS_FORMAT, paramData.getParamValue(),newParaValue);
 		}
@@ -168,11 +168,12 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	 * @param paramData
 	 * @return
 	 */
-	private BParamData getNewParamData(BParamData paramData) {
+	@Override
+	public BParamData getNewParamData(Long paramId) {
 		// 获取最新值
-		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString());
+		Object dbData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,String.valueOf(paramId));
 		if(ObjectUtils.isEmpty(dbData)) {
-			throw new RuntimeException(paramData.getParamId()+"获取历史值错误");
+			throw new RuntimeException("获取历史值错误 ==> "+paramId);
 		}
 		return JacksonUtil.parseObject(dbData.toString(),BParamData.class) ;
 	}

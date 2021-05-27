@@ -1,9 +1,8 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
-import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -78,5 +77,11 @@ public class BParamData implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
+    
+    /**
+     * 是否需要推送钉钉和用户消息
+     */
+    @TableField(exist = false)
+    private Boolean needPushMessage=true;
 
 }

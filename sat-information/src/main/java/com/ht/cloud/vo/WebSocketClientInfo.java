@@ -9,30 +9,30 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class WebSocketClientInfo {
-	
-	/**
-	 * 客户端ID
-	 */
-	private String clientId;
-	
-	/**
-	 * 订阅参数Set
-	 */
-	private Set<String> paramsSet = new HashSet<>();
-	
-	/**
-	 * 订阅参数
-	 */
-	private String params;
-	
-	/**
-	 * 推送类型
-	 */
-	private String type;
 
-	public WebSocketClientInfo(String clientId) {
-		super();
-		this.clientId = clientId;
-	}
-	
+    /**
+     * 客户端ID
+     */
+    private String clientId;
+
+    /**
+     * 订阅参数Set
+     */
+    private Set<String> paramsSet = new HashSet<>();
+
+    /**
+     * 订阅参数
+     */
+    private String params;
+
+    /**
+     * 推送类型
+     */
+    private String type;
+
+    public WebSocketClientInfo(String clientId) {
+        super();
+        this.clientId = clientId;
+    }
+
 }

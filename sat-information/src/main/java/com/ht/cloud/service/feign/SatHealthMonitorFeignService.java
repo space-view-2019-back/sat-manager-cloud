@@ -14,16 +14,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient("sat-health-monitor")
 public interface SatHealthMonitorFeignService {
 
-	/**
-	 * 通知健康判读微服务，生成对应的观测消息
-	 * 
-	 * @param satelliteId   卫星id
-	 * @param satelliteName 卫星名称
-	 * @param startTime     入境时间
-	 * @param endTime       出境时间
-	 */
-	@PostMapping("/observeLog/generate")
-	public void observeLogGenerate(@RequestParam("satelliteId") Long satelliteId,@RequestParam("satelliteName") String satelliteName, 
-			@RequestParam("startTime") LocalDateTime startTime,@RequestParam("endTime") LocalDateTime endTime);
+    /**
+     * 通知健康判读微服务，生成对应的观测消息
+     * 
+     * @param satelliteId
+     *            卫星id
+     * @param satelliteName
+     *            卫星名称
+     * @param startTime
+     *            入境时间
+     * @param endTime
+     *            出境时间
+     */
+    @PostMapping("/observeLog/generate")
+    public void observeLogGenerate(@RequestParam("satelliteId") Long satelliteId,
+        @RequestParam("satelliteName") String satelliteName, @RequestParam("startTime") LocalDateTime startTime,
+        @RequestParam("endTime") LocalDateTime endTime);
 
 }

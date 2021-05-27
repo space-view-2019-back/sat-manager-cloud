@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -10,7 +9,6 @@ import java.util.stream.Collectors;
 import javax.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,21 +21,22 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.InsInsertTypeEnum;
+import com.ht.cloud.enums.InsSendTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
-import com.ht.cloud.vo.InstructionMessageVo;
 
 /**
  * @program: sat-manager-cloud
@@ -52,6 +51,9 @@ public class InstructionController {
 
     @Autowired
     private IBInstructionService instructionService;
+    
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
@@ -68,54 +70,9 @@ public class InstructionController {
     public CommonResponse<Object> getInsList(@RequestParam Long satelliteId) {
         Long telemetryPlanId = validateSatelliteEntry(satelliteId);
         if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
-            /* 获取当前圈次指令 */
-            List<RTelemetryPlanInstruction> instructionList = ServiceUtil.util.telemetryPlanInstructionService
-                    .lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                    .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
-                    .orderByAsc(RTelemetryPlanInstruction::getSort).list();
-            Map<String,Object> retMap = new HashMap<>();
-            /**
-             * queueStatus = 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
-             * queueStatus = 1  暂停状态，可以发送指令和操作【开始】按钮 ，显示【开始】按钮
-             * queueStatus = 2  正常状态，不可以发送指令和操作【开始】按钮，显示【暂停】按钮
-             */
-            retMap.put("queueStatus", 0);
-            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
-            if(null != thread) {
-            	//暂停状态，可用点击继续还有发送指令按钮
-            	retMap.put("updateQueue", thread.isSuspend() ? 1:2);
-            }
-            List<InstructionMessageVo> dataList = new ArrayList<>();
-            if (!instructionList.isEmpty()) {
-                /* 初始化指令队列 */
-                instructionList.forEach(instruction -> {
-                    InstructionMessageVo sendData = new InstructionMessageVo();
-                    //深copy 避免影响当前实体
-                    BeanUtils.copyProperties(instruction, sendData);
-                    //【前判成功】【上注成功】【中止发送】 三种情况之外需要处理
-                    if (!InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(instruction.getSendStatus())
-                            && !InstructionStatusEnum.SEND_WAITING.getStatus().equals(instruction.getSendStatus())
-                            && !InstructionStatusEnum.AFTERJUDGE_WAITING.getStatus().equals(instruction.getSendStatus())) {
-                    	/* 获取缓存的前后判日志并转成对象 */
-                    	String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID, instruction.getId());
-                        Map<String, List<InstructionMessageVo>> judgeLogMap = new HashMap<>();
-                        ServiceUtil.util.redisService.hGetAll(redisKey).forEach((logType,logList)->{
-                        	judgeLogMap.put(logType.toString(), JacksonUtil.parseObject(logList.toString(), new TypeReference<List<InstructionMessageVo>>() {}));
-                        });
-                        sendData.setJudgeLog(judgeLogMap);
-                        /* 获取缓存的前后判参数并转成对象*/
-                        String paramKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM,instruction.getId());
-                        List<InstructionMessageVo> paramDataList = new ArrayList<>();
-             			ServiceUtil.util.redisService.lRange(paramKey, 0,-1).forEach(item->{
-             				paramDataList.add(JacksonUtil.parseObject(item.toString(), InstructionMessageVo.class));
-             			});
-                        sendData.setParamData(paramDataList);
-                    }
-                    dataList.add(sendData);
-                });
-            }
-            retMap.put("queueData", dataList);
-            return CommonResponse.success(retMap);
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+            thread.pushCurrentQueueMessage();
+            return CommonResponse.success();
         }
         return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
     }
@@ -140,14 +97,23 @@ public class InstructionController {
      * @param satelliteId 卫星ID
      */
     @RequestMapping(value = "/suspendInsSending")
-    public CommonResponse<Object> suspendInsSending(@RequestParam Long satelliteId) {
-        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
-        /* 指令发送线程存在，且是正常状态 */
-        if (ObjectUtils.isNotEmpty(thread)
-                && !thread.isStop()
-                && !thread.isSuspend()) {
-            thread.suspendThread();
-            return CommonResponse.success();
+    public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId) {
+        BTelemetryPlan  telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if(null == telemetryPlan) {
+            return CommonResponse.error("圈次ID错误");
+        }
+        /* 校验当前卫星过境圈次 */
+        Long validateTelemetryPlanId = validateSatelliteEntry(telemetryPlan.getSatelliteId());
+        /* 当前卫星有过境，可以做操作 */
+        if (ObjectUtils.isNotEmpty(validateTelemetryPlanId)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+            /* 指令发送线程存在，且是正常状态 */
+            if (ObjectUtils.isNotEmpty(thread)
+                    && !thread.isStop()
+                    && !thread.isSuspend()) {
+                thread.suspendThread();
+                return CommonResponse.success();
+            }
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
@@ -158,15 +124,24 @@ public class InstructionController {
      * @param satelliteId 卫星ID
      */
     @RequestMapping(value = "/resumeInsSending")
-    public CommonResponse<Object> resumeInsSending(@RequestParam Long satelliteId) {
-        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
-        /* 指令发送线程存在，且没有被暂停发送 */
-        if (ObjectUtils.isNotEmpty(thread)) {
-            if (!thread.isSuspend()) {
-                return CommonResponse.error("当前卫星没有暂停，请先暂停！！");
+    public CommonResponse<Object> resumeInsSending(@RequestParam Long telemetryPlanId) {
+        BTelemetryPlan  telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if(null == telemetryPlan) {
+            return CommonResponse.error("圈次ID错误");
+        }
+        /* 校验当前卫星过境圈次 */
+        Long validateTelemetryPlanId = validateSatelliteEntry(telemetryPlan.getSatelliteId());
+        /* 当前卫星有过境，可以做操作 */
+        if (ObjectUtils.isNotEmpty(validateTelemetryPlanId)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+            /* 指令发送线程存在，且没有被暂停发送 */
+            if (ObjectUtils.isNotEmpty(thread)) {
+                if (!thread.isSuspend()) {
+                    return CommonResponse.error("当前卫星没有暂停，请先暂停！！");
+                }
+                thread.resumeThread();
+                return CommonResponse.success();
             }
-            thread.resumeThread();
-            return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
@@ -178,13 +153,27 @@ public class InstructionController {
      * @param satelliteId 卫星ID
      */
     @RequestMapping(value = "/stopInsSending")
-    public CommonResponse<Object> stopInsSending(@RequestParam Long satelliteId) {
-        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
-        /* 指令发送线程存在，且没有被中止发送 */
-        if (ObjectUtils.isNotEmpty(thread)
-                && !thread.isStop()) {
-            thread.stopThread();
-            return CommonResponse.success();
+    public CommonResponse<Object> stopInsSending(@RequestParam Long telemetryPlanId) {
+        BTelemetryPlan  telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if(null == telemetryPlan) {
+            return CommonResponse.error("圈次ID错误");
+        }
+        /* 校验当前卫星过境圈次 */
+        Long validateTelemetryPlanId = validateSatelliteEntry(telemetryPlan.getSatelliteId());
+        /* 当前卫星有过境，可以做移除指令的操作 */
+        if (ObjectUtils.isNotEmpty(validateTelemetryPlanId)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+            /* 指令发送线程存在，且没有被中止发送 */
+            if (ObjectUtils.isNotEmpty(thread)
+                    && !thread.isStop()) {
+                telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, "--手动中止")
+                .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.STOP_SEND.getStatus())
+                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus()).update();
+                thread.stopThread();
+                return CommonResponse.success();
+            }
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
@@ -197,73 +186,87 @@ public class InstructionController {
      * @return 移除状态
      */
     @RequestMapping(value = "/removeIns")
-    public CommonResponse<Object> removeIns(@RequestParam("satelliteId") Long satelliteId, @RequestParam("insId") Long insId) {
+    public CommonResponse<Object> removeIns(@RequestParam("telemetryPlanId") Long telemetryPlanId, @RequestParam("insId") Long insId) {
+        BTelemetryPlan  telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if(null == telemetryPlan) {
+            return CommonResponse.error("圈次ID错误");
+        }
+        RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
+            .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+            .eq(RTelemetryPlanInstruction::getId, insId).one();
+        if (ObjectUtils.isNotEmpty(dbPlanIns)) {
+            return CommonResponse.error("圈次指令ID错误");
+        }
         /* 校验当前卫星过境圈次 */
-        Long telemetryPlanId = validateSatelliteEntry(satelliteId);
+        Long validateTelemetryPlanId = validateSatelliteEntry(telemetryPlan.getSatelliteId());
         /* 当前卫星有过境，可以做移除指令的操作 */
-        if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
-            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(satelliteId);
+        if (ObjectUtils.isNotEmpty(validateTelemetryPlanId)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
             /* 队列必须暂停才能插入指令 */
             if (ObjectUtils.isEmpty(thread)
                     || thread.isStop()
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
-            RTelemetryPlanInstruction dbPlanIns = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
-                    .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                    .eq(RTelemetryPlanInstruction::getId, insId).one();
-            if (ObjectUtils.isNotEmpty(dbPlanIns)) {
-                telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc().concat("--手动移除"))
-                .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
-                .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now()) 
-                .eq(RTelemetryPlanInstruction::getId, insId).update();
-                thread.removeInstruction(dbPlanIns);
-            }
+            //没有过境直接移除
+            telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc().concat("--手动移除"))
+            .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
+            .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now()) 
+            .eq(RTelemetryPlanInstruction::getId, insId).update();
+            thread.removeInstruction(dbPlanIns);
+            return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
+    
 
     /**
      * 插入指令
      * @param request  				httpRequest
      * @param satelliteId			卫星ID 
-     * @param insId	 				当前节点的指令ID
-     * @param insInfo 				指令信息
+     * @param insertType	 		插入类型
      * @param insInfo.insList	 	指令list
-     * @param insInfo.insList.id	指令ID
      * @return
      */
     @RequestMapping(value = "/insertIns")
-    public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestBody InsertInstructionVo insInfo) {
+    public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
+        , @RequestParam("insertType") Integer insertType
+        , @RequestParam("insList") String insList) {
+        BTelemetryPlan  telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if(null == telemetryPlan) {
+            return CommonResponse.error("圈次ID错误");
+        }
         /* 校验当前卫星过境圈次 */
-        Long telemetryPlanId = validateSatelliteEntry(insInfo.getSatelliteId());
+        Long validateTelemetryPlanId = validateSatelliteEntry(telemetryPlan.getSatelliteId());
+        InsInsertTypeEnum insertTypeEnum = InsInsertTypeEnum.getEnum(insertType);
         /* 当前卫星有过境，可以做插入指令的操作 */
-        if (ObjectUtils.isNotEmpty(telemetryPlanId)) {
-            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(insInfo.getSatelliteId());
+        if (ObjectUtils.isNotEmpty(validateTelemetryPlanId)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
             /* 队列必须暂停才能插入指令 */
             if (ObjectUtils.isEmpty(thread)
                     || thread.isStop()
                     || !thread.isSuspend()) {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
-            
-            InsInsertTypeEnum insertType = InsInsertTypeEnum.getEnum(insInfo.getInsertType());
-            if(ObjectUtils.isEmpty(insertType)) {
+            if(ObjectUtils.isEmpty(insertTypeEnum)) {
             	return CommonResponse.error("插入类型【insertType】不正确！！！");
             }
-            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertType); 
+            RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertTypeEnum); 
+            List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList,new TypeReference<List<InsertInstructionVo>>() {});
             /* 插入指令的节点正确，并且含有插入指令 */
             if (ObjectUtils.isNotEmpty(dbPlanIns)
-                    && ObjectUtils.isNotEmpty(insInfo.getInsList())) {
+                    && ObjectUtils.isNotEmpty(insLists)) {
                 /* 生成指令队列 */
                 List<RTelemetryPlanInstruction> addList = new ArrayList<>();
-                for (int index = 0; index < insInfo.getInsList().size(); index++) {
-                    Long insId = insInfo.getInsList().get(index);
+                for (int index = 0; index < insLists.size(); index++) {
+                    InsertInstructionVo insVo = insLists.get(index);
+                    Long insId = insVo.getId();
                     BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, insId)
-                            .eq(BInstruction::getSatelliteId, insInfo.getSatelliteId())
+                            .eq(BInstruction::getSatelliteId, telemetryPlan.getSatelliteId())
                             .eq(BInstruction::getIsDisable, false).one();
                     /* 校验前台传过来的ID */
-                    if (ObjectUtils.isEmpty(dbIns)) {
+                    if (ObjectUtils.isEmpty(dbIns)
+                        || null == InsSendTypeEnum.getEnum(insVo.getSendType())) {
                         return CommonResponse.error("指令错误！！请检查指令！！");
                     }
                     /* 实体生成 */
@@ -275,6 +278,7 @@ public class InstructionController {
                     ety.setDescription(dbIns.getName());
                     ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                     ety.setInsertTime(LocalDateTime.now());
+                    ety.setInstructionSendType(insVo.getSendType());
                     ety.setTelemetryPlanId(dbPlanIns.getTelemetryPlanId());
                     ety.setTaskType(dbPlanIns.getTaskType());
                     ety.setTaskId(dbPlanIns.getTaskId());
@@ -287,7 +291,7 @@ public class InstructionController {
                         .ge(RTelemetryPlanInstruction::getSort, dbPlanIns.getSort()).update();
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
-                if(insInfo.getInsertType().equals(1)) {
+                if(insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {
                 	thread.addInstructionToFirst(addList);
                 }else {
                 	thread.addInstructionToLast(addList);

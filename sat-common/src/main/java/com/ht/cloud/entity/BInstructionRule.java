@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * <p>
@@ -17,7 +16,6 @@ import lombok.EqualsAndHashCode;
  * @since 2021-03-24
  */
 @Data
-@EqualsAndHashCode(callSuper = false)
 public class BInstructionRule implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -78,9 +76,14 @@ public class BInstructionRule implements Serializable {
     private Integer timeOut;
     
     /**
-     * 超时时间(ms)
+     * 排序，越小越在前面
      */
     private Integer sort;
+    
+    /**
+     * 1. 自动判断  2. 人工判断
+     */
+    private Integer judgeType;
 
     /**
      * 卫星id

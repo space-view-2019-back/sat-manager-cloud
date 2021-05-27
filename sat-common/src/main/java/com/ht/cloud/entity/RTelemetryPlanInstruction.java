@@ -60,9 +60,9 @@ public class RTelemetryPlanInstruction implements Serializable {
 41-上注成功
      */
     private Integer sendStatus;
-
+    
     /**
-     * 发送状态描述
+     * 发送描述
      */
     private String sendDesc;
 
@@ -95,6 +95,11 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 1-自动上注 2-手动上注
      */
     private Integer sendType;
+    
+    /**
+     * 1 自动发送指令 2 听口令指令';
+     */
+    private Integer instructionSendType;
     
     /**
      * 指令插入人员

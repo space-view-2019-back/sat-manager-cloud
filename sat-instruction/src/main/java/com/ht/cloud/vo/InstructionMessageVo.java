@@ -1,16 +1,13 @@
 package com.ht.cloud.vo;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class InstructionMessageVo implements Serializable {
 
@@ -19,12 +16,12 @@ public class InstructionMessageVo implements Serializable {
     /**
      * 主键-int8雪花算法
      */
-    private Long id;
+    protected Long id;
 
     /**
      * 指令描述
      */
-    private String description;
+    protected String description;
 
     /**
      * 0-等待处理 
@@ -33,29 +30,18 @@ public class InstructionMessageVo implements Serializable {
 	31-等待后判 32-后判中 33-后判成功 34-后判失败
 	41-上注成功 51 中止
 	 */
-    private Integer sendStatus;
-
-    /**
-     * 指令状态更新时间
-     */
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime updateTime;
-
-    /**
-     * 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
-     *	1  暂停状态，可以发送指令和操作【暂停】按钮 ，显示【开始】按钮
-     *	2  正常状态，不可以发送指令和操作【开始】按钮，显示【暂停】按钮
-     */
-    private Integer queueStatus = 2; 
+    protected Integer sendStatus;
     
     /**
-     * 指令前后判日志
+     * 1. 自动判断  2. 人工判断
      */
-    private Map<String, List<InstructionMessageVo>> judgeLog;
+    private Integer judgeType;
     
-    /**
-     * 遥测参数列表
-     */
-    private List<InstructionMessageVo> paramData;
-
+    public InstructionMessageVo(Long id, String description, Integer sendStatus) {
+        super();
+        this.id = id;
+        this.description = description;
+        this.sendStatus = sendStatus;
+    }
+    
 }

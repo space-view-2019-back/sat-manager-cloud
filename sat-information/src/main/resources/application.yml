@@ -7,7 +7,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: 192.168.10.122:8848
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -32,15 +32,15 @@ spring:
       #一个连接在池中最小生存的时间
       min-evictable-idle-time-millis: 300000
       validation-query: SELECT 'x'
-      test-while-idle: on
+      test-while-idle: true
       test-on-borrow: false
       test-on-return: false
       #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
   redis:
-    host: 139.9.206.20
-    #    host: 127.0.0.1
+    #host: 192.168.10.55
+    host: 127.0.0.1
     port: 6379
     password:
     database: 0
@@ -74,7 +74,7 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 139.9.206.20:9876
+  name-server: 192.168.10.55:9876
   #  name-server: 127.0.0.1:9876
   producer:
     group: sat-information

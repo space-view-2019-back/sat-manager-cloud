@@ -15,15 +15,15 @@ import org.springframework.context.ApplicationContextAware;
  **/
 
 public class SatEndpointConfigure extends ServerEndpointConfig.Configurator implements ApplicationContextAware {
-	private static volatile BeanFactory context;
+    private static volatile BeanFactory context;
 
-	@Override
-	public <T> T getEndpointInstance(Class<T> clazz) throws InstantiationException {
-		return context.getBean(clazz);
-	}
+    @Override
+    public <T> T getEndpointInstance(Class<T> clazz) throws InstantiationException {
+        return context.getBean(clazz);
+    }
 
-	@Override
-	public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
-		SatEndpointConfigure.context = applicationContext;
-	}
+    @Override
+    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        SatEndpointConfigure.context = applicationContext;
+    }
 }

@@ -68,12 +68,7 @@ public class RedisGlobalConstant {
 	/**
 	 * key-b_satellite id value - b_satellite
 	 */
-	public static String HASH_SMC_COMMON_BSATELLITE_ID = "SMC:COMMON:BSATELLITE:ID:%s";
-
-	/**
-	 * key-b_satellite en_name value - b_satellite
-	 */
-	public static String HASH_SMC_INFORMATION_BSATELLITE_EN_NAME = "SMC:INFORMATION:BSATELLITE:ENNAME:%s";
+	public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
 
 	/**
 	 * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息
@@ -85,6 +80,12 @@ public class RedisGlobalConstant {
 	 */
 	public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:PARACODE:%s";
 
+	/**
+     * key - Provider Id ,供应商接口格式配置
+     */
+    public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
+
+	
 	/**
 	 * key satellite_id 据 satellite_id 获取对应的BInstructionFormat的对象
 	 */
@@ -105,11 +106,21 @@ public class RedisGlobalConstant {
 	 * key btle id 据 id 获取对应的tle的对象
 	 */
 	public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
-
+	
+    /**
+     * key-server name INFORMATION 标示卫星是否正已经结束
+     */
+    public static String HASH_SMC_INFORMATION_TELEMETRY_END = "SMC:INFORMATION:TELEMETRY_END:%s";
+    
 	/**
 	 * key-server name INFORMATION 服务启动锁
 	 */
 	public static String STRING_SMC_INFORMATION_SERVER_LOCK = "SMC:INFORMATION:SERVERLOCK:%s";
+	
+	/**
+     * key-卫星ID　存放卫星对应调用指令发送的KEY
+     */
+    public static String STRING_SMC_INFORMATION_INSTRUCTION_KEY = "SMC:INFORMATION:INSTRUCTIONKEY:%s";
 
 	/**
 	 * key-server name INFORMATION 服务日志标记
@@ -129,12 +140,18 @@ public class RedisGlobalConstant {
 	/**
 	 * key-server name INFORMATION 卫星接受遥测帧开始时间
 	 */
-	public static String STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+	public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
 	
 	/**
 	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
 	 */
 	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITE:ID:%s:TELEMETRYPLAN";
+	
+	/**
+     * key Provider enname  存放供应商的的包序号
+     */
+    public static String STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE = "SMC:INFORMATION:PROVIDER:PACKAGESEQUENCE:%s";
+    
 	/**
 	 * 缓存订阅了某个参数的所有用户
 	 */
@@ -224,14 +241,10 @@ public class RedisGlobalConstant {
 	public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%S:ID:%s";
 
 	/**
-	 * TELEMETRY_PLAN_INSTRUCTION ID 圈次ID 获取对应的圈次状态消息InstructionDataMessage
+	 * key : TELEMETRY_PLAN ID 圈次ID 
+	 * 缓存当前过境圈次的指令队列信息 InstructionMessageVo
 	 */
-	public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s";
-
-	/**
-	 * TELEMETRY_PLAN_INSTRUCTION ID 圈次ID 获取发送指令的前后判参数信息InstructionParamVo
-	 */
-	public static String HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_INSTRUCTION_ID_PARAM = "SMC:INSTRUCTION:TELEMETRYPLANINSTRUCTION:ID:%s:PARAM";
+	public static String HASH_SMC_INSTRUCTION_QUEUE_MESSAGE = "SMC:INSTRUCTION:QUEUEMESSAGE";
 
 	/**
 	 * SATELLITEID 卫星ID 存放当前卫星过境圈次

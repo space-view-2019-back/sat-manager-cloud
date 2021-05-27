@@ -9,14 +9,17 @@ import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.vo.enums.ProviderTcpTypeEnum;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -41,115 +44,120 @@ import lombok.extern.slf4j.Slf4j;
 @Data
 public class BaseClient {
 
-	private String host;
-	private int port;
-	private Channel channel;
-	private Bootstrap bootstrap;
-	private ChannelHandler handler;
-	private String clientDesc;
-	private BSatellite satellite;
-	private boolean isConnectInterrupted = false;
-	private int connectFailTimes = 0;
-	// 链路保持信息日志
-	private TelemetryInfo tcpReceive;
+    private Channel channel;
+    private Bootstrap bootstrap;
+    private ChannelHandler handler;
+    private String clientDesc;
 
-	public BaseClient(String host, int port, BSatellite satellite, String clientDesc) {
-		this.host = host;
-		this.port = port;
-		this.satellite = satellite;
-		this.clientDesc = clientDesc;
-		tcpReceive = new TelemetryInfo(satellite.getCnName());
-	}
+    private ProviderFactory providerFactory = null;
 
-	public void connect() {
-		EventLoopGroup workerGroup = new NioEventLoopGroup();
-		try {
-			bootstrap = new Bootstrap();
-			bootstrap.group(workerGroup).channel(NioSocketChannel.class).handler(handler);
-			this.doConnect();
-		} catch (Exception e) {
-			log.error(clientDesc + "msg", e);
-		}
-	}
+    private BProvider provider;
+    private BProviderTcp providerTcp;
 
-	/**
-	 * 先断线后重连
-	 */
-	public void reconnect() {
-		this.channel.disconnect();
-		/* 断线后自动会去调用 channelInactive 方法断线重连 */
-	}
+    private boolean isConnectInterrupted = false;
+    private int connectFailTimes = 0;
+    // 链路保持信息日志
+    private TelemetryInfo tcpReceive;
 
-	/**
-	 * 发送数据
-	 */
-	public void sendData(String msg) {
-		if (StrUtil.isBlank(msg)) {
-			return;
-		}
-		ByteBuf buf = Unpooled.buffer();// netty需要用ByteBuf传输
-		buf.writeBytes(HexUtil.hexToBytes(msg));
-		channel.writeAndFlush(buf);
-	}
+    public BaseClient(BProviderTcp providerTcp) {
+        this.provider = providerTcp.getProvider();
+        this.providerTcp = providerTcp;
+        this.clientDesc =
+            provider.getName().concat("==>>").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
+        tcpReceive = new TelemetryInfo(provider.getName());
+        providerFactory = new ProviderFactory(provider);
+        providerFactory.setSatellite(providerTcp.getSatellite());
+    }
 
-	/**
-	 * 服务器连接与断线重连
-	 */
-	public void doConnect() {
-		if (channel != null && channel.isActive()) {
-			return;
-		}
-		ChannelFuture channelFuture = bootstrap.connect(host, port);
+    public void connect() {
+        EventLoopGroup workerGroup = new NioEventLoopGroup();
+        try {
+            bootstrap = new Bootstrap();
+            bootstrap.group(workerGroup).channel(NioSocketChannel.class).handler(handler);
+            this.doConnect();
+        } catch (Exception e) {
+            log.error(clientDesc + "msg", e);
+        }
+    }
 
-		channelFuture.addListener((ChannelFutureListener) futureListener -> {
-			if (channelFuture.isSuccess()) {
-				this.channel = futureListener.channel();
-				this.onConnectSuccess();
-			} else {
-				this.onConnectFail();
-				log.info(clientDesc + "与服务器连接失败，100毫秒后自动重连");
-				futureListener.channel().eventLoop().schedule(this::doConnect, 100, TimeUnit.MILLISECONDS);
-			}
-		});
-	}
+    /**
+     * 先断线后重连
+     */
+    public void reconnect() {
+        this.channel.disconnect();
+        /* 断线后自动会去调用 channelInactive 方法断线重连 */
+    }
 
-	protected void onConnectSuccess() {
-		/* 若为一定时间未收到消息程序自动与服务器断开重连则不提示消息 */
-		String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
-		Object checkVal = ServiceUtil.util.redisService.get(checkKey);
-		if (null == checkVal || !Boolean.valueOf(checkVal.toString())) {
-			String info = clientDesc + ",成功与服务器连接 " + this.host + " : " + this.port;
-			log.info(info);
-		}
-		String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
-		// 避免实际启动服务的数量和数据库配置的数量不一致
-		ServiceUtil.util.redisService.set(redisKey, clientDesc, 30);
-		ServiceUtil.util.redisService.set(checkKey, false);
-		// 连接失败后，再次重新连接成功，需要记录日志
-		if (ObjectUtils.isNotEmpty(tcpReceive.getStartTime())) {
-			tcpReceive.setEndTime(LocalDateTime.now());
-			// 推送至日志MQ,清除信息
-			SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_LINK_RETENTION, tcpReceive,
-					null,getSatellite().getId());
-			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
-			tcpReceive.setEndTime(null);
-			tcpReceive.setStartTime(null);
-		}
-		this.isConnectInterrupted = false;
-	}
+    /**
+     * 发送数据
+     */
+    public void sendData(String msg) {
+        if (StrUtil.isBlank(msg)) {
+            return;
+        }
+        ByteBuf buf = Unpooled.buffer();// netty需要用ByteBuf传输
+        buf.writeBytes(HexUtil.hexToBytes(msg));
+        channel.writeAndFlush(buf);
+    }
 
-	protected void onConnectFail() {
-		connectFailTimes++;
-		// 首次连接失败 或者连接次数超过10次，仍未连接成功
-		log.info("{} {}:{} 尝试连接次数==>> {}",clientDesc,this.host,this.port,connectFailTimes);
-		if (!isConnectInterrupted || connectFailTimes > 10) {
-			DingTalkMessage msg = new DingTalkMessage(satellite.getId(), clientDesc,
-					"温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ", DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
-			msg.setLevel(1);
-			ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-			connectFailTimes = 0;
-			tcpReceive.setStartTime(LocalDateTime.now());
-		}
-		this.isConnectInterrupted = true;
-	}
+    /**
+     * 服务器连接与断线重连
+     */
+    public void doConnect() {
+        if (channel != null && channel.isActive()) {
+            return;
+        }
+        ChannelFuture channelFuture = bootstrap.connect(providerTcp.getHost(), providerTcp.getPort());
+        channelFuture.addListener((ChannelFutureListener)futureListener -> {
+            if (channelFuture.isSuccess()) {
+                this.channel = futureListener.channel();
+                this.onConnectSuccess();
+            } else {
+                this.onConnectFail();
+                log.info(clientDesc + "与服务器连接失败，100毫秒后自动重连");
+                futureListener.channel().eventLoop().schedule(this::doConnect, 100, TimeUnit.MILLISECONDS);
+            }
+        });
+    }
+
+    protected void onConnectSuccess() {
+        /* 若为一定时间未收到消息程序自动与服务器断开重连则不提示消息 */
+        String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
+        Object checkVal = ServiceUtil.util.redisService.get(checkKey);
+        if (null == checkVal || !Boolean.valueOf(checkVal.toString())) {
+            String info = clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
+            log.info(info);
+        }
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
+        // 避免实际启动服务的数量和数据库配置的数量不一致
+        ServiceUtil.util.redisService.set(redisKey, clientDesc, 30);
+        ServiceUtil.util.redisService.set(checkKey, false);
+        // 连接失败后，再次重新连接成功，需要记录日志
+        if (ObjectUtils.isNotEmpty(tcpReceive.getStartTime())) {
+            tcpReceive.setEndTime(LocalDateTime.now());
+            // 推送至日志MQ,清除信息
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_LINK_RETENTION, tcpReceive,
+                null, getProvider().getId());
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+            tcpReceive.setEndTime(null);
+            tcpReceive.setStartTime(null);
+        }
+        this.isConnectInterrupted = false;
+    }
+
+    protected void onConnectFail() {
+        connectFailTimes++;
+        // 首次连接失败 或者连接次数超过10次，仍未连接成功
+        log.info("{} {}:{} 尝试连接次数==>> {}", clientDesc, this.providerTcp.getHost() + " : " + this.providerTcp.getPort(),
+            connectFailTimes);
+        if (!isConnectInterrupted || connectFailTimes > 10) {
+            DingTalkMessage msg = new DingTalkMessage(-1L, clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
+                DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
+            msg.setLevel(1);
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+            connectFailTimes = 0;
+            tcpReceive.setStartTime(LocalDateTime.now());
+        }
+        this.isConnectInterrupted = true;
+    }
 }

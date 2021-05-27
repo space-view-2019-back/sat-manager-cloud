@@ -17,7 +17,7 @@ import com.ht.cloud.entity.BDingTalkRobot;
  */
 public interface BDingTalkRobotMapper extends BaseMapper<BDingTalkRobot> {
 
-	List<BDingTalkRobot> queryEnableDingTalkRobot(@Param("satelliteId") Long satelliteId,
-			@Param("level") Integer level);
+    List<BDingTalkRobot> queryEnableDingTalkRobot(@Param("satelliteId") Long satelliteId,
+        @Param("level") Integer level);
 
 }

@@ -16,13 +16,14 @@ import io.netty.handler.codec.MessageToMessageDecoder;
  **/
 
 public class BytesToHexDecoder extends MessageToMessageDecoder<ByteBuf> {
-	@Override
-	protected void decode(ChannelHandlerContext ctx, ByteBuf buffer, List<Object> out) throws Exception {
-		byte[] b = new byte[buffer.readableBytes()];
-		buffer.readBytes(b);
-		if (b.length == 0) {
-			return;
-		}
-		out.add(HexUtil.bytesToHex(b));
-	}
+    @Override
+    protected void decode(ChannelHandlerContext ctx, ByteBuf buffer, List<Object> out) throws Exception {
+        byte[] b = new byte[buffer.readableBytes()];
+        buffer.readBytes(b);
+        if (b.length == 0) {
+            return;
+        }
+        int hexLen = b.length << 1;
+        out.add(HexUtil.bytesToFixedLenthHex(b, hexLen));
+    }
 }

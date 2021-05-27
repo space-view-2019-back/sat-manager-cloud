@@ -108,6 +108,13 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
+     * byte[] to Hex String
+     */
+    public static String bytesToFixedLenthHex(byte[] byteArray,int length) {
+        return StrUtil.padPre(new BigInteger(1, byteArray).toString(16).toUpperCase(), length, '0');
+    }
+    
+    /**
      * byte[] to Bin String
      */
     public static String bytesToBin(byte[] byteArray) {

@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.entity.BDingTalkRobot;
 
 /**
  * <p>
@@ -14,5 +14,12 @@ import com.ht.cloud.bo.DingTalkMessage;
  */
 public interface IBDingTalkRobotService extends IService<BDingTalkRobot> {
 
-	boolean sendDingTalkMessage(DingTalkMessage msg);
+    /**
+     * 自动匹配对应的钉钉机器人发送钉钉消息
+     * 
+     * @param msg
+     *            消息对象
+     * @return true 匹配发送成功 false 匹配发送失败
+     */
+    boolean sendDingTalkMessage(DingTalkMessage msg);
 }

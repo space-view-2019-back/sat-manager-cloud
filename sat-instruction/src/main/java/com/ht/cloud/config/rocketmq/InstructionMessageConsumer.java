@@ -55,7 +55,7 @@ public class InstructionMessageConsumer {
 						log.info("接收到数据==>> "+data);
 						InstructionDataMessage message = JacksonUtil.parseObject(data, InstructionDataMessage.class);
 						//获取对应线程
-						InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getSatelliteId());
+						InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
 						InstructionStatusEnum instructionStatus = InstructionStatusEnum.getEnum(message.getSendStatus());
 						switch (instructionStatus) {
 							case PREJUDGE_GOING:
@@ -65,7 +65,7 @@ public class InstructionMessageConsumer {
 								}else {
 									thread = new InstructionSendThread(message);
 									//放入map ,线程启动
-									InstructionSendCenter.satIdSendThreadMap.put(message.getSatelliteId(), thread);
+									InstructionSendCenter.satIdSendThreadMap.put(message.getTelemetryPlanId(), thread);
 									thread.start();
 								}
 								break;
@@ -98,25 +98,6 @@ public class InstructionMessageConsumer {
 								}
 							default:
 								break;
-						}
-						
-						//需要开始指令前判
-						if(InstructionStatusEnum.PREJUDGE_GOING.getStatus().equals(message.getSendStatus())) {
-							
-							continue;
-						}
-						//如果是中止指令
-						if(InstructionStatusEnum.STOP_SEND.getStatus().equals(message.getSendStatus())
-								&& ObjectUtils.isNotEmpty(thread)) {
-							log.info("尝试停止{}",thread.getName());
-							//是否已经停止
-							if(thread.isStop()) {
-								log.info("{} 已经停止，无须再次停止！！",thread.getName());
-							}else {
-								thread.stopThread();
-								log.info("{}已停止",thread.getName());
-							}
-							continue;
 						}
 					}
 				}

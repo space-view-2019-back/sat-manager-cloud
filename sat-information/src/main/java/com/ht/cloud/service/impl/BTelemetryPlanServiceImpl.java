@@ -1,10 +1,11 @@
 package com.ht.cloud.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.service.IBTelemetryPlanService;
 
 /**
@@ -17,6 +18,14 @@ import com.ht.cloud.service.IBTelemetryPlanService;
  */
 @Service
 public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper, BTelemetryPlan>
-		implements IBTelemetryPlanService {
+    implements IBTelemetryPlanService {
+
+    @Autowired
+    private BTelemetryPlanMapper telemetryPlanMapper;
+
+    @Override
+    public void receiveFinish(BTelemetryPlan plan) {
+        telemetryPlanMapper.receiveFinish(plan);
+    }
 
 }

@@ -13,7 +13,7 @@ import java.util.Map;
 public class InstructionSendCenter {
 
     /**
-     * key-satelliteId value-指令发送线程的Map
+     * key-telemetryPlanId value-指令发送线程的Map
      */
     public static Map<Long, InstructionSendThread> satIdSendThreadMap = new HashMap<>();
 

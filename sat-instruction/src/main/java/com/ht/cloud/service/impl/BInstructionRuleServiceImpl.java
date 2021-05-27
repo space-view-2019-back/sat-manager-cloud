@@ -39,8 +39,9 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 		Object redisObj = redisService.get(redisKey);
 		if (ObjectUtils.isEmpty(redisObj)) {
 			List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
-					.eq(BInstructionRule::getSatelliteId, satelliteId)
-					.eq(ObjectUtils.isNotEmpty(instructionId),BInstructionRule::getAssociatedInstructionId, instructionId).list();
+					.eq(BInstructionRule::getSatelliteId, satelliteId+1111)
+					.eq(ObjectUtils.isNotEmpty(instructionId),BInstructionRule::getAssociatedInstructionId, instructionId)
+					.orderByAsc(BInstructionRule::getSort).list();
 			if (ObjectUtils.isNotEmpty(ety)) {
 				redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			}

@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import javax.annotation.PostConstruct;
 
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
@@ -176,19 +177,23 @@ public class ParamDataHealthMsgConsumer {
 								if (ObjectUtils.isEmpty(checkResult.getParamValidateEnum())) {
 									return;
 								}
-								// 生成用户订阅的消息,放入message表
-								RUserMessage userMessage = new RUserMessage();
-								userMessage.setMessage(checkResult.getMessage());
-								userMessage.setTitle(checkResult.getParamValidateEnum().getDesc());
-								userMessage.setParamId(checkResult.getParamData().getParamId());
-								userMessage.setSatellite(satellite);
-								// !!!!!!
-								userMessage.setType(2);
-								userMessageToSave.add(userMessage);
 								/* 记录日志 */
 								SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
 										checkResult, paramData.getParamId(), paramData.getSatelliteId());
 								serviceLogToPush.add(logInfo);
+								
+								/* 需要推送钉钉和用户消息,则生成对应的消息 */
+								if(paramData.getNeedPushMessage()) {
+									// 生成用户订阅的消息,放入message表
+									RUserMessage userMessage = new RUserMessage();
+									userMessage.setMessage(checkResult.getMessage());
+									userMessage.setTitle(checkResult.getParamValidateEnum().getDesc());
+									userMessage.setParamId(checkResult.getParamData().getParamId());
+									userMessage.setSatellite(satellite);
+									// !!!!!!
+									userMessage.setType(2);
+									userMessageToSave.add(userMessage);
+								}
 							} else {
 								paramDataMapToRedis.put(paramData.getParamId().toString(),
 										JacksonUtil.toJsonString(paramData));
@@ -270,12 +275,21 @@ public class ParamDataHealthMsgConsumer {
 		consumer.start();
 	}
 
+	/**
+	 * 根据卫星对象，消息内容，手机号生成钉钉对象
+	 * @param satellite 卫星对象
+	 * @param message   消息内容
+	 * @param mobile    手机号
+	 * @return 钉钉对象
+	 */
 	private DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, String mobile) {
 		DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
 				DingTalkLogEnum.PARAM_ERROR.getValue());
-		List<String> smobileList = new ArrayList<>();
-		smobileList.add(mobile);
-		msg.setMobileList(smobileList);
+		if(StringUtils.isNotEmpty(mobile)) {
+			List<String> smobileList = new ArrayList<>();
+			smobileList.add(mobile);
+			msg.setMobileList(smobileList);
+		}
 		return msg;
 	}
 }
