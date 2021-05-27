@@ -53,6 +53,10 @@ public class RUserSequence implements Serializable {
      * 队列描述
      */
     private String description;
+    /**
+     * 排序
+     */
+    private Integer sort;
     /*==========================自定义参数===========================*/
     /**
      * 快速队列包含的指令集合

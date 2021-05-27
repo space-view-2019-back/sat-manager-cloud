@@ -231,7 +231,7 @@ public class UserController {
         userRoleService.saveBatch(userRoleList);
         // 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId, null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, JacksonUtil.toJsonString(log));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
 
@@ -280,7 +280,7 @@ public class UserController {
         // 推送至日志MQ
         String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户: " + user.getUsername() + " 在" + data + "退出登录", user.getId(), null);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
 
@@ -425,7 +425,7 @@ public class UserController {
      * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, Integer sort, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
         List<Object> list = new ArrayList<>();
@@ -439,6 +439,7 @@ public class UserController {
         sequence.setSatelliteId(satelliteId);
         sequence.setLabel(name);
         sequence.setDescription(description);
+        sequence.setSort(sort);
         userSequenceService.saveOrUpdate(sequence);
         /*新增指令-快速列表中间表*/
 

@@ -76,6 +76,16 @@ public class ServiceLogController {
 
     /**
      * 查询日志
+     *
+     * @param type          日志类型
+     * @param typeInfo      日志类型关联ID
+     * @param startTime     开始时间
+     * @param endTime       结束时间
+     * @param dingTalkType  钉钉日志类型
+     * @param satelliteId   卫星ID
+     * @param instructionId 指令ID
+     * @param userId        用户ID
+     * @return CommonResponse
      */
     @RequestMapping("/queryLog")
     public CommonResponse<Object> queryLogs(Integer type, Long typeInfo, LocalDateTime startTime,
@@ -96,7 +106,7 @@ public class ServiceLogController {
             return CommonResponse.success(dingTalkLogs);
         } else if (type.equals(ServiceLogTypeEnum.TASK_CARETAKER.getType())) {
             //查询值班日志
-            List<SCaretakerLogBO> caretakerLog = caretakerLogService.queryCareTakerLog(satelliteId,startTime,endTime);
+            List<SCaretakerLogBO> caretakerLog = caretakerLogService.queryCareTakerLog(satelliteId, startTime, endTime);
             return CommonResponse.success(caretakerLog);
         } else {
             //查询普通日志
