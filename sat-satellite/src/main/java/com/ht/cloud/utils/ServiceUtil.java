@@ -45,8 +45,6 @@ public class ServiceUtil {
     public IBDingTalkRobotService dingTalkRobotService;
 
 
-    @Autowired
-    public IRSatelliteInstructionService satelliteInstructionService;
 
     @Autowired
     public IRedisService redisService;

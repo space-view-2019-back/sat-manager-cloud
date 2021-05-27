@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -91,11 +92,13 @@ public class MenuController {
                     childrenMenus.add(child);
                 });
 
+                Long satelliteId = 1L;
                 SMenu menu = new SMenu();
                 menu.setId(parentId);
                 menu.setParentId(SystemGlobalConstant.TOP_MENU_ID);//顶层菜单ID
-                BSatellite satellite = (BSatellite) redisService.get(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID);
-                menu.setName(satellite.getEnName() + "实时分包遥测");
+               // BSatellite satellite = (BSatellite) redisService.get(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID);
+                Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satelliteId.toString());
+                //menu.setName(satellite.getClass().getEnName() + "实时分包遥测");
                 menu.setUrl("/");
                 menu.setSort(parentIndex[0]);
                 menu.setStatus(true);
