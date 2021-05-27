@@ -1,24 +1,38 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
-
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 卫星基本属性Controller
@@ -139,18 +153,36 @@ public class SatelliteController {
      */
     @ResponseBody
     @RequestMapping(value = "/telemetryPlan", method = {RequestMethod.POST})
-    public CommonResponse<Object> transitTime(@RequestParam Long satelliteId) {
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
-        Object objData = redisService.get(redisKey);
-        if (ObjectUtils.isEmpty(objData)) {
-            return CommonResponse.validateError("当前卫星已出境");
-        }
-        BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
+    public CommonResponse<Object> telemetryPlan(@RequestParam Long satelliteId) {
+        List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
                 BTelemetryPlan::getScheduledStartTime,
                 BTelemetryPlan::getScheduledEndTime,
                 BTelemetryPlan::getActualStartTime,
-                BTelemetryPlan::getActualEndTime).eq(BTelemetryPlan::getId, Long.valueOf(objData.toString())).one();
-        return CommonResponse.success(telemetryPlan);
+                BTelemetryPlan::getActualEndTime)
+            .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+            .isNull(BTelemetryPlan::getActualStartTime)
+            .le(BTelemetryPlan::getScheduledStartTime, LocalDateTime.now())
+            .orderByDesc(BTelemetryPlan::getScheduledStartTime)
+            .last("limit 1 offset 0")
+            .list();
+        return CommonResponse.success(telemetryPlan.isEmpty()?null:telemetryPlan.get(0));
+    }
+    
+    
+    @ResponseBody
+    @RequestMapping(value = "/preTelemetryPlan", method = {RequestMethod.POST})
+    public CommonResponse<Object> preTelemetryPlan(@RequestParam Long satelliteId) {
+        List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
+                BTelemetryPlan::getScheduledStartTime,
+                BTelemetryPlan::getScheduledEndTime,
+                BTelemetryPlan::getActualStartTime,
+                BTelemetryPlan::getActualEndTime)
+            .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+            .isNotNull(BTelemetryPlan::getActualStartTime)
+            .orderByDesc(BTelemetryPlan::getActualStartTime)
+            .last("limit 1 offset 0")
+            .list();
+        return CommonResponse.success(telemetryPlan.isEmpty()?null:telemetryPlan.get(0));
     }
 
     /**
