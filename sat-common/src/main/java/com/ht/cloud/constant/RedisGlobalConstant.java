@@ -7,12 +7,13 @@ package com.ht.cloud.constant;
 public class RedisGlobalConstant {
 
 	/*
-	 * ===================== sat-telemetry模块Redis Keys
-	 * ========================================
+	 * ===================== sat-telemetry模块Redis Keys========================================
 	 */
 	/**
-	 * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
-	 * 星时 field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
+	 * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义
+	 * field-satelliteTime星时
+	 * field-delayedSatelliteTime 延时遥测星时
+	 * field-telemetryFrame 历史遥测帧数据
 	 * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
 	 */
 	public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
@@ -56,6 +57,12 @@ public class RedisGlobalConstant {
 	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
 	 */
 	public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
+
+	/**
+	 * 缓存圈次遥测帧数据
+	 */
+	public static final String LIST_SMC_TELEMETRY_TELEMETRYPLANID_FRAMEDATALIST = "SMC:TELEMETRY:TELEMETRYPLANID:%s:";
+
 	/* ================== sat-information模块Redis Keys ======================= */
 	public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
 	/**
@@ -130,7 +137,7 @@ public class RedisGlobalConstant {
 	 * key-server name INFORMATION 卫星接受遥测帧开始时间
 	 */
 	public static String STRING_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
-	
+
 	/**
 	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
 	 */
@@ -171,12 +178,12 @@ public class RedisGlobalConstant {
 	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
 	 */
 	public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
-	
+
 	/**
 	 * 缓存参数ID 对应的订阅用户信息
 	 */
 	public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
-	
+
 	/*
 	 * ===================== sat-data-transmission模块Redis Keys ========================================
 	 */
@@ -199,8 +206,7 @@ public class RedisGlobalConstant {
 	 * key userId 缓存用户信息
 	 */
 	public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
-	
-	
+
 	/**
 	 * key userID 缓存用户所拥有的菜单
 	 */

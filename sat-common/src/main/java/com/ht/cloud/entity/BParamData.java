@@ -1,16 +1,13 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-import java.io.Serializable;
-
-import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -79,4 +76,8 @@ public class BParamData implements Serializable {
      */
     private Long satelliteId;
 
+    /**
+     * b_telemetry_plan表id
+     */
+    private Long telemetryPlanId;
 }

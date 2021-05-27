@@ -4,15 +4,17 @@ import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
+
 import java.io.Serializable;
 import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -67,7 +69,6 @@ public class BSatellite implements Serializable {
 
     /**
      * 载荷开机时间,单位:秒
-
      */
     private Long payloadBootTimeLimit;
 
@@ -80,10 +81,17 @@ public class BSatellite implements Serializable {
      * 载荷与数传间隔时间,单位:秒
      */
     private Long payloadTransmitIntervalLimit;
+    
     /**
      * 卫星所属星座
      */
     private String constellation;
+
+    /**
+     * 卫星别名（主要用于前端展示使用）
+     */
+    private String alias;
+
     /*====================自定义参数=========================*/
     /**
      * 卫星详情信息
@@ -96,11 +104,11 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private List<BParam> paramList;
+
     /**
      * 卫星对应的参数
      */
     @TableField(exist = false)
     private String paramName;
-
 
 }

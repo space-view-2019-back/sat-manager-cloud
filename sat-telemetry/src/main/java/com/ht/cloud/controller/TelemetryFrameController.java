@@ -1,9 +1,12 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.service.IBFrameDataService;
+import com.ht.cloud.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -12,7 +15,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -60,5 +67,56 @@ public class TelemetryFrameController {
         }
 
         return CommonResponse.success(lambdaQuery.list());
+    }
+
+    /**
+     * 查询遥测帧质量信息
+     *
+     * @param telemetryPlanId 圈次id
+     */
+    @ResponseBody
+    @RequestMapping("/queryFrameQualityData")
+    public CommonResponse<?> query(Long telemetryPlanId) {
+        if (telemetryPlanId == null) {
+            return CommonResponse.error("传入的telemetryPlanId为空！");
+        }
+        /* 根据圈次id查询遥测帧数据 */
+        List<BFrameData> frameDataList = frameDataService.lambdaQuery()
+                .eq(BFrameData::getTelemetryPlanId, telemetryPlanId)
+                .orderByAsc(BFrameData::getInsertTime)
+                .list();
+        if (CollectionUtil.isEmpty(frameDataList)) {
+            return CommonResponse.error("指定圈次无遥测帧数据！");
+        }
+
+        /* 补全时间段内缺失时间 */
+        Map<String, List<BFrameData>> insertTimeFrameDataList = frameDataList.stream()
+                .collect(Collectors.groupingBy(e -> DateUtil.formatByDefault(e.getInsertTime())));
+        List<FrameQualityData> resultList = new ArrayList<>();
+        LocalDateTime firstOneTime = frameDataList.get(0).getInsertTime();
+        LocalDateTime lastOneTime = frameDataList.get(frameDataList.size() - 1).getInsertTime();
+        LocalDateTime currentTime = firstOneTime;
+
+        while (currentTime.isBefore(lastOneTime)) {
+            List<BFrameData> list = insertTimeFrameDataList.get(DateUtil.formatByDefault(currentTime));
+
+            FrameQualityData frameQualityData = new FrameQualityData(currentTime, 0, 0, 0);
+            if (CollectionUtil.isEmpty(list)) { /* 对应时间无遥测帧数据 */
+                frameQualityData.addEmptyCount();
+                resultList.add(frameQualityData);
+            } else { /* 对应时间包含遥测帧数据 */
+                for (BFrameData tempFrameData : list) {
+                    if (tempFrameData.getIsValid()) {
+                        frameQualityData.addRightCount();
+                    } else {
+                        frameQualityData.addWrongCount();
+                    }
+                }
+                resultList.add(frameQualityData);
+            }
+            currentTime = currentTime.plusSeconds(1);
+        }
+
+        return CommonResponse.success(resultList);
     }
 }

@@ -17,4 +17,5 @@ import lombok.NoArgsConstructor;
 public class TcpDataMessage {
     private Long satelliteId;
     private String message;
+    private Long telemetryPlanId;
 }

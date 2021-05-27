@@ -76,26 +76,6 @@ public abstract class BaseTelemetryFrame {
     public abstract void getTelemetryPackage();
 
     /**
-     * 推送遥测帧到前端页面
-     */
-    public void pushTelemetryFrame(BFrameData frameData) {
-        WebSocketMessage message = new WebSocketMessage(WebSocketPushEnum.TELEMETRY_FRAME,
-                new HashSet<>(Collections.singletonList(frameData.getSatelliteId().toString()))
-                , JacksonUtil.toJsonString(frameData));
-        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, message, new SendCallback() {
-            @Override
-            public void onSuccess(SendResult sendResult) {
-
-            }
-
-            @Override
-            public void onException(Throwable throwable) {
-
-            }
-        });
-    }
-
-    /**
      * 持久化遥测帧数据
      */
     public abstract void saveTelemetryFrame();

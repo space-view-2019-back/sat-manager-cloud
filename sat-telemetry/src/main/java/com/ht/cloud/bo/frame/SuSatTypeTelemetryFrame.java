@@ -80,8 +80,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private ObjectNode packageConfig;                               // 遥测包配置
     private int packageHeaderLength;                                // 遥测包主导头Bin长度
 
-    public SuSatTypeTelemetryFrame(Long satelliteId, String frame) {
+    private Long telemetryPlanId;                                   // 遥测帧对应的遥测圈次id
+
+    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, Long telemetryPlanId) {
         this.satelliteId = satelliteId;
+        this.telemetryPlanId = telemetryPlanId;
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
@@ -354,9 +357,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
         ServiceUtil.serviceUtil.frameDataService.save(frameData);
-
-        /* 将FrameData推送到前端 */
-        super.pushTelemetryFrame(frameData);
     }
 
     @Override
