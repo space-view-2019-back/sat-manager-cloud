@@ -101,7 +101,7 @@ public class LoadTaskController {
 			}
 		}
 		
-		Object satellite = redisService.get(String.format(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID, data.getSatelliteId()));
+		Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, data.getSatelliteId().toString());
 		//卫星不存在
 		if(null == satellite) {
 			return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);

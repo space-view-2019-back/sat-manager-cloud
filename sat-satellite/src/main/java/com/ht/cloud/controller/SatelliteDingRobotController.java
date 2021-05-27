@@ -62,8 +62,7 @@ public class SatelliteDingRobotController {
 			if (ObjectUtils.isEmpty(info.getDingRobotId())) {
 				return CommonResponse.validateError("dingRobotId不能为空!");
 			}
-			Object satellite = redisService.get(
-					String.format(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID, info.getSatelliteId().toString()));
+			Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, info.getSatelliteId().toString());
 			// 卫星不存在
 			if (ObjectUtils.isEmpty(satellite)) {
 				return CommonResponse.validateError("satelliteId不存在!");
