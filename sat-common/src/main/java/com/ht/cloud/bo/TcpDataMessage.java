@@ -17,10 +17,9 @@ import lombok.NoArgsConstructor;
 public class TcpDataMessage {
     private Long satelliteId;
     private String message;
-    
+    private Long telemetryPlanId;
     /**
      * 是否需要推送钉钉和用户消息
      */
     private Boolean needPushMessage;
-    
 }

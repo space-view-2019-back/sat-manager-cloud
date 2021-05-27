@@ -32,7 +32,7 @@ public class RUserSequence implements Serializable {
     /**
      * 序列名
      */
-    private String name;
+    private String label;
 
     /**
      * 指令ID集合
@@ -48,6 +48,12 @@ public class RUserSequence implements Serializable {
      * user表主键
      */
     private Long userId;
+
+    /**
+     * 队列描述
+     */
+    private String description;
+    /*==========================自定义参数===========================*/
     /**
      * 快速队列包含的指令集合
      */

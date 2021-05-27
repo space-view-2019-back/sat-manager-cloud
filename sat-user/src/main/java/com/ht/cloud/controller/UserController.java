@@ -63,6 +63,8 @@ public class UserController {
     IRUserSequenceService userSequenceService;
     @Autowired
     IBInstructionService instructionService;
+    @Autowired
+    IRUserInstructionSequenceService userInstructionSequenceService;
 
     /**
      * 登录
@@ -76,7 +78,7 @@ public class UserController {
     /**
      * 创建新用户
      *
-     * @param user
+     * @param user 用户信息
      * @return
      */
     @RequestMapping(value = "/register", method = RequestMethod.POST)
@@ -90,6 +92,9 @@ public class UserController {
 
     /**
      * 查询当前登录用户的信息
+     *
+     * @param request 请求
+     * @return 用户信息
      */
     @RequestMapping("/getInfo")
     public CommonResponse<Object> getInfo(HttpServletRequest request) {
@@ -127,6 +132,14 @@ public class UserController {
         Set<Long> paramIds = roleParamList.stream().map(RRoleParam::getParamId).collect(Collectors.toSet());
         user.setParamIdSet(paramIds);
 
+        /*获取用户最后一次登录时间*/
+        List<SServiceLog> logs = logService.lambdaQuery()
+                .eq(SServiceLog::getType, 705)
+                .eq(SServiceLog::getTypeInfo, userId)
+                .last("limit 1 offset 0").list();
+        for (SServiceLog sServiceLog : logs) {
+            user.setLoginTime(sServiceLog.getInsertTime());
+        }
         /* 将包含权限信息的user对象放入session */
         return CommonResponse.success(user);
     }
@@ -226,22 +239,21 @@ public class UserController {
      * 删除用户
      */
     @RequestMapping("/removeUser")
-    public CommonResponse<Object> removeUser(@RequestParam("id") Long id) {
-        if (id == null) {
-            return CommonResponse.validateError("传入的用户id不能为空");
-        }
+    public CommonResponse<Object> removeUser(@RequestParam("id") Long userId) {
         /* 删除用户角色 */
-        boolean roleRemoveStatus = userRoleService.lambdaUpdate().eq(RUserRole::getUserId, id).remove();
+        userRoleService.lambdaUpdate().eq(RUserRole::getUserId, userId).remove();
         /* 删除用户 */
-        boolean userRemoveStatus = userService.removeById(id);
-        if (!userRemoveStatus) {
-            return CommonResponse.error("用户删除失败");
-        }
+        userService.lambdaUpdate().eq(SUser::getId, userId).remove();
         return CommonResponse.success();
     }
 
     /**
      * 重设密码
+     *
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     * @param id          用户id
+     * @return
      */
     @RequestMapping("/resetPassword")
     public CommonResponse resetPassword(@RequestParam("oldPassword") String oldPassword,
@@ -266,8 +278,8 @@ public class UserController {
     @RequestMapping("/logout")
     public CommonResponse logout(SUser user) {
         // 推送至日志MQ
-        String data = new SimpleDateFormat("yyyy"+"年"+"MM"+"月"+"dd"+"日"+"hh"+"点"+"mm"+"分"+"ss"+"秒").format(new Date());
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户: " + user.getUsername()+" 在"+data + "退出登录", user.getId(), null);
+        String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户: " + user.getUsername() + " 在" + data + "退出登录", user.getId(), null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -297,6 +309,11 @@ public class UserController {
         return user;
     }
 
+    /**
+     * 查询所有用户
+     *
+     * @return
+     */
     @RequestMapping(value = "/queryAllUser")
     public CommonResponse<List<SUser>> queryAllUser() {
         List<SUser> users = userService.lambdaQuery().list();
@@ -387,6 +404,9 @@ public class UserController {
 
     /**
      * 获取用户登录信息
+     *
+     * @param id 用户id
+     * @return
      */
     @RequestMapping("/queryLoginRecord")
     public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
@@ -397,12 +417,15 @@ public class UserController {
     /**
      * 用户自定义快速序列
      *
-     * @param satelliteId 卫星id
+     * @param insList     指令id列表
+     * @param satelliteId 卫星ID
+     * @param name        自定义队列名称
+     * @param description 自定义队列描述
      * @param request     请求
-     * @return null
+     * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, HttpServletRequest request) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
         List<Object> list = new ArrayList<>();
@@ -414,14 +437,26 @@ public class UserController {
         sequence.setContent(String.valueOf(list).replaceAll("(?:\\[|null|\\]| +)", ""));
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
-        sequence.setName(name);
-        userSequenceService.save(sequence);
+        sequence.setLabel(name);
+        sequence.setDescription(description);
+        userSequenceService.saveOrUpdate(sequence);
+        /*新增指令-快速列表中间表*/
+
+        for (int i = 0; i < insList.length; i++) {
+            RUserInstructionSequence userInstructionSequences = new RUserInstructionSequence();
+            userInstructionSequences.setInstructionId(Long.parseLong(insList[i]));
+            userInstructionSequences.setSequenceId(sequence.getId());
+            userInstructionSequences.setUserId(userId);
+            userInstructionSequences.setSatelliteId(satelliteId);
+            userInstructionSequenceService.save(userInstructionSequences);
+        }
         return CommonResponse.success("添加成功");
     }
 
     /**
      * 查询快速列表
      *
+     * @param satelliteId 卫星id
      * @param request
      * @return
      */
@@ -429,7 +464,7 @@ public class UserController {
     public CommonResponse<List<RUserSequence>> queryQuickSequence(Long satelliteId, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserSequence> sequenceList = userSequenceService.lambdaQuery()
-                .select(RUserSequence::getId, RUserSequence::getName, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
+                .select(RUserSequence::getId, RUserSequence::getLabel, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
                 .eq(RUserSequence::getSatelliteId, satelliteId).list();
         for (RUserSequence userSequence : sequenceList) {
             List<Long> insId = new ArrayList<>();
@@ -446,6 +481,9 @@ public class UserController {
 
     /**
      * 查询用户-角色列表
+     *
+     * @param userId 用户id
+     * @return
      */
     @RequestMapping(value = "/queryRoleByUserId", method = {RequestMethod.GET})
     public CommonResponse<List<RUserRole>> queryRoleByUserId(@RequestParam("userId") Long userId) {
@@ -459,7 +497,12 @@ public class UserController {
         return CommonResponse.success(userRoleList);
     }
 
-
+    /**
+     * 移除指令快速序列
+     *
+     * @param id
+     * @return
+     */
     @RequestMapping(value = "/removeSequenceList")
     public CommonResponse removeSequenceList(Long id) {
         userSequenceService.lambdaUpdate().eq(RUserSequence::getId, id).remove();

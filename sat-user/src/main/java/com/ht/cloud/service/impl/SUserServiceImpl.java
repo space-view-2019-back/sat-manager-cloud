@@ -72,7 +72,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public CommonResponse login(SUser user,SUser user1) {
+    public CommonResponse login(SUser user, SUser user1) {
         String username = user.getUsername();
         String password = user.getPassword();
         if (StrUtil.isBlank(username) || StrUtil.isBlank(password)) {
@@ -86,8 +86,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("password", password);
         }};
         //记录用户登录日志
-        String data = new SimpleDateFormat("yyyy"+"年"+"MM"+"月"+"dd"+"日"+"hh"+"点"+"mm"+"分"+"ss"+"秒").format(new Date());
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" +username+" 在"+data+ "登录系统", user1.getId(), null);
+        String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + " 在" + data + "登录系统", user1.getId(), null);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return authFeignService.getAccessToken(params);
     }

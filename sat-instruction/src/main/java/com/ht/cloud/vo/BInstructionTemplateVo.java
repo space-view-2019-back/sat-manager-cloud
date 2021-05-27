@@ -67,8 +67,17 @@ public class BInstructionTemplateVo implements Serializable {
      * 模板类型，1-数传 2-成像
      */
     private Integer type;
+    /**
+     * 创建者名字
+     */
     private String createrName;
+    /**
+     * 更新者名字
+     */
     private String updaterName;
+    /**
+     * 卫星名
+     */
     private String satelliteCNName;
 
 

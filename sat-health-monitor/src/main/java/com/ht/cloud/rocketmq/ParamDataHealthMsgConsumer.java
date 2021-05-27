@@ -1,14 +1,23 @@
 package com.ht.cloud.rocketmq;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-
-import javax.annotation.PostConstruct;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.DataHealthThreadFactory;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.vo.HealthCheckResult;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -19,37 +28,9 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.entity.RUserParam;
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.vo.HealthCheckResult;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
+import java.util.*;
+import java.util.concurrent.*;
 
 /**
  * @program: sat-manager-cloud
@@ -81,7 +62,7 @@ public class ParamDataHealthMsgConsumer {
 
 	@Autowired
 	private IRedisService redisService;
-	/* 定义校验paramdata线程池
+	//定义校验paramdata线程池
 	private ExecutorService validateThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			Runtime.getRuntime().availableProcessors() + 1, // 最大线程数:CPU核数+1个线程的线程池【计算密集型】
 			60L, // 空闲线程闲置时间
@@ -89,8 +70,8 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("validatekParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	); */
-	/* 定义校验入库线程池 
+	);
+	//定义校验入库线程池
 	private ExecutorService saveDataThreadPool = new ThreadPoolExecutor(0, // 核心线程大小
 			50, // 最大线程数
 			60L, // 空闲线程闲置时间
@@ -98,7 +79,7 @@ public class ParamDataHealthMsgConsumer {
 			new SynchronousQueue<Runnable>(), // 无限长度的阻塞队列
 			new DataHealthThreadFactory("insertParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
-	);*/
+	);
 
 	/**
 	 * recketMq健康判读消费类
@@ -146,7 +127,7 @@ public class ParamDataHealthMsgConsumer {
 				CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
 				for (int paramDataIndex = 0; paramDataIndex < paramDataSize; paramDataIndex++) {
 					final BParamData paramData = paramDataList.get(paramDataIndex);
-					CachedThreadPoolSingleton.getInstance().execute(() -> {
+					validateThreadPool.execute(() -> {
 						try {
 							/* 如果为延时类型,直接入库 */
 							if (paramData.getDelayFlag()) {
@@ -219,7 +200,7 @@ public class ParamDataHealthMsgConsumer {
 				redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
 
 				// 批量入库线程池开始
-				CachedThreadPoolSingleton.getInstance().execute(() -> {
+				saveDataThreadPool.execute(() -> {
 					// 计时工具
 					TimeInterval timer2 = DateUtil.timer();
 					paramDataService.saveBatch(paramDatasToSave, 500);

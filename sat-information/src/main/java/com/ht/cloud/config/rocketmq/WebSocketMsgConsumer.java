@@ -58,8 +58,6 @@ public class WebSocketMsgConsumer {
                         log.info("返回失败消息自行重发");
                         return ConsumeOrderlyStatus.SUCCESS;
                     }
-                    String msgInfo = new String(msg.getBody());
-                    // log.info("<<<===== {} ===>>>", msgInfo);
                     String msgBody = new String(msg.getBody());
                     List<WebSocketMessage> messageList = new ArrayList<>();
                     // 截取第一个字符串，判读是否为数组

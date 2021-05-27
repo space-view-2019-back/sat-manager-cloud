@@ -43,7 +43,7 @@ public class TelemetryFormatController {
         Collections.sort(FrameRegexBOS);
         BTelemetryFormat bTelemetryFormat = new BTelemetryFormat();
 
-        //帧解析与分包规则
+        /*帧解析与分包规则*/
         //处理 frameRegex
         StringBuilder stringBuilder1 = new StringBuilder();
         FrameRegexBOS.forEach(frameRegexBO -> {
@@ -77,8 +77,8 @@ public class TelemetryFormatController {
             stringBuilder2.append(stringBuilder);
             bTelemetryFormat.setPackageRegex(stringBuilder2.toString());
         });
-        bTelemetryFormat.setPackageConfig(telemetryFormatBO.getPackageConfig());
-        bTelemetryFormat.setFrameConfig(telemetryFormatBO.getFrameConfig());
+        bTelemetryFormat.setPackageConfig(telemetryFormatBO.getPackageConfig1().toString());
+        bTelemetryFormat.setFrameConfig(telemetryFormatBO.getFrameConfig1().toString());
         bTelemetryFormat.setFrameType(telemetryFormatBO.getFrameType());
         bTelemetryFormat.setSatelliteId(telemetryFormatBO.getSatelliteId());
 

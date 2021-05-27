@@ -45,7 +45,7 @@ public class BParam implements Serializable, Cloneable {
     /**
      * 源码值类型(65-浮点 66-双精度 68-无符号整型 69-有符号整型)
      */
-    private Integer rawValueType;
+        private Integer rawValueType;
 
     /**
      * 字节长度

@@ -1,5 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.ServiceLogMapper">
-
+    <select id="queryLogByCondition" resultType="com.ht.cloud.bo.SServiceLogBO">
+        SELECT
+        ssl.*,
+        su.nickname AS userName,
+        bs.cn_name AS satelliteName
+        FROM
+        s_service_log ssl,
+        s_user su,
+        b_satellite bs
+        <where>
+            and ssl.type = #{type}
+            <if test="typeInfo != null and typeInfo != ''">
+                and ssl.type_info = #{typeInfo}
+            </if>
+            and bs.id = ssl.satellite_id
+            <if test="satelliteId != null and satelliteId != ''">
+                and ssl.satellite_id = #{satelliteId}
+            </if>
+            and su.id = ssl.operate_user_id
+            <if test="userId != null and userId != ''">
+                and ssl.operate_user_id = #{userId}
+            </if>
+            <if test="startTime != null">
+                and ssl.insert_time <![CDATA[ >= ]]> #{startTime}
+            </if>
+            <if test="startTime != null">
+                and ssl.insert_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+        </where>
+        order by ssl.insert_time desc limit 500 offset 0
+    </select>
 </mapper>

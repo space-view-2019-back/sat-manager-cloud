@@ -107,8 +107,8 @@ public class TcpServiceController {
                 log.info("send {}", str);
                 ThreadUtil.safeSleep(1000);
                 // 异步推送至MQ进行遥测数据解析,默认三秒超时
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, true);
-                ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+//                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, true);
+//                ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
             }
             bf.close();
             inputReader.close();

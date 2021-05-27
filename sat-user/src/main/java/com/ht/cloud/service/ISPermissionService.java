@@ -1,7 +1,10 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.SPermission;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.SPermissionBO;
+import com.ht.cloud.entity.SPermission;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ISPermissionService extends IService<SPermission> {
 
+    List<SPermissionBO> queryAllPermissionAndMenu();
 }

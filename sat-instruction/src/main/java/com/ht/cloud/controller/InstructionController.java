@@ -222,10 +222,10 @@ public class InstructionController {
 
     /**
      * 插入指令
-     * @param request  				httpRequest
-     * @param satelliteId			卫星ID 
-     * @param insertType	 		插入类型
-     * @param insInfo.insList	 	指令list
+     * @param request               httpRequest
+     * @param satelliteId           卫星ID 
+     * @param insertType            插入类型
+     * @param insInfo.insList       指令list
      * @return
      */
     @RequestMapping(value = "/insertIns")
@@ -249,7 +249,7 @@ public class InstructionController {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
             if(ObjectUtils.isEmpty(insertTypeEnum)) {
-            	return CommonResponse.error("插入类型【insertType】不正确！！！");
+                return CommonResponse.error("插入类型【insertType】不正确！！！");
             }
             RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertTypeEnum); 
             List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList,new TypeReference<List<InsertInstructionVo>>() {});
@@ -292,9 +292,9 @@ public class InstructionController {
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
                 if(insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {
-                	thread.addInstructionToFirst(addList);
+                    thread.addInstructionToFirst(addList);
                 }else {
-                	thread.addInstructionToLast(addList);
+                    thread.addInstructionToLast(addList);
                 }
                 return CommonResponse.success();
             }
@@ -328,18 +328,18 @@ public class InstructionController {
      */
     @RequestMapping(value = "/generateInstruction")
     public CommonResponse<String> generateInstruction(Long satelliteId,String content,Integer insType) {
-    	InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+        InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
-    	 switch (insTypeEnum) {
-    	 	//直接指令
-    		case DIRECT_INSTRUCTION:
-    			return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
-    		//间接指令
-    		case INDIRECT_INSTRUCTION:
-    			return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
-    		default:
-    			break;
-    		}
+         switch (insTypeEnum) {
+            //直接指令
+            case DIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
+            //间接指令
+            case INDIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
+            default:
+                break;
+            }
          return CommonResponse.error("generateInstruction 参数错误");
     }
     
@@ -348,24 +348,24 @@ public class InstructionController {
      * @param satelliteId 卫星id
      * @param templateId 指令模板ID
      * @param configMap  模板配置
-     * @param startTime	 任务开始时间
-     * @param endTime	任务结束时间
+     * @param startTime  任务开始时间
+     * @param endTime   任务结束时间
      * @return 指令块
      */
     @PostMapping(value = "/generateInstructionBlock")
     public CommonResponse<String> generateInstructionBlock(@RequestBody Map<String,Object> paramMap) {
-    	String startTime=paramMap.get("startTime").toString(),
-    		   endTime=paramMap.get("endTime").toString();
-    	Long templateId = Long.valueOf(paramMap.get("templateId").toString()),
-    			satelliteId = Long.valueOf(paramMap.get("satelliteId").toString());
-    	@SuppressWarnings("unchecked")
-		Map<Long, String> configMap = (Map<Long, String>) paramMap.get("configMap");
-    	InstructionFactory susatInstructionFactory = new InstructionFactory(satelliteId);
+        String startTime=paramMap.get("startTime").toString(),
+               endTime=paramMap.get("endTime").toString();
+        Long templateId = Long.valueOf(paramMap.get("templateId").toString()),
+                satelliteId = Long.valueOf(paramMap.get("satelliteId").toString());
+        @SuppressWarnings("unchecked")
+        Map<Long, String> configMap = (Map<Long, String>) paramMap.get("configMap");
+        InstructionFactory susatInstructionFactory = new InstructionFactory(satelliteId);
         try {
-        	return CommonResponse.success(susatInstructionFactory.generateInstructionBlock(templateId, configMap, startTime, endTime));
+            return CommonResponse.success(susatInstructionFactory.generateInstructionBlock(templateId, configMap, startTime, endTime));
         }catch (Exception e) {
-        	return CommonResponse.error(e.getMessage());
-		}
+            return CommonResponse.error(e.getMessage());
+        }
     }
    
 }

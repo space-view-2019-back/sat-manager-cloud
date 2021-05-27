@@ -1,16 +1,16 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -58,5 +58,8 @@ public class BFrameData implements Serializable {
      */
     private Boolean isValid;
 
-
+    /**
+     * 遥测圈次id，对应b_telemetry_plan表id
+     */
+    private Long telemetryPlanId;
 }

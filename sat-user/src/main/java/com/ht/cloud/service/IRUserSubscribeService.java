@@ -1,7 +1,10 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.RUserSubscribe;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.RUserSubscribeBO;
+import com.ht.cloud.entity.RUserSubscribe;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IRUserSubscribeService extends IService<RUserSubscribe> {
 
+    List<RUserSubscribeBO> queryUnReadMessage(Long userId);
 }

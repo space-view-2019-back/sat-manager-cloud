@@ -110,10 +110,9 @@ public class BaseReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.hSet(redKey, factory.getSatellite().getEnName(), redVal);
             this.onReceiveBegin(factory.getSatellite());
         }
-
         // 异步推送至MQ进行遥测数据解析,默认三秒超时
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId(),
-            SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(factory.getTelemetryData()), true);
+            SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(factory.getTelemetryData()),currentPlanMap.get(factory.getSatellite().getId()).getId(), true);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 释放资源 */
         ReferenceCountUtil.release(msg);

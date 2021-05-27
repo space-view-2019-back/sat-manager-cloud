@@ -13,7 +13,6 @@ import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.BInstructionTemplateVo;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,7 +42,7 @@ public class InstructionTemplateController {
      * @return
      */
     @RequestMapping(value = "/saveInsTemplate")
-    public CommonResponse saveInsTemplate(@RequestBody BInstructionTemplate instructionTemplate, HttpServletRequest request) {
+    public CommonResponse saveInsTemplate(BInstructionTemplate instructionTemplate, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         instructionTemplate.setCreateUserId(userId);
         instructionTemplateService.save(instructionTemplate);
@@ -69,20 +68,18 @@ public class InstructionTemplateController {
     /**
      * 获取卫星对应的指令模板内容
      *
-     * @param satelliteId 卫星ID
      * @return
      */
     @RequestMapping(value = "/queryInsTemplateBySatid")
-    public CommonResponse<Map<String,  List<BInstructionTemplateVo>>> queryInsTemplateBySatid() {
+    public CommonResponse<Map<String, List<BInstructionTemplateVo>>> queryInsTemplateBySatid(Long satelliteId) {
         /*获取指令模板信息*/
-        List<BInstructionTemplate> templates = instructionTemplateService.lambdaQuery().list();
+        List<BInstructionTemplate> templates = instructionTemplateService.lambdaQuery().eq(BInstructionTemplate::getSatelliteId, satelliteId).list();
         List<BInstructionTemplateVo> templateVos = new ArrayList<>();
-        Map<String,  List<BInstructionTemplateVo>> map = new HashMap<>();
+        Map<String, List<BInstructionTemplateVo>> map = new HashMap<>();
         /*组装指令模板内容*/
         for (BInstructionTemplate bIns : templates) {
             Long createUserId = bIns.getCreateUserId();
             Long updateUserId = bIns.getUpdateUserId();
-            Long satelliteId = bIns.getSatelliteId();
             BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
             BInstructionTemplateVo templateVo = new BInstructionTemplateVo();
             if (null != updateUserId) {
@@ -108,5 +105,17 @@ public class InstructionTemplateController {
                     map.put(String.valueOf(satId), tempaltes);
                 });
         return CommonResponse.success(map);
+    }
+
+    /**
+     * 删除指令模板
+     *
+     * @param id
+     * @return
+     */
+    @RequestMapping(value = "/deleteInsTemplate")
+    public CommonResponse deleteInsTemplate(Long id) {
+        instructionTemplateService.lambdaUpdate().eq(BInstructionTemplate::getId, id).remove();
+        return CommonResponse.success();
     }
 }

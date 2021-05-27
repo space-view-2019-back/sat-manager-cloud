@@ -6,7 +6,6 @@ import com.ht.cloud.entity.RTemplateInstruction;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTemplateInstructionService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,10 +28,11 @@ public class TemplateInstructionController {
      * @param templateInstruction
      * @return
      */
-    @RequestMapping("/save")
-    public CommonResponse save(@RequestBody RTemplateInstruction templateInstruction) {
+    @RequestMapping("/saveTemInstruction")
+    public CommonResponse saveTemInstruction(RTemplateInstruction templateInstruction) {
         BInstruction instruction = instructionService.lambdaQuery().eq(BInstruction::getId, templateInstruction.getInstructionId()).one();
         if (null != instruction) {
+            templateInstruction.setInstructionOption("{"+templateInstruction.getInstructionOption()+"}");
             templateInstructionService.saveOrUpdate(templateInstruction);
         }
         return CommonResponse.success();
@@ -44,8 +44,8 @@ public class TemplateInstructionController {
      * @param id
      * @return
      */
-    @RequestMapping("/delete")
-    public CommonResponse delete(Long id) {
+    @RequestMapping("/deleteTemInstruction")
+    public CommonResponse deleteTemInstruction(Long id) {
         templateInstructionService.lambdaUpdate().eq(RTemplateInstruction::getId, id).remove();
         return CommonResponse.success();
     }

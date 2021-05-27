@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RUserParamBO;
+import com.ht.cloud.bo.RUserSubscribeBO;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -26,6 +27,8 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -57,18 +60,24 @@ public class UserSubscribeController {
     public CommonResponse<String> saveOrUpdate(@RequestBody RUserParam userParam) {
         //保存订阅信息,订阅参数信息
         userParamService.saveOrUpdate(userParam);
+        //刷新用户订阅信息redis缓存
+        List<RUserParam> allMenu = userParamService.lambdaQuery().eq(RUserParam::getUserId, userParam.getUserId()).list();
+        Map<Long, List<RUserParam>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserParam::getUserId));
+        userParamMap.forEach((uId, paramList) -> {
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+        });
+        /*获取用户信息以及订阅参数信息,方便生成日志*/
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
                 userParam.getParamId().toString()).toString(), BParam.class);
-        //刷新用户订阅信息redis缓存
-        ServiceUtil.serviceUtil.satHealthMonitorFeignService.initUserParamCache();
-        //记录用户登录日志
+        //记录用户订阅日志
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
                 "用户:" + user.getUsername() + "在 " + LocalDateTime.now() + "订阅了参数: " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return CommonResponse.success("订阅成功");
     }
+
 
     /**
      * 取消订阅参数信息
@@ -81,14 +90,19 @@ public class UserSubscribeController {
         /*保存订阅信息,订阅参数信息*/
         Long id = userParam.getId();
         userParamService.lambdaUpdate().eq(RUserParam::getId, id).remove();
+        //刷新用户订阅信息redis缓存
+        List<RUserParam> allMenu = userParamService.lambdaQuery().eq(RUserParam::getUserId, userParam.getUserId()).list();
+        Map<Long, List<RUserParam>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserParam::getUserId));
+        userParamMap.forEach((uId, paramList) -> {
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+        });
+        /*获取用户信息以及订阅参数信息,方便生成日志*/
         SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
                 userParam.getParamId().toString()).toString(), BParam.class);
-        /*刷新用户订阅信息redis缓存*/
-        ServiceUtil.serviceUtil.satHealthMonitorFeignService.initUserParamCache();
-        /*记录用户取消订阅参数日志*/
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_UNSUBSCRIBE,
-                "用户:" + user.getUsername() + "在" + LocalDateTime.now() + "取消订阅了参数 " + param.getParaName(), userParam.getId(),
+        //记录用户取消订阅日志
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
+                "用户: " + user.getUsername() + "在 " + LocalDateTime.now() + "取消订阅参数: " + param.getParaName(), userParam.getId(),
                 param.getSatelliteId());
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         return CommonResponse.success("取消订阅成功");
@@ -146,8 +160,22 @@ public class UserSubscribeController {
             RUserMessage userMessage = new RUserMessage();
             userMessage.setMessage(msgInfo.getContent());
             userMessage.setTitle("卫星过境信息");
-            userMessage.setType(1);
+            userMessage.setType(type);
             userMessageService.save(userMessage);
         }
+    }
+
+
+    /**
+     * 用户未读消息
+     *
+     * @param request
+     * @return
+     */
+    @RequestMapping("/userUnreadMessage")
+    public CommonResponse userUnreadMessage(HttpServletRequest request) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List<RUserSubscribeBO> list = userSubscribeService.queryUnReadMessage(userId);
+        return CommonResponse.success(list);
     }
 }
