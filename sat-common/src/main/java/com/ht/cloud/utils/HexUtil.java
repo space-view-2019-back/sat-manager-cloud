@@ -192,4 +192,27 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         result = result.replaceAll("[\u0000]", "0");
         return result;
     }
+    
+    /**
+     * 高低位反转
+     * @param hex 十六进制字符串
+     * @return
+     */
+    public static String reverseHex(String hex) {
+        char[] charArray = hex.toCharArray();
+        int length = charArray.length;
+        int times = length / 2;
+        for (int c1i = 0; c1i < times; c1i += 2) {
+            int c2i = c1i + 1;
+            char c1 = charArray[c1i];
+            char c2 = charArray[c2i];
+            int c3i = length - c1i - 2;
+            int c4i = length - c1i - 1;
+            charArray[c1i] = charArray[c3i];
+            charArray[c2i] = charArray[c4i];
+            charArray[c3i] = c1;
+            charArray[c4i] = c2;
+        }
+        return new String(charArray);
+    }
 }
