@@ -86,7 +86,7 @@ public class TelemetryFrameController {
                 .orderByAsc(BFrameData::getInsertTime)
                 .list();
         if (CollectionUtil.isEmpty(frameDataList)) {
-            return CommonResponse.error("指定圈次无遥测帧数据！");
+            return CommonResponse.success(new ArrayList<>());
         }
 
         /* 补全时间段内缺失时间 */
