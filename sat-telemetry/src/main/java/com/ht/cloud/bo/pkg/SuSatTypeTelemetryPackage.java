@@ -153,11 +153,10 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
-
-                    /* 计数器计数 */
-                    latch.countDown();
                 } catch (Exception e) {
                     log.error(this.frame.getSatellite().getCnName() + "遥测帧解析异常，", e);
+                } finally {
+                    latch.countDown();
                 }
             });
         }
@@ -448,6 +447,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             case "开拓1A":
                 valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
                 break;
+            case "":
+
             default:
                 break;
         }

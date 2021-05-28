@@ -74,7 +74,7 @@ public class InstructionController {
             thread.pushCurrentQueueMessage();
             return CommonResponse.success();
         }
-        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
+        return CommonResponse.success();
     }
 
     /**

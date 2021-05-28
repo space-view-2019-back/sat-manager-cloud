@@ -11,6 +11,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.DataHealthThreadFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
@@ -127,7 +128,7 @@ public class ParamDataHealthMsgConsumer {
 				CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
 				for (int paramDataIndex = 0; paramDataIndex < paramDataSize; paramDataIndex++) {
 					final BParamData paramData = paramDataList.get(paramDataIndex);
-					validateThreadPool.execute(() -> {
+					CachedThreadPoolSingleton.getInstance().execute(() -> {
 						try {
 							/* 如果为延时类型,直接入库 */
 							if (paramData.getDelayFlag()) {
@@ -200,7 +201,7 @@ public class ParamDataHealthMsgConsumer {
 				redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
 
 				// 批量入库线程池开始
-				saveDataThreadPool.execute(() -> {
+				CachedThreadPoolSingleton.getInstance().execute(() -> {
 					// 计时工具
 					TimeInterval timer2 = DateUtil.timer();
 					paramDataService.saveBatch(paramDatasToSave, 500);

@@ -13,7 +13,9 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -68,39 +70,37 @@ public class SatelliteController {
     /**
      * 获取卫星对应的包信息和参数信息
      *
-     * @param satelliteId
-     * @return
+     * @param satelliteId 卫星id
+     * @return key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map
      */
-    @RequestMapping(value = "/queryParamBySatelliteId", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(@RequestParam("satelliteId") Long satelliteId) throws Exception {
-
-        //根据卫星ID对param进行分组
-        Map<List<BSatellite>, List<BParam>> paramMap = new LinkedHashMap<>();
+    @PostMapping(value = "/queryParamBySatelliteId")
+    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(Long satelliteId) {
+        /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
-                .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getMinValue, BParam::getMaxValue, BParam::getSatelliteId)
+                .select(BParam::getId, BParam::getMaxValue, BParam::getMinValue, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
                 .eq(satelliteId != null, BParam::getSatelliteId, satelliteId).orderByAsc(BParam::getParaCode)
-                .list().stream().sorted().collect(Collectors.groupingBy(BParam::getSatelliteId));
+                .list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
 
-        //使用查询条件
-        Map<Long, List<BParam>> listMap = new LinkedHashMap<>();
-        listMap.put(satelliteId, satelliteIdBParamsMap.get(satelliteId));
-        Map<Long, Map<String, List<BParam>>> map = new HashMap<>();
-        listMap.forEach((satId, bParamMap) -> {
-            map.put(satId, bParamMap.stream().sorted(Comparator.comparing(BParam::getParaCode)).collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2))));
-        });
+        Map<Long, List<BPackage>> satIdBPkgsMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
+        /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
-        map.forEach((satId, pkgCodeBParamsMap) -> {
-            Map<String, List<BParam>> temp = new TreeMap<>();
-            pkgCodeBParamsMap.forEach((pkgCode, bParams) -> {
-                try {
-                    BPackage pkg = packageService.lambdaQuery().eq(BPackage::getPkgCode, pkgCode).eq(BPackage::getSatelliteId, satId).orderByDesc(BPackage::getPkgCode).list().get(0);
-                    temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
-                    result.put(satId, temp);
-                } catch (Exception e) {
+        satelliteIdBParamsMap.forEach((satId, BParams) -> {
+            List<BPackage> packages = satIdBPkgsMap.get(satId);
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+            Map<String, List<BParam>> pkgNameBParamsMap = BParams.stream().collect(Collectors.groupingBy(e -> {
+                String pkgCode = e.getParaCode().substring(0, 2);
+                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                if (bPackage == null) {
+                    return pkgCode + "_未知包";
                 }
-            });
+                return pkgCode + "_" + bPackage.getPkgDesc();
+            }));
+
+            result.put(satId, pkgNameBParamsMap);
         });
+
         return CommonResponse.success(result);
     }
 
