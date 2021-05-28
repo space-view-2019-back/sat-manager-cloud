@@ -1,8 +1,10 @@
 package com.ht.cloud.lifeCycle;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.MenuBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.RUserParam;
+import com.ht.cloud.entity.SMenu;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.IRUserParamService;
 import com.ht.cloud.service.IRedisService;
@@ -34,7 +36,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        this.cacheUserMenu();
+        //this.cacheUserMenu();
         this.cacheUserParam();
         this.cacheUser();
     }
@@ -46,8 +48,8 @@ public class RunAtStart implements ApplicationRunner {
         List<SUser> allUser = userService.list();
         for (SUser user : allUser) {
             userId = user.getId();
-            List<MenuBO> allMenu = isMenuService.getMenuByUserId(userId);
-            Map<Long, List<MenuBO>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(MenuBO::getUserId));
+            List<SMenu> allMenu = isMenuService.getMenuByUserId(userId);
+            Map<Long, List<SMenu>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(SMenu::getUserId));
             userIdMenuMap.forEach((uId, menuList) -> {
                 redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU, uId.toString(), JacksonUtil.toJsonString(menuList));
             });

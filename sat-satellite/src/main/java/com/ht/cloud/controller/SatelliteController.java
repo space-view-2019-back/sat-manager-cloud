@@ -1,38 +1,20 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
-
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 卫星基本属性Controller
@@ -90,31 +72,29 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/queryParamBySatelliteId", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(@RequestParam("satelliteId") Long satelliteId) {
+    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(@RequestParam("satelliteId") Long satelliteId) throws Exception {
 
         //根据卫星ID对param进行分组
         Map<List<BSatellite>, List<BParam>> paramMap = new LinkedHashMap<>();
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getMinValue, BParam::getMaxValue, BParam::getSatelliteId)
                 .eq(satelliteId != null, BParam::getSatelliteId, satelliteId).orderByAsc(BParam::getParaCode)
-                .list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+                .list().stream().sorted().collect(Collectors.groupingBy(BParam::getSatelliteId));
 
         //使用查询条件
         Map<Long, List<BParam>> listMap = new LinkedHashMap<>();
         listMap.put(satelliteId, satelliteIdBParamsMap.get(satelliteId));
         Map<Long, Map<String, List<BParam>>> map = new HashMap<>();
-        listMap.forEach((satId, bParamList) -> {
-            map.put(satId, bParamList.stream().collect(Collectors.groupingBy(e -> {
-                return e.getParaCode().substring(0, 2);
-            })));
+        listMap.forEach((satId, bParamMap) -> {
+            map.put(satId, bParamMap.stream().sorted(Comparator.comparing(BParam::getParaCode)).collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2))));
         });
 
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
         map.forEach((satId, pkgCodeBParamsMap) -> {
-            Map<String, List<BParam>> temp = new HashMap<>();
+            Map<String, List<BParam>> temp = new TreeMap<>();
             pkgCodeBParamsMap.forEach((pkgCode, bParams) -> {
                 try {
-                    BPackage pkg = packageService.lambdaQuery().eq(BPackage::getPkgCode, pkgCode).eq(BPackage::getSatelliteId, satId).list().get(0);
+                    BPackage pkg = packageService.lambdaQuery().eq(BPackage::getPkgCode, pkgCode).eq(BPackage::getSatelliteId, satId).orderByDesc(BPackage::getPkgCode).list().get(0);
                     temp.put(pkg.getPkgCode() + pkg.getPkgDesc(), bParams);
                     result.put(satId, temp);
                 } catch (Exception e) {
@@ -159,16 +139,16 @@ public class SatelliteController {
                 BTelemetryPlan::getScheduledEndTime,
                 BTelemetryPlan::getActualStartTime,
                 BTelemetryPlan::getActualEndTime)
-            .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-            .isNull(BTelemetryPlan::getActualStartTime)
-            .le(BTelemetryPlan::getScheduledStartTime, LocalDateTime.now())
-            .orderByDesc(BTelemetryPlan::getScheduledStartTime)
-            .last("limit 1 offset 0")
-            .list();
-        return CommonResponse.success(telemetryPlan.isEmpty()?null:telemetryPlan.get(0));
+                .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+                .isNull(BTelemetryPlan::getActualStartTime)
+                .le(BTelemetryPlan::getScheduledStartTime, LocalDateTime.now())
+                .orderByDesc(BTelemetryPlan::getScheduledStartTime)
+                .last("limit 1 offset 0")
+                .list();
+        return CommonResponse.success(telemetryPlan.isEmpty() ? null : telemetryPlan.get(0));
     }
-    
-    
+
+
     @ResponseBody
     @RequestMapping(value = "/preTelemetryPlan", method = {RequestMethod.POST})
     public CommonResponse<Object> preTelemetryPlan(@RequestParam Long satelliteId) {
@@ -177,12 +157,12 @@ public class SatelliteController {
                 BTelemetryPlan::getScheduledEndTime,
                 BTelemetryPlan::getActualStartTime,
                 BTelemetryPlan::getActualEndTime)
-            .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-            .isNotNull(BTelemetryPlan::getActualStartTime)
-            .orderByDesc(BTelemetryPlan::getActualStartTime)
-            .last("limit 1 offset 0")
-            .list();
-        return CommonResponse.success(telemetryPlan.isEmpty()?null:telemetryPlan.get(0));
+                .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+                .isNotNull(BTelemetryPlan::getActualStartTime)
+                .orderByDesc(BTelemetryPlan::getActualStartTime)
+                .last("limit 1 offset 0")
+                .list();
+        return CommonResponse.success(telemetryPlan.isEmpty() ? null : telemetryPlan.get(0));
     }
 
     /**
