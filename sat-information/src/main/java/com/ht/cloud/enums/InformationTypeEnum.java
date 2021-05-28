@@ -1,4 +1,4 @@
-package com.ht.cloud.vo.enums;
+package com.ht.cloud.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -14,15 +14,15 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum InformationTypeEnum {
 
-    TELEMETRY("00100603", "卫星遥测"), TELEMETRY_PLAYBACK("00100604", "卫星遥测(回放)"), INSTRUCTION("00100605", "卫星遥控"),
-    HEARTBEAT("00060001", "链路监视"), ACK("00050101", "应答");
+    TELEMETRY("telemetry", "卫星遥测"), TELEMETRY_PLAYBACK("telemetry_playback", "卫星遥测(回放)"), INSTRUCTION("instruction", "卫星遥控"),
+    HEARTBEAT("heartbeat", "链路监视"), ACK("ack", "应答");
 
-    private String hexCode;
+    private String code;
     private String desc;
 
-    public static InformationTypeEnum getEnum(String hexCode) {
+    public static InformationTypeEnum getEnum(String code) {
         for (InformationTypeEnum enums : InformationTypeEnum.values()) {
-            if (enums.getHexCode().equals(hexCode)) {
+            if (enums.getCode().equals(code)) {
                 return enums;
             }
         }

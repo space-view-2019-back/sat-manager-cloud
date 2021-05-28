@@ -33,12 +33,12 @@ public class BProviderFrameConfigServiceImpl extends ServiceImpl<BProviderFrameC
     @Override
     public List<BProviderFrameConfig> getConfig(BProvider provider) {
         Object cfgObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_PROVIDER_CONFIG,
-            String.valueOf(provider.getId()));
+            provider.getEnName());
         if (null == cfgObj) {
             List<BProviderFrameConfig> cfgList =
                 lambdaQuery().eq(BProviderFrameConfig::getProviderId, provider.getId()).list();
             redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_PROVIDER_CONFIG,
-                String.valueOf(provider.getId()), JacksonUtil.toJsonString(cfgList));
+                String.valueOf(provider.getEnName()), JacksonUtil.toJsonString(cfgList));
             return cfgList;
         }
         return JacksonUtil.parseObject(cfgObj.toString(), new TypeReference<List<BProviderFrameConfig>>() {});

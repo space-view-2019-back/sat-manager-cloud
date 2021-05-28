@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
@@ -23,7 +24,6 @@ import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
-import com.ht.cloud.vo.enums.ProviderTcpTypeEnum;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -101,6 +101,7 @@ public class RunAtStart implements ApplicationRunner {
                             if (instructionClientInfo.getId().equals(receiveClientInfo.getId())) {
                                 BaseInstructionClient instructionClient =
                                     new BaseInstructionClient(instructionClientInfo);
+                                log.info(instructionClientInfo.getName() + " ===>>>> " + redisKey);
                                 instructionClient.connect();
                                 InstructionFactory.getClientInstance()
                                     .put(InstructionFactory.getKey(instructionClientInfo.getProviderId(),

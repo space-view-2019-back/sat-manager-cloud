@@ -1,9 +1,5 @@
 package com.ht.cloud.netty.handler.receive;
 
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +13,7 @@ import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
@@ -25,10 +22,8 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.enums.InformationTypeEnum;
 
 import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.thread.ThreadUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -53,33 +48,10 @@ public class BaseReceiveHandler extends BaseHandler {
     public BaseReceiveHandler(BProviderTcp providerTcp) {
         super(providerTcp);
     }
-
-    private synchronized boolean putToText(String msg) {
-        ThreadUtil.safeSleep(500);
-        BSatellite satellite = ServiceUtil.util.satelliteService.getEntityBySatelliteId(1L);
-        String telemetryDemoData = client.getProviderFactory().generateTelemetryDemoData(msg);
-        try {
-            File file = new File("C:\\Users\\AA\\Desktop\\test\\test_new.txt");
-            BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
-            output.write(SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(telemetryDemoData));
-            output.write("\r\n");// 换行
-            output.flush();
-            output.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return true;
-    }
-
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         log.info("{}===>>>  收到信息 {}，开始处理 ", client.getProvider().getName(), msg);
-        /*创建供应商工厂，并解析消息*/
-       
         TimeInterval timer2 = DateUtil.timer();
-        // if(putToText(msg)) {
-        // return;
-        // }
         ProviderFactory factory = client.getProviderFactory();
         /*补全卫星标识占位*/
         factory.parseHexData(HexUtil

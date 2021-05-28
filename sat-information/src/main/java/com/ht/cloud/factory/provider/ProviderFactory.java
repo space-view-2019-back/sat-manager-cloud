@@ -3,7 +3,8 @@ package com.ht.cloud.factory.provider;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.vo.enums.InformationTypeEnum;
+import com.ht.cloud.enums.InformationTypeEnum;
+
 import lombok.Getter;
 
 @Getter
@@ -41,10 +42,6 @@ public class ProviderFactory {
 
     public void parseHexData(String hexData) {
         baseProvider.parseHexData(hexData);
-    }
-
-    public String generateTelemetryDemoData(String sendData) {
-        return baseProvider.generateTelemetryDemoData(sendData);
     }
 
     public InformationTypeEnum getInformationType() {

@@ -4,12 +4,12 @@ import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.decoder.BytesToHexDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.BaseReceiveHandler;
 import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.vo.enums.ProviderTcpTypeEnum;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
@@ -51,9 +51,9 @@ public class NettyServer {
                 }
                 ChannelPipeline pipeline = ch.pipeline();
                 // 解码器，接收的数据进行解码
-                String satHex =
+                String satHex = HexUtil.reverseHex(
                     HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getCatalogNumber()),
-                        handler.getClient().getProviderFactory().getSatelliteConfig().getCodeLength());
+                        handler.getClient().getProviderFactory().getSatelliteConfig().getCodeLength()));
                 ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
                 pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
                 pipeline.addLast("encoder", new StringEncoder());

@@ -1,4 +1,4 @@
-package com.ht.cloud.vo.enums;
+package com.ht.cloud.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

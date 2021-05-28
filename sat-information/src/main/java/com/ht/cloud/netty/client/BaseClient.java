@@ -13,13 +13,13 @@ import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.enums.ProviderTcpTypeEnum;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
