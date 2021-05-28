@@ -1,15 +1,14 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -77,11 +76,16 @@ public class BParamData implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
-    
+
+    /**
+     * b_telemetry_plan表id
+     */
+    private Long telemetryPlanId;
+
     /**
      * 是否需要推送钉钉和用户消息
      */
     @TableField(exist = false)
-    private Boolean needPushMessage=true;
+    private Boolean needPushMessage = true;
 
 }

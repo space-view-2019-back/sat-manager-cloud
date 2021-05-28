@@ -150,6 +150,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setInsertTime(LocalDateTime.now());
                     paramData.setParamId(bParam.getId());
                     paramData.setSatelliteId(bParam.getSatelliteId());
+                    paramData.setTelemetryPlanId(this.frame.getTelemetryPlanId());
 
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
