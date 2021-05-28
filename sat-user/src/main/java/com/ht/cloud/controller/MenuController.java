@@ -2,18 +2,15 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
-import com.alibaba.fastjson.JSONObject;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.fasterxml.jackson.core.type.TypeReference;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.*;
@@ -35,6 +32,15 @@ public class MenuController {
     IRedisService redisService;
     @Autowired
     ISUserService userService;
+    @Autowired
+    IRRoleParamService roleParamService;
+    @Autowired
+    private IBPackageService packageService;
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    Map<Long, Map<String, BPackage>> satIdPkgCodeBPackageMap = new HashMap<>();
+    public static Map<Long, BSatellite> satelliteIdBSatelliteMap;
 
     /**
      * 根据角色permissions生成菜单树
@@ -48,12 +54,15 @@ public class MenuController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         //从Redis中取出用户所拥有的菜单权限
-        Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
-        List<SMenu> menuList = JacksonUtil.parseObject(menuListJson.toString(), new TypeReference<List<SMenu>>() {
-        });
+        List<SMenu> menuList = menuService.getMenuByUserId(userId);
         /* 根据用户拥有权限的菜单生成菜单树 */
         List<SMenu> menuTree = getMenuTreeDesc(menuList);
         /* 获取用户拥有权限的参数 */
+        List<Long> roleParams = roleParamService.queryUserParam(userId);
+        //初始化satIdPkgCodeBPackageMap
+        initSatIdPkgCodeBPackageMap();
+        initSatelliteIdBSatelliteMap();
+        //Set<Long> paramIdSet = new HashSet(roleParams);
         Set<Long> paramIdSet = user.getParamIdSet();
         if (CollectionUtil.isNotEmpty(paramIdSet)) {
             List<BParam> paramList = paramService.lambdaQuery().in(BParam::getId, paramIdSet).list();
@@ -83,7 +92,7 @@ public class MenuController {
                     SMenu child = new SMenu();
                     child.setId(IdUtil.getSnowflake(1, 1).nextId());
                     child.setParentId(parentId);
-                    BPackage bPackage = (BPackage) redisService.get(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG);
+                    BPackage bPackage = satIdPkgCodeBPackageMap.get(satId).get(pkgCode);
                     child.setName(pkgCode + bPackage.getPkgDesc());
                     child.setUrl("/telemetryDisplay/" + satId + "/" + pkgCode);
                     child.setSort(childIndex[0]);
@@ -92,13 +101,13 @@ public class MenuController {
                     childrenMenus.add(child);
                 });
 
-                Long satelliteId = 1L;
+
                 SMenu menu = new SMenu();
                 menu.setId(parentId);
                 menu.setParentId(SystemGlobalConstant.TOP_MENU_ID);//顶层菜单ID
-               // BSatellite satellite = (BSatellite) redisService.get(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE_ID);
-                Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satelliteId.toString());
-                //menu.setName(satellite.getClass().getEnName() + "实时分包遥测");
+                BSatellite satellites =satelliteIdBSatelliteMap.get(satId);
+                menu.setName(satellites.getCnName() + "实时分包遥测");
+                menu.setName("苏丹一号实时分包遥测");
                 menu.setUrl("/");
                 menu.setSort(parentIndex[0]);
                 menu.setStatus(true);
@@ -228,5 +237,34 @@ public class MenuController {
             this.sortMenuTree(menuTree.getChildren());
         }
         return menuTrees;
+    }
+
+    /**
+     * 初始化satIdPkgCodeBPackageMap
+     */
+    private void initSatIdPkgCodeBPackageMap() {
+        /* b_package表缓存，key-satId value-pkgCodeBPackageMap */
+        List<BPackage> packageList = packageService.list();
+        // 根据satId分组
+        Map<Long, List<BPackage>> satIdBPkgsMap = packageList.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        // 根据pkgCode分组
+        Map<String, BPackage> pkgCodeBPkgMap = new HashMap<>();
+        satIdBPkgsMap.forEach((satId, bPackages) -> {
+            bPackages.forEach(bPkg -> {
+                pkgCodeBPkgMap.put(bPkg.getPkgCode(), bPkg);
+            });
+            satIdPkgCodeBPackageMap.put(satId, pkgCodeBPkgMap);
+        });
+    }
+
+    /**
+     * 初始化satelliteMap
+     */
+    private void initSatelliteIdBSatelliteMap() {
+        satelliteIdBSatelliteMap = new HashMap<>();
+        List<BSatellite> satelliteByCondition = satelliteService.list();
+        for (BSatellite bSatellite : satelliteByCondition) {
+            satelliteIdBSatelliteMap.put(bSatellite.getId(), bSatellite);
+        }
     }
 }

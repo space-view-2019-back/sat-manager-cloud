@@ -2,22 +2,5 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SMenuMapper">
 
-    <select id="getMenuByUserId" resultType="com.ht.cloud.bo.MenuBO">
-        SELECT
-            sm.*,
-            sur.user_id
-        FROM
-            r_user_role sur,
-            s_role sr,
-            r_role_permission srp,
-            s_permission sp,
-            s_menu sm
-        WHERE
-            sm."id" = sp.menu_id
-          and
-            sp."id" = srp.permission_id
-          and srp.role_id = sr."id"
-          and sr."id" = sur.role_id
-          and sur.user_id = #{userId}
-    </select>
+
 </mapper>

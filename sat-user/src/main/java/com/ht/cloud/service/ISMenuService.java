@@ -16,5 +16,5 @@ import java.util.List;
  */
 public interface ISMenuService extends IService<SMenu> {
 
-    List<MenuBO> getMenuByUserId(Long userId);
+    List<SMenu> getMenuByUserId(Long userId);
 }

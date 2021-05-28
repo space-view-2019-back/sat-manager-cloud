@@ -37,8 +37,8 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
 
 
     @Override
-    public  List<MenuBO> getMenuByUserId(Long userId) {
-        List<MenuBO> menu = menuMapper.getMenuByUserId(userId);
+    public  List<SMenu> getMenuByUserId(Long userId) {
+        List<SMenu> menu = menuMapper.getMenuByUserId(userId);
         return menu;
     }
 }
