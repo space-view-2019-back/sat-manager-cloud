@@ -22,6 +22,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
@@ -191,16 +192,15 @@ public class TaskPlanController {
 	 */
     @ResponseBody
     @RequestMapping(value = "/list",method = RequestMethod.POST)
-    public CommonResponse<Object> list(@RequestBody QueryTelemetryPlanVo query) {
-    	if(null == query.getSatelliteId()) {
-    		return CommonResponse.error("请选择卫星ID！！");
+    public CommonResponse<Object> list(@RequestParam String queryCondition ) {
+        QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
+    	if(null == query.getMissionType()
+    			|| query.getMissionType().length == 0) {
+    		query.setQueryTaskType(9);
+    	}else {
+    	  //9 代表要union all 
+          query.setQueryTaskType(query.getMissionType().length == 1 ? query.getMissionType()[0]:9);
     	}
-    	if(null == query.getTaskType()
-    			|| query.getTaskType().length == 0) {
-    		return CommonResponse.error("请选择需要查询的任务类型！！");
-    	}
-    	//9 代表要union all 
-		query.setQueryTaskType(query.getTaskType().length == 1 ? query.getTaskType()[0]:9);
     	Page<BTelemetryPlan> page = query.getPage();
     	if(null == page) {
     		page = new Page<>();

@@ -53,13 +53,18 @@
 			status
 			FROM
 			b_data_transmission_task
-			WHERE
-			satellite_id = #{query.satelliteId}
+			WHERE 1 = 1
+			<if test="null != query.satelliteId">
+				and satellite_id = #{query.satelliteId}
+			</if>
 			<if test="null != query.status">
 				and status = #{query.status}
 			</if>
-			<if test="null != query.timeRange">
-				and scheduled_start_time BETWEEN #{query.timeRange[0]} and #{query.timeRange[1]}
+			<if test="null != query.stationId">
+				and station_id = #{query.stationId}
+			</if>
+			<if test="null != query.startTime">
+				and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
 			</if>
 		</if>
 	
@@ -67,7 +72,7 @@
 			UNION ALL
 		</if>
 	
-		<if test="query.queryTaskType == 2 or query.queryTaskType ==9">
+		<if test="query.queryTaskType == 0 or query.queryTaskType ==9">
 			SELECT id ,
 			code,
 			2 as taskType,
@@ -81,13 +86,18 @@
 			status
 			FROM
 			b_telemetry_plan
-			WHERE
-			satellite_id = #{query.satelliteId}
+			WHERE 1 = 1
+			<if test="null != query.satelliteId">
+				and satellite_id = #{query.satelliteId}
+			</if>
 			<if test="null != query.status">
 				and status = #{query.status}
 			</if>
-			<if test="null != query.timeRange">
-				and scheduled_start_time BETWEEN #{query.timeRange[0]} and #{query.timeRange[1]}
+			<if test="null != query.stationId">
+				and station_id = #{query.stationId}
+			</if>
+			<if test="null != query.startTime">
+			    and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
 			</if>
 		</if>
 		) tmp order by tmp.scheduledEndTime desc

@@ -17,6 +17,11 @@ public class QueryTelemetryPlanVo {
     private Long satelliteId;
     
     /**
+     * 地面站ID
+     */
+    private Long stationId;
+    
+    /**
      * 状态
      */
     private Integer status;
@@ -25,12 +30,21 @@ public class QueryTelemetryPlanVo {
      * 圈次计划结束时间范围
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime[] timeRange;
+    private LocalDateTime startTime;
+    
+    /**
+     * 圈次计划结束时间范围
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime endTime;
     
     /**
      * 任务类型集合
+     * 0:  测控任务；
+       1：数传任务；
+       2：成像任务
      */
-    private Integer[] taskType;
+    private Integer[] missionType;
     
     /**
      * 任务类型
