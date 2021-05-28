@@ -1,17 +1,17 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.util.List;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -65,6 +65,11 @@ public class SMenu implements Serializable {
      */
     @TableField(exist = false)
     private List<SMenu> children;
+    /**
+     * 用户id
+     */
+    @TableField(exist = false)
+    private Long userId;
 
 
 }
