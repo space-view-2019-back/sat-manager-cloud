@@ -29,4 +29,18 @@ public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
 
 
 	List<SServiceLogBO> queryLogByCondition(Number type,Long typeInfo, LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId);
+
+	@Select("SELECT\n" +
+			"\ts_service_log.*,\n" +
+			"\t b_satellite.en_name\n" +
+			"FROM\n" +
+			"\ts_service_log,\n" +
+			"\tb_satellite \n" +
+			"WHERE\n" +
+			"\ts_service_log.TYPE IN ( 501, 601 ) \n" +
+			"\tAND s_service_log.satellite_id = b_satellite.\"id\"\n" +
+			"\tand b_satellite.\"id\" = #{satelliteId}\n" +
+			"ORDER BY\n" +
+			"\tinsert_time ASC")
+    List<SServiceLog> keyMessages(Long satelliteId);
 }

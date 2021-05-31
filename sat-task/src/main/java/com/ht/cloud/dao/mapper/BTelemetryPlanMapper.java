@@ -42,4 +42,6 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, @Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
     
 	IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page, @Param("query") QueryTelemetryPlanVo  query);
+
+    List<BTelemetryPlan> queryTaskBySatId(Long satelliteId);
 }

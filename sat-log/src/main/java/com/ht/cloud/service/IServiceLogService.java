@@ -24,4 +24,6 @@ public interface IServiceLogService extends IService<SServiceLog> {
 
 
     List<SServiceLogBO> queryLogByCondition(Number type, Long typeInfo,LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId);
+
+    List<SServiceLog> keyMessages(Long satelliteId);
 }

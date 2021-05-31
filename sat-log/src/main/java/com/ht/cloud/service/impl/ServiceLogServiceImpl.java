@@ -41,5 +41,10 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
 		return serviceLogMapper.queryLogByCondition(type,typeInfo,startTime,endTime,satelliteId,userId);
 	}
 
+	@Override
+	public List<SServiceLog> keyMessages(Long satelliteId) {
+		return serviceLogMapper.keyMessages(satelliteId);
+	}
+
 
 }

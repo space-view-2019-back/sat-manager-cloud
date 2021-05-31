@@ -17,22 +17,23 @@ import java.util.List;
  */
 public interface SMenuMapper extends BaseMapper<SMenu> {
 
-    @Select("     SELECT distinct\n" +
-            "            sm.*,\n" +
-            "            su.id\n" +
-            "        FROM\n" +
-            "            r_user_role sur,\n" +
-            "            s_role sr,\n" +
-            "            r_role_permission srp,\n" +
-            "            s_permission sp,\n" +
-            "            s_menu sm,\n" +
-            "            s_user su\n" +
-            "        WHERE\n" +
-            "            sm.\"id\" = sp.menu_id\n" +
-            "          and sp.\"id\" = srp.permission_id\n" +
-            "          and srp.role_id = sr.\"id\"\n" +
-            "          and sr.\"id\" = sur.role_id\n" +
-            "          and sur.user_id = su.id\n" +
-            "          and su.id = #{userId}")
+    @Select("SELECT\n" +
+            "sm.*,\n" +
+            "su.\"id\" AS userId\n" +
+            "FROM\n" +
+            "s_menu sm,\n" +
+            "s_permission sp,\n" +
+            "r_role_permission rrp,\n" +
+            "s_role sr,\n" +
+            "r_user_role rur,\n" +
+            "s_user su\n" +
+            "WHERE\n" +
+            "sm.ID = sp.menu_id\n" +
+            "AND sp.\"id\" = rrp.permission_id\n" +
+            "AND sp.required_permission = TRUE\n" +
+            "AND rrp.role_id = sr.id\n" +
+            "AND sr.\"id\" = rur.role_id\n" +
+            "AND rur.user_id = su.ID\n" +
+            "AND su.ID = #{userId}")
     List<SMenu> getMenuByUserId(Long userId);
 }

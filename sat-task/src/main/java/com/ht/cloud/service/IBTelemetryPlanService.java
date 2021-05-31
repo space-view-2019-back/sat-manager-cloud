@@ -24,4 +24,6 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, Wrapper<BTelemetryPlan> queryWrapper);
 
 	IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page,QueryTelemetryPlanVo query);
+
+    List<BTelemetryPlan> queryTaskBySatId(Long satelliteId);
 }

@@ -1,18 +1,18 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author WangHuan
@@ -33,7 +33,7 @@ public class SServiceLog implements Serializable {
     /**
      * 微服务名称
      */
-    private String service ;
+    private String service;
 
     /**
      * 日志类型
@@ -49,8 +49,8 @@ public class SServiceLog implements Serializable {
      * 日志内容
      */
     private String content;
-    
-    
+
+
     /**
      * 卫星ID
      */
@@ -66,4 +66,16 @@ public class SServiceLog implements Serializable {
      * 创建人s_user表ID
      */
     private Long operateUserId;
+
+    /**
+     * telemetry_plan表ID
+     */
+    private Long telemetryPlanId;
+    /**
+     * 卫星英文名
+     */
+    @TableField(exist = false)
+    private String enName;
+
+
 }
