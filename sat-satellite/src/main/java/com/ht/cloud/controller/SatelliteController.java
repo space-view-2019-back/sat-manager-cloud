@@ -95,7 +95,7 @@ public class SatelliteController {
                 if (bPackage == null) {
                     return pkgCode + "_未知包";
                 }
-                return pkgCode + "_" + bPackage.getPkgDesc();
+                return pkgCode + bPackage.getPkgDesc();
             }));
 
             result.put(satId, pkgNameBParamsMap);
@@ -147,7 +147,6 @@ public class SatelliteController {
                 .list();
         return CommonResponse.success(telemetryPlan.isEmpty() ? null : telemetryPlan.get(0));
     }
-
 
     @ResponseBody
     @RequestMapping(value = "/preTelemetryPlan", method = {RequestMethod.POST})
