@@ -8,6 +8,8 @@ import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,8 +64,8 @@ public class MenuController {
         //初始化satIdPkgCodeBPackageMap
         initSatIdPkgCodeBPackageMap();
         initSatelliteIdBSatelliteMap();
-        //Set<Long> paramIdSet = new HashSet(roleParams);
-        Set<Long> paramIdSet = user.getParamIdSet();
+        Set<Long> paramIdSet = new HashSet(roleParams);
+//        Set<Long> paramIdSet = user.getParamIdSet();
         if (CollectionUtil.isNotEmpty(paramIdSet)) {
             List<BParam> paramList = paramService.lambdaQuery().in(BParam::getId, paramIdSet).list();
             // 参数根据satelliteId分包,并按照卫星ID排序
@@ -266,5 +268,22 @@ public class MenuController {
         for (BSatellite bSatellite : satelliteByCondition) {
             satelliteIdBSatelliteMap.put(bSatellite.getId(), bSatellite);
         }
+    }
+
+    //缓存用户所拥有的菜单信息到Redis
+    @RequestMapping("cacheUserMenu")
+    public CommonResponse<Object> cacheUserMenu() {
+        //获取所有userId
+        Long userId = null;
+        List<SUser> allUser = userService.list();
+        for (SUser user : allUser) {
+            userId = user.getId();
+            Object menus = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
+            if (ObjectUtils.isNotEmpty(menus)){
+                System.out.println("true");
+                return CommonResponse.success(menus);
+            }
+        }
+        return null;
     }
 }

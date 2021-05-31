@@ -81,6 +81,11 @@ public class ParamDataHealthMsgConsumer {
 			new DataHealthThreadFactory("insertParamData"), // 自定义线程工厂
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
 	);
+	//定义发送消息线程池
+	private ExecutorService sendMessagePool = new ThreadPoolExecutor(0,50,60L,
+			TimeUnit.SECONDS,new SynchronousQueue<Runnable>(),
+			new DataHealthThreadFactory("sendMessagePool"),
+			new ThreadPoolExecutor.DiscardOldestPolicy());
 
 	/**
 	 * recketMq健康判读消费类
@@ -163,7 +168,7 @@ public class ParamDataHealthMsgConsumer {
 								SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
 										checkResult, paramData.getParamId(), paramData.getSatelliteId());
 								serviceLogToPush.add(logInfo);
-								
+
 								/* 需要推送钉钉和用户消息,则生成对应的消息 */
 								if(paramData.getNeedPushMessage()) {
 									// 生成用户订阅的消息,放入message表

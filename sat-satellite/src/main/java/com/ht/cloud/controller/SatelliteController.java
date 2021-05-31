@@ -207,7 +207,18 @@ public class SatelliteController {
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, "卫星:" + bSatellite.getCnName() + "信息修改成功", id, id);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         }
-
         return CommonResponse.success();
+    }
+
+    /**
+     * 查询星座在轨时间
+     */
+    @RequestMapping("/queryConstellationOnOrbitTime")
+    public CommonResponse<BSatellite> queryConstellationOnOrbitTime(Long satelliteId) {
+        BSatellite satellites = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
+        String constellation = satellites.getConstellation();
+        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getConstellation, constellation).
+                orderByAsc(BSatellite::getLaunchTime).last("limit 1 offset 0").one();
+        return CommonResponse.success(satellite);
     }
 }
