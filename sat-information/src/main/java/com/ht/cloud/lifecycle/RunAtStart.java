@@ -49,7 +49,7 @@ public class RunAtStart implements ApplicationRunner {
         DEnumerate demoEnum = enumerateService.getEntityByCache("IsTestMode");
         boolean isTestMode = "1".equals(demoEnum.getValue());
         this.runNettyClientFactory(isTestMode);
-//        this.runNettyServerFactory(isTestMode);
+        this.runNettyServerFactory(isTestMode);
     }
 
     /**
@@ -98,15 +98,13 @@ public class RunAtStart implements ApplicationRunner {
                          * 则实例化指令发送对象，并与遥测接收相绑定
                          */
                         for (BProviderTcp instructionClientInfo : sendInstructionlist) {
-                            if (instructionClientInfo.getId().equals(receiveClientInfo.getId())) {
+                            if (instructionClientInfo.getSatelliteId().equals(receiveClientInfo.getSatelliteId())) {
                                 BaseInstructionClient instructionClient =
                                     new BaseInstructionClient(instructionClientInfo);
                                 log.info(instructionClientInfo.getName() + " ===>>>> " + redisKey);
                                 instructionClient.connect();
-                                InstructionFactory.getClientInstance()
-                                    .put(InstructionFactory.getKey(instructionClientInfo.getProviderId(),
-                                        instructionClientInfo.getSatelliteId()), instructionClient);
-                                receiveClient.setInstructionClient(instructionClient);
+                                InstructionFactory.putClient(instructionClientInfo.getProviderId(),
+                                        instructionClientInfo.getSatelliteId(), instructionClient);
                             }
                         }
                         receiveClient.connect();
@@ -127,18 +125,24 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void runNettyServerFactory(boolean isTestMode) {
-        // List<BProviderTcp> sendInstructionlist =
-        // providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), isTestMode,true);
+        List<BProviderTcp> sendInstructionlist =
+            providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), isTestMode, true);
+        initServer(ProviderTcpTypeEnum.SEND_INSTRUCTION, sendInstructionlist);
+        
         List<BProviderTcp> receiveTelemetryList =
             providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), isTestMode, true);
-        for (BProviderTcp receiveClientInfo : receiveTelemetryList) {
+        initServer(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, receiveTelemetryList);
+    }
+    
+    private void initServer(ProviderTcpTypeEnum tcpTypeEnum, List<BProviderTcp> rroviderTcpList) {
+        for (BProviderTcp serverInfo : rroviderTcpList) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                clearProviderTcpLog(receiveClientInfo);
+                clearProviderTcpLog(serverInfo);
                 try {
-                    log.info("{} NettyServer 开始启动....", receiveClientInfo.getProvider().getEnName());
-                    NettyServer.initServer(receiveClientInfo);
+                    log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(),tcpTypeEnum.getDesc(), serverInfo.getHost(),serverInfo.getPort());
+                    NettyServer.initServer(serverInfo);
                 } catch (Exception e) {
-                    log.info(receiveClientInfo.getProvider().getEnName() + " NettyServer 启动失败", e);
+                    log.info(serverInfo.getProvider().getEnName() + " NettyServer receive_telemetry 启动失败", e);
                     return;
                 }
             });

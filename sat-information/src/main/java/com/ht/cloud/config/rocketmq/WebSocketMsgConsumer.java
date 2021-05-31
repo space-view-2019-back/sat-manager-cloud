@@ -18,12 +18,13 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.date.TimeInterval;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -40,7 +41,8 @@ public class WebSocketMsgConsumer {
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
         // 消费线程数最大值
-        consumer.setConsumeThreadMax(40);
+        consumer.setConsumeThreadMin(1);
+        consumer.setConsumeThreadMax(2);
         // 单队列并行消费允许的最大跨度取值范围
         consumer.setConsumeConcurrentlyMaxSpan(5000);
         // 是拉消息本地队列缓存消息最大数
@@ -67,11 +69,15 @@ public class WebSocketMsgConsumer {
                         WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
                         messageList.add(message);
                     }
-                    for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
-                        WebSocketMessage message = messageList.get(index);
-                        if (ObjectUtil.isNotEmpty(WebSocketPushEnum.getEnum(message.getType()))) {
-                            InfoWebSocket.onMessage(message);
-                        }
+                    
+                    if(!messageList.isEmpty()) {
+                        final List<WebSocketMessage> pushList = new ArrayList<>();
+                        pushList.addAll(messageList);
+                        CachedThreadPoolSingleton.getInstance().execute(()->{
+                            TimeInterval timer2 = DateUtil.timer();
+                            InfoWebSocket.onMessage(pushList);
+                            log.info("{} 推送websocket耗时-->{}ms",pushList.size(), timer2.intervalMs());
+                        });
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

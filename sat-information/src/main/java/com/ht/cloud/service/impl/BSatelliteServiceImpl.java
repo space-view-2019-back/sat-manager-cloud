@@ -154,10 +154,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
         log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
 
-        String insRedKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_INSTRUCTION_KEY, satellite.getId());
-        String instructionKey = String.valueOf(redisService.get(insRedKey));
-
-        BaseInstructionClient instructionClient = InstructionFactory.getClientInstance().get(instructionKey);
+        BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(),satellite.getId());
         /* 暂停指令发送程序 */
         if (null != instructionClient) {
             log.info("{} 遥测接收结束,CALL MQ暂停指令上注", satellite.getCnName());
@@ -195,7 +192,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                         serviceLog);
                 }
                 /* 通知 user模块，卫星出境 */
-                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
+//                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
             }
         }
     }

@@ -6,7 +6,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.ht.cloud.bo.CRTInstructionData;
 import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
@@ -20,6 +19,7 @@ import com.ht.cloud.netty.client.BaseClientInitialize;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -43,7 +43,7 @@ public class BaseInstructionClient extends BaseClient {
 
     @Override
     public void connect() {
-        setHandler(new BaseClientInitialize(this, null));
+        setHandler(new BaseClientInitialize(this));
         super.connect();
     }
 
@@ -63,6 +63,7 @@ public class BaseInstructionClient extends BaseClient {
             // 获取当前圈次
             BTelemetryPlan currentPlan = planList.get(0);
             InstructionDataMessage sendData = new InstructionDataMessage();
+            sendData.setProviderId(this.getProvider().getId());
             sendData.setSatelliteId(satellite.getId());
             sendData.setTelemetryPlanId(currentPlan.getId());
             sendData.setSatelliteName(satellite.getCnName());
@@ -70,12 +71,6 @@ public class BaseInstructionClient extends BaseClient {
             /* 通知指令微服务，开始执行指令队列 */
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
             log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(), sendData.getTelemetryPlanId());
-            /*缓存当前指令的KEY*/
-            String instructionKey =
-                InstructionFactory.getKey(this.getProvider().getId(), this.getProviderTcp().getSatelliteId());
-            String insRedKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_INSTRUCTION_KEY, satellite.getId());
-            ServiceUtil.util.redisService.set(insRedKey, instructionKey);
         }
     }
 
@@ -97,40 +92,39 @@ public class BaseInstructionClient extends BaseClient {
         log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待暂停", sendData.getSatelliteName(), sendData.getTelemetryPlanId());
 
     }
-
+    
     public boolean sendInstructions(InstructionDataMessage data, BSatellite satellite) {
         log.info("接收到需要发送指令:\r\n 卫星ID: {} 指令类型:{} 指令描述:{} 发送内容：{}", data.getSatelliteId(), data.getSendType(),
             data.getDescription(), data.getRawContent());
-        validateAckMap.remove(satellite.getId());
+        validateAckMap.put(satellite.getId(),false);
         try {
             // 指令发送
             String sendData = new CRTInstructionData(data.getRawContent()).toString();
-            log.info("待发送数指令内容：{}", sendData);
+//            log.info("待发送数指令内容：{}", sendData);
             /*格式包装*/
             sendData = this.getProviderFactory().generateTelemetryInstructionData(sendData);
             data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
                 ByteBuf byteBuf = Unpooled.buffer();
                 byteBuf.writeBytes(HexUtil.hexToBytes(sendData));
-                String instructionKey =
-                    InstructionFactory.getKey(getProvider().getId(), getProviderTcp().getSatelliteId());
-                InstructionFactory.getServerInstance().get(instructionKey).writeAndFlush(byteBuf);
+                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId()).writeAndFlush(byteBuf);
             } else {
                 this.sendData(sendData);
             }
             /*3秒内没有拿到应答值，直接认为失败*/
-            // for (int index = 0; index < 60; index++) {
-            // ThreadUtil.safeSleep(50);
-            // if(null != validateAckMap.get(satellite.getId())) {
-            // break;
-            // }
-            // }
+            for (int index = 0; index < 60; index++) {
+                ThreadUtil.safeSleep(50);
+                if (validateAckMap.get(satellite.getId())) {
+                    break;
+                }
+            }
+            
         } catch (Exception e) {
             log.error("指令发送失败！");
             log.error(e.getMessage(), e);
         }
-        // boolean isSuccess = validateAckMap.get(satellite.getId());
-        boolean isSuccess = true;
+         boolean isSuccess = validateAckMap.get(satellite.getId());
+//        boolean isSuccess = true;
         // #####生成推送内容
         // data.setSatelliteName(this.getSatellite().getCnName());
         data.setSendStatus(

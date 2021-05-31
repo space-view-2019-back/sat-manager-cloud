@@ -5,7 +5,6 @@ import java.util.concurrent.TimeUnit;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.utils.HexUtil;
 
 import io.netty.buffer.ByteBuf;
@@ -28,13 +27,11 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
 
     protected BaseClient client;
     protected String handlerDesc;
-    protected BaseInstructionClient instructionClient;
     protected int timeCount;// 30s未发生通信断开重连计时
 
-    public BaseHandler(BaseClient client, BaseInstructionClient instructionClient) {
+    public BaseHandler(BaseClient client) {
         this.client = client;
         this.handlerDesc = client.getClientDesc();
-        this.instructionClient = instructionClient;
     }
 
     public BaseHandler(BProviderTcp providerTcp) {
@@ -53,22 +50,18 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
         // 服务端
-        if (client.getProviderTcp().getIsServer()) {
-            String instructionKey = InstructionFactory.getKey(getClient().getProvider().getId(),
-                getClient().getProviderTcp().getSatelliteId());
-            InstructionFactory.getServerInstance().put(instructionKey, ctx);
-            log.error("{} handlerAdded ===>>>{}", instructionKey, ctx.channel().localAddress());
+        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
+            InstructionFactory.putServer(getClient().getProvider().getId(),
+                getClient().getProviderTcp().getSatelliteId(), ctx);
         }
     }
 
     @Override
     public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
         // 服务端
-        if (client.getProviderTcp().getIsServer()) {
-            String instructionKey = InstructionFactory.getKey(getClient().getProvider().getId(),
+        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
+            InstructionFactory.removeServer(getClient().getProvider().getId(),
                 getClient().getProviderTcp().getSatelliteId());
-            InstructionFactory.getServerInstance().remove(instructionKey);
-            log.error("{} handlerRemoved ===>>>{}", instructionKey, ctx.channel().localAddress());
         }
     }
 
@@ -97,7 +90,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         // 客户端需要断线重连
-        if (client.getProviderTcp().getIsServer()) {
+        if (!client.getProviderTcp().getIsServer()) {
             final EventLoop eventLoop = ctx.channel().eventLoop();
             eventLoop.schedule(() -> client.doConnect(), 100, TimeUnit.MILLISECONDS);
             super.channelInactive(ctx);

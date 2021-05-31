@@ -31,5 +31,5 @@ public interface InformationFeignService {
 	 * @return
 	 */
     @PostMapping("/tcpService/reconnectServer")
-    CommonResponse<Object> reconnectServer(@RequestParam("satelliteId") Long satelliteId);
+    CommonResponse<Object> reconnectServer(@RequestBody InstructionDataMessage data);
 }

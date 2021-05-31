@@ -24,6 +24,11 @@ public class WebSocketClientInfo {
      * 订阅参数
      */
     private String params;
+    
+    /**
+     * 订阅参数
+     */
+    private Boolean clearParams = false;
 
     /**
      * 推送类型

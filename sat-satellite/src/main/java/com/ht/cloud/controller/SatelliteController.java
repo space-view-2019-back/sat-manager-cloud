@@ -1,22 +1,38 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 卫星基本属性Controller
@@ -140,7 +156,8 @@ public class SatelliteController {
                 BTelemetryPlan::getActualStartTime,
                 BTelemetryPlan::getActualEndTime)
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-                .isNull(BTelemetryPlan::getActualStartTime)
+                .isNotNull(BTelemetryPlan::getActualStartTime)
+                .isNull(BTelemetryPlan::getActualEndTime)
                 .le(BTelemetryPlan::getScheduledStartTime, LocalDateTime.now())
                 .orderByDesc(BTelemetryPlan::getScheduledStartTime)
                 .last("limit 1 offset 0")
@@ -158,7 +175,7 @@ public class SatelliteController {
                 BTelemetryPlan::getActualStartTime,
                 BTelemetryPlan::getActualEndTime)
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-                .isNotNull(BTelemetryPlan::getActualStartTime)
+                .isNotNull(BTelemetryPlan::getActualEndTime)
                 .orderByDesc(BTelemetryPlan::getActualStartTime)
                 .last("limit 1 offset 0")
                 .list();

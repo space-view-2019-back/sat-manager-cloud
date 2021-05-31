@@ -22,11 +22,9 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
 
     private BaseClient client;
 
-    private BaseInstructionClient instructionClient;
 
-    public BaseClientInitialize(BaseClient client, BaseInstructionClient instructionClient) {
+    public BaseClientInitialize(BaseClient client) {
         this.client = client;
-        this.instructionClient = instructionClient;
     }
 
     @Override
@@ -44,7 +42,7 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
         if (client instanceof BaseInstructionClient) {
             pipeline.addLast("handler", new BaseInstructionHandler(client));
         } else {
-            pipeline.addLast("handler", new BaseReceiveHandler(client, instructionClient));
+            pipeline.addLast("handler", new BaseReceiveHandler(client));
         }
     }
 }

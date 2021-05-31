@@ -3,6 +3,7 @@ package com.ht.cloud.websocket.push;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -18,7 +19,6 @@ import javax.websocket.server.ServerEndpoint;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanUtils;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -109,10 +109,10 @@ public class InfoWebSocket {
         /* 来自WebSocket的心跳包，暂不进行打印或者处理 */
         if (!WebSocketPushEnum.HEART.getType().equals(info.getType())) {
             // 先移除掉之前的对象，避免重复添加到不同类型
-            if (StringUtils.isNotEmpty(clientInfo.getType()) && ObjectUtils.isNotEmpty(getWebsocketSet())) {
+            if (StringUtils.isNotEmpty(clientInfo.getType())  && !clientInfo.getType().equals(info.getType())  
+                && ObjectUtils.isNotEmpty(getWebsocketSet())) {
                 getWebsocketSet().remove(this);
             }
-            BeanUtils.copyProperties(info, clientInfo, "clientId");
             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
             // 用户类型，这里需要把param 里的token解析为具体的ID
             if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
@@ -125,7 +125,7 @@ public class InfoWebSocket {
                     return;
                 }
             } else {
-                String[] parsms = clientInfo.getParams().split(SystemGlobalConstant.COMMA);
+                String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
                 if (null != parsms && parsms.length > 0) {
                     clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
                 }
@@ -174,17 +174,16 @@ public class InfoWebSocket {
         OnlineCount.decrementAndGet(); // 在线数减1
     }
 
-    public static void onMessage(WebSocketMessage message) {
-        log.info("websocket_push_msg => {}  ####　{}", message.getContent().length(), message.getTargetSet());
-        for (InfoWebSocket infoWebSocket : webSocketMap.get(message.getType())) {
-            // 推送渠道一致
-            if (infoWebSocket.getClientInfo().getType().equals(message.getType())) {
+    public static void onMessage(List<WebSocketMessage> messageList) {
+        WebSocketMessage checkMsg = messageList.get(0);
+//        log.info("websocket_push_msg => {}  ####　{}", message.getContent().length(), message.getTargetSet());
+        for (InfoWebSocket infoWebSocket : webSocketMap.get(checkMsg.getType())) {
+            for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
+                WebSocketMessage message = messageList.get(index);
                 Set<String> paramSet = infoWebSocket.getClientInfo().getParamsSet();
-                // 向所有客户端发送信息
-                if (ObjectUtils.isEmpty(message.getTargetSet())) {
-                    infoWebSocket.sendMessage(message.getContent());
-                    // 向订阅相关参数的客户端送信息
-                } else if (hasRetain(paramSet, message.getTargetSet())) {
+                // 向所有客户端发送信息和 向订阅相关参数的客户端送信息
+                if (ObjectUtils.isEmpty(message.getTargetSet())
+                        || hasRetain(paramSet, message.getTargetSet())) {
                     infoWebSocket.sendMessage(message.getContent());
                 }
             }

@@ -23,6 +23,10 @@ public class InstructionDataMessage implements Serializable{
 	 */
 	private Long satelliteId;
 	
+	/**
+     * 供应商ID
+     */
+    private Long providerId;
 	
 	/**
 	 * 卫星名字

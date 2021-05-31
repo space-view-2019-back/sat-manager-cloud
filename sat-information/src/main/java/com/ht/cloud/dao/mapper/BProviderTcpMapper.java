@@ -28,7 +28,7 @@ public interface BProviderTcpMapper extends BaseMapper<BProviderTcp> {
         @Result(column = "provider_id", property = "provider",
             one = @One(select = "com.ht.cloud.dao.mapper.BProviderMapper.selectById")),
         @Result(column = "provider_id", property = "providerId")})
-    @Select("select * from b_provider_tcp where is_disable = false and is_test = #{isTest} and is_server = #{isServer} and type = #{type} ")
+    @Select("select * from b_provider_tcp where  is_disable = false and is_test = #{isTest} and is_server = #{isServer} and type = #{type} ")
     List<BProviderTcp> queryProviderTcp(@Param("type") Integer type, @Param("isTest") Boolean isTest,
         @Param("isServer") Boolean isServer);
 

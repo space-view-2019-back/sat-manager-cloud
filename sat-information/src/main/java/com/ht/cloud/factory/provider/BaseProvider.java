@@ -1,6 +1,7 @@
 package com.ht.cloud.factory.provider;
 
-import java.util.ArrayList;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -8,15 +9,19 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.ProviderInfoType;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.Getter;
 
 @Getter
@@ -97,22 +102,28 @@ public abstract class BaseProvider {
         return this.satellite;
     }
 
-    public static void main(String[] args) {
-        List<BProviderFrameConfig> handle = new ArrayList<BProviderFrameConfig>();
-        
-        BProviderFrameConfig cfg = new BProviderFrameConfig();
-        cfg.setCodeOffset(1);
-        handle.add(cfg);
-        
-        BProviderFrameConfig cfg2 = new BProviderFrameConfig();
-        cfg2.setCodeOffset(3);
-        handle.add(cfg2);
-        Map<String,ProviderInfoType> test = new HashMap<String, ProviderInfoType>();
-        test.put("001", new ProviderInfoType("1111",handle));
-        test.put("002", new ProviderInfoType("22222",handle));
-        System.out.println(JacksonUtil.toJsonString(test));
-        
-        Map<String,ProviderInfoType> ret = JacksonUtil.parseObject("{\"00100603\":{\"type\":\"telemetry\",\"handle\":[{\"name\":\"状态码\",\"codeOffset\":0,\"codeLength\":2},{\"name\":\"时标\",\"codeOffset\":2,\"codeLength\":8},{\"name\":\"遥测帧信息\",\"codeOffset\":10,\"codeLength\":-1}]},\"00100604\":{\"type\":\"telemetry_playback\",\"handle\":[{\"name\":\"状态码\",\"codeOffset\":0,\"codeLength\":2},{\"name\":\"时标\",\"codeOffset\":2,\"codeLength\":8},{\"name\":\"遥测帧信息\",\"codeOffset\":10,\"codeLength\":-1}]},\"00100605\":{\"type\":\"instruction\",\"handle\":[{\"name\":\"小环结果返回\",\"codeLength\":2,\"handleDetail\":\"10\"},{\"name\":\"遥控指令长度\",\"codeLength\":8},{\"name\":\"发令日期\",\"codeLength\":4},{\"name\":\"发令时间\",\"handleDetail\":\"FFFFFFFF\"}]},\"00060001\":{\"type\":\"heartbeat\",\"handle\":[]},\"00050101\":{\"type\":\"ack\",\"handle\":[{\"name\":\"遥控发令结果\",\"codeOffset\":0,\"codeLength\":2}]}}", new TypeReference<Map<String,ProviderInfoType>>() {});
-        System.out.println(ret.size());
+    protected Long getPackageSequence() {
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE,
+            getProvider().getEnName());
+        Long pckSeq = ServiceUtil.util.redisService.incr(redisKey, 1);
+        return CalculateUtil.circleAdd(pckSeq, 0, Long.valueOf(packageSeqConfig.getHandleDetail()));
+    }
+    
+    protected String getTodaySumDateHex(LocalDateTime time, Integer length) {
+        LocalDateTime satrt = LocalDateTimeUtil.parse(dateConfig.getHandleDetail(), "yyyy-MM-dd");
+        Duration duration = Duration.between(satrt, time);
+        return HexUtil.toFixedLengthHexString(duration.toDays(), length);
+    }
+
+    /**
+     * 当日零时开始累积的毫秒值，量化单位0.1ms
+     * 
+     * @param time
+     * @return
+     */
+    protected String getTodaySumMinutesHex(LocalDateTime time, Integer length) {
+        LocalDateTime satrt = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(time, "yyyy-MM-dd"), "yyyy-MM-dd");
+        Duration duration = Duration.between(satrt, time);
+        return HexUtil.toFixedLengthHexString(duration.toMinutes() * 10, length);
     }
 }

@@ -300,7 +300,7 @@ public class InstructionSendThread extends Thread {
                 return;
             }
             // 通知信息交互，断线重连
-            ServiceUtil.util.informationFeignService.reconnectServer(instructionData.getSatelliteId());
+            ServiceUtil.util.informationFeignService.reconnectServer(instructionData);
             ThreadUtil.safeSleep(errorSleepMillis);
             setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_ERROR, "后判含有异常,待检查...");
             log.info("后判含有异常，已端口重连TCP，重新进行前判");
@@ -368,7 +368,13 @@ public class InstructionSendThread extends Thread {
    
    private InstructionMessageDetailVo getCurrentInsMsgVo() {
        int curInsIndex = insMsgDetailList.size()-instructionList.size();
-       return insMsgDetailList.get(curInsIndex);
+       try {
+           return insMsgDetailList.get(curInsIndex);
+       }catch (Exception e) {
+         log.error(e.getMessage(),e);
+        return null;
+    }
+     
    }
     
     private List<InstructionMessageVo> judgeMsgDetail(InstructionStageTypeEnum common, InstructionStageTypeEnum other) {
@@ -434,6 +440,9 @@ public class InstructionSendThread extends Thread {
      */
     private boolean validateRuleLink(boolean isAfterJudge, InstructionStageTypeEnum common,
         InstructionStageTypeEnum other, String resendCountKey, Long sleepMillis) {
+        if(null != common) {
+            return  true;
+        }
         String msgType = isAfterJudge ? StringUtil.AFTER_JUDGE : StringUtil.BEFOR_JUDGE;
         log.info("{}=>> {} 指令 {}....", currInstruction.getDescription(), msgType, currInstruction.getId());
         /* 指令规则获取 */

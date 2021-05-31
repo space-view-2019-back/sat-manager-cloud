@@ -16,9 +16,29 @@ import io.netty.channel.ChannelHandlerContext;
  */
 public class InstructionFactory {
 
-    public static String getKey(Long providerId, Long satelliteId) {
+    private static String getKey(Long providerId, Long satelliteId) {
         String keyFormat = "%s@%s";
         return String.format(keyFormat, providerId, satelliteId);
+    }
+    
+    public static void putClient(Long providerId, Long satelliteId,BaseInstructionClient client) {
+        getClientInstance().put(getKey(providerId, satelliteId), client);
+    }
+    
+    public static BaseInstructionClient getClient(Long providerId, Long satelliteId) {
+        return  getClientInstance().get(getKey(providerId, satelliteId));
+    }
+    
+    public static void putServer(Long providerId, Long satelliteId,ChannelHandlerContext ctx) {
+        getServerInstance().put(getKey(providerId, satelliteId), ctx);
+    }
+    
+    public static ChannelHandlerContext getServer(Long providerId, Long satelliteId) {
+       return  getServerInstance().get(getKey(providerId, satelliteId));
+    }
+    
+    public static void removeServer(Long providerId, Long satelliteId) {
+        getServerInstance().remove(getKey(providerId, satelliteId));
     }
 
     public static ConcurrentHashMap<String, BaseInstructionClient> getClientInstance() {

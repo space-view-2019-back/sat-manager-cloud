@@ -2,9 +2,13 @@ package com.ht.cloud.netty.handler.instruction;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
 import io.netty.channel.ChannelHandlerContext;
@@ -13,16 +17,33 @@ import io.netty.util.ReferenceCountUtil;
 public class BaseInstructionHandler extends BaseHandler {
 
     public BaseInstructionHandler(BaseClient client) {
-        super(client, null);
+        super(client);
     }
 
     public BaseInstructionHandler(BProviderTcp providerTcp) {
         super(providerTcp);
-        this.instructionClient = new BaseInstructionClient(providerTcp);
+        InstructionFactory.putClient(getClient().getProvider().getId(),
+            getClient().getProviderTcp().getSatelliteId(),  new BaseInstructionClient(providerTcp));
     }
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
+        ProviderFactory factory = client.getProviderFactory();
+        /*补全卫星标识占位*/
+        factory.parseHexData(HexUtil
+            .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+        // 重置计数
+        String redCountKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
+        ServiceUtil.util.redisService.del(redCountKey);
+        /*只处理指令应答*/
+        if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
+            BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
+                getClient().getProviderTcp().getSatelliteId());
+            if (null != instructionClient) {
+                instructionClient.stationAck(factory.getSatellite().getId(), factory.isSuccessAck());
+            }
+        }
         /* 防内存泄露 手动释放 */
         ReferenceCountUtil.release(msg);
     }

@@ -118,11 +118,6 @@ public class RedisGlobalConstant {
 	public static String STRING_SMC_INFORMATION_SERVER_LOCK = "SMC:INFORMATION:SERVERLOCK:%s";
 	
 	/**
-     * key-卫星ID　存放卫星对应调用指令发送的KEY
-     */
-    public static String STRING_SMC_INFORMATION_INSTRUCTION_KEY = "SMC:INFORMATION:INSTRUCTIONKEY:%s";
-
-	/**
 	 * key-server name INFORMATION 服务日志标记
 	 */
 	public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";

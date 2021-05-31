@@ -31,7 +31,7 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import lombok.Data;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -41,7 +41,7 @@ import lombok.extern.slf4j.Slf4j;
  * @create: 2020-01-14
  **/
 @Slf4j
-@Data
+@Getter
 public class BaseClient {
 
     private Channel channel;
@@ -56,6 +56,7 @@ public class BaseClient {
 
     private boolean isConnectInterrupted = false;
     private int connectFailTimes = 0;
+    private boolean isInstructionSendServer = false;
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
 
@@ -67,6 +68,7 @@ public class BaseClient {
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new ProviderFactory(provider);
         providerFactory.setSatellite(providerTcp.getSatellite());
+        isInstructionSendServer = ProviderTcpTypeEnum.SEND_INSTRUCTION.getType().equals(providerTcp.getType());
     }
 
     public void connect() {
@@ -114,7 +116,7 @@ public class BaseClient {
                 this.onConnectSuccess();
             } else {
                 this.onConnectFail();
-                log.info(clientDesc + "与服务器连接失败，100毫秒后自动重连");
+                log.info("{}【服务器】连接失败，100毫秒后自动重连",clientDesc);
                 futureListener.channel().eventLoop().schedule(this::doConnect, 100, TimeUnit.MILLISECONDS);
             }
         });
@@ -148,7 +150,7 @@ public class BaseClient {
     protected void onConnectFail() {
         connectFailTimes++;
         // 首次连接失败 或者连接次数超过10次，仍未连接成功
-        log.info("{} {}:{} 尝试连接次数==>> {}", clientDesc, this.providerTcp.getHost() + " : " + this.providerTcp.getPort(),
+        log.info("{} {}:{} 尝试连接次数==>> {}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(),
             connectFailTimes);
         if (!isConnectInterrupted || connectFailTimes > 10) {
             DingTalkMessage msg = new DingTalkMessage(-1L, clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
@@ -160,4 +162,9 @@ public class BaseClient {
         }
         this.isConnectInterrupted = true;
     }
+
+    public void setHandler(ChannelHandler handler) {
+        this.handler = handler;
+    }
+    
 }

@@ -1,5 +1,9 @@
 package com.ht.cloud.netty.handler.receive;
 
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -8,12 +12,12 @@ import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
@@ -23,7 +27,6 @@ import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
-import cn.hutool.core.date.TimeInterval;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +44,23 @@ public class BaseReceiveHandler extends BaseHandler {
 
     private boolean isReceiving = false;// 遥测参数接收是否开始
 
-    public BaseReceiveHandler(BaseClient client, BaseInstructionClient instructionClient) {
-        super(client, instructionClient);
+    public BaseReceiveHandler(BaseClient client) {
+        super(client);
+    }
+    
+    private synchronized boolean putToText(String telemetryDemoData) {
+        try {
+            File file = new File("C:\\Users\\AA\\Desktop\\test\\test_new.txt");
+            BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
+            output.write(telemetryDemoData);
+            log.info("write to txt....");
+            output.write("\r\n");// 换行
+            output.flush();
+            output.close();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return true;
     }
 
     public BaseReceiveHandler(BProviderTcp providerTcp) {
@@ -50,20 +68,18 @@ public class BaseReceiveHandler extends BaseHandler {
     }
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
-        log.info("{}===>>>  收到信息 {}，开始处理 ", client.getProvider().getName(), msg);
-        TimeInterval timer2 = DateUtil.timer();
         ProviderFactory factory = client.getProviderFactory();
         /*补全卫星标识占位*/
         factory.parseHexData(HexUtil
             .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
-        log.info("解析{}  耗时-->{}ms", client.getProvider().getName(), timer2.intervalMs());
         // 重置计数
         String redCountKey =
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(redCountKey);
-
         /*指令应答*/
         if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
+            BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
+                getClient().getProviderTcp().getSatelliteId());
             if (null != instructionClient) {
                 instructionClient.stationAck(factory.getSatellite().getId(), factory.isSuccessAck());
             }
@@ -72,6 +88,15 @@ public class BaseReceiveHandler extends BaseHandler {
         } else if (InformationTypeEnum.HEARTBEAT.equals(factory.getInformationType())) {
             return;
         }
+        
+//        String satHex =
+//            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),
+//                client.getProviderFactory().getSatelliteConfig().getCodeLength());
+//        putToText(satHex.concat(msg));
+//        if(!StringUtils.isEmpty(satHex)) {
+//            return;
+//        }
+        
         /*处理遥测帧和遥测帧回放*/
         String redKey =
             String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getProvider().getEnName());
@@ -84,7 +109,7 @@ public class BaseReceiveHandler extends BaseHandler {
         }
         // 异步推送至MQ进行遥测数据解析,默认三秒超时
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId(),
-            SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(factory.getTelemetryData()),currentPlanMap.get(factory.getSatellite().getId()).getId(), true);
+            factory.getTelemetryData(),currentPlanMap.get(factory.getSatellite().getId()).getId(), true);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 释放资源 */
         ReferenceCountUtil.release(msg);
@@ -124,11 +149,15 @@ public class BaseReceiveHandler extends BaseHandler {
             DingTalkLogEnum.EXIT_ENTRY.getValue());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
         log.info("{} 发送遥测参数接收开始消息到钉钉", satellite.getCnName());
-
+       
+        BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
+            getClient().getProviderTcp().getSatelliteId());
+        
         /* 唤醒指令发送程序 */
         if (null != instructionClient) {
             instructionClient.getInstructions(satellite);
         }
+        
         /* 找到本圈次 */
         if (currentPlanMap.get(satellite.getId()) == null) {
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
