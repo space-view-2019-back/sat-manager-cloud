@@ -71,13 +71,9 @@ public class WebSocketMsgConsumer {
                     }
                     
                     if(!messageList.isEmpty()) {
-                        final List<WebSocketMessage> pushList = new ArrayList<>();
-                        pushList.addAll(messageList);
-                        CachedThreadPoolSingleton.getInstance().execute(()->{
-                            TimeInterval timer2 = DateUtil.timer();
-                            InfoWebSocket.onMessage(pushList);
-                            log.info("{} 推送websocket耗时-->{}ms",pushList.size(), timer2.intervalMs());
-                        });
+                        TimeInterval timer2 = DateUtil.timer();
+                        InfoWebSocket.onMessage(messageList);
+                        log.info("{} 推送websocket耗时-->{}ms",messageList.size(), timer2.intervalMs());
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

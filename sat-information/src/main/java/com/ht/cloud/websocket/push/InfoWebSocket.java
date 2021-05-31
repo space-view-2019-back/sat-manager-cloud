@@ -155,7 +155,9 @@ public class InfoWebSocket {
             // 解决The remote endpoint was in state [TEXT_FULL_WRITING] which is an invalid
             // state for called method问题 避免同一Session被同时操作
             synchronized (this.session) {
-                this.session.getBasicRemote().sendText(message);
+                if(this.session.isOpen()) {
+                    this.session.getBasicRemote().sendText(message);
+                }
             }
         } catch (IOException e) {
             log.error("WebSocket消息推送失败," + e);
@@ -176,7 +178,6 @@ public class InfoWebSocket {
 
     public static void onMessage(List<WebSocketMessage> messageList) {
         WebSocketMessage checkMsg = messageList.get(0);
-//        log.info("websocket_push_msg => {}  ####　{}", message.getContent().length(), message.getTargetSet());
         for (InfoWebSocket infoWebSocket : webSocketMap.get(checkMsg.getType())) {
             for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
                 WebSocketMessage message = messageList.get(index);
@@ -219,4 +220,7 @@ public class InfoWebSocket {
         return webSocketMap.get(this.clientInfo.getType());
     }
 
+    public Session getSession() {
+        return session;
+    }
 }
