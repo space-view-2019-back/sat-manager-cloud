@@ -1,38 +1,23 @@
 package com.ht.cloud.controller;
 
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 卫星基本属性Controller
@@ -101,11 +86,11 @@ public class SatelliteController {
 
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
-        satelliteIdBParamsMap.forEach((satId, BParams) -> {
+        satelliteIdBParamsMap.forEach((satId, bParams) -> {
             List<BPackage> packages = satIdBPkgsMap.get(satId);
             Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
 
-            Map<String, List<BParam>> pkgNameBParamsMap = BParams.stream().collect(Collectors.groupingBy(e -> {
+            Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
                 String pkgCode = e.getParaCode().substring(0, 2);
                 BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
                 if (bPackage == null) {
@@ -114,7 +99,13 @@ public class SatelliteController {
                 return pkgCode + bPackage.getPkgDesc();
             }));
 
-            result.put(satId, pkgNameBParamsMap);
+            /* Map根据遥测包名排序 */
+            Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
+            pkgNameBParamsMap.entrySet().stream().sorted(
+                    Map.Entry.comparingByKey())
+                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+
+            result.put(satId, sortedPkgNameBParamsMap);
         });
 
         return CommonResponse.success(result);
