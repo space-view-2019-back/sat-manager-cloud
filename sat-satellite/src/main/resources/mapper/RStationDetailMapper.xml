@@ -1,21 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RStationDetailMapper">
-
-    <select id="selectStationBySatIdAndFunction" resultType="com.ht.cloud.bo.RStationDetailBO">
-        select rsd."id"          AS id,
-               bs."name"         AS name,
-               rsd."function"    AS function,
-               rsd.min_elevation AS minElevation,
-               rsd.max_elevation AS maxElevation
-        from b_station bs,
-             r_station_detail rsd,
-             b_satellite_station bss,
-             b_satellite sat
-        where rsd."function" = #{function}
-          and rsd.station_id = bss.station_id
-          and bss.station_id = bs."id"
-          and bss.satellite_id = sat.ID
-          and sat.id = #{satelliteId}
-    </select>
 </mapper>

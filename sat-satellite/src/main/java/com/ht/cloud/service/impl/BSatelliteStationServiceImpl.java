@@ -1,6 +1,6 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.bo.SatelliteStationBo;
+import com.ht.cloud.bo.SatelliteStationBO;
 import com.ht.cloud.entity.BSatelliteStation;
 import com.ht.cloud.dao.mapper.BSatelliteStationMapper;
 import com.ht.cloud.service.IBSatelliteStationService;
@@ -25,8 +25,8 @@ public class BSatelliteStationServiceImpl extends ServiceImpl<BSatelliteStationM
     private BSatelliteStationMapper satelliteStationMapper;
 
     @Override
-    public List<SatelliteStationBo> getInfoBySatId(Long satelliteId) {
-        List<SatelliteStationBo> list = satelliteStationMapper.getInfoBySatId(satelliteId);
+    public List<SatelliteStationBO> getInfoBySatId(Long satelliteId) {
+        List<SatelliteStationBO> list = satelliteStationMapper.getInfoBySatId(satelliteId);
         return list;
     }
 }

@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.entity.BTle;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.vo.QueryBtleConditionVo;
+import com.ht.cloud.vo.QueryBtleConditionVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -28,6 +28,6 @@ public interface BTleMapper extends BaseMapper<BTle> {
     List<BTle> getByTime(Long satelliteId, LocalDateTime time, Integer count);
 
 
-    List<BTle> listPaging(Page<BTle> page, @Param("query") QueryBtleConditionVo query);
+    IPage<BTle> listPaging(Page<BTle> page, @Param("query") QueryBtleConditionVO query);
 
 }

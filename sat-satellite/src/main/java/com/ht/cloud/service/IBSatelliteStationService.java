@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.bo.SatelliteStationBo;
+import com.ht.cloud.bo.SatelliteStationBO;
 import com.ht.cloud.entity.BSatelliteStation;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -17,5 +17,5 @@ import java.util.List;
 public interface IBSatelliteStationService extends IService<BSatelliteStation> {
 
 
-    List<SatelliteStationBo> getInfoBySatId(Long satelliteId);
+    List<SatelliteStationBO> getInfoBySatId(Long satelliteId);
 }

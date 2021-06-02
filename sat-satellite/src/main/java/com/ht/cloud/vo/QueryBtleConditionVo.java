@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-public class QueryBtleConditionVo {
+public class QueryBtleConditionVO {
 
     /**
      * 卫星ID

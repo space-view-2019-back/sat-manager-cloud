@@ -1,14 +1,11 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.bo.RStationDetailBO;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.dao.mapper.RStationDetailMapper;
-import com.ht.cloud.service.IRStationDetailService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RStationDetailMapper;
+import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.service.IRStationDetailService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 /**
  * <p>
@@ -24,8 +21,5 @@ public class RStationDetailServiceImpl extends ServiceImpl<RStationDetailMapper,
     @Autowired
     RStationDetailMapper stationDetailMapper;
 
-    @Override
-    public List<RStationDetailBO> selectStationBySatIdAndFunction(Long satelliteId, String function) {
-        return stationDetailMapper.selectStationBySatIdAndFunction(satelliteId,function);
-    }
+
 }

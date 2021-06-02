@@ -1,10 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.bo.RStationDetailBO;
-import com.ht.cloud.entity.RStationDetail;
 import com.baomidou.mybatisplus.extension.service.IService;
-
-import java.util.List;
+import com.ht.cloud.entity.RStationDetail;
 
 /**
  * <p>
@@ -16,5 +13,5 @@ import java.util.List;
  */
 public interface IRStationDetailService extends IService<RStationDetail> {
 
-    List<RStationDetailBO> selectStationBySatIdAndFunction(Long satelliteId, String function);
+
 }

@@ -1,11 +1,12 @@
 package com.ht.cloud.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.QueryBtleConditionVo;
+import com.ht.cloud.vo.QueryBtleConditionVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -76,14 +77,14 @@ public class BTleController {
 
     /**
      * 分页查询指定时间段内的两行数
-     * @param queryConditon 查询条件封装
+     * @param queryCondition 查询条件封装
      * @return
      */
     @RequestMapping("/queryListByPaging")
-    public CommonResponse<List<BTle>> queryListByPaging(@RequestParam String queryConditon) {
-        QueryBtleConditionVo query = JacksonUtil.parseObject(queryConditon, QueryBtleConditionVo.class);
+    public CommonResponse<IPage<BTle>> queryListByPaging(@RequestParam String queryCondition) {
+        QueryBtleConditionVO query = JacksonUtil.parseObject(queryCondition, QueryBtleConditionVO.class);
         Page<BTle> page = query.getTlePage();
-        List<BTle> tleList = tleService.listPaging(page, query);
+        IPage<BTle> tleList = tleService.listPaging(page, query);
         return CommonResponse.success(tleList);
     }
 }

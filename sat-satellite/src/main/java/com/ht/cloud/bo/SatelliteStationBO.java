@@ -7,13 +7,12 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class SatelliteStationBo {
+public class SatelliteStationBO {
     private static final long serialVersionUID = 1L;
 
     /**
      * 主键
      */
-    //就是这个
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
