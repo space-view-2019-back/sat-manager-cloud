@@ -306,9 +306,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         } else {
             String paramValueStr = paramValue.toString();
             /* 若值中有科学计数e */
-            if (paramValueStr.contains("E")) {
-                paramValueStr = new BigDecimal(paramValueStr).toString();
-            }
+            paramValueStr = new BigDecimal(paramValueStr).toString();
             /* 若值无小数，则去掉.0  */
             if (paramValueStr.endsWith(".0")) {
                 paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 2);
