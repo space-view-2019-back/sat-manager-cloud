@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ZipUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
@@ -10,6 +11,7 @@ import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.InstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -67,6 +70,8 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
+        lambdaQuery.select(BParamData::getParamId, BParamData::getSatelliteTime, BParamData::getParamValueDetail,
+                BParamData::getRawValue);
         lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
         switch (timeType) {
             case 2:
@@ -136,6 +141,6 @@ public class ParamDataController {
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
 
 
-        return CommonResponse.success(result);
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
     }
 }
