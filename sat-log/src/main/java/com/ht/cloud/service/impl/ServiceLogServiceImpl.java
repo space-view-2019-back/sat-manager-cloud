@@ -8,6 +8,7 @@ import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.dao.mapper.ServiceLogMapper;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.service.IServiceLogService;
+import com.ht.cloud.vo.QueryServiceLogVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -37,14 +38,10 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
 
 
 	@Override
-	public List<SServiceLogBO> queryLogByCondition(Number type, Long typeInfo,LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId) {
-		return serviceLogMapper.queryLogByCondition(type,typeInfo,startTime,endTime,satelliteId,userId);
+	public List<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query) {
+		return serviceLogMapper.queryLogByCondition(page,query);
 	}
 
-	@Override
-	public List<SServiceLog> keyMessages(Long satelliteId) {
-		return serviceLogMapper.keyMessages(satelliteId);
-	}
 
 
 }

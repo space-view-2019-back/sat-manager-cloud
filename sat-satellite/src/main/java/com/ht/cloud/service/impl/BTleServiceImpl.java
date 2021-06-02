@@ -7,6 +7,7 @@ import com.ht.cloud.dao.mapper.BTleMapper;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.vo.QueryBtleConditionVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -48,7 +49,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
     }
 
     @Override
-    public List<BTle> listWithTlePaging(Page<BTle> pageInfo, LambdaQueryWrapper<BTle> queryWrapper) {
-        return tleMapper.listWithTlePaging(pageInfo,queryWrapper);
+    public List<BTle> listPaging(Page<BTle> page, QueryBtleConditionVo query) {
+        return tleMapper.listPaging(page,query);
     }
 }

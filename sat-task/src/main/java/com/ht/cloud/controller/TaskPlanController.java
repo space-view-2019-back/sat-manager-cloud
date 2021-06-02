@@ -163,28 +163,28 @@ public class TaskPlanController {
      * @return 返回是否添加成功
      */
     @ResponseBody
-    @RequestMapping(value = "/list", method = RequestMethod.POST)
-    public CommonResponse<Object> list(@RequestBody QueryTelemetryPlanVo query) {
-        // QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
-        if (null == query.getMissionType()
-                || query.getMissionType().length == 0) {
-            query.setQueryTaskType(9);
-        } else {
-            //9 代表要union all
-            query.setQueryTaskType(query.getMissionType().length == 1 ? query.getMissionType()[0] : 9);
-        }
-        Page<BTelemetryPlan> page = query.getPage();
-        if (null == page) {
-            page = new Page<>();
-        }
-        IPage<BTelemetryPlan> telemetryPlanPage = telemetryPlanService.queryDataTelemetryPlanPaging(page, query);
-        /* 获取值班人员名称 */
-        Map<Long, SUser> idUserMap = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID)
+    @RequestMapping(value = "/list",method = RequestMethod.POST)
+    public CommonResponse<Object> list(@RequestParam String queryCondition ) {
+        QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
+    	if(null == query.getMissionType()
+    			|| query.getMissionType().length == 0) {
+    		query.setQueryTaskType(9);
+    	}else {
+    	  //9 代表要union all
+          query.setQueryTaskType(query.getMissionType().length == 1 ? query.getMissionType()[0]:9);
+    	}
+    	Page<BTelemetryPlan> page = query.getPage();
+    	if(null == page) {
+    		page = new Page<>();
+    	}
+    	IPage<BTelemetryPlan> telemetryPlanPage = telemetryPlanService.queryDataTelemetryPlanPaging(page, query);
+    	 /* 获取值班人员名称 */
+        Map<Long, SUser> idUserMap =  userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID)
                 .stream().collect(Collectors.toMap(SUser::getId, e -> e));
         /* 获取圈次详情 */
         List<BTelemetryPlan> telemetryPlanList = telemetryPlanPage.getRecords();
-        telemetryPlanList.forEach(telemetryPlan -> {
-            /* 设置值班人员信息 */
+        telemetryPlanList.forEach(telemetryPlan->{
+        	/* 设置值班人员信息 */
             if (ObjectUtils.isNotEmpty(telemetryPlan.getCaretakerUserId())) {
                 telemetryPlan.setCaretakerUser(idUserMap.get(telemetryPlan.getCaretakerUserId()));
             }
@@ -410,15 +410,5 @@ public class TaskPlanController {
             telemetryPlanInstructionService.saveBatch(telInsList);
         }
         return ety;
-    }
-
-    /**
-     * 查询卫星任务列表
-     */
-    @ResponseBody
-    @RequestMapping("/queryTaskBySatId")
-    public CommonResponse<List<BTelemetryPlan>> queryTaskBySatId(Long satelliteId) {
-        List<BTelemetryPlan> telemePlans = telemetryPlanService.queryTaskBySatId(satelliteId);
-        return CommonResponse.success(telemePlans);
     }
 }

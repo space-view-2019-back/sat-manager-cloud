@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.entity.BTle;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.vo.QueryBtleConditionVo;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,5 +23,5 @@ public interface IBTleService extends IService<BTle> {
 
     List<BTle> getTleByCondition(Long satelliteId, LocalDateTime time, Integer count);
 
-    List<BTle> listWithTlePaging(Page<BTle> pageInfo, LambdaQueryWrapper<BTle> queryWrapper);
+    List<BTle> listPaging(Page<BTle> page, QueryBtleConditionVo query);
 }

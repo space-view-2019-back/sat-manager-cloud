@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BSatellite;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BSatellite;
 
 import java.util.List;
 
@@ -14,5 +14,5 @@ import java.util.List;
  * @since 2021-03-29
  */
 public interface IBSatelliteService extends IService<BSatellite> {
-    List<BSatellite> queryAll();
+
 }

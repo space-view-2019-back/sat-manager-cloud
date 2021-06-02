@@ -2,7 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.STelemetryPlanInstructionLogMapper">
 
-
     <select id="queryTelInsLog" resultType="com.ht.cloud.bo.TelemetryInstructionBO">
         SELECT
         stpil.old_value AS oldValue,
@@ -31,19 +30,22 @@
         b_instruction bi
         WHERE
         bi."id" = rtpi.instruction_id
-        <if test="satelliteId != null and satelliteId != ''">
-            and bi.satellite_id = #{satelliteId}
+        <if test="null != query.satelliteId and '' != query.satelliteId">
+            and bi.satellite_id = #{query.satelliteId}
         </if>
-        <if test="instructionId != null and instructionId != ''">
-            and bi.ID = #{instructionId}
+        <if test="null != query.instructionId and '' != query.instructionId">
+            and bi.ID = #{query.instructionId}
         </if>
         and rtpi.telemetry_plan_id = btp.ID
         and stpil.instruction_id = rtpi.ID
-        <if test="startTime != null">
-            and stpil.insert_time <![CDATA[ >= ]]> #{startTime}
+        <if test="null != query.startTime">
+            and stpil.insert_time <![CDATA[ >= ]]> #{query.startTime}
         </if>
-        <if test="startTime != null">
-            and stpil.insert_time <![CDATA[ <= ]]> #{endTime}
+        <if test="null != query.startTime">
+            and stpil.insert_time <![CDATA[ <= ]]> #{query.endTime}
+        </if>
+        <if test="query.telemetryPlanId != null and query.telemetryPlanId != ''">
+            btp.id = #{query.telemetryPlanId}
         </if>
     </select>
 </mapper>
