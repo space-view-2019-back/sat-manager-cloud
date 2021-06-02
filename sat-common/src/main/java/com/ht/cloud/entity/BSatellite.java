@@ -1,17 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
-
-import java.io.Serializable;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -83,11 +81,11 @@ public class BSatellite implements Serializable {
      * 载荷与数传间隔时间,单位:秒
      */
     private Long payloadTransmitIntervalLimit;
-    
+
     /**
-     * 卫星所属星座
+     * 卫星所属星座ID,对应b_constellation表
      */
-    private String constellation;
+    private Long constellationId;
 
     /**
      * 卫星别名（主要用于前端展示使用）
@@ -95,6 +93,13 @@ public class BSatellite implements Serializable {
     private String alias;
 
     /*====================自定义参数=========================*/
+
+    /**
+     * 卫星所属星座
+     */
+    @TableField(exist = false)
+    private String constellation;
+
     /**
      * 卫星详情信息
      */

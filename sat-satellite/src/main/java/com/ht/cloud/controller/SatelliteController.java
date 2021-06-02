@@ -36,6 +36,8 @@ public class SatelliteController {
     @Autowired
     private IBPackageService packageService;
     @Autowired
+    private IBConstellationService constellationService;
+    @Autowired
     IRedisService redisService;
 
 
@@ -62,7 +64,16 @@ public class SatelliteController {
      */
     @RequestMapping(value = "/querySatelliteGroup")
     public CommonResponse<Map<String, List<BSatellite>>> querySatelliteGroup() {
-        List<BSatellite> satellites = satelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
+        Map<Long, String> constellationIdConstellationNameMap = constellationService.list()
+                .stream()
+                .collect(Collectors.toMap(BConstellation::getId, BConstellation::getConstellationName));
+
+        List<BSatellite> satellites = satelliteService.lambdaQuery()
+                .orderByAsc(BSatellite::getConstellationId, BSatellite::getId).list();
+        satellites.forEach(satellite -> {
+            satellite.setConstellation(constellationIdConstellationNameMap.get(satellite.getConstellationId()));
+        });
+
         Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
                 .collect(Collectors.groupingBy(BSatellite::getConstellation));
         return CommonResponse.success(constellationSatellitesMap);
