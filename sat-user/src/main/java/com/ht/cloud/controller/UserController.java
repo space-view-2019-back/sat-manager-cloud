@@ -425,7 +425,7 @@ public class UserController {
      * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, Integer sort, HttpServletRequest request) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
         List<Object> list = new ArrayList<>();
@@ -434,12 +434,10 @@ public class UserController {
                 list.add(o);
             }
         }
-        sequence.setContent(String.valueOf(list).replaceAll("(?:\\[|null|\\]| +)", ""));
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
         sequence.setLabel(name);
         sequence.setDescription(description);
-        sequence.setSort(sort);
         userSequenceService.saveOrUpdate(sequence);
         /*新增指令-快速列表中间表*/
 
@@ -447,8 +445,6 @@ public class UserController {
             RUserInstructionSequence userInstructionSequences = new RUserInstructionSequence();
             userInstructionSequences.setInstructionId(Long.parseLong(insList[i]));
             userInstructionSequences.setSequenceId(sequence.getId());
-            userInstructionSequences.setUserId(userId);
-            userInstructionSequences.setSatelliteId(satelliteId);
             userInstructionSequenceService.save(userInstructionSequences);
         }
         return CommonResponse.success("添加成功");
@@ -464,17 +460,21 @@ public class UserController {
     @RequestMapping(value = "/querySequenceList")
     public CommonResponse<List<RUserSequence>> queryQuickSequence(Long satelliteId, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserSequence> sequenceList = userSequenceService.lambdaQuery()
-                .select(RUserSequence::getId, RUserSequence::getLabel, RUserSequence::getContent).eq(RUserSequence::getUserId, userId)
+        /*获取用户序列列表*/
+        List<RUserSequence> sequenceList = userSequenceService.lambdaQuery().eq(RUserSequence::getUserId, userId)
                 .eq(RUserSequence::getSatelliteId, satelliteId).list();
+        //获取列表中包含的instruction
         for (RUserSequence userSequence : sequenceList) {
-            List<Long> insId = new ArrayList<>();
-            for (String idStr : userSequence.getContent().split(",")) {
-                insId.add(Long.valueOf(idStr));
+            List<BInstruction> instructions = new ArrayList<>();
+            List<RUserInstructionSequence> userInstructionSequences = userInstructionSequenceService.lambdaQuery().
+                    eq(RUserInstructionSequence::getSequenceId, userSequence.getId()).list();
+            for (RUserInstructionSequence userInstructionSequence : userInstructionSequences) {
+                List<BInstruction>instruction = instructionService.lambdaQuery().
+                        eq(BInstruction::getId, userInstructionSequence.getInstructionId()).list();
+                if (CollectionUtil.isNotEmpty(instruction)){
+                    instructions.addAll(instruction);
+                }
             }
-            List<BInstruction> instructions = instructionService.lambdaQuery().
-                    select(BInstruction::getId, BInstruction::getCode, BInstruction::getName).
-                    in(BInstruction::getId, insId).list();
             userSequence.setInstructionList(instructions);
         }
         return CommonResponse.success(sequenceList);

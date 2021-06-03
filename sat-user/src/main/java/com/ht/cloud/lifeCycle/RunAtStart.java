@@ -1,7 +1,5 @@
 package com.ht.cloud.lifeCycle;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.bo.MenuBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.RUserParam;
 import com.ht.cloud.entity.SMenu;
@@ -36,7 +34,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        //this.cacheUserMenu();
+        this.cacheUserMenu();
         this.cacheUserParam();
         this.cacheUser();
     }
@@ -81,9 +79,3 @@ public class RunAtStart implements ApplicationRunner {
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USER, userMap);
     }
 }
-
-
-
-
-
-

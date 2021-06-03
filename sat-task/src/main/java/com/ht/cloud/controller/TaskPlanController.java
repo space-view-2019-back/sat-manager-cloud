@@ -50,7 +50,6 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISScheduleJobService;
-import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -87,8 +86,6 @@ public class TaskPlanController {
     private SatInstructionFeignService satInstructionFeignService;
     @Autowired
     private ISScheduleJobService scheduleJobService;
-    @Autowired
-    private ISUserService userService;
 
     /**
      * 添加数传,测控任务
@@ -216,7 +213,6 @@ public class TaskPlanController {
                 countDownLatch.countDown();
             });
         }
-
         if (null == query.getMissionType() || TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType())) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
@@ -503,15 +499,5 @@ public class TaskPlanController {
             telemetryPlanInstructionService.saveBatch(telInsList);
         }
         return ety;
-    }
-
-    /**
-     * 查询卫星任务列表
-     */
-    @ResponseBody
-    @RequestMapping("/queryTaskBySatId")
-    public CommonResponse<List<BTelemetryPlan>> queryTaskBySatId(Long satelliteId) {
-        List<BTelemetryPlan> telemePlans = telemetryPlanService.queryTaskBySatId(satelliteId);
-        return CommonResponse.success(telemePlans);
     }
 }

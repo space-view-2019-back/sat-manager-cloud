@@ -1,8 +1,7 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.RStationDetailBO;
-import com.ht.cloud.bo.SatelliteStationBo;
+import com.ht.cloud.bo.SatelliteStationBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
@@ -17,9 +16,7 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 @RestController
@@ -33,9 +30,11 @@ public class SatelliteStationController {
     @Autowired
     private IBStationService stationService;
     @Autowired
-    private IRStationDetailService detailService;
-    @Autowired
     private ISUserService userService;
+    @Autowired
+    private IRStationDetailService stationDetailService;
+    @Autowired
+    private IBProviderService providerService;
 
     /**
      * 新增或修改卫星和地面站关联
@@ -103,8 +102,8 @@ public class SatelliteStationController {
      */
     @RequestMapping(value = "/querySatelliteStation")
     public CommonResponse<Object> querySatelliteStation(@RequestParam("satelliteId") Long satelliteId) {
-        List<SatelliteStationBo> list = satelliteStationService.getInfoBySatId(satelliteId);
-        Map<Long, List<SatelliteStationBo>> map = new HashMap<>();
+        List<SatelliteStationBO> list = satelliteStationService.getInfoBySatId(satelliteId);
+        Map<Long, List<SatelliteStationBO>> map = new HashMap<>();
         map.put(satelliteId, list);
         System.out.println(map);
         return CommonResponse.success(map);
@@ -114,8 +113,21 @@ public class SatelliteStationController {
      * 根据卫星id 和地面站任务类型显示合适的地面站
      */
     @RequestMapping("/selectStationBySatIdAndFunction")
-    public CommonResponse<List<RStationDetailBO>> selectStationBySatIdAndFunction(Long satelliteId, String function) {
-        List<RStationDetailBO> detailList = detailService.selectStationBySatIdAndFunction(satelliteId, function);
-        return CommonResponse.success(detailList);
+    public CommonResponse<List<BStation>> selectStationBySatIdAndFunction(Long satelliteId, String functions) {
+        //根据id和功能查出所有地面站列表
+        List<BStation> stations = new ArrayList<>();
+        List<BSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().eq(BSatelliteStation::getSatelliteId, satelliteId).list();
+        for (BSatelliteStation satelliteStation : satelliteStations) {
+            Long stationId = satelliteStation.getStationId();
+            stations = stationService.lambdaQuery().eq(BStation::getId, stationId).eq(BStation::getId, stationId).list();
+            for (BStation station : stations) {
+                List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, station.getId()).
+                        eq(RStationDetail::getFunction, functions).list();
+                station.setStationDetails(stationDetails);
+                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
+                station.setProvider(provider);
+            }
+        }
+        return CommonResponse.success(stations);
     }
 }

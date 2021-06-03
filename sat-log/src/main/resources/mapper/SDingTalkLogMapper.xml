@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SDingTalkLogMapper">
-
+    <select id="queryDingTalkLog" resultType="com.ht.cloud.entity.SDingTalkLog">
+        SELECT *
+        FROM s_ding_talk_log
+        where 1=1
+        <if test="null != query.satelliteId and '' != query.satelliteId">
+            and satellite_id = #{query.satelliteId}
+        </if>
+        <if test="query.startTime != null">
+            and insert_time <![CDATA[ >= ]]> #{query.startTime}
+        </if>
+        <if test="query.endTime != null">
+            and insert_time <![CDATA[ <= ]]> #{query.endTime}
+        </if>
+        <if test="null != query.dingTalkType and ''!= query.dingTalkType">
+            and type = #{query.dingTalkType}
+        </if>
+    </select>
 </mapper>

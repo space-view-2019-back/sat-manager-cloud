@@ -38,7 +38,7 @@ public class BStation implements Serializable {
     /**
      * 地面站运营商名称
      */
-    private String provider;
+    private Long providerId;
 
     /**
      * cesium上标注地面站label颜色，值为颜色英文，例如white/yellow
@@ -98,16 +98,16 @@ public class BStation implements Serializable {
 
     /*========================以下为自定义参数========================*/
     /**
-     * 是否需要站点详情
+     * 站点详情信息
      */
     @TableField(exist = false)
-    private Boolean needStationDetails;
+    private List<RStationDetail> stationDetails;
 
     /**
      * 站点详情信息
      */
     @TableField(exist = false)
-    private List<RStationDetail> stationDetails;
+    private BProvider provider;
 
     /**
      * 可见性分析时所用最低仰角
@@ -131,6 +131,7 @@ public class BStation implements Serializable {
      * 任务规划时地面站执行的任务类型
      * - 数传任务
      * - 测控任务
+     * - 数传 | 测控任务
      */
     @TableField(exist = false)
     private String taskType;

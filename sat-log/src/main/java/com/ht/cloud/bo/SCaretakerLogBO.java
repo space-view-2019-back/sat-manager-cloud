@@ -101,5 +101,13 @@ public class SCaretakerLogBO implements Serializable {
      * 值班计划产生时间
      */
     private LocalDateTime planInsertTime;
+    /**
+     * 操作人员姓名
+     */
+    private String userName;
+    /**
+     * 任务对应的卫星名
+     */
+    private String satelliteName;
 
 }

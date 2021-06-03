@@ -226,7 +226,8 @@ public class RedisGlobalConstant {
 	/**
 	 * key paramId 缓存用户订阅的参数信息
 	 */
-	public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM";
+	public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:SATELLITEID";
+	public static final String HASH_SMC_USER_PACKAGE = "SMC:USER:PACKAGE:SATELLITEID";
 	public static final String HASH_SMC_USER_USER ="SMC:USER:USER:USERID";
 	/* =====================sat-satellite====================== */
 	/**

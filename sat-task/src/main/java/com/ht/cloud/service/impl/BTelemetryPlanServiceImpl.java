@@ -43,8 +43,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 		return telemetryPlanMapper.queryDataTelemetryPlanPaging(page,query);
 	}
 
-	
-	
     @Override
     public List<BTelemetryPlan> queryTaskBySatId(Long satelliteId) {
         return telemetryPlanMapper.queryTaskBySatId(satelliteId);

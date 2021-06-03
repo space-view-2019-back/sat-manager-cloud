@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.vo.QueryServiceLogVo;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -28,19 +29,7 @@ public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
 											@Param(Constants.WRAPPER) LambdaQueryWrapper<SServiceLog> queryWrapper);
 
 
-	List<SServiceLogBO> queryLogByCondition(Number type,Long typeInfo, LocalDateTime startTime, LocalDateTime endTime, Long satelliteId,Long userId);
+	List<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, @Param("query") QueryServiceLogVo query);
 
-	@Select("SELECT\n" +
-			"\ts_service_log.*,\n" +
-			"\t b_satellite.en_name\n" +
-			"FROM\n" +
-			"\ts_service_log,\n" +
-			"\tb_satellite \n" +
-			"WHERE\n" +
-			"\ts_service_log.TYPE IN ( 501, 601 ) \n" +
-			"\tAND s_service_log.satellite_id = b_satellite.\"id\"\n" +
-			"\tand b_satellite.\"id\" = #{satelliteId}\n" +
-			"ORDER BY\n" +
-			"\tinsert_time ASC")
-    List<SServiceLog> keyMessages(Long satelliteId);
+
 }

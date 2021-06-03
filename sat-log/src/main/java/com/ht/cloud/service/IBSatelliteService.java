@@ -14,5 +14,5 @@ import java.util.List;
  * @since 2021-03-29
  */
 public interface IBSatelliteService extends IService<BSatellite> {
-    List<BSatellite> queryAll();
+    List<BSatellite> querySatellite(Long satelliteId);
 }

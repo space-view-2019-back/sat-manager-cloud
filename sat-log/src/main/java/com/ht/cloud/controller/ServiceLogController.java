@@ -15,17 +15,16 @@ import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.QueryServiceLogVo;
 import com.ht.cloud.vo.ServiceLogVo;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -83,79 +82,34 @@ public class ServiceLogController {
     /**
      * 查询日志
      *
-     * @param type          日志类型
-     * @param typeInfo      日志类型关联ID
-     * @param startTime     开始时间
-     * @param endTime       结束时间
-     * @param dingTalkType  钉钉日志类型
-     * @param satelliteId   卫星ID
-     * @param instructionId 指令ID
-     * @param userId        用户ID
-     * @return CommonResponse
+     * @param queryCondition 查询条件封装
+     * @return
      */
     @ResponseBody
     @RequestMapping("/queryLog")
-    public CommonResponse<Object> queryLogs(Integer type, Long typeInfo, LocalDateTime startTime,
-                                            LocalDateTime endTime, Integer dingTalkType,
-                                            Long satelliteId, Long instructionId, Long userId) {
+    public CommonResponse<Object> queryLogs(@RequestParam String queryCondition) {
+        QueryServiceLogVo query = JacksonUtil.parseObject(queryCondition, QueryServiceLogVo.class);
         /*查询不同类型的日志*/
-        if (type.equals(ServiceLogTypeEnum.INSTRUCTION_JUDGE.getType())) {
+        if (query.getType().equals(ServiceLogTypeEnum.INSTRUCTION_JUDGE.getType())) {
+            Page<TelemetryInstructionBO> page = query.getTelemeInsLogPage();
             //查询指令类型日志
-            List<TelemetryInstructionBO> list = telemetryPlanInstructionLogService.queryTelInsLog(type, startTime, endTime, instructionId, satelliteId);
-            return CommonResponse.success(list);
-        } else if (type.equals(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH.getType())) {
+            List<TelemetryInstructionBO> telemetryInstructionList = telemetryPlanInstructionLogService.queryTelInsLog(page, query);
+            return CommonResponse.success(telemetryInstructionList);
+        } else if (query.getType().equals(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH.getType())) {
             //查询钉钉发发送日志
-            List<SDingTalkLog> dingTalkLogs = dingTalkLogService.lambdaQuery().
-                    eq(SDingTalkLog::getType, dingTalkType).
-                    eq(SDingTalkLog::getSatelliteId, satelliteId).
-                    between(SDingTalkLog::getInsertTime, startTime, endTime).
-                    last("limit 500 offset 0").list();
-            return CommonResponse.success(dingTalkLogs);
-        } else if (type.equals(ServiceLogTypeEnum.TASK_CARETAKER.getType())) {
+            Page<SDingTalkLog> page = query.getDingTalkLogPage();
+            List<SDingTalkLog> dingTalkLogList = dingTalkLogService.queryDingTalkLog(page, query);
+            return CommonResponse.success(dingTalkLogList);
+        } else if (query.getType().equals(ServiceLogTypeEnum.TASK_CARETAKER.getType())) {
+            Page<SCaretakerLogBO> page = query.getCaretakerLogPage();
             //查询值班日志
-            List<SCaretakerLogBO> caretakerLog = caretakerLogService.queryCareTakerLog(satelliteId, startTime, endTime);
-            return CommonResponse.success(caretakerLog);
+            List<SCaretakerLogBO> caretakerLogList = caretakerLogService.queryCareTakerLog(page, query);
+            return CommonResponse.success(caretakerLogList);
         } else {
             //查询普通日志
-            List<SServiceLogBO> queryList = serviceLogService.queryLogByCondition(type, typeInfo, startTime, endTime, satelliteId, userId);
-            return CommonResponse.success(queryList);
+            Page<SServiceLogBO> page = query.getServiceLogPage();
+            List<SServiceLogBO> serviceLogList = serviceLogService.queryLogByCondition(page, query);
+            return CommonResponse.success(serviceLogList);
         }
-    }
-
-    /**
-     * 查询星座总异常数
-     */
-    @ResponseBody
-    @RequestMapping("/constellationExptions")
-    public CommonResponse<Integer> constellationExptions(Long satelliteId) {
-        Integer conutException = 0;
-        /*获取全部卫星以及对应的星座信息*/
-        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId,satelliteId).one();
-        String constellation = satellite.getConstellation();
-        List<BSatellite> satellites = satelliteService.lambdaQuery().orderByAsc(BSatellite::getId).list();
-        Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
-                .collect(Collectors.groupingBy(BSatellite::getConstellation));
-        List<BSatellite> satelliteList = constellationSatellitesMap.get(constellation);
-        for (BSatellite satellite1 : satelliteList) {
-            //查询卫星上一圈次所有异常信息
-            List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satellite1.getId()).
-                    orderByDesc(BTelemetryPlan::getActualEndTime).last("limit 1 offset 0").list();
-            for (BTelemetryPlan bTelemetryPlan : telemetryPlan) {
-                Integer count = serviceLogService.lambdaQuery().eq(SServiceLog::getSatelliteId, satellite1.getId()).
-                        eq(SServiceLog::getTelemetryPlanId, bTelemetryPlan.getId()).eq(SServiceLog::getType,801).count();
-                conutException += count;
-            }
-        }
-        return CommonResponse.success(conutException);
-    }
-
-    /**
-     * 查询卫星关键信息
-     */
-    @ResponseBody
-    @RequestMapping("/keyMessages")
-    public CommonResponse<List<SServiceLog>> keyMessages(Long satelliteId) {
-        List<SServiceLog> logList = serviceLogService.keyMessages(satelliteId);
-        return CommonResponse.success(logList);
     }
 }

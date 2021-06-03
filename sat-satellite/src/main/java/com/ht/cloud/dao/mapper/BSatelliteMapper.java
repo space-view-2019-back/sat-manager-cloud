@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BSatellite;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BSatellite;
 
 import java.util.List;
 
@@ -14,6 +14,4 @@ import java.util.List;
  * @since 2021-04-01
  */
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
-
-    List<BSatellite> queryAll();
 }

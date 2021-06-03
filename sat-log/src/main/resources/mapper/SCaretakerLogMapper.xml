@@ -3,33 +3,30 @@
 <mapper namespace="com.ht.cloud.dao.mapper.SCaretakerLogMapper">
 
     <select id="queryCareTakerLog" resultType="com.ht.cloud.bo.SCaretakerLogBO">
-        SELECT scl.*,
-        bclp.approval_user_id,
-        bclp.approval_time,
-        bclp.approval_reply,
-        bclp.approval_status,
-        bcpm.caretaker_user_id,
-        bcpm.plan_type,
-        bcpm.start_time,
-        bcpm.end_time,
-        bcpm.insert_time
+        SELECT
+        scl.*,
+        bcpm.plan_type AS planType,
+        su.username AS userName,
+        bs.cn_name AS satelliteName,
+        bclp.approval_user_id AS approvalUserId,
+        bclp.approval_time AS approvalTime,
+        bclp.approval_reply AS approvalReply
         FROM
         s_caretaker_log scl,
-        b_caretaker_log_approval bclp,
-        b_caretaker_plan_manaage bcpm
-        <where>
-            scl.caretaker_plan_id = bcpm.ID
-            AND bclp.caretaker_plan_id = bcpm.ID
-            <if test="satelliteId != null and satelliteId != ''">
-                AND bcpm.satellite_id = #{satelliteId}
-            </if>
-            <if test="startTime != null">
-                AND scl.insert_time <![CDATA[ >= ]]> #{startTime}
-            </if>
-            <if test="endTime != null">
-                AND scl.insert_time <![CDATA[ <= ]]> #{endTime}
-            </if>
-        </where>
-        limit 500 offset 0
+        b_caretaker_plan_manaage bcpm,
+        s_user su,
+        b_satellite bs,
+        b_caretaker_log_approval bclp
+        WHERE
+        bcpm.ID = scl.caretaker_plan_id
+        and bclp.caretaker_plan_id = bcpm.id
+        AND scl.insert_user_id = su.ID
+        AND bcpm.satellite_id = bs.ID
+        <if test="query.userId != null and query.userId != ''">
+            and su.id =#{query.userId}
+        </if>
+        <if test="query.satelliteId != null and query.satelliteId != ''">
+            and bs.id = #{query.satelliteId}
+        </if>
     </select>
 </mapper>

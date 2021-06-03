@@ -1,12 +1,14 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTleMapper;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.vo.QueryBtleConditionVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -48,7 +50,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
     }
 
     @Override
-    public List<BTle> listWithTlePaging(Page<BTle> pageInfo, LambdaQueryWrapper<BTle> queryWrapper) {
-        return tleMapper.listWithTlePaging(pageInfo,queryWrapper);
+    public IPage<BTle> listPaging(Page<BTle> page, QueryBtleConditionVO query) {
+        return tleMapper.listPaging(page,query);
     }
 }
