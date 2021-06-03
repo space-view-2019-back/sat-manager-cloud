@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -44,18 +43,82 @@ public class ParamDataController {
     InstructionFeignService instructionFeignService;
 
     /**
-     * 获得历史遥测遥测参数数据(主要用于参数历史数据查询功能，按照星时分组)
+     * 获得历史遥测遥测参数数据(按照星时分组)
+     *
+     * @param paramIds        参数id数组
+     * @param paramType       参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param timeType        查询时间类型 1-星上时间 2-插入时间
+     * @param searchTimeRange 查询时间范围
+     */
+    @RequestMapping("/query")
+    public CommonResponse<? extends Object> query(
+            @RequestParam("satelliteId") Long satelliteId, @RequestParam("paramIds") Long[] paramIds
+            , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
+            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
+        /* 参数校验 */
+        if (ArrayUtil.isEmpty(paramIds)) {
+            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        }
+        if (ArrayUtil.isEmpty(searchTimeRange)) {
+            return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
+        }
+
+        /* 历史数据查询 */
+        LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
+        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue, BParamData::getParamValueDetail
+                , BParamData::getDelayFlag, BParamData::getErrorFlag, BParamData::getSatelliteTime, BParamData::getInsertTime,
+                BParamData::getParamId, BParamData::getSatelliteId, BParamData::getTelemetryPlanId);
+        lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
+        switch (timeType) {
+            case 2:
+                lambdaQuery.between(BParamData::getInsertTime, searchTimeRange[0], searchTimeRange[1]);
+                break;
+            case 1:
+            default:
+                lambdaQuery.between(BParamData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1]);
+        }
+        switch (paramType) {
+            case 2:
+                lambdaQuery.eq(BParamData::getDelayFlag, false);
+                break;
+            case 3:
+                lambdaQuery.eq(BParamData::getDelayFlag, true);
+                break;
+            case 1:
+            default:
+                // do nothing
+        }
+        lambdaQuery.orderByAsc(BParamData::getSatelliteTime);
+        List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
+
+        /* 根据星时与参数名去重 */
+        paramDataList = paramDataList.stream().collect(
+                Collectors.collectingAndThen(
+                        Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime()))), ArrayList::new)
+        );
+
+        /* 指令根据星时分组 */
+        Map<String, Object> result = new LinkedHashMap<>();
+        paramDataList.stream().collect(Collectors.groupingBy(item -> {
+            LocalDateTime satelliteTime = item.getSatelliteTime();
+            return DateUtil.formatByDefault(satelliteTime);
+        })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
+
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
+    }
+
+    /**
+     * 获得历史遥测遥测参数数据(为Table显示特殊优化，遥测参数查询页面专用)
      *
      * @param paramIds              参数id数组
      * @param paramType             参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
      * @param timeType              查询时间类型 1-星上时间 2-插入时间
      * @param searchTimeRange       查询时间范围
      * @param isShowInstructionInfo 是否显示遥测指令
-     * @return 遥测参数List
      */
-    @ResponseBody
-    @RequestMapping("/query")
-    public CommonResponse<? extends Object> query(
+    @RequestMapping("/queryForTable")
+    public CommonResponse<? extends Object> queryForTable(
             @RequestParam("satelliteId") Long satelliteId, @RequestParam("paramIds") Long[] paramIds
             , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
             , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange
@@ -70,8 +133,8 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
-        lambdaQuery.select(BParamData::getParamId, BParamData::getSatelliteTime, BParamData::getParamValueDetail,
-                BParamData::getRawValue);
+        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValueDetail, BParamData::getErrorFlag
+                , BParamData::getSatelliteTime, BParamData::getParamId, BParamData::getSatelliteId);
         lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
         switch (timeType) {
             case 2:
@@ -133,14 +196,112 @@ public class ParamDataController {
         }
 
         /* 指令根据星时分组 */
-        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
         paramDataList.stream().collect(Collectors.groupingBy(item -> {
             LocalDateTime satelliteTime = item.getSatelliteTime();
             return DateUtil.formatByDefault(satelliteTime);
         })).entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
+                .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
+        /* 处理为前端Table显示专用格式
+         *   [{
+         *      satelliteTime:'2021-06-03 00:00:00',
+         *      paramId1:BParamData1,
+         *      paramId2:BParamData2,
+         *      ...
+         *  }]
+         *  */
+        List<Map<String, Object>> result = new ArrayList<>();
+        satTimeBParamDataListMap.forEach((satelliteTime, paraDataList) -> {
+            Map<String, Object> tempMap = new HashMap<>();
+            tempMap.put("satelliteTime", satelliteTime);
+            paraDataList.forEach(paraData -> {
+                tempMap.put(paraData.getParamId().toString(), paraData);
+            });
+            result.add(tempMap);
+        });
 
         return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
+    }
+
+    /**
+     * 获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)
+     *
+     * @param paramIds        参数id数组
+     * @param paramType       参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param timeType        查询时间类型 1-星上时间 2-插入时间
+     * @param searchTimeRange 查询时间范围
+     */
+    @RequestMapping("/queryForEcharts")
+    public CommonResponse<? extends Object> queryForEcharts(
+            @RequestParam("satelliteId") Long satelliteId, @RequestParam("paramIds") Long[] paramIds
+            , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
+            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
+        /* 参数校验 */
+        if (ArrayUtil.isEmpty(paramIds)) {
+            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        }
+        if (ArrayUtil.isEmpty(searchTimeRange)) {
+            return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
+        }
+
+        /* 历史数据查询 */
+        LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
+        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue, BParamData::getParamValueDetail
+                , BParamData::getDelayFlag, BParamData::getErrorFlag, BParamData::getSatelliteTime, BParamData::getInsertTime,
+                BParamData::getParamId, BParamData::getSatelliteId, BParamData::getTelemetryPlanId);
+        lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
+        switch (timeType) {
+            case 2:
+                lambdaQuery.between(BParamData::getInsertTime, searchTimeRange[0], searchTimeRange[1]);
+                break;
+            case 1:
+            default:
+                lambdaQuery.between(BParamData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1]);
+        }
+        switch (paramType) {
+            case 2:
+                lambdaQuery.eq(BParamData::getDelayFlag, false);
+                break;
+            case 3:
+                lambdaQuery.eq(BParamData::getDelayFlag, true);
+                break;
+            case 1:
+            default:
+                // do nothing
+        }
+        lambdaQuery.orderByAsc(BParamData::getSatelliteTime);
+        List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
+
+        /* 根据星时与参数名去重 */
+        paramDataList = paramDataList.stream().collect(
+                Collectors.collectingAndThen(
+                        Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime()))), ArrayList::new)
+        );
+
+        /* 指令根据星时分组 */
+        Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
+        paramDataList.stream().collect(Collectors.groupingBy(item -> {
+            LocalDateTime satelliteTime = item.getSatelliteTime();
+            return DateUtil.formatByDefault(satelliteTime);
+        })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
+
+        /* 处理为前端Table显示专用格式
+         *  {
+         *      paramId1: [[satelliteTime1,paramValue1,paramValueDetail1],[satelliteTime2,paramValue2,paramValueDetail2],....]
+         *      paramId2: [[satelliteTime1,paramValue1,paramValueDetail1],[satelliteTime2,paramValue2,paramValueDetail2],....]
+         *  }
+         *  */
+        Map<String, List<Object[]>> paramIdDataMap = new HashMap<>();
+        satTimeBParamDataListMap.forEach((satelliteTime, paraDataList) -> {
+            paraDataList.forEach(paraData -> {
+                String paramId = paraData.getParamId().toString();
+                paramIdDataMap.computeIfAbsent(paramId, k -> new ArrayList<>());
+                paramIdDataMap.get(paramId).add(new Object[]{paraData.getSatelliteTime(), paraData.getParamValue(), paraData.getParamValueDetail()});
+            });
+        });
+
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(paramIdDataMap), StandardCharsets.UTF_8.displayName()));
     }
 }
