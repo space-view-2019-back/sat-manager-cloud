@@ -2,41 +2,36 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BCaretakerPlanManaage;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.TelemetryPlanVo;
 
 /**
  * 测控计划Controller
@@ -60,77 +55,16 @@ public class TelemetryPlanController {
     @Autowired
     private IRedisService redisService;
     
-    /**
-     * 获取最新的遥测计划
-     * @param vo  查询条件
-     * 	{</br>
-		    "satelliteId": 1, 	//卫星ID</br>
-		    "timeRange": [		//圈次计划结束时间范围</br>
-		        "2021-05-06 09:36:03", </br>
-		        "2021-05-06 11:55:30"</br>
-		    ],</br>
-		    "page": {</br>
-			    "size": 50, 		//每页显示条数</br>
-			    "total": 1, 		//总数</br>
-			    "current": 1		//当前页</br>
-			}</br>
-		}</br>
-     * @return 遥测计划列表
-     */
-    @ResponseBody
-    @RequestMapping("/getTelemetryPlans")
-    public CommonResponse<Object> getTelemetryPlans(@RequestBody TelemetryPlanVo vo) {
-        Page<BTelemetryPlan> page = vo.getPage();
-        Long satelliteId = vo.getSatelliteId();
-        LocalDateTime[] timeRange = vo.getTimeRange();
-
-        LambdaQueryWrapper<BTelemetryPlan> query = Wrappers.lambdaQuery();
-        /* 筛选卫星 */
-        query.eq(ObjectUtils.isNotEmpty(satelliteId), BTelemetryPlan::getSatelliteId, satelliteId);
-        
-        // 未过境圈次
-        query.ge(BTelemetryPlan::getScheduledEndTime, LocalDateTime.now());
-        
-        // 根据圈次计划结束时间筛选
-        query.between(BTelemetryPlan::getScheduledEndTime, timeRange[0], timeRange[1]);
-		
-        /* 按开始时间排序 */
-        query.orderByAsc(BTelemetryPlan::getScheduledStartTime);
-
-        IPage<BTelemetryPlan> telemetryPlanIPage = telemetryPlanService.listWithSatellitePaging(page, query);
-
-        /* 获取值班人员名称 */
-        Map<Long, SUser> idUserMap =  userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID)
-                .stream().collect(Collectors.toMap(SUser::getId, e -> e));
-        /* 获取圈次详情 */
-        List<BTelemetryPlan> telemetryPlanList = telemetryPlanIPage.getRecords();
-        telemetryPlanList.forEach(telemetryPlan->{
-        	/* 设置值班人员信息 */
-            if (ObjectUtils.isNotEmpty(telemetryPlan.getCaretakerUserId())) {
-                telemetryPlan.setCaretakerUser(idUserMap.get(telemetryPlan.getCaretakerUserId()));
-            }
-        });
-        telemetryPlanIPage.setRecords(telemetryPlanList);
-        return CommonResponse.success(telemetryPlanIPage);
-    }
-
-    /**
-     * 根据遥测计划ID获取遥测计划
-     */
-    @ResponseBody
-    @RequestMapping("/getTelemetryPlanById")
-    public CommonResponse<BTelemetryPlan> getTelemetryPlanById(Long planId) {
-        BTelemetryPlan plan = telemetryPlanService.getById(planId);
-        return CommonResponse.success(plan);
-    }
+    @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     /**
      * 创建或更新测控圈次
      */
     @ResponseBody
     @RequestMapping("/saveOrUpdatePlan")
-    public CommonResponse<Object> saveOrUpdatePlan(@RequestParam("telemetryPlan") String telemetryPlanJson) {
-        BTelemetryPlan plan = JSON.parseObject(telemetryPlanJson, BTelemetryPlan.class);
+    public CommonResponse<Object> saveOrUpdatePlan(@RequestParam("task") String task) {
+        BTelemetryPlan plan = JSON.parseObject(task, BTelemetryPlan.class);
         Long satelliteId = plan.getSatelliteId();
         BSatellite satellite = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteId.toString()).toString(),
                 BSatellite.class);
@@ -241,24 +175,19 @@ public class TelemetryPlanController {
     }
 
     /**
-     * 删除圈次计划
+     * 圈次计划详情
      */
     @ResponseBody
-    @RequestMapping("/remove")
-    public CommonResponse<Object> remove(Long id) {
+    @RequestMapping("/detail")
+    public CommonResponse<Object> detail(Long id) {
         if (id == null) {
         	return CommonResponse.validateError("传入的测控圈次id不能为空!");
         }
-        /* 删除对应plan */
-        telemetryPlanService.removeById(id);
-        /* 删除对应的quartz任务 */
-        this.removeScheduleJobByPlanId(id);
-        /* 删除对应圈次值班日志 */
-//        planLogService.lambdaUpdate()
-//                .eq(SPlanLog::getPlanType, PlanTypeEnum.TELEMETRY_PLAN.getType())
-//                .eq(SPlanLog::getPlanId, id)
-//                .remove();
-        return CommonResponse.success();
+       List<RTelemetryPlanInstruction> daaList =  telemetryPlanInstructionService.lambdaQuery()
+        .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+        .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
+        .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+        return CommonResponse.success(daaList);
     }
 
     /**

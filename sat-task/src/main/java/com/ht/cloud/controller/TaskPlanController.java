@@ -235,7 +235,6 @@ public class TaskPlanController {
         try {
             countDownLatch.await();
         } catch (InterruptedException e) {
-            // TODO Auto-generated catch block
             e.printStackTrace();
         }
         return CommonResponse.success(dataList);
@@ -396,7 +395,8 @@ public class TaskPlanController {
             return "圈次ID错误";
         }
         ety.setScheduledPlanId(checkPlan.getId());
-        dataTransmissionTaskService.save(ety);
+        dataTransmissionTaskService.saveOrUpdate(ety);
+        
         DataTransmissionTypeEnum typeEnum = DataTransmissionTypeEnum.getEnumByType(taskPlan.getMode());
 
         RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
@@ -416,6 +416,10 @@ public class TaskPlanController {
         planInstruction.setInsertUserId(curUserId);
         planInstruction.setInsertTime(LocalDateTime.now());
         planInstruction.setSort(1);
+        
+        telemetryPlanInstructionService.lambdaUpdate()
+        .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
+        .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getScheduledPlanId()).remove();
 
         /* 读取出圈次所有指令并排序 */
         List<RTelemetryPlanInstruction> newPlanInsList = telemetryPlanInstructionService.lambdaQuery()
@@ -448,9 +452,9 @@ public class TaskPlanController {
         // 设置圈次名称
         ety.setCode(getCode(satellite.getEnName(), taskPlan.getScheduledStartTime()));
         ety.setStation(stationDetailInfoVo.getName());
-        telemetryPlanService.save(ety);
-
-
+        telemetryPlanService.saveOrUpdate(ety);
+        
+        removeScheduleJobByPlanId(ety.getId());
         // 新建对应圈次quartz任务
         SScheduleJob tempScheduleJob = new SScheduleJob();
         LocalDateTime startTime = ety.getScheduledStartTime();
@@ -466,6 +470,9 @@ public class TaskPlanController {
 
         //如果包含指令
         if (!CollectionUtils.isEmpty(taskPlan.getInsIds())) {
+            telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
             List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
             //查找出所有指令
             List<BInstruction> insList = instructionService.lambdaQuery()

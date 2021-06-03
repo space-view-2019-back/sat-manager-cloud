@@ -11,13 +11,8 @@ import javax.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BTelemetryPlan;
@@ -32,11 +27,9 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
+import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.util.StrUtil;
 
 /**
  * @program: sat_manager
@@ -58,6 +51,8 @@ public class DataTransmissionTaskController {
     private IRTelemetryPlanInstructionService planInstructionService;
     @Autowired
     private ISTelemetryPlanInstructionLogService planInstructionLogService;
+    @Autowired
+    private SatInstructionFeignService satInstructionFeignService;
 
 	/**
 	 * 更新数传任务
@@ -69,13 +64,14 @@ public class DataTransmissionTaskController {
     public CommonResponse<Object> update(HttpServletRequest request,String task) {
     	
         BDataTransmissionTask tempTask = JacksonUtil.parseObject(task, BDataTransmissionTask.class);
-        Long satelliteId = tempTask.getSatelliteId();
+        
         Long taskId = tempTask.getId();
-        LocalDateTime startTime = tempTask.getScheduledStartTime();
         DataTransmissionTypeEnum typeEnum = DataTransmissionTypeEnum.getEnumByType(tempTask.getMode());
 
         /* 获取当前任务原始信息 */
         BDataTransmissionTask oldTask = dataTransmissionTaskService.getById(taskId);
+        LocalDateTime startTime = oldTask.getScheduledStartTime();
+        Long satelliteId = oldTask.getSatelliteId();
 
         /* 判断是否需要变更指令 */
         String dataBlock = "";
@@ -107,36 +103,32 @@ public class DataTransmissionTaskController {
             /* 生成新的遥测圈次指令 */
             
           //指令数据库获取
-//   		 Map<String,Object> paramMap = new HashMap<>();
-//   		 paramMap.put("satelliteId", satellite.getId());
-//   		 paramMap.put("templateId", taskPlan.getTemplateId());
-//   		 paramMap.put("configMap", taskPlan.getConfigMap());
-//   		 paramMap.put("startTime", startTime);
-//   		 paramMap.put("endTime", endTime);         
-//   		 try {
-//			 CommonResponse<String> generateRet= satInstructionFeignService.generateInstructionBlock(paramMap);
-//				if(!generateRet.isStatus()) {
-//					return generateRet.getMsg();
-//				}
-//				dataBlock = generateRet.getInfo();
-//		 }catch (Exception e) {
-//			log.error(e.getMessage(),e);
-//			return "指令模板错误！！！";
-//		}
-            dataBlock="ppxppxppxppxppx";
+       		 Map<String,Object> paramMap = new HashMap<>();
+       		 paramMap.put("satelliteId", satelliteId);
+       		 paramMap.put("templateId", tempTask.getTemplateId());
+       		 paramMap.put("configMap", tempTask.getTemplateConfig());
+       		 paramMap.put("startTime", startTime);
+       		 paramMap.put("endTime", tempTask.getScheduledEndTime());         
+       		 try {
+    			 CommonResponse<String> generateRet= satInstructionFeignService.generateInstructionBlock(paramMap);
+    				if(!generateRet.isStatus()) {
+    					return CommonResponse.error(generateRet.getMsg());
+    				}
+    				dataBlock = generateRet.getInfo();
+    		 }catch (Exception e) {
+    			return CommonResponse.error("指令模板错误！！！");
+    		}
             /* 生成新数传指令 */
             RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
-//            planInstruction.setInstructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getStatus());
             String descFormat = "程控指令块(%s数传-%s,起始时间：%s)";
-//            String description = String.format(descFormat, typeEnum.getDescription(),stationDetailInfoVo.getName(),startTime);
+            String description = String.format(descFormat, typeEnum.getDescription(),newPlan.getStation(),startTime);
            
-            String description ="23232323";
             planInstruction.setDescription(description);
             planInstruction.setContent(dataBlock);
             planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());// 等待处理
             planInstruction.setTelemetryPlanId(newPlanId);
             planInstruction.setUpdateTime(LocalDateTime.now());
-//            planInstruction.setInstructionType(InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus());// 数传指令
+            planInstruction.setInstructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType());// 数传指令
             planInstruction.setInsertTime(LocalDateTime.now());
             planInstruction.setInsertUserId(AuthUtil.getUserInfo(request).getId());
             
@@ -158,6 +150,8 @@ public class DataTransmissionTaskController {
                 .set(needGenNewIns, BDataTransmissionTask::getTransmissionRate, tempTask.getTransmissionRate())
                 .set(needGenNewIns, BDataTransmissionTask::getScheduledPlanId, newPlanId)
                 .set(needGenNewIns, BDataTransmissionTask::getDataBlock, dataBlock)
+                .set(!tempTask.getTemplateId().equals(oldTask.getTemplateId()), BDataTransmissionTask::getTemplateId, oldTask.getTemplateId())
+                .set(!tempTask.getTemplateId().equals(oldTask.getTemplateId()), BDataTransmissionTask::getTemplateConfig, oldTask.getTemplateConfig())
                 .set(BDataTransmissionTask::getDescription, tempTask.getDescription())
                 .set(BDataTransmissionTask::getReceiveStatus, tempTask.getReceiveStatus())
                 .set(BDataTransmissionTask::getReceivePictureNumber, tempTask.getReceivePictureNumber())
@@ -191,6 +185,11 @@ public class DataTransmissionTaskController {
         /* 删除数传任务 */
         dataTransmissionTaskService.removeById(id);
         return CommonResponse.success();
+    }
+    
+    public static void main(String[] args) {
+        BDataTransmissionTask task = new BDataTransmissionTask();
+        System.out.println(JacksonUtil.toJsonString(task));
     }
     
 }
