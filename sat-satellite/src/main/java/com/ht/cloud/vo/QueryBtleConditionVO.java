@@ -14,10 +14,7 @@ public class QueryBtleConditionVO {
      * 卫星ID
      */
     private Long satelliteId;
-    /**
-     * 卫星名
-     */
-    private String satName;
+
     /**
      * 星历开始时间
      */
@@ -38,8 +35,9 @@ public class QueryBtleConditionVO {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime insertTimeEnd;
+
     /**
      * 分页参数
      */
-    private Page<BTle> tlePage;
+    private Page<BTle> page;
 }

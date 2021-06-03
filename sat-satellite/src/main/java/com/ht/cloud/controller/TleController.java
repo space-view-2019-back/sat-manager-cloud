@@ -25,8 +25,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("tle")
-@RefreshScope
-public class BTleController {
+public class TleController {
 
     @Autowired
     IBTleService tleService;
@@ -77,13 +76,13 @@ public class BTleController {
 
     /**
      * 分页查询指定时间段内的两行数
+     *
      * @param queryCondition 查询条件封装
-     * @return
      */
     @RequestMapping("/queryListByPaging")
     public CommonResponse<IPage<BTle>> queryListByPaging(@RequestParam String queryCondition) {
         QueryBtleConditionVO query = JacksonUtil.parseObject(queryCondition, QueryBtleConditionVO.class);
-        Page<BTle> page = query.getTlePage();
+        Page<BTle> page = query.getPage();
         IPage<BTle> tleList = tleService.listPaging(page, query);
         return CommonResponse.success(tleList);
     }
