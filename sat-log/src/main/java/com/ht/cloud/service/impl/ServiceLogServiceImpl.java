@@ -12,9 +12,6 @@ import com.ht.cloud.vo.QueryServiceLogVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
 /**
  * <p>
  *  服务实现类
@@ -38,7 +35,7 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
 
 
 	@Override
-	public List<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query) {
+	public IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query) {
 		return serviceLogMapper.queryLogByCondition(page,query);
 	}
 

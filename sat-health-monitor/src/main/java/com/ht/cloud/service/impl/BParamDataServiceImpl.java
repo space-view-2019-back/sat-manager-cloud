@@ -50,4 +50,9 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     public void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId ) {
         bParamDataMapper.createSatelliteIdParamIdListPartitionTable(satelliteId,paramId);
     }
+
+    @Override
+    public Integer queryException(Long satelliteId) {
+        return bParamDataMapper.queryException(satelliteId);
+    }
 }

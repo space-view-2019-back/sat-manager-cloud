@@ -1,5 +1,6 @@
 package com.ht.cloud.bo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -39,62 +40,64 @@ public class TelemetryInstructionBO implements Serializable {
     /**
      * 日志入库时间
      */
-    private LocalDateTime insertTime;
-    /**
-     * 圈次ID
-     */
-    private Long telemetryId;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime logInsertTime;
     /**
      * 指令内容
      */
-    private String content;
-    /**
-     * 指令排序
-     */
-    private Integer sort;
+    private String planInstructionContent;
+
     /**
      * 指令描述
      */
-    private String description;
+    private String planInstructionDescription;
     /**
      * 发送状态描述
      */
-    private String sendDesc;
-    /**
-     * 指令插入人员id
-     */
-    private Long insertUserId;
+    private String planInstructionSendStatus;
     /**
      * 圈次代码
      */
-    private String telemetryCode;
+    private String telemeteyPlanCode;
     /**
      * 计划开始时间
      */
-    private LocalDateTime scheduledStartTime;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime telemeteyScheduledStartTime;
     /**
      * 计划结束时间
      */
-    private LocalDateTime scheduledEndTime;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime telemeteyScheduledEndTime;
     /**
      * 实际开始时间
      */
-    private LocalDateTime actualStartTime;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime telemeteyActualStartTime;
     /**
      * 实际结束时间
      */
-    private LocalDateTime actualEndTime;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime telemeteyActualEndTime;
     /**
-     * 参数code
+     * 指令code
      */
-    private String code;
+    private String instrucitonCode;
     /**
-     * 参数name
+     * 指令name
      */
-    private String name;
+    private String instructionName;
     /**
      * 指令类型
      */
-    private String category;
+    private String instructionType;
+    /**
+     * 指令内容
+     */
+    private String instructionContent;
+    /**
+     * 指令分类
+     */
+    private String instructionCategory;
 
 }

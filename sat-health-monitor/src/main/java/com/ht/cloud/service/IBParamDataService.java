@@ -18,6 +18,8 @@ public interface IBParamDataService extends IService<BParamData> {
     void createInsertTimeRangePartitionTable(Long satelliteId);
 
     void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId );
+
+    Integer queryException(Long satelliteId);
 }
 
 

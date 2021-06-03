@@ -35,11 +35,6 @@ public class RUserSequence implements Serializable {
     private String label;
 
     /**
-     * 指令ID集合
-     */
-    private String content;
-
-    /**
      * satellite表主键
      */
     private Long satelliteId;

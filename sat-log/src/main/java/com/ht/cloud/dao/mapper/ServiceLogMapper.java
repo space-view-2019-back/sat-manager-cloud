@@ -11,9 +11,6 @@ import com.ht.cloud.vo.QueryServiceLogVo;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
 /**
  * <p>
  *  Mapper 接口
@@ -29,7 +26,7 @@ public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
 											@Param(Constants.WRAPPER) LambdaQueryWrapper<SServiceLog> queryWrapper);
 
 
-	List<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, @Param("query") QueryServiceLogVo query);
+	IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, @Param("query") QueryServiceLogVo query);
 
 
 }

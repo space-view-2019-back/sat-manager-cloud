@@ -216,10 +216,9 @@ public class SatelliteController {
      * 查询星座在轨时间
      */
     @RequestMapping("/queryConstellationOnOrbitTime")
-    public CommonResponse<LocalDateTime> queryConstellationOnOrbitTime(Long constellationId) {
+    public CommonResponse<BSatellite> queryConstellationOnOrbitTime(Long constellationId) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).
                 orderByAsc(BSatellite::getLaunchTime).last("limit 1 offset 0").one();
-        LocalDateTime lunchTime = satellite.getLaunchTime();
-        return CommonResponse.success(lunchTime);
+        return CommonResponse.success(satellite);
     }
 }

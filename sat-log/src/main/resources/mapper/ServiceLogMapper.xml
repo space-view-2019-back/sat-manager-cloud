@@ -21,5 +21,11 @@
             and ssl.operate_user_id = su.id
             and su.id = #{query.userId}
         </if>
+        <if test="query.startTime != null">
+            and ssl.insert_time <![CDATA[>= ]]> query.startTime
+        </if>
+        <if test="query.endTime != null">
+            and ssl.insert_time <![CDATA[<= ]]> query.endTime
+        </if>
     </select>
 </mapper>

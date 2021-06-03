@@ -4,16 +4,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IRUserParamService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.omg.CORBA.PRIVATE_MEMBER;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
@@ -35,9 +32,11 @@ public class ParamController {
     @Autowired
     private ISUserService userService;
     @Autowired
-    private IRUserParamService userParamService;
-    @Autowired
     private IRedisService redisService;
+    @Autowired
+    private IBSatelliteService satelliteService;
+    @Autowired
+    private IBParamDataService paramDataService;
 
     /**
      * 查询卫星下所有的参数
@@ -127,5 +126,22 @@ public class ParamController {
             idBParamMap.put(String.valueOf(param.getId()), JacksonUtil.toJsonString(param));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, idBParamMap);
+    }
+
+    /**
+     * 统计星座总异常数
+     */
+    @RequestMapping("/constellationExceptions")
+    public CommonResponse<Integer> constellationExceptions(Long constellationId) {
+        List<BSatellite> satellites = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).list();
+        Integer count = 0;
+        for (BSatellite satellite : satellites) {
+            Long satelliteId = satellite.getId();
+            Integer exception = paramDataService.queryException(satelliteId);
+            if (exception != 0) {
+                count += exception;
+            }
+        }
+        return CommonResponse.success(count);
     }
 }
