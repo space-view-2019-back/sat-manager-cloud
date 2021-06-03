@@ -36,15 +36,4 @@ public class RUserInstructionSequence implements Serializable {
      * user_sequence表id
      */
     private Long sequenceId;
-
-    /**
-     * 创建快速队列用户id
-     */
-    private Long userId;
-
-    /**
-     * 卫星id
-     */
-    private Long satelliteId;
-
 }

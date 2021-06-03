@@ -8,8 +8,6 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.SCaretakerLogBO;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.bo.TelemetryInstructionBO;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
@@ -24,10 +22,6 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/serviceLog")
@@ -93,23 +87,37 @@ public class ServiceLogController {
         if (query.getType().equals(ServiceLogTypeEnum.INSTRUCTION_JUDGE.getType())) {
             Page<TelemetryInstructionBO> page = query.getTelemeInsLogPage();
             //查询指令类型日志
-            List<TelemetryInstructionBO> telemetryInstructionList = telemetryPlanInstructionLogService.queryTelInsLog(page, query);
+            IPage<TelemetryInstructionBO> telemetryInstructionList = telemetryPlanInstructionLogService.queryTelInsLog(page, query);
             return CommonResponse.success(telemetryInstructionList);
         } else if (query.getType().equals(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH.getType())) {
             //查询钉钉发发送日志
             Page<SDingTalkLog> page = query.getDingTalkLogPage();
-            List<SDingTalkLog> dingTalkLogList = dingTalkLogService.queryDingTalkLog(page, query);
+            IPage<SDingTalkLog> dingTalkLogList = dingTalkLogService.queryDingTalkLog(page, query);
             return CommonResponse.success(dingTalkLogList);
         } else if (query.getType().equals(ServiceLogTypeEnum.TASK_CARETAKER.getType())) {
             Page<SCaretakerLogBO> page = query.getCaretakerLogPage();
             //查询值班日志
-            List<SCaretakerLogBO> caretakerLogList = caretakerLogService.queryCareTakerLog(page, query);
+            IPage<SCaretakerLogBO> caretakerLogList = caretakerLogService.queryCareTakerLog(page, query);
             return CommonResponse.success(caretakerLogList);
         } else {
             //查询普通日志
             Page<SServiceLogBO> page = query.getServiceLogPage();
-            List<SServiceLogBO> serviceLogList = serviceLogService.queryLogByCondition(page, query);
+            IPage<SServiceLogBO> serviceLogList = serviceLogService.queryLogByCondition(page, query);
             return CommonResponse.success(serviceLogList);
         }
+    }
+
+    public static void main(String[] args) {
+        QueryServiceLogVo q = new QueryServiceLogVo();
+        Page<TelemetryInstructionBO> page = new Page<>();
+        q.setType(901);
+        q.setSatelliteId(2L);
+        q.setInstructionId(1386145809573085184L);
+        page.setCurrent(1);
+        page.setSize(10);
+        q.setTelemeInsLogPage(page);
+        System.out.println(JacksonUtil.toJsonString(q));
+
+
     }
 }

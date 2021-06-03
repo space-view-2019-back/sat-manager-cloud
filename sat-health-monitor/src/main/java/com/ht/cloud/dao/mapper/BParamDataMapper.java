@@ -28,4 +28,6 @@ public interface BParamDataMapper extends BaseMapper<BParamData> {
      * @param paramId
      */
     void createSatelliteIdParamIdListPartitionTable(Long satelliteId, Long paramId);
+
+    Integer queryException(Long satelliteId);
 }

@@ -8,44 +8,40 @@
         stpil.old_desc AS oldDesc,
         stpil.new_value AS newValue,
         stpil.new_desc AS newDesc,
-        stpil.insert_time AS insertTime,
-        rtpi.ID AS telemetryId,
-        rtpi.CONTENT AS CONTENT,
-        rtpi.sort AS sort,
-        rtpi.description AS description,
-        rtpi.send_desc AS sendDesc,
-        rtpi.insert_user_id AS insertUserId,
-        btp.code AS telemetryCode,
-        btp.scheduled_start_time AS scheduledStartTime,
-        btp.scheduled_end_time AS scheduledEndTime,
-        btp.actual_start_time AS actualStartTime,
-        btp.actual_end_time AS actualEndTime,
-        bi.code AS code,
-        bi.NAME AS NAME,
-        bi.category AS category
+        stpil.insert_time AS logInsertTime,
+        rtpi.CONTENT AS planInstructionContent,
+        rtpi.description AS planInstructionDescription,
+        rtpi.send_status AS planInstructionSendStatus,
+        btp.code AS telemeteyPlanCode,
+        btp.scheduled_start_time AS telemeteyScheduledStartTime,
+        btp.scheduled_end_time AS telemeteyScheduledEndTime,
+        btp.actual_start_time AS telemeteyActualStartTime,
+        btp.actual_end_time AS telemeteyActualEndTime,
+        bi.code AS instrucitonCode,
+        bi.NAME AS instructionName,
+        bi.TYPE AS instructionType,
+        bi."content" AS instructionContent,
+        bi.category AS instructionCategory
         FROM
         s_telemetry_plan_instruction_log stpil,
         r_telemetry_plan_instruction rtpi,
         b_telemetry_plan btp,
         b_instruction bi
         WHERE
-        bi."id" = rtpi.instruction_id
-        <if test="null != query.satelliteId and '' != query.satelliteId">
-            and bi.satellite_id = #{query.satelliteId}
+        stpil.instruction_id = rtpi.ID
+        AND rtpi.telemetry_plan_id = btp.ID
+        AND rtpi.instruction_id = bi.ID
+        <if test="query.instructionId != null and query.instructionId != ''">
+            AND bi.ID = #{query.instructionId}
         </if>
-        <if test="null != query.instructionId and '' != query.instructionId">
-            and bi.ID = #{query.instructionId}
+        <if test="query.satelliteId != null and query.satelliteId != ''">
+            AND bi.satellite_id = #{query.satelliteId}
         </if>
-        and rtpi.telemetry_plan_id = btp.ID
-        and stpil.instruction_id = rtpi.ID
-        <if test="null != query.startTime">
-            and stpil.insert_time <![CDATA[ >= ]]> #{query.startTime}
+        <if test="query.startTime != null">
+            and stpil.insert_time <![CDATA[>= ]]> query.startTime
         </if>
-        <if test="null != query.startTime">
-            and stpil.insert_time <![CDATA[ <= ]]> #{query.endTime}
-        </if>
-        <if test="query.telemetryPlanId != null and query.telemetryPlanId != ''">
-            btp.id = #{query.telemetryPlanId}
+        <if test="query.endTime != null">
+            stpil.insert_time <![CDATA[<= ]]> query.endTime
         </if>
     </select>
 </mapper>

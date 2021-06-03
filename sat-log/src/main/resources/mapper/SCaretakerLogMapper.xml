@@ -28,5 +28,11 @@
         <if test="query.satelliteId != null and query.satelliteId != ''">
             and bs.id = #{query.satelliteId}
         </if>
+        <if test="query.startTime != null">
+            and scl.insert_time <![CDATA[>= ]]> query.startTime
+        </if>
+        <if test="query.endTime != null">
+            and scl.insert_time <![CDATA[<= ]]> query.endTime
+        </if>
     </select>
 </mapper>
