@@ -102,7 +102,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         if (null != dataInfo) {
             String redKey =
                 String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, satellite.getEnName());
-            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6*3L;
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6*10L;
             log.info("{} 日志计时 {} /{},开始时间为 {}", satellite.getCnName(), checkCount, countSzie, dataInfo);
             if (checkCount >= countSzie) {
                 LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
