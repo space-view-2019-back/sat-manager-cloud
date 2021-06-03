@@ -21,16 +21,16 @@ public class YuXingProvider extends BaseProvider {
     public void parseHexData(String hexData) {
         super.hexData = hexData;
         StringBuffer logBuffer = new StringBuffer();
-        String infoTypeHex = 
+        String infoTypeHex =
             StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength());
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeHex);
-        if(null == proInfo) {
-            log.error("数据格式错误，请检查！！！！！！！！");
-            return;
+        if (null == proInfo) {
+            throw new RuntimeException("数据格式错误，请检查！！！！！！！！");
         }
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
-        if(InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
+        if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
+//            log.info(logBuffer.toString());
             return;
         }
         String sendTarHex =
@@ -50,14 +50,12 @@ public class YuXingProvider extends BaseProvider {
         String pckageSeqHex =
             StrUtil.subWithLength(hexData, packageSeqConfig.getCodeOffset(), packageSeqConfig.getCodeLength());
         logBuffer.append(String.format(LOG_FORMFAT, packageSeqConfig.getName(), pckageSeqHex, pckageSeqHex));
-        
-        
+
         String dataLengthHex =
             StrUtil.subWithLength(hexData, dataLenthConfig.getCodeOffset(), dataLenthConfig.getCodeLength());
-        Integer dataLength =  Integer.valueOf(dataLengthHex,16);
+        Integer dataLength = Integer.valueOf(dataLengthHex, 16);
         logBuffer.append(String.format(LOG_FORMFAT, dataLenthConfig.getName(), dataLengthHex, dataLength));
-//        log.info(logBuffer.toString());
-        
+
         String telemetryDataInfoHex = StrUtil.subWithLength(hexData,
             dataLenthConfig.getCodeOffset() + dataLenthConfig.getCodeLength(), dataLength << 1);
 
@@ -68,13 +66,13 @@ public class YuXingProvider extends BaseProvider {
             case TELEMETRY_PLAYBACK:
                 for (BProviderFrameConfig providerConfig : infoTypeConfig) {
                     if (providerConfig.getCodeLength() != -1) {
-                        String valHex =StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),
+                        String valHex = StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),
                             providerConfig.getCodeLength());
                         logBuffer.append(String.format(LOG_FORMFAT, providerConfig.getName(), valHex, valHex));
                     } else {
                         String telHexData = StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),
                             telemetryDataInfoHex.length() - providerConfig.getCodeOffset());
-//                        log.info("{} {}", providerConfig.getName(), telHexData);
+                        // log.info("{} {}", providerConfig.getName(), telHexData);
                         super.telemetryData = telHexData;
                     }
                 }
@@ -122,10 +120,9 @@ public class YuXingProvider extends BaseProvider {
         LocalDateTime now = LocalDateTime.now();
         StringBuffer telemetryHexData = new StringBuffer(); // 小环结果1字节
         telemetryHexData.append(getTodaySumDateHex(now, dateConfig.getCodeLength()));// 发令日期2字节
-        return generateData(InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(),now);
+        return generateData(InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now);
     }
-    
-    
+
     private String generateData(InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
         StringBuffer dataBlock = new StringBuffer();
         // 卫星标识
@@ -151,11 +148,20 @@ public class YuXingProvider extends BaseProvider {
         // dataBlock.append(getXorForHex(telemetryData, dataLength));
         return dataBlock.toString();
     }
-    
+
     private String getXorForHex(String telemetryHexData, Integer dataLength) {
         String dataEncryptKey = "11111111";
         String xorKey = dataEncryptKey.substring(0, dataLength % 8);
         return CalculateUtil.xorForHex(telemetryHexData, xorKey);
     }
-    
+
+    @Override
+    public String generateTelemetryDemoData(String telemetryData) {
+        LocalDateTime now = LocalDateTime.now();
+        StringBuffer telemetryHexData = new StringBuffer();
+        telemetryHexData.append("01").append(getTodaySumMinutesHex(now, timeConfig.getCodeLength()))
+            .append(telemetryData);
+        return generateData(InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
+    }
+
 }

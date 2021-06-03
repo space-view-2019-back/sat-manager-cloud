@@ -33,15 +33,26 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     List<BTelemetryPlan> listWithSatellite(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
 
-    @Results({
-            @Result(column = "satellite_id", property = "satelliteId"),
-            @Result(column = "satellite_id", property = "satellite",
-                    one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById"))
-    })
+    @Results({@Result(column = "caretaker_user_id", property = "caretakerUserId"),
+        @Result(column = "caretaker_user_id", property = "caretakerUser",
+            one = @One(select = "com.ht.cloud.dao.mapper.SUserMapper.selectById")),
+        @Result(column = "station_id", property = "stationId"),
+        @Result(column = "station_id", property = "stationInfo",
+            one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, @Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
     
 	IPage<BTelemetryPlan> queryDataTelemetryPlanPaging(Page<BTelemetryPlan> page, @Param("query") QueryTelemetryPlanVo  query);
 
     List<BTelemetryPlan> queryTaskBySatId(Long satelliteId);
+    
+    @Results({@Result(column = "caretaker_user_id", property = "caretakerUserId"),
+        @Result(column = "caretaker_user_id", property = "caretakerUser",
+            one = @One(select = "com.ht.cloud.dao.mapper.SUserMapper.selectById")),
+        @Result(column = "station_id", property = "stationId"),
+        @Result(column = "station_id", property = "stationInfo",
+            one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
+    @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
+    List<BTelemetryPlan> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
+
 }

@@ -39,6 +39,10 @@ public class ProviderFactory {
     public String generateHeartBeatData() {
         return baseProvider.generateHeartBeatData();
     }
+    
+    public String generateTelemetryDemoData(String hexData) {
+        return baseProvider.generateTelemetryDemoData(hexData);
+    }
 
     public void parseHexData(String hexData) {
         baseProvider.parseHexData(hexData);

@@ -13,6 +13,7 @@ import com.ht.cloud.utils.ServiceUtil;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
+import lombok.extern.slf4j.Slf4j;
 
 public class BaseInstructionHandler extends BaseHandler {
 
@@ -41,7 +42,7 @@ public class BaseInstructionHandler extends BaseHandler {
             BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
                 getClient().getProviderTcp().getSatelliteId());
             if (null != instructionClient) {
-                instructionClient.stationAck(factory.getSatellite().getId(), factory.isSuccessAck());
+                instructionClient.stationAck(factory.isSuccessAck());
             }
         }
         /* 防内存泄露 手动释放 */

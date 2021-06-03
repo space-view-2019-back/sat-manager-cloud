@@ -60,7 +60,7 @@ public class DingTalkMsgConsumer {
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
 
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG + "111", "*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, "*");
 
         consumer.setMessageListener(new MessageListenerOrderly() {
             @Override

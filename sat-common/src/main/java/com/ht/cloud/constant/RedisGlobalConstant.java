@@ -78,7 +78,7 @@ public class RedisGlobalConstant {
 	/**
 	 * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人级别
 	 */
-	public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:PARACODE:%s";
+	public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:LEVEL:%s";
 
 	/**
      * key - Provider Id ,供应商接口格式配置
@@ -140,8 +140,14 @@ public class RedisGlobalConstant {
 	/**
 	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
 	 */
-	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITE:ID:%s:TELEMETRYPLAN";
+	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%s:TELEMETRYPLAN";
 	
+	/**
+     * 缓存测控中心应答状态
+     */
+    public static String STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE = "SMC:INFORMATION:PROVIDERACK:%s:SATELLITE:%s";
+    
+    
 	/**
      * key Provider enname  存放供应商的的包序号
      */

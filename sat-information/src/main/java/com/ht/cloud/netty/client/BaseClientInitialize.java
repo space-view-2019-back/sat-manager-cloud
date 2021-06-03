@@ -22,7 +22,6 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
 
     private BaseClient client;
 
-
     public BaseClientInitialize(BaseClient client) {
         this.client = client;
     }

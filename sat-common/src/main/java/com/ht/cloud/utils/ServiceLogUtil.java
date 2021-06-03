@@ -63,10 +63,8 @@ public class ServiceLogUtil {
         if (StrUtil.isBlank(content)) {
             return false;
         }
-
         if (typeEnum.isNeedId() && ObjectUtils.isEmpty(typeInfo)) {
-            log.error(getErrorInfo(typeEnum, content, typeInfo, "typeInfo"));
-            return false;
+            throw new RuntimeException(getErrorInfo(typeEnum, content, typeInfo, "typeInfo"));
         }
         return true;
     }

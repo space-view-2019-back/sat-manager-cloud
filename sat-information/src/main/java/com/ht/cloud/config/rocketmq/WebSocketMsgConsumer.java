@@ -18,13 +18,10 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.push.InfoWebSocket;
 
-import cn.hutool.core.date.TimeInterval;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -49,7 +46,6 @@ public class WebSocketMsgConsumer {
         consumer.setPullThresholdForQueue(2500);
         // 广播模式,避免不同服务器上的用户丢失消息
         // consumer.setMessageModel(MessageModel.BROADCASTING);
-
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");
         consumer.setMessageListener(new MessageListenerOrderly() {
             @Override
@@ -69,11 +65,8 @@ public class WebSocketMsgConsumer {
                         WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
                         messageList.add(message);
                     }
-                    
                     if(!messageList.isEmpty()) {
-                        TimeInterval timer2 = DateUtil.timer();
                         InfoWebSocket.onMessage(messageList);
-                        log.info("{} 推送websocket耗时-->{}ms",messageList.size(), timer2.intervalMs());
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

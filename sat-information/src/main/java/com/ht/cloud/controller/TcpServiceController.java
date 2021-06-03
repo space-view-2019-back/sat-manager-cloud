@@ -49,7 +49,7 @@ public class TcpServiceController {
         BaseInstructionClient clientInfo = InstructionFactory.getClient(data.getProviderId(),data.getSatelliteId());
         // 匹配失败，
         if (null == clientInfo) {
-            return CommonResponse.error("未找到相应的卫星指令发送服务...");
+            return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#"+data.getProviderId()+".SatelliteId#{}."+data.getSatelliteId());
         }
         BSatellite satellite = JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
         return clientInfo.sendInstructions(data, satellite) ? CommonResponse.success()
@@ -69,7 +69,7 @@ public class TcpServiceController {
         BaseInstructionClient clientInfo = InstructionFactory.getClient(data.getProviderId(),data.getSatelliteId());
         // 匹配失败，
         if (null == clientInfo) {
-            return CommonResponse.error("未找到相应的卫星指令发送服务...");
+            return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#"+data.getProviderId()+".SatelliteId#{}."+data.getSatelliteId());
         }
         // 断线重连
         clientInfo.reconnect();
@@ -105,5 +105,4 @@ public class TcpServiceController {
         }
         return "111111";
     }
-
 }

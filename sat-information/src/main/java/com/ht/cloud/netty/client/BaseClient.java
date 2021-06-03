@@ -21,6 +21,7 @@ import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 
+import cn.hutool.system.HostInfo;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -59,6 +60,7 @@ public class BaseClient {
     private boolean isInstructionSendServer = false;
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
+    private String serverHost;
 
     public BaseClient(BProviderTcp providerTcp) {
         this.provider = providerTcp.getProvider();
@@ -69,6 +71,7 @@ public class BaseClient {
         providerFactory = new ProviderFactory(provider);
         providerFactory.setSatellite(providerTcp.getSatellite());
         isInstructionSendServer = ProviderTcpTypeEnum.SEND_INSTRUCTION.getType().equals(providerTcp.getType());
+        serverHost = new HostInfo().getAddress();
     }
 
     public void connect() {
@@ -132,7 +135,7 @@ public class BaseClient {
         }
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
         // 避免实际启动服务的数量和数据库配置的数量不一致
-        ServiceUtil.util.redisService.set(redisKey, clientDesc, 30);
+        ServiceUtil.util.redisService.set(redisKey, serverHost, 30);
         ServiceUtil.util.redisService.set(checkKey, false);
         // 连接失败后，再次重新连接成功，需要记录日志
         if (ObjectUtils.isNotEmpty(tcpReceive.getStartTime())) {
@@ -153,7 +156,7 @@ public class BaseClient {
         log.info("{} {}:{} 尝试连接次数==>> {}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(),
             connectFailTimes);
         if (!isConnectInterrupted || connectFailTimes > 10) {
-            DingTalkMessage msg = new DingTalkMessage(-1L, clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
+            DingTalkMessage msg = new DingTalkMessage(providerTcp.getSatelliteId(), clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
                 DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
             msg.setLevel(1);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);

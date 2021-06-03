@@ -125,7 +125,10 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private SUser caretakerUser;
-
+    
+    
+    @TableField(exist = false)
+    private BStation stationInfo;
     /**
      * 测控圈次对应上注指令条数
      */
@@ -163,7 +166,7 @@ public class BTelemetryPlan implements Serializable {
     private Integer passType;
     
     @TableField(exist = false)
-    private Integer taskType;
+    private Integer taskType = 2;
 
     /**
      * 条件查询用时间类型，1-开始时间 2-结束时间 3-更新时间

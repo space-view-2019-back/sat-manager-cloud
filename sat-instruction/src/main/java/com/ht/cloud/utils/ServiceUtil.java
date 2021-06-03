@@ -1,11 +1,24 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.InformationFeignService;
+import javax.annotation.PostConstruct;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import com.ht.cloud.service.IBInstructionRuleService;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRTemplateInstructionService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
+import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
+import com.ht.cloud.service.InstructionValidateService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.feign.InformationFeignService;
 
 /**
  * @author WangHuan
@@ -55,6 +68,9 @@ public class ServiceUtil {
 
     @Autowired
     public IBInstructionService instructionService;
+    
+    @Autowired
+    public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
 
     @PostConstruct
     public void init() {

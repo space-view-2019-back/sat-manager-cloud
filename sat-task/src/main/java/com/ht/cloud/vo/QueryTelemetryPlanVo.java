@@ -39,17 +39,17 @@ public class QueryTelemetryPlanVo {
     private LocalDateTime endTime;
     
     /**
-     * 任务类型集合
+     *  任务类型
      * 0:  测控任务；
        1：数传任务；
        2：成像任务
      */
-    private Integer[] missionType;
+    private Integer missionType;
     
     /**
      * 任务类型
      */
-    private Integer queryTaskType;
+    private Boolean isPass;
     
     /**
      * 分页信息

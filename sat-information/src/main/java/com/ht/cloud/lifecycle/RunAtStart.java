@@ -25,6 +25,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
 
+import cn.hutool.system.HostInfo;
 import lombok.extern.slf4j.Slf4j;
 
 @Profile("!test")
@@ -83,10 +84,12 @@ public class RunAtStart implements ApplicationRunner {
             // 已经完成分配的服务,但是含有未完成分配的服务
             if (currentRunServerSize < needRunServerSize
                 || (needRunServerSize.equals(currentRunServerSize) && unRunServerSize != 0)) {
-                if (!redisService.hasKey(redisKey)) {
+                Object ipObj = redisService.get(redisKey);
+                //未在其他机器上启动
+                if (null == ipObj) {
                     // 避免实际启动服务的数量和数据库配置的数量不一致
                     log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
-                    redisService.set(redisKey, redisKey, 30);
+                    redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
@@ -109,6 +112,8 @@ public class RunAtStart implements ApplicationRunner {
                         }
                         receiveClient.connect();
                     });
+                }else {
+                    log.info("{}服务【{}:{}】已在上{}启动",receiveClientInfo.getName(),receiveClientInfo.getHost(),receiveClientInfo.getPort(),ipObj.toString());
                 }
             }
         }

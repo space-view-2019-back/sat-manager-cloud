@@ -60,8 +60,7 @@ public class NettyServer {
                 pipeline.addLast("decoder", new BytesToHexDecoder());
                 pipeline.addLast(
                     new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
-                // 把传过来的数据 转换成byteBuf
-                pipeline.addLast(handler);
+                pipeline.addLast("handler", handler);
             }
         });
         // 第4步绑定端口

@@ -23,6 +23,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.entity.STelemetryPlanQueueLog;
 import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InsJudgeTypeEnum;
 import com.ht.cloud.enums.InsSendTypeEnum;
@@ -31,6 +32,7 @@ import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.QueueStatusEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.exception.InstructionLockException;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -108,7 +110,7 @@ public class InstructionSendThread extends Thread {
     public InstructionSendThread(InstructionDataMessage data) {
         this.instructionData = data;
         setName(this.instructionData.getSatelliteName());
-        log.info("{}指令发送线程已创建！", getName());
+        log.info("{}#{}指令发送线程已创建！",data.getProviderId(), getName());
     }
 
     @Override
@@ -150,8 +152,8 @@ public class InstructionSendThread extends Thread {
             this.instructionList = new LinkedList<>(insList);
             return;
         }
+        setStop();
         log.error("{} 上注指令列表为空！停止线程继续运行", getName());
-        stopThread();
         return;
     }
 
@@ -204,12 +206,21 @@ public class InstructionSendThread extends Thread {
         // 推送信息，告诉前台，可以正常操作
         notifyInstructionTopic(QueueStatusEnum.NORMAL);
     }
+    
+    private void setStop() {
+        this.isStop = true;
+        STelemetryPlanQueueLog queueLog = new STelemetryPlanQueueLog();
+        queueLog.setTelemetryPlanId(instructionData.getTelemetryPlanId());
+        queueLog.setInsertTime(LocalDateTime.now());
+        queueLog.setQueueLog(JacksonUtil.toJsonString(insMsgDetailList));
+        ServiceUtil.util.telemetryPlanQueueLogService.save(queueLog);
+    }
 
     /**
      * 线程中止
      */
     public void stopThread() {
-        this.isStop = true;
+        setStop();
         // 推送信息，告诉前台，当前队列已经中止
         notifyInstructionTopic(QueueStatusEnum.STOP);
     }
@@ -221,6 +232,7 @@ public class InstructionSendThread extends Thread {
      *            队列状态 {@link InstructionMessageVo.queueStatus}
      */
     private void notifyInstructionTopic(QueueStatusEnum statusEnum) {
+        log.info("队列出现【{}】情况，等待通过websocket mq 推送至客户端",statusEnum.getDesc());
         // 推送信息，告诉前台，当前队列的状态
         InstructionMessageDetailVo curInsMsg = getCurrentInsMsgVo();
         String insMsgListStr = JacksonUtil.toJsonString(insMsgDetailList);
@@ -229,7 +241,6 @@ public class InstructionSendThread extends Thread {
         WebSocketMessage webSocketMsg =
             new WebSocketMessage(WebSocketPushEnum.INSTRUCTION, instructionData.getTelemetryPlanId().toString(), insMsgListStr);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
-        log.info("notifyInstructionTopic 已推送至MQ");
     }
 
     /**
@@ -260,38 +271,50 @@ public class InstructionSendThread extends Thread {
                 notifyInstructionTopic(QueueStatusEnum.SUSPEND);
                 return;
             }
+            /*不需要发送到测控中心*/
+            if(InsSendTypeEnum.UN_SEND.equals(InsSendTypeEnum.getEnum(currInstruction.getSendType())) ) {
+                pushCurrentQueueMessage();
+                instructionList.poll();
+                return;
+            }
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
             setInstructionStatus(InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
-            boolean isSuccess = validateRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
-                InstructionStageTypeEnum.BEFOR_JUDGE, null, 100L);
+            boolean isSuccess = false;
+            try {
+                isSuccess = validateRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
+                    InstructionStageTypeEnum.BEFOR_JUDGE, null, 100L);
+            } catch (InstructionLockException e) {
+                log.error(e.getMessage());
+                return;
+            }
             /*如果前判失败，入队列持续到判读成功为止*/
             if (!isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "前判进行中...");
                 return;
             }
-            log.info("{}指令前判，完成！执行结果为{}", getName(), isSuccess);
-
             // 判断完成，没有异常，更改指令圈次状态，生成指令日志
             setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
-            // 通知 信息交互之前，需要再次判断是否可能 中止或者暂停
-            if (isStop || isSuspend) {
+            // 通知 信息交互微服务， 尝试发送指令到地面站
+            setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+            try {
+                isSuccess = notifyInformationSendInstruction();
+            } catch (InstructionLockException e) {
+                log.error(e.getMessage());
                 return;
             }
-            // 通知 信息交互微服务， 尝试发送指令到地面站,只要成功一次即可
-            setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
-            isSuccess = notifyInformationSendInstruction();
             // 失败
             if (!isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
                 return;
             }
-            // 后判之前，需要再次判断是否可能 中止或者暂停
-            if (isStop || isSuspend) {
+            setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
+            try {
+                isSuccess = validateRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
+                    InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 200L);
+            } catch (InstructionLockException e) {
+                log.error(e.getMessage());
                 return;
             }
-            setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
-            isSuccess = validateRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
-                InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 200L);
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
@@ -306,7 +329,7 @@ public class InstructionSendThread extends Thread {
             log.info("后判含有异常，已端口重连TCP，重新进行前判");
             return;
         } else {
-            stopThread();
+            setStop();
             log.info("{}已完成当前圈次{},队列即将中止！", getName(), instructionData.getTelemetryPlanId());
         }
     }
@@ -368,13 +391,7 @@ public class InstructionSendThread extends Thread {
    
    private InstructionMessageDetailVo getCurrentInsMsgVo() {
        int curInsIndex = insMsgDetailList.size()-instructionList.size();
-       try {
-           return insMsgDetailList.get(curInsIndex);
-       }catch (Exception e) {
-         log.error(e.getMessage(),e);
-        return null;
-    }
-     
+       return insMsgDetailList.get(curInsIndex);
    }
     
     private List<InstructionMessageVo> judgeMsgDetail(InstructionStageTypeEnum common, InstructionStageTypeEnum other) {
@@ -400,23 +417,35 @@ public class InstructionSendThread extends Thread {
     /**
      * 通知信息交互微服务，发送指令
      * @return
+     * @throws InstructionLockException 
      */
-    private boolean notifyInformationSendInstruction() {
+    private boolean notifyInformationSendInstruction() throws InstructionLockException {
         InstructionDataMessage sendData = new InstructionDataMessage();
         // 深copy 避免影响当前实体
         BeanUtils.copyProperties(currInstruction, sendData);
         sendData.setRawContent(currInstruction.getContent());
         sendData.setSatelliteId(instructionData.getSatelliteId());
+        sendData.setProviderId(instructionData.getProviderId());
+        sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
         // 获取对地面站发送信息失败的重发次数
         String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
         for (int index = 0; index < Integer.valueOf(resendCount); index++) {
-            CommonResponse<Object> ret = ServiceUtil.util.informationFeignService.sendInstruction(sendData);
-            log.info("调用信息交互微服务, 返回结果为::: {}" + JacksonUtil.toJsonString(ret));
-            /*成功，更改指令圈次状态，生成指令日志*/
-            if (ret.isStatus()) {
-                setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
-                pushInstructionData(StringUtil.SEND_STATION,InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站", 0);
-                return true;
+            if(isStop || isSuspend) {
+                String excStr = "队列状态异常,暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
+                throw new InstructionLockException(String.format(excStr,isStop,isSuspend));
+            }
+            try {
+                log.info("开始调用信息交互微服务>>>");
+                CommonResponse<Object> ret = ServiceUtil.util.informationFeignService.sendInstruction(sendData);
+                log.info("返回结果为::: {}",JacksonUtil.toJsonString(ret));
+                /*成功，更改指令圈次状态，生成指令日志*/
+                if (ret.isStatus()) {
+                    setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
+                    pushInstructionData(StringUtil.SEND_STATION,InstructionStatusEnum.SEND_SUCCESS.getStatus(), "指令发往地面站", 0);
+                    return true;
+                }
+            }catch (Exception e) {
+                log.error(e.getMessage(),e);
             }
             // 失败等待在发送
             ThreadUtil.safeSleep(errorSleepMillis);
@@ -437,12 +466,11 @@ public class InstructionSendThread extends Thread {
      * @param sleepMillis
      *            每次重试的时间间隔
      * @return 校验当前指令是否符合规则
+     * @throws InstructionLockException 
      */
     private boolean validateRuleLink(boolean isAfterJudge, InstructionStageTypeEnum common,
-        InstructionStageTypeEnum other, String resendCountKey, Long sleepMillis) {
-        if(null != common) {
-            return  true;
-        }
+        InstructionStageTypeEnum other, String resendCountKey, Long sleepMillis) throws InstructionLockException {
+        
         String msgType = isAfterJudge ? StringUtil.AFTER_JUDGE : StringUtil.BEFOR_JUDGE;
         log.info("{}=>> {} 指令 {}....", currInstruction.getDescription(), msgType, currInstruction.getId());
         /* 指令规则获取 */
@@ -462,6 +490,10 @@ public class InstructionSendThread extends Thread {
         Integer rulesSize = rules.size();
         /* 开始遍历队列*/
         while (!rules.isEmpty()) {
+            if(isStop || isSuspend) {
+                String excStr = "队列状态异常,暂停当前指令的判读 msgType = %s || isStop= %s || isSuspend = %s";
+                throw new InstructionLockException(String.format(excStr,msgType,isStop,isSuspend));
+            }
             BInstructionRule rule = rules.element();
             /*人工判断直接跳过*/
             if(InsJudgeTypeEnum.MANUAL.equals(InsJudgeTypeEnum.getEnum(rule.getJudgeType()))) {

@@ -48,9 +48,9 @@ public abstract class BaseProvider {
     protected BProviderFrameConfig dateConfig; // 日期配置
     protected BProviderFrameConfig timeConfig; // 时间配置
     protected BProviderFrameConfig dataLenthConfig; // 数据域长度配置
-    
-    protected Map<String,ProviderInfoType> hexInfoTypeMap = new HashMap<>();//十六进制信息类别对应的处理方法
-    protected Map<String,String> infoTypeMap = new HashMap<>(); //信息类别对应的十六进制字符串
+
+    protected Map<String, ProviderInfoType> hexInfoTypeMap = new HashMap<>();// 十六进制信息类别对应的处理方法
+    protected Map<String, String> infoTypeMap = new HashMap<>(); // 信息类别对应的十六进制字符串
 
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
@@ -67,8 +67,9 @@ public abstract class BaseProvider {
         timeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TIME_LENGTH.getType()).get(0);
         dateConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATE_LENGTH.getType()).get(0);
         packageSeqConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.PACKAGE_SEQ.getType()).get(0);
-        hexInfoTypeMap = JacksonUtil.parseObject(infoTypeConfig.getHandleDetail(), new TypeReference<Map<String,ProviderInfoType>>() {});
-        hexInfoTypeMap.forEach((key,val)->{
+        hexInfoTypeMap = JacksonUtil.parseObject(infoTypeConfig.getHandleDetail(),
+            new TypeReference<Map<String, ProviderInfoType>>() {});
+        hexInfoTypeMap.forEach((key, val) -> {
             infoTypeMap.put(val.getType(), key);
         });
     }
@@ -108,7 +109,7 @@ public abstract class BaseProvider {
         Long pckSeq = ServiceUtil.util.redisService.incr(redisKey, 1);
         return CalculateUtil.circleAdd(pckSeq, 0, Long.valueOf(packageSeqConfig.getHandleDetail()));
     }
-    
+
     protected String getTodaySumDateHex(LocalDateTime time, Integer length) {
         LocalDateTime satrt = LocalDateTimeUtil.parse(dateConfig.getHandleDetail(), "yyyy-MM-dd");
         Duration duration = Duration.between(satrt, time);
@@ -126,4 +127,6 @@ public abstract class BaseProvider {
         Duration duration = Duration.between(satrt, time);
         return HexUtil.toFixedLengthHexString(duration.toMinutes() * 10, length);
     }
+
+    public abstract String generateTelemetryDemoData(String telemetryData);
 }

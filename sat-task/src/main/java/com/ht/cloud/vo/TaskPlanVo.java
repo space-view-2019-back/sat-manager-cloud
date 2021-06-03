@@ -64,7 +64,7 @@ public class TaskPlanVo {
     /**
      * 需要添加的指令模板
      */
-    Map<String, String> configMap;
+    Map<String, String> templateConfig;
     
     /**
      * 模板ID

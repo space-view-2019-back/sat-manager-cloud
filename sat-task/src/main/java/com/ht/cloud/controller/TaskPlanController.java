@@ -1,36 +1,64 @@
 package com.ht.cloud.controller;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
-import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.SScheduleJob;
+import com.ht.cloud.enums.DataTransmissionTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.TaskStatusEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISScheduleJobService;
+import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanVo;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
-import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat_manager
@@ -164,34 +192,98 @@ public class TaskPlanController {
      */
     @ResponseBody
     @RequestMapping(value = "/list", method = RequestMethod.POST)
-    public CommonResponse<Object> list(@RequestBody QueryTelemetryPlanVo query) {
-        // QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
-        if (null == query.getMissionType()
-                || query.getMissionType().length == 0) {
-            query.setQueryTaskType(9);
-        } else {
-            //9 代表要union all
-            query.setQueryTaskType(query.getMissionType().length == 1 ? query.getMissionType()[0] : 9);
+    public CommonResponse<Object> list(@RequestParam String queryCondition) {
+        QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
+        List<Object> dataList = new ArrayList<>();
+        CountDownLatch countDownLatch = new CountDownLatch(null == query.getMissionType() ? 2 : 1);
+        if (null == query.getMissionType() || TaskTypeEnum.DATA_TRANSMISSION_TASK.getType().equals(query.getMissionType())) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
+                queryWrapper
+                    .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime,
+                        query.getStartTime(), query.getEndTime())
+                    .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                    .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
+                if (query.getIsPass()) {
+                    dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
+                        dataList.add(item);
+                    });
+                } else {
+                    dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper).forEach(item -> {
+                        dataList.add(item);
+                    });
+                }
+                countDownLatch.countDown();
+            });
         }
-        Page<BTelemetryPlan> page = query.getPage();
-        if (null == page) {
-            page = new Page<>();
-        }
-        IPage<BTelemetryPlan> telemetryPlanPage = telemetryPlanService.queryDataTelemetryPlanPaging(page, query);
-        /* 获取值班人员名称 */
-        Map<Long, SUser> idUserMap = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID)
-                .stream().collect(Collectors.toMap(SUser::getId, e -> e));
-        /* 获取圈次详情 */
-        List<BTelemetryPlan> telemetryPlanList = telemetryPlanPage.getRecords();
-        telemetryPlanList.forEach(telemetryPlan -> {
-            /* 设置值班人员信息 */
-            if (ObjectUtils.isNotEmpty(telemetryPlan.getCaretakerUserId())) {
-                telemetryPlan.setCaretakerUser(idUserMap.get(telemetryPlan.getCaretakerUserId()));
-            }
-        });
-        return CommonResponse.success(telemetryPlanPage);
-    }
 
+        if (null == query.getMissionType() || TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType())) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
+                queryWrapper
+                    .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
+                        query.getEndTime())
+                    .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
+                    .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId());
+                if (query.getIsPass()) {
+                    queryWrapper.isNotNull(BTelemetryPlan::getActualEndTime);
+                } else {
+                    queryWrapper.isNull(BTelemetryPlan::getActualStartTime);
+                }
+                telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
+                    dataList.add(item);
+                });
+                countDownLatch.countDown();
+            });
+        }
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
+        }
+        return CommonResponse.success(dataList);
+    }
+    
+    
+    /**
+     * 查询数传,测控任务列表
+     *
+     * @param queryCondition 信息体
+     * @return 返回是否添加成功
+     */
+    @ResponseBody
+    @RequestMapping(value = "/listPage", method = RequestMethod.POST)
+    public CommonResponse<Object> listPage(@RequestParam String queryCondition) {
+        QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
+        List<Object> dataList = new ArrayList<>();
+        if (TaskTypeEnum.DATA_TRANSMISSION_TASK.getType().equals(query.getMissionType())) {
+            Page<BTelemetryPlan> page = query.getPage();
+            if(null == page) {
+                page = new Page<>();
+            }
+            Page<BDataTransmissionTask> queryPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+            LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
+            queryWrapper
+                .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime, query.getStartTime(),
+                    query.getEndTime())
+                .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
+            return CommonResponse
+                .success(dataTransmissionTaskService.queryDataTelemetryPlanPaging(queryPage, queryWrapper));
+        }
+        if (TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType())) {
+            Page<BTelemetryPlan> page = query.getPage();
+            LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
+            queryWrapper
+                .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
+                    query.getEndTime())
+                .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
+                .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId());
+            return CommonResponse.success(telemetryPlanService.listWithSatellitePaging(page, queryWrapper));
+        }
+        return CommonResponse.success(dataList);
+    }
 
     /**
      * 取消数传,测控任务
@@ -280,20 +372,21 @@ public class TaskPlanController {
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("satelliteId", satellite.getId());
         paramMap.put("templateId", taskPlan.getTemplateId());
-        paramMap.put("configMap", taskPlan.getConfigMap());
+        paramMap.put("configMap", taskPlan.getTemplateConfig());
         paramMap.put("startTime", startTime);
         paramMap.put("endTime", endTime);
-//		 try {
-//			 CommonResponse<String> generateRet= satInstructionFeignService.generateInstructionBlock(paramMap);
-//				if(!generateRet.isStatus()) {
-//					return generateRet.getMsg();
-//				}
-//				ety.setDataBlock(generateRet.getInfo());
-//		 }catch (Exception e) {
-//			log.error(e.getMessage(),e);
-//			return "指令模板错误！！！";
-//		}
-        ety.setDataBlock("ppxppxppxppxpppx");
+        ety.setTemplateConfig(JacksonUtil.toJsonString(taskPlan.getTemplateConfig()));
+        
+		 try {
+			 CommonResponse<String> generateRet= satInstructionFeignService.generateInstructionBlock(paramMap);
+				if(!generateRet.isStatus()) {
+					return generateRet.getMsg();
+				}
+				ety.setDataBlock(generateRet.getInfo());
+		 }catch (Exception e) {
+			log.error(e.getMessage(),e);
+			return "指令模板错误！！！";
+		}
         ety.setReceiveStatus(1); // 默认为未接收
         //校验圈次ID
         BTelemetryPlan checkPlan = null;

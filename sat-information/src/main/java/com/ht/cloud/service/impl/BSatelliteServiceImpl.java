@@ -102,7 +102,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         if (null != dataInfo) {
             String redKey =
                 String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, satellite.getEnName());
-            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 12L;
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6*3L;
             log.info("{} 日志计时 {} /{},开始时间为 {}", satellite.getCnName(), checkCount, countSzie, dataInfo);
             if (checkCount >= countSzie) {
                 LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
@@ -126,6 +126,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 if (null != planObj) {
                     sendData.setTelemetryPlanId(Long.valueOf(planObj.toString()));
                     sendData.setSatelliteName(satellite.getCnName());
+                    sendData.setDescription("!!!!!!!!!!STOP_SEND!!!!!!!!!!!!!!!");
                     sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
                     /* 通知指令微服务，中止执行指令队列*/
                     ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG,
@@ -157,15 +158,13 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(),satellite.getId());
         /* 暂停指令发送程序 */
         if (null != instructionClient) {
-            log.info("{} 遥测接收结束,CALL MQ暂停指令上注", satellite.getCnName());
-            // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
+            // 判读是否有过境圈次
             String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,
                 satellite.getId());
             Object planObj = redisService.get(redisKey);
             if (null != planObj) {
                 Long planId = Long.valueOf(planObj.toString());
                 instructionClient.suspendSendInstructions(satellite, planId);
-
                 /* 记录遥测结束时间 */
                 LocalDateTime now = DateUtil.nowWithoutMillisecond();
                 LocalDateTime actualEndTime = now.minusSeconds(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
@@ -192,7 +191,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                         serviceLog);
                 }
                 /* 通知 user模块，卫星出境 */
-//                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
+                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 2);
             }
         }
     }
