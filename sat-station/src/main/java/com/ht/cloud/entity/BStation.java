@@ -37,9 +37,9 @@ public class BStation implements Serializable {
     private String name;
 
     /**
-     * 地面站运营商名称
+     * 地面站运营商ID
      */
-    private String provider;
+    private Long providerId;
 
     /**
      * cesium上标注地面站label颜色，值为颜色英文，例如white/yellow
