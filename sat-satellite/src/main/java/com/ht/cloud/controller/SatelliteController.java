@@ -167,6 +167,12 @@ public class SatelliteController {
         return CommonResponse.success(telemetryPlan.isEmpty() ? null : telemetryPlan.get(0));
     }
 
+    /**
+     * 返回当前卫星过境时或上一圈的圈次信息
+     *
+     * @param satelliteId 卫星ID
+     * @return　圈次信息
+     */
     @ResponseBody
     @RequestMapping(value = "/preTelemetryPlan", method = {RequestMethod.POST})
     public CommonResponse<Object> preTelemetryPlan(@RequestParam Long satelliteId) {
@@ -176,7 +182,7 @@ public class SatelliteController {
                 BTelemetryPlan::getActualStartTime,
                 BTelemetryPlan::getActualEndTime)
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-                .isNotNull(BTelemetryPlan::getActualEndTime)
+                .isNotNull(BTelemetryPlan::getActualStartTime)
                 .orderByDesc(BTelemetryPlan::getActualStartTime)
                 .last("limit 1 offset 0")
                 .list();
