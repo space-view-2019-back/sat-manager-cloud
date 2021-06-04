@@ -454,12 +454,6 @@ public class UserController {
         return CommonResponse.success("添加成功");
     }
 
-    public static void main(String[] args) {
-        RUserSequenceInstruction se = new RUserSequenceInstruction();
-            se.setInstructionId(1L);
-            se.setInstructionSendType(0);
-        System.out.println(JacksonUtil.toJsonString(se));
-    }
 
     /**
      * 查询快速列表
