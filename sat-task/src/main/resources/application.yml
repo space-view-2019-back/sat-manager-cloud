@@ -18,7 +18,7 @@ spring:
       driver-class-name: org.postgresql.Driver
       #基本属性
       # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
-      url: jdbc:postgresql://139.9.209.119:5432/satmanager_cloud
+      url: jdbc:postgresql://139.9.209.119:6432/satmanager_cloud
 #      url: jdbc:postgresql://127.0.0.1:5432/satmanager_cloud
       username: root
       password: qxsjcloud
