@@ -79,7 +79,6 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             String robotCountKey =
                 String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
             Long robotCount = redisTemplate.opsForValue().increment(robotCountKey);
-            log.info("{} =====>>> {}", robotCountKey, robotCount);
             if (robotCount.equals(1L)) {
                 redisTemplate.expire(robotCountKey, 1, TimeUnit.MINUTES);
                 return robot;
@@ -88,6 +87,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             if (robotCount <= 19) {
                 return robot;
             }
+            log.info("{} =====>>> {}", robotCountKey, robotCount);
         }
         return null;
     }

@@ -126,7 +126,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 if (null != planObj) {
                     sendData.setTelemetryPlanId(Long.valueOf(planObj.toString()));
                     sendData.setSatelliteName(satellite.getCnName());
-                    sendData.setDescription("!!!!!!!!!!STOP_SEND!!!!!!!!!!!!!!!");
+                    sendData.setQueueDesc("卫星出境，指令队列中止..");
                     sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
                     /* 通知指令微服务，中止执行指令队列*/
                     ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG,
