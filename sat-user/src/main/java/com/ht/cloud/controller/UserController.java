@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.crypto.digest.BCrypt;
+import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -432,31 +433,32 @@ public class UserController {
      * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request, Integer sort,Integer type) {
+    public CommonResponse addQuickSequence(String insList, Long satelliteId, String name, String description, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
-        List<Object> list = new ArrayList<>();
-        if (insList.length > 0) {
-            for (Object o : insList) {
-                list.add(o);
-            }
-        }
+
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
         sequence.setLabel(name);
         sequence.setDescription(description);
-        sequence.setSort(sort);
         userSequenceService.saveOrUpdate(sequence);
-        /*新增指令-快速列表中间表*/
 
-        for (int i = 0; i < insList.length; i++) {
-            RUserSequenceInstruction userSequenceInstruction = new RUserSequenceInstruction();
-            userSequenceInstruction.setInstructionId(Long.parseLong(insList[i]));
+        /*新增指令-快速列表中间表*/
+        //将接收到的数据转成list
+        List<RUserSequenceInstruction> list = JSONArray.parseArray(insList,RUserSequenceInstruction.class);
+        for (RUserSequenceInstruction userSequenceInstruction : list) {
             userSequenceInstruction.setSequenceId(sequence.getId());
-            userSequenceInstruction.setInstructionSendType(type);
             userSequenceInstructionService.save(userSequenceInstruction);
         }
+
         return CommonResponse.success("添加成功");
+    }
+
+    public static void main(String[] args) {
+        RUserSequenceInstruction se = new RUserSequenceInstruction();
+            se.setInstructionId(1L);
+            se.setInstructionSendType(0);
+        System.out.println(JacksonUtil.toJsonString(se));
     }
 
     /**
