@@ -172,7 +172,7 @@ public class UserController {
      * 创建或更新用户
      */
     @RequestMapping(value = "/createOrUpdateUser", method = {RequestMethod.POST})
-    public CommonResponse<Object> createOrUpdateUser(@RequestBody SUser user) {
+    public CommonResponse<Object> createOrUpdateUser(@RequestBody SUser user, HttpServletRequest request) {
         /* 将传入的“”转换为null，防止数据更新时被更新 */
         String userCode = user.getUsername();
         if (StrUtil.isBlank(userCode)) {
@@ -230,7 +230,9 @@ public class UserController {
         });
         userRoleService.saveBatch(userRoleList);
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, "用户 " + user.getUsername() + "信息创建成功", userId, null);
+        //获取此时操作的用户ID
+        Long operUserId = AuthUtil.getUserInfo(request).getId();
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), userId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -239,11 +241,16 @@ public class UserController {
      * 删除用户
      */
     @RequestMapping("/removeUser")
-    public CommonResponse<Object> removeUser(@RequestParam("id") Long userId) {
+    public CommonResponse<Object> removeUser(@RequestParam("id") Long userId, HttpServletRequest request) {
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         /* 删除用户角色 */
         userRoleService.lambdaUpdate().eq(RUserRole::getUserId, userId).remove();
         /* 删除用户 */
         userService.lambdaUpdate().eq(SUser::getId, userId).remove();
+        //获取此时操作的用户ID
+        Long operUserId = AuthUtil.getUserInfo(request).getId();
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), userId, null, operUserId);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
 
@@ -279,7 +286,7 @@ public class UserController {
     public CommonResponse logout(SUser user) {
         // 推送至日志MQ
         String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, "用户: " + user.getUsername() + " 在" + data + "退出登录", user.getId(), null);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, JacksonUtil.toJsonString("用户: " + user.getUsername() + " 在" + data + "退出登录"), user.getId(), null);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -425,7 +432,7 @@ public class UserController {
      * @return 成功信息
      */
     @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request,Integer sort) {
+    public CommonResponse addQuickSequence(String[] insList, Long satelliteId, String name, String description, HttpServletRequest request, Integer sort) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
         List<Object> list = new ArrayList<>();
@@ -470,9 +477,9 @@ public class UserController {
             List<RUserInstructionSequence> userInstructionSequences = userInstructionSequenceService.lambdaQuery().
                     eq(RUserInstructionSequence::getSequenceId, userSequence.getId()).list();
             for (RUserInstructionSequence userInstructionSequence : userInstructionSequences) {
-                List<BInstruction>instruction = instructionService.lambdaQuery().
+                List<BInstruction> instruction = instructionService.lambdaQuery().
                         eq(BInstruction::getId, userInstructionSequence.getInstructionId()).list();
-                if (CollectionUtil.isNotEmpty(instruction)){
+                if (CollectionUtil.isNotEmpty(instruction)) {
                     instructions.addAll(instruction);
                 }
             }
