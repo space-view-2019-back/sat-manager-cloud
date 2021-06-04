@@ -1,7 +1,5 @@
 package com.ht.cloud.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -12,19 +10,18 @@ import java.io.Serializable;
  * 
  * </p>
  *
- * @author lijinghua
- * @since 2021-05-26
+ * @author JiachengLai
+ * @since 2021-06-04
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class RUserInstructionSequence implements Serializable {
+public class RUserSequenceInstruction implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /**
      * 主键id-雪花算法
      */
-    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -36,4 +33,11 @@ public class RUserInstructionSequence implements Serializable {
      * user_sequence表id
      */
     private Long sequenceId;
+
+    /**
+     * 指令发送类型
+     */
+    private Integer instructionSendType;
+
+
 }
