@@ -89,7 +89,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         userMapper.updateById(user1);
         //记录用户登录日志
         String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, "用户:" + username + " 在" + data + "登录系统", user1.getId(), null);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
+                JacksonUtil.toJsonString("用户:" + username + " 在" + data + "登录系统"), user1.getId(),null);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return authFeignService.getAccessToken(params);
     }

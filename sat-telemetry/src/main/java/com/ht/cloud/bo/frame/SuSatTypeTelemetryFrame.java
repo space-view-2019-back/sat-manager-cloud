@@ -356,6 +356,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setInsertTime(DateUtil.nowWithoutMillisecond());
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
+        frameData.setTelemetryPlanId(this.telemetryPlanId);
         ServiceUtil.serviceUtil.frameDataService.save(frameData);
     }
 

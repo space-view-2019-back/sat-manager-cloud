@@ -17,6 +17,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.HealthCheckResult;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -82,8 +83,8 @@ public class ParamDataHealthMsgConsumer {
 			new ThreadPoolExecutor.DiscardOldestPolicy()// 丢弃最早的未处理请求，然后重试执行
 	);
 	//定义发送消息线程池
-	private ExecutorService sendMessagePool = new ThreadPoolExecutor(0,50,60L,
-			TimeUnit.SECONDS,new SynchronousQueue<Runnable>(),
+	private ExecutorService sendMessagePool = new ThreadPoolExecutor(0, 50, 60L,
+			TimeUnit.SECONDS, new SynchronousQueue<Runnable>(),
 			new DataHealthThreadFactory("sendMessagePool"),
 			new ThreadPoolExecutor.DiscardOldestPolicy());
 
@@ -166,11 +167,10 @@ public class ParamDataHealthMsgConsumer {
 								}
 								/* 记录日志 */
 								SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
-										checkResult, paramData.getParamId(), paramData.getSatelliteId());
+										JacksonUtil.toJsonString(checkResult), paramData.getParamId(), paramData.getSatelliteId());
 								serviceLogToPush.add(logInfo);
-
 								/* 需要推送钉钉和用户消息,则生成对应的消息 */
-								if(paramData.getNeedPushMessage()) {
+								if (paramData.getNeedPushMessage()) {
 									// 生成用户订阅的消息,放入message表
 									RUserMessage userMessage = new RUserMessage();
 									userMessage.setMessage(checkResult.getMessage());
@@ -204,7 +204,10 @@ public class ParamDataHealthMsgConsumer {
 				// 推送消息至MQ
 				rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, paramDataToPush);
 				redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
-
+				// 推送消息判读日志到MQ
+				if (CollectionUtil.isNotEmpty(serviceLogToPush)){
+					ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLogToPush);
+				}
 				// 批量入库线程池开始
 				CachedThreadPoolSingleton.getInstance().execute(() -> {
 					// 计时工具
@@ -219,7 +222,7 @@ public class ParamDataHealthMsgConsumer {
 						Map<Object, Object> userParamMap = redisService
 								.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID);
 						for (int userMsgIndex = 0,
-								msgLength = userMessageToSave.size(); userMsgIndex < msgLength; userMsgIndex++) {
+							 msgLength = userMessageToSave.size(); userMsgIndex < msgLength; userMsgIndex++) {
 							RUserMessage currMsg = userMessageToSave.get(userMsgIndex);
 							// 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户
 							Object userParamsObj = userParamMap.get(String.valueOf(currMsg.getParamId()));
@@ -229,7 +232,7 @@ public class ParamDataHealthMsgConsumer {
 										new TypeReference<List<RUserParam>>() {
 										});
 								for (int paramIndex = 0,
-										paramLength = userParams.size(); paramIndex < paramLength; paramIndex++) {
+									 paramLength = userParams.size(); paramIndex < paramLength; paramIndex++) {
 									RUserParam userParam = userParams.get(paramIndex);
 									// 生成钉钉消息对象
 									DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(),
@@ -264,6 +267,7 @@ public class ParamDataHealthMsgConsumer {
 
 	/**
 	 * 根据卫星对象，消息内容，手机号生成钉钉对象
+	 *
 	 * @param satellite 卫星对象
 	 * @param message   消息内容
 	 * @param mobile    手机号
@@ -272,7 +276,7 @@ public class ParamDataHealthMsgConsumer {
 	private DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, String mobile) {
 		DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
 				DingTalkLogEnum.PARAM_ERROR.getValue());
-		if(StringUtils.isNotEmpty(mobile)) {
+		if (StringUtils.isNotEmpty(mobile)) {
 			List<String> smobileList = new ArrayList<>();
 			smobileList.add(mobile);
 			msg.setMobileList(smobileList);

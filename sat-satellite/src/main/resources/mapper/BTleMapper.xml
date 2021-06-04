@@ -11,26 +11,24 @@
 
     <select id="listPaging" resultType="com.ht.cloud.entity.BTle">
         SELECT *
-        from b_tle
-        where 1 = 1
-        <if test="query.satelliteId != null and query.satelliteId != ''">
-            and satellite_id = #{query.satelliteId}
+        FROM b_tle
+        WHERE
+        id IN ( SELECT MAX ( id ) FROM b_tle GROUP BY tle_time)
+        <if test="query.satelliteId != null">
+            AND satellite_id = #{query.satelliteId}
         </if>
         <if test="query.tleTimeStart!=null">
-            and tle_time <![CDATA[>= ]]> #{query.tleTimeStart}
+            AND tle_time <![CDATA[>= ]]> #{query.tleTimeStart}
         </if>
         <if test="query.tleTimeEnd != null">
-            and tle_time <![CDATA[<= ]]> #{query.tleTimeEnd}
+            AND tle_time <![CDATA[<= ]]> #{query.tleTimeEnd}
         </if>
         <if test="query.insertTimeStart != null">
-            and insert_time <![CDATA[>= ]]> #{query.insertTimeStart}
+            AND insert_time <![CDATA[>= ]]> #{query.insertTimeStart}
         </if>
         <if test="query.insertTimeEnd != null">
-            and insert_time <![CDATA[<= ]]> #{query.insertTimeEnd}
+            AND insert_time <![CDATA[<= ]]> #{query.insertTimeEnd}
         </if>
-        <if test="query.satName != null and query.satName !=''">
-            and name = #{query.satName}
-        </if>
-        order by tle_time desc
+        ORDER BY tle_time DESC
     </select>
 </mapper>

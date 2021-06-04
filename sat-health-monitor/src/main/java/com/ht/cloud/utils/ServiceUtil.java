@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 
+import com.ht.cloud.service.RocketMQService;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -20,24 +21,24 @@ import javax.annotation.PostConstruct;
 @Component
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil serviceUtil;
+    public static ServiceUtil util;
+
 
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
-    
+
     @Autowired
     public IBParamService paramService;
-    
+
     @Autowired
     public IBParamDataService paramDataService;
 
     @PostConstruct
     public void init() {
-        serviceUtil = this;
+        util = this;
     }
-
-    /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil util;
+    @Autowired
+    public RocketMQService rocketMQService;
 
 
 }
