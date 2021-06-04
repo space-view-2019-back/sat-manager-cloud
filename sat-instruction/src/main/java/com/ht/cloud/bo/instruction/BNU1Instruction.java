@@ -21,6 +21,16 @@ import java.util.stream.Collectors;
 
 public class BNU1Instruction extends BaseInstruction {
 
+    private final String addressCode = "8775"; // 地址同步字
+    private final String satCode = "375"; // 航天器标识字
+    private final String xorKey = "146F"; // 异或字
+    private final Map<Integer, String> methodCodeMap = new HashMap<Integer, String>() {{
+        put(16, "5A");
+        put(64, "69");
+        put(128, "59");
+        put(256, "A5");
+    }};
+
     /**
      * 生成直接指令
      *
@@ -29,7 +39,7 @@ public class BNU1Instruction extends BaseInstruction {
     @Override
     public String generateDirectInstruction(String directIns) {
         String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
-        String addressCode = "8775"; // 地址同步字
+        String addressCode = this.addressCode; // 地址同步字
         String methodCode = "CC"; // 方式字
         return StrUtil.concat(true, bootCode, addressCode, methodCode, directIns);
     }
@@ -43,7 +53,8 @@ public class BNU1Instruction extends BaseInstruction {
     public String generateIndirectInstruction(String indirectIns) {
         String indirectInsBlock = StrUtil.concat(true, "20", "06", "00", "01", indirectIns, "AA");
         String headerBin = StrUtil.concat(true, "00", "0", "0", "00",
-                "1101110101", "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
+                HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode), 10)
+                , "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
         String header = HexUtil.bin2Hex(headerBin);
         String errorControlCode = CalculateUtil.getXorSumForHex(header + indirectInsBlock); // 计算差错控制域
         return this.generateInstructionFrame(header + indirectInsBlock + errorControlCode);
@@ -92,7 +103,7 @@ public class BNU1Instruction extends BaseInstruction {
                 }
                 // 将获取到的指令填充至指令模板
                 long selectedInstructionId = Long.valueOf(optionMap.get(selectedConfigName).toString());
-                if (-1L == selectedInstructionId) {// 若指令id为-1，则直接取出此条指令
+                if (0L == selectedInstructionId) {// 若指令id为-1，则直接取出此条指令
                     continue;
                 }
                 templateInstruction.setInstructionId(selectedInstructionId);
@@ -145,7 +156,7 @@ public class BNU1Instruction extends BaseInstruction {
         /* 程控指令块补AA,长须需为249 */
         String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
 
-        String header = "037540FF00"; // 程控指令块固定为这个
+        String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
         return this.generateInstructionFrame(header + insBlock + errorControlCode);
     }
@@ -157,11 +168,10 @@ public class BNU1Instruction extends BaseInstruction {
      */
     private String generateInstructionFrame(String data) {
         String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
-        String addressCode = "8775"; // 地址同步字
+        String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
         /* 内容加扰 */
-        String xorKey = "146F";
-        String encryptedData = CalculateUtil.doubleByteXorForHex(data, xorKey); // 加扰后注入数据
+        String encryptedData = CalculateUtil.doubleByteXorForHex(data, this.xorKey); // 加扰后注入数据
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
         crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
@@ -180,17 +190,12 @@ public class BNU1Instruction extends BaseInstruction {
         if (byteLen % 16 != 0) {
             throw new RuntimeException("计算方式字的指令长度不为16的倍数");
         }
-        switch (byteLen) {
-            case 16:
-                return "5A";
-            case 64:
-                return "69";
-            case 128:
-                return "59";
-            case 256:
-                return "A5";
-            default:
-                throw new RuntimeException("计算方式字的指令长度不合规");
+
+        String methodCode = this.methodCodeMap.get(byteLen);
+        if (StrUtil.isEmpty(methodCode)) {
+            throw new RuntimeException("计算方式字的指令长度不合规");
+        } else {
+            return methodCode;
         }
     }
 
