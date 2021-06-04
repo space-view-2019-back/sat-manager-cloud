@@ -88,6 +88,7 @@ public class BaseInstructionClient extends BaseClient {
         InstructionDataMessage sendData = new InstructionDataMessage();
         sendData.setSatelliteId(satellite.getId());
         sendData.setTelemetryPlanId(planId);
+        sendData.setQueueDesc("卫星未接收到测控中心的数据，指令队列暂停..");
         sendData.setSatelliteName(satellite.getCnName());
         sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         /* 通知指令微服务，暂停执行指令队列*/

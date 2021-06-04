@@ -3,9 +3,10 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.EqualsAndHashCode;    
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ public class SUser implements Serializable {
     /**
      * 用户账号
      */
+    @JsonAlias("user_name")
     private String username;
 
     /**

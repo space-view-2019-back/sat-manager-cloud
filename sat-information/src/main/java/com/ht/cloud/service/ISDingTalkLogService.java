@@ -31,6 +31,6 @@ public interface ISDingTalkLogService extends IService<SDingTalkLog> {
      *            是否发送成功
      * @return
      */
-    SDingTalkLog save(DingTalkLogEnum dingTalkLogEnum, String title, String content, String webhook, Long satelliteId,
-        Boolean isSendSuccess);
+    SDingTalkLog save(DingTalkLogEnum dingTalkLogEnum, String title, String content, String webhook,
+        Long satelliteId,Long robotId, Boolean isSendSuccess);
 }

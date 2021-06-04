@@ -9,7 +9,8 @@ import lombok.Getter;
      
      STOP(0,"中止"),
      SUSPEND(1,"暂停"),
-     NORMAL(2,"正常");
+     NORMAL(2,"正常"),
+     UN_TRANSIT(3,"未过境");
      
      private Integer status;
      

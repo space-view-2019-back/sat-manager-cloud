@@ -65,7 +65,7 @@ public class InstructionMessageConsumer {
                                 /*如果队列是发送暂停状态，继续发送*/
                                 if (ObjectUtils.isNotEmpty(thread) && thread.isSuspend() && !thread.isStop()) {
                                     try {
-                                        thread.resumeThread();
+                                        thread.resumeThread(message.getQueueDesc());
                                     } catch (Exception e) {
                                         log.error(e.getMessage(), e);
                                     }
@@ -74,7 +74,7 @@ public class InstructionMessageConsumer {
                                     // 放入map ,线程启动
                                     InstructionSendCenter.satIdSendThreadMap.put(message.getTelemetryPlanId(), thread);
                                     try {
-                                        thread.start();
+                                        thread.init(true);
                                     } catch (Exception e) {
                                         log.error(e.getMessage(), e);
                                     }
@@ -90,7 +90,7 @@ public class InstructionMessageConsumer {
                                             thread.isStop());
                                     } else {
                                         try {
-                                            thread.suspendThread();
+                                            thread.suspendThread(message.getQueueDesc());
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }
@@ -108,7 +108,7 @@ public class InstructionMessageConsumer {
                                         log.info("{} 已经停止，无须再次停止！！", thread.getName());
                                     } else {
                                         try {
-                                            thread.stopThread();
+                                            thread.stopThread(message.getQueueDesc());
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }

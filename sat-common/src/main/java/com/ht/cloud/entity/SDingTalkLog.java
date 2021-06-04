@@ -56,6 +56,11 @@ public class SDingTalkLog implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
+    
+    /**
+     * 机器人ID
+     */
+    private Long robotId;
 
     /**
      * 是否成功发送消息到钉钉群

@@ -170,4 +170,10 @@ public class BDataTransmissionTask implements Serializable {
     @TableField(exist = false)
     private BTelemetryPlan scheduledPlan;
     
+    /**
+     * b_satellite表中satelliteId对应的实体
+     */
+    @TableField(exist = false)
+    private BSatellite satellite;
+    
 }

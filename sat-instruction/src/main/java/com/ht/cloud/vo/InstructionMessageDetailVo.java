@@ -24,18 +24,6 @@ public class InstructionMessageDetailVo extends InstructionMessageVo implements 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
 
-    /**
-     * 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
-     *	1  暂停状态，可以发送指令和操作【暂停】按钮 ，显示【开始】按钮
-     *	2  正常状态，不可以发送指令和操作【开始】按钮，显示【暂停】按钮
-     */
-    private Integer queueStatus = 2; 
-    
-    
-    /**
-     * 队列描述
-     */
-    private String queueStatusDesc; 
     
     /**
      * 1 自动发送指令 2 听口令指令';

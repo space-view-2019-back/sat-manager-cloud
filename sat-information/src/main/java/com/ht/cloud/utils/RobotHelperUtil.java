@@ -58,7 +58,7 @@ public class RobotHelperUtil {
         }
         markdownText.append(msg.getContent());
         /* 输出发送到钉钉的消息到日志中 */
-        log.info(markdownText.toString());
+//        log.info(markdownText.toString());
 
         OapiRobotSendRequest request = new OapiRobotSendRequest();
         if (!CollectionUtils.isEmpty(msg.getMobileList())) {
@@ -91,7 +91,7 @@ public class RobotHelperUtil {
         /* 记录钉钉消息 */
         Boolean isSendSuccess = (null != response && response.isSuccess());
         SDingTalkLog ety = ServiceUtil.util.dingTalkLogService.save(DingTalkLogEnum.getEntityByCode(msg.getType()),
-            msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(), isSendSuccess);
+            msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(),robot.getId(), isSendSuccess);
 
         // 推送至日志MQ,清除信息
         SServiceLog log =

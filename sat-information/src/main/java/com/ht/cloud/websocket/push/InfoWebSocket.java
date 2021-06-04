@@ -125,9 +125,13 @@ public class InfoWebSocket {
                     return;
                 }
             } else {
-                String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
-                if (null != parsms && parsms.length > 0) {
-                    clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
+                if(info.getClearParams()) {
+                    clientInfo.getParamsSet().clear();
+                }else {
+                    String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
+                    if (null != parsms && parsms.length > 0) {
+                        clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
+                    }
                 }
             }
             // 添加至map

@@ -1,6 +1,10 @@
 package com.ht.cloud.entity;
 
 import java.time.LocalDateTime;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+
 import java.io.Serializable;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -22,6 +26,7 @@ public class STelemetryPlanQueueLog implements Serializable {
     /**
      * 雪花ID
      */
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**

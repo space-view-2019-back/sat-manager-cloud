@@ -42,6 +42,11 @@ public class InstructionDataMessage implements Serializable{
      * 指令描述
      */
     private String description;
+    
+    /**
+     * 队列异常描述
+     */
+    private String queueDesc;
 	
     /**
      * 1-自动上注 2-手动上注
