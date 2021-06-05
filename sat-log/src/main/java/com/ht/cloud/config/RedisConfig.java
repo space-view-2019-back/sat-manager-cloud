@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
  * @author: JiachengLai
  * @create: 2021-03-17
  **/
-@Configuration
+//@Configuration
 public class RedisConfig extends BaseRedisConfig {
 
 }
