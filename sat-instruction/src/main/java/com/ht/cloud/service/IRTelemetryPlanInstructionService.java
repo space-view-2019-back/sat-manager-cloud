@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 
 /**
  * <p>
@@ -13,4 +13,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPlanInstruction> {
 
+    void updateTelemetryPlanInstruction(Integer sort,Integer size,Long  telemetryPlanId);
+    
 }

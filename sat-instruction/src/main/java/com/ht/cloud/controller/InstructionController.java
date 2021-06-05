@@ -208,7 +208,7 @@ public class InstructionController {
                 .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.STOP_SEND.getStatus())
                 .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus()).update();
+                .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus(), InstructionStatusEnum.REMOVE.getStatus()).update();
                 thread.stopThread("用户【["+ AuthUtil.getUserInfo(request).getUsername()+"】手动中止发送指令！！");
                 return CommonResponse.success();
             }
@@ -247,7 +247,7 @@ public class InstructionController {
                 return CommonResponse.error("请先暂停，再进行指令发送！！！");
             }
             //没有过境直接移除
-            telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc().concat("--手动移除"))
+            telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, dbPlanIns.getSendDesc()+"-手动移除")
             .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
             .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now()) 
             .eq(RTelemetryPlanInstruction::getId, insId).update();
@@ -312,7 +312,7 @@ public class InstructionController {
                     ety.setInstructionType(dbIns.getType());
                     ety.setContent(dbIns.getContent());
                     ety.setInstructionId(dbIns.getId());
-                    ety.setSort(dbPlanIns.getSort() + index);
+                    ety.setSort(dbPlanIns.getSort()+index+1);
                     ety.setDescription(dbIns.getName());
                     ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                     ety.setInsertTime(LocalDateTime.now());
@@ -325,8 +325,8 @@ public class InstructionController {
                     addList.add(ety);
                 }
                 /* 更新当前插入节点之后的指令排序 */
-                telemetryPlanInstructionService.lambdaUpdate().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                        .ge(RTelemetryPlanInstruction::getSort, dbPlanIns.getSort()).update();
+                telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbPlanIns.getSort(), insLists.size(), telemetryPlanId);
+                
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
                 if(insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {

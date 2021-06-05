@@ -1,10 +1,12 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 
 /**
  * <p>
@@ -16,5 +18,13 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetryPlanInstructionMapper, RTelemetryPlanInstruction> implements IRTelemetryPlanInstructionService {
+    
+    @Autowired
+    private RTelemetryPlanInstructionMapper telemetryPlanInstructionMapper;
+
+    @Override
+    public void updateTelemetryPlanInstruction(Integer sort, Integer size, Long telemetryPlanId) {
+        telemetryPlanInstructionMapper.updateTelemetryPlanInstruction(sort, size, telemetryPlanId);
+    }
 
 }
