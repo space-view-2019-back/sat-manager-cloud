@@ -19,6 +19,7 @@ COPY --from=builder /build/dependencies/ ./
 COPY --from=builder /build/snapshot-dependencies/ ./
 COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
+COPY target/classes/orekit-data ./orekit-data
 
 # 改为每个微服务对应的端口
 EXPOSE 8041
