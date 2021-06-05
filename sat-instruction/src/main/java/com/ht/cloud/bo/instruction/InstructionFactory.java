@@ -91,6 +91,15 @@ public class InstructionFactory {
     }
 
     /**
+     * 指令块转指令帧（用于前端页面自定义数据块或数据库中数据块发送）
+     *
+     * @param data 指令块
+     */
+    public String generateInstructionFrame(String data) {
+        return baseInstruction.generateInstructionFrame(data);
+    }
+
+    /**
      * 根据指令模板和指令配置生成程控指令块
      *
      * @param templateId b_instruction_template表id

@@ -26,6 +26,13 @@ public abstract class BaseInstruction {
     public abstract String generateIndirectInstruction(String indirectIns);
 
     /**
+     * 指令块转指令帧（用于前端页面自定义数据块或数据库中数据块发送）
+     *
+     * @param data 指令块
+     */
+    public abstract String generateInstructionFrame(String data);
+
+    /**
      * 根据指令模板和指令配置生成程控指令块
      *
      * @param templateId b_instruction_template表id

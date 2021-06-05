@@ -166,7 +166,8 @@ public class BNU1Instruction extends BaseInstruction {
      *
      * @param data 遥测注入数据
      */
-    private String generateInstructionFrame(String data) {
+    @Override
+    public String generateInstructionFrame(String data) {
         String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
