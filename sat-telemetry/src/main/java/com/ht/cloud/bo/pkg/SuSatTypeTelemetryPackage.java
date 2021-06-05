@@ -98,7 +98,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             String rawValue = this.getRawValue(JacksonUtil.parseObject(paramJson, BParam.class));
             /* 获取当前星时 */
             LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
-            LocalDateTime satelliteTime = baseLocalDateTime.plusSeconds(Integer.parseInt(rawValue, 16));
+            LocalDateTime satelliteTime = baseLocalDateTime.plusSeconds(Long.parseLong(rawValue, 16));
             /* 将星时放入缓存 */
             ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
                     , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime", DateUtil.formatByDefault(satelliteTime), 600);
@@ -134,6 +134,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 BParam bParam = params.get(finalI);
                 try {
                     /* 获取工程值，源码值，源码值详情 */
+                    if (bParam.getParaLen() == 0 || StrUtil.isEmpty(bParam.getParaMask())) {
+                        return;
+                    }
                     String rawValue = this.getRawValue(bParam);
                     Double unhandledParamValue = this.getUnhandledParamValue(bParam, rawValue);
                     Double paramValue = this.getParamValue(bParam, unhandledParamValue);
@@ -232,7 +235,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     char sign = rawValueBin.charAt(0);// 符号位
                     String numStr = rawValueBin.substring(1);// 数值
                     unhandledParamValue = (double) (Integer.parseInt(numStr, 2) * (sign == '0' ? 1 : -1));
-                } else if (ProcIdTypeEnum.DOUBLE == procId) {    // 双精度
+                } else {    // 双精度
                     // 转为double
                     unhandledParamValue = HexUtil.radixStr2Double(rawValueBin, 2);
                 }
