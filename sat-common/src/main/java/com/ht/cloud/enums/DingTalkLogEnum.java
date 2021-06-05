@@ -10,7 +10,9 @@ public enum DingTalkLogEnum {
     EXIT_ENTRY(2, "出入境提醒"),
     SERVICE_DISCONNECT(3, "与服务器断开连接"),
     PARAM_LOG(4, "参数日志"),
-    APPROVAL_LOG(5, "审批日志");
+    APPROVAL_LOG(5, "审批日志"),
+    AFTER_JUDGE_ERROR(6, "后判异常"),
+    SEND_TO_STATION(7, "指令发往地面站异常");
 
     private final Integer value;
     private final String desc;
