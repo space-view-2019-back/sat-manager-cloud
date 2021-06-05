@@ -1,5 +1,8 @@
 package com.ht.cloud.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -22,6 +25,7 @@ public class RUserSequenceInstruction implements Serializable {
     /**
      * 主键id-雪花算法
      */
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**

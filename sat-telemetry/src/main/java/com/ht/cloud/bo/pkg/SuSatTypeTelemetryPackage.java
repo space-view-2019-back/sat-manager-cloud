@@ -137,7 +137,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     String rawValue = this.getRawValue(bParam);
                     Double unhandledParamValue = this.getUnhandledParamValue(bParam, rawValue);
                     Double paramValue = this.getParamValue(bParam, unhandledParamValue);
-                    paramValue = Double.parseDouble(String.format("%.4f", paramValue)); // double/float精确到小数点后四位
+                    // paramValue = Double.parseDouble(String.format("%.4f", paramValue)); // double/float精确到小数点后四位
                     String paramValueDesc = this.getParamValueDesc(bParam, paramValue);
 
                     /* 构建BParamData */
@@ -304,12 +304,13 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 || (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
             return this.handleDescriptionType(param, paramValue.longValue());
         } else {
-            String paramValueStr = paramValue.toString();
             /* 若值中有科学计数e */
-            paramValueStr = new BigDecimal(paramValueStr).toString();
+            BigDecimal bigDecimal = new BigDecimal(paramValue);
+            String paramValueStr = bigDecimal.setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+
             /* 若值无小数，则去掉.0  */
-            if (paramValueStr.endsWith(".0")) {
-                paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 2);
+            if (paramValueStr.endsWith(".0000")) {
+                paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
             }
             /* 非描述类型直接加个单位 */
             return StrUtil.concat(true, paramValueStr, param.getParaUnit());
