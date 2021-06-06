@@ -53,7 +53,7 @@ public class BNU1Instruction extends BaseInstruction {
     public String generateIndirectInstruction(String indirectIns) {
         String indirectInsBlock = StrUtil.concat(true, "20", "06", "00", "01", indirectIns, "AA");
         String headerBin = StrUtil.concat(true, "00", "0", "0", "00",
-                HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode), 10)
+                HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode, 16), 10)
                 , "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
         String header = HexUtil.bin2Hex(headerBin);
         String errorControlCode = CalculateUtil.getXorSumForHex(header + indirectInsBlock); // 计算差错控制域
