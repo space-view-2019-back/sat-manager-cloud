@@ -47,5 +47,5 @@ public class RUserSequenceInstruction implements Serializable {
      * 快速队列包含的指令集合
      */
     @TableField(exist = false)
-    private List<BInstruction> instructionList;
+    private BInstruction instruction;
 }

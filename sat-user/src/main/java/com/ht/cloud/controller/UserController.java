@@ -4,9 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ErrorResponseEnum;
@@ -66,6 +64,8 @@ public class UserController {
     IBInstructionService instructionService;
     @Autowired
     IRUserSequenceInstructionService userSequenceInstructionService;
+    @Autowired
+    ISMenuService menuService;
 
     /**
      * 登录
@@ -338,9 +338,9 @@ public class UserController {
     @RequestMapping("/isPass")
     public CommonResponse<Object> isPass(HttpServletRequest request, String url) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
-        List<SMenu> menuList = JacksonUtil.parseObject(menuListJson.toString(), new TypeReference<List<SMenu>>() {
-        });
+        // Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
+        //获取用户的菜单
+        List<SMenu> menuList = menuService.getMenuByUserId(userId);
         long count = menuList.stream().filter(e -> e.getUrl().equals(url)).count();
         if (url.contains("/telemetryDisplay")) { // 由参数权限动态生成的菜单不在s_menu表中 直接放行
             return CommonResponse.success(menuList);
@@ -473,8 +473,8 @@ public class UserController {
         for (RUserSequence userSequence : sequenceList) {
             userSequenceInstructions = userSequenceInstructionService.lambdaQuery().eq(RUserSequenceInstruction::getSequenceId, userSequence.getId()).list();
             for (RUserSequenceInstruction userSequenceInstruction : userSequenceInstructions) {
-                List<BInstruction> instructionList = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).list();
-                userSequenceInstruction.setInstructionList(instructionList);
+                BInstruction instruction = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).one ();
+                userSequenceInstruction.setInstruction(instruction);
             }
             userSequence.setUserSequenceInstructions(userSequenceInstructions);
         }
