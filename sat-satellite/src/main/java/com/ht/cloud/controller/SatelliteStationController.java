@@ -16,7 +16,10 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -118,14 +121,14 @@ public class SatelliteStationController {
         List<BStation> stations = new ArrayList<>();
         List<BSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().eq(BSatelliteStation::getSatelliteId, satelliteId).list();
         for (BSatelliteStation satelliteStation : satelliteStations) {
-            Long stationId = satelliteStation.getStationId();
-            stations = stationService.lambdaQuery().eq(BStation::getId, stationId).eq(BStation::getId, stationId).list();
-            for (BStation station : stations) {
-                List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, station.getId()).
-                        eq(RStationDetail::getFunction, functions).list();
-                station.setStationDetails(stationDetails);
+            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, satelliteStation.getStationId()).eq(RStationDetail::getFunction, functions).list();
+            for (RStationDetail stationDetail : stationDetails) {
+                BStation station = stationService.lambdaQuery().eq(BStation::getId, stationDetail.getStationId()).one();
+                List<RStationDetail> stationDetails1 = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, station.getId()).list();
+                station.setStationDetails(stationDetails1);
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
                 station.setProvider(provider);
+                stations.add(station);
             }
         }
         return CommonResponse.success(stations);
