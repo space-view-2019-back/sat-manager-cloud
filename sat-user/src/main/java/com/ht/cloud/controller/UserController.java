@@ -445,7 +445,7 @@ public class UserController {
 
         /*新增指令-快速列表中间表*/
         //将接收到的数据转成list
-        List<RUserSequenceInstruction> list = JSONArray.parseArray(insList,RUserSequenceInstruction.class);
+        List<RUserSequenceInstruction> list = JSONArray.parseArray(insList, RUserSequenceInstruction.class);
         for (RUserSequenceInstruction userSequenceInstruction : list) {
             userSequenceInstruction.setSequenceId(sequence.getId());
             userSequenceInstructionService.save(userSequenceInstruction);
@@ -469,21 +469,14 @@ public class UserController {
         List<RUserSequence> sequenceList = userSequenceService.lambdaQuery().eq(RUserSequence::getUserId, userId)
                 .eq(RUserSequence::getSatelliteId, satelliteId).orderByAsc(RUserSequence::getSort).list();
         //获取列表中包含的instruction
+        List<RUserSequenceInstruction> userSequenceInstructions = new ArrayList<>();
         for (RUserSequence userSequence : sequenceList) {
-            List<BInstruction> instructions = new ArrayList<>();
-            List<RUserSequenceInstruction> userInstructionSequences = userSequenceInstructionService.lambdaQuery().
-                    eq(RUserSequenceInstruction::getSequenceId, userSequence.getId()).list();
-            for (RUserSequenceInstruction userInstructionSequence : userInstructionSequences) {
-                List<BInstruction> instruction = instructionService.lambdaQuery().
-                        eq(BInstruction::getId, userInstructionSequence.getInstructionId()).list();
-                for (BInstruction bInstruction : instruction) {
-                    bInstruction.setInstructionSendType(userInstructionSequence.getInstructionSendType());
-                }
-                if (CollectionUtil.isNotEmpty(instruction)) {
-                    instructions.addAll(instruction);
-                }
+            userSequenceInstructions = userSequenceInstructionService.lambdaQuery().eq(RUserSequenceInstruction::getSequenceId, userSequence.getId()).list();
+            for (RUserSequenceInstruction userSequenceInstruction : userSequenceInstructions) {
+                List<BInstruction> instructionList = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).list();
+                userSequenceInstruction.setInstructionList(instructionList);
             }
-            userSequence.setInstructionList(instructions);
+            userSequence.setUserSequenceInstructions(userSequenceInstructions);
         }
         return CommonResponse.success(sequenceList);
     }

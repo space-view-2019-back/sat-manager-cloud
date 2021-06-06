@@ -7,10 +7,11 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -42,6 +43,9 @@ public class RUserSequenceInstruction implements Serializable {
      * 指令发送类型
      */
     private Integer instructionSendType;
-
-
+    /**
+     * 快速队列包含的指令集合
+     */
+    @TableField(exist = false)
+    private List<BInstruction> instructionList;
 }

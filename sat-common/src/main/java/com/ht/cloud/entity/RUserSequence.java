@@ -54,10 +54,11 @@ public class RUserSequence implements Serializable {
     private Integer sort;
     /*==========================自定义参数===========================*/
     /**
-     * 快速队列包含的指令集合
+     * 快速队列内容
      */
     @TableField(exist = false)
-    private List<BInstruction> instructionList;
+    private List<RUserSequenceInstruction> userSequenceInstructions;
+
 
 
 }
