@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -61,6 +62,12 @@ public class BInstruction implements Serializable {
      * 指令类型
      */
     private String category;
+
+    /**
+     * 指令发送类型
+     */
+    @TableField(exist = false)
+    private Integer instructionSendType;
 
 
 }

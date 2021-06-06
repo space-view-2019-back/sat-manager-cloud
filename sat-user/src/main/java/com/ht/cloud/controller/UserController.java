@@ -476,6 +476,9 @@ public class UserController {
             for (RUserSequenceInstruction userInstructionSequence : userInstructionSequences) {
                 List<BInstruction> instruction = instructionService.lambdaQuery().
                         eq(BInstruction::getId, userInstructionSequence.getInstructionId()).list();
+                for (BInstruction bInstruction : instruction) {
+                    bInstruction.setInstructionSendType(userInstructionSequence.getInstructionSendType());
+                }
                 if (CollectionUtil.isNotEmpty(instruction)) {
                     instructions.addAll(instruction);
                 }
