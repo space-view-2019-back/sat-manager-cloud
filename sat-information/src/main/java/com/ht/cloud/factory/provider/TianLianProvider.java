@@ -147,8 +147,8 @@ public class TianLianProvider extends BaseProvider {
         // 数据域长度
         dataBlock.append(HexUtil
             .reverseHex(HexUtil.toFixedLengthHexString(dataLength.longValue(), dataLenthConfig.getCodeLength())));
-        // 数据域
-        dataBlock.append(HexUtil.reverseHex(telemetryData));
+        //  数据域【不需要高低字节互转】
+        dataBlock.append(telemetryData);
         return dataBlock.toString();
     }
 

@@ -1,15 +1,11 @@
 package com.ht.cloud.netty.client.instruction;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import com.ht.cloud.bo.CRTInstructionData;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
@@ -52,29 +48,19 @@ public class BaseInstructionClient extends BaseClient {
     /**
      * 获取本圈次指令
      */
-    public void getInstructions(BSatellite satellite) {
+    public void getInstructions(BSatellite satellite,Long telemetryId) {
         log.info("{} 开始获取圈次指令", satellite.getCnName());
-        /* 查看本次参数接收有无对应圈次 */
-        LocalDateTime now = LocalDateTime.now();
-        List<BTelemetryPlan> planList =
-            ServiceUtil.util.telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId)
-                .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
-                .eq(BTelemetryPlan::getSatelliteId, satellite.getId()).orderByAsc(BTelemetryPlan::getScheduledStartTime)
-                .list();
-        if (!planList.isEmpty()) {
-            // 获取当前圈次
-            BTelemetryPlan currentPlan = planList.get(0);
-            InstructionDataMessage sendData = new InstructionDataMessage();
-            sendData.setProviderId(this.getProvider().getId());
-            sendData.setSatelliteId(satellite.getId());
-            sendData.setTelemetryPlanId(currentPlan.getId());
-            sendData.setSatelliteName(satellite.getCnName());
-            sendData.setDescription(DateUtil.currentSeconds()+"  PREJUDGE_GOING");
-            sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
-            /* 通知指令微服务，开始执行指令队列 */
-            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-            log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),getProvider().getId(), sendData.getTelemetryPlanId());
-        }
+        InstructionDataMessage sendData = new InstructionDataMessage();
+        sendData.setProviderId(this.getProvider().getId());
+        sendData.setSatelliteId(satellite.getId());
+        sendData.setTelemetryPlanId(telemetryId);
+        sendData.setSatelliteName(satellite.getCnName());
+        sendData.setDescription(DateUtil.currentSeconds()+"  PREJUDGE_GOING");
+        sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+        /* 通知指令微服务，开始执行指令队列 */
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+        log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),getProvider().getId(), sendData.getTelemetryPlanId());
+    
     }
 
     /**
@@ -103,10 +89,8 @@ public class BaseInstructionClient extends BaseClient {
         Object ackObj =  null;
         try {
             // 指令发送
-            String sendData = new CRTInstructionData(data.getRawContent()).toString();
-//            log.info("待发送数指令内容：{}", sendData);
             /*格式包装*/
-            sendData = this.getProviderFactory().generateTelemetryInstructionData(sendData);
+            String sendData = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
             data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
                 ByteBuf byteBuf = Unpooled.buffer();
@@ -115,6 +99,12 @@ public class BaseInstructionClient extends BaseClient {
             } else {
                 this.sendData(sendData);
             }
+            /*更新发送到测控中心的内容*/
+            ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
+                .set(RTelemetryPlanInstruction::getContentSend, sendData)
+                .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
+                .update();
+            
             /*3秒内没有拿到应答值，直接认为失败*/
             for (int index = 0; index < 60; index++) {
                 ThreadUtil.safeSleep(50);
@@ -146,6 +136,5 @@ public class BaseInstructionClient extends BaseClient {
         log.info("{} ==> {}", ACK_REDIS_KE, success);
         ServiceUtil.util.redisService.set(ACK_REDIS_KE,success.toString());
     }
-
     
 }

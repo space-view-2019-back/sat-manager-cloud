@@ -41,7 +41,7 @@ public class InstructionMessageDetailVo extends InstructionMessageVo implements 
     private List<InstructionParamVo> paramData;
     
     public void clearMsg() {
-        this.judgeLog = null;
+//        this.judgeLog = null;
         this.paramData = null;
     }
 

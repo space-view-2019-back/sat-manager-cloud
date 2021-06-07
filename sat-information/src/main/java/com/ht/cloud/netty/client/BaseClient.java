@@ -119,7 +119,7 @@ public class BaseClient {
                 this.onConnectSuccess();
             } else {
                 this.onConnectFail();
-                log.info("{}【服务器】连接失败，100毫秒后自动重连",clientDesc);
+                log.debug("{}【服务器】连接失败，100毫秒后自动重连",clientDesc);
                 futureListener.channel().eventLoop().schedule(this::doConnect, 100, TimeUnit.MILLISECONDS);
             }
         });
@@ -153,8 +153,6 @@ public class BaseClient {
     protected void onConnectFail() {
         connectFailTimes++;
         // 首次连接失败 或者连接次数超过10次，仍未连接成功
-        log.info("{} {}:{} 尝试连接次数==>> {}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(),
-            connectFailTimes);
         if (!isConnectInterrupted || connectFailTimes > 10) {
             DingTalkMessage msg = new DingTalkMessage(providerTcp.getSatelliteId(), clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
                 DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
@@ -162,6 +160,7 @@ public class BaseClient {
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
+            log.info("{} {}:{} 尝试连接次数", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort());
         }
         this.isConnectInterrupted = true;
     }

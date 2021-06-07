@@ -36,6 +36,16 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令内容
      */
     private String content;
+    
+    /**
+     * 指令包装后内容
+     */
+    private String contentBlock;
+    
+    /**
+     * 指令发送到地面站内容
+     */
+    private String contentSend;
 
     /**
      * 若为直接/间接指令，则填对应b_instruction表中id

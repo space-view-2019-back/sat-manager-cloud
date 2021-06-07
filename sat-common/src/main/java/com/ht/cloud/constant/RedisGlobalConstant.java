@@ -133,6 +133,11 @@ public class RedisGlobalConstant {
 	public static String STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
 
 	/**
+     * key-server name INFORMATION 供应商下卫星接收遥测标记
+     */
+    public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE:PROVIDER%s:SATELLITE%s";
+	
+	/**
 	 * key-server name INFORMATION 卫星接受遥测帧开始时间
 	 */
 	public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";

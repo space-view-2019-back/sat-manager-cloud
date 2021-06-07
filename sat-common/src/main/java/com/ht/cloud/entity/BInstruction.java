@@ -38,7 +38,7 @@ public class BInstruction implements Serializable {
     private String name;
 
     /**
-     * 指令类型  0-直接指令  1-间接指令 3-上注数据块
+     * 指令类型 1-直接指令 2-间接指令 3-程控数据块 4-程控指令块
      */
     private Integer type;
 

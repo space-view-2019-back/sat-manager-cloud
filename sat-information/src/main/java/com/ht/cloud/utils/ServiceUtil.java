@@ -10,6 +10,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.service.RocketMQService;
@@ -45,6 +46,9 @@ public class ServiceUtil {
 
     @Autowired
     public IBProviderFrameConfigService providerFrameConfigService;
+    
+    @Autowired
+    public IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     @Autowired
     public IBTleService tleService;

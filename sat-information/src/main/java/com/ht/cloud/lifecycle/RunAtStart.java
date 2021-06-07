@@ -1,5 +1,6 @@
 package com.ht.cloud.lifecycle;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import com.ht.cloud.netty.client.receive.BaseReceiveClientInitializer;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.ServiceUtil;
@@ -44,6 +46,9 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     public IBProviderService providerService;
+    
+    @Autowired
+    public IBSatelliteService satelliteService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -60,7 +65,24 @@ public class RunAtStart implements ApplicationRunner {
     public void tmpRefreshTleInfo() {
         TleUtil.getLatestTleData();
     }
-
+    
+    
+    /**
+     * 校验卫星离境
+     */
+    @Scheduled(cron = "0/10 * * * * ?")
+    public void validateSatelliteExit() {
+        for (BProviderTcp bProviderTcp : insTcpList) {
+            String receiveKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(),bProviderTcp.getSatellite().getEnName());
+            if(!redisService.hasKey(receiveKey)) {
+                satelliteService.validateSatelliteExit(bProviderTcp.getProvider(),
+                    bProviderTcp.getSatellite());
+            }
+        }
+    }
+    private List<BProviderTcp> insTcpList = new ArrayList<>();
+    
     private void runNettyClientFactory(boolean isTestMode) {
 
         List<BProviderTcp> sendInstructionlist =
@@ -91,6 +113,7 @@ public class RunAtStart implements ApplicationRunner {
                     log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
                     redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
+                    insTcpList.add(receiveClientInfo);
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
                         // 遥测接收对象实例化
@@ -127,6 +150,11 @@ public class RunAtStart implements ApplicationRunner {
         String timeKey =
             String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getProvider().getEnName());
         ServiceUtil.util.redisService.del(timeKey);
+        
+        String telemetryKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getSatelliteId());
+        ServiceUtil.util.redisService.del(telemetryKey);
+        
     }
 
     private void runNettyServerFactory(boolean isTestMode) {
@@ -141,6 +169,9 @@ public class RunAtStart implements ApplicationRunner {
     
     private void initServer(ProviderTcpTypeEnum tcpTypeEnum, List<BProviderTcp> rroviderTcpList) {
         for (BProviderTcp serverInfo : rroviderTcpList) {
+            if(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(serverInfo.getType())) {
+                insTcpList.add(serverInfo);
+            }
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 clearProviderTcpLog(serverInfo);
                 try {

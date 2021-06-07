@@ -13,7 +13,6 @@ import com.ht.cloud.utils.ServiceUtil;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
-import lombok.extern.slf4j.Slf4j;
 
 public class BaseInstructionHandler extends BaseHandler {
 
@@ -33,10 +32,6 @@ public class BaseInstructionHandler extends BaseHandler {
         /*补全卫星标识占位*/
         factory.parseHexData(HexUtil
             .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
-        // 重置计数
-        String redCountKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
-        ServiceUtil.util.redisService.del(redCountKey);
         /*只处理指令应答*/
         if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
             BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),

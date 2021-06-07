@@ -1,5 +1,21 @@
 package com.ht.cloud.controller;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -12,24 +28,24 @@ import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanQueueLog;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.enums.InsInsertTypeEnum;
+import com.ht.cloud.enums.InsSendTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.InsertInstructionVo;
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -39,6 +55,7 @@ import java.util.stream.Collectors;
  **/
 
 @RestController
+@Slf4j
 @RequestMapping("/instruction")
 public class InstructionController {
 
@@ -297,6 +314,15 @@ public class InstructionController {
                     }
                     /* 实体生成 */
                     RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
+                    try {
+                        CommonResponse<String> generateRet= generateInstruction(dbIns.getSatelliteId(), dbIns.getContent(), dbIns.getType());
+                        if(!generateRet.isStatus()) {
+                            return CommonResponse.error(generateRet.getMsg());
+                        }
+                        ety.setContentBlock(generateRet.getInfo());
+                    }catch (Exception e) {
+                       log.error(e.getMessage(),e);
+                    }
                     ety.setInstructionType(dbIns.getType());
                     ety.setContent(dbIns.getContent());
                     ety.setInstructionId(dbIns.getId());
@@ -314,7 +340,6 @@ public class InstructionController {
                 }
                 /* 更新当前插入节点之后的指令排序 */
                 telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbPlanIns.getSort(), insLists.size(), telemetryPlanId);
-                
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
                 if (insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {
@@ -335,6 +360,7 @@ public class InstructionController {
      * @return 返回key-指令类型 value-指令List的Map
      */
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
+    @SuppressWarnings("unchecked")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
         Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
                 eq(BInstruction::getSatelliteId, satelliteId).
@@ -362,6 +388,10 @@ public class InstructionController {
             //间接指令
             case INDIRECT_INSTRUCTION:
                 return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
+              //程控数据块  程控指令块
+            case PROGRAM_CONTROL_INSTRUCTION_BLOCK:
+            case PROGRAM_CONTROL_DATA_BLOCK:
+                return CommonResponse.success(instructionFactory.generateInstructionFrame(content));
             default:
                 break;
         }

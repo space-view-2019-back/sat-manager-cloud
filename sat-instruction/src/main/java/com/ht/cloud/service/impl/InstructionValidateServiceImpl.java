@@ -111,10 +111,10 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 	private  String validateModularAddition(BParamData paramData, String ruleDesc) {
 		String[] split = ruleDesc.split(",");
 		Double newParaValue = getNewParamData(paramData.getParamId()).getParamValue();
-		if(ParamValidateUtil.validateModularAddition(paramData.getParamValue().longValue(),newParaValue.longValue(), Long.valueOf(split[0]), Long.valueOf(split[1]))) {
+		if(ParamValidateUtil.validateModularAddition(paramData.getParamValue().longValue(),newParaValue.longValue(), Long.valueOf(split[0]), Long.valueOf(split[2]))) {
 			return StringUtil.ADD_STR+Long.valueOf(split[0]);
 		}
-		log.error("判断模加 出现错误。。。{} + {}==>>{}", paramData.getParamValue().longValue(),Long.valueOf(split[0]), newParaValue.longValue());
+		log.error("判断模加 出现错误。。。{} + {}==>>{} 【进制：{} 】", paramData.getParamValue().longValue(),Long.valueOf(split[0]), newParaValue.longValue(), Long.valueOf(split[2]));
 		return null;
 	}
 	

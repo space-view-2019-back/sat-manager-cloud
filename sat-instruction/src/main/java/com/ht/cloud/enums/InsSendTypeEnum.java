@@ -8,8 +8,9 @@ import lombok.Getter;
 public enum InsSendTypeEnum {
     
     AUTO(1,"自动发送"),
-    MANUAL(2,"听口令发送"),
-    UN_SEND(3,"只看不发送");
+    WAIT_INS(2,"听口令发送"),
+    UN_SEND(3,"只看不发送"),
+    MANUAL_SEND(4,"手动发送");
     
     private Integer insertType;
     
