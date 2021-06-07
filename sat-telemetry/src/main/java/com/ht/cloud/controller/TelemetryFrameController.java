@@ -76,12 +76,13 @@ public class TelemetryFrameController {
      */
     @ResponseBody
     @RequestMapping("/queryFrameQualityData")
-    public CommonResponse<?> query(Long telemetryPlanId) {
+    public CommonResponse<?> query(Long satelliteId, Long telemetryPlanId) {
         if (telemetryPlanId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
         }
         /* 根据圈次id查询遥测帧数据 */
         List<BFrameData> frameDataList = frameDataService.lambdaQuery()
+                .eq(BFrameData::getSatelliteId, satelliteId)
                 .eq(BFrameData::getTelemetryPlanId, telemetryPlanId)
                 .orderByAsc(BFrameData::getInsertTime)
                 .list();
