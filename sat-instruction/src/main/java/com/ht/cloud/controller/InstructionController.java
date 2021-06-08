@@ -297,8 +297,7 @@ public class InstructionController {
             List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList, new TypeReference<List<InsertInstructionVo>>() {
             });
             /* 插入指令的节点正确，并且含有插入指令 */
-            if (ObjectUtils.isNotEmpty(dbPlanIns)
-                    && ObjectUtils.isNotEmpty(insLists)) {
+            if (ObjectUtils.isNotEmpty(insLists)) {
                 /* 生成指令队列 */
                 List<RTelemetryPlanInstruction> addList = new ArrayList<>();
                 for (int index = 0; index < insLists.size(); index++) {
@@ -326,14 +325,21 @@ public class InstructionController {
                     ety.setInstructionType(dbIns.getType());
                     ety.setContent(dbIns.getContent());
                     ety.setInstructionId(dbIns.getId());
-                    ety.setSort(dbPlanIns.getSort()+index+1);
                     ety.setDescription(dbIns.getName());
                     ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                     ety.setInsertTime(LocalDateTime.now());
                     ety.setInstructionSendType(insVo.getSendType());
-                    ety.setTelemetryPlanId(dbPlanIns.getTelemetryPlanId());
-                    ety.setTaskType(dbPlanIns.getTaskType());
-                    ety.setTaskId(dbPlanIns.getTaskId());
+                    if(null != dbPlanIns) {
+                        ety.setSort(dbPlanIns.getSort()+index+1);
+                        ety.setTelemetryPlanId(dbPlanIns.getTelemetryPlanId());
+                        ety.setTaskType(dbPlanIns.getTaskType());
+                        ety.setTaskId(dbPlanIns.getTaskId());
+                    }else {
+                        ety.setSort(index+1);
+                        ety.setTelemetryPlanId(validateTelemetryPlanId);
+                        ety.setTaskType(1);
+                        ety.setTaskId(validateTelemetryPlanId);
+                    }
                     ety.setSendType(2);
                     ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
                     addList.add(ety);

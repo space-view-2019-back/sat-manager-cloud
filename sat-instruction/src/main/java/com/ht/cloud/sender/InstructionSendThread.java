@@ -788,6 +788,9 @@ public class InstructionSendThread extends Thread {
      * @return 返回对应的元素
      */
     public RTelemetryPlanInstruction getNodeInstruction(InsInsertTypeEnum insertType) {
+        if(instructionList.isEmpty()) {
+            return null;
+        }
         switch (insertType) {
             case FIRST_NODE:
                 return instructionList.peekFirst();
@@ -827,7 +830,7 @@ public class InstructionSendThread extends Thread {
      */
     public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
         //计算出当前的节点位置
-        int curInsIndex = 0;
+        int curInsIndex = -1;
         for (int index = 0; index < messageHeader.getMessageList().size(); index++) {
             InstructionMessageDetailVo  item = messageHeader.getMessageList().get(index);
             if(item.getId().equals(currInstruction.getId())) {
@@ -836,7 +839,7 @@ public class InstructionSendThread extends Thread {
             }
         }
         messageHeader.getMessageList().addAll(curInsIndex+1,getInsMsgList(data));
-        this.instructionList.addAll(1, data);
+        this.instructionList.addAll(curInsIndex == -1 ? 0: 1, data);
         pushCurrentQueueMessage();
     }
 }
