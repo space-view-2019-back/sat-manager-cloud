@@ -149,6 +149,12 @@ public interface IRedisService {
      */
     List<Object> lRange(String key, long start, long end);
 
+
+    /**
+     * 从List中删除数据从开头开始删除end个数据
+     */
+    void ltrim(String key, long end);
+
     /**
      * 获取List结构的长度
      */
@@ -168,7 +174,7 @@ public interface IRedisService {
      * 向List结构中添加属性
      */
     Long lPush(String key, Object value, long time);
-    
+
     /**
      * 向List结构中左侧添加属性
      */
@@ -188,9 +194,10 @@ public interface IRedisService {
      * 从List结构中移除属性
      */
     Long lRemove(String key, long count, Object value);
-    
+
     /**
      * 发布消息
+     *
      * @param channel
      * @param message
      */

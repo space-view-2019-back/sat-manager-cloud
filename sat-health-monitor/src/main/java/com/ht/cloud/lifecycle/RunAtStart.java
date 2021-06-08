@@ -1,23 +1,20 @@
 package com.ht.cloud.lifecycle;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -32,28 +29,24 @@ import java.util.stream.Collectors;
 @Component
 public class RunAtStart implements ApplicationRunner {
     @Autowired
-    IBParamDataService paramDataService;
-    @Autowired
-    IRedisService redisService;
-    @Autowired
-    private IBParamDataService ibParamDataService;
+    private IBParamDataService paramDataService;
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-    private IBParamRuleService ibParamRuleService;
-    @Autowired
     private IRUserParamService userParamService;
     @Autowired
-    IBParamService paramService;
+    private IBParamService paramService;
+    @Autowired
+    private IRedisService redisService;
 
     @Override
     public void run(ApplicationArguments args) {
         this.partitionBParamDataTable();
-        this.cacheParamRule();
-        this.cacheParam();
-        this.cacheBSatellites();
+        // this.partitionBPrameDataParamIdTable();
+        CacheUtil.initSatelliteIdSatelliteJsonMap();
+        CacheUtil.initParamIdParamJsonMap();
+        CacheUtil.initParamIdRuleJsonsMap();
         this.initUserParamCache();
-        this.partitionBPrameDataParamIdTable();
     }
 
     /**
@@ -61,7 +54,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void partitionBParamDataTable() {
         satelliteService.list().forEach(sat -> {
-            ibParamDataService.createSatelliteIdListPartitionTable(sat.getId());
+            paramDataService.createSatelliteIdListPartitionTable(sat.getId());
         });
     }
 
@@ -70,68 +63,8 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void partitionBPrameDataParamIdTable() {
         paramService.list().forEach(param -> {
-            ibParamDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
+            paramDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
         });
-    }
-
-    /**
-     * 创建b_param_data表和b_param_data表的satellite_id List分区
-     */
-    private void partitionTable() {
-        /*从Redis里获取数据,判断数据,进行表分区*/
-        String paramList = (String) redisService.get(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT);
-        List<BParam> bParamList = JacksonUtil.parseObject(paramList, new TypeReference<List<BParam>>() {
-        });
-
-        List<BSatellite> satellites = new ArrayList<>();
-        BSatellite ety = new BSatellite();
-        ety.setId(1L);
-        satellites.add(ety);
-        satellites.forEach(item -> {
-            Long satelliteId = item.getId();
-            paramDataService.createSatelliteIdListPartitionTable(satelliteId.longValue());
-        });
-        satellites.forEach(item -> {
-            Long satelliteId = item.getId();
-            paramDataService.createInsertTimeRangePartitionTable(satelliteId.longValue());
-        });
-    }
-
-    /**
-     * 缓存所有参数的rule
-     * key paramId
-     */
-    public void cacheParamRule() {
-        List<BParamRule> paramRuleList = ibParamRuleService.list();
-        Map<Long, List<BParamRule>> paramIdRulesMap = paramRuleList.stream().collect(Collectors.groupingBy(BParamRule::getParamId));
-        Map<String, String> paramIdRulesJsonMap = new HashMap<>();
-        paramIdRulesMap.forEach((key, value) -> {
-            paramIdRulesJsonMap.put(String.valueOf(key), JacksonUtil.toJsonString(value));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramIdRulesJsonMap);
-    }
-
-    /**
-     * 缓存所有参数信息
-     */
-    public void cacheParam() {
-        List<BParam> allParam = paramService.list();
-        Map<String, String> idBParamMap = new HashMap<>();
-        allParam.forEach(param -> {
-            idBParamMap.put(String.valueOf(param.getId()), JacksonUtil.toJsonString(param));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, idBParamMap);
-    }
-
-    /**
-     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-     */
-    public void cacheBSatellites() {
-        Map<String, String> satelliteIdBSatelliteMap = new HashMap<>();
-        satelliteService.list().forEach(satellite -> {
-            satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, satelliteIdBSatelliteMap);
     }
 
     /**
@@ -139,6 +72,28 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void initUserParamCache() {
         userParamService.initUserParamCache();
+    }
+
+    @Scheduled(fixedDelay = 500)
+    public void synchronizeParamDataToPg() {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
+            if (dataSize == 0) {
+                return;
+            }
+            Long operateSize;
+            if (dataSize > 10000) {
+                operateSize = 10000L;
+            } else {
+                operateSize = dataSize;
+            }
+            List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
+            redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
+
+            List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
+            this.paramDataService.saveBatch(paramDataList);
+            log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize);
+        });
     }
 }
 

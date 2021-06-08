@@ -37,11 +37,12 @@ public class RUserParam implements Serializable {
      * 用户订阅卫星参数ID
      */
     private Long paramId;
+
     /**
      * 用户订阅卫星id
      */
     private Long satelliteId;
-    
+
     @TableField(exist = false)
     private String mobile;
 

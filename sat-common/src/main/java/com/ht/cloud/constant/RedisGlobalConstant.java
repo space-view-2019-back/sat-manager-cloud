@@ -6,256 +6,261 @@ package com.ht.cloud.constant;
  */
 public class RedisGlobalConstant {
 
-	/*
-	 * ===================== sat-telemetry模块Redis Keys
-	 * ========================================
-	 */
-	/**
-	 * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
-	 * 星时 field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
-	 * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
-	 */
-	public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
+    /*
+     * ===================== sat-telemetry模块Redis Keys
+     * ========================================
+     */
+    /**
+     * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
+     * 星时 field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
+     * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
+     */
+    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
-	/**
-	 * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
-	 */
-	public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTelemetryFormat";
+    /**
+     * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
+     */
+    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTelemetryFormat";
 
-	/**
-	 * key-satelliteId field-pkgFlag value-bPkgJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-pkgFlag value-bPkgJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
 
-	/**
-	 * key-satelliteId field-pkgCode(paramCode.substring(0,2)) value-bParamsJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-pkgCode(paramCode.substring(0,2)) value-bParamsJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
-	/**
-	 * key-satelliteId field-paraCode value-bParamJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-paraCode value-bParamJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
-	/**
-	 * key-satelliteId field-code value-bCurveJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE = "SMC:TELEMETRY:BCURVE:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-code value-bCurveJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE = "SMC:TELEMETRY:BCURVE:SATELLITEID:%s";
 
-	/**
-	 * key-satelliteId field-curveId value-bCurvePointsJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS = "SMC:TELEMETRY:BCURVEPOINT:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-curveId value-bCurvePointsJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS = "SMC:TELEMETRY:BCURVEPOINT:SATELLITEID:%s";
 
-	/**
-	 * key-satelliteId field-code value-bSpecJson
-	 */
-	public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
+    /**
+     * key-satelliteId field-code value-bSpecJson
+     */
+    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
 
-	/**
-	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-	 */
-	public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
-	/* ================== sat-information模块Redis Keys ======================= */
-	public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
-	/**
-	 * key-d_enumerate lable
-	 * <p>
-	 * value - d_enumerate
-	 */
-	public static String HASH_SMC_INFORMATION_DENUMERATE_LABLE = "SMC:INFORMATION:DENUMERATE:LABLE:%S";
+    /**
+     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
+     */
+    public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
+    /* ================== sat-information模块Redis Keys ======================= */
+    public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
+    /**
+     * key-d_enumerate lable
+     * <p>
+     * value - d_enumerate
+     */
+    public static String HASH_SMC_INFORMATION_DENUMERATE_LABLE = "SMC:INFORMATION:DENUMERATE:LABLE:%S";
 
-	/**
-	 * key-b_satellite id value - b_satellite
-	 */
-	public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
+    /**
+     * key-b_satellite id value - b_satellite
+     */
+    public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
 
-	/**
-	 * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息
-	 */
-	public static String HASH_SMC_INFORMATION_BPARAM_SATELLITE_ID_PARA_CODE = "SMC:INFORMATION:BPARAM:SATELLITEID:%s:PARACODE:%s";
+    /**
+     * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息
+     */
+    public static String HASH_SMC_INFORMATION_BPARAM_SATELLITE_ID_PARA_CODE = "SMC:INFORMATION:BPARAM:SATELLITEID:%s:PARACODE:%s";
 
-	/**
-	 * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人级别
-	 */
-	public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:LEVEL:%s";
+    /**
+     * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人级别
+     */
+    public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:LEVEL:%s";
 
-	/**
+    /**
      * key - Provider Id ,供应商接口格式配置
      */
     public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
 
-	
-	/**
-	 * key satellite_id 据 satellite_id 获取对应的BInstructionFormat的对象
-	 */
-	public static String HASH_SMC_INFORMATION_BINSTRUCTION_FORMAT_SATELLITE_ID = "SMC:INFORMATION:BINSTRUCTIONFORMAT:SATELLITEID:%s";
 
-	/**
-	 * key BInstructionRule ID 据 id 获取对应的BInstructionRule的对象
-	 */
-	public static String HASH_SMC_INFORMATION_BINSTRUCTION_RULE_ID = "SMC:INFORMATION:BINSTRUCTIONRULE:ID:%s";
+    /**
+     * key satellite_id 据 satellite_id 获取对应的BInstructionFormat的对象
+     */
+    public static String HASH_SMC_INFORMATION_BINSTRUCTION_FORMAT_SATELLITE_ID = "SMC:INFORMATION:BINSTRUCTIONFORMAT:SATELLITEID:%s";
 
-	/**
-	 * key1 satellite_id key2 instruction_type 据 satellite_id和instruction_type
-	 * 获取对应的RSatelliteInstruction的对象
-	 */
-	public static String HASH_SMC_INFORMATION_SRATELLITE_INSTRUCTION_SATELLITE_ID_TYPE = "SMC:INFORMATION:RSATELLITE_INSTRUCTION:SATELLITEID:%s:TYPE:%s";
+    /**
+     * key BInstructionRule ID 据 id 获取对应的BInstructionRule的对象
+     */
+    public static String HASH_SMC_INFORMATION_BINSTRUCTION_RULE_ID = "SMC:INFORMATION:BINSTRUCTIONRULE:ID:%s";
 
-	/**
-	 * key btle id 据 id 获取对应的tle的对象
-	 */
-	public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
-	
+    /**
+     * key1 satellite_id key2 instruction_type 据 satellite_id和instruction_type
+     * 获取对应的RSatelliteInstruction的对象
+     */
+    public static String HASH_SMC_INFORMATION_SRATELLITE_INSTRUCTION_SATELLITE_ID_TYPE = "SMC:INFORMATION:RSATELLITE_INSTRUCTION:SATELLITEID:%s:TYPE:%s";
+
+    /**
+     * key btle id 据 id 获取对应的tle的对象
+     */
+    public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
+
     /**
      * key-server name INFORMATION 标示卫星是否正已经结束
      */
     public static String HASH_SMC_INFORMATION_TELEMETRY_END = "SMC:INFORMATION:TELEMETRY_END:%s";
-    
-	/**
-	 * key-server name INFORMATION 服务启动锁
-	 */
-	public static String STRING_SMC_INFORMATION_SERVER_LOCK = "SMC:INFORMATION:SERVERLOCK:%s";
-	
-	/**
-	 * key-server name INFORMATION 服务日志标记
-	 */
-	public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
 
-	/**
-	 * key - robot id 钉钉机器人发送消息数量记录
-	 */
-	public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT = "SMC:INFORMATION:DINGTALKROBOT:MSGCOUNT:%s";
+    /**
+     * key-server name INFORMATION 服务启动锁
+     */
+    public static String STRING_SMC_INFORMATION_SERVER_LOCK = "SMC:INFORMATION:SERVERLOCK:%s";
 
-	/**
-	 * key-server name INFORMATION 卫星没有可读数据时的统计
-	 */
-	public static String STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+    /**
+     * key-server name INFORMATION 服务日志标记
+     */
+    public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
 
-	/**
+    /**
+     * key - robot id 钉钉机器人发送消息数量记录
+     */
+    public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT = "SMC:INFORMATION:DINGTALKROBOT:MSGCOUNT:%s";
+
+    /**
+     * key-server name INFORMATION 卫星没有可读数据时的统计
+     */
+    public static String STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+
+    /**
      * key-server name INFORMATION 供应商下卫星接收遥测标记
      */
     public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE:PROVIDER%s:SATELLITE%s";
-	
-	/**
-	 * key-server name INFORMATION 卫星接受遥测帧开始时间
-	 */
-	public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
-	
-	/**
-	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
-	 */
-	public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%s:TELEMETRYPLAN";
-	
-	/**
+
+    /**
+     * key-server name INFORMATION 卫星接受遥测帧开始时间
+     */
+    public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+
+    /**
+     * SATELLITEID 卫星ID 存放当前卫星过境圈次
+     */
+    public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%s:TELEMETRYPLAN";
+
+    /**
      * 缓存测控中心应答状态
      */
     public static String STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE = "SMC:INFORMATION:PROVIDERACK:%s:SATELLITE:%s";
-    
-    
-	/**
+
+
+    /**
      * key Provider enname  存放供应商的的包序号
      */
     public static String STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE = "SMC:INFORMATION:PROVIDER:PACKAGESEQUENCE:%s";
-    
-	/**
-	 * 缓存订阅了某个参数的所有用户
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_PARAMID ="SMC:HEALTHMONITOR:USERPARAM:PARAMID";
-	/*
-	 * ===================== sat-health-monitor模块Redis Keys========================================
-	 */
-	/**
-	 * sat-health-monitor 微服务所用内容 paramId 参数ID 根据参数ID获取对应判读规则
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMID = "SMC:HEALTHMONITOR:PARAMID:%s";
-	/**
-	 * key satelliteId 根据satelliteId获取卫星所有的判读规则
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
-	public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
-	/**
-	 * key paramId 获取paramValue
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
-	public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
-	/**
-	 * KEY SATELLITE_ID 获取paramdate
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID = "SMC:PARAMFORMAT:SATELLITE:D:%s";
-	/**
-	 * key satelliteId 缓存所有的paramValue
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID = "SMC:HEALTHMONITOR:PARAMRULE:SATELLITEID:%s";
 
-	/**
-	 * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
-	
-	/**
-	 * 缓存参数ID 对应的订阅用户信息
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
-	
-	/*
-	 * ===================== sat-data-transmission模块Redis Keys ========================================
-	 */
-	/**
-	 * sat-data-transmission微服务所用内容 key-satelliteId field-自定义 value-自定义
-	 */
-	public static final String HASH_SMC_DATATRANSMISSION_CACHE_SATELLITEID = "SMC:DATATRANSMISSION:CACHE:%s";
+    /**
+     * 缓存订阅了某个参数的所有用户
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_PARAMID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
+    /*
+     * ===================== sat-health-monitor模块Redis Keys========================================
+     */
+    /**
+     * sat-health-monitor 微服务所用内容 paramId 参数ID 根据参数ID获取对应判读规则
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMID = "SMC:HEALTHMONITOR:PARAMID:%s";
+    /**
+     * key satelliteId 根据satelliteId获取卫星所有的判读规则
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
+    public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
+    /**
+     * key paramId 获取paramValue
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
+    public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
+    /**
+     * KEY SATELLITE_ID 获取paramdate
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID = "SMC:PARAMFORMAT:SATELLITE:D:%s";
+    /**
+     * key satelliteId 缓存所有的paramValue
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID = "SMC:HEALTHMONITOR:PARAMRULE:SATELLITEID:%s";
 
-	/**
-	 * field-satelliteId value-BDataTransmissionFrameConfigs
-	 */
-	public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
-	/**
-	 * 初始化参数判读规则到缓存
-	 */
-	public static final String HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT = "SMC:BPARAMRULE";
+    /**
+     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
 
-	/* ======================sat-user======================= */
-	/**
-	 * key userId 缓存用户信息
-	 */
-	public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
-	
-	
-	/**
-	 * key userID 缓存用户所拥有的菜单
-	 */
-	public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU:USERID";
-	/**
-	 * key paramId 缓存用户订阅的参数信息
-	 */
-	public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:SATELLITEID";
-	public static final String HASH_SMC_USER_PACKAGE = "SMC:USER:PACKAGE:SATELLITEID";
-	public static final String HASH_SMC_USER_USER ="SMC:USER:USER:USERID";
-	/* =====================sat-satellite====================== */
-	/**
-	 * key satellite 缓存所有的两行数
-	 */
-	public static final String HASH_SMC_SATELLITE_TLE_SATELLITE = "SMC:SATELLITE:TLE:SATELLITEID:%s";
+    /**
+     * 缓存参数ID 对应的订阅用户信息
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
 
-	/* ====================sat-instruction======================= */
-	/**
-	 * SATELLITEID 卫星ID TYPE:1-前判 2-后判 3-公共前判 4-公共后判 ID: b_instruction
-	 * 获取对应的BInstructionRule的对象
-	 */
-	public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%S:ID:%s";
+    /**
+     * 缓存待同步入库的paramData
+     */
+    public static final String LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE = "SMC:HEALTHMONITOR:PARAMDATA:TOSAVE";
 
-	/**
-	 * key : TELEMETRY_PLAN ID 圈次ID 
-	 * 缓存当前过境圈次的指令队列信息 InstructionMessageVo
-	 */
-	public static String HASH_SMC_INSTRUCTION_QUEUE_MESSAGE = "SMC:INSTRUCTION:QUEUEMESSAGE";
+    /*
+     * ===================== sat-data-transmission模块Redis Keys ========================================
+     */
+    /**
+     * sat-data-transmission微服务所用内容 key-satelliteId field-自定义 value-自定义
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_CACHE_SATELLITEID = "SMC:DATATRANSMISSION:CACHE:%s";
 
-	/**
-	 * SATELLITEID 卫星ID 存放当前卫星过境圈次
-	 */
-	public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
+    /**
+     * field-satelliteId value-BDataTransmissionFrameConfigs
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
+    /**
+     * 初始化参数判读规则到缓存
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT = "SMC:BPARAMRULE";
+
+    /* ======================sat-user======================= */
+    /**
+     * key userId 缓存用户信息
+     */
+    public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
+
+
+    /**
+     * key userID 缓存用户所拥有的菜单
+     */
+    public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU:USERID";
+    /**
+     * key paramId 缓存用户订阅的参数信息
+     */
+    public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:SATELLITEID";
+    public static final String HASH_SMC_USER_PACKAGE = "SMC:USER:PACKAGE:SATELLITEID";
+    public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
+    /* =====================sat-satellite====================== */
+    /**
+     * key satellite 缓存所有的两行数
+     */
+    public static final String HASH_SMC_SATELLITE_TLE_SATELLITE = "SMC:SATELLITE:TLE:SATELLITEID:%s";
+
+    /* ====================sat-instruction======================= */
+    /**
+     * SATELLITEID 卫星ID TYPE:1-前判 2-后判 3-公共前判 4-公共后判 ID: b_instruction
+     * 获取对应的BInstructionRule的对象
+     */
+    public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%S:ID:%s";
+
+    /**
+     * key : TELEMETRY_PLAN ID 圈次ID
+     * 缓存当前过境圈次的指令队列信息 InstructionMessageVo
+     */
+    public static String HASH_SMC_INSTRUCTION_QUEUE_MESSAGE = "SMC:INSTRUCTION:QUEUEMESSAGE";
+
+    /**
+     * SATELLITEID 卫星ID 存放当前卫星过境圈次
+     */
+    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
 
 }

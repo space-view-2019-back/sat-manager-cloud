@@ -1,14 +1,13 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.service.IRedisService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
-
-import com.ht.cloud.service.IRedisService;
 
 
 /**
@@ -161,6 +160,11 @@ public class RedisServiceImpl implements IRedisService {
     }
 
     @Override
+    public void ltrim(String key, long end) {
+        redisTemplate.opsForList().trim(key, end, -1L);
+    }
+
+    @Override
     public Long lSize(String key) {
         return redisTemplate.opsForList().size(key);
     }
@@ -199,15 +203,15 @@ public class RedisServiceImpl implements IRedisService {
         return redisTemplate.opsForList().remove(key, count, value);
     }
 
-	@Override
-	public void convertAndSend(String channel, Object message) {
-		redisTemplate.convertAndSend(channel, message);
-	}
+    @Override
+    public void convertAndSend(String channel, Object message) {
+        redisTemplate.convertAndSend(channel, message);
+    }
 
-	@Override
-	public Long lPushLeft(String key, Object value, long time) {
-		 Long index = redisTemplate.opsForList().leftPush(key, value);
-		 expire(key, time);
-		 return index;
-	}
+    @Override
+    public Long lPushLeft(String key, Object value, long time) {
+        Long index = redisTemplate.opsForList().leftPush(key, value);
+        expire(key, time);
+        return index;
+    }
 }
