@@ -634,8 +634,7 @@ public class InstructionSendThread extends Thread {
             log.error(e.getMessage(), e);
             return false;
         }
-//        boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
-        boolean isSuccess = true;
+        boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
         // 查询出Param用来做推送展示处理
         BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
         log.info("{}## ParamId【{}】 校验{}【{}】结果{}", msgType, rule.getParamId(), bParam.getParaCode(),

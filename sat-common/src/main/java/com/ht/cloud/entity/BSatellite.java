@@ -117,5 +117,11 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private String paramName;
+    
+    /**
+     * 卫星运行时间
+     */
+    @TableField(exist = false)
+    private String runTime;
 
 }
