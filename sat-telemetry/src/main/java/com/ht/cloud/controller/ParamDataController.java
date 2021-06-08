@@ -59,7 +59,7 @@ public class ParamDataController {
      * 获得历史遥测遥测参数数据(按照星时分组)
      *
      * @param paramIds        参数id数组
-     * @param paramIds        参数代号数组
+     * @param paraCodes       参数代号数组
      * @param paramType       错误标记 not null：查询所有不为null标记的数据
      * @param paramType       参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
      * @param timeType        查询时间类型 1-星上时间 2-插入时间
