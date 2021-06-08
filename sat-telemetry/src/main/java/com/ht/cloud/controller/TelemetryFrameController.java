@@ -15,10 +15,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -118,6 +115,28 @@ public class TelemetryFrameController {
             currentTime = currentTime.plusSeconds(1);
         }
 
-        return CommonResponse.success(resultList);
+        /*
+         * let timeArr = []
+         * let rightArr = []
+         * let wrongArr = []
+         * let emptyArr = []
+         */
+        Map<String, Object> echartsDataMap = new HashMap<>();
+        List<String> timeList = new ArrayList<>();
+        List<Integer> rightCountList = new ArrayList<>();
+        List<Integer> wrongCountList = new ArrayList<>();
+        List<Integer> emptyCountList = new ArrayList<>();
+        resultList.forEach(item -> {
+            timeList.add(DateUtil.formatByDefault(item.getCurrent()));
+            rightCountList.add(item.getRightCount());
+            wrongCountList.add(item.getWrongCount());
+            emptyCountList.add(item.getEmptyCount());
+        });
+        echartsDataMap.put("timeList", timeList);
+        echartsDataMap.put("rightCountList", rightCountList);
+        echartsDataMap.put("wrongCountList", wrongCountList);
+        echartsDataMap.put("emptyCountList", emptyCountList);
+
+        return CommonResponse.success(echartsDataMap);
     }
 }

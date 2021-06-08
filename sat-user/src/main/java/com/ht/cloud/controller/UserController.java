@@ -9,6 +9,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.lifeCycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -66,6 +67,8 @@ public class UserController {
     IRUserSequenceInstructionService userSequenceInstructionService;
     @Autowired
     ISMenuService menuService;
+    @Autowired
+    RunAtStart start;
 
     /**
      * 登录
@@ -88,6 +91,7 @@ public class UserController {
         if (user == null) {
             return CommonResponse.error("用户创建失败，已存在用户名相同的用户！");
         }
+        start.cacheUser();
         return CommonResponse.success(user);
     }
 
@@ -230,6 +234,8 @@ public class UserController {
             userRoleList.add(userRole);
         });
         userRoleService.saveBatch(userRoleList);
+        //刷新用户菜单缓存
+        start.cacheUserMenu();
         // 推送至日志MQ
         //获取此时操作的用户ID
         Long operUserId = AuthUtil.getUserInfo(request).getId();
@@ -242,7 +248,7 @@ public class UserController {
      * 删除用户
      */
     @RequestMapping("/removeUser")
-    public CommonResponse<Object> removeUser(@RequestParam("id") Long userId, HttpServletRequest request) {
+    public CommonResponse<Object> removeUser(@RequestParam("userId") Long userId, HttpServletRequest request) {
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         /* 删除用户角色 */
         userRoleService.lambdaUpdate().eq(RUserRole::getUserId, userId).remove();
@@ -250,8 +256,9 @@ public class UserController {
         userService.lambdaUpdate().eq(SUser::getId, userId).remove();
         //获取此时操作的用户ID
         Long operUserId = AuthUtil.getUserInfo(request).getId();
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), userId, null, operUserId);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "删除成功"), userId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+        redisService.del(String.valueOf(userId));
         return CommonResponse.success();
     }
 
@@ -473,7 +480,7 @@ public class UserController {
         for (RUserSequence userSequence : sequenceList) {
             userSequenceInstructions = userSequenceInstructionService.lambdaQuery().eq(RUserSequenceInstruction::getSequenceId, userSequence.getId()).list();
             for (RUserSequenceInstruction userSequenceInstruction : userSequenceInstructions) {
-                BInstruction instruction = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).one ();
+                BInstruction instruction = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).one();
                 userSequenceInstruction.setInstruction(instruction);
             }
             userSequence.setUserSequenceInstructions(userSequenceInstructions);

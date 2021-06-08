@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RRolePermissionBO;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.lifeCycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -37,6 +38,8 @@ public class RoleController {
     IBParamService paramService;
     @Autowired
     IRedisService redisService;
+    @Autowired
+    RunAtStart start;
 
     /**
      * 添加新角色
@@ -123,6 +126,8 @@ public class RoleController {
                 rolePermissionList.add(rolePermission);
             }
             rolePermissionService.saveBatch(rolePermissionList);
+            //刷新用户菜单缓存
+            start.cacheUserMenu();
         }
         /* 更新角色参数权限 */
         if (paramIds != null) {
