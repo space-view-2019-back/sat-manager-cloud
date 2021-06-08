@@ -161,4 +161,9 @@ public class TianLianProvider extends BaseProvider {
         // TODO Auto-generated method stub
         return generateData(InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }
+
+    @Override
+    public String getPramaValHex(String pramaVal) {
+         return HexUtil.reverseHex(pramaVal);
+    }
 }

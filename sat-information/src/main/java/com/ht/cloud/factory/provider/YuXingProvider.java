@@ -164,4 +164,9 @@ public class YuXingProvider extends BaseProvider {
         return generateData(InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }
 
+    @Override
+    public String getPramaValHex(String pramaVal) {
+         return pramaVal;
+    }
+
 }

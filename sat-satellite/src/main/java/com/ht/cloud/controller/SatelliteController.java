@@ -1,17 +1,6 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
-
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -19,10 +8,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BConstellation;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.IBConstellationService;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+
 /**
  * 卫星基本属性Controller
  */
-@Slf4j
 @RestController
 @RequestMapping("satellite")
 @RefreshScope
@@ -218,13 +235,38 @@ public class SatelliteController {
         return CommonResponse.success();
     }
 
+    
     /**
      * 查询星座在轨时间
      */
-    @RequestMapping("/queryConstellationOnOrbitTime")
-    public CommonResponse<BSatellite> queryConstellationOnOrbitTime(Long constellationId) {
+    @RequestMapping("/queryConstellationLifeTime")
+    public CommonResponse<BSatellite> queryConstellationLifeTime(Long constellationId, String constellationName) {
+        BConstellation ety = constellationService.lambdaQuery().eq(null != constellationId, BConstellation::getId, constellationId)
+            .eq(!StringUtils.isEmpty(constellationName), BConstellation::getConstellationName, constellationName)
+            .one();
+        if(null == ety) {
+            return CommonResponse.error("星座不存在");
+        }
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).
                 orderByAsc(BSatellite::getLaunchTime).last("limit 1 offset 0").one();
+        Duration duration =Duration.between(satellite.getLaunchTime(),LocalDateTime.now());
+        satellite.setRunTime(String.valueOf(duration.toMillis()/1000));
+        return CommonResponse.success(satellite);
+    }
+    
+    /**
+     * 查询卫星在轨时长
+     */
+    @RequestMapping("/querySatelliteLifeTime")
+    public CommonResponse<Object> querySatelliteLifeTime(Long satelliteId, String satelliteCatalogNumber) {
+        BSatellite satellite = satelliteService.lambdaQuery().eq(null != satelliteId, BSatellite::getId, satelliteId)
+            .eq(!StringUtils.isEmpty(satelliteCatalogNumber), BSatellite::getCatalogNumber, satelliteCatalogNumber)
+            .one();
+        if(null == satellite) {
+            return CommonResponse.error("卫星不存在");
+        }
+        Duration duration =Duration.between(satellite.getLaunchTime(),LocalDateTime.now());
+        satellite.setRunTime(String.valueOf(duration.toMillis()/1000));
         return CommonResponse.success(satellite);
     }
 }

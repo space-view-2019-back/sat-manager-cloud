@@ -129,4 +129,6 @@ public abstract class BaseProvider {
     }
 
     public abstract String generateTelemetryDemoData(String telemetryData);
+    
+    public abstract String getPramaValHex(String pramaVal);
 }

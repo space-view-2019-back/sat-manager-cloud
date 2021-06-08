@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,20 +19,45 @@ import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.utils.ThreadUtil;
 
+import lombok.extern.slf4j.Slf4j;
+
 @RestController
+@Slf4j
 @RequestMapping("/tcpService")
 public class TcpServiceController {
 
     @Autowired
     private IRedisService redisService;
+    
+    @Autowired
+    private IDEnumerateService enumerateService;
+    
+    @Autowired
+    private IBSatelliteService satelliteService;
+    
+    @Autowired
+    public RocketMQService rocketMQService;
+    
+    @Autowired
+    public IBProviderService providerService;
 
     /**
      * 发送指令到地面站
@@ -83,8 +109,8 @@ public class TcpServiceController {
      *            卫星ID
      * @return 没有意义的字符串
      */
-    @RequestMapping(value = "/replayTelemetry", method = RequestMethod.POST)
-    public String replayTelemetry(@RequestParam("satelliteId") Long satelliteId) {
+    @RequestMapping(value = "/replayTelemetry-local", method = RequestMethod.POST)
+    public String replayTelemetryLocal(@RequestParam("satelliteId") Long satelliteId,@RequestParam("telemetryPlanId") Long telemetryPlanId) {
         try {
             File file = new File("C:\\Users\\AA\\Desktop\\test\\苏丹测试遥测帧.txt");
             InputStreamReader inputReader = new InputStreamReader(new FileInputStream(file));
@@ -95,7 +121,7 @@ public class TcpServiceController {
 //                log.info("send {}", str);
                 ThreadUtil.safeSleep(1000);
                 // 异步推送至MQ进行遥测数据解析,默认三秒超时
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, 1398118528024961026L, true);
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, telemetryPlanId, true);
                 ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
             }
             bf.close();
@@ -105,4 +131,56 @@ public class TcpServiceController {
         }
         return "111111";
     }
+    
+    /**
+     * 供应商+卫星+圈次ID 回放数据
+     * @param providerId            供应商ID
+     * @param satelliteId           卫星ID
+     * @param telemetryPlanId       圈次ID
+     * @param frameData             回放数据
+     * @param interval              回放间隔
+     * @return
+     */
+    @RequestMapping(value = "/replayTelemetry", method = RequestMethod.POST)
+    public CommonResponse<Object> replayTelemetryOld(@RequestParam("providerId") Long providerId,
+        @RequestParam("satelliteId") Long satelliteId, @RequestParam("telemetryPlanId") Long telemetryPlanId,
+        @RequestParam("frameData") String frameData, @RequestParam("interval") Integer interval) {
+
+        BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, providerId).one();
+        if (null == provider) {
+            return CommonResponse.error("供应商ID错误！");
+        }
+        BSatellite satellite = satelliteService.getEntityBySatelliteId(satelliteId);
+        if (null == satellite) {
+            return CommonResponse.error("卫星ID错误！");
+        }
+        ProviderFactory factory = new ProviderFactory(provider);
+        String regex = factory.getPramaValHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
+            factory.getSatelliteConfig().getCodeLength()));
+        List<String> telemetryFrameList = TelemetryUtil.getFrameListByTcpData(regex, frameData);
+        if (telemetryFrameList.isEmpty()) {
+            return CommonResponse.error("遥测帧不能为空！！！");
+        }
+        /* 开始回放 */
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                DEnumerate enumerate = enumerateService.lambdaQuery()
+                    .eq(DEnumerate::getLabel, "TelemetryPlaybackPushMessage").eq(DEnumerate::getStatus, 1).one();
+                Boolean needPushMessage = false;
+                if (null != enumerate) {
+                    needPushMessage = Boolean.valueOf(enumerate.getValue());
+                }
+                for (String telemetryFrame : telemetryFrameList) {
+                    TcpDataMessage tcpData =
+                        new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, needPushMessage);
+                    rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                    ThreadUtil.safeSleep(interval);
+                }
+            } catch (Exception e) {
+                log.error("数据回放遥测帧处理异常", e);
+            }
+        });
+        return CommonResponse.success("正在回放 " + provider.getName() + "--" + satellite.getCnName());
+    }
+    
 }

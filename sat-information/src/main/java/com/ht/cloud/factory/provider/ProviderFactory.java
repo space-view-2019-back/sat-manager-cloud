@@ -71,5 +71,9 @@ public class ProviderFactory {
     public Boolean isSuccessAck() {
         return baseProvider.getIsSuccessAck();
     }
+    
+    public String getPramaValHex(String pramaVal) {
+        return baseProvider.getPramaValHex(pramaVal);
+    } 
 
 }

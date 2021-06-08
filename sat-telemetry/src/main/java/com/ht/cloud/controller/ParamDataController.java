@@ -1,28 +1,38 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ZipUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.InstructionFeignService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.InstructionFeignService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ZipUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -38,6 +48,9 @@ public class ParamDataController {
 
     @Autowired
     IBParamDataService paramDataService;
+    
+    @Autowired
+    IBParamService paramService;
 
     @Autowired
     InstructionFeignService instructionFeignService;
@@ -46,23 +59,34 @@ public class ParamDataController {
      * 获得历史遥测遥测参数数据(按照星时分组)
      *
      * @param paramIds        参数id数组
+     * @param paramIds        参数代号数组
+     * @param paramType       错误标记 not null：查询所有不为null标记的数据
      * @param paramType       参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
      * @param timeType        查询时间类型 1-星上时间 2-插入时间
      * @param searchTimeRange 查询时间范围
      */
     @RequestMapping("/query")
-    public CommonResponse<? extends Object> query(
-            @RequestParam("satelliteId") Long satelliteId, @RequestParam("paramIds") Long[] paramIds
-            , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
+    public CommonResponse<? extends Object> query(@RequestParam("satelliteId") Long satelliteId,
+        @RequestParam(value = "paramIds", required = false) Long[] paramIds,
+        @RequestParam(value = "paraCodes", required = false) String[] paraCodes,
+        @RequestParam(value = "errorFlag", required = false) Integer errorFlag,
+        @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType,
+        @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
         /* 参数校验 */
-        if (ArrayUtil.isEmpty(paramIds)) {
-            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        if (ArrayUtil.isEmpty(paramIds) && ArrayUtil.isEmpty(paraCodes)) {
+            return CommonResponse.validateError("传入参数数组paramIds 和 paraCodes 不能同时为空！");
         }
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
 
+        if(ArrayUtil.isNotEmpty(paraCodes)) {
+            paramIds = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
+                .in(BParam::getParaCode, paraCodes).list().stream().map(BParam::getId).toArray(Long[]::new);
+            if(ArrayUtil.isEmpty(paramIds)) {
+                return CommonResponse.validateError("传入参数数组 paraCodes 错误！");
+            }
+        }
         /* 历史数据查询 */
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
         lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue, BParamData::getParamValueDetail
@@ -88,6 +112,7 @@ public class ParamDataController {
             default:
                 // do nothing
         }
+        lambdaQuery.isNotNull(null != errorFlag, BParamData::getErrorFlag);
         lambdaQuery.orderByAsc(BParamData::getSatelliteTime);
         List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
 
