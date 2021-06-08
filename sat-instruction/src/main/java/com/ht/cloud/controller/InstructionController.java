@@ -344,8 +344,10 @@ public class InstructionController {
                     ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
                     addList.add(ety);
                 }
-                /* 更新当前插入节点之后的指令排序 */
-                telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbPlanIns.getSort(), insLists.size(), telemetryPlanId);
+                if(dbPlanIns != null) {
+                    /* 更新当前插入节点之后的指令排序 */
+                    telemetryPlanInstructionService.updateTelemetryPlanInstruction(dbPlanIns.getSort(), insLists.size(), telemetryPlanId);
+                }
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
                 if (insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {

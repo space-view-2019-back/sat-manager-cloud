@@ -369,8 +369,8 @@ public class InstructionSendThread extends Thread {
             ThreadUtil.safeSleep(errorSleepMillis);
             log.info("后判含有异常，已端口重连TCP，重新进行前判");
         } else {
-            setStop();
-            log.info("{}已完成当前圈次{},队列即将中止！", getName(), instructionData.getTelemetryPlanId());
+            suspendThread("指令队列为空，暂停");
+            log.info("{}已完成当前圈次{},队列暂停！", getName(), instructionData.getTelemetryPlanId());
         }
     }
     
