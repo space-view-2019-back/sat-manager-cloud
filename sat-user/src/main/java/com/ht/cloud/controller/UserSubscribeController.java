@@ -209,27 +209,6 @@ public class UserSubscribeController {
         }
     }
 
-    public static void main(String[] args) {
-        QueryParamBO queryParamBO = new QueryParamBO();
-        List<Long> satelliteIds = new ArrayList<>();
-         List<Long> userIds = new ArrayList<>();
-        List<Long> paramIds= new ArrayList<>();
-        userIds.add(1L);
-        userIds.add(2L);
-        userIds.add(3L);
-        userIds.add(4L);
-        userIds.add(5L);
-        satelliteIds.add(1L);
-        satelliteIds.add(2L);
-        satelliteIds.add(3L);
-        satelliteIds.add(4L);
-        queryParamBO.setUserIds(userIds);
-        queryParamBO.setSatelliteIds(satelliteIds);
-        queryParamBO.setQueryType(1);
-        System.out.println(JacksonUtil.toJsonString(queryParamBO));
-
-    }
-
     /**
      * 用户参数信息转换为用户参数详情
      *
