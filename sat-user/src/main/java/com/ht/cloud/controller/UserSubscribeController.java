@@ -111,17 +111,19 @@ public class UserSubscribeController {
 
     /**
      * 查询用户订阅参数以及卫星信息
-     * @param queryParamBO 查询条件
+     *
+     * @param queryConditions 查询条件
      * @param request
      * @return
      */
     @RequestMapping("/querySubscribeInfo")
-    public CommonResponse<Object> querySubscribeInfo(@RequestBody QueryParamBO queryParamBO, HttpServletRequest request) {
+    public CommonResponse<Object> querySubscribeInfo(String queryConditions, HttpServletRequest request) {
+        QueryParamBO queryParamBO = JacksonUtil.parseObject(queryConditions, QueryParamBO.class);
         /*查询用户订阅参数*/
         if (queryParamBO.getQueryType() == 1) {
             List<Long> userIds = queryParamBO.getUserIds();
             if (!CollectionUtil.isNotEmpty(userIds)) {
-                return CommonResponse.error("无参数");
+                return CommonResponse.error("无用户信息");
             }
             List<Long> satIds = queryParamBO.getSatelliteIds();
             //首先判断目前登录的人员是否是管理员身份
@@ -144,7 +146,7 @@ public class UserSubscribeController {
                 } else {
                     //如果是普通用户,仅可以查看自己的订阅信息
                     for (Long satId : satIds) {
-                        List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).eq(RUserParam::getSatelliteId,satId).list();
+                        List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).eq(RUserParam::getSatelliteId, satId).list();
                         userParams.addAll(userPar);
                     }
                     Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userParams, userId1);
@@ -173,15 +175,15 @@ public class UserSubscribeController {
             Map<BSatellite, List<SUser>> satUserMap = new HashMap<>();
             List<Long> satelliteIds = queryParamBO.getSatelliteIds();
             if (!CollectionUtil.isNotEmpty(satelliteIds)) {
-                return CommonResponse.error("无参数");
+                return CommonResponse.error("无卫星信息");
             }
             for (Long satelliteId : satelliteIds) {
                 BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
                 List<RUserParam> userSatList = userParamService.queryUserSat(satelliteId);
                 List<SUser> users = new ArrayList<>();
                 for (RUserParam userParam : userSatList) {
-                     SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-                     users.add(user);
+                    SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+                    users.add(user);
                 }
                 satUserMap.put(satellite, users);
             }
@@ -190,15 +192,16 @@ public class UserSubscribeController {
             /*查看参数被订阅信息*/
             List<Long> paramIds = queryParamBO.getParamIds();
             if (!CollectionUtil.isNotEmpty(paramIds)) {
-                return CommonResponse.error("无参数");
+                return CommonResponse.error("无参数信息");
             }
             Map<Long, List<SUser>> map = new HashMap<>();
             for (Long paramId : paramIds) {
-                List <SUser> users = new ArrayList<>();
-                List <RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
+                List<SUser> users = new ArrayList<>();
+                List<RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
                 for (RUserParam userParam : userParams) {
-                     SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-                     users.add(user);
+                    Object object = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_USER, String.valueOf(userParam.getUserId()));
+                    SUser user = JacksonUtil.parseObject(object.toString(), SUser.class);
+                    users.add(user);
                 }
                 map.put(paramId, users);
             }
@@ -215,17 +218,16 @@ public class UserSubscribeController {
      */
     public Map<Long, Map<Long, List<BParam>>> getUserParamDetail(List<RUserParam> userParams, Long userId) {
         List<BParam> params = new ArrayList<>();
-        Map<Long, Map<Long, List<BParam>>> userParamMap = new HashMap<>();
         for (RUserParam userParam : userParams) {
-            BParam param = paramService.lambdaQuery().eq(BParam::getId, userParam.getParamId()).one();
+            Object object = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(userParam.getParamId()));
+            BParam param = JacksonUtil.parseObject(object.toString(), BParam.class);
             params.add(param);
         }
+        Map<Long, Map<Long, List<BParam>>> userParamMap = new HashMap<>();
         Map<Long, List<BParam>> satelliteParams = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         userParamMap.put(userId, satelliteParams);
         return userParamMap;
     }
-
-
 
 
     /**
