@@ -350,7 +350,9 @@ public class InstructionController {
                 }
                 /* 批量插入 */
                 telemetryPlanInstructionService.saveBatch(addList);
-                if (insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {
+                /*可执行指令队列为空，或者用户选择插入首节点，都按照插入首节点的方式来处理*/
+                if (dbPlanIns == null 
+                    || insertTypeEnum.equals(InsInsertTypeEnum.FIRST_NODE)) {
                     thread.addInstructionToFirst(addList);
                 } else {
                     thread.addInstructionToLast(addList);

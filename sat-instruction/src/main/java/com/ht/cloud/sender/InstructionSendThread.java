@@ -839,7 +839,21 @@ public class InstructionSendThread extends Thread {
             }
         }
         messageHeader.getMessageList().addAll(curInsIndex+1,getInsMsgList(data));
+        boolean isEmpty = this.instructionList.isEmpty();
         this.instructionList.addAll(curInsIndex == -1 ? 0: 1, data);
+        checkFirstWaitIns(isEmpty);
         pushCurrentQueueMessage();
+    }
+    /**
+     * 可发送指令队列为空，判读第一个元素是否为发口令
+     * @param isEmpty 队列是否为空
+     */
+    private void checkFirstWaitIns(boolean isEmpty) {
+        if(isEmpty 
+            && instructionList.peekFirst().getInstructionSendType().equals(InsSendTypeEnum.WAIT_INS.getInsertType())) {
+            //听口令类型，需人工处理
+            isSuspend = true;
+            notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format("听口令类型【%s】，需人工处理",  instructionList.peekFirst().getDescription()));
+        }
     }
 }
