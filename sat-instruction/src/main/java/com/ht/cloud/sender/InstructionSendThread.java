@@ -158,6 +158,12 @@ public class InstructionSendThread extends Thread {
             messageHeader.setMessageList(getInsMsgList(insList));
             /* 初始化指令队列 */
             this.instructionList = new LinkedList<>(insList);
+            //有可能第一条就为听口令指令，需暂停
+            if(instructionList.peekFirst().getInstructionSendType().equals(InsSendTypeEnum.WAIT_INS.getInsertType())) {
+                //听口令类型，需人工处理
+                isSuspend = true;
+                notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format("听口令类型【%s】，需人工处理",  instructionList.peekFirst().getDescription()));
+            }
             return;
         }
         this.isSuspend = true;
