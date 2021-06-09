@@ -57,12 +57,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class InstructionSendThread extends Thread {
-    /**
-     * 线程锁
-     */
     
-    private final Object lock = new Object();
-
     /**
      * 数据体
      */
@@ -125,11 +120,10 @@ public class InstructionSendThread extends Thread {
     @Override
     public void run() {
         while (true) {
-            System.out.println(111111);
             /* 暂停线程 */
             if (!this.isStop && this.isSuspend) {
                 log.info("插入暂停命令....");
-                this.onSuspend();
+                continue;
             }
             /* 中止线程 */
             if (this.isStop) {
@@ -215,9 +209,6 @@ public class InstructionSendThread extends Thread {
      */
     public void resumeThread(String desc) {
         this.isSuspend = false;
-        synchronized (this.lock) {
-            this.lock.notify();
-        }
         if(null != currInstruction) {
             currInstruction.setIsPass(true);
         }
@@ -259,20 +250,6 @@ public class InstructionSendThread extends Thread {
         WebSocketMessage webSocketMsg =
             new WebSocketMessage(WebSocketPushEnum.INSTRUCTION, instructionData.getTelemetryPlanId().toString(), insMsgListStr);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
-    }
-
-    /**
-     * 这个方法只能在run 方法中实现，不然会阻塞主线程，导致页面无响应
-     */
-    private void onSuspend() {
-        log.info("{}指令发送线程，已暂停！", getName());
-        synchronized (this.lock) {
-            try {
-                this.lock.wait();
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
     }
 
     /**
