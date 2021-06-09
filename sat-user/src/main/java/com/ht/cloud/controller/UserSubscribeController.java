@@ -127,24 +127,47 @@ public class UserSubscribeController {
             //首先判断目前登录的人员是否是管理员身份
             Long userId1 = AuthUtil.getUserInfo(request).getId();
             RUserRole userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).one();
-            List<RUserParam> userParams = new ArrayList<>();
             Map<Long, Map<Long, List<BParam>>> userParam = new HashMap<>();
-            if (userRole.getRoleId() == 1) {
-                /*无卫星id,则查所有*/
-                //如果是管理员登录,则查看其他用户的订阅信息
-                for (Long userId : userIds) {
-                    userParams = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).list();
-                    Map<Long, Map<Long, List<BParam>>> details = getUserParamDetail(userParams, userId);
-                    userParam.putAll(details);
-                }
-                return CommonResponse.success(userParam);
-            }else {
+            /*判断是否有卫星id*/
+            List<RUserParam> userParams = new ArrayList<>();
+            if (null != satIds) {
+                if (userRole.getRoleId() == 1) {
+                    //如果是管理员登录,则查看其他用户的订阅信息
+                    for (Long userId : userIds) {
+                        for (Long satId : satIds) {
+                            List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).eq(RUserParam::getSatelliteId, satId).list();
+                            userParams.addAll(userPar);
+                        }
+                        Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userParams, userId);
+                        userParam.putAll(userParamDetail);
+                    }
+                } else {
                     //如果是普通用户,仅可以查看自己的订阅信息
-                    userParams = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).list();
-                    Map<Long, Map<Long, List<BParam>>> details = getUserParamDetail(userParams, userId1);
-                    userParam.putAll(details);
+                    for (Long satId : satIds) {
+                        List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).eq(RUserParam::getSatelliteId,satId).list();
+                        userParams.addAll(userPar);
+                    }
+                    Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userParams, userId1);
+                    userParam.putAll(userParamDetail);
                 }
-                return CommonResponse.success(userParam);
+            } else {
+                if (userRole.getRoleId() == 1) {
+                    //如果是管理员登录,则查看其他用户的订阅信息
+                    for (Long userId : userIds) {
+                        List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).list();
+                        userParams.addAll(userPar);
+                        Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userParams, userId);
+                        userParam.putAll(userParamDetail);
+                    }
+                } else {
+                    //如果是普通用户,仅可以查看自己的订阅信息
+                    List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).list();
+                    userParams.addAll(userPar);
+                    Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userParams, userId1);
+                    userParam.putAll(userParamDetail);
+                }
+            }
+            return CommonResponse.success(userParam);
         } else if (queryParamBO.getQueryType() == 2) {
             /*查看卫星被订阅信息*/
             Map<BSatellite, List<SUser>> satUserMap = new HashMap<>();
@@ -157,8 +180,8 @@ public class UserSubscribeController {
                 List<RUserParam> userSatList = userParamService.queryUserSat(satelliteId);
                 List<SUser> users = new ArrayList<>();
                 for (RUserParam userParam : userSatList) {
-                    SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-                    users.add(user);
+                     SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+                     users.add(user);
                 }
                 satUserMap.put(satellite, users);
             }
@@ -170,20 +193,16 @@ public class UserSubscribeController {
                 return CommonResponse.error("无参数");
             }
             Map<Long, List<SUser>> map = new HashMap<>();
-            Map<Long, Map<Long, List<SUser>>> paramUserMap = new HashMap<>();
             for (Long paramId : paramIds) {
-                BParam param = paramService.lambdaQuery().eq(BParam::getId, paramId).one();
-                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
-                List<SUser> users = new ArrayList<>();
-                List<RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
+                List <SUser> users = new ArrayList<>();
+                List <RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
                 for (RUserParam userParam : userParams) {
-                    SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-                    users.add(user);
+                     SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+                     users.add(user);
                 }
                 map.put(paramId, users);
-                paramUserMap.put(satellite.getId(), map);
             }
-            return CommonResponse.success(paramUserMap);
+            return CommonResponse.success(map);
         }
     }
 
