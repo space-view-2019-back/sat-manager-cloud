@@ -115,7 +115,7 @@ public class UserSubscribeController {
      * @param request
      * @return
      */
-    @RequestMapping("/queryUserParams")
+    @RequestMapping("/querySubscribeInfo")
     public CommonResponse<Object> querySubscribeInfo(@RequestBody QueryParamBO queryParamBO, HttpServletRequest request) {
         /*查询用户订阅参数*/
         if (queryParamBO.getQueryType() == 1) {
