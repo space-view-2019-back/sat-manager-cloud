@@ -94,8 +94,8 @@ public class DingTalkMsgConsumer {
                         while (!isSendSuccess) {
                             isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
                             if (!isSendSuccess) {
-                                log.info("{}:未发送成功，延时3S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
-                                    message.getSatelliteId(), message.getLevel());
+                                //log.debug("{}:未发送成功，延时3S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
+//                                    message.getSatelliteId(), message.getLevel());
                                 ThreadUtil.safeSleep(3000);
                             }
                         }

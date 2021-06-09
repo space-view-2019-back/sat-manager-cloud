@@ -60,7 +60,6 @@ public class BaseInstructionClient extends BaseClient {
         /* 通知指令微服务，开始执行指令队列 */
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
         log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),getProvider().getId(), sendData.getTelemetryPlanId());
-    
     }
 
     /**

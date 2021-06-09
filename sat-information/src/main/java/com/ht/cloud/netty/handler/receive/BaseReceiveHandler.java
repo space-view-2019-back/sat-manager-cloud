@@ -114,10 +114,10 @@ public class BaseReceiveHandler extends BaseHandler {
          /* 判读是否已经记录入境 */
         if (!this.isReceiving) {
             String redKey =
-                String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getProvider().getEnName());
+                String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getSatellite().getEnName());
             /* 卫星记录入境时间*/
             String redVal = DateUtil.formatByDefault(LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(redKey, factory.getSatellite().getEnName(), redVal);
+            ServiceUtil.util.redisService.set(redKey,redVal);
             this.onReceiveBegin(factory);
         }
         /*查询当前圈次*/

@@ -148,12 +148,19 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.redisService.del(redCountKey);
 
         String timeKey =
-            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getProvider().getEnName());
+            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(timeKey);
         
         String telemetryKey =
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getSatelliteId());
         ServiceUtil.util.redisService.del(telemetryKey);
+        
+        String satEndKey =
+            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName());
+        ServiceUtil.util.redisService.del(satEndKey);
+        
+        String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
+        ServiceUtil.util.redisService.del(redDateKey);
         
     }
 

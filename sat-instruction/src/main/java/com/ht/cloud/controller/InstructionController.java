@@ -148,7 +148,7 @@ public class InstructionController {
                 } else if (thread.isSuspend()) {
                     return CommonResponse.success();
                 }
-                thread.suspendThread("用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动暂停");
+                thread.suspendThread("用户【" + AuthUtil.getUserInfo(request).getUsername() + "】手动暂停");
                 return CommonResponse.success();
             }
         }
@@ -356,6 +356,9 @@ public class InstructionController {
                     thread.addInstructionToFirst(addList);
                 } else {
                     thread.addInstructionToLast(addList);
+                }
+                if(!InsSendTypeEnum.WAIT_INS.equals(InsSendTypeEnum.getEnum(addList.get(0).getInstructionSendType()))) {
+                    thread.resumeThread("插入指令，系统自动继续");
                 }
                 return CommonResponse.success();
             }

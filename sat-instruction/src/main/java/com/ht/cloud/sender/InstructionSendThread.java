@@ -60,6 +60,7 @@ public class InstructionSendThread extends Thread {
     /**
      * 线程锁
      */
+    
     private final Object lock = new Object();
 
     /**
@@ -109,7 +110,7 @@ public class InstructionSendThread extends Thread {
     private volatile LinkedList<RTelemetryPlanInstruction> instructionList = new LinkedList<>();
 
     
-    private Integer errorSize = 0;
+    private Integer errorSize = 0,errorMaxSize = 3;
     /**
      * 参数MAP
      */
@@ -124,6 +125,7 @@ public class InstructionSendThread extends Thread {
     @Override
     public void run() {
         while (true) {
+            System.out.println(111111);
             /* 暂停线程 */
             if (!this.isStop && this.isSuspend) {
                 log.info("插入暂停命令....");
@@ -148,22 +150,19 @@ public class InstructionSendThread extends Thread {
             suspendThread(StringUtils.EMPTY);
             return;
         }
+        errorMaxSize =
+            Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache("InsJudgeErrorResendCount").getValue());
         /* 获取当前圈次指令 */
         List<RTelemetryPlanInstruction> insList = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery()
             .eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionData.getTelemetryPlanId())
             .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus(),InstructionStatusEnum.REMOVE.getStatus(),InstructionStatusEnum.STOP_SEND.getStatus())
+            .ne(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UN_SEND.getInsertType())
             .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         // 首次初始化需要推送
         if (!insList.isEmpty() && ObjectUtils.isEmpty(instructionList)) {
             messageHeader.setMessageList(getInsMsgList(insList));
             /* 初始化指令队列 */
             this.instructionList = new LinkedList<>(insList);
-            //有可能第一条就为听口令指令，需暂停
-            if(instructionList.peekFirst().getInstructionSendType().equals(InsSendTypeEnum.WAIT_INS.getInsertType())) {
-                //听口令类型，需人工处理
-                isSuspend = true;
-                notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format("听口令类型【%s】，需人工处理",  instructionList.peekFirst().getDescription()));
-            }
             return;
         }
         this.isSuspend = true;
@@ -218,6 +217,9 @@ public class InstructionSendThread extends Thread {
         this.isSuspend = false;
         synchronized (this.lock) {
             this.lock.notify();
+        }
+        if(null != currInstruction) {
+            currInstruction.setIsPass(true);
         }
         // 推送信息，告诉前台，可以正常操作
         notifyInstructionTopic(QueueStatusEnum.NORMAL,desc);
@@ -282,9 +284,8 @@ public class InstructionSendThread extends Thread {
             /* 获取当前指令 */
             currInstruction = instructionList.element();
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
-            if(errorSize > 2) {
+            if(errorSize > errorMaxSize) {
                 setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_ERROR, "后判含有异常,待检查...");
-//                Long satelliteId, String title, String content, Integer type
                 DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(),"后判异常",
                     "圈次【"+currInstruction.getId()+"】,后判出现异常，详情请查看日志",DingTalkLogEnum.AFTER_JUDGE_ERROR.getValue());
                 dingMsg.setLevel(1);
@@ -293,80 +294,33 @@ public class InstructionSendThread extends Thread {
                 stopThread(dingMsg.getContent());
                 return;
             }
-            if(InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(currInstruction.getSendStatus())) {
-                errorSize = 0;
-                instructionList.poll();
-                return;
-            }
-            /*不需要发送到测控中心,只记录*/
-            if(InsSendTypeEnum.UN_SEND.equals(InsSendTypeEnum.getEnum(currInstruction.getInstructionSendType())) ) {
-                setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
-                pushCurrentQueueMessage();
-                hasWaitIns();
-                return;
-            }
-            if(InsSendTypeEnum.MANUAL_SEND.equals(InsSendTypeEnum.getEnum(currInstruction.getInstructionSendType())) ) {
-                pushJudgeMsg(true);
-                // 通知 信息交互微服务， 尝试发送指令到地面站
-                setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
-                boolean isSuccess = false;
-                try {
-                    isSuccess = notifyInformationSendInstruction();
-                } catch (InstructionLockException e) {
-                    log.error(e.getMessage());
-                    return;
-                }
-                if (isSuccess) {
-                    setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
-                    pushCurrentQueueMessage();
-                    hasWaitIns();
+            InsSendTypeEnum sendTypeEnum =  InsSendTypeEnum.getEnum(currInstruction.getInstructionSendType());
+            if(InsSendTypeEnum.WAIT_INS.equals(sendTypeEnum)) {
+                if(!currInstruction.getIsPass()) {
+                    pushJudgeMsg(true);
+                    String desc = "[%s] 为听口令指令,队列暂停";
+                    isSuspend = true;
+                    notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format(desc, currInstruction.getDescription()));
                     return;
                 }
             }
-            pushJudgeMsg(false);
-            setInstructionStatus(InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
             boolean isSuccess = false;
-            try {
-                isSuccess = validateRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
-                    InstructionStageTypeEnum.BEFOR_JUDGE, null, 100L);
-            } catch (InstructionLockException e) {
-                log.error(e.getMessage());
-                return;
-            }
-            /*如果前判失败，入队列持续到判读成功为止*/
-            if (!isSuccess) {
-                setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "前判进行中...");
-                return;
-            }
-            // 判断完成，没有异常，更改指令圈次状态，生成指令日志
-            setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
-            // 通知 信息交互微服务， 尝试发送指令到地面站
-            setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
-            try {
-                pushCurrentQueueMessage();
-                isSuccess = notifyInformationSendInstruction();
-            } catch (InstructionLockException e) {
-                log.error(e.getMessage());
-                return;
-            }
-            // 失败
-            if (!isSuccess) {
-                setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
-                return;
-            }
-            setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
-            try {
-                isSuccess = validateRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
-                    InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 400L);
-            } catch (InstructionLockException e) {
-                log.error(e.getMessage());
-                return;
+            switch (sendTypeEnum) {
+                case MANUAL_SEND:
+                    isSuccess = manualSendIns();
+                    break;
+                case AUTO:
+                case WAIT_INS:
+                default:
+                    isSuccess = autoSendIns();
+                    break;
             }
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
                 pushCurrentQueueMessage();
-                hasWaitIns();
+                errorSize = 0;
+                instructionList.poll();
                 return;
             }
             errorSize++;
@@ -380,22 +334,56 @@ public class InstructionSendThread extends Thread {
         }
     }
     
-    private boolean hasWaitIns() {
-        if(instructionList.size() > 1) {
-            RTelemetryPlanInstruction checkIns = instructionList.get(1);
-            if(InsSendTypeEnum.WAIT_INS.equals(InsSendTypeEnum.getEnum(checkIns.getInstructionSendType())) ) {
-                String desc = "[%s]为听口令指令,队列暂停";
-                // 听口令类型，需人工处理
-                isSuspend = true;
-                notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format(desc, checkIns.getDescription()));
-                return true;
-            }
+    
+    private boolean autoSendIns() {
+        pushJudgeMsg(false);
+        setInstructionStatus(InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
+        boolean isSuccess = false;
+        try {
+            isSuccess = validateRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
+                InstructionStageTypeEnum.BEFOR_JUDGE, null, 200L);
+        } catch (InstructionLockException e) {
+            log.error(e.getMessage());
+            return false;
         }
-        if(!isSuspend) {
-            errorSize = 0;
-            instructionList.poll();
+        // 判断完成，没有异常，更改指令圈次状态，生成指令日志
+        setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
+        // 通知 信息交互微服务， 尝试发送指令到地面站
+        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+        try {
+            pushCurrentQueueMessage();
+            isSuccess = notifyInformationSendInstruction();
+        } catch (InstructionLockException e) {
+            log.error(e.getMessage());
+            return false;
         }
-        return false;
+        // 失败
+        if (!isSuccess) {
+            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
+            return false;
+        }
+        setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
+        try {
+            isSuccess = validateRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
+                InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 400L);
+        } catch (InstructionLockException e) {
+            log.error(e.getMessage());
+            return false;
+        }
+        return isSuccess;
+    }
+    
+    private boolean manualSendIns() {
+        boolean isSuccess = false;
+        pushJudgeMsg(true);
+        // 通知 信息交互微服务， 尝试发送指令到地面站
+        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+        try {
+            isSuccess = notifyInformationSendInstruction();
+        } catch (InstructionLockException e) {
+            log.error(e.getMessage());
+        }
+        return isSuccess;
     }
 
     private void pushJudgeMsg(boolean onlyStation) {
@@ -413,7 +401,7 @@ public class InstructionSendThread extends Thread {
         insJudeLogMap.put(StringUtil.SEND_STATION, msgList);
         getCurrentInsMsgVo().setJudgeLog(insJudeLogMap);
         getCurrentInsMsgVo().setParamData(new ArrayList<>());
-        int cleanIndex = messageHeader.getMessageList().size()-instructionList.size()-1;
+        int cleanIndex = getMsgIndexById() -1;
         if(cleanIndex > -1) {
             messageHeader.getMessageList().get(cleanIndex).clearMsg();
         }
@@ -459,8 +447,8 @@ public class InstructionSendThread extends Thread {
    }
    
    private InstructionMessageDetailVo getCurrentInsMsgVo() {
-       int curInsIndex = messageHeader.getMessageList().size()-instructionList.size();
-       return messageHeader.getMessageList().get(curInsIndex);
+       int curInsIndex = getMsgIndexById();
+       return messageHeader.getMessageList().get( curInsIndex !=0 ? curInsIndex-1:curInsIndex);
    }
     
     private List<InstructionMessageVo> judgeMsgDetail(InstructionStageTypeEnum common, InstructionStageTypeEnum other) {
@@ -675,8 +663,7 @@ public class InstructionSendThread extends Thread {
     private void pushInstructionData(String msgType,Integer sendStatus, String parseDesc,Integer msgIndex) {
         InstructionMessageDetailVo curInsMsg = getCurrentInsMsgVo();
         currInstruction.setUpdateTime(LocalDateTime.now());
-        InstructionMessageVo curMsgVo =  curInsMsg.getJudgeLog().get(msgType).get(msgIndex);
-//        curMsgVo.setSendStatus(Integer.valueOf(String.valueOf(sendStatus).substring(1)));
+        InstructionMessageVo curMsgVo = curInsMsg.getJudgeLog().get(msgType).get(msgIndex);
         curMsgVo.setSendStatus(sendStatus);
         curMsgVo.setDescription(parseDesc);
         pushCurrentQueueMessage();
@@ -836,30 +823,22 @@ public class InstructionSendThread extends Thread {
      */
     public void addInstructionToFirst(List<RTelemetryPlanInstruction> data) {
         //计算出当前的节点位置
-        int curInsIndex = -1;
-        for (int index = 0; index < messageHeader.getMessageList().size(); index++) {
-            InstructionMessageDetailVo  item = messageHeader.getMessageList().get(index);
-            if(item.getId().equals(currInstruction.getId())) {
-                curInsIndex = index;
-                break;
-            }
-        }
-        messageHeader.getMessageList().addAll(curInsIndex+1,getInsMsgList(data));
-        boolean isEmpty = this.instructionList.isEmpty();
-        this.instructionList.addAll(curInsIndex == -1 ? 0: 1, data);
-        checkFirstWaitIns(isEmpty);
+        int curInsIndex = getMsgIndexById();
+        messageHeader.getMessageList().addAll(curInsIndex,getInsMsgList(data));
+        this.instructionList.addAll(instructionList.isEmpty() ?0:1, data);
         pushCurrentQueueMessage();
     }
-    /**
-     * 可发送指令队列为空，判读第一个元素是否为发口令
-     * @param isEmpty 队列是否为空
-     */
-    private void checkFirstWaitIns(boolean isEmpty) {
-        if(isEmpty 
-            && instructionList.peekFirst().getInstructionSendType().equals(InsSendTypeEnum.WAIT_INS.getInsertType())) {
-            //听口令类型，需人工处理
-            isSuspend = true;
-            notifyInstructionTopic(QueueStatusEnum.SUSPEND,String.format("听口令类型【%s】，需人工处理",  instructionList.peekFirst().getDescription()));
-        }
+    
+   private int getMsgIndexById(){
+       int curInsIndex = -1;
+       for (int index = 0; index < messageHeader.getMessageList().size(); index++) {
+           InstructionMessageDetailVo  item = messageHeader.getMessageList().get(index);
+           if(null != currInstruction && item.getId().equals(currInstruction.getId())) {
+               curInsIndex = index;
+               break;
+           }
+       }
+       return curInsIndex == -1 ? 0: curInsIndex+1;
     }
+    
 }

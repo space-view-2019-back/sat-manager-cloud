@@ -49,10 +49,10 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
         BDingTalkRobot robot = getSDingTalkRobot(msg);
         try {
             if (null == robot) {
-                log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
+//                log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
                 return false;
             }
-            log.error("使用机器人{}【{}】 发送信息", robot.getRemark(), robot.getId());
+//            log.debug("使用机器人{}【{}】 发送信息", robot.getRemark(), robot.getId());
             boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
             /* 其他行为导致发送失败，不要计数 */
             if (!isSendSuccess) {
@@ -87,7 +87,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             if (robotCount <= 19) {
                 return robot;
             }
-            log.info("{} =====>>> {}", robotCountKey, robotCount);
+            log.debug("{} =====>>> {}", robotCountKey, robotCount);
         }
         return null;
     }

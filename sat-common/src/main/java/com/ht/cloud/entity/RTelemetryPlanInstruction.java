@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -115,6 +116,9 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令插入人员
      */
     private Long insertUserId;
+    
+    @TableField(exist = false)
+    private Boolean isPass = false;
 
 	@Override
 	public boolean equals(Object obj) {
