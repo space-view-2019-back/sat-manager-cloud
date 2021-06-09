@@ -1,8 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.bo.RUserParamBO;
-import com.ht.cloud.entity.RUserParam;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.RUserParam;
 
 import java.util.List;
 
@@ -16,5 +15,6 @@ import java.util.List;
  */
 public interface IRUserParamService extends IService<RUserParam> {
 
-    List<RUserParamBO> querySubscribeInfo(Long userId,Long satelliteId);
+
+    List<RUserParam> queryUserSat(Long satelliteId);
 }

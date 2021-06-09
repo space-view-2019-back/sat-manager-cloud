@@ -1,10 +1,9 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.bo.RUserParamBO;
-import com.ht.cloud.entity.RUserParam;
-import com.ht.cloud.dao.mapper.RUserParamMapper;
-import com.ht.cloud.service.IRUserParamService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RUserParamMapper;
+import com.ht.cloud.entity.RUserParam;
+import com.ht.cloud.service.IRUserParamService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +23,7 @@ public class RUserParamServiceImpl extends ServiceImpl<RUserParamMapper, RUserPa
     RUserParamMapper userParamMapper;
 
     @Override
-    public List<RUserParamBO> querySubscribeInfo(Long userId,Long satelliteId) {
-        return userParamMapper.querySubscribeInfo(userId,satelliteId);
+    public List<RUserParam> queryUserSat(Long satelliteId) {
+        return userParamMapper.queryUserSat(satelliteId);
     }
 }

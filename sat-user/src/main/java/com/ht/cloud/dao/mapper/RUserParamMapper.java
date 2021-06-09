@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.bo.RUserParamBO;
-import com.ht.cloud.entity.RUserParam;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.RUserParam;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -16,5 +16,12 @@ import java.util.List;
  */
 public interface RUserParamMapper extends BaseMapper<RUserParam> {
 
-    List<RUserParamBO> querySubscribeInfo(Long userId,Long satelliteId);
+    @Select("SELECT DISTINCT\n" +
+            "\tuser_id,\n" +
+            "\tsatellite_id \n" +
+            "FROM\n" +
+            "\tr_user_param \n" +
+            "WHERE\n" +
+            "\tsatellite_id = #{satelliteId}")
+    List<RUserParam> queryUserSat(Long satelliteId);
 }

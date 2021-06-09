@@ -1,17 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RUserParamMapper">
-    <select id="querySubscribeInfo" resultType="com.ht.cloud.bo.RUserParamBO">
-        SELECT sup.*,
-               bp.para_code as paraCode,
-               bp.para_name as paraName,
-               bs.cn_name   as satelliteName
-        FROM r_user_param sup,
-             b_param bp,
-             b_satellite bs
-        WHERE bp.ID = sup.param_id
-          AND sup.satellite_id = bs."id"
-          AND sup.user_id = #{userId}
-          and sup.satellite_id = #{satelliteId}
-    </select>
+
 </mapper>
