@@ -20,8 +20,6 @@ import java.util.List;
  */
 public interface SUserMapper extends BaseMapper<SUser> {
 
-    void resetPassword(Long id, String newPassword);
-
     @Select("selece * from s_user order by create_time desc")
     List<SUser> queryAllUser(@Param(Constants.WRAPPER) Page<SServiceLog> pageInfo);
 }

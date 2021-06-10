@@ -75,8 +75,14 @@ public class UserController {
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername, user.getUsername()).one();
-        return userService.login(user, user1);
+        List<SUser> userList = userService.lambdaQuery()
+                .eq(SUser::getUsername, user.getUsername())
+                .eq(SUser::getStatus, 1).list();
+        if (CollectionUtil.isEmpty(userList)) {
+            return CommonResponse.error("用户不存在或已被禁用！");
+        }
+        user.setId(userList.get(0).getId());
+        return userService.login(user);
     }
 
     /**

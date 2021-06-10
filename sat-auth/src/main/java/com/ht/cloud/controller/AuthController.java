@@ -40,11 +40,11 @@ public class AuthController {
      */
     @RequestMapping(value = "/token", method = RequestMethod.POST)
     public CommonResponse<Oauth2Token> postAccessToken(Principal principal, @RequestParam Map<String, String> parameters) throws HttpRequestMethodNotSupportedException {
-        OAuth2AccessToken oAuth2AccessToken = null;
+        OAuth2AccessToken oAuth2AccessToken;
         try {
             oAuth2AccessToken = tokenEndpoint.postAccessToken(principal, parameters).getBody();
         } catch (Exception e) {
-            e.printStackTrace();
+            return CommonResponse.error("用户名或密码错误!");
         }
 
         Oauth2Token oauth2TokenDto = Oauth2Token.builder()

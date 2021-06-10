@@ -11,6 +11,12 @@
 
     <artifactId>sat-satellite</artifactId>
 
+    <properties>
+        <java.version>1.8</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    </properties>
+
     <dependencies>
         <!-- Nacos Discovery -->
         <dependency>
@@ -42,6 +48,34 @@
             <artifactId>orekit</artifactId>
             <version>10.2</version>
             <scope>compile</scope>
+        </dependency>
+
+        <!-- java-tle-to-czml -->
+        <dependency>
+            <groupId>org.scala-lang</groupId>
+            <artifactId>scala-library</artifactId>
+            <version>2.11.7</version>
+        </dependency>
+        <dependency>
+            <groupId>gov.sandia.phoenix</groupId>
+            <artifactId>astrodynamics</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${pom.basedir}/src/main/resources/lib/astrodynamics-1.0-SNAPSHOT.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>gov.sandia.phoenix</groupId>
+            <artifactId>math</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${pom.basedir}/src/main/resources/lib/math-1.0-SNAPSHOT.jar</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>agi.foundation</groupId>
+            <artifactId>cesiumlanguagewriter</artifactId>
+            <version>2.19.0</version>
+            <scope>system</scope>
+            <systemPath>${pom.basedir}/src/main/resources/lib/cesiumlanguagewriter-2.19.0.jar</systemPath>
         </dependency>
     </dependencies>
     <build>
