@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IDEnumerateService;
@@ -52,6 +53,9 @@ public class ServiceUtil {
 
     @Autowired
     public IBTleService tleService;
+    
+    @Autowired
+    public IBStationService stationService;
 
     /*===================MQ 服务调用==========================*/
     @Autowired

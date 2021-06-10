@@ -6,20 +6,14 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.BaseClientInitialize;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
 
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -92,9 +86,7 @@ public class BaseInstructionClient extends BaseClient {
             String sendData = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
             data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
-                ByteBuf byteBuf = Unpooled.buffer();
-                byteBuf.writeBytes(HexUtil.hexToBytes(sendData));
-                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId()).writeAndFlush(byteBuf);
+                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId()).writeMsg(sendData);
             } else {
                 this.sendData(sendData);
             }
@@ -112,7 +104,6 @@ public class BaseInstructionClient extends BaseClient {
                     break;
                 }
             }
-            log.error("指令校验失败====》》》》》！");
         } catch (Exception e) {
             log.error("指令发送失败！");
             log.error(e.getMessage(), e);
@@ -123,11 +114,12 @@ public class BaseInstructionClient extends BaseClient {
         }
         data.setSendStatus(
             isSuccess ? InstructionStatusEnum.SEND_SUCCESS.getStatus() : InstructionStatusEnum.SEND_ERROR.getStatus());
+        log.error("指令发送校验结果====》》》》》！{}",isSuccess);
         // 推送至日志MQ
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
-            data.getTelemetryPlanInstructionId(), data.getSatelliteId());
-        log.setTelemetryPlanId(data.getTelemetryPlanId());
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+//        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
+//            data.getTelemetryPlanInstructionId(), data.getSatelliteId());
+//        log.setTelemetryPlanId(data.getTelemetryPlanId());
+//        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return isSuccess;
     }
 

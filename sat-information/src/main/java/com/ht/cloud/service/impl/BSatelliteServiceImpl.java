@@ -16,6 +16,7 @@ import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
@@ -24,6 +25,7 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
@@ -47,10 +49,13 @@ import lombok.extern.slf4j.Slf4j;
 public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatellite> implements IBSatelliteService {
 
     @Autowired
-    public IRedisService redisService;
+    private IRedisService redisService;
     
     @Autowired
-    public IBTelemetryPlanService  telemetryPlanService;
+    private IBStationService stationService;
+    
+    @Autowired
+    private IBTelemetryPlanService  telemetryPlanService;
 
     @Override
     public BSatellite getEntityBySatelliteId(Long satelliteId) {
@@ -124,8 +129,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 InstructionDataMessage sendData = new InstructionDataMessage();
                 sendData.setSatelliteId(satellite.getId());
                 // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
-                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,
-                    satellite.getId());
+                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
+                  provider.getId(), satellite.getId());
                 Object planObj = redisService.get(redisKey);
                 if (null != planObj) {
                     sendData.setTelemetryPlanId(Long.valueOf(planObj.toString()));
@@ -141,8 +146,21 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                         String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
                     redisService.del(satEndKey);
                     redisService.del(redisKey);
+                    
+                    //存放最新地面站标识
+                    String statcionKey =
+                        String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION,provider.getId(),satellite.getId());
+                    Object stationBitObj = redisService.get(statcionKey);
+                    Long actSatId = null;
+                    if (null != stationBitObj) {
+                        BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
+                        if(null != station) {
+                            actSatId = station.getId();
+                        }
+                    }
                     telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getActualEndTime, endTime)  
-                            .eq(BTelemetryPlan::getId, sendData.getTelemetryPlanId()).update();
+                    .set(null != actSatId,BTelemetryPlan::getActualStationId, actSatId)        
+                    .eq(BTelemetryPlan::getId, sendData.getTelemetryPlanId()).update();
                 }
             }
         }
@@ -166,8 +184,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         /* 暂停指令发送程序 */
         if (null != instructionClient) {
             // 判读是否有过境圈次
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,
-                satellite.getId());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
+              provider.getId(), satellite.getId());
             Object planObj = redisService.get(redisKey);
             if (null != planObj) {
                 Long planId = Long.valueOf(planObj.toString());

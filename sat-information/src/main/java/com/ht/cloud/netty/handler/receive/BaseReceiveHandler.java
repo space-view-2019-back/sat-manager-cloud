@@ -14,6 +14,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
@@ -22,12 +23,12 @@ import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
+import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
-import cn.hutool.core.date.TimeInterval;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -62,7 +63,7 @@ public class BaseReceiveHandler extends BaseHandler {
         return true;
     }
 
-    public BaseReceiveHandler(BProviderTcp providerTcp) {
+    public BaseReceiveHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
     }
     @Override
@@ -74,10 +75,8 @@ public class BaseReceiveHandler extends BaseHandler {
 //            return;
 //        }
         try {
-            TimeInterval timer2 = DateUtil.timer();
             factory.parseHexData(HexUtil
                 .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
-            log.info("{} {} 解析耗时-->{}ms",client.getProviderTcp().getProvider().getEnName(),client.getProviderTcp().getSatellite().getCnName(), timer2.intervalMs());
         }catch (Exception e) {
             log.error(e.getMessage(),e);
             return;
@@ -105,6 +104,13 @@ public class BaseReceiveHandler extends BaseHandler {
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, factory.getProvider().getEnName(),factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.set(receiveKey, "1", SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
         
+        
+        //存放最新地面站标识
+        String statcionKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(),factory.getSatellite().getId());
+        ServiceUtil.util.redisService.set(statcionKey, factory.getStationBitMark());
+        
+        
        /*补全卫星标识占位*/
        /* String satHex =
            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),
@@ -122,7 +128,7 @@ public class BaseReceiveHandler extends BaseHandler {
         }
         /*查询当前圈次*/
         String telemetryKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, factory.getSatellite().getId());
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,factory.getProvider().getId(),factory.getSatellite().getId());
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId(),
             factory.getTelemetryData(),Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString()), true);
@@ -169,8 +175,8 @@ public class BaseReceiveHandler extends BaseHandler {
             getClient().getProviderTcp().getSatelliteId());
         
         /*遥测圈次为空*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,
-            factory.getSatellite().getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
+            factory.getProvider().getId(),factory.getSatellite().getId());
         if (!ServiceUtil.util.redisService.hasKey(telemetryKey)) {
             Long telemetryId = null;
             /* 找到本圈次 */
@@ -184,9 +190,15 @@ public class BaseReceiveHandler extends BaseHandler {
                 plan.setScheduledStartTime(now);
                 plan.setScheduledEndTime(now.plusMinutes(30));
                 plan.setActualStartTime(now);
+                plan.setStationId(telemetryId);
                 plan.setIsAutoAdd(true);
                 plan.setSatelliteId(satellite.getId());
                 plan.setStation("未知");
+                BStation  station =  ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
+                if(null != station) {
+                    plan.setStationId(station.getId());
+                    plan.setStation(station.getName());
+                }
                 String enName = satellite.getEnName().toUpperCase();
                 plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
                 plan.setUpdateTime(now);
@@ -210,7 +222,7 @@ public class BaseReceiveHandler extends BaseHandler {
             }
         }
          /* 通知 user模块，卫星过境 */
-        ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+//        ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
     }
 
 }

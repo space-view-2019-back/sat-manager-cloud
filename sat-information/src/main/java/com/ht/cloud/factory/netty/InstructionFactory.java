@@ -1,10 +1,11 @@
 package com.ht.cloud.factory.netty;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-
-import io.netty.channel.ChannelHandlerContext;
+import com.ht.cloud.netty.server.NettyServer;
 
 /**
  * 指令工厂，用于存放当前所有TCP发送指令的连接
@@ -15,6 +16,9 @@ import io.netty.channel.ChannelHandlerContext;
  * @date 2021年4月14日
  */
 public class InstructionFactory {
+    
+    
+//    public static ConcurrentHashMap<String, Channel> testMap = new ConcurrentHashMap<>();
 
     private static String getKey(Long providerId, Long satelliteId) {
         String keyFormat = "%s@%s";
@@ -29,23 +33,24 @@ public class InstructionFactory {
         return  getClientInstance().get(getKey(providerId, satelliteId));
     }
     
-    public static void putServer(Long providerId, Long satelliteId,ChannelHandlerContext ctx) {
-        getServerInstance().put(getKey(providerId, satelliteId), ctx);
+    public static void putServer(Long providerId, Long satelliteId,NettyServer server) {
+        String key = getKey(providerId, satelliteId);
+        getServerInstance().put(key, server);
     }
     
-    public static ChannelHandlerContext getServer(Long providerId, Long satelliteId) {
+    public static NettyServer getServer(Long providerId, Long satelliteId) {
        return  getServerInstance().get(getKey(providerId, satelliteId));
     }
     
     public static void removeServer(Long providerId, Long satelliteId) {
-        getServerInstance().remove(getKey(providerId, satelliteId));
+//        getServerInstance().remove(getKey(providerId, satelliteId));
     }
 
-    public static ConcurrentHashMap<String, BaseInstructionClient> getClientInstance() {
+    public static Map<String, BaseInstructionClient> getClientInstance() {
         return InstructionClient.INSTANCE.getInstance();
     }
 
-    public static ConcurrentHashMap<String, ChannelHandlerContext> getServerInstance() {
+    public static Map<String, NettyServer> getServerInstance() {
         return InstructionServer.INSTANCE.getInstance();
     }
 
@@ -74,13 +79,13 @@ public class InstructionFactory {
          */
         INSTANCE;
 
-        private ConcurrentHashMap<String, ChannelHandlerContext> singleton;
+        private Map<String, NettyServer> singleton;
 
         InstructionServer() {
-            singleton = new ConcurrentHashMap<String, ChannelHandlerContext>();
+            singleton = new HashMap<>();
         }
 
-        private ConcurrentHashMap<String, ChannelHandlerContext> getInstance() {
+        private Map<String, NettyServer> getInstance() {
             return singleton;
         }
     }

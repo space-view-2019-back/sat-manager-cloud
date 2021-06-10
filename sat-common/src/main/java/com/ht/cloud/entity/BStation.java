@@ -94,6 +94,11 @@ public class BStation implements Serializable {
      * 地面站描述
      */
     private String description;
+    
+    /**
+     * 地面站字节标识
+     */
+    private String bitMark;
 
 
     /*========================以下为自定义参数========================*/

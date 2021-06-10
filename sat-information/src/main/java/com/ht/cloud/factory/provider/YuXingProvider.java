@@ -3,10 +3,12 @@ package com.ht.cloud.factory.provider;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ProviderInfoType;
 
@@ -30,17 +32,17 @@ public class YuXingProvider extends BaseProvider {
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
-//            log.info(logBuffer.toString());
+            log.info(logBuffer.toString());
             return;
         }
         String sendTarHex =
             StrUtil.subWithLength(hexData, sendTarConfig.getCodeOffset(), sendTarConfig.getCodeLength());
         logBuffer.append(String.format(LOG_FORMFAT, sendTarConfig.getName(), sendTarHex, sendTarHex));
-
+        
         String sendSrcHex =
             StrUtil.subWithLength(hexData, sendSrcConfig.getCodeOffset(), sendSrcConfig.getCodeLength());
         logBuffer.append(String.format(LOG_FORMFAT, sendSrcConfig.getName(), sendSrcHex, sendSrcHex));
-
+        
         String dateHex = StrUtil.subWithLength(hexData, dateConfig.getCodeOffset(), dateConfig.getCodeLength());
         logBuffer.append(String.format(LOG_FORMFAT, dateConfig.getName(), dateHex, dateHex));
 
@@ -76,6 +78,7 @@ public class YuXingProvider extends BaseProvider {
                         super.telemetryData = telHexData;
                     }
                 }
+                this.stationBitMark = sendSrcHex;
                 break;
             case ACK:
                 BProviderFrameConfig ackConfig = infoTypeConfig.get(0);
@@ -106,7 +109,12 @@ public class YuXingProvider extends BaseProvider {
         telemetryHexData.append(proInfo.getHandle().get(3).getHandleDetail());
         // 遥控指令
         telemetryHexData.append(sendData);
-        return generateData(InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now);
+        // 目标地址
+        String statcionKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, getProvider().getId(),getSatellite().getId());
+        String srcHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
+       
+        return generateData(srcHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now);
     }
 
     @Override
@@ -120,10 +128,10 @@ public class YuXingProvider extends BaseProvider {
         LocalDateTime now = LocalDateTime.now();
         StringBuffer telemetryHexData = new StringBuffer(); // 小环结果1字节
         telemetryHexData.append(getTodaySumDateHex(now, dateConfig.getCodeLength()));// 发令日期2字节
-        return generateData(InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now);
+        return generateData(provider.getTarMark(),InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now);
     }
 
-    private String generateData(InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
+    private String generateData( String tarHex,InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
         StringBuffer dataBlock = new StringBuffer();
         // 卫星标识
         dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
@@ -131,7 +139,7 @@ public class YuXingProvider extends BaseProvider {
         // 信源地址
         dataBlock.append(provider.getSrcMark());
         // 目标地址
-        dataBlock.append(provider.getTarMark());
+        dataBlock.append(tarHex);
         // 信息类别
         dataBlock.append(infoTypeMap.get(typeEnum.getCode()));
         // 包序号
@@ -161,7 +169,11 @@ public class YuXingProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(getTodaySumMinutesHex(now, timeConfig.getCodeLength()))
             .append(telemetryData);
-        return generateData(InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
+        // 目标地址
+        String statcionKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, getProvider().getId(),getSatellite().getId());
+        String srcHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
+        return generateData(srcHex,InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }
 
     @Override

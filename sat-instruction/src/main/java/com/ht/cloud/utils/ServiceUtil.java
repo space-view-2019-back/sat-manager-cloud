@@ -53,7 +53,7 @@ public class ServiceUtil {
 
     @Autowired
     public IBParamService paramService;
-
+    
     @Autowired
     public InformationFeignService informationFeignService;
 

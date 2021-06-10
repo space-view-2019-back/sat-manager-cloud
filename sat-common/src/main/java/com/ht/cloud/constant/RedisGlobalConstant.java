@@ -69,6 +69,11 @@ public class RedisGlobalConstant {
      * key-b_satellite id value - b_satellite
      */
     public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
+    
+    /**
+     * key-b_satellite id value - b_satellite
+     */
+    public static String HASH_SMC_INFORMATION_STATION = "SMC:INFORMATION:STATION";
 
     /**
      * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息
@@ -138,6 +143,12 @@ public class RedisGlobalConstant {
     public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE:PROVIDER%s:SATELLITE%s";
 
     /**
+     * key-server name INFORMATION 供应商下地面站标识
+     */
+    public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION = "SMC:INFORMATION:RECEIVE:PROVIDER%s:STATION:SATELLITE%s";
+
+    
+    /**
      * key-server name INFORMATION 卫星接受遥测帧开始时间
      */
     public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
@@ -145,7 +156,7 @@ public class RedisGlobalConstant {
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
-    public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%s:TELEMETRYPLAN";
+    public static String STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:PROVIDER:%s:SATELLITEID:%sTELEMETRYPLAN";
 
     /**
      * 缓存测控中心应答状态

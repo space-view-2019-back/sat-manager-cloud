@@ -8,20 +8,26 @@ import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
+import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class BaseInstructionHandler extends BaseHandler {
 
+    private NettyServer server;
+    
     public BaseInstructionHandler(BaseClient client) {
         super(client);
     }
 
-    public BaseInstructionHandler(BProviderTcp providerTcp) {
+    public BaseInstructionHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
+        this.server = server;
         InstructionFactory.putClient(getClient().getProvider().getId(),
             getClient().getProviderTcp().getSatelliteId(),  new BaseInstructionClient(providerTcp));
     }
@@ -60,5 +66,15 @@ public class BaseInstructionHandler extends BaseHandler {
     @Override
     protected void onAllIdle(ChannelHandlerContext ctx) {
 
+    }
+    
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
+            String clientName = ctx.channel().remoteAddress().toString();
+            log.info("{} 连接{} ->{}指令发送",clientName,client.getProvider().getEnName(),client.getProviderTcp().getSatellite().getEnName());
+            server.setChannel(clientName,ctx.channel());
+            super.channelActive(ctx);
+        }
     }
 }

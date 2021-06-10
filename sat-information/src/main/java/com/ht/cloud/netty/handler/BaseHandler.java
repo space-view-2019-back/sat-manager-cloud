@@ -3,7 +3,6 @@ package com.ht.cloud.netty.handler;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.HexUtil;
 
@@ -28,7 +27,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     protected BaseClient client;
     protected String handlerDesc;
     protected int timeCount;// 30s未发生通信断开重连计时
-
+    
     public BaseHandler(BaseClient client) {
         this.client = client;
         this.handlerDesc = client.getClientDesc();
@@ -45,24 +44,6 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.error("Client,exceptionCaught");
         cause.printStackTrace();
-    }
-
-    @Override
-    public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
-        // 服务端
-        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
-            InstructionFactory.putServer(getClient().getProvider().getId(),
-                getClient().getProviderTcp().getSatelliteId(), ctx);
-        }
-    }
-
-    @Override
-    public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
-        // 服务端
-        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
-            InstructionFactory.removeServer(getClient().getProvider().getId(),
-                getClient().getProviderTcp().getSatelliteId());
-        }
     }
 
     @Override

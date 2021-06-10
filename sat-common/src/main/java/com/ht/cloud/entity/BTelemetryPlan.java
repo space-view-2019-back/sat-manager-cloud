@@ -46,6 +46,11 @@ public class BTelemetryPlan implements Serializable {
      * 站点ID
      */
     private Long stationId;
+    
+    /**
+     * 实际站点ID
+     */
+    private Long actualStationId;
 
     /**
      * 计划开始时间

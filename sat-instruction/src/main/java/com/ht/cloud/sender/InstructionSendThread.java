@@ -109,7 +109,7 @@ public class InstructionSendThread extends Thread {
     /**
      * 参数MAP
      */
-    private Map<Object, Object> paramMap;
+    private Map<Object, Object> paramMap = null;
 
     public InstructionSendThread(InstructionDataMessage data) {
         this.instructionData = data;
@@ -122,7 +122,6 @@ public class InstructionSendThread extends Thread {
         while (true) {
             /* 暂停线程 */
             if (!this.isStop && this.isSuspend) {
-                log.info("插入暂停命令....");
                 continue;
             }
             /* 中止线程 */
@@ -167,13 +166,19 @@ public class InstructionSendThread extends Thread {
     /**
      * 开始初始化队列，让线程准备就绪
      */
-    public void init(boolean isRun) {
-        paramMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        messageHeader.setQueueStatus(!isRun?QueueStatusEnum.UN_TRANSIT.getStatus():QueueStatusEnum.NORMAL.getStatus());
+    public void init(boolean inNeedRunThread) {
+        try {
+            paramMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        }catch (Exception e) {
+            log.error("paramMap init error!!!!!!!!!!!!!!!!!!!! ",e);
+        }
+        messageHeader.setQueueStatus(!inNeedRunThread?QueueStatusEnum.UN_TRANSIT.getStatus():QueueStatusEnum.NORMAL.getStatus());
         /* 初始化指令队列 */
         this.initInstructionList();
-        if(isRun) {
+        log.info("inNeedRunThread == {} ",inNeedRunThread);
+        if(inNeedRunThread) {
             super.start();  
+            log.info("start end");
         }
     }
 
@@ -212,6 +217,7 @@ public class InstructionSendThread extends Thread {
         if(null != currInstruction) {
             currInstruction.setIsPass(true);
         }
+        errorSize = 0;
         // 推送信息，告诉前台，可以正常操作
         notifyInstructionTopic(QueueStatusEnum.NORMAL,desc);
     }
@@ -261,14 +267,14 @@ public class InstructionSendThread extends Thread {
             /* 获取当前指令 */
             currInstruction = instructionList.element();
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
-            if(errorSize > errorMaxSize) {
+            if(errorSize >= errorMaxSize) {
                 setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_ERROR, "后判含有异常,待检查...");
                 DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(),"后判异常",
-                    "圈次【"+currInstruction.getId()+"】,后判出现异常，详情请查看日志",DingTalkLogEnum.AFTER_JUDGE_ERROR.getValue());
+                    "圈次【"+currInstruction.getId()+"】,后判出现异常,已累计重试"+errorMaxSize+"次，详情请查看日志",DingTalkLogEnum.AFTER_JUDGE_ERROR.getValue());
                 dingMsg.setLevel(1);
                 dingMsg.setContent(getName());
                 ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingMsg);
-                stopThread(dingMsg.getContent());
+                suspendThread(dingMsg.getContent());
                 return;
             }
             InsSendTypeEnum sendTypeEnum =  InsSendTypeEnum.getEnum(currInstruction.getInstructionSendType());
@@ -325,19 +331,19 @@ public class InstructionSendThread extends Thread {
         }
         // 判断完成，没有异常，更改指令圈次状态，生成指令日志
         setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
+        pushCurrentQueueMessage();
         // 通知 信息交互微服务， 尝试发送指令到地面站
         setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
         try {
-            pushCurrentQueueMessage();
             isSuccess = notifyInformationSendInstruction();
         } catch (InstructionLockException e) {
             log.error(e.getMessage());
             return false;
         }
-        // 失败
+        // 发送至地面站站失败,标记
         if (!isSuccess) {
             setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
-            return false;
+            pushCurrentQueueMessage();
         }
         setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
         try {
@@ -484,12 +490,13 @@ public class InstructionSendThread extends Thread {
             // 失败等待在发送
             ThreadUtil.safeSleep(errorSleepMillis);
         }
+        pushInstructionData(StringUtil.SEND_STATION,InsJudgeStatusEnum.FAIL.getStatus(), "指令发往地面站", 0);
         DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(),"指令发往地面站异常",
             "圈次【"+currInstruction.getId()+"】,指令发往地面站出现异常，详情请查看日志",DingTalkLogEnum.SEND_TO_STATION.getValue());
         dingMsg.setLevel(1);
         dingMsg.setContent(getName());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingMsg);
-        stopThread(dingMsg.getContent());
+        suspendThread(dingMsg.getContent());
         return false;
     }
 

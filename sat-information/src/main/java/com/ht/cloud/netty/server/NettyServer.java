@@ -1,5 +1,9 @@
 package com.ht.cloud.netty.server;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.constant.SatInfoGlobalConstant;
@@ -14,6 +18,7 @@ import com.ht.cloud.utils.HexUtil;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
@@ -25,48 +30,84 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.DelimiterBasedFrameDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 import io.netty.handler.timeout.IdleStateHandler;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class NettyServer {
 
-    public static void initServer(BProviderTcp providerTcp) throws InterruptedException {
-        // 启动服务端
-        ServerBootstrap server = new ServerBootstrap();
-        EventLoopGroup parentGroup = new NioEventLoopGroup();
-        EventLoopGroup childGroup = new NioEventLoopGroup();
-        // 第1步定义两个线程组，用来处理客户端通道的accept和读写事件
-        server.group(parentGroup, childGroup);
-        // 用来初始化服务端可连接队列
-        server.option(ChannelOption.SO_BACKLOG, 32);
-        // 第2步绑定服务端通道
-        server.channel(NioServerSocketChannel.class);
-        // 第3步绑定handler，处理读写事件，ChannelInitializer是给通道初始化
-        server.childHandler(new ChannelInitializer<SocketChannel>() {
-            @Override
-            protected void initChannel(SocketChannel ch) throws Exception {
-                BaseHandler handler = null;
-                if (ProviderTcpTypeEnum.SEND_INSTRUCTION.equals(ProviderTcpTypeEnum.getEnum(providerTcp.getType()))) {
-                    handler = new BaseInstructionHandler(providerTcp);
-                } else {
-                    handler = new BaseReceiveHandler(providerTcp);
+    // 维护设备连接的map 用于推送消息
+    private Map<String, Channel> channelMap = new HashMap<>();
+
+    public synchronized void setChannel(String name, Channel channel) {
+        this.channelMap.put(name, channel);
+    }
+
+    // 发送消息给下游设备
+    public void writeMsg(String sendData) {
+        log.info("writeMsg==>> {}",channelMap.keySet());
+        Set<String> keySet = channelMap.keySet();
+        Set<String> removeSet = new HashSet<>();
+        for (String key : keySet) {
+            try {
+                Channel channel = channelMap.get(key);
+                if (!channel.isActive()) {
+                    removeSet.add(key);
+                    continue;
                 }
-                ChannelPipeline pipeline = ch.pipeline();
-                // 解码器，接收的数据进行解码
-                String satHex = handler.getClient().getProviderFactory().getPramaValHex(
-                    HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getCatalogNumber()),
-                        handler.getClient().getProviderFactory().getSatelliteConfig().getCodeLength()));
-                ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
-                pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
-                pipeline.addLast("encoder", new StringEncoder());
-                pipeline.addLast("decoder", new BytesToHexDecoder());
-                pipeline.addLast(
-                    new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
-                pipeline.addLast("handler", handler);
+                ByteBuf byteBuf = Unpooled.buffer();
+                byteBuf.writeBytes(HexUtil.hexToBytes(sendData));
+                channel.writeAndFlush(byteBuf);
+            } catch (Exception e) {
+                log.error(e.getMessage(), e);
             }
-        });
-        // 第4步绑定端口
-        ChannelFuture future = server.bind(providerTcp.getPort()).sync();
-        // 当通道关闭了，就继续往下走
-        future.channel().closeFuture().sync();
+        }
+        if(!removeSet.isEmpty()) {
+            for (String setKey : removeSet) {
+                channelMap.remove(setKey);
+            }
+        }
+    }
+
+    public void initServer(BProviderTcp providerTcp) throws InterruptedException {
+        EventLoopGroup bossGroup = new NioEventLoopGroup();
+        EventLoopGroup workerGroup = new NioEventLoopGroup();
+        ServerBootstrap bootstrap = new ServerBootstrap();
+        NettyServer server = this;
+        bootstrap.group(bossGroup, workerGroup).channel(NioServerSocketChannel.class)
+            .childOption(ChannelOption.SO_KEEPALIVE, true).option(ChannelOption.SO_BACKLOG, 1024)
+            .childHandler(new ChannelInitializer<SocketChannel>() {
+                @Override
+                protected void initChannel(SocketChannel socketChannel) throws Exception {
+                    BaseHandler handler = null;
+                    if (ProviderTcpTypeEnum.SEND_INSTRUCTION
+                        .equals(ProviderTcpTypeEnum.getEnum(providerTcp.getType()))) {
+                        handler = new BaseInstructionHandler(providerTcp, server);
+                    } else {
+                        handler = new BaseReceiveHandler(providerTcp, server);
+                    }
+                    ChannelPipeline pipeline = socketChannel.pipeline();
+                    // 解码器，接收的数据进行解码
+                    String satHex = handler.getClient().getProviderFactory().getPramaValHex(
+                        HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getCatalogNumber()),
+                            handler.getClient().getProviderFactory().getSatelliteConfig().getCodeLength()));
+                    ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
+                    pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
+                    pipeline.addLast("encoder", new StringEncoder());
+                    pipeline.addLast("decoder", new BytesToHexDecoder());
+                    pipeline.addLast(
+                        new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
+                    pipeline.addLast("handler", handler);
+                }
+            });
+        try {
+            ChannelFuture f = bootstrap.bind(providerTcp.getPort()).sync();
+            f.channel().closeFuture().sync();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } finally {
+            bossGroup.shutdownGracefully();
+            workerGroup.shutdownGracefully();
+        }
     }
 
 }

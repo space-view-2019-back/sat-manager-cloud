@@ -146,22 +146,23 @@ public class RunAtStart implements ApplicationRunner {
         // 重置供应商下所有的卫星计数
         String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, tcpInfo.getName());
         ServiceUtil.util.redisService.del(redCountKey);
-
+        log.info("clear ==>>{} ",redCountKey);
         String timeKey =
             String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(timeKey);
-        
+        log.info("clear ==>>{} ",timeKey);
         String telemetryKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getSatelliteId());
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
         ServiceUtil.util.redisService.del(telemetryKey);
-        
+        log.info("clear ==>>{} ",telemetryKey);
         String satEndKey =
             String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(satEndKey);
+        log.info("clear ==>>{} ",satEndKey);
         
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(redDateKey);
-        
+        log.info("clear ==>>{} ",redDateKey);
     }
 
     private void runNettyServerFactory(boolean isTestMode) {
@@ -175,21 +176,30 @@ public class RunAtStart implements ApplicationRunner {
     }
     
     private void initServer(ProviderTcpTypeEnum tcpTypeEnum, List<BProviderTcp> rroviderTcpList) {
+
         for (BProviderTcp serverInfo : rroviderTcpList) {
+            clearProviderTcpLog(serverInfo);
+            InstructionFactory.putClient(serverInfo.getProviderId(),
+                serverInfo.getSatelliteId(),  new BaseInstructionClient(serverInfo));
+                log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(),tcpTypeEnum.getDesc(), serverInfo.getHost(),serverInfo.getPort());
+            final NettyServer server = new NettyServer();
+            new Thread() {
+                @Override
+                public void run() {
+                    log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(),tcpTypeEnum.getDesc(), serverInfo.getHost(),serverInfo.getPort());
+                    try {
+                        server.initServer(serverInfo);
+                    } catch (InterruptedException e) {
+                         e.printStackTrace();
+                    }
+                }
+            }.start();
             if(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(serverInfo.getType())) {
                 insTcpList.add(serverInfo);
+            }else {
+                InstructionFactory.putServer(serverInfo.getProviderId(),
+                    serverInfo.getSatelliteId(), server);
             }
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                clearProviderTcpLog(serverInfo);
-                try {
-                    log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(),tcpTypeEnum.getDesc(), serverInfo.getHost(),serverInfo.getPort());
-                    NettyServer.initServer(serverInfo);
-                } catch (Exception e) {
-                    log.info(serverInfo.getProvider().getEnName() + " NettyServer receive_telemetry 启动失败", e);
-                    return;
-                }
-            });
         }
     }
-
 }

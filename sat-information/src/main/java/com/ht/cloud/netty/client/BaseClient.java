@@ -89,7 +89,9 @@ public class BaseClient {
      * 先断线后重连
      */
     public void reconnect() {
-        this.channel.disconnect();
+        if(!providerTcp.getIsServer()) {
+            this.channel.disconnect();
+        }
         /* 断线后自动会去调用 channelInactive 方法断线重连 */
     }
 

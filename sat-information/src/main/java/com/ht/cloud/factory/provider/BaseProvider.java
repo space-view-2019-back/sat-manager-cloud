@@ -38,6 +38,8 @@ public abstract class BaseProvider {
     protected String LOG_FORMFAT = " %s = %s[%s] || ";
 
     protected BSatellite satellite;
+    
+    protected String stationBitMark;
 
     /* 供应商数据解析基本配置 */
     protected BProviderFrameConfig satelliteConfig; // 卫星标识配置

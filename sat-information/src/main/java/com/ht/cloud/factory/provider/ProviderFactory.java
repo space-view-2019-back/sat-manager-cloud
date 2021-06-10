@@ -75,5 +75,7 @@ public class ProviderFactory {
     public String getPramaValHex(String pramaVal) {
         return baseProvider.getPramaValHex(pramaVal);
     } 
-
+    public String getStationBitMark() {
+        return baseProvider.getStationBitMark();
+    } 
 }
