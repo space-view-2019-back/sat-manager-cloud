@@ -26,4 +26,9 @@ public class RUserParamServiceImpl extends ServiceImpl<RUserParamMapper, RUserPa
     public List<RUserParam> queryUserSat(Long satelliteId) {
         return userParamMapper.queryUserSat(satelliteId);
     }
+
+    @Override
+    public List<Long> querySatelliteIds(Long userId) {
+        return userParamMapper.querySatelliteIds(userId);
+    }
 }
