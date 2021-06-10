@@ -17,4 +17,6 @@ public interface IRUserParamService extends IService<RUserParam> {
 
 
     List<RUserParam> queryUserSat(Long satelliteId);
+
+    List<Long> querySatelliteIds(Long userId);
 }

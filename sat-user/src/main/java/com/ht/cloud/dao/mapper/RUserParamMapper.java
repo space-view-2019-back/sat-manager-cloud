@@ -24,4 +24,7 @@ public interface RUserParamMapper extends BaseMapper<RUserParam> {
             "WHERE\n" +
             "\tsatellite_id = #{satelliteId}")
     List<RUserParam> queryUserSat(Long satelliteId);
+
+    @Select("SELECT DISTINCT satellite_id from r_user_param where user_id = #{userId}")
+    List<Long> querySatelliteIds(Long userId);
 }

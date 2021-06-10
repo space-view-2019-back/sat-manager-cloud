@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.AuthConstant;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.SUserMapper;
 import com.ht.cloud.entity.SServiceLog;
@@ -22,7 +21,6 @@ import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
 
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
@@ -53,7 +51,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public void resetPassword(Long id, String newPassword) {
-        userMapper.resetPassword(id, newPassword);
+        this.lambdaUpdate().eq(SUser::getId, id).set(SUser::getPassword, newPassword).update();
     }
 
     @Override
@@ -72,7 +70,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public CommonResponse login(SUser user, SUser user1) {
+    public CommonResponse<?> login(SUser user) {
         String username = user.getUsername();
         String password = user.getPassword();
         if (StrUtil.isBlank(username) || StrUtil.isBlank(password)) {
@@ -85,12 +83,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("username", username);
             put("password", password);
         }};
-        user1.setLoginTime(LocalDateTime.now());
-        userMapper.updateById(user1);
+        Long userId = user.getId();
+        this.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLoginTime, LocalDateTime.now()).update();
         //记录用户登录日志
         String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN,
-                JacksonUtil.toJsonString("用户:" + username + " 在" + data + "登录系统"), user1.getId(),null);
+                JacksonUtil.toJsonString("用户:" + username + " 在" + data + "登录系统"), userId, null);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return authFeignService.getAccessToken(params);
     }

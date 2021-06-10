@@ -75,8 +75,14 @@ public class UserController {
      */
     @RequestMapping("/login")
     public Object login(SUser user) {
-        SUser user1 = userService.lambdaQuery().eq(SUser::getUsername, user.getUsername()).one();
-        return userService.login(user, user1);
+        List<SUser> userList = userService.lambdaQuery()
+                .eq(SUser::getUsername, user.getUsername())
+                .eq(SUser::getStatus, 1).list();
+        if (CollectionUtil.isEmpty(userList)) {
+            return CommonResponse.error("用户不存在或已被禁用！");
+        }
+        user.setId(userList.get(0).getId());
+        return userService.login(user);
     }
 
     /**
@@ -103,9 +109,11 @@ public class UserController {
      */
     @RequestMapping("/getInfo")
     public CommonResponse<Object> getInfo(HttpServletRequest request) {
-        //从session中获取当前用户
+        /* 获取当前用户 */
         Long userId = AuthUtil.getUserInfo(request).getId();
-        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
+        SUser user = userService.getById(userId);
+        user.setPassword(null);
+
         /* 获取用户role set */
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().select(RUserRole::getRoleId).eq(RUserRole::getUserId, user.getId()).list();
         Set<Long> roleIdSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
@@ -126,9 +134,7 @@ public class UserController {
         user.setPermissionCodeSet(permissionCodeSet);
 
         /* 获取 menuIdSet */
-        permissionList = permissionService.lambdaQuery()
-                .in(SPermission::getId, permissionIdSet)
-                .eq(SPermission::getRequiredPermission, true).list();
+        permissionList = permissionService.lambdaQuery().in(SPermission::getId, permissionIdSet).eq(SPermission::getRequiredPermission, true).list();
         Set<Long> menuIdSet = permissionList.stream().map(SPermission::getMenuId).collect(Collectors.toSet());
         user.setMenuIdSet(menuIdSet);
 
@@ -142,9 +148,8 @@ public class UserController {
                 .eq(SServiceLog::getType, 705)
                 .eq(SServiceLog::getTypeInfo, userId)
                 .last("limit 1 offset 0").list();
-        for (SServiceLog sServiceLog : logs) {
-            user.setLoginTime(sServiceLog.getInsertTime());
-        }
+        user.setLoginTime(logs.get(0).getInsertTime());
+
         /* 将包含权限信息的user对象放入session */
         return CommonResponse.success(user);
     }
