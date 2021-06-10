@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RRolePermissionBO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.lifeCycle.RunAtStart;
+import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
