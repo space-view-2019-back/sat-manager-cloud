@@ -57,19 +57,9 @@ public class TaskPlanVo {
 	private Integer taskType;
 	
     /**
-     * 需要添加的指令列表
+     * 需要添加的指令列表详情
      */
-    List<Long> insIds;
-    
-    /**
-     * 需要添加的指令模板
-     */
-    Map<String, String> templateConfig;
-    
-    /**
-     * 模板ID
-     */
-    private Long templateId;
+    List<TaskPlanDetailVo> detailList;
     
     /**
      * 数传模式：顺序回放/按地址回放/视频回放
@@ -85,6 +75,16 @@ public class TaskPlanVo {
      * 上注圈次信息
      */
     private TaskPlanVo telemetryPlanInfo;
+    
+    /**
+     * 需要添加的指令模板
+     */
+    Map<String, String> templateConfig;
+    
+    /**
+     * 模板ID
+     */
+    private Long templateId;
     
     /**
 	 * 随机数标识，做入库去重

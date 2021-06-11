@@ -23,7 +23,6 @@ import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
@@ -45,8 +44,6 @@ public class DataTransmissionTaskController {
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
-    @Autowired
-    private IBStationService stationService;
     @Autowired
     private IRTelemetryPlanInstructionService planInstructionService;
     @Autowired
@@ -102,7 +99,7 @@ public class DataTransmissionTaskController {
                     .remove();
             /* 生成新的遥测圈次指令 */
             
-          //指令数据库获取
+            //指令数据库获取
        		 Map<String,Object> paramMap = new HashMap<>();
        		 paramMap.put("satelliteId", satelliteId);
        		 paramMap.put("templateId", tempTask.getTemplateId());

@@ -40,6 +40,7 @@ import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.enums.DataTransmissionTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.TaskInsTypeEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -55,6 +56,8 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
 import com.ht.cloud.vo.StationDetailInfoVo;
+import com.ht.cloud.vo.TaskPlanCustomBlockVo;
+import com.ht.cloud.vo.TaskPlanDetailVo;
 import com.ht.cloud.vo.TaskPlanVo;
 
 import lombok.extern.slf4j.Slf4j;
@@ -201,14 +204,23 @@ public class TaskPlanController {
                         query.getStartTime(), query.getEndTime())
                     .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
                     .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
-                if (query.getIsPass()) {
+                if(null == query.getIsPass()) {
                     dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
                         dataList.add(item);
                     });
-                } else {
                     dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper).forEach(item -> {
                         dataList.add(item);
                     });
+                }else {
+                    if (query.getIsPass()) {
+                        dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
+                            dataList.add(item);
+                        });
+                    } else {
+                        dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper).forEach(item -> {
+                            dataList.add(item);
+                        });
+                    }
                 }
                 countDownLatch.countDown();
             });
@@ -221,10 +233,12 @@ public class TaskPlanController {
                         query.getEndTime())
                     .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
                     .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId());
-                if (query.getIsPass()) {
-                    queryWrapper.isNotNull(BTelemetryPlan::getActualEndTime);
-                } else {
-                    queryWrapper.isNull(BTelemetryPlan::getActualStartTime);
+                if(null != query.getIsPass()) {
+                    if (query.getIsPass()) {
+                        queryWrapper.isNotNull(BTelemetryPlan::getActualEndTime);
+                    } else {
+                        queryWrapper.isNull(BTelemetryPlan::getActualStartTime);
+                    }
                 }
                 telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
                     dataList.add(item);
@@ -335,6 +349,25 @@ public class TaskPlanController {
             scheduleJobService.delete(scheduleJob.getId());
         }
     }
+    
+    /**
+     * 通过telemetryPlanId获取对应的ScheduleJob
+     */
+    private void saveScheduleJob(BTelemetryPlan ety,BSatellite satellite) {
+        // 新建对应圈次quartz任务
+           SScheduleJob tempScheduleJob = new SScheduleJob();
+           LocalDateTime startTime = ety.getScheduledStartTime();
+           startTime = startTime.minusMinutes(SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE);
+           tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime);
+           tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
+           tempScheduleJob.setBeanName("quartzJob");
+           tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
+           tempScheduleJob.setStatus(1);
+           tempScheduleJob.setDeleteFlag(0);
+           tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
+           scheduleJobService.add(tempScheduleJob);
+       
+    }
 
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
@@ -404,28 +437,16 @@ public class TaskPlanController {
         String descFormat = "程控指令块(%s数传-%s,起始时间：%s)";
 
         String description = String.format(descFormat, typeEnum.getDescription(), stationDetailInfoVo.getName(), startTime);
-        planInstruction.setDescription(description);
-        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());// 等待处理
-        planInstruction.setContent(ety.getDataBlock());
-        planInstruction.setTelemetryPlanId(ety.getScheduledPlanId());
-        planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
-        planInstruction.setSendType(1);//1-自动上注
-        planInstruction.setTaskId(ety.getId());
-
-        //####指令插入人员
-        planInstruction.setInsertUserId(curUserId);
-        planInstruction.setInsertTime(LocalDateTime.now());
-        planInstruction.setSort(1);
-        
         telemetryPlanInstructionService.lambdaUpdate()
         .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
         .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getScheduledPlanId()).remove();
 
         /* 读取出圈次所有指令并排序 */
-        List<RTelemetryPlanInstruction> newPlanInsList = telemetryPlanInstructionService.lambdaQuery()
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getScheduledPlanId()).list();
-        //数传的数据库放在后面
-        planInstruction.setSort(newPlanInsList.get(newPlanInsList.size() - 1).getSort() + 1);
+        Integer insCount = telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getScheduledPlanId()).count();
+        //数传的数据快放在后面
+        planInstruction =  generateTelemetryPlanInstruction(description, ety.getDataBlock(),
+            4,TaskTypeEnum.DATA_TRANSMISSION_TASK,insCount + 1,null, ety.getScheduledPlanId(), ety.getId(), curUserId, satellite.getId());
         /* 删除原指令并插入新指令 */
         telemetryPlanInstructionService.save(planInstruction);
         return StringUtils.EMPTY;
@@ -455,56 +476,73 @@ public class TaskPlanController {
         telemetryPlanService.saveOrUpdate(ety);
         
         removeScheduleJobByPlanId(ety.getId());
-        // 新建对应圈次quartz任务
-        SScheduleJob tempScheduleJob = new SScheduleJob();
-        LocalDateTime startTime = ety.getScheduledStartTime();
-        startTime = startTime.minusMinutes(SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE);
-        tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime);
-        tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
-        tempScheduleJob.setBeanName("quartzJob");
-        tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
-        tempScheduleJob.setStatus(1);
-        tempScheduleJob.setDeleteFlag(0);
-        tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
-        scheduleJobService.add(tempScheduleJob);
-
-        //如果包含指令
-        if (!CollectionUtils.isEmpty(taskPlan.getInsIds())) {
-            telemetryPlanInstructionService.lambdaUpdate()
-                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
-            List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
-            //查找出所有指令
-            List<BInstruction> insList = instructionService.lambdaQuery()
-                    .eq(BInstruction::getSatelliteId, taskPlan.getSatelliteId())
-                    .eq(BInstruction::getIsDisable, false)
-                    .in(BInstruction::getId, taskPlan.getInsIds()).list();
-            for (int index = 0; index < insList.size(); index++) {
-                BInstruction ins = insList.get(index);
-                RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
-                addTelPlanIns.setDescription(ins.getName());
-                addTelPlanIns.setInstructionId(ins.getId());
-                addTelPlanIns.setInstructionType(ins.getType());
-                addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
-                addTelPlanIns.setTaskType(TaskTypeEnum.TELEMETRY_PLAN.getType());
-                addTelPlanIns.setSendType(1);//1-自动上注
-                addTelPlanIns.setSort(index + 1);
-                //####指令对应的任务id
-                addTelPlanIns.setTaskId(ety.getId());
-                //####上注指令的遥测圈次id
-                addTelPlanIns.setTelemetryPlanId(ety.getId());
-                //####指令插入人员
-                addTelPlanIns.setInsertUserId(curUserId);
-                addTelPlanIns.setInsertTime(LocalDateTime.now());
-                //指令包装
-                CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satellite.getId(), ins.getContent(), ins.getType());
-                if (generateRet.isStatus()) {
-                    addTelPlanIns.setContent(generateRet.getInfo());
-                }
-                telInsList.add(addTelPlanIns);
+        saveScheduleJob(ety, satellite);
+        
+        telemetryPlanInstructionService.lambdaUpdate()
+            .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+            .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
+        Integer sortIndex = 1;
+        List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
+        for(TaskPlanDetailVo detail : taskPlan.getDetailList()) {
+           TaskInsTypeEnum typeEnum =  TaskInsTypeEnum.getEnum(detail.getInsType());
+            switch (typeEnum) {
+                case INS_FORMAT:
+                    saveInsFormatRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
+                    break;
+                case CUSTOM:
+                    saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
+                    break;
+                default:
+                    break;
             }
-            telemetryPlanInstructionService.saveBatch(telInsList);
+            sortIndex += 1;
         }
+        telemetryPlanInstructionService.saveBatch(telInsList);
         return ety;
+    }
+    
+    private void saveCustomRTelemetryPlanInfo(List<RTelemetryPlanInstruction> telInsList, TaskPlanDetailVo detail,
+        BTelemetryPlan ety, Long curUserId, Long satelliteId,Integer sortIndex) {
+      //如果包含指令
+        if (null !=  detail.getDataBlock()) {
+            TaskPlanCustomBlockVo customBlock = detail.getDataBlock();
+            telInsList.add(generateTelemetryPlanInstruction(customBlock.getContent(), customBlock.getDescription(),
+                3,TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,null, ety.getId(), ety.getId(), curUserId, satelliteId));
+        }
+    }
+    
+    private RTelemetryPlanInstruction generateTelemetryPlanInstruction(String content,String description, Integer insType,
+        TaskTypeEnum taskTypeEnum, Integer sort, Long insId, Long taskId, Long telemetryPlanId,Long curUserId,Long satelliteId) {
+        RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
+        addTelPlanIns.setDescription(description);
+        addTelPlanIns.setInstructionType(insType);
+        addTelPlanIns.setInstructionId(insId);
+        addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        addTelPlanIns.setTaskType(taskTypeEnum.getType());
+        addTelPlanIns.setSendType(1);//1-自动上注
+        addTelPlanIns.setSort(sort);
+        addTelPlanIns.setTaskId(taskId);
+        addTelPlanIns.setTelemetryPlanId(telemetryPlanId);
+        addTelPlanIns.setInsertUserId(curUserId);
+        addTelPlanIns.setInsertTime(LocalDateTime.now());
+        //指令包装
+        CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType());
+        if (generateRet.isStatus()) {
+            addTelPlanIns.setContent(generateRet.getInfo());
+        }
+        return addTelPlanIns;
+    }
+    
+    private void saveInsFormatRTelemetryPlanInfo(List<RTelemetryPlanInstruction> telInsList, TaskPlanDetailVo detail,
+        BTelemetryPlan ety, Long curUserId, Long satelliteId,Integer sortIndex) {
+        //如果包含指令
+        if (null != detail.getInsId()) {
+            BInstruction ins =  instructionService.lambdaQuery()
+                .eq(BInstruction::getSatelliteId, satelliteId)
+                .eq(BInstruction::getIsDisable, false)
+                .eq(BInstruction::getId, detail.getInsId()).one();
+            telInsList.add(generateTelemetryPlanInstruction(ins.getContent() ,ins.getName(),
+                ins.getType(),TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,ins.getId(), ety.getId(), ety.getId(), curUserId, satelliteId));
+        }
     }
 }
