@@ -1,11 +1,10 @@
 package com.ht.cloud.controller;
 
 
-import com.baomidou.mybatisplus.extension.api.R;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.SPermissionBO;
 import com.ht.cloud.entity.SPermission;
-import com.ht.cloud.lifeCycle.RunAtStart;
+import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.service.ISPermissionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;

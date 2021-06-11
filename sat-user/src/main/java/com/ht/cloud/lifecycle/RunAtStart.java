@@ -1,4 +1,4 @@
-package com.ht.cloud.lifeCycle;
+package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.RUserParam;

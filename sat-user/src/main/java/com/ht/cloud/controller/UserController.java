@@ -9,7 +9,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.lifeCycle.RunAtStart;
+import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -145,10 +145,12 @@ public class UserController {
 
         /*获取用户最后一次登录时间*/
         List<SServiceLog> logs = logService.lambdaQuery()
-                .eq(SServiceLog::getType, 705)
+                .eq(SServiceLog::getType, ServiceLogTypeEnum.USER_LOGIN.getType())
                 .eq(SServiceLog::getTypeInfo, userId)
                 .last("limit 1 offset 0").list();
-        user.setLoginTime(logs.get(0).getInsertTime());
+        if (CollectionUtil.isNotEmpty(logs)) {
+            user.setLoginTime(logs.get(0).getInsertTime());
+        }
 
         /* 将包含权限信息的user对象放入session */
         return CommonResponse.success(user);

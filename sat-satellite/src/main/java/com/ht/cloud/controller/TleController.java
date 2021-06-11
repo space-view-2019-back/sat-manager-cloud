@@ -2,6 +2,8 @@ package com.ht.cloud.controller;
 
 import cesiumlanguagewriter.CesiumOutputStream;
 import cesiumlanguagewriter.CesiumStreamWriter;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -116,10 +118,11 @@ public class TleController {
      * 根据卫星两行数生成CZML
      */
     @RequestMapping(value = "/getCzmlByCondition")
-    public String getAllCzmlData(Long[] satelliteIds) {
+    public String getCzmlByCondition(Long[] satelliteIds) {
         /* 获取所有卫星的TLE */
         List<BTle> tleList = new ArrayList<>();
-        List<BSatellite> satellites = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list();
+        List<BSatellite> satellites = satelliteService.lambdaQuery()
+                .in(ArrayUtil.isNotEmpty(satelliteIds),BSatellite::getId, satelliteIds).list();
         satellites.forEach(item -> {
             BTle tle = tleService.getLatestTleBySatelliteId(item.getId());
             tleList.add(tle);
@@ -201,6 +204,6 @@ public class TleController {
             satellitePacketWriter.writePacket(cesiumStreamWriter, cesiumOutputStream);
         }
         cesiumOutputStream.writeEndSequence();
-        return JSON.toJSONString(stringWriter.toString());
+        return stringWriter.toString();
     }
 }
