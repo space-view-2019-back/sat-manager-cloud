@@ -6,6 +6,7 @@ import java.util.List;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -29,6 +30,12 @@ public class YuXingProvider extends BaseProvider {
         if (null == proInfo) {
             throw new RuntimeException("数据格式错误，请检查！！！！！！！！");
         }
+        logBuffer.append(provider.getName()).append("#### ");
+        if (null != satellite) {
+            logBuffer.append(satellite.getCnName()).append("#### ");
+        }
+        logBuffer.append(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc()).append("#### ");
+
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
@@ -169,10 +176,7 @@ public class YuXingProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(getTodaySumMinutesHex(now, timeConfig.getCodeLength()))
             .append(telemetryData);
-        // 目标地址
-        String statcionKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, getProvider().getId(),getSatellite().getId());
-        String srcHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
+        String srcHex  =  "02185821";
         return generateData(srcHex,InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }
 

@@ -78,7 +78,9 @@ public class BaseReceiveHandler extends BaseHandler {
             factory.parseHexData(HexUtil
                 .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
         }catch (Exception e) {
+            log.info("{}##{} 解析出错  ==》》》　{}",client.getProvider().getName(),client.getProviderTcp().getSatellite().getCnName(),msg);
             log.error(e.getMessage(),e);
+            e.printStackTrace();
             return;
         }
          /*指令应答*/

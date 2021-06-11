@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -42,8 +43,13 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.error("Client,exceptionCaught");
+        log.error("Client,exceptionCaught ==>>> {}",cause.getMessage());
         cause.printStackTrace();
+        try {
+            log.info("Throwable  ==>>>　　{}",JacksonUtil.toJsonString(cause));
+        }catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     @Override

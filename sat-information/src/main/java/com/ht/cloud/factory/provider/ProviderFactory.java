@@ -2,6 +2,7 @@ package com.ht.cloud.factory.provider;
 
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InformationTypeEnum;
 
@@ -78,4 +79,8 @@ public class ProviderFactory {
     public String getStationBitMark() {
         return baseProvider.getStationBitMark();
     } 
+    
+    public void setProviderTcp(BProviderTcp providerTcp) {
+        baseProvider.setProviderTcp(providerTcp);
+    }
 }

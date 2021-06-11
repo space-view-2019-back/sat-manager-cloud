@@ -6,11 +6,14 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.BaseClientInitialize;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
 
@@ -90,6 +93,7 @@ public class BaseInstructionClient extends BaseClient {
             } else {
                 this.sendData(sendData);
             }
+            log.info("指令发送内容{}",sendData);
             /*更新发送到测控中心的内容*/
             ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
                 .set(RTelemetryPlanInstruction::getContentSend, sendData)
@@ -114,12 +118,12 @@ public class BaseInstructionClient extends BaseClient {
         }
         data.setSendStatus(
             isSuccess ? InstructionStatusEnum.SEND_SUCCESS.getStatus() : InstructionStatusEnum.SEND_ERROR.getStatus());
-        log.error("指令发送校验结果====》》》》》！{}",isSuccess);
+        log.info("指令校验结果====》》》》》！{}",isSuccess);
         // 推送至日志MQ
-//        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
-//            data.getTelemetryPlanInstructionId(), data.getSatelliteId());
-//        log.setTelemetryPlanId(data.getTelemetryPlanId());
-//        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
+            data.getTelemetryPlanInstructionId(), data.getSatelliteId());
+        log.setTelemetryPlanId(data.getTelemetryPlanId());
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return isSuccess;
     }
 

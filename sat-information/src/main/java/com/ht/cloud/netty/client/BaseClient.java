@@ -69,6 +69,7 @@ public class BaseClient {
             provider.getName().concat("==>>").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new ProviderFactory(provider);
+        providerFactory.setProviderTcp(providerTcp);
         providerFactory.setSatellite(providerTcp.getSatellite());
         isInstructionSendServer = ProviderTcpTypeEnum.SEND_INSTRUCTION.getType().equals(providerTcp.getType());
         serverHost = new HostInfo().getAddress();

@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ProviderInfoType;
@@ -26,13 +27,18 @@ public class TianLianProvider extends BaseProvider {
         if (null == proInfo) {
             throw new RuntimeException("数据格式错误，请检查！！！！！！！！");
         }
-        typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
+        
+        logBuffer.append(provider.getName()).append("#### ");
+        if (null != satellite) {
+            logBuffer.append(satellite.getCnName()).append("#### ");
+        }
+        logBuffer.append(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc()).append("#### ");
+        
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
             log.info(logBuffer.toString());
             return;
         }
-
         String dataLengthHex = HexUtil.reverseHex(
             StrUtil.subWithLength(hexData, dataLenthConfig.getCodeOffset(), dataLenthConfig.getCodeLength()));
         Integer dataLength = Integer.valueOf(dataLengthHex, 16);
