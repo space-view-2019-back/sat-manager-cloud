@@ -52,6 +52,9 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     @Results({@Result(column = "caretaker_user_id", property = "caretakerUserId"),
         @Result(column = "caretaker_user_id", property = "caretakerUser",
             one = @One(select = "com.ht.cloud.dao.mapper.SUserMapper.getUserInfoById")),
+        @Result(column = "satellite_id", property = "satelliteId"),
+        @Result(column = "satellite_id", property = "satellite",
+                one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
         @Result(column = "station_id", property = "stationId"),
         @Result(column = "station_id", property = "stationInfo",
             one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
