@@ -168,9 +168,9 @@ public class TleController {
             DefaultBillboardInfoProvider defaultBillboardInfoProvider = new DefaultBillboardInfoProvider();
 
             // 定义卫星的图标
-            if (i > 0) {
-                defaultBillboardInfoProvider.setImageReferenceString("1#billboard.image");
-            }
+            // if (i > 0) {
+                // defaultBillboardInfoProvider.setImageReferenceString("1#billboard.image");
+            // }
             billboardWriter.setBillboardInfoProvider(defaultBillboardInfoProvider);
 
             //Configure Position Writer
