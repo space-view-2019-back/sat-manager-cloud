@@ -12,21 +12,25 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-import com.ht.cloud.netty.client.receive.BaseReceiveClientInitializer;
+import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
 
+import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.system.HostInfo;
 import lombok.extern.slf4j.Slf4j;
 
@@ -49,6 +53,9 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     public IBSatelliteService satelliteService;
+    
+    @Autowired
+    public IBTelemetryPlanService telemetryPlanService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -59,7 +66,46 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
-     * 临时更新Tle信息，后面通过微服务调用接口
+     *  暂时先使用定时脚本 ，断线重连入境前五分钟的圈次的关联TCP
+     */
+    @Scheduled(cron = "0/30 * * * * ?")
+    public void tmpRefreshTelemetryTcp() {
+    	log.info("tmpRefreshTelemetryTcp check==>>");
+		/* 查询出所有五分钟后即将入境的圈次 */
+    	List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0,5);
+    	for (BTelemetryPlan telemetryPlan : planList) {
+    		 // 匹配对应的卫星指令发送服务
+            BaseInstructionClient insClientInfo = InstructionFactory.getClient(telemetryPlan.getProviderId(),telemetryPlan.getSatelliteId());
+            // 断线重连,避免重复重连
+            if (null != insClientInfo && !insClientInfo.isJobConnect()) {
+            	log.info("圈次ID{} 即将入境，【@遥控@】重新链接",telemetryPlan.getId());
+            	insClientInfo.jobConnect();
+            }
+       	    // 匹配对应的卫星遥测服务
+            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(),telemetryPlan.getSatelliteId());
+         // 断线重连,避免重复重连
+            if (null != recClientInfo && !recClientInfo.isJobConnect()) {
+            	log.info("圈次ID{} 即将入境，【@遥测@】重新链接",telemetryPlan.getId());
+            	recClientInfo.jobConnect();
+            }
+		}
+    	ThreadUtil.safeSleep(1000);
+    	/* 查询已过计划时间，未入境的圈次 */
+    	List<BTelemetryPlan> errorPlanList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(5,0);
+    	for (BTelemetryPlan telemetryPlan : errorPlanList) {
+    		// 匹配对应的卫星遥测服务
+            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(),telemetryPlan.getSatelliteId());
+            // 断线重连
+            if (null != recClientInfo) {
+            	log.info("圈次ID{} 过时{} 未入境，【@遥测@】重新链接",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
+            	recClientInfo.jobConnect();
+            }
+		}
+    	
+    }
+    
+    /**
+              * 临时更新Tle信息，后面通过微服务调用接口
      */
     @Scheduled(cron = "0 0 * * * ?")
     public void tmpRefreshTleInfo() {
@@ -117,11 +163,11 @@ public class RunAtStart implements ApplicationRunner {
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
                         // 遥测接收对象实例化
-                        BaseReceiveClientInitializer receiveClient =
-                            new BaseReceiveClientInitializer(receiveClientInfo);
+                        BaseReceiveClient receiveClient =
+                            new BaseReceiveClient(receiveClientInfo);
                         /*
-                         * 如果遥测接收对象包含指令发送，
-                         * 则实例化指令发送对象，并与遥测接收相绑定
+				                         * 如果遥测接收对象包含指令发送，
+				                         * 则实例化指令发送对象，并与遥测接收相绑定
                          */
                         for (BProviderTcp instructionClientInfo : sendInstructionlist) {
                             if (instructionClientInfo.getSatelliteId().equals(receiveClientInfo.getSatelliteId())) {

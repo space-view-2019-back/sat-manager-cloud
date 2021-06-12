@@ -106,7 +106,6 @@ public class BaseReceiveHandler extends BaseHandler {
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, factory.getProvider().getEnName(),factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.set(receiveKey, "1", SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
         
-        
         //存放最新地面站标识
         String statcionKey =
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(),factory.getSatellite().getId());
@@ -224,7 +223,7 @@ public class BaseReceiveHandler extends BaseHandler {
             }
         }
          /* 通知 user模块，卫星过境 */
-//        ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+        ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
     }
 
 }

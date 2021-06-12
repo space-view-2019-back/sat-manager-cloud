@@ -60,6 +60,7 @@ import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
 import com.ht.cloud.vo.TaskPlanVo;
 
+import cn.hutool.core.util.ArrayUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -203,6 +204,7 @@ public class TaskPlanController {
                     .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime,
                         query.getStartTime(), query.getEndTime())
                     .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                    .in(ArrayUtil.isNotEmpty(query.getSatIds()), BDataTransmissionTask::getSatelliteId, query.getSatIds())
                     .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
                 if(null == query.getIsPass()) {
                     dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
@@ -232,7 +234,8 @@ public class TaskPlanController {
                     .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
                         query.getEndTime())
                     .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                    .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId());
+                    .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
+                    .in(ArrayUtil.isNotEmpty(query.getSatIds()), BTelemetryPlan::getSatelliteId, query.getSatIds());
                 if(null != query.getIsPass()) {
                     if (query.getIsPass()) {
                         queryWrapper.isNotNull(BTelemetryPlan::getActualEndTime);
@@ -240,6 +243,7 @@ public class TaskPlanController {
                         queryWrapper.isNull(BTelemetryPlan::getActualStartTime);
                     }
                 }
+                queryWrapper.orderByDesc(BTelemetryPlan::getScheduledStartTime);
                 telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
                     dataList.add(item);
                 });
@@ -268,7 +272,7 @@ public class TaskPlanController {
         List<Object> dataList = new ArrayList<>();
         if (TaskTypeEnum.DATA_TRANSMISSION_TASK.getType().equals(query.getMissionType())) {
             Page<BTelemetryPlan> page = query.getPage();
-            if(null == page) {
+            if (null == page) {
                 page = new Page<>();
             }
             Page<BDataTransmissionTask> queryPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
@@ -277,18 +281,23 @@ public class TaskPlanController {
                 .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime, query.getStartTime(),
                     query.getEndTime())
                 .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
+                .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId())
+                .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
             return CommonResponse
                 .success(dataTransmissionTaskService.queryDataTelemetryPlanPaging(queryPage, queryWrapper));
         }
         if (TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType())) {
             Page<BTelemetryPlan> page = query.getPage();
+            if(null == page) {
+                page = new Page<>();
+            }
             LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
             queryWrapper
                 .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
                     query.getEndTime())
                 .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId());
+                .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
+                .orderByDesc(BTelemetryPlan::getScheduledStartTime);
             return CommonResponse.success(telemetryPlanService.listWithSatellitePaging(page, queryWrapper));
         }
         return CommonResponse.success(dataList);

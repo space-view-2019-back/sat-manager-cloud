@@ -106,37 +106,67 @@ public class InfoWebSocket {
             sendMessage("message 格式错误");
             return;
         }
+        WebSocketPushEnum pushEnum =  WebSocketPushEnum.getEnum(info.getType());
         /* 来自WebSocket的心跳包，暂不进行打印或者处理 */
-        if (!WebSocketPushEnum.HEART.getType().equals(info.getType())) {
+        if (!WebSocketPushEnum.HEART.equals(pushEnum)) {
             // 先移除掉之前的对象，避免重复添加到不同类型
             if (StringUtils.isNotEmpty(clientInfo.getType())  && !clientInfo.getType().equals(info.getType())  
                 && ObjectUtils.isNotEmpty(getWebsocketSet())) {
                 getWebsocketSet().remove(this);
             }
             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
-            // 用户类型，这里需要把param 里的token解析为具体的ID
-            if (WebSocketPushEnum.USER.getType().equals(info.getType())) {
-                try {
-                    clientInfo.getParamsSet().add(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
-                    log.info("用户ID=====》》》{}", clientInfo.getParams());
-                } catch (Exception e) {
-                    log.error("token 错误 !!!!!!!!");
-                    sendMessage("token 错误 !!!!!!!!");
-                    return;
-                }
-            } else {
-                if(info.getClearParams()) {
-                    clientInfo.getParamsSet().clear();
-                }else {
-                    String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
-                    if (null != parsms && parsms.length > 0) {
-                        clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
-                    }
-                }
+            boolean isSuccess = false;
+            switch (pushEnum) {
+                case USER:
+                    // 用户类型，需解析订阅
+                    isSuccess = handleUserPush();
+                    break;
+                case PARAM:
+                    // 参数类型，需追加订阅
+                    isSuccess = handleParamPush(info);
+                    break;
+                default:
+                    //其他类型，直接替换订阅
+                    isSuccess = handleOtherPush(info);
+                    break;
             }
-            // 添加至map
-            webSocketMap.get(info.getType()).add(this);
+            if (isSuccess) {
+                // 添加至map
+                webSocketMap.get(info.getType()).add(this);
+            }
         }
+        sendMessage("success");
+    }
+    
+    
+    private boolean handleOtherPush(WebSocketClientInfo info) {
+        clientInfo.getParamsSet().clear();
+        clientInfo.getParamsSet().add(info.getParams());
+        return true;
+    }
+
+    private boolean handleParamPush(WebSocketClientInfo info) {
+        if(WebSocketPushEnum.INSTRUCTION.getType().equals(info.getType()) || info.getClearParams()) {
+            clientInfo.getParamsSet().clear();
+        }else {
+            String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
+            if (null != parsms && parsms.length > 0) {
+                clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
+            }
+        }
+        return true;
+    }
+
+    private boolean handleUserPush() {
+        try {
+            clientInfo.getParamsSet().add(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
+            log.info("用户ID=====》》》{}", clientInfo.getParams());
+        } catch (Exception e) {
+            log.error("token 错误 !!!!!!!!");
+            sendMessage("token 错误 !!!!!!!!");
+            return false;
+        }
+        return true;
     }
 
     /**

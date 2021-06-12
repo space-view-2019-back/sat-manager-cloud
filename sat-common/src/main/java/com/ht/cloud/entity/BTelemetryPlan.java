@@ -171,13 +171,16 @@ public class BTelemetryPlan implements Serializable {
     private Integer passType;
     
     @TableField(exist = false)
-    private Integer taskType = 2;
+    private Integer taskType = 1;
 
     /**
      * 条件查询用时间类型，1-开始时间 2-结束时间 3-更新时间
      */
     @TableField(exist = false)
     private Integer timeType;
+    
+    @TableField(exist = false)
+    private Long providerId;
 
     @TableField(exist = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")

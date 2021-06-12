@@ -33,7 +33,7 @@ public class TianLianProvider extends BaseProvider {
             logBuffer.append(satellite.getCnName()).append("#### ");
         }
         logBuffer.append(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc()).append("#### ");
-        
+        typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
             log.info(logBuffer.toString());

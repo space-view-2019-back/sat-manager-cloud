@@ -3,6 +3,7 @@ package com.ht.cloud.netty.handler;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -43,12 +44,13 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.error("Client,exceptionCaught ==>>> {}",cause.getMessage());
-        cause.printStackTrace();
         try {
+        	log.error("{} {} ####{}  ==>>>  Client,exceptionCaught ",client.getProvider().getName()
+             		,client.getProviderTcp().getSatellite().getCnName(),ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(),cause);
             log.info("Throwable  ==>>>　　{}",JacksonUtil.toJsonString(cause));
+            ctx.disconnect();
         }catch (Exception e) {
-            e.printStackTrace();
+        	log.error(e.getMessage(),e);
         }
     }
 

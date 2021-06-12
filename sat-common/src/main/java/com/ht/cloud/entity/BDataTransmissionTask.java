@@ -149,7 +149,7 @@ public class BDataTransmissionTask implements Serializable {
     private BStation stationInfo;
     
     @TableField(exist = false)
-    private Integer taskType= 1;
+    private Integer taskType= 2;
     
     /**
      * 数传模式：顺序回放/按地址回放/视频回放

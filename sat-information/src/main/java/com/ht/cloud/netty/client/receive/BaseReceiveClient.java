@@ -1,6 +1,7 @@
 package com.ht.cloud.netty.client.receive;
 
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.BaseClientInitialize;
 
@@ -9,10 +10,12 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class BaseReceiveClientInitializer extends BaseClient {
+public class BaseReceiveClient extends BaseClient {
 
-    public BaseReceiveClientInitializer(BProviderTcp providerTcp) {
+    public BaseReceiveClient(BProviderTcp providerTcp) {
         super(providerTcp);
+        ReceiveFactory.putClient(providerTcp.getProviderId(),
+   			 providerTcp.getSatelliteId(), this);
     }
 
     public void connect() {

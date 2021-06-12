@@ -35,7 +35,7 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
         ChannelPipeline pipeline = socketChannel.pipeline();
         /* 若10s没有触发读，则调用userEventTriggered() */
         pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
-        pipeline.addLast(new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
+        pipeline.addLast(new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 2, 0, TimeUnit.SECONDS));
         pipeline.addLast("encoder", new StringEncoder());
         pipeline.addLast("decoder", new BytesToHexDecoder());
         if (client instanceof BaseInstructionClient) {

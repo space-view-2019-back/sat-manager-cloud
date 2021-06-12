@@ -1,5 +1,7 @@
 package com.ht.cloud.service;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BTelemetryPlan;
 
@@ -14,5 +16,7 @@ import com.ht.cloud.entity.BTelemetryPlan;
 public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
 
     void receiveFinish(BTelemetryPlan plan);
+
+	List<BTelemetryPlan> queryStartTimeIsNullTelemetryPlan(Integer beforMinutes,Integer afterMinutes);
 
 }

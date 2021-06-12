@@ -1,6 +1,7 @@
 package com.ht.cloud.vo;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -15,6 +16,8 @@ public class QueryTelemetryPlanVo {
      * 卫星ID
      */
     private Long satelliteId;
+    
+    private List<Long> satIds;
     
     /**
      * 地面站ID

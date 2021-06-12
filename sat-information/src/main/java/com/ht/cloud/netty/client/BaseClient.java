@@ -61,12 +61,13 @@ public class BaseClient {
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
     private String serverHost;
+    private boolean isJobConnect = false;
 
     public BaseClient(BProviderTcp providerTcp) {
         this.provider = providerTcp.getProvider();
         this.providerTcp = providerTcp;
         this.clientDesc =
-            provider.getName().concat("==>>").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
+            provider.getName().concat("==>>").concat(providerTcp.getSatellite().getCnName()).concat("#").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new ProviderFactory(provider);
         providerFactory.setProviderTcp(providerTcp);
@@ -94,6 +95,17 @@ public class BaseClient {
             this.channel.disconnect();
         }
         /* 断线后自动会去调用 channelInactive 方法断线重连 */
+    }
+    
+    public void jobConnect() {
+        if(!providerTcp.getIsServer()) {
+        	try {
+        		 this.channel.disconnect();
+        	}catch (Exception e) {
+				log.error(clientDesc +" jobConnect error",e);
+			}
+            isJobConnect = true;
+        }
     }
 
     /**
