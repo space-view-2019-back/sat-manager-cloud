@@ -20,10 +20,8 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Set;
+import java.time.LocalDateTime;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -50,23 +48,38 @@ public class UserController {
     IRRolePermissionService rolePermissionService;
 
     @Autowired
-    IRRoleParamService roleParamService;
-
-    @Autowired
     IRUserParamService userParamService;
 
     @Autowired
     IBParamService paramService;
+
     @Autowired
     ISServiceLogService logService;
+
     @Autowired
     IRUserSequenceService userSequenceService;
+
     @Autowired
     IBInstructionService instructionService;
+
     @Autowired
     IRUserSequenceInstructionService userSequenceInstructionService;
+
     @Autowired
     ISMenuService menuService;
+
+    @Autowired
+    IBConstellationService constellationService;
+
+    @Autowired
+    IBSatelliteService satelliteService;
+
+    @Autowired
+    IRUserParamPermissionService userParamPermissionService;
+
+    @Autowired
+    IBPackageService packageService;
+
     @Autowired
     RunAtStart start;
 
@@ -138,11 +151,6 @@ public class UserController {
         Set<Long> menuIdSet = permissionList.stream().map(SPermission::getMenuId).collect(Collectors.toSet());
         user.setMenuIdSet(menuIdSet);
 
-        /* 获取用户拥有的参数权限 */
-        List<RRoleParam> roleParamList = roleParamService.lambdaQuery().in(RRoleParam::getRoleId, roleIdSet).list();
-        Set<Long> paramIds = roleParamList.stream().map(RRoleParam::getParamId).collect(Collectors.toSet());
-        user.setParamIdSet(paramIds);
-
         /*获取用户最后一次登录时间*/
         List<SServiceLog> logs = logService.lambdaQuery()
                 .eq(SServiceLog::getType, ServiceLogTypeEnum.USER_LOGIN.getType())
@@ -160,19 +168,25 @@ public class UserController {
     /**
      * 获取所有用户的信息(id、账号、昵称、手机号、头像、状态、角色)
      */
-    @RequestMapping(value = "/getAllUserInfos", method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = "/getAllUserInfos")
     public CommonResponse<List<SUser>> getAllUserInfos() {
+        /* 获取所有的用户列表 */
         List<SUser> userList = userService.lambdaQuery()
                 .select(SUser::getId, SUser::getUsername, SUser::getNickname, SUser::getMobile, SUser::getAvatar, SUser::getStatus)
                 .orderByAsc(SUser::getId).list();
+
+        Map<Long, List<RUserRole>> userIdRUserRoleListMap = userRoleService.list()
+                .stream().collect(Collectors.groupingBy(RUserRole::getUserId));
+
         userList.forEach(user -> {
-            List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, user.getId()).list();
-            Set<Long> roleSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
+            Long userId = user.getId();
+            List<RUserRole> userRoles = userIdRUserRoleListMap.get(userId);
             List<SRole> roleList = new ArrayList<>();
             List<Long> roleIdList = new ArrayList<>();
-            if (roleSet.size() != 0) {
-                roleList = roleService.lambdaQuery().in(SRole::getId, roleSet).list();
-                roleIdList = roleList.stream().map(SRole::getId).collect(Collectors.toList());
+            if (CollectionUtil.isNotEmpty(userRoles)) {
+                Set<Long> roleIdSet = userRoles.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
+                roleList = roleService.lambdaQuery().in(SRole::getId, roleIdSet).list();
+                roleIdList = new ArrayList<>(roleIdSet);
             }
             user.setRoleList(roleList);
             user.setRoleIdList(roleIdList);
@@ -184,69 +198,61 @@ public class UserController {
      * 创建或更新用户
      */
     @RequestMapping(value = "/createOrUpdateUser", method = {RequestMethod.POST})
-    public CommonResponse<Object> createOrUpdateUser(@RequestBody SUser user, HttpServletRequest request) {
-        /* 将传入的“”转换为null，防止数据更新时被更新 */
-        String userCode = user.getUsername();
-        if (StrUtil.isBlank(userCode)) {
-            user.setUsername(null);
-        }
-        String nickname = user.getNickname();
-        if (StrUtil.isBlank(nickname)) {
-            user.setNickname(null);
-        }
-        String password = user.getPassword();
-        if (StrUtil.isBlank(password)) {
-            user.setPassword(null);
-        }
-        String mobile = user.getMobile();
-        if (StrUtil.isBlank(mobile)) {
-            user.setMobile(null);
-        }
-        String avatar = user.getAvatar();
-        if (StrUtil.isBlank(avatar)) {
-            user.setAvatar(null);
-        }
-        /* 判断用户的用户名是否已存在 */
+    public CommonResponse<Object> createOrUpdateUser(@RequestParam("user") String userJson, HttpServletRequest request) {
+        SUser user = JacksonUtil.parseObject(userJson, SUser.class);
+        /* 判断是否为新建用户 */
         Long userId = user.getId();
-        if (userId == null) {
-            if (StrUtil.isBlank(user.getUsername())) {
-                return CommonResponse.validateError("userCode不能为空!");
+        if (userId == null) { // 新建用户
+            String password = user.getPassword();
+            if (StrUtil.isEmpty(password)) {
+                return CommonResponse.error("用户密码为空！");
             }
-            Integer count = userService.lambdaQuery().select(SUser::getId).eq(SUser::getUsername, userCode).count();
-            if (count != 0) {
-                return CommonResponse.error("用户名已存在");
+            user.setPassword(new BCryptPasswordEncoder().encode(password));
+            user.setCreateTime(LocalDateTime.now());
+            user.setStatus(1);
+            this.userService.save(user);
+        } else { // 修改用户
+            String password = user.getPassword();
+            if (StrUtil.isNotEmpty(password)) {
+                user.setPassword(new BCryptPasswordEncoder().encode(password));
             }
+            this.userService.updateById(user);
         }
-        /* 判断用户是否传入密码 若传入则先对密码进行加密*/
-        if (StrUtil.isNotBlank(password)) {
-            BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-            String encode = encoder.encode(password);
-        }
-        /* 根据传入的数据创建或更新user */
-        userService.saveOrUpdate(user);
-        /* 若无需为用户赋予角色到这部就结束了 */
-        List<Long> roleIdList = user.getRoleIdList();
-        if (roleIdList == null || roleIdList.size() == 0) {
-            return CommonResponse.success();
-        }
+
         /* 删除用户的所有角色 */
         Long id = user.getId();
         userRoleService.lambdaUpdate().eq(RUserRole::getUserId, id).remove();
         /* 为用户赋予新角色 */
         List<RUserRole> userRoleList = new ArrayList<>();
-        roleIdList.forEach(roleId -> {
+        user.getRoleIdList().forEach(roleId -> {
             RUserRole userRole = new RUserRole();
             userRole.setUserId(id);
             userRole.setRoleId(roleId);
             userRoleList.add(userRole);
         });
         userRoleService.saveBatch(userRoleList);
-        //刷新用户菜单缓存
+
+        final Long finalUserId = user.getId();
+        Map<Long, Long> paramIdSatIdMap = paramService.list().stream().collect(Collectors.toMap(BParam::getId, BParam::getSatelliteId));
+        /* 删除用户的参数权限 */
+        userParamPermissionService.lambdaUpdate().eq(RUserParamPermission::getUserId, finalUserId).remove();
+        /* 为用户赋予新的参数权限 */
+        List<RUserParamPermission> userParamPermissions = new ArrayList<>();
+        user.getParamIdList().forEach(paramId -> {
+            RUserParamPermission paramPermission = new RUserParamPermission();
+            paramPermission.setParamId(paramId);
+            paramPermission.setUserId(finalUserId);
+            paramPermission.setSatelliteId(paramIdSatIdMap.get(paramId));
+            userParamPermissions.add(paramPermission);
+        });
+        userParamPermissionService.saveBatch(userParamPermissions);
+
+        /* 刷新用户菜单缓存 */
         start.cacheUserMenu();
-        // 推送至日志MQ
-        //获取此时操作的用户ID
-        Long operUserId = AuthUtil.getUserInfo(request).getId();
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), userId, null, operUserId);
+
+        /* 推送至日志MQ */
+        Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), finalUserId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -366,37 +372,6 @@ public class UserController {
     }
 
     /**
-     * 获取符合条件的用户拥有权限的参数
-     *
-     * @param condition 查询条件
-     * @param request   请求
-     * @return 符合条件的参数集合
-     */
-    @RequestMapping("/getRoleParamsByCondition")
-    public CommonResponse getRoleParamsByCondition(@RequestParam("condition") String condition, HttpServletRequest request) {
-        // 获取当前登录用户的参数权限
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
-        Set<Long> userParamIdSet = user.getParamIdSet();
-        // 获取符合条件的数据
-        BParam bParam = JacksonUtil.parseObject(condition, BParam.class);
-        String paraCode = bParam.getParaCode();
-        String paraName = bParam.getParaName();
-        Long satelliteId = bParam.getSatelliteId();
-
-        List<BParam> conditionParams = paramService.lambdaQuery()
-                .likeRight(StrUtil.isNotBlank(paraCode), BParam::getParaCode, paraCode)
-                .likeRight(StrUtil.isNotBlank(paraName), BParam::getParaName, paraName)
-                .eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
-                .orderByAsc(BParam::getParaCode)
-                .list();
-
-        // 取交集
-        conditionParams.removeIf(e -> !userParamIdSet.contains(e.getId()));
-        return CommonResponse.success(conditionParams);
-    }
-
-    /**
      * 显示所有用户分页(仅管理员可用)
      *
      * @param page 分页参数
@@ -412,23 +387,23 @@ public class UserController {
     /**
      * 启用或禁用用户
      *
-     * @param id     用户id
-     * @param status 状态
-     * @return 返回信息
+     * @param id 用户id
      */
-    @RequestMapping("/toogleUserStatus")
-    public CommonResponse toogleUserStatus(Long id, Integer status) {
-        SUser user = userService.lambdaQuery().eq(SUser::getId, id).one();
-        user.setStatus(status);
-        userService.lambdaUpdate().update(user);
-        return CommonResponse.success("");
+    @RequestMapping("/toggleUserStatus")
+    public CommonResponse<?> toggleUserStatus(Long id) {
+        if (id == null) {
+            return CommonResponse.error("传入用户id为空！");
+        }
+        SUser user = userService.getById(id);
+        int newStatus = new Integer(1).equals(user.getStatus()) ? 0 : 1;
+        userService.lambdaUpdate().eq(SUser::getId, id).set(SUser::getStatus, newStatus).update();
+        return CommonResponse.success();
     }
 
     /**
      * 获取用户登录信息
      *
      * @param id 用户id
-     * @return
      */
     @RequestMapping("/queryLoginRecord")
     public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
@@ -523,5 +498,108 @@ public class UserController {
     public CommonResponse removeSequenceList(Long id) {
         userSequenceService.lambdaUpdate().eq(RUserSequence::getId, id).remove();
         return CommonResponse.success();
+    }
+
+    /**
+     * 查询用户拥有权限的的星座卫星信息
+     */
+    @RequestMapping(value = "/queryAuthedSatelliteGroup")
+    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatelliteGroup(HttpServletRequest request) {
+        /* 获取用户id */
+        Long userId = AuthUtil.getUserInfo(request).getId();
+
+        /* 获取用户拥有的卫星id权限 */
+        Set<Long> satelliteIds = this.userParamPermissionService.lambdaQuery()
+                .select(RUserParamPermission::getSatelliteId).eq(RUserParamPermission::getUserId, userId)
+                .groupBy(RUserParamPermission::getSatelliteId).list().stream()
+                .map(RUserParamPermission::getSatelliteId).collect(Collectors.toSet());
+        if (CollectionUtil.isEmpty(satelliteIds)) {
+            CommonResponse.error("用户不存在已授权卫星！");
+        }
+
+        /* 获取一个 key-星座id，value-星座名称的Map */
+        Map<Long, String> constellationIdConstellationNameMap = constellationService.list().stream()
+                .collect(Collectors.toMap(BConstellation::getId, BConstellation::getConstellationName));
+
+        /* 获取用户拥有权限的卫星 */
+        List<BSatellite> satellites = this.satelliteService.lambdaQuery()
+                .in(BSatellite::getId, satelliteIds)
+                .orderByAsc(BSatellite::getConstellationId, BSatellite::getId)
+                .list();
+
+        satellites.forEach(satellite -> {
+            satellite.setConstellation(constellationIdConstellationNameMap.get(satellite.getConstellationId()));
+        });
+
+        /* key-星座名称 value-星座下的BSatellite对象List 的Map */
+        Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
+                .collect(Collectors.groupingBy(BSatellite::getConstellation));
+
+        return CommonResponse.success(constellationSatellitesMap);
+    }
+
+    /**
+     * 获取用户拥有权限的遥测包信息和参数信息
+     *
+     * @param satelliteId 卫星id
+     * @return key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map
+     */
+    @PostMapping(value = "/queryAuthedParamGroup")
+    public CommonResponse<?> queryAuthedParamGroup(HttpServletRequest request, Long satelliteId) {
+        /* 获取用户拥有的参数权限 */
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        Set<Long> authedParamIds = this.userParamPermissionService.lambdaQuery()
+                .eq(RUserParamPermission::getUserId, userId)
+                .eq(satelliteId != null, RUserParamPermission::getSatelliteId, satelliteId)
+                .list().stream().map(RUserParamPermission::getParamId).collect(Collectors.toSet());
+
+        if (CollectionUtil.isEmpty(authedParamIds)) {
+            return CommonResponse.error("用户不存在已授权参数！");
+        }
+
+        /* 根据卫星ID对param进行分组 */
+        Map<Long, List<BParam>> satelliteIdBParamsMap = this.paramService.lambdaQuery()
+                .select(BParam::getId, BParam::getMaxValue, BParam::getMinValue, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
+                .in(BParam::getId, authedParamIds).eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
+                .orderByAsc(BParam::getParaCode).list()
+                .stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+
+        Map<Long, List<BPackage>> satIdBPkgsMap = this.packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+
+        /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
+        Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
+        satelliteIdBParamsMap.forEach((satId, bParams) -> {
+            List<BPackage> packages = satIdBPkgsMap.get(satId);
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+            Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
+                String pkgCode = e.getParaCode().substring(0, 2);
+                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                if (bPackage == null) {
+                    return pkgCode + "_未知包";
+                }
+                return pkgCode + bPackage.getPkgDesc();
+            }));
+
+            /* Map根据遥测包名排序 */
+            Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
+            pkgNameBParamsMap.entrySet().stream().sorted(
+                    Map.Entry.comparingByKey())
+                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+
+            result.put(satId, sortedPkgNameBParamsMap);
+        });
+
+        return CommonResponse.success(result);
+    }
+
+    /**
+     * 查询用户拥有权限的参数id
+     */
+    @PostMapping(value = "/queryAuthedParamIdByUserId")
+    public CommonResponse<?> queryAuthedParamIdByUserId(Long userId) {
+        Set<Long> userParamIds = userParamPermissionService.lambdaQuery().eq(RUserParamPermission::getUserId, userId).list()
+                .stream().map(RUserParamPermission::getParamId).collect(Collectors.toSet());
+        return CommonResponse.success(userParamIds);
     }
 }

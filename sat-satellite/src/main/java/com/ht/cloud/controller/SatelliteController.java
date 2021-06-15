@@ -1,5 +1,21 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ZipUtil;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -7,35 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BConstellation;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.IBConstellationService;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
 
 /**
  * 卫星基本属性Controller
@@ -99,11 +86,11 @@ public class SatelliteController {
     /**
      * 获取卫星对应的包信息和参数信息
      *
-     * @param satelliteId 卫星id
+     * @param satelliteId 卫星id,可不传
      * @return key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map
      */
-    @PostMapping(value = "/queryParamBySatelliteId")
-    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamBySatelliteId(Long satelliteId) {
+    @PostMapping(value = "/queryParamGroup")
+    public CommonResponse<Map<Long, Map<String, List<BParam>>>> queryParamGroup(Long satelliteId) {
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getMaxValue, BParam::getMinValue, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
@@ -137,6 +124,59 @@ public class SatelliteController {
         });
 
         return CommonResponse.success(result);
+    }
+
+    /**
+     * 获取星座、卫星对应的包信息和参数信息
+     */
+    @PostMapping(value = "/queryConstellationParamGroup")
+    public CommonResponse<?> queryConstellationParamGroup() {
+        /* 根据卫星ID对param进行分组 */
+        Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
+                .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
+                .orderByAsc(BParam::getParaCode).list()
+                .stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+
+        Map<Long, List<BPackage>> satIdBPkgsMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        Map<Long, BSatellite> idBSatelliteMap = satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        Map<Long, BConstellation> idBConstellationMap = constellationService.list().stream().collect(Collectors.toMap(BConstellation::getId, e -> e));
+
+        Map<String, Map<String, Map<String, List<BParam>>>> constellationNameSatelliteInfoMap = new HashMap<>();
+        satelliteIdBParamsMap.forEach((satId, bParams) -> {
+            List<BPackage> packages = satIdBPkgsMap.get(satId);
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+            Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
+                String pkgCode = e.getParaCode().substring(0, 2);
+                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                if (bPackage == null) {
+                    return pkgCode + "_未知包";
+                }
+                return pkgCode + bPackage.getPkgDesc();
+            }));
+
+            /* Map根据遥测包名排序 */
+            Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
+            pkgNameBParamsMap.entrySet().stream().sorted(
+                    Map.Entry.comparingByKey())
+                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+
+            BSatellite currentSat = idBSatelliteMap.get(satId);
+
+
+            String constellationName = idBConstellationMap.get(currentSat.getConstellationId()).getConstellationName();
+            Map<String, Map<String, List<BParam>>> satNamePkgInfoMap = constellationNameSatelliteInfoMap.get(constellationName);
+            if (CollectionUtil.isEmpty(satNamePkgInfoMap)) {
+                /* 生成 key-卫星名称 value-key为包名称，value-为包中包含的所有遥测参数 的Map */
+                Map<String, Map<String, List<BParam>>> satNamePackageInfoMap = new HashMap<>();
+                satNamePackageInfoMap.put(currentSat.getCnName(), sortedPkgNameBParamsMap);
+                constellationNameSatelliteInfoMap.put(constellationName, satNamePackageInfoMap);
+            } else {
+                satNamePkgInfoMap.put(currentSat.getCnName(), sortedPkgNameBParamsMap);
+            }
+        });
+
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(constellationNameSatelliteInfoMap), StandardCharsets.UTF_8.displayName()));
     }
 
     /**
@@ -235,38 +275,37 @@ public class SatelliteController {
         return CommonResponse.success();
     }
 
-    
     /**
      * 查询星座在轨时间
      */
     @RequestMapping("/queryConstellationLifeTime")
     public CommonResponse<BSatellite> queryConstellationLifeTime(Long constellationId, String constellationName) {
         BConstellation ety = constellationService.lambdaQuery().eq(null != constellationId, BConstellation::getId, constellationId)
-            .eq(!StringUtils.isEmpty(constellationName), BConstellation::getConstellationName, constellationName)
-            .one();
-        if(null == ety) {
+                .eq(!StringUtils.isEmpty(constellationName), BConstellation::getConstellationName, constellationName)
+                .one();
+        if (null == ety) {
             return CommonResponse.error("星座不存在");
         }
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).
                 orderByAsc(BSatellite::getLaunchTime).last("limit 1 offset 0").one();
-        Duration duration =Duration.between(satellite.getLaunchTime(),LocalDateTime.now());
-        satellite.setRunTime(String.valueOf(duration.toMillis()/1000));
+        Duration duration = Duration.between(satellite.getLaunchTime(), LocalDateTime.now());
+        satellite.setRunTime(String.valueOf(duration.toMillis() / 1000));
         return CommonResponse.success(satellite);
     }
-    
+
     /**
      * 查询卫星在轨时长
      */
     @RequestMapping("/querySatelliteLifeTime")
     public CommonResponse<Object> querySatelliteLifeTime(Long satelliteId, String satelliteCatalogNumber) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(null != satelliteId, BSatellite::getId, satelliteId)
-            .eq(!StringUtils.isEmpty(satelliteCatalogNumber), BSatellite::getCatalogNumber, satelliteCatalogNumber)
-            .one();
-        if(null == satellite) {
+                .eq(!StringUtils.isEmpty(satelliteCatalogNumber), BSatellite::getCatalogNumber, satelliteCatalogNumber)
+                .one();
+        if (null == satellite) {
             return CommonResponse.error("卫星不存在");
         }
-        Duration duration =Duration.between(satellite.getLaunchTime(),LocalDateTime.now());
-        satellite.setRunTime(String.valueOf(duration.toMillis()/1000));
+        Duration duration = Duration.between(satellite.getLaunchTime(), LocalDateTime.now());
+        satellite.setRunTime(String.valueOf(duration.toMillis() / 1000));
         return CommonResponse.success(satellite);
     }
 }

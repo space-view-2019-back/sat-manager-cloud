@@ -97,6 +97,12 @@ public class SUser implements Serializable {
     private List<SRole> roleList;
 
     /**
+     * 用户拥有的参数id
+     */
+    @TableField(exist = false)
+    private List<Long> paramIdList;
+
+    /**
      * 用户拥有的菜单
      */
     @TableField(exist = false)
@@ -107,12 +113,5 @@ public class SUser implements Serializable {
      */
     @TableField(exist = false)
     private Set<String> permissionCodeSet;
-
-    /**
-     * 用户拥有参数权限的参数ID
-     */
-    @TableField(exist = false)
-    private Set<Long> paramIdSet;
-
 
 }

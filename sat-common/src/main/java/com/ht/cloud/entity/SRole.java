@@ -52,11 +52,4 @@ public class SRole implements Serializable {
     @TableField(exist = false)
     private List<SPermission> permissionList;
 
-    /**
-     * 角色对应的参数权限
-     */
-    @TableField(exist = false)
-    private List<BParam> paramList;
-
-
 }

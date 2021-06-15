@@ -1,23 +1,23 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
- * @author
- * @since 2021-04-12
+ * @author JiachengLai
+ * @since 2021-06-10
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class RRoleParam implements Serializable {
+public class RUserParamPermission implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -28,14 +28,17 @@ public class RRoleParam implements Serializable {
     private Long id;
 
     /**
-     * s_role表id
+     * 用户id，对应s_user表
      */
-    private Long roleId;
+    private Long userId;
 
     /**
-     * b_param表id
+     * 参数id，对应b_param表
      */
     private Long paramId;
 
-
+    /**
+     * 卫星id，对应b_satellite表
+     */
+    private Long satelliteId;
 }

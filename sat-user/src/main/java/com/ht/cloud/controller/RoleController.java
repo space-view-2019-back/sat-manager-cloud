@@ -33,8 +33,6 @@ public class RoleController {
     @Autowired
     ISPermissionService permissionService;
     @Autowired
-    IRRoleParamService roleParamService;
-    @Autowired
     IBParamService paramService;
     @Autowired
     IRedisService redisService;
@@ -82,15 +80,6 @@ public class RoleController {
                 List<SPermission> permissionList = permissionService.lambdaQuery().in(SPermission::getId, permissionIdSet).list();
                 role.setPermissionList(permissionList);
             }
-            /* 获取角色对应的参数权限 */
-            List<RRoleParam> roleParamList = roleParamService.lambdaQuery().eq(RRoleParam::getRoleId, roleId).list();
-            List<Long> paramIdList = roleParamList.stream().map(RRoleParam::getParamId).collect(Collectors.toList());
-            if (CollectionUtil.isNotEmpty(paramIdList)) {
-                List<BParam> paramList = paramService.lambdaQuery().in(BParam::getId, paramIdList).list();
-                role.setParamList(paramList);
-            } else {
-                role.setParamList(new ArrayList<>());
-            }
         });
         return CommonResponse.success(roleList);
     }
@@ -114,7 +103,6 @@ public class RoleController {
         /* 更新角色菜单权限 */
         if (roleId != null) {
             rolePermissionService.lambdaUpdate().eq(RRolePermission::getRoleId, roleId).remove();
-            roleParamService.lambdaUpdate().eq(RRoleParam::getRoleId, roleId).remove();
         }
         if (permissionIds != null) {
             List<RRolePermission> rolePermissionList = new ArrayList<>();
@@ -128,17 +116,6 @@ public class RoleController {
             rolePermissionService.saveBatch(rolePermissionList);
             //刷新用户菜单缓存
             start.cacheUserMenu();
-        }
-        /* 更新角色参数权限 */
-        if (paramIds != null) {
-            List<RRoleParam> paramPermissionList = new ArrayList<>();
-            for (String paramId : paramIds) {
-                RRoleParam paramPermission = new RRoleParam();
-                paramPermission.setParamId(Long.parseLong(paramId));
-                paramPermission.setRoleId(roleId);
-                paramPermissionList.add(paramPermission);
-            }
-            roleParamService.saveBatch(paramPermissionList);
         }
         return CommonResponse.success();
     }
@@ -160,8 +137,6 @@ public class RoleController {
         }
         /* 删除角色所有的权限 */
         rolePermissionService.lambdaUpdate().eq(RRolePermission::getRoleId, roleId).remove();
-        /* 删除角色所有的参数权限 */
-        roleParamService.lambdaUpdate().eq(RRoleParam::getRoleId, roleId).remove();
         /* 删除r_user_role表中用户角色关系 */
         userRoleService.lambdaUpdate().eq(RUserRole::getRoleId, roleId).remove();
         /* 删除角色 */
@@ -174,7 +149,7 @@ public class RoleController {
      *
      * @return
      */
-    @RequestMapping(value = "/getAllRole", method = {RequestMethod.POST})
+    @PostMapping(value = "/getAllRoles")
     public CommonResponse<List<SRole>> getAllRoles() {
         List<SRole> roleList = roleService.lambdaQuery().orderByAsc(SRole::getId).list();
         return CommonResponse.success(roleList);
@@ -228,7 +203,7 @@ public class RoleController {
      * @return
      */
     @RequestMapping("queryRolePermission")
-    public CommonResponse< Map<String, List<RRolePermissionBO>>> queryRolePermission() {
+    public CommonResponse<Map<String, List<RRolePermissionBO>>> queryRolePermission() {
         List<RRolePermissionBO> list = rolePermissionService.queryRolePermisison();
         Map<String, List<RRolePermissionBO>> map = list.stream().collect(Collectors.groupingBy(RRolePermissionBO::getRoleName));
         return CommonResponse.success(map);
