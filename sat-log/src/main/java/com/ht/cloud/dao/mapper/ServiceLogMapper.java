@@ -1,5 +1,6 @@
 package com.ht.cloud.dao.mapper;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -13,20 +14,21 @@ import org.apache.ibatis.annotations.Select;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
  * @author WangHuan
  * @since 2021-04-19
  */
-public interface  ServiceLogMapper extends BaseMapper<SServiceLog> {
+public interface ServiceLogMapper extends BaseMapper<SServiceLog> {
 
-	@Select("select * from s_service_log  ${ew.customSqlSegment}")
-	IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo,
-											@Param(Constants.WRAPPER) LambdaQueryWrapper<SServiceLog> queryWrapper);
-
-
-	IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, @Param("query") QueryServiceLogVo query);
+    @Select("select * from s_service_log  ${ew.customSqlSegment}")
+    IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo,
+                                            @Param(Constants.WRAPPER) LambdaQueryWrapper<SServiceLog> queryWrapper);
 
 
+    IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO> page, @Param("query") QueryServiceLogVo query);
+
+    @Select("select * from ${tableName} where id = #{id}")
+    JSONObject queryObject(String tableName, Long id);
 }

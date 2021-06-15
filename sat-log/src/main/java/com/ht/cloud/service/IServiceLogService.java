@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -24,4 +25,5 @@ public interface IServiceLogService extends IService<SServiceLog> {
     IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query);
 
 
+    JSONObject queryObject(String tableName, Long id);
 }

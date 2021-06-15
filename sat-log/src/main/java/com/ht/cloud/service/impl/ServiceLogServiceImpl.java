@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author WangHuan
@@ -23,22 +24,25 @@ import org.springframework.stereotype.Service;
 @Service
 public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServiceLog> implements IServiceLogService {
 
-	@Autowired
-	ServiceLogMapper serviceLogMapper;
-	
-	@Override
-	public IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo,
-												   LambdaQueryWrapper<SServiceLog> queryWrapper) {
-		// TODO Auto-generated method stub
-		return serviceLogMapper.listWithDetailPaging(pageInfo,queryWrapper);
-	}
+    @Autowired
+    ServiceLogMapper serviceLogMapper;
+
+    @Override
+    public IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo,
+                                                   LambdaQueryWrapper<SServiceLog> queryWrapper) {
+        // TODO Auto-generated method stub
+        return serviceLogMapper.listWithDetailPaging(pageInfo, queryWrapper);
+    }
 
 
-	@Override
-	public IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query) {
-		return serviceLogMapper.queryLogByCondition(page,query);
-	}
+    @Override
+    public IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO> page, QueryServiceLogVo query) {
+        return serviceLogMapper.queryLogByCondition(page, query);
+    }
 
-
-
+    @Override
+    public JSONObject queryObject(String tableName, Long id) {
+        JSONObject objects = serviceLogMapper.queryObject(tableName, id);
+        return objects;
+    }
 }

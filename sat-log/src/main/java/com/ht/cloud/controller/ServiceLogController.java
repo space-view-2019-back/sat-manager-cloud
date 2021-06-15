@@ -1,27 +1,28 @@
 package com.ht.cloud.controller;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.SCaretakerLogBO;
-import com.ht.cloud.bo.SServiceLogBO;
-import com.ht.cloud.bo.TelemetryInstructionBO;
-import com.ht.cloud.entity.SDingTalkLog;
-import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.QueryServiceLogVo;
 import com.ht.cloud.vo.ServiceLogVo;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/serviceLog")
@@ -30,8 +31,6 @@ public class ServiceLogController {
     @Resource
     private IServiceLogService serviceLogService;
     @Autowired
-    private ISTelemetryPlanInstructionLogService telemetryPlanInstructionLogService;
-    @Autowired
     private ISDingTalkLogService dingTalkLogService;
     @Autowired
     private ISCaretakerLogService caretakerLogService;
@@ -39,6 +38,10 @@ public class ServiceLogController {
     private IBSatelliteService satelliteService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
+    @Autowired
+    private ISServiceLogTypeService logTypeService;
+    @Autowired
+    private ISUserService userService;
 
     @RequestMapping(value = "/list", method = {RequestMethod.POST, RequestMethod.GET})
     public CommonResponse<Object> list(String condition, String page) {
@@ -74,50 +77,53 @@ public class ServiceLogController {
     }
 
     /**
-     * 查询日志
+     * 查询日志记录
      *
      * @param queryCondition 查询条件封装
-     * @return
+     * @return 查询日志结果
      */
-    @ResponseBody
     @RequestMapping("/queryLog")
-    public CommonResponse<Object> queryLogs(@RequestParam String queryCondition) {
-        QueryServiceLogVo query = JacksonUtil.parseObject(queryCondition, QueryServiceLogVo.class);
-        /*查询不同类型的日志*/
-        if (query.getType().equals(ServiceLogTypeEnum.INSTRUCTION_JUDGE.getType())) {
-            Page<TelemetryInstructionBO> page = query.getTelemeInsLogPage();
-            //查询指令类型日志
-            IPage<TelemetryInstructionBO> telemetryInstructionList = telemetryPlanInstructionLogService.queryTelInsLog(page, query);
-            return CommonResponse.success(telemetryInstructionList);
-        } else if (query.getType().equals(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH.getType())) {
-            //查询钉钉发发送日志
-            Page<SDingTalkLog> page = query.getDingTalkLogPage();
-            IPage<SDingTalkLog> dingTalkLogList = dingTalkLogService.queryDingTalkLog(page, query);
-            return CommonResponse.success(dingTalkLogList);
-        } else if (query.getType().equals(ServiceLogTypeEnum.TASK_CARETAKER.getType())) {
-            Page<SCaretakerLogBO> page = query.getCaretakerLogPage();
-            //查询值班日志
-            IPage<SCaretakerLogBO> caretakerLogList = caretakerLogService.queryCareTakerLog(page, query);
-            return CommonResponse.success(caretakerLogList);
-        } else {
-            //查询普通日志
-            Page<SServiceLogBO> page = query.getServiceLogPage();
-            IPage<SServiceLogBO> serviceLogList = serviceLogService.queryLogByCondition(page, query);
-            return CommonResponse.success(serviceLogList);
+    public CommonResponse<List<SServiceLog>> queryLog(String queryCondition) {
+        ServiceLogVo query = JacksonUtil.parseObject(queryCondition, ServiceLogVo.class);
+        if (null == query) {
+            return CommonResponse.error("请提供查询参数");
         }
-    }
-
-    public static void main(String[] args) {
-        QueryServiceLogVo q = new QueryServiceLogVo();
-        Page<TelemetryInstructionBO> page = new Page<>();
-        q.setType(901);
-        q.setSatelliteId(2L);
-        q.setInstructionId(1386145809573085184L);
-        page.setCurrent(1);
-        page.setSize(10);
-        q.setTelemeInsLogPage(page);
-        System.out.println(JacksonUtil.toJsonString(q));
-
-
+        //默认查一天
+        if (ObjectUtils.isEmpty(query.getStartTime())) {
+            query.setEndTime(LocalDateTime.now());
+            query.setStartTime(query.getEndTime().minusDays(1));
+        }
+        List<SServiceLog> logs = serviceLogService.lambdaQuery().eq(SServiceLog::getType, query.getType()).between(SServiceLog::getInsertTime, query.getStartTime(), query.getEndTime()).list();
+        List<SServiceLogType> userList = logTypeService.list();
+        Map<String, SServiceLogType> logTypes = new HashMap<>();
+        userList.forEach(logType -> {
+            logTypes.put(String.valueOf(logType.getType()), logType);
+        });
+        for (SServiceLog log : logs) {
+            if (null != log.getTypeInfo()) {
+                /*获取typeInfo*/
+                SServiceLogType logType = logTypes.get(String.valueOf(query.getType()));
+                String tableName = logType.getBusinessTableName();
+                Long id = log.getTypeInfo();
+                JSONObject object = serviceLogService.queryObject(tableName, id);
+                log.setTypeInfoObject(object);
+            }
+            /*获取卫星信息*/
+            if (null != log.getSatelliteId()) {
+                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, log.getSatelliteId()).one();
+                log.setSatellite(satellite);
+            }
+            /*获取操作人员信息*/
+            if (null != log.getOperateUserId()) {
+                SUser user = userService.lambdaQuery().eq(SUser::getId, log.getOperateUserId()).one();
+                log.setUser(user);
+            }
+            /*获取圈次信息*/
+            if (null != log.getTelemetryPlanId()) {
+                BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, log.getTelemetryPlanId()).one();
+                log.setTelemetryPlan(telemetryPlan);
+            }
+        }
+        return CommonResponse.success(logs);
     }
 }

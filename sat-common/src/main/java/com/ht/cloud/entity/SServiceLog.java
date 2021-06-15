@@ -76,6 +76,28 @@ public class SServiceLog implements Serializable {
      */
     @TableField(exist = false)
     private String enName;
+    /*==================自定义参数=================*/
+    /**
+     * 日志类型关联实体类
+     */
+    @TableField(exist = false)
+    private Object typeInfoObject;
 
+    /**
+     * 遥测日志类型对象
+     */
+    @TableField(exist = false)
+    private BTelemetryPlan telemetryPlan;
 
+    /**
+     * 操作人对象
+     */
+    @TableField(exist = false)
+    private SUser user;
+
+    /**
+     * 卫星对象
+     */
+    @TableField(exist = false)
+    private BSatellite satellite;
 }
