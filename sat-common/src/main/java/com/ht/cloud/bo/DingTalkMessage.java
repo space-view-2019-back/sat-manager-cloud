@@ -51,6 +51,8 @@ public class DingTalkMessage implements Serializable{
      * 需要@ 的联系人
      */
     private List<String> mobileList;
+    
+    private Boolean showMobileList = true;
 
     public DingTalkMessage() {
     }

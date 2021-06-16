@@ -10,10 +10,17 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.alibaba.druid.util.StringUtils;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
@@ -21,12 +28,13 @@ import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
 
@@ -43,19 +51,19 @@ public class RunAtStart implements ApplicationRunner {
     private IDEnumerateService enumerateService;
 
     @Autowired
-    public IRedisService redisService;
+    private IRedisService redisService;
 
     @Autowired
-    public IBProviderTcpService providerTcpService;
+    private IBProviderTcpService providerTcpService;
 
     @Autowired
-    public IBProviderService providerService;
+    private IBSatelliteService satelliteService;
     
     @Autowired
-    public IBSatelliteService satelliteService;
+    private IBTelemetryPlanService telemetryPlanService;
     
     @Autowired
-    public IBTelemetryPlanService telemetryPlanService;
+    private RocketMQService rocketMQService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -72,18 +80,20 @@ public class RunAtStart implements ApplicationRunner {
     public void tmpRefreshTelemetryTcp() {
     	log.info("tmpRefreshTelemetryTcp check==>>");
 		/* 查询出所有五分钟后即将入境的圈次 */
-    	List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0,5);
+    	List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0,10);
     	for (BTelemetryPlan telemetryPlan : planList) {
     		 // 匹配对应的卫星指令发送服务
             BaseInstructionClient insClientInfo = InstructionFactory.getClient(telemetryPlan.getProviderId(),telemetryPlan.getSatelliteId());
             // 断线重连,避免重复重连
             if (null != insClientInfo && !insClientInfo.isJobConnect()) {
-            	log.info("圈次ID{} 即将入境，【@遥控@】重新链接",telemetryPlan.getId());
+                //发送卫星即将入境消息
+                sendDingTalkMsg(telemetryPlan);
+            	log.info("圈次ID{} 即将入境【{}】，【@遥控@】重新链接",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
             	insClientInfo.jobConnect();
             }
        	    // 匹配对应的卫星遥测服务
             BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(),telemetryPlan.getSatelliteId());
-         // 断线重连,避免重复重连
+            //断线重连,避免重复重连
             if (null != recClientInfo && !recClientInfo.isJobConnect()) {
             	log.info("圈次ID{} 即将入境，【@遥测@】重新链接",telemetryPlan.getId());
             	recClientInfo.jobConnect();
@@ -104,6 +114,40 @@ public class RunAtStart implements ApplicationRunner {
     	
     }
     
+    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan) {
+        log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
+        
+        BSatellite satellite = telemetryPlan.getSatellite();
+        List<String> mobileList = new ArrayList<>();
+        
+        String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
+        String markdownMsg = "站点：" + telemetryPlan.getStation() + "\n\n"
+            + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
+            + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
+            + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
+            + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
+        SUser user = telemetryPlan.getCaretakerUser();
+        if (null != user && !StringUtils.isEmpty(user.getMobile())) {
+                String userMobile = user.getMobile();
+                mobileList.add(userMobile);
+                markdownMsg += ("值班人员：" + "@" + userMobile + "\n\n");
+        } else {
+            markdownMsg += ("值班人员：未设定\n\n");
+        }
+        markdownMsg += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
+        DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,
+            markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+        dingTalkMsg.setMobileList(mobileList);
+        dingTalkMsg.setShowMobileList(false);
+        /* 通知钉钉群里负责人 */
+        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
+        try {
+            /* 通知用户，卫星即将过境 */
+            //ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);
+        }catch (Exception e) {
+           log.error(e.getMessage(),e);
+        }
+    }
     /**
               * 临时更新Tle信息，后面通过微服务调用接口
      */
@@ -127,6 +171,7 @@ public class RunAtStart implements ApplicationRunner {
             }
         }
     }
+    
     private List<BProviderTcp> insTcpList = new ArrayList<>();
     
     private void runNettyClientFactory(boolean isTestMode) {
@@ -227,7 +272,6 @@ public class RunAtStart implements ApplicationRunner {
             clearProviderTcpLog(serverInfo);
             InstructionFactory.putClient(serverInfo.getProviderId(),
                 serverInfo.getSatelliteId(),  new BaseInstructionClient(serverInfo));
-                log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(),tcpTypeEnum.getDesc(), serverInfo.getHost(),serverInfo.getPort());
             final NettyServer server = new NettyServer();
             new Thread() {
                 @Override

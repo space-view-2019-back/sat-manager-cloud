@@ -66,9 +66,11 @@ public class RobotHelperUtil {
             OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
             at.setAtMobiles(msg.getMobileList());
             request.setAt(at);
-            markdownText.append("\n\n");
-            for (String mobile : msg.getMobileList()) {
-                markdownText.append("@").append(mobile).append(StringUtils.SPACE);
+            if(msg.getShowMobileList()) {
+                markdownText.append("\n\n");
+                for (String mobile : msg.getMobileList()) {
+                    markdownText.append("@").append(mobile).append(StringUtils.SPACE);
+                }
             }
         }
         if (msg.getIsAtAll() || robot.getLevel().equals(1)) {

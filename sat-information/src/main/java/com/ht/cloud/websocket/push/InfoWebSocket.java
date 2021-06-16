@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -23,10 +24,12 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.WebSocketClientInfo;
 import com.ht.cloud.websocket.config.SatEndpointConfigure;
 
@@ -152,9 +155,25 @@ public class InfoWebSocket {
             String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
             if (null != parsms && parsms.length > 0) {
                 clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
+                try{
+                    pushLastParam(this,parsms);
+                }catch (Exception e) {
+                    log.info("首次推送参数数据失败",e);
+                }
             }
         }
         return true;
+    }
+
+    private void pushLastParam(InfoWebSocket pushSocket, String[] parsms) {
+        Map<Object, Object> paramMap =  ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
+        for (int index = 0; index < parsms.length; index++) {
+            String paramKey  = parsms[index];
+            if(!pushSocket.getSession().isOpen()) {
+                break;
+            }
+            sendMessage(JacksonUtil.toJsonString(paramMap.get(paramKey)));
+        }
     }
 
     private boolean handleUserPush() {

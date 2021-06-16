@@ -95,7 +95,7 @@ public class BaseReceiveHandler extends BaseHandler {
         } else if (InformationTypeEnum.HEARTBEAT.equals(factory.getInformationType())) {
             return;
         }
-        
+        client.setJobConnect(false);
         // 重置计数
         String redCountKey =
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
