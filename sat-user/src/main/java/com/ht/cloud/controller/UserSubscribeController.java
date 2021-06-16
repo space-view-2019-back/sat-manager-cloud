@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.alibaba.druid.util.StringUtils;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.QueryParamBO;
 import com.ht.cloud.bo.RUserSubscribeBO;
@@ -311,6 +310,9 @@ public class UserSubscribeController {
     public void pushUserSatelliteMsg(Long satelliteId, Integer type) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
         List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
+        if (CollectionUtil.isEmpty(userParamList)){
+            return;
+        }
         String userIds = "";
         for (int i = 0; i < userParamList.size(); i++) {
             for (int j = userParamList.size() - 1; j > i; j--) {
@@ -332,7 +334,6 @@ public class UserSubscribeController {
         } else if (type == 3) {
             userMessage.setMessage("卫星: " + satellite.getCnName() + "10分钟后即将入境");
         }
-        if(!StringUtils.isEmpty(userIds)){
             WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
             userMessageService.save(userMessage);
@@ -342,7 +343,6 @@ public class UserSubscribeController {
                 userSubscribe.setUserId(id);
                 userSubscribe.setMessageId(userMessage.getId());
                 userSubscribeService.save(userSubscribe);
-            }
         }
     }
 
