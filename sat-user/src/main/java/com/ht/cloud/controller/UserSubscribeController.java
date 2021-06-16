@@ -128,11 +128,11 @@ public class UserSubscribeController {
         if (queryParamBO.getQueryType() == 1) {
             //首先判断目前登录的人员是否是管理员身份
             /*判断是否有卫星id*/
-            if (null != satIds && satIds.size()>0) {
+            if (null != satIds && satIds.size() > 0) {
                 if (userRole.getRoleId() == 1) {
                     //通过satId获取所有用户订阅
                     Map<Long, Map<Long, List<BParam>>> userParam = new HashMap<>();
-                    if (CollectionUtil.isNotEmpty(userIds) && userIds.size()>0 ) {
+                    if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                         for (Long userId : userIds) {
                             List<RUserParam> userParams = new ArrayList<>();
                             for (Long satId : satIds) {
@@ -166,7 +166,7 @@ public class UserSubscribeController {
                 Map<Long, Map<Long, List<BParam>>> userParam = new HashMap<>();
                 //如果是管理员登录,则查看其他用户的订阅信息,如果是普通用户,仅可以查看自己的订阅信息
                 if (userRole.getRoleId() == 1) {
-                    if (CollectionUtil.isNotEmpty(userIds) && userIds.size()>0) {
+                    if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                         for (Long userId : userIds) {
                             Map<Long, Map<Long, List<BParam>>> maps = generateParamMap(userId);
                             userParam.putAll(maps);
@@ -185,7 +185,7 @@ public class UserSubscribeController {
             /*用户订阅卫星信息*/
             if (userRole.getRoleId() == 1) {
                 //管理员
-                if (CollectionUtil.isNotEmpty(userIds) && userIds.size()>0) {
+                if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                     Map<Long, List<BSatellite>> userSatMap = new HashMap<>();
                     for (Long userId : userIds) {
                         List<Long> satelliteIds = userParamService.querySatelliteIds(userId);
@@ -222,7 +222,7 @@ public class UserSubscribeController {
             }
         } else {
             /*卫星id不为空,但是paramId为空,查询卫星信息*/
-            if (CollectionUtil.isNotEmpty(satIds) && satIds.size()>0 && CollectionUtil.isEmpty(paramIds) || paramIds.size() == 0) {
+            if (CollectionUtil.isNotEmpty(satIds) && satIds.size() > 0 && CollectionUtil.isEmpty(paramIds) || paramIds.size() == 0) {
                 Map<Long, List<SUser>> satUserMap = new HashMap<>();
                 List<Long> satelliteIds = queryParamBO.getSatelliteIds();
                 for (Long satelliteId : satelliteIds) {
@@ -235,7 +235,7 @@ public class UserSubscribeController {
                     satUserMap.put(satelliteId, users);
                 }
                 return CommonResponse.success(satUserMap);
-            } else if (CollectionUtil.isEmpty(satIds) || satIds.size() == 0 &&  CollectionUtil.isNotEmpty(paramIds) && paramIds.size()>0) {
+            } else if (CollectionUtil.isEmpty(satIds) || satIds.size() == 0 && CollectionUtil.isNotEmpty(paramIds) && paramIds.size() > 0) {
                 /*查看参数被订阅信息*/
                 Map<Long, List<SUser>> map = new HashMap<>();
                 for (Long paramId : paramIds) {
@@ -305,7 +305,7 @@ public class UserSubscribeController {
      * 推送用户订阅卫星信息,内部调用,不允许外部调用
      *
      * @param satelliteId 卫星id
-     * @param type        消息类型  1-卫星过境  2-卫星出境
+     * @param type        消息类型  1-卫星过境  2-卫星出境  3-卫星10分钟后即将入境
      */
     @RequestMapping("/pushUserSatelliteMsg")
     public void pushUserSatelliteMsg(Long satelliteId, Integer type) {
@@ -323,15 +323,25 @@ public class UserSubscribeController {
         for (int i = 0; i < userParamList.size(); i++) {
             userIds += userParamList.get(i).getUserId() + ",";
         }
-        for (RUserParam rUserParam : userParamList) {
-            userId = rUserParam.getUserId();
-            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, "卫星" + satellite.getCnName() + (type == 1 ? "正在过境" : "正在出境"));
-            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-            RUserMessage userMessage = new RUserMessage();
-            userMessage.setMessage(msgInfo.getContent());
-            userMessage.setTitle("卫星过境信息");
-            userMessage.setType(type);
-            userMessageService.save(userMessage);
+        RUserMessage userMessage = new RUserMessage();
+        userMessage.setTitle("卫星过境信息");
+        userMessage.setType(type);
+        if (type == 1) {
+            userMessage.setMessage("卫星: " + satellite.getCnName() + "正在过境");
+        } else if (type == 2) {
+            userMessage.setMessage("卫星: " + satellite.getCnName() + "正在出境");
+        } else if (type == 3) {
+            userMessage.setMessage("卫星: " + satellite.getCnName() + "10分钟后即将入境");
+        }
+        WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+        userMessageService.save(userMessage);
+        List<String> ids = Arrays.asList(userIds.split(","));
+        RUserSubscribe userSubscribe = new RUserSubscribe();
+        for (String id : ids) {
+            userSubscribe.setUserId(Long.valueOf(id));
+            userSubscribe.setMessageId(userMessage.getId());
+            userSubscribeService.save(userSubscribe);
         }
     }
 
