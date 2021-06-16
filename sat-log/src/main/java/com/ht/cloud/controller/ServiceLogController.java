@@ -31,10 +31,6 @@ public class ServiceLogController {
     @Resource
     private IServiceLogService serviceLogService;
     @Autowired
-    private ISDingTalkLogService dingTalkLogService;
-    @Autowired
-    private ISCaretakerLogService caretakerLogService;
-    @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
