@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.alibaba.druid.util.StringUtils;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.QueryParamBO;
 import com.ht.cloud.bo.RUserSubscribeBO;
@@ -113,13 +114,13 @@ public class UserSubscribeController {
      * 查询用户订阅参数以及卫星信息
      *
      * @param queryCondition 查询条件
-     * @param request
-     * @return
+     * @param request        请求
+     * @return 用户订阅详情
      */
     @RequestMapping("/querySubscribeInfo")
     public CommonResponse<Object> querySubscribeInfo(String queryCondition, HttpServletRequest request) {
         QueryParamBO queryParamBO = JacksonUtil.parseObject(queryCondition, QueryParamBO.class);
-        Long userId1 = AuthUtil.getUserInfo(request).getId();
+        Long userId1 = Objects.requireNonNull(AuthUtil.getUserInfo(request)).getId();
         RUserRole userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).one();
         List<Long> userIds = queryParamBO.getUserIds();
         List<Long> satIds = queryParamBO.getSatelliteIds();
@@ -259,9 +260,9 @@ public class UserSubscribeController {
     /**
      * 用户参数信息转换为用户参数详情
      *
-     * @param userParams
-     * @param userId
-     * @return
+     * @param userParams 用户参数
+     * @param userId     用户id
+     * @return 用户参数信息详情
      */
     public Map<Long, Map<Long, List<BParam>>> getUserParamDetail(List<RUserParam> userParams, Long userId) {
         List<BParam> params = new ArrayList<>();
@@ -279,13 +280,12 @@ public class UserSubscribeController {
     /**
      * 组装map
      *
-     * @param userId
-     * @return
+     * @param userId 用户id
+     * @return map
      */
     public Map<Long, Map<Long, List<BParam>>> generateParamMap(Long userId) {
         List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).list();
-        Map<Long, Map<Long, List<BParam>>> userParamDetail = getUserParamDetail(userPar, userId);
-        return userParamDetail;
+        return getUserParamDetail(userPar, userId);
     }
 
 
@@ -309,7 +309,6 @@ public class UserSubscribeController {
      */
     @RequestMapping("/pushUserSatelliteMsg")
     public void pushUserSatelliteMsg(Long satelliteId, Integer type) {
-        Long userId = null;
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
         List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
         String userIds = "";
@@ -333,15 +332,17 @@ public class UserSubscribeController {
         } else if (type == 3) {
             userMessage.setMessage("卫星: " + satellite.getCnName() + "10分钟后即将入境");
         }
-        WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-        userMessageService.save(userMessage);
-        List<String> ids = Arrays.asList(userIds.split(","));
-        RUserSubscribe userSubscribe = new RUserSubscribe();
-        for (String id : ids) {
-            userSubscribe.setUserId(Long.valueOf(id));
-            userSubscribe.setMessageId(userMessage.getId());
-            userSubscribeService.save(userSubscribe);
+        if(!StringUtils.isEmpty(userIds)){
+            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+            userMessageService.save(userMessage);
+            List<Long> ids = Arrays.stream(userIds.split(",")).map(s -> Long.parseLong(s.trim())).collect(Collectors.toList());
+            RUserSubscribe userSubscribe = new RUserSubscribe();
+            for (Long id : ids) {
+                userSubscribe.setUserId(id);
+                userSubscribe.setMessageId(userMessage.getId());
+                userSubscribeService.save(userSubscribe);
+            }
         }
     }
 
@@ -349,11 +350,11 @@ public class UserSubscribeController {
     /**
      * 用户未读消息
      *
-     * @param request
-     * @return
+     * @param request 请求
+     * @return list
      */
     @RequestMapping("/userUnreadMessage")
-    public CommonResponse userUnreadMessage(HttpServletRequest request) {
+    public CommonResponse<List<RUserSubscribeBO>> userUnreadMessage(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserSubscribeBO> list = userSubscribeService.queryUnReadMessage(userId);
         return CommonResponse.success(list);
