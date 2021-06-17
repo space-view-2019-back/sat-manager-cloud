@@ -211,10 +211,10 @@ public class SatDataMigrateApplicationTests {
             pgBSpec.setSpecDesc(msbSpec.getSpecDesc());
             pgBSpec.setRefV(Double.valueOf(msbSpec.getRefV()));
             pgBSpec.setRefC(Double.valueOf(msbSpec.getRefC()));
-            pgBSpec.setRefR(pgBSpec.getRefR());
+            pgBSpec.setRefR(Double.valueOf(msbSpec.getRefR()));
             pgBSpec.setValueA(Double.valueOf(msbSpec.getValueA()));
-            pgBSpec.setValueB(pgBSpec.getValueB());
-            pgBSpec.setValueC(pgBSpec.getValueC());
+            pgBSpec.setValueB(Double.valueOf(msbSpec.getValueB()));
+            pgBSpec.setValueC(Double.valueOf(msbSpec.getValueC()));
             pgBSpec.setSatelliteId(satelliteId);
             pgBSpecList.add(pgBSpec);
         });
