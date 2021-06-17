@@ -514,7 +514,7 @@ public class UserController {
                 .groupBy(RUserParamPermission::getSatelliteId).list().stream()
                 .map(RUserParamPermission::getSatelliteId).collect(Collectors.toSet());
         if (CollectionUtil.isEmpty(satelliteIds)) {
-            CommonResponse.error("用户不存在已授权卫星！");
+            return CommonResponse.error("用户不存在已授权卫星！");
         }
 
         /* 获取一个 key-星座id，value-星座名称的Map */

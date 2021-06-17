@@ -27,7 +27,7 @@ import java.util.Map;
 @RefreshScope
 public class SatelliteStationController {
     @Autowired
-    private IBSatelliteStationService satelliteStationService;
+    private IRSatelliteStationService satelliteStationService;
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
@@ -42,18 +42,18 @@ public class SatelliteStationController {
     /**
      * 新增或修改卫星和地面站关联
      *
-     * @param bSatelliteStation
+     * @param rSatelliteStation
      * @return
      */
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
-    public CommonResponse saveOrUpdate(@RequestBody BSatelliteStation bSatelliteStation, HttpServletRequest request) {
+    public CommonResponse saveOrUpdate(@RequestBody RSatelliteStation rSatelliteStation, HttpServletRequest request) {
         //检查数据库中是否有对应的关联,无则新增,有则修改
         //如果库中无对应的satellite和stationId,则返回,如果有则新增;
         Long userId = AuthUtil.getUserInfo(request).getId();
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
-        Long satelliteId = bSatelliteStation.getSatelliteId();
-        Long stationId = bSatelliteStation.getStationId();
+        Long satelliteId = rSatelliteStation.getSatelliteId();
+        Long stationId = rSatelliteStation.getStationId();
         //查询数据库中是否有对应的卫星和地面站,若无则返回错误信息,有则新增或修改
         BSatellite bSatellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
         BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
@@ -62,7 +62,7 @@ public class SatelliteStationController {
         } else if (station == null) {
             return CommonResponse.error("该地面站不存在");
         }
-        satelliteStationService.saveOrUpdate(bSatelliteStation);
+        satelliteStationService.saveOrUpdate(rSatelliteStation);
         //记录日志
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_SATTION_CONNECT, user.getUsername() + " 新增了卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 关联", satelliteId, satelliteId);
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, JacksonUtil.toJsonString(log));
@@ -76,7 +76,7 @@ public class SatelliteStationController {
      * @return
      */
     @RequestMapping(value = "/deleteSatelliteStation")
-    public CommonResponse<String> deleteSatelliteStation(@RequestBody BSatelliteStation satelliteStation, HttpServletRequest request) {
+    public CommonResponse<String> deleteSatelliteStation(@RequestBody RSatelliteStation satelliteStation, HttpServletRequest request) {
         try {
             Long userId = AuthUtil.getUserInfo(request).getId();
             SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
@@ -85,7 +85,7 @@ public class SatelliteStationController {
             //查询数据库中是否有对应的卫星和地面站,若无则返回错误信息,有则新增或修改
             BSatellite bSatellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
             BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
-            satelliteStationService.lambdaUpdate().eq(BSatelliteStation::getId, satelliteStation.getId()).remove();
+            satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getId, satelliteStation.getId()).remove();
             //记录日志
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_SATTION_DISCONNECT, user.getUsername() + "解除卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 的关联", satelliteId, satelliteId);
             ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, JacksonUtil.toJsonString(log));
@@ -116,12 +116,12 @@ public class SatelliteStationController {
      * 根据卫星id 和地面站任务类型显示合适的地面站
      */
     @RequestMapping("/selectStationBySatIdAndFunction")
-    public CommonResponse<List<BStation>> selectStationBySatIdAndFunction(Long satelliteId, String functions) {
+    public CommonResponse<List<BStation>> selectStationBySatIdAndFunction(Long satelliteId, String function) {
         //根据id和功能查出所有地面站列表
         List<BStation> stations = new ArrayList<>();
-        List<BSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().eq(BSatelliteStation::getSatelliteId, satelliteId).list();
-        for (BSatelliteStation satelliteStation : satelliteStations) {
-            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, satelliteStation.getStationId()).eq(RStationDetail::getFunction, functions).list();
+        List<RSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().eq(RSatelliteStation::getSatelliteId, satelliteId).list();
+        for (RSatelliteStation satelliteStation : satelliteStations) {
+            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, satelliteStation.getStationId()).like(RStationDetail::getFunction, function).list();
             for (RStationDetail stationDetail : stationDetails) {
                 BStation station = stationService.lambdaQuery().eq(BStation::getId, stationDetail.getStationId()).one();
                 List<RStationDetail> stationDetails1 = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, station.getId()).list();
