@@ -27,7 +27,7 @@ public class BStation implements Serializable {
     /**
      * 主键-int8雪花算法
      */
-    @TableId(type = IdType.ASSIGN_UUID)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
