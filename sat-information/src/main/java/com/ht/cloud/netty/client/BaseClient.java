@@ -105,8 +105,8 @@ public class BaseClient {
         	}catch (Exception e) {
 				log.error(clientDesc +" jobConnect error",e);
 			}
-            isJobConnect = true;
         }
+        isJobConnect = true;
     }
 
     /**
