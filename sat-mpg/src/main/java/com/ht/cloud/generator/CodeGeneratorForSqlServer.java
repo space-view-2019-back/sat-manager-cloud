@@ -18,13 +18,13 @@ import java.util.List;
  * @create: 2021-03-13
  **/
 
-public class CodeGenerator {
+public class CodeGeneratorForSqlServer {
     /* 模块名 */
-    private final static String outputModuleName = "sat-log";
+    private final static String outputModuleName = "sat-data-migrate";
     /* 模块下包名 */
     private final static String packageName = "com.ht.cloud";
     /* 表名，多个英文逗号分割 */
-    private final static String tableName = "s_service_log";
+    private final static String tableName = "B_SPEC";
 
     /**
      * RUN THIS
@@ -45,12 +45,11 @@ public class CodeGenerator {
 
         // 数据源配置
         DataSourceConfig dsc = new DataSourceConfig();
-        // dsc.setUrl("jdbc:postgresql://127.0.0.1:5432/satmanager_cloud");
-        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager_cloud");
+        dsc.setUrl("jdbc:sqlserver://192.168.10.136:1433;databaseName=YW_1_A_T");
         // dsc.setSchemaName("public");
-        dsc.setDriverName("org.postgresql.Driver");
-        dsc.setUsername("postgres");
-        dsc.setPassword("123456");
+        dsc.setDriverName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+        dsc.setUsername("sa");
+        dsc.setPassword("pass@word1");
         mpg.setDataSource(dsc);
 
         // 包配置

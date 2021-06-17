@@ -1,0 +1,77 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: sat-data-migrate
+  datasource:
+    name: datasource
+    dynamic:
+      primary: postgresql
+      datasource:
+        postgresql:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: org.postgresql.Driver
+          url: jdbc:postgresql://139.9.206.20:5432/satmanager_cloud
+          username: postgres
+          password: 123456
+          #druid相关配置
+          druid:
+            #监控统计拦截的filters
+            filters: stat
+            #配置初始化大小/最小/最大
+            initial-size: 1
+            min-idle: 1
+            max-active: 35
+            #获取连接等待超时时间
+            max-wait: 60000
+            #间隔多久进行一次检测，检测需要关闭的空闲连接
+            time-between-eviction-runs-millis: 60000
+            #一个连接在池中最小生存的时间
+            min-evictable-idle-time-millis: 300000
+            validation-query: SELECT 'x'
+            test-while-idle: true
+            test-on-borrow: false
+            test-on-return: false
+            #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
+            pool-prepared-statements: false
+            max-pool-prepared-statement-per-connection-size: 35
+        sqlserver:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+#          url: jdbc:sqlserver://192.168.10.136;databaseName=YW_1_A_T
+#          url: jdbc:sqlserver://192.168.10.136;databaseName=XMU_1_A_T
+          url: jdbc:sqlserver://192.168.10.136;databaseName=SUSAT_1_A_T
+          username: sa
+          password: pass@word1
+          #druid相关配置
+          druid:
+            #监控统计拦截的filters
+            filters: stat
+            #配置初始化大小/最小/最大
+            initial-size: 1
+            min-idle: 1
+            max-active: 35
+            #获取连接等待超时时间
+            max-wait: 60000
+            #间隔多久进行一次检测，检测需要关闭的空闲连接
+            time-between-eviction-runs-millis: 60000
+            #一个连接在池中最小生存的时间
+            min-evictable-idle-time-millis: 300000
+            validation-query: SELECT 'x'
+            test-while-idle: true
+            test-on-borrow: false
+            test-on-return: false
+            #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
+            pool-prepared-statements: false
+            max-pool-prepared-statement-per-connection-size: 35
+
+# Mybatis Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
+  type-aliases-package: com.ht.cloud.entity  # 注意：对应实体类的路径
+  global-config:
+    db-config:
+      id-type: auto
+#  configuration:
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
