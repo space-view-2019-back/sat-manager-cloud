@@ -25,6 +25,7 @@
         <module>sat-auth</module>
         <module>sat-instruction</module>
         <module>sat-log</module>
+        <module>sat-data-migrate</module>
     </modules>
 
     <parent>
@@ -45,7 +46,7 @@
         <hutool.version>5.4.0</hutool.version>
         <postgresql-connector.version>42.2.14</postgresql-connector.version>
         <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>
-        <dynamic-datasource.version>3.3.5</dynamic-datasource.version>
+        <dynamic-datasource.version>3.4.0</dynamic-datasource.version>
         <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
         <logstash-logback.version>5.3</logstash-logback.version>
         <rocketmq.version>2.2.0</rocketmq.version>
@@ -55,9 +56,16 @@
         <logstash-logback-encoder.version>6.1</logstash-logback-encoder.version>
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
-
+        <sqljdbc4.version>4.0</sqljdbc4.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
     </properties>
+
+    <repositories>
+        <repository>
+            <id>clojars</id>
+            <url>http://clojars.org/repo/</url>
+        </repository>
+    </repositories>
 
     <dependencies>
         <!-- https://mvnrepository.com/artifact/org.projectlombok/lombok -->
@@ -198,6 +206,12 @@
                 <groupId>net.logstash.logback</groupId>
                 <artifactId>logstash-logback-encoder</artifactId>
                 <version>${logstash-logback-encoder.version}</version>
+            </dependency>
+            <!-- https://mvnrepository.com/artifact/com.microsoft.sqlserver/sqljdbc4 -->
+            <dependency>
+                <groupId>com.microsoft.sqlserver</groupId>
+                <artifactId>sqljdbc4</artifactId>
+                <version>${sqljdbc4.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
