@@ -153,6 +153,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "阈值范围：(" + split[0] + "," + split[1] + ")";
+            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
             return new HealthCheckResult(ParamValidateEnum.THRESHOLD_ERROR, errorMsg);
         }
         return null;
@@ -171,18 +172,29 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         Integer ruleType = paramRule.getRuleType();
         String[] split = paramRule.getRuleDesc().split(",");
         boolean isValid;
+        String errorMsg = "";
         if (ruleType == 2) {
             isValid = ParamValidateUtil.validateNormalStatus(paramValue.intValue(), split);
+            if (isValid) {
+                return null;
+            }
+            errorMsg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值不为正常值") + "\n\n"
+                    + "源码值：" + paramData.getRawValue() + "\n\n"
+                    + "正常值:" + paramRule.getRuleDesc() + "\n\n"
+                    + "工程值：" + paramData.getParamValueDetail();
+            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         } else {
             isValid = ParamValidateUtil.validateAbnormalStatus(paramValue.intValue(), split);
+            if (isValid) {
+                return null;
+            }
+            errorMsg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值为异常值") + "\n\n"
+                    + "源码值：" + paramData.getRawValue() + "\n\n"
+                    + "异常值:" + paramRule.getRuleDesc() + "\n\n"
+                    + "工程值：" + paramData.getParamValueDetail();
+            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         }
-        if (isValid) {
-            return null;
-        }
-        String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:") + "\n\n"
-                + "源码值：" + paramData.getRawValue() + "\n\n"
-                + "工程值：" + paramData.getParamValueDetail();
-        return new HealthCheckResult(ParamValidateEnum.NORMAL_STATUS_ERROR, msg);
+        return new HealthCheckResult(ParamValidateEnum.NORMAL_STATUS_ERROR, errorMsg);
 
     }
 
@@ -219,18 +231,21 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 if (isValid) {
                     return null;
                 }
+                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
                 return new HealthCheckResult(ParamValidateEnum.UNCHANGED_ERROR, msg + "保持不变");
             case 5:
                 isValid = ParamValidateUtil.validateDecrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
+                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
                 return new HealthCheckResult(ParamValidateEnum.DECREASE_ERROR, msg + "数值减小");
             case 6:
                 isValid = ParamValidateUtil.validateIncrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
+                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
                 return new HealthCheckResult(ParamValidateEnum.INCREASE_ERROR, msg + "数值增大");
             default:
         }
@@ -274,6 +289,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "计算公式：" + algorithm + "\n\n"
                     + "允许最小偏差范围：" + range;
+            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
             return new HealthCheckResult(ParamValidateEnum.ALGORITHMIC_ERROR, msg);
         }
         return null;
