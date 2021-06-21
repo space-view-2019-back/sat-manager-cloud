@@ -17,7 +17,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -28,6 +30,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
 
 import cn.hutool.core.util.ArrayUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat_manager
@@ -35,7 +38,7 @@ import cn.hutool.core.util.ArrayUtil;
  * @author: JiachengLai
  * @create: 2020-06-29
  **/
-
+@Slf4j
 @RestController
 @RequestMapping("/taskPlan")
 public class TaskPlanController {
@@ -67,24 +70,28 @@ public class TaskPlanController {
                     .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
                     .in(ArrayUtil.isNotEmpty(query.getSatIds()), BDataTransmissionTask::getSatelliteId, query.getSatIds())
                     .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
+                List<BDataTransmissionTask> queryDataList = new ArrayList<>();
                 if(null == query.getIsPass()) {
-                    dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
-                        dataList.add(item);
-                    });
-                    dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper).forEach(item -> {
-                        dataList.add(item);
-                    });
+                    queryDataList.addAll(dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper));
+                    queryDataList.addAll(dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper));
                 }else {
                     if (query.getIsPass()) {
-                        dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper).forEach(item -> {
-                            dataList.add(item);
-                        });
+                        queryDataList.addAll(dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper));
                     } else {
-                        dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper).forEach(item -> {
-                            dataList.add(item);
-                        });
+                        queryDataList.addAll(dataTransmissionTaskService.queryDataTelemetryPlan(queryWrapper));
                     }
                 }
+                queryDataList.forEach(item -> {
+                    if(null != item.getStationId()) {
+                        Object proJson =   redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER,item.getStationId().toString());
+                        try {
+                            item.setProvider(JacksonUtil.parseObject(proJson.toString(), BProvider.class));
+                        } catch (Exception e) {
+                           log.error(e.getMessage(),e);
+                        }
+                    }
+                    dataList.add(item);
+                });
                 countDownLatch.countDown();
             });
         }
@@ -106,6 +113,14 @@ public class TaskPlanController {
                 }
                 queryWrapper.orderByDesc(BTelemetryPlan::getScheduledStartTime);
                 telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
+                    if(null != item.getStationId()) {
+                        Object proJson =   redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER,item.getStationId().toString());
+                        try {
+                            item.setProvider(JacksonUtil.parseObject(proJson.toString(), BProvider.class));
+                        } catch (Exception e) {
+                           log.error(e.getMessage(),e);
+                        }
+                    }
                     dataList.add(item);
                 });
                 countDownLatch.countDown();

@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -23,13 +22,14 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: SatManager
@@ -40,6 +40,7 @@ import com.ht.cloud.utils.DateUtil;
 
 @Profile("!test")
 @Transactional
+@Slf4j
 @Component("quartzJob")
 public class QuartzJob {
     /* 用于调用 @Autowired注入的参数 */
@@ -70,38 +71,47 @@ public class QuartzJob {
         String invokeParam = (String) data.get("invokeParam");
         Long telemetryPlanId = JSON.parseObject(invokeParam, BTelemetryPlan.class).getId();
         BTelemetryPlan telemetryPlan = quartzJob.telemetryPlanService.getById(telemetryPlanId);
-        Long satelliteId = telemetryPlan.getSatelliteId();
-        BSatellite satellite = quartzJob.satelliteService.getById(satelliteId);
-        Long caretakerUserId = telemetryPlan.getCaretakerUserId();
-        List<String> mobileList = new ArrayList<>();
-        String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
-        
-        String markdownMsg = "站点：" + telemetryPlan.getStation() + "\n\n"
-                + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
-                + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
-                + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
-                + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
-        
-        if (caretakerUserId != null) {
-            SUser user = quartzJob.userService.getById(caretakerUserId);
-            String userMobile = user.getMobile();
-            mobileList.add(userMobile);
-                    markdownMsg +=("值班人员：" + "@" + userMobile + "\n\n");
-        } else {
-            markdownMsg +=("值班人员：未设定\n\n");
+        if(null != telemetryPlan) {
+            sendDingTalkMsg(telemetryPlan);
         }
-        markdownMsg += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/telemetryDisplay/1/)";
-		/* 通知钉钉群里负责人 */
-        DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,
-				markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
-		/* 通知运管后台所有登录用户，卫星即将过境 */
-        WebSocketMessage websocketMsg = new WebSocketMessage(WebSocketPushEnum.USER, StringUtils.EMPTY, warningTitle);
-        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, websocketMsg);
-        
         /* 删除发送完毕的测控计划 */
         SScheduleJob scheduleJob = (SScheduleJob) data.get("scheduleJob");
         scheduleJobService.delete(scheduleJob.getId());
+    }
+    
+    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan) {
+        log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
+        
+        BSatellite satellite = telemetryPlan.getSatellite();
+        List<String> mobileList = new ArrayList<>();
+        
+        String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
+        String markdownMsg = "站点：" + telemetryPlan.getStation() + "\n\n"
+            + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
+            + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
+            + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
+            + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
+        SUser user = telemetryPlan.getCaretakerUser();
+        if (null != user && !StringUtils.isEmpty(user.getMobile())) {
+                String userMobile = user.getMobile();
+                mobileList.add(userMobile);
+                markdownMsg += ("值班人员：" + "@" + userMobile + "\n\n");
+        } else {
+            markdownMsg += ("值班人员：未设定\n\n");
+        }
+        markdownMsg += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
+        DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,
+            markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+        dingTalkMsg.setMobileList(mobileList);
+        dingTalkMsg.setShowMobileList(false);
+        /* 通知钉钉群里负责人 */
+        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
+        try {
+            /* 通知用户，卫星即将过境 */
+//            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);
+        }catch (Exception e) {
+           log.error(e.getMessage(),e);
+        }
     }
 
 }

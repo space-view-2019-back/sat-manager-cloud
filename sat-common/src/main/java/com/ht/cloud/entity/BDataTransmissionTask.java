@@ -176,4 +176,10 @@ public class BDataTransmissionTask implements Serializable {
     @TableField(exist = false)
     private BSatellite satellite;
     
+    
+    /**
+     * 供应商ID
+     */
+    @TableField(exist = false)
+    private BProvider provider;
 }

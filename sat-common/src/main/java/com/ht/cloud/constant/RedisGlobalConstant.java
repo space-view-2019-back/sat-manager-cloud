@@ -273,5 +273,14 @@ public class RedisGlobalConstant {
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
     public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
+    
+    
+    /* ====================sat-task======================= */
+    
+    /**
+     * SATELLITEID 卫星ID 存放当前卫星过境圈次
+     */
+    public static String HASH_SMC_TASK_STATION_PROVIDER = "SMC:TASK:STATION:PROVIDER";
+    
 
 }
