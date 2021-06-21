@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -39,11 +41,13 @@ public class TaskPlanVo {
     /**
      * 计划开始时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime scheduledStartTime;
 
     /**
      * 计划结束时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime scheduledEndTime;
     
     /**
@@ -72,11 +76,6 @@ public class TaskPlanVo {
     private Double transmissionRate;
     
     /**
-     * 上注圈次信息
-     */
-    private TaskPlanVo telemetryPlanInfo;
-    
-    /**
      * 需要添加的指令模板
      */
     Map<String, String> templateConfig;
@@ -87,33 +86,13 @@ public class TaskPlanVo {
     private Long templateId;
     
     /**
-	 * 随机数标识，做入库去重
+	 * 圈次ID
 	 */
-	private Integer random;
-
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		TaskPlanVo other = (TaskPlanVo) obj;
-		if (random == null) {
-			if (other.random != null)
-				return false;
-		} else if (!random.equals(other.random))
-			return false;
-		return true;
-	}
-
-	@Override
-	public int hashCode() {
-		final int prime = 31;
-		int result = 1;
-		result = prime * result + ((random == null) ? 0 : random.hashCode());
-		return result;
-	}
+	private Long telemetryPlanId;
+	
+	 /**
+     * 值班人员b_user_id表id
+     */
+    private Long caretakerUserId;
 	
 }
