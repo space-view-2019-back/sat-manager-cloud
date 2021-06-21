@@ -63,5 +63,8 @@ public class BParamRule implements Serializable {
      */
     private String errorRange;
 
-
+    /**
+     * b_satellite表id
+     */
+    private Long satelliteId;
 }
