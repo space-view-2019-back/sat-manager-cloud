@@ -65,11 +65,11 @@ public class TaskPlanController {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
                 queryWrapper
-                    .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime,
-                        query.getStartTime(), query.getEndTime())
-                    .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
-                    .in(ArrayUtil.isNotEmpty(query.getSatIds()), BDataTransmissionTask::getSatelliteId, query.getSatIds())
-                    .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
+                        .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime,
+                                query.getStartTime(), query.getEndTime())
+                        .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                        .in(ArrayUtil.isNotEmpty(query.getSatelliteIds()), BDataTransmissionTask::getSatelliteId, query.getSatelliteIds())
+                        .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId());
                 List<BDataTransmissionTask> queryDataList = new ArrayList<>();
                 if(null == query.getIsPass()) {
                     queryDataList.addAll(dataTransmissionTaskService.queryDataTelemetryPlanPass(queryWrapper));
@@ -99,11 +99,11 @@ public class TaskPlanController {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
                 queryWrapper
-                    .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
-                        query.getEndTime())
-                    .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                    .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
-                    .in(ArrayUtil.isNotEmpty(query.getSatIds()), BTelemetryPlan::getSatelliteId, query.getSatIds());
+                        .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
+                                query.getEndTime())
+                        .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
+                        .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
+                        .in(ArrayUtil.isNotEmpty(query.getSatelliteIds()), BTelemetryPlan::getSatelliteId, query.getSatelliteIds());
                 if(null != query.getIsPass()) {
                     if (query.getIsPass()) {
                         queryWrapper.isNotNull(BTelemetryPlan::getActualEndTime);
@@ -133,8 +133,8 @@ public class TaskPlanController {
         }
         return CommonResponse.success(dataList);
     }
-    
-    
+
+
     /**
      * 查询数传,测控任务列表
      *
@@ -154,13 +154,13 @@ public class TaskPlanController {
             Page<BDataTransmissionTask> queryPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
             LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
             queryWrapper
-                .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime, query.getStartTime(),
-                    query.getEndTime())
-                .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId())
-                .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
+                    .between(null != query.getEndTime(), BDataTransmissionTask::getScheduledStartTime, query.getStartTime(),
+                            query.getEndTime())
+                    .eq(null != query.getSatelliteId(), BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                    .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId())
+                    .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
             return CommonResponse
-                .success(dataTransmissionTaskService.queryDataTelemetryPlanPaging(queryPage, queryWrapper));
+                    .success(dataTransmissionTaskService.queryDataTelemetryPlanPaging(queryPage, queryWrapper));
         }
         if (TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType())) {
             Page<BTelemetryPlan> page = query.getPage();
@@ -169,14 +169,14 @@ public class TaskPlanController {
             }
             LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
             queryWrapper
-                .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
-                    query.getEndTime())
-                .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
-                .orderByDesc(BTelemetryPlan::getScheduledStartTime);
+                    .between(null != query.getEndTime(), BTelemetryPlan::getScheduledStartTime, query.getStartTime(),
+                            query.getEndTime())
+                    .eq(null != query.getSatelliteId(), BTelemetryPlan::getSatelliteId, query.getSatelliteId())
+                    .eq(null != query.getStationId(), BTelemetryPlan::getStationId, query.getStationId())
+                    .orderByDesc(BTelemetryPlan::getScheduledStartTime);
             return CommonResponse.success(telemetryPlanService.listWithSatellitePaging(page, queryWrapper));
         }
         return CommonResponse.success(dataList);
     }
-   
+
 }

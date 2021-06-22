@@ -47,13 +47,12 @@ public class OrekitController {
      * @param tleJson      两行数JSON
      * @return 可见性分析结果
      */
-    @RequestMapping("/stationVisibilityAnalysis")
-    public CommonResponse<List<VisibilityResult>> stationVisibilityAnalysis(
+    @RequestMapping("/analyseStationVisibility")
+    public CommonResponse<List<VisibilityResult>> analyseStationVisibility(
             @RequestParam("stations") String stationsJson
             , @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime
             , @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime
             , @RequestParam("tle") String tleJson) {
-        TimeInterval timer = DateUtil.timer();
         /* 获取卫星和地面站ID List */
         List<BStation> stationList = JacksonUtil.parseObject(stationsJson, new TypeReference<List<BStation>>() {
         });
@@ -101,8 +100,7 @@ public class OrekitController {
                 String taskType = station.getTaskType();
 
                 /* 可见性分析 */
-                List<VisibilityResult> planList = new VisibilityAnalysisUtil()
-                        .analysisStation(tle, station, finalStartTime, finalEndTime);
+                List<VisibilityResult> planList = new VisibilityAnalysisUtil().analysisStation(tle, station, finalStartTime, finalEndTime);
 
                 /* 去除因超出可见性分析时间，而缺少开始时间、结束时间的任务 */
                 Iterator<VisibilityResult> planIterator = planList.iterator();
@@ -125,7 +123,6 @@ public class OrekitController {
         }
         /* 站点可见性按分析结果按开始时间排序 */
         visibilityResults.sort((v1, v2) -> CompareUtil.compare(v1.getStartTime(), v2.getStartTime()));
-        log.info("批量可见性分析：" + timer.interval() + "ms");
         return CommonResponse.success(visibilityResults);
     }
 }
