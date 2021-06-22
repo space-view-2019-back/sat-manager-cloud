@@ -36,7 +36,6 @@ import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.TaskInsTypeEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
@@ -196,16 +195,10 @@ public class TelemetryPlanController {
         Integer sortIndex = 1;
         List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
         for(TaskPlanDetailVo detail : taskPlan.getDetailList()) {
-           TaskInsTypeEnum typeEnum =  TaskInsTypeEnum.getEnum(detail.getInsType());
-            switch (typeEnum) {
-                case INS_FORMAT:
-                    saveInsFormatRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
-                    break;
-                case CUSTOM:
-                    saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
-                    break;
-                default:
-                    break;
+            if(null == detail.getInsId()) {
+                saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
+            }else {
+                saveInsFormatRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
             }
             sortIndex += 1;
         }
@@ -219,7 +212,7 @@ public class TelemetryPlanController {
         if (null !=  detail.getDataBlock()) {
             TaskPlanCustomBlockVo customBlock = detail.getDataBlock();
             telInsList.add(generateTelemetryPlanInstruction(customBlock.getContent(), customBlock.getDescription(),
-                3,TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,null, ety.getId(), ety.getId(), curUserId, satelliteId));
+                detail.getInsType(),TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,null, ety.getId(), ety.getId(), curUserId, satelliteId));
         }
     }
     
