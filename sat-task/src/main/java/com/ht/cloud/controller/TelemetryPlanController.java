@@ -248,10 +248,11 @@ public class TelemetryPlanController {
         addTelPlanIns.setTelemetryPlanId(telemetryPlanId);
         addTelPlanIns.setInsertUserId(curUserId);
         addTelPlanIns.setInsertTime(LocalDateTime.now());
+        addTelPlanIns.setContent(content);
         //指令包装
         CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType());
         if (generateRet.isStatus()) {
-            addTelPlanIns.setContent(generateRet.getInfo());
+            addTelPlanIns.setContentBlock(generateRet.getInfo());
         }
         return addTelPlanIns;
     }
