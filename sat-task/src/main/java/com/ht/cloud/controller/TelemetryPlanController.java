@@ -211,7 +211,7 @@ public class TelemetryPlanController {
         //如果包含指令
         if (null !=  detail.getDataBlock()) {
             TaskPlanCustomBlockVo customBlock = detail.getDataBlock();
-            telInsList.add(generateTelemetryPlanInstruction(customBlock.getContent(), customBlock.getDescription(),
+            telInsList.add(generateTelemetryPlanInstruction(detail.getInstructionSendType(),customBlock.getContent(), customBlock.getDescription(),
                 detail.getInsType(),TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,null, ety.getId(), ety.getId(), curUserId, satelliteId));
         }
     }
@@ -234,12 +234,13 @@ public class TelemetryPlanController {
            scheduleJobService.add(tempScheduleJob);
     }
     
-    private RTelemetryPlanInstruction generateTelemetryPlanInstruction(String content,String description, Integer insType,
+    private RTelemetryPlanInstruction generateTelemetryPlanInstruction(Integer instructionSendType,String content,String description, Integer insType,
         TaskTypeEnum taskTypeEnum, Integer sort, Long insId, Long taskId, Long telemetryPlanId,Long curUserId,Long satelliteId) {
         RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
         addTelPlanIns.setDescription(description);
         addTelPlanIns.setInstructionType(insType);
         addTelPlanIns.setInstructionId(insId);
+        addTelPlanIns.setInstructionSendType(instructionSendType);
         addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         addTelPlanIns.setTaskType(taskTypeEnum.getType());
         addTelPlanIns.setSendType(1);//1-自动上注
@@ -265,7 +266,7 @@ public class TelemetryPlanController {
                 .eq(BInstruction::getSatelliteId, satelliteId)
                 .eq(BInstruction::getIsDisable, false)
                 .eq(BInstruction::getId, detail.getInsId()).one();
-            telInsList.add(generateTelemetryPlanInstruction(ins.getContent() ,ins.getName(),
+            telInsList.add(generateTelemetryPlanInstruction(detail.getInstructionSendType(), ins.getContent() ,ins.getName(),
                 ins.getType(),TaskTypeEnum.TELEMETRY_PLAN,sortIndex + 1,ins.getId(), ety.getId(), ety.getId(), curUserId, satelliteId));
         }
     }

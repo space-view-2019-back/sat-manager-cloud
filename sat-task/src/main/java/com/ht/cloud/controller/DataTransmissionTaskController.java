@@ -221,6 +221,7 @@ public class DataTransmissionTaskController {
         RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
         addTelPlanIns.setDescription(description);
         addTelPlanIns.setInstructionType(insType);
+        addTelPlanIns.setInstructionSendType(1);
         addTelPlanIns.setInstructionId(insId);
         addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         addTelPlanIns.setTaskType(taskTypeEnum.getType());

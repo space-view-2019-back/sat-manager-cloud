@@ -13,6 +13,11 @@ public class TaskPlanDetailVo {
     Integer insType;
     
     /**
+     * 发送类型
+     */
+    Integer instructionSendType;
+    
+    /**
      * 自定义数据快
      */
     TaskPlanCustomBlockVo dataBlock;
