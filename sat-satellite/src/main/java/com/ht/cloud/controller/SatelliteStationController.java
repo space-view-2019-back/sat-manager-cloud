@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.SatelliteStationBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -16,10 +17,8 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -114,23 +113,55 @@ public class SatelliteStationController {
 
     /**
      * 根据卫星id 和地面站任务类型显示合适的地面站
+     *
+     * @param satelliteId 卫星id
+     * @param functions   地面站需要拥有的功能，例如：测控、数传、测控|数传
      */
-    @RequestMapping("/selectStationBySatIdAndFunction")
-    public CommonResponse<List<BStation>> selectStationBySatIdAndFunction(Long satelliteId, String function) {
-        //根据id和功能查出所有地面站列表
-        List<BStation> stations = new ArrayList<>();
-        List<RSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().eq(RSatelliteStation::getSatelliteId, satelliteId).list();
-        for (RSatelliteStation satelliteStation : satelliteStations) {
-            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, satelliteStation.getStationId()).like(RStationDetail::getFunction, function).list();
-            for (RStationDetail stationDetail : stationDetails) {
-                BStation station = stationService.lambdaQuery().eq(BStation::getId, stationDetail.getStationId()).one();
-                List<RStationDetail> stationDetails1 = stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, station.getId()).list();
-                station.setStationDetails(stationDetails1);
-                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
-                station.setProvider(provider);
-                stations.add(station);
-            }
+    @RequestMapping("/getStationBySatelliteIdAndFunction")
+    public CommonResponse<List<BStation>> getStationBySatelliteIdAndFunction(Long satelliteId, String functions) {
+        /* 获取卫星有权限的地面站id */
+        Set<Long> satelliteStationId = satelliteStationService.lambdaQuery().eq(RSatelliteStation::getSatelliteId, satelliteId).list()
+                .stream().map(RSatelliteStation::getStationId).collect(Collectors.toSet());
+        /* 获取当前已启用的地面站 */
+        List<BStation> stations = stationService.lambdaQuery().eq(BStation::getStatus, true).list();
+        List<Long> enabledStationIds = stations.stream().map(BStation::getId).collect(Collectors.toList());
+        /* 取交集 */
+        satelliteStationId.retainAll(enabledStationIds);
+        /* 获取符合任务条件的地面站频段详情 */
+        List<RStationDetail> allStationDetails = new ArrayList<>();
+        Arrays.asList(functions.split("\\|")).forEach(function -> {
+            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, satelliteStationId)
+                    .like(RStationDetail::getFunction, function).list();
+            stationDetails.forEach(stationDetail -> {
+                stationDetail.setFunction(function);
+            });
+            allStationDetails.addAll(stationDetails);
+        });
+        /* 封装成对应的地面站目标对象 */
+        List<BStation> targetStations = new ArrayList<>();
+        Map<Long, BProvider> idBProviderMap = providerService.list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
+        Map<Long, BStation> idBStationMap = stations.stream().collect(Collectors.toMap(BStation::getId, e -> e));
+        if (CollectionUtil.isEmpty(idBStationMap)) {
+            return CommonResponse.error("卫星无可用地面站");
         }
-        return CommonResponse.success(stations);
+        for (RStationDetail stationDetail : allStationDetails) {
+            Long stationId = stationDetail.getStationId();
+            BStation tempStation = idBStationMap.get(stationId);
+            if (tempStation == null) {
+                continue;
+            }
+            BStation station = JacksonUtil.parseObject(JacksonUtil.toJsonString(tempStation), BStation.class);
+            BProvider provider = idBProviderMap.get(station.getProviderId());
+            station.setProvider(provider);
+            station.setStationDetails(new ArrayList<RStationDetail>() {{
+                add(stationDetail);
+            }});
+            station.setMaxElevation(stationDetail.getMaxElevation());
+            station.setMinElevation(stationDetail.getMinElevation());
+            station.setTaskType(stationDetail.getFunction());
+            targetStations.add(station);
+        }
+        Collections.sort(targetStations, Comparator.comparing(BStation::getName, Comparator.nullsLast(String::compareTo)));
+        return CommonResponse.success(targetStations);
     }
 }

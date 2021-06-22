@@ -1,5 +1,6 @@
 package com.ht.cloud.bo;
 
+import com.ht.cloud.entity.BProvider;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -20,6 +21,8 @@ public class VisibilityResult {
 
     /**
      * 目标类型，例如地面站、成像点目标
+     * 1-地面站
+     * 2-成像点
      */
     private Integer targetType;
 
@@ -27,6 +30,11 @@ public class VisibilityResult {
      * 目标id，例如地面站类型则对应b_station表id
      */
     private Long targetId;
+
+    /**
+     * 若目标是地面站，则有地面站运营商
+     */
+    private BProvider targetProvider;
 
     /**
      * 开始时间
@@ -39,7 +47,7 @@ public class VisibilityResult {
     private LocalDateTime endTime;
 
     /**
-     * 可见时间，单位为s
+     * 可见时间，单位为分钟
      */
     private Double duration;
 

@@ -8,7 +8,6 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
-import java.util.Set;
 
 /**
  * <p>
@@ -94,7 +93,7 @@ public class BStation implements Serializable {
      * 地面站描述
      */
     private String description;
-    
+
     /**
      * 地面站字节标识
      */
@@ -121,22 +120,15 @@ public class BStation implements Serializable {
     private Double minElevation;
 
     /**
-     * 地面站包含的所有频段
+     * 可见性分析时所用最高仰角
      */
     @TableField(exist = false)
-    private Set<String> frequencyChannels;
-
-    /**
-     * 站点包含的所有功能
-     */
-    @TableField(exist = false)
-    private Set<String> functions;
+    private Double maxElevation;
 
     /**
      * 任务规划时地面站执行的任务类型
-     * - 数传任务
-     * - 测控任务
-     * - 数传 | 测控任务
+     * - 数传
+     * - 测控
      */
     @TableField(exist = false)
     private String taskType;
