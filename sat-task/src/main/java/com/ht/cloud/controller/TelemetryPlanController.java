@@ -397,4 +397,12 @@ public class TelemetryPlanController {
         telemetryPlanService.removeByIds(ids);
         return CommonResponse.success();
     }
+    
+    @ResponseBody
+    @RequestMapping(value = "/getTelemetryPlanIns", method = RequestMethod.POST)
+    public CommonResponse<Object> listPage(@RequestParam Long telemetryPlanId ) {
+        return CommonResponse
+            .success(telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .orderByDesc(RTelemetryPlanInstruction::getSort).list());
+    }
 }
