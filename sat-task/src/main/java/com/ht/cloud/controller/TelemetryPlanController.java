@@ -383,7 +383,7 @@ public class TelemetryPlanController {
         /* 先找到对应指令 */
         List<RTelemetryPlanInstruction> insList = planInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId)
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ids)
+                .in(RTelemetryPlanInstruction::getTelemetryPlanId, ids)
                 .list();
         List<Long> insIdList = insList.stream().map(RTelemetryPlanInstruction::getId).collect(Collectors.toList());
         /* 删除数传任务指令日志，否则关联查询会报错 */
