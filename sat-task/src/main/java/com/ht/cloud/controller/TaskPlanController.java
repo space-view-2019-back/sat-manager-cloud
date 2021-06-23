@@ -21,10 +21,12 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
@@ -46,6 +48,8 @@ public class TaskPlanController {
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
+    @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
     @Resource
     private IRedisService redisService;
 
@@ -178,5 +182,12 @@ public class TaskPlanController {
         }
         return CommonResponse.success(dataList);
     }
-
+    @ResponseBody
+    @RequestMapping(value = "/getTelemetryPlanIns", method = RequestMethod.POST)
+    public CommonResponse<Object> listPage(@RequestParam Long telemetryPlanId ,Integer taskType) {
+        return CommonResponse
+            .success(telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .eq(null != taskType, RTelemetryPlanInstruction::getTaskType, taskType).orderByDesc(RTelemetryPlanInstruction::getSort).list());
+    }
+    
 }

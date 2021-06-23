@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import com.alibaba.fastjson.JSON;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -36,7 +35,6 @@ import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
 import com.ht.cloud.service.IBInstructionService;
@@ -172,9 +170,11 @@ public class TelemetryPlanController {
         BTelemetryPlan ety = new BTelemetryPlan();
         BeanUtils.copyProperties(taskPlan, ety);
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
-        ety.setIsAutoAdd(false);
-        // 设置圈次名称
-        ety.setCode(getCode(satellite.getEnName(), taskPlan.getScheduledStartTime()));
+        if(null == ety.getId()) {
+            ety.setIsAutoAdd(false);
+            // 设置圈次名称
+            ety.setCode(getCode(satellite.getEnName(), taskPlan.getScheduledStartTime()));
+        }
         ety.setStation(stationDetailInfoVo.getName());
         telemetryPlanService.saveOrUpdate(ety);
         
@@ -277,66 +277,42 @@ public class TelemetryPlanController {
      */
     @ResponseBody
     @RequestMapping("/update")
-    public CommonResponse<Object> update(@RequestParam("task") String task) {
-        BTelemetryPlan plan = JSON.parseObject(task, BTelemetryPlan.class);
-        Long satelliteId = plan.getSatelliteId();
-        BSatellite satellite = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteId.toString()).toString(),
-                BSatellite.class);
-        // 设置圈次名称
-        String enName = satellite.getEnName().toUpperCase();
-        plan.setCode(getCode(enName, plan.getScheduledStartTime()));
-        // 设置更新时间（例如：SUSAT1_2010156777）
-        plan.setUpdateTime(DateUtil.nowWithoutMillisecond());
+    public CommonResponse<Object> update(HttpServletRequest request,@RequestParam("task") String task) {
+        TaskPlanVo taskPlan  = JacksonUtil.parseObject(task, TaskPlanVo.class);
+        if (null == taskPlan) {
+            return CommonResponse.error("任务不能为空！！");
+        }
+        // 从缓存中拿取所有的卫星缓存
+        Map<Object, Object> satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
+        Long curUserId = AuthUtil.getUserInfo(request).getId();
+        //先找出所有运管人员
+        List<SUser> userList = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID);
+        Map<Long, SUser> userMap  =  userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         
-        // 若为更新圈次则删除其原有quartz任务
-        Long id = plan.getId();
-        if (id != null) {
-            this.removeScheduleJobByPlanId(id);
+        /*校验参数准确性*/
+        Object satelliteObj = satelliteMap.get(String.valueOf(taskPlan.getSatelliteId()));
+        if (null == satelliteObj) {
+            return CommonResponse.error((String.format("卫星ID错误【%s】",taskPlan.getSatelliteId())));
         }
-        Boolean isAutoAdd = plan.getIsAutoAdd();
-        if (isAutoAdd == null) {
-            plan.setIsAutoAdd(false);
+        TaskTypeEnum taskTypeEnum = TaskTypeEnum.getEnumByType(taskPlan.getTaskType());
+        if (null == taskTypeEnum) {
+           return CommonResponse.error(String.format("任务类型不匹配【%s】",taskPlan.getTaskType()));
         }
-        if(TaskStatusEnum.UN_EDIT.getStatus().equals(plan.getStatus())) {
-            return CommonResponse.error("当前圈次已经完成，无法编辑！");
+        List<StationDetailInfoVo> stationDetailList = stationService.getStationDetailInfo(taskPlan.getStationId());
+        HashSet<String> functions = new HashSet<>();
+        stationDetailList.forEach(detail -> {
+            functions.addAll(Arrays.asList(detail.getFunction().split("\\|")));
+        });
+        if (!functions.contains(taskTypeEnum.getDesc())) {
+            return CommonResponse.error(String.format("当前地面不支持【%s】", taskTypeEnum.getDesc()));
+            
         }
-
-        if(ObjectUtils.isNotEmpty(plan.getCaretakerUserId())) {
-        	//先找出所有运管人员
-      		List<SUser> userList = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID);
-      		List<Long> idList = userList.stream().map(SUser::getId).collect(Collectors.toList());
-      	    //错误运管人员ID
-      		if(!idList.contains(plan.getCaretakerUserId())) {
-      	    	return CommonResponse.validateError(String.format("运管人员[%]不存在！",plan.getCaretakerUserId()));
-      	    }
+        if(ObjectUtils.isNotEmpty(taskPlan.getCaretakerUserId())
+            && null == userMap.get(taskPlan.getCaretakerUserId())) {
+            return CommonResponse.error(String.format("运管人员id错误【%s】",taskPlan.getCaretakerUserId()));
         }
-      		
-        // 更新或新建圈次
-        telemetryPlanService.saveOrUpdate(plan);
-        // 新建对应圈次quartz任务
-        SScheduleJob tempScheduleJob = new SScheduleJob();
-        LocalDateTime startTime = plan.getScheduledStartTime();
-        startTime = startTime.minusMinutes(GlobalConstant.MIN_AHEAD_OF_SCHEDULE);
-        tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime);
-        tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
-        tempScheduleJob.setBeanName("quartzJob");
-        tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
-        tempScheduleJob.setStatus(1);
-        tempScheduleJob.setDeleteFlag(0);
-        tempScheduleJob.setInvokeParam("{\"id\":" + plan.getId() + "}");
-        scheduleJobService.add(tempScheduleJob);
-        
-        
-        //重新手动指定运管人员
-        caretakerPlanManaageService.lambdaUpdate().eq(BCaretakerPlanManaage::getPlanId, plan.getId())
-            .eq(BCaretakerPlanManaage::getPlanType, TaskTypeEnum.TELEMETRY_PLAN.getType()).remove();
-        BCaretakerPlanManaage addPlanMag = new BCaretakerPlanManaage();
-        addPlanMag.setCaretakerUserId(plan.getCaretakerUserId());
-        addPlanMag.setPlanType(TaskTypeEnum.TELEMETRY_PLAN.getType());
-        addPlanMag.setPlanId(plan.getId());
-        addPlanMag.setSatelliteId(plan.getSatelliteId());
-        caretakerPlanManaageService.manuallyAssignToCaretakerUser(addPlanMag);
-    
+        BSatellite satellite = JacksonUtil.parseObject(satelliteObj.toString(), BSatellite.class);
+        saveTelemetryPlan(taskPlan, satellite, stationDetailList.get(0), curUserId);
         return CommonResponse.success();
     }
    
