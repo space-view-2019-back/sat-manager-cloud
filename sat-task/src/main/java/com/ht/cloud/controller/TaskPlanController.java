@@ -183,10 +183,10 @@ public class TaskPlanController {
         return CommonResponse.success(dataList);
     }
     @ResponseBody
-    @RequestMapping(value = "/getTelemetryPlanIns", method = RequestMethod.POST)
-    public CommonResponse<Object> listPage(@RequestParam Long telemetryPlanId ,Integer taskType) {
+    @RequestMapping(value = "/getTelemetryIns", method = RequestMethod.POST)
+    public CommonResponse<Object> listPage(@RequestParam Long telemetryId ,Integer taskType) {
         return CommonResponse
-            .success(telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+            .success(telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryId)
                 .eq(null != taskType, RTelemetryPlanInstruction::getTaskType, taskType).orderByDesc(RTelemetryPlanInstruction::getSort).list());
     }
     

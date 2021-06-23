@@ -168,12 +168,14 @@ public class TelemetryPlanController {
     private BTelemetryPlan saveTelemetryPlan(TaskPlanVo taskPlan, BSatellite satellite, StationDetailInfoVo stationDetailInfoVo, Long curUserId) {
         // 设置圈次名称
         BTelemetryPlan ety = new BTelemetryPlan();
-        BeanUtils.copyProperties(taskPlan, ety);
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
         if(null == ety.getId()) {
+            BeanUtils.copyProperties(taskPlan, ety,"actualStartTime","actualEndTime");
             ety.setIsAutoAdd(false);
             // 设置圈次名称
             ety.setCode(getCode(satellite.getEnName(), taskPlan.getScheduledStartTime()));
+        }else {
+            BeanUtils.copyProperties(taskPlan, ety);
         }
         ety.setStation(stationDetailInfoVo.getName());
         telemetryPlanService.saveOrUpdate(ety);
