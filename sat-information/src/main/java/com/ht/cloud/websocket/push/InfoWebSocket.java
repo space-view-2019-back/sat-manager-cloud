@@ -27,6 +27,7 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -156,7 +157,10 @@ public class InfoWebSocket {
             if (null != parsms && parsms.length > 0) {
                 clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
                 try{
-                    pushLastParam(this,parsms);
+                    final InfoWebSocket pushSocket = this;
+                    CachedThreadPoolSingleton.getInstance().execute(()->{
+                        pushLastParam(pushSocket,parsms);
+                    });
                 }catch (Exception e) {
                     log.info("首次推送参数数据失败",e);
                 }
@@ -172,7 +176,7 @@ public class InfoWebSocket {
             if(!pushSocket.getSession().isOpen()) {
                 break;
             }
-            sendMessage(JacksonUtil.toJsonString(paramMap.get(paramKey)));
+            sendMessage(paramMap.get(paramKey).toString());
         }
     }
 
@@ -231,11 +235,12 @@ public class InfoWebSocket {
         WebSocketMessage checkMsg = messageList.get(0);
         for (InfoWebSocket infoWebSocket : webSocketMap.get(checkMsg.getType())) {
             for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
+                WebSocketMessage message = messageList.get(index);
                 /*发送途中发现客户端断开连接,后面的直接跳过*/
-                if(!infoWebSocket.getSession().isOpen()) {
+                if(!infoWebSocket.getSession().isOpen()
+                    || StringUtils.isEmpty(message.getContent())) {
                     break;
                 }
-                WebSocketMessage message = messageList.get(index);
                 Set<String> paramSet = infoWebSocket.getClientInfo().getParamsSet();
                 // 向所有客户端发送信息和 向订阅相关参数的客户端送信息
                 if (ObjectUtils.isEmpty(message.getTargetSet())
