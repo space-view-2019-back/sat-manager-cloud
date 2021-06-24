@@ -191,24 +191,29 @@ public class TelemetryPlanController {
             BCaretakerPlanManaage addPlanMag = new BCaretakerPlanManaage();
             addPlanMag.setCaretakerUserId(taskPlan.getCaretakerUserId());
             addPlanMag.setPlanType(TaskTypeEnum.TELEMETRY_PLAN.getType());
-            addPlanMag.setPlanId(taskPlan.getId());
-            addPlanMag.setSatelliteId(taskPlan.getSatelliteId());
+            addPlanMag.setPlanId(ety.getId());
+            addPlanMag.setSatelliteId(ety.getSatelliteId());
             caretakerPlanManaageService.manuallyAssignToCaretakerUser(addPlanMag);
         }
-        telemetryPlanInstructionService.lambdaUpdate()
-            .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
-            .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
-        Integer sortIndex = 1;
-        List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
-        for(TaskPlanDetailVo detail : taskPlan.getDetailList()) {
-            if(null == detail.getInsId()) {
-                saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
-            }else {
-                saveInsFormatRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(), sortIndex);
+       
+        if (!ArrayUtil.isEmpty(taskPlan.getDetailList())) {
+            telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
+            Integer sortIndex = 1;
+            List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
+            for (TaskPlanDetailVo detail : taskPlan.getDetailList()) {
+                if (null == detail.getInsId()) {
+                    saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(),
+                        sortIndex);
+                } else {
+                    saveInsFormatRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(),
+                        sortIndex);
+                }
+                sortIndex += 1;
             }
-            sortIndex += 1;
+            telemetryPlanInstructionService.saveBatch(telInsList);
         }
-        telemetryPlanInstructionService.saveBatch(telInsList);
         return ety;
     }
     

@@ -197,8 +197,8 @@ public class DataTransmissionTaskController {
             BCaretakerPlanManaage addPlanMag = new BCaretakerPlanManaage();
             addPlanMag.setCaretakerUserId(taskPlan.getCaretakerUserId());
             addPlanMag.setPlanType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
-            addPlanMag.setPlanId(taskPlan.getId());
-            addPlanMag.setSatelliteId(taskPlan.getSatelliteId());
+            addPlanMag.setPlanId(ety.getId());
+            addPlanMag.setSatelliteId(ety.getSatelliteId());
             caretakerPlanManaageService.manuallyAssignToCaretakerUser(addPlanMag);
         }
         
