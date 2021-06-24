@@ -18,14 +18,15 @@ import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.BCaretakerPlanManaageMapper;
 import com.ht.cloud.dao.mapper.SUserMapper;
-import com.ht.cloud.entity.SCaretakerLog;
 import com.ht.cloud.entity.BCaretakerPlanManaage;
+import com.ht.cloud.entity.SCaretakerLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IBCaretakerLogApprovalService;
-import com.ht.cloud.service.ISCaretakerLogService;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
+import com.ht.cloud.service.ISCaretakerLogService;
+import com.ht.cloud.service.ISRoleService;
 import com.ht.cloud.utils.JacksonUtil;
 
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +58,9 @@ public class BCaretakerPlanManaageServiceImpl extends ServiceImpl<BCaretakerPlan
 	@Autowired
 	RocketMQTemplate rocketMQTemplate;
 	
+    @Autowired
+    private ISRoleService roleService;
+	
 	private static final String  APPROVAL_TITLE_INFO="%s_%s_待审批";
 	
 	@Override
@@ -64,7 +68,8 @@ public class BCaretakerPlanManaageServiceImpl extends ServiceImpl<BCaretakerPlan
         //计算出最近三天运管人员当前任务的分配最少的ID
 		LocalDateTime end = LocalDateTime.now();
 		LocalDateTime start  = end.minusDays(3);
-		Long userId = caretakerPlanManaageMapper.queryMinPlanCountUserId(data.getPlanType(),GlobalConstant.MAINTAIN_ROLE_ID, start, end);
+		Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+		Long userId = caretakerPlanManaageMapper.queryMinPlanCountUserId(data.getPlanType(),roleId, start, end);
 		//分配值班任务
 		BCaretakerPlanManaage addEty = new BCaretakerPlanManaage();
 		addEty.setCaretakerUserId(userId);
@@ -107,7 +112,8 @@ public class BCaretakerPlanManaageServiceImpl extends ServiceImpl<BCaretakerPlan
 			dbInfo.setEndTime(LocalDateTime.now());
 			saveOrUpdate(dbInfo);
 			//查找出领导角色下的ID
-			List<SUser> userList = userMapper.getUserByRoleId(GlobalConstant.LEADER_ROLE_ID);
+			Long roleId = roleService.getRoleIdByName(GlobalConstant.LEADER_ROLE_NAME);
+			List<SUser> userList = userMapper.getUserByRoleId(roleId);
 			caretakerLogApprovalService.generateApprovalInfo(dbInfo.getId());
 			
 			List<String> mobileList  = new ArrayList<String>();

@@ -282,5 +282,10 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_TASK_STATION_PROVIDER = "SMC:TASK:STATION:PROVIDER";
     
+    /**
+     * 角色缓存
+     */
+    public static String HASH_SMC_TASK_ROLE = "SMC:TASK:ROLE";
+    
 
 }

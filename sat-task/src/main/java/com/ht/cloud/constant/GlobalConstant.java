@@ -6,14 +6,14 @@ package com.ht.cloud.constant;
  */
 public class GlobalConstant {
     /**
-     * 运管角色ID【值班】
+     * 运管人员【值班】
      */
-    public static final Long MAINTAIN_ROLE_ID = 10L;
+    public static final String MAINTAIN_ROLE_NAME = "运管人员";
     
     /**
-     * 领导角色ID【审批】
+     * 值班审批人员【审批】
      */
-    public static final Long LEADER_ROLE_ID = 11L;
+    public static final String LEADER_ROLE_NAME = "值班审批人员";
     
     /* 卫星入境提前多久提示(min) */
     public static final Integer MIN_AHEAD_OF_SCHEDULE = 10;

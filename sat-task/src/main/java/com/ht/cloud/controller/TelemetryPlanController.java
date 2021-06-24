@@ -42,6 +42,7 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISRoleService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.ISUserService;
@@ -85,6 +86,8 @@ public class TelemetryPlanController {
     private ISTelemetryPlanInstructionLogService planInstructionLogService;
     @Autowired
     private IRTelemetryPlanInstructionService planInstructionService;
+    @Autowired
+    private ISRoleService roleService;
     
     @ResponseBody
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
@@ -98,7 +101,8 @@ public class TelemetryPlanController {
         StringBuffer info = new StringBuffer();
         Long curUserId = AuthUtil.getUserInfo(request).getId();
         //先找出所有运管人员
-        List<SUser> userList = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID);
+        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+        List<SUser> userList = userService.getUserByRoleId(roleId);
         Map<Long, SUser> userMap  =  userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         
         /*校验参数准确性*/
@@ -288,7 +292,8 @@ public class TelemetryPlanController {
         Map<Object, Object> satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
         Long curUserId = AuthUtil.getUserInfo(request).getId();
         //先找出所有运管人员
-        List<SUser> userList = userService.getUserByRoleId(GlobalConstant.MAINTAIN_ROLE_ID);
+        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+        List<SUser> userList = userService.getUserByRoleId(roleId);
         Map<Long, SUser> userMap  =  userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         
         /*校验参数准确性*/

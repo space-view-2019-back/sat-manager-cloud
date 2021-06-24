@@ -24,4 +24,5 @@ public interface SUserMapper extends BaseMapper<SUser> {
     Integer isExist(@Param(Constants.WRAPPER) Wrapper<SUser> wrapper);
     
     List<SUser> getUserByRoleId(@Param("roleId") Long roleId);
+
 }

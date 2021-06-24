@@ -33,4 +33,5 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 	public List<SUser> getUserByRoleId(Long roleId) {
 		return userMapper.getUserByRoleId(roleId);
 	}
+
 }
