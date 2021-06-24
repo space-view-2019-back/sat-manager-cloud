@@ -7,10 +7,10 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum InsSendTypeEnum {
     
-    AUTO(1,"自动发送"),
-    WAIT_INS(2,"听口令发送"),
-    UN_SEND(3,"只看不发送"),
-    MANUAL_SEND(4,"手动发送");
+    AUTO(1,"需要前后判"),
+    UN_SEND(3,"仅记录"),
+    MANUAL_SEND(4,"不需要前后判"),
+    BLIND_SEND(5,"直接发送");
     
     private Integer insertType;
     
