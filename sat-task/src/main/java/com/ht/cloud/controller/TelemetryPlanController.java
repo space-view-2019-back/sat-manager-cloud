@@ -171,7 +171,7 @@ public class TelemetryPlanController {
         // 设置圈次名称
         BTelemetryPlan ety = new BTelemetryPlan();
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
-        if(null == ety.getId()) {
+        if(null == taskPlan.getId()) {
             BeanUtils.copyProperties(taskPlan, ety,"actualStartTime","actualEndTime");
             ety.setIsAutoAdd(false);
             // 设置圈次名称
