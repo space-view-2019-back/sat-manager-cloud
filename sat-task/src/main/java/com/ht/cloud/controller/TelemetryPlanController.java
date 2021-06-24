@@ -55,8 +55,6 @@ import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
 import com.ht.cloud.vo.TaskPlanVo;
 
-import cn.hutool.core.util.ArrayUtil;
-
 /**
  * 测控计划Controller
  */
@@ -152,7 +150,7 @@ public class TelemetryPlanController {
             .eq(BTelemetryPlan::getSatelliteId, satelliteId)
             .eq(BTelemetryPlan::getScheduledStartTime, scheduledStartTime)
             .eq(BTelemetryPlan::getScheduledEndTime, scheduledEndTime).list();
-        if(ArrayUtil.isEmpty(queryList)) {
+        if(CollectionUtils.isEmpty(queryList)) {
             return CommonResponse.error("未匹配到对应圈次");
         }
         return CommonResponse.success(queryList.get(0));
@@ -196,7 +194,7 @@ public class TelemetryPlanController {
             caretakerPlanManaageService.manuallyAssignToCaretakerUser(addPlanMag);
         }
        
-        if (!ArrayUtil.isEmpty(taskPlan.getDetailList())) {
+        if (!CollectionUtils.isEmpty(taskPlan.getDetailList())) {
             telemetryPlanInstructionService.lambdaUpdate()
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
@@ -395,15 +393,17 @@ public class TelemetryPlanController {
                 .select(RTelemetryPlanInstruction::getId)
                 .in(RTelemetryPlanInstruction::getTelemetryPlanId, ids)
                 .list();
-        List<Long> insIdList = insList.stream().map(RTelemetryPlanInstruction::getId).collect(Collectors.toList());
-        /* 删除数传任务指令日志，否则关联查询会报错 */
-        planInstructionLogService.lambdaUpdate()
-                .in(STelemetryPlanInstructionLog::getInstructionId, insIdList)
-                .remove();
-        /* 删除对应遥测圈次中数传任务指令 */
-        planInstructionService.lambdaUpdate()
-                .in(RTelemetryPlanInstruction::getId, insIdList)
-                .remove();
+        if(!CollectionUtils.isEmpty(insList)) {
+            List<Long> insIdList = insList.stream().map(RTelemetryPlanInstruction::getId).collect(Collectors.toList());
+            /* 删除数传任务指令日志，否则关联查询会报错 */
+            planInstructionLogService.lambdaUpdate()
+                    .in(STelemetryPlanInstructionLog::getInstructionId, insIdList)
+                    .remove();
+            /* 删除对应遥测圈次中数传任务指令 */
+            planInstructionService.lambdaUpdate()
+                    .in(RTelemetryPlanInstruction::getId, insIdList)
+                    .remove();
+        }
         telemetryPlanService.removeByIds(ids);
         return CommonResponse.success();
     }
