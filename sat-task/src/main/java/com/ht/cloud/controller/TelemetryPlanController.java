@@ -195,12 +195,17 @@ public class TelemetryPlanController {
         }
        
         if (!CollectionUtils.isEmpty(taskPlan.getDetailList())) {
-            telemetryPlanInstructionService.lambdaUpdate()
+            List<Long> unRemoveInsId = new ArrayList<>();
+            RTelemetryPlanInstruction lastIns =  telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
-            Integer sortIndex = 1;
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).orderByDesc(RTelemetryPlanInstruction::getSort).last("limit 1 offset 0").one();
+            Integer sortIndex = null == lastIns ? 1: lastIns.getSort();
             List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
             for (TaskPlanDetailVo detail : taskPlan.getDetailList()) {
+                if(null != detail.getTelemetryPlanInsId()) {
+                    unRemoveInsId.add(detail.getTelemetryPlanInsId());
+                    continue;
+                }
                 if (null == detail.getInsId()) {
                     saveCustomRTelemetryPlanInfo(telInsList, detail, ety, curUserId, taskPlan.getSatelliteId(),
                         sortIndex);
@@ -210,7 +215,15 @@ public class TelemetryPlanController {
                 }
                 sortIndex += 1;
             }
+            telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId())
+                .notIn(!unRemoveInsId.isEmpty(), RTelemetryPlanInstruction::getId,unRemoveInsId).remove();
             telemetryPlanInstructionService.saveBatch(telInsList);
+        }else {
+            telemetryPlanInstructionService.lambdaUpdate()
+            .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+            .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).remove();
         }
         return ety;
     }

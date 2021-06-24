@@ -27,4 +27,9 @@ public class TaskPlanDetailVo {
      */
     Long  insId;
     
+    /**
+     * 圈次指令Id
+     */
+    Long  telemetryPlanInsId;
+    
 }
