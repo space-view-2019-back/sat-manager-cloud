@@ -30,14 +30,12 @@ import org.springframework.stereotype.Component;
 import javax.annotation.PostConstruct;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
-
 /**
  * @program: sat-manager-cloud
  * @description: BParamData健康判读数据消费类
  * @author: JiachengLai
  * @create: 2021-03-31
  **/
-
 @Slf4j
 @Component
 public class ParamDataHealthMsgConsumer {
@@ -69,38 +67,42 @@ public class ParamDataHealthMsgConsumer {
      * @throws Exception
      */
     @PostConstruct
-    public void consume() throws Exception {
-        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
-                RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
-        consumer.setNamesrvAddr(properties.getNameServer());
-        consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
-        consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
-        consumer.setConsumeThreadMin(1); // 最小消费线程数
-        consumer.setConsumeThreadMax(2); // 最大消费线程数
-        consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
-        consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, "*");
-        consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
-            if (CollectionUtil.isEmpty(list)) {
+    public void consume() {
+        try {
+            DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
+                    RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
+            consumer.setNamesrvAddr(properties.getNameServer());
+            consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
+            consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
+            consumer.setConsumeThreadMin(1); // 最小消费线程数
+            consumer.setConsumeThreadMax(2); // 最大消费线程数
+            consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
+            consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
+            consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, "*");
+            consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
+                if (CollectionUtil.isEmpty(list)) {
+                    return ConsumeOrderlyStatus.SUCCESS;
+                }
+
+                /* 从mq中获取paramDataList */
+                List<BParamData> paramDataList = JacksonUtil.parseObject(new String(list.get(0).getBody()),
+                        new TypeReference<List<BParamData>>() {
+                        });
+
+                /* 确保paramDataList不为空，增加容错性 */
+                if (CollectionUtil.isEmpty(paramDataList)) {
+                    return ConsumeOrderlyStatus.SUCCESS;
+                }
+
+                /* 处理paramDataList */
+                this.handleParamDataList(paramDataList);
+
                 return ConsumeOrderlyStatus.SUCCESS;
-            }
-
-            /* 从mq中获取paramDataList */
-            List<BParamData> paramDataList = JacksonUtil.parseObject(new String(list.get(0).getBody()),
-                    new TypeReference<List<BParamData>>() {
-                    });
-
-            /* 确保paramDataList不为空，增加容错性 */
-            if (CollectionUtil.isEmpty(paramDataList)) {
-                return ConsumeOrderlyStatus.SUCCESS;
-            }
-
-            /* 处理paramDataList */
-            this.handleParamDataList(paramDataList);
-
-            return ConsumeOrderlyStatus.SUCCESS;
-        });
-        consumer.start();
+            });
+            consumer.start();
+        } catch (Exception e) {
+            log.error("健康判读异常!", e);
+        }
     }
 
     /**
