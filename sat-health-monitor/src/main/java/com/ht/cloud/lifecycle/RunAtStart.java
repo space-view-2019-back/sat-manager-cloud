@@ -40,13 +40,13 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.partitionBParamDataTable();
-        this.partitionBPrameDataParamIdTable();
+        this.synchronizeParamDataToPg();
         CacheUtil.initSatelliteIdSatelliteJsonMap();
         CacheUtil.initParamIdParamJsonMap();
         CacheUtil.initParamIdRuleJsonsMap();
         this.initUserParamCache();
-        this.synchronizeParamDataToPg();
+        this.partitionBParamDataTable();
+        this.partitionBPrameDataParamIdTable();
     }
 
     /**
