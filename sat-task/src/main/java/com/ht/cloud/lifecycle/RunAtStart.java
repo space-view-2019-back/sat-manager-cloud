@@ -46,7 +46,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-//        this.runQuartzTask();
+        this.runQuartzTask();
         initStationProvider();
     }
     
