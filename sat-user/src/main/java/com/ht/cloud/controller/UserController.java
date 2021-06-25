@@ -603,4 +603,25 @@ public class UserController {
                 .stream().map(RUserParamPermission::getParamId).collect(Collectors.toSet());
         return CommonResponse.success(userParamIds);
     }
+
+    /**
+     * 根据角色名称查询角色用户
+     *
+     * @param roleName 角色名称
+     */
+    @PostMapping(value = "/getUsersByRoleName")
+    public CommonResponse<?> getUsersByRoleName(String roleName) {
+        /* 根据角色名称查询角色 */
+        List<SRole> roles = roleService.lambdaQuery().eq(SRole::getRoleName, roleName).list();
+        if (CollectionUtil.isEmpty(roles)) {
+            return CommonResponse.error("不存在名为" + roleName + "的角色！");
+        }
+        /* 根据角色查询角色用户 */
+        SRole role = roles.get(0);
+        Set<Long> roleUserIds = userRoleService.lambdaQuery().eq(RUserRole::getRoleId, role.getId()).list()
+                .stream().map(RUserRole::getUserId).collect(Collectors.toSet());
+        /* 查询角色用户 */
+        List<SUser> users = userService.lambdaQuery().in(SUser::getId, roleUserIds).list();
+        return CommonResponse.success(users);
+    }
 }
