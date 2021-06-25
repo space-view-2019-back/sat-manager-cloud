@@ -168,11 +168,11 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @return
      */
     private HealthCheckResult isParaValueInErrorStatus(BParam bParam, BParamData paramData, BParamRule paramRule) {
+        String errorMsg = "";
         Double paramValue = paramData.getParamValue();
         Integer ruleType = paramRule.getRuleType();
         String[] split = paramRule.getRuleDesc().split(",");
         boolean isValid;
-        String errorMsg = "";
         if (ruleType == 2) {
             isValid = ParamValidateUtil.validateNormalStatus(paramValue.intValue(), split);
             if (isValid) {
@@ -195,7 +195,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         }
         return new HealthCheckResult(ParamValidateEnum.NORMAL_STATUS_ERROR, errorMsg);
-
     }
 
     /**

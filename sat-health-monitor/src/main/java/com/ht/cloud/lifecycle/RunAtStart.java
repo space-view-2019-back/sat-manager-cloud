@@ -5,12 +5,12 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -46,6 +46,7 @@ public class RunAtStart implements ApplicationRunner {
         CacheUtil.initParamIdParamJsonMap();
         CacheUtil.initParamIdRuleJsonsMap();
         this.initUserParamCache();
+        this.synchronizeParamDataToPg();
     }
 
     /**
@@ -73,24 +74,27 @@ public class RunAtStart implements ApplicationRunner {
         userParamService.initUserParamCache();
     }
 
-    @Scheduled(fixedDelay = 300)
     public void synchronizeParamDataToPg() {
-        Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
-        if (dataSize == 0) {
-            return;
-        }
-        Long operateSize;
-        if (dataSize > 10000) {
-            operateSize = 10000L;
-        } else {
-            operateSize = dataSize;
-        }
-        List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
-        redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
+        final long batchSize = 10000;
+        for (; ; ) {
+            Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
+            if (dataSize == 0) {
+                ThreadUtil.safeSleep(300);
+                return;
+            }
+            Long operateSize;
+            if (dataSize > batchSize) {
+                operateSize = batchSize;
+            } else {
+                operateSize = dataSize;
+            }
+            List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
+            redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
 
-        List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
-        this.paramDataService.saveBatch(paramDataList);
-        log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize);
+            List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
+            this.paramDataService.saveBatch(paramDataList);
+            log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize - operateSize);
+        }
     }
 }
 

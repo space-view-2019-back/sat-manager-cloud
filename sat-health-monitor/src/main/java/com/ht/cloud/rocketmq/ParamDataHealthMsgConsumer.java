@@ -302,7 +302,7 @@ public class ParamDataHealthMsgConsumer {
             /* 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户 */
             Object userParamsObj = paramIdUserParamsMap.get(currMsg.getParamId().toString());
             if (userParamsObj == null) {
-                return;
+                continue;
             }
 
             List<RUserParam> userParams = JacksonUtil.parseObject(userParamsObj.toString(), new TypeReference<List<RUserParam>>() {
