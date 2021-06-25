@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,10 +17,10 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BSatellite;
@@ -29,7 +32,6 @@ import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -44,9 +46,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/tcpService")
 public class TcpServiceController {
 
-    @Autowired
-    private IRedisService redisService;
-    
     @Autowired
     private IDEnumerateService enumerateService;
     
@@ -68,16 +67,13 @@ public class TcpServiceController {
      */
     @RequestMapping(value = "/sendInstruction", method = RequestMethod.POST)
     public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionDataMessage data) {
-        // 匹配对应的卫星指令发送服务
-        Object redisObj =
-            redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(data.getSatelliteId()));
-        // 匹配对应的卫星指令发送服务
+         // 匹配对应的卫星指令发送服务
         BaseInstructionClient clientInfo = InstructionFactory.getClient(data.getProviderId(),data.getSatelliteId());
         // 匹配失败，
         if (null == clientInfo) {
             return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#"+data.getProviderId()+".SatelliteId#{}."+data.getSatelliteId());
         }
-        BSatellite satellite = JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
+        BSatellite satellite = ServiceUtil.util.satelliteService.getEntityBySatelliteId(data.getSatelliteId());
         return clientInfo.sendInstructions(data, satellite) ? CommonResponse.success()
             : CommonResponse.error("指令发送失败！");
     }
@@ -112,17 +108,22 @@ public class TcpServiceController {
     @RequestMapping(value = "/replayTelemetry-local", method = RequestMethod.POST)
     public String replayTelemetryLocal(@RequestParam("satelliteId") Long satelliteId,@RequestParam("telemetryPlanId") Long telemetryPlanId) {
         try {
-            File file = new File("C:\\Users\\AA\\Desktop\\test\\苏丹测试遥测帧.txt");
+            File file = new File("C:\\Users\\AA\\Desktop\\test\\0FF8A8B2-AC53-4d82-A1F6-7DBB65427533.txt");
             InputStreamReader inputReader = new InputStreamReader(new FileInputStream(file));
             BufferedReader bf = new BufferedReader(inputReader);
             // 按行读取字符串
             String str;
+            int index = 1;
             while ((str = bf.readLine()) != null) {
-//                log.info("send {}", str);
-                ThreadUtil.safeSleep(1000);
+                // log.info("send {}", str);
                 // 异步推送至MQ进行遥测数据解析,默认三秒超时
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, telemetryPlanId, true);
-                ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                if (StringUtils.isNotEmpty(str)) {
+                    ThreadUtil.safeSleep(1000);
+                    TcpDataMessage tcpData = new TcpDataMessage(satelliteId, str, telemetryPlanId, true);
+                    System.out.println("push>>>>>>>>>> " + index);
+                    index++;
+                    ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                }
             }
             bf.close();
             inputReader.close();
@@ -181,6 +182,19 @@ public class TcpServiceController {
             }
         });
         return CommonResponse.success("正在回放 " + provider.getName() + "--" + satellite.getCnName());
+    }
+    
+    
+    @RequestMapping(value = "/test")
+    public String test(HttpServletRequest request) {
+        String param = request.getParameter("aa");
+        log.info("HttpServletRequest Parameter value: ==>>{} ",param);
+        List<String> paramList = JacksonUtil.parseObject(param, new TypeReference<List<String>>() {});
+        for (String val:paramList) {
+            log.info("parse  Parameter value: ==>>{} ",val);
+        }
+        
+        return "XXXX";
     }
     
 }

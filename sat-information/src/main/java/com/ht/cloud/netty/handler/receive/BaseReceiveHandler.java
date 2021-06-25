@@ -29,6 +29,7 @@ import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
+import cn.hutool.core.thread.ThreadUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +42,6 @@ import lombok.extern.slf4j.Slf4j;
  **/
 @Slf4j
 public class BaseReceiveHandler extends BaseHandler {
-
-    private boolean isReceiving = false;// 遥测参数接收是否开始
 
     public BaseReceiveHandler(BaseClient client) {
         super(client);
@@ -111,19 +110,22 @@ public class BaseReceiveHandler extends BaseHandler {
             String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(),factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey, factory.getStationBitMark());
         
-        
        /*补全卫星标识占位*/
        /* String satHex =
            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),
                client.getProviderFactory().getSatelliteConfig().getCodeLength());
        putToText(satHex.concat(msg));*/
 
+       //遥测开始标记
+       String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, factory.getSatellite().getEnName());
          /* 判读是否已经记录入境 */
-        if (!this.isReceiving) {
+        if (null == ServiceUtil.util.redisService.hGet(satEndKey,SatInfoGlobalConstant.START)) {
             String redKey =
                 String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getSatellite().getEnName());
             /* 卫星记录入境时间*/
             String redVal = DateUtil.formatByDefault(LocalDateTime.now());
+            ServiceUtil.util.redisService.hSet(satEndKey,SatInfoGlobalConstant.START,true);
+            ServiceUtil.util.redisService.hDel(satEndKey,SatInfoGlobalConstant.END);
             ServiceUtil.util.redisService.set(redKey,redVal);
             this.onReceiveBegin(factory);
         }
@@ -141,12 +143,6 @@ public class BaseReceiveHandler extends BaseHandler {
     @Override
     protected void onReaderIdle(ChannelHandlerContext ctx) {
         ++this.timeCount;
-        /* 若一定时间未收到消息,需要找出所有供应商下正在过境的卫星,发送遥测参数接收结束 */
-        if (this.isReceiving) {
-            ServiceUtil.util.satelliteService.receiveFinish(client.getProvider(),
-                client.getProviderTcp().getSatellite());
-            this.isReceiving = false;
-        }
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {
             // 从redis 里获取对于的值
@@ -162,7 +158,6 @@ public class BaseReceiveHandler extends BaseHandler {
 
     private void onReceiveBegin( ProviderFactory factory) {
         BSatellite satellite = factory.getSatellite();
-        this.isReceiving = true;
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收开始");
@@ -222,8 +217,14 @@ public class BaseReceiveHandler extends BaseHandler {
                 instructionClient.getInstructions(satellite,telemetryId);
             }
         }
-         /* 通知 user模块，卫星过境 */
-        ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+        
+        try {
+            /* 通知 user模块，卫星过境 */
+            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+        }catch (Exception e) {
+             log.info(e.getMessage(),e);
+        }
+       
     }
 
 }

@@ -18,7 +18,8 @@ public enum InstructionStatusEnum {
     AFTERJUDGE_ERROR(34),
     HANDLE_SUCCESS(41),
     STOP_SEND(51),
-    REMOVE(52);
+    REMOVE(52),
+    SKIP_SEND(53);
 
     private Integer status;
     

@@ -155,6 +155,7 @@ public class InstructionController {
             if (thread.isStop()) {
                 return CommonResponse.error("当前队列已经停止，无法暂停！");
             } else if (thread.isSuspend()) {
+                log.info("当前队列已经暂停，不需再次暂停！");
                 return CommonResponse.success();
             }
             thread.suspendThread("用户【" + AuthUtil.getUserInfo(request).getUsername() + "】手动暂停");
@@ -202,12 +203,11 @@ public class InstructionController {
             if (thread.isStop()) {
                 return CommonResponse.error("当前队列已经停止，无法继续发送指令！");
             } else if (!thread.isSuspend()) {
-                return CommonResponse.error("当前卫星没有暂停，请先暂停！！");
+                return CommonResponse.success("当前卫星没有暂停，请先暂停！！");
             }
             thread.resumeThread("用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动继续发送指令！！");
             return CommonResponse.success();
         }
-    
         return CommonResponse.error("当前卫星已经出境！！");
     }
 
@@ -464,6 +464,10 @@ public class InstructionController {
     @RequestMapping(value = "/insertBlindIns")
     public CommonResponse<Object> insertBlindIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
             , @RequestParam("insId") Long insId) {
+        String redisKey = "blindAddTelemetryPlanIns"+telemetryPlanId;
+        if(redisService.hasKey(redisKey)) {
+            return CommonResponse.error(telemetryPlanId+"正在发送指令，请等待处理完成。。");
+        }
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
         if (null == telemetryPlan) {
             return CommonResponse.error("圈次ID错误" +telemetryPlanId);
@@ -488,7 +492,7 @@ public class InstructionController {
         if(duration.toMinutes() > 30) {
             return CommonResponse.error("计划开始时间： "+DateUtil.formatLocalDateTime(telemetryPlan.getScheduledStartTime())+" ， 30分钟内可盲发指令");
         }else if(duration.toMinutes() < 0) {
-            Duration duration2 = Duration.between(LocalDateTime.now(),telemetryPlan.getScheduledEndTime());
+            Duration duration2 = Duration.between(telemetryPlan.getScheduledEndTime(),LocalDateTime.now());
             if(duration2.toMinutes() > 30) {
                 return CommonResponse.error("计划结束时间： "+DateUtil.formatLocalDateTime(telemetryPlan.getScheduledStartTime())+" ，30分钟内可盲发指令");
        

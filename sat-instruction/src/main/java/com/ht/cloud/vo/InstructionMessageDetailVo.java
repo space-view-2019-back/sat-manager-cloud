@@ -2,6 +2,7 @@ package com.ht.cloud.vo;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -42,7 +43,7 @@ public class InstructionMessageDetailVo extends InstructionMessageVo implements 
     
     public void clearMsg() {
 //        this.judgeLog = null;
-        this.paramData = null;
+        this.paramData = new ArrayList<>();
     }
 
     public InstructionMessageDetailVo(Long id, String description, Integer sendStatus) {

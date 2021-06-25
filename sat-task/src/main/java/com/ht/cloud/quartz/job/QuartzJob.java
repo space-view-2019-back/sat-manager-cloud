@@ -25,7 +25,6 @@ import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
-import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
 
@@ -53,9 +52,6 @@ public class QuartzJob {
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-    private ISUserService userService;
-   
-    @Autowired
 	public RocketMQService rocketMQService;
 
     @PostConstruct
@@ -71,18 +67,17 @@ public class QuartzJob {
         String invokeParam = (String) data.get("invokeParam");
         Long telemetryPlanId = JSON.parseObject(invokeParam, BTelemetryPlan.class).getId();
         BTelemetryPlan telemetryPlan = quartzJob.telemetryPlanService.getById(telemetryPlanId);
+        BSatellite satellite = quartzJob.satelliteService.getById(telemetryPlan.getSatelliteId());
         if(null != telemetryPlan) {
-            sendDingTalkMsg(telemetryPlan);
+            sendDingTalkMsg(telemetryPlan,satellite);
         }
         /* 删除发送完毕的测控计划 */
         SScheduleJob scheduleJob = (SScheduleJob) data.get("scheduleJob");
         scheduleJobService.delete(scheduleJob.getId());
     }
     
-    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan) {
+    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan,BSatellite satellite) {
         log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
-        
-        BSatellite satellite = telemetryPlan.getSatellite();
         List<String> mobileList = new ArrayList<>();
         
         String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
@@ -105,7 +100,7 @@ public class QuartzJob {
         dingTalkMsg.setMobileList(mobileList);
         dingTalkMsg.setShowMobileList(false);
         /* 通知钉钉群里负责人 */
-        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
+        quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
         try {
             /* 通知用户，卫星即将过境 */
 //            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);

@@ -20,4 +20,9 @@ public class SatInfoGlobalConstant {
 
     // 获取第一条数据
     public static final String SPLIT_1ACFFC1D = "1ACFFC1D";
+    
+    public static final String START = "start";
+    
+    public static final String END = "end";
+    
 }

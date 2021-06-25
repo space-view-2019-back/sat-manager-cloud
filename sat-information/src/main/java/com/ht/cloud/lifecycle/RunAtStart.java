@@ -14,6 +14,7 @@ import com.alibaba.druid.util.StringUtils;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
@@ -87,7 +88,7 @@ public class RunAtStart implements ApplicationRunner {
             // 断线重连,避免重复重连
             if (null != insClientInfo && !insClientInfo.isJobConnect()) {
                 //发送卫星即将入境消息
-                sendDingTalkMsg(telemetryPlan);
+                //sendDingTalkMsg(telemetryPlan);
             	log.info("圈次ID{} 即将入境【{}】，【@遥控@】重新链接",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
             	insClientInfo.jobConnect();
             }
@@ -156,6 +157,20 @@ public class RunAtStart implements ApplicationRunner {
         TleUtil.getLatestTleData();
     }
     
+    
+    /**
+     * 校验卫星是否结束遥测接收
+     */
+    @Scheduled(cron = "0/5 * * * * ?")
+    public void validateSatelliteReceiveFinish() {
+        for (BProviderTcp bProviderTcp : insTcpList) {
+            String receiveKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(),bProviderTcp.getSatellite().getEnName());
+            if(!redisService.hasKey(receiveKey)) {
+                satelliteService.receiveFinish(bProviderTcp.getProvider(), bProviderTcp.getSatellite());
+            }
+        }
+    }
     
     /**
      * 校验卫星离境
@@ -248,7 +263,7 @@ public class RunAtStart implements ApplicationRunner {
         log.info("clear ==>>{} ",telemetryKey);
         String satEndKey =
             String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName());
-        ServiceUtil.util.redisService.del(satEndKey);
+        ServiceUtil.util.redisService.hDel(satEndKey,SatInfoGlobalConstant.END,SatInfoGlobalConstant.START);
         log.info("clear ==>>{} ",satEndKey);
         
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());

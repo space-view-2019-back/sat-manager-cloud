@@ -64,19 +64,19 @@ public class InstructionMessageConsumer {
                             case PREJUDGE_GOING:
                                 /*如果队列是发送暂停状态，继续发送*/
                                 if (ObjectUtils.isNotEmpty(thread)) {
-                                    if(thread.isSuspend() && !thread.isStop()) {
-                                        try {
-                                            thread.resumeThread(message.getQueueDesc());
-                                        } catch (Exception e) {
-                                            log.error(e.getMessage(), e);
-                                        }
-                                    }else if(!thread.getAutoStart()) {
+                                    if(!thread.getAutoStart()) {
                                         try {
                                             thread.autoStart(message);
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }
-                                    }
+                                    }else if(thread.isSuspend() && !thread.isStop()) {
+                                        try {
+                                            thread.resumeThread(message.getQueueDesc());
+                                        } catch (Exception e) {
+                                            log.error(e.getMessage(), e);
+                                        }
+                                    } 
                                 } else if (ObjectUtils.isEmpty(thread)) {
                                     thread = new InstructionSendThread(message);
                                     // 放入map ,线程启动

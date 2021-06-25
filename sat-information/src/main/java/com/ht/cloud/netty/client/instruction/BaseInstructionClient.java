@@ -108,6 +108,7 @@ public class BaseInstructionClient extends BaseClient {
                     break;
                 }
             }
+            log.error("未接收到地面站正确响应。。");
         } catch (Exception e) {
             log.error("指令发送失败！");
             log.error(e.getMessage(), e);

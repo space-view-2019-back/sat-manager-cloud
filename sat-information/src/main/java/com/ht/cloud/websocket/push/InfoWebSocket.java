@@ -176,7 +176,10 @@ public class InfoWebSocket {
             if(!pushSocket.getSession().isOpen()) {
                 break;
             }
-            sendMessage(paramMap.get(paramKey).toString());
+            Object dataObj = paramMap.get(paramKey);
+            if(null != dataObj) {
+                sendMessage(dataObj.toString());
+            }
         }
     }
 
