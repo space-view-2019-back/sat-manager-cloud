@@ -190,6 +190,7 @@ public class UserController {
             }
             user.setRoleList(roleList);
             user.setRoleIdList(roleIdList);
+            user.setPassword(null);
         });
         return CommonResponse.success(userList);
     }
