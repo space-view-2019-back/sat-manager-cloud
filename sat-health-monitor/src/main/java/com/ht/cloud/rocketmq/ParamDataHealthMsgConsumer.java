@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component;
 import javax.annotation.PostConstruct;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
+
 /**
  * @program: sat-manager-cloud
  * @description: BParamData健康判读数据消费类
@@ -189,7 +190,17 @@ public class ParamDataHealthMsgConsumer {
 
                     /* 需要推送钉钉和用户消息,则生成对应的消息 */
                     if (paramData.getNeedPushMessage()) {
-                        userMessageListToSave.add(new RUserMessage(2, paramValidateEnum.getDesc(), checkResult.getMessage(), paramId, satellite));
+                        Long paramRuleId = checkResult.getParamRule().getId();
+                        Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
+                        String currentRawValue = paramData.getRawValue();
+                        if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
+                            /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
+                            userMessageListToSave.add(new RUserMessage(2, paramValidateEnum.getDesc(), checkResult.getMessage(), paramId, satellite));
+                            this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
+                            log.error(checkResult.getMessage());
+                        } else {
+                            // System.out.println("相同报错，已经忽略，---》" + checkResult.getMessage());
+                        }
                     }
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);

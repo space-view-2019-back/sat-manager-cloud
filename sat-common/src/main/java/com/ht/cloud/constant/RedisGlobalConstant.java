@@ -216,6 +216,12 @@ public class RedisGlobalConstant {
      */
     public static final String LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE = "SMC:HEALTHMONITOR:PARAMDATA:TOSAVE";
 
+    /**
+     * 健康状态判读历史异常报错值
+     * field-paramRuleId
+     * value-报错paramData源码值
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:PARAMRULE:HISTORYERROR";
     /*
      * ===================== sat-data-transmission模块Redis Keys ========================================
      */
