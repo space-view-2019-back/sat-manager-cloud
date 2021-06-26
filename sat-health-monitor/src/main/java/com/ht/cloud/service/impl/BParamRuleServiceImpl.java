@@ -5,7 +5,6 @@ import com.ht.cloud.bo.BParamRuleBO;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.dao.mapper.BParamDataMapper;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -21,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,10 +37,6 @@ import java.util.List;
 @Service
 @Async
 public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamRule> implements IBParamRuleService {
-
-    @Autowired
-    private BParamDataMapper paramDataMapper;
-
     @Autowired
     IRedisService redisService;
 
@@ -153,8 +149,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "阈值范围：(" + split[0] + "," + split[1] + ")";
-            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
-            return new HealthCheckResult(ParamValidateEnum.THRESHOLD_ERROR, errorMsg);
+            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
+            return new HealthCheckResult(ParamValidateEnum.THRESHOLD_ERROR, errorMsg, paramRule);
         }
         return null;
     }
@@ -182,7 +178,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "正常值:" + paramRule.getRuleDesc() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail();
-            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
+            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         } else {
             isValid = ParamValidateUtil.validateAbnormalStatus(paramValue.intValue(), split);
             if (isValid) {
@@ -192,9 +188,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "异常值:" + paramRule.getRuleDesc() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail();
-            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
+            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         }
-        return new HealthCheckResult(ParamValidateEnum.NORMAL_STATUS_ERROR, errorMsg);
+        return new HealthCheckResult(ParamValidateEnum.NORMAL_STATUS_ERROR, errorMsg, paramRule);
     }
 
     /**
@@ -216,12 +212,22 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         Double preValue = bParamData.getParamValue();
         Double currentValue = paramData.getParamValue();
 
-        //判断
+        /* 防止数值显示为科学记数法 */
+        String preValueDisplay = new BigDecimal(preValue).setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+        if (preValueDisplay.endsWith(".0000")) {//  若值无小数，则去掉.0
+            preValueDisplay = preValueDisplay.substring(0, preValueDisplay.length() - 5);
+        }
+        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+        if (currentValueDisplay.endsWith(".0000")) {//  若值无小数，则去掉.0
+            currentValueDisplay = currentValueDisplay.substring(0, currentValueDisplay.length() - 5);
+        }
+
+        /* 判断 */
         String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")随时间变化错误:") + "\n\n"
                 + "源码值：" + paramData.getRawValue() + "\n\n"
-                + "上次工程值：" + preValue + "\n\n"
+                + "上次工程值：" + preValueDisplay + "\n\n"
                 + "工程值：" + paramData.getParamValueDetail() + "\n\n"
-                + "变化：" + preValue + "->" + currentValue + "\n\n"
+                + "变化：" + preValueDisplay + "->" + currentValueDisplay + "\n\n"
                 + "正常随时间变化：";
         Boolean isValid;
         switch (paramRule.getRuleType()) {
@@ -230,22 +236,22 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 if (isValid) {
                     return null;
                 }
-                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
-                return new HealthCheckResult(ParamValidateEnum.UNCHANGED_ERROR, msg + "保持不变");
+                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
+                return new HealthCheckResult(ParamValidateEnum.UNCHANGED_ERROR, msg + "保持不变", paramRule);
             case 5:
                 isValid = ParamValidateUtil.validateDecrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
-                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
-                return new HealthCheckResult(ParamValidateEnum.DECREASE_ERROR, msg + "数值减小");
+                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
+                return new HealthCheckResult(ParamValidateEnum.DECREASE_ERROR, msg + "数值减小", paramRule);
             case 6:
                 isValid = ParamValidateUtil.validateIncrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
-                log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
-                return new HealthCheckResult(ParamValidateEnum.INCREASE_ERROR, msg + "数值增大");
+                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
+                return new HealthCheckResult(ParamValidateEnum.INCREASE_ERROR, msg + "数值增大", paramRule);
             default:
         }
         return null;
@@ -288,8 +294,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "计算公式：" + algorithm + "\n\n"
                     + "允许最小偏差范围：" + range;
-            log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
-            return new HealthCheckResult(ParamValidateEnum.ALGORITHMIC_ERROR, msg);
+            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
+            return new HealthCheckResult(ParamValidateEnum.ALGORITHMIC_ERROR, msg, paramRule);
         }
         return null;
     }
@@ -321,5 +327,4 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         List<BParamRuleBO> paramRuleBOS = paramRuleMapper.getBySatelliteId(satelliteId);
         return paramRuleBOS;
     }
-
 }

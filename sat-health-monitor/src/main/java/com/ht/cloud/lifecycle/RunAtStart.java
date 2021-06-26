@@ -77,23 +77,29 @@ public class RunAtStart implements ApplicationRunner {
     public void synchronizeParamDataToPg() {
         final long batchSize = 10000;
         for (; ; ) {
-            Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
-            if (dataSize == 0) {
-                ThreadUtil.safeSleep(300);
-                return;
-            }
-            Long operateSize;
-            if (dataSize > batchSize) {
-                operateSize = batchSize;
-            } else {
-                operateSize = dataSize;
-            }
-            List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
-            redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
+            try {
+                Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
+                if (dataSize == 0) {
+                    log.info("从Redis中往PG同步数据,无数据等待中...");
+                    ThreadUtil.safeSleep(1000);
+                    continue;
+                }
+                Long operateSize;
+                if (dataSize > batchSize) {
+                    operateSize = batchSize;
+                } else {
+                    operateSize = dataSize;
+                }
+                List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
 
-            List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
-            this.paramDataService.saveBatch(paramDataList);
-            log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize - operateSize);
+                List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
+                this.paramDataService.saveBatch(paramDataList);
+
+                redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
+                log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("从Redis中往PG同步数据异常！", e);
+            }
         }
     }
 }
