@@ -73,7 +73,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
      * @param msg
      * @return
      */
-    private BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
+    private synchronized BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
         List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
         for (BDingTalkRobot robot : robotList) {
             String robotCountKey =
@@ -87,7 +87,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             if (robotCount <= 19) {
                 return robot;
             }
-            log.debug("{} =====>>> {}", robotCountKey, robotCount);
+            log.info("{} =====>>> {}", robotCountKey, robotCount);
         }
         return null;
     }
