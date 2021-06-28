@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -46,6 +47,12 @@ public class BInstruction implements Serializable {
      * 指令内容
      */
     private String content;
+    
+    /**
+     * 指令包装内容
+     */
+    @TableField(exist = false)
+    private String contentBlock;
 
     /**
      * 是否可以发送该指令  t-不可以  f - 可以

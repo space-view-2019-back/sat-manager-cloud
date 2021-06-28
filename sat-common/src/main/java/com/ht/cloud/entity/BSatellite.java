@@ -1,15 +1,16 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * <p>
@@ -45,6 +46,11 @@ public class BSatellite implements Serializable {
      * 美国航天部队分配给卫星的目录号
      */
     private String catalogNumber;
+    
+    /**
+     * 地面站分配给卫星的目录号
+     */
+    private String statcionCatalogNumber;
 
     /**
      * 在Cesium上显示的名称
