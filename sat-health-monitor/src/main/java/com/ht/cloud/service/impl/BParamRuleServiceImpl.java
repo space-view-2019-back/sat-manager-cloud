@@ -146,6 +146,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         boolean isValid = ParamValidateUtil.validateThreshold(paramData.getParamValue().toString(), split[0], split[1]);
         if (!isValid) {
             String errorMsg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")超出门限:") + "\n\n"
+                    + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n"
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "阈值范围：(" + split[0] + "," + split[1] + ")";
@@ -175,6 +176,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 return null;
             }
             errorMsg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值不为正常值") + "\n\n"
+                    + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n"
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "正常值:" + paramRule.getRuleDesc() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail();
@@ -185,6 +187,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 return null;
             }
             errorMsg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值为异常值") + "\n\n"
+                    + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n"
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "异常值:" + paramRule.getRuleDesc() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail();
@@ -224,6 +227,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
         /* 判断 */
         String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")随时间变化错误:") + "\n\n"
+                + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n"
                 + "源码值：" + paramData.getRawValue() + "\n\n"
                 + "上次工程值：" + preValueDisplay + "\n\n"
                 + "工程值：" + paramData.getParamValueDetail() + "\n\n"
@@ -237,21 +241,21 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
-                return new HealthCheckResult(ParamValidateEnum.UNCHANGED_ERROR, msg + "保持不变", paramRule);
+                return new HealthCheckResult(ParamValidateEnum.UNCHANGED_ERROR, msg + "随时间不变", paramRule);
             case 5:
                 isValid = ParamValidateUtil.validateDecrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
-                return new HealthCheckResult(ParamValidateEnum.DECREASE_ERROR, msg + "数值减小", paramRule);
+                return new HealthCheckResult(ParamValidateEnum.DECREASE_ERROR, msg + "随时间减小", paramRule);
             case 6:
                 isValid = ParamValidateUtil.validateIncrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
-                return new HealthCheckResult(ParamValidateEnum.INCREASE_ERROR, msg + "数值增大", paramRule);
+                return new HealthCheckResult(ParamValidateEnum.INCREASE_ERROR, msg + "随时间增大", paramRule);
             default:
         }
         return null;
@@ -290,6 +294,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         boolean Calculation = ParamValidateUtil.validateAlgorithmicCalculation(targetValue, algorithm, range);
         if (!Calculation) {
             String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")计算异常:") + "\n\n"
+                    + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n"
                     + "源码值：" + paramData.getRawValue() + "\n\n"
                     + "工程值：" + paramData.getParamValueDetail() + "\n\n"
                     + "计算公式：" + algorithm + "\n\n"
