@@ -50,7 +50,7 @@ public class BSatellite implements Serializable {
     /**
      * 地面站分配给卫星的目录号
      */
-    private String statcionCatalogNumber;
+    private String stationCatalogNumber;
 
     /**
      * 在Cesium上显示的名称

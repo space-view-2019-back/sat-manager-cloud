@@ -113,7 +113,7 @@ public class TianLianProvider extends BaseProvider {
         telemetryHexData.append(proInfo.getHandle().get(3).getHandleDetail());
         // 遥控指令
         telemetryHexData.append(sendData);
-        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStatcionCatalogNumber()),
+        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
             satelliteConfig.getCodeLength()));
         return generateData(satHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now);
     }
@@ -166,7 +166,7 @@ public class TianLianProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())))
             .append(telemetryData);
-        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStatcionCatalogNumber()),
+        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
             satelliteConfig.getCodeLength()));
         return generateData(satHex,InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }

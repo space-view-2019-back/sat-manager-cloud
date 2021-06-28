@@ -140,7 +140,7 @@ public class YuXingProvider extends BaseProvider {
     private String generateData( String tarHex,InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
         StringBuffer dataBlock = new StringBuffer();
         // 卫星标识
-        dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStatcionCatalogNumber()),
+        dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
             satelliteConfig.getCodeLength()));
         // 信源地址
         dataBlock.append(provider.getSrcMark());
