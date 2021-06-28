@@ -35,7 +35,7 @@ public class ServiceLogTypeController {
      */
     @RequestMapping("/queryAllLogType")
     public CommonResponse<List<SServiceLogType>> queryAllLogType() {
-        List<SServiceLogType> logTypeList = serviceLogTypeService.list();
+        List<SServiceLogType> logTypeList = serviceLogTypeService.lambdaQuery().orderByAsc(SServiceLogType::getType).list();
         return CommonResponse.success(logTypeList);
     }
 
