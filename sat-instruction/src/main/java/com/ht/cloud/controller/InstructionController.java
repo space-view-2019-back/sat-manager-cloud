@@ -297,7 +297,7 @@ public class InstructionController {
         }
         for (BInstruction ins:dbIns) {
             try {
-                CommonResponse<String> generateRet= generateInstruction(ins.getSatelliteId(), ins.getContent(), ins.getType());
+                CommonResponse<String> generateRet= generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType());
                 if(!generateRet.isStatus()) {
                     return CommonResponse.error(generateRet.getMsg());
                 }
@@ -453,6 +453,23 @@ public class InstructionController {
                 break;
         }
         return CommonResponse.error("generateInstruction 参数错误");
+    }
+    
+    private CommonResponse<String> generateInstructionBlock(Long satelliteId, String content, Integer insType) {
+        InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+        InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
+        switch (insTypeEnum) {
+            //直接指令
+            case DIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateDirectInstructionFrame(content));
+            //间接指令
+            case INDIRECT_INSTRUCTION:
+                return CommonResponse.success(instructionFactory.generateIndirectInstructionBlock(content));
+              //程控数据块  程控指令块
+            default:
+                break;
+        }
+        return CommonResponse.error("generateInstructionBlock 参数错误");
     }
 
     /**
