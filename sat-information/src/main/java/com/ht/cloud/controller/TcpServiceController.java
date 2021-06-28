@@ -156,7 +156,7 @@ public class TcpServiceController {
             return CommonResponse.error("卫星ID错误！");
         }
         ProviderFactory factory = new ProviderFactory(provider);
-        String regex = factory.getPramaValHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
+        String regex = factory.getPramaValHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStatcionCatalogNumber()),
             factory.getSatelliteConfig().getCodeLength()));
         List<String> telemetryFrameList = TelemetryUtil.getFrameListByTcpData(regex, frameData);
         if (telemetryFrameList.isEmpty()) {

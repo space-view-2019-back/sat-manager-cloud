@@ -172,8 +172,9 @@ public class InstructionSendThread extends Thread {
             this.instructionList = new LinkedList<>(insList);
             return;
         }
-        this.isSuspend = true;
-        log.error("{} 上注指令列表为空！暂停线程继续运行", getName());
+        if(this.autoStart) {
+            suspendThread(getName()+"##上注指令列表为空！暂停线程继续运行");
+        }
         return;
     }
 
@@ -191,7 +192,7 @@ public class InstructionSendThread extends Thread {
         /* 初始化指令队列 */
         this.initInstructionList();
         pushCurrentQueueMessage();
-        log.info("inNeedRunThread == {} ",autoStart);
+        log.info("autoStart == {} ",autoStart);
         if(autoStart) {
             super.start();  
             log.info("start end");
@@ -217,6 +218,7 @@ public class InstructionSendThread extends Thread {
      * 线程暂停
      */
     public void suspendThread(String desc) {
+        log.info(" suspendThread :{}}",desc);    
         this.isSuspend = true;
         // 推送信息，告诉前台，当前队列已经暂停
         notifyInstructionTopic(QueueStatusEnum.SUSPEND,desc);
@@ -697,11 +699,11 @@ public class InstructionSendThread extends Thread {
         boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
         // 查询出Param用来做推送展示处理
         BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-        log.info("{}## ParamId【{}】 校验{}【{}】结果{}", msgType, rule.getParamId(), bParam.getParaCode(),
-            bParam.getParaName(), isSuccess);
         // 如果失败直接跳出循环
         String parseDesc =bParam.getParaName();
         if (isSuccess) {
+            log.info("{}## ParamId【{}】 {}【{}】,校验通过", msgType, rule.getParamId(), bParam.getParaCode(),
+                bParam.getParaName());
             parseDesc =  StringUtil.parseProcDesc(bParam.getParaName(), bParam.getProcDesc(), ruleDesc);
         }
         // 描述解析处理
@@ -965,9 +967,9 @@ public class InstructionSendThread extends Thread {
             sendData.setProviderId(instructionData.getProviderId());
             sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
             
-            log.info("开始调用信息交互微服务>>>");
+            log.info("blindAddTelemetryPlanIns 开始调用信息交互微服务>>>{}",ins.getId());
             CommonResponse<Object> ret = ServiceUtil.util.informationFeignService.sendInstruction(sendData);
-            log.info("返回结果为::: {}",JacksonUtil.toJsonString(ret));
+            log.info("blindAddTelemetryPlanIns 返回结果为::: {}",JacksonUtil.toJsonString(ret));
             /*成功，更改指令圈次状态，生成指令日志*/
             if (ret.isStatus()) {
                 setInstructionStatus(ins,InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");

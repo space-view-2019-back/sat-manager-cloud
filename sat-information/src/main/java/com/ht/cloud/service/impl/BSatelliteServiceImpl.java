@@ -66,23 +66,6 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             String objJson = JacksonUtil.toJsonString(ety);
             redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getId()), objJson);
             redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getEnName()), objJson);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getCatalogNumber()),
-                objJson);
-            return ety;
-        }
-        return JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
-    }
-
-    @Override
-    public BSatellite getEntityByCatalogNumber(String catalogNumber) {
-        Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, catalogNumber);
-        if (ObjectUtils.isEmpty(redisObj)) {
-            BSatellite ety = lambdaQuery().eq(BSatellite::getCatalogNumber, catalogNumber).one();
-            String objJson = JacksonUtil.toJsonString(ety);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getId()), objJson);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getEnName()), objJson);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getCatalogNumber()),
-                objJson);
             return ety;
         }
         return JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);
@@ -96,8 +79,6 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             String objJson = JacksonUtil.toJsonString(ety);
             redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getId()), objJson);
             redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getEnName()), objJson);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(ety.getCatalogNumber()),
-                objJson);
             return ety;
         }
         return JacksonUtil.parseObject(redisObj.toString(), BSatellite.class);

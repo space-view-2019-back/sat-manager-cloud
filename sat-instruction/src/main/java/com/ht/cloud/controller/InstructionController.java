@@ -277,6 +277,38 @@ public class InstructionController {
         thread.removeInstruction(dbPlanIns);
         return CommonResponse.success();
     }
+    
+    /**
+     * 
+     * 显示指令ID包装内容
+     * @param insIds  ID 集合
+     * @return
+     */
+    @RequestMapping(value = "/showInsContent")
+    public CommonResponse<Object> showInsContent(@RequestParam("insIds") List<Long> insIds) {
+        if(null == insIds || insIds.isEmpty()) {
+            return CommonResponse.error("ID集合不能为空");
+        }
+        List<BInstruction> dbIns = instructionService.lambdaQuery().in(BInstruction::getId, insIds)
+            .eq(BInstruction::getIsDisable, false).list();
+        
+        if(insIds.size() != dbIns.size()) {
+            return CommonResponse.error("ID集合与数据库中配置不一致。。");
+        }
+        for (BInstruction ins:dbIns) {
+            try {
+                CommonResponse<String> generateRet= generateInstruction(ins.getSatelliteId(), ins.getContent(), ins.getType());
+                if(!generateRet.isStatus()) {
+                    return CommonResponse.error(generateRet.getMsg());
+                }
+                ins.setContentBlock(generateRet.getInfo());
+            }catch (Exception e) {
+                log.error(e.getMessage(),e);
+                return CommonResponse.error(e.getMessage()); 
+            }
+        }
+        return CommonResponse.success(dbIns);
+    }
 
 
     /**

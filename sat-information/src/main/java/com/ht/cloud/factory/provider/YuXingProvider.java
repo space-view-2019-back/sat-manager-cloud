@@ -7,7 +7,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -141,7 +140,7 @@ public class YuXingProvider extends BaseProvider {
     private String generateData( String tarHex,InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
         StringBuffer dataBlock = new StringBuffer();
         // 卫星标识
-        dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
+        dataBlock.append(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStatcionCatalogNumber()),
             satelliteConfig.getCodeLength()));
         // 信源地址
         dataBlock.append(provider.getSrcMark());
@@ -164,11 +163,11 @@ public class YuXingProvider extends BaseProvider {
         return dataBlock.toString();
     }
 
-    private String getXorForHex(String telemetryHexData, Integer dataLength) {
+    /*private String getXorForHex(String telemetryHexData, Integer dataLength) {
         String dataEncryptKey = "11111111";
         String xorKey = dataEncryptKey.substring(0, dataLength % 8);
         return CalculateUtil.xorForHex(telemetryHexData, xorKey);
-    }
+    }*/
 
     @Override
     public String generateTelemetryDemoData(String telemetryData) {
