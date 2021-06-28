@@ -418,7 +418,6 @@ public class InstructionController {
      * @return 返回key-指令类型 value-指令List的Map
      */
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
-    @SuppressWarnings("unchecked")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
         Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
                 eq(BInstruction::getSatelliteId, satelliteId).
@@ -442,10 +441,10 @@ public class InstructionController {
         switch (insTypeEnum) {
             //直接指令
             case DIRECT_INSTRUCTION:
-                return CommonResponse.success(instructionFactory.generateDirectInstruction(content));
+                return CommonResponse.success(instructionFactory.generateDirectInstructionFrame(content));
             //间接指令
             case INDIRECT_INSTRUCTION:
-                return CommonResponse.success(instructionFactory.generateIndirectInstruction(content));
+                return CommonResponse.success(instructionFactory.generateIndirectInstructionFrame(content));
               //程控数据块  程控指令块
             case PROGRAM_CONTROL_INSTRUCTION_BLOCK:
             case PROGRAM_CONTROL_DATA_BLOCK:

@@ -1,6 +1,5 @@
 package com.ht.cloud.bo.instruction;
 
-import cn.hutool.core.date.DateTime;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.utils.DateUtil;
@@ -51,8 +50,8 @@ public class InstructionFactory {
      *
      * @param directIns 直接指令码
      */
-    public String generateDirectInstruction(String directIns) {
-        return baseInstruction.generateDirectInstruction(directIns);
+    public String generateDirectInstructionFrame(String directIns) {
+        return baseInstruction.generateDirectInstructionFrame(directIns);
     }
 
     /**
@@ -60,34 +59,56 @@ public class InstructionFactory {
      *
      * @param directInsId 直接指令id
      */
-    public String generateDirectInstruction(Long directInsId) {
+    public String generateDirectInstructionFrame(Long directInsId) {
         BInstruction instruction = ServiceUtil.util.instructionService.getById(directInsId);
         if (instruction == null) {
             throw new RuntimeException("不存在此指令id");
         }
-        return this.generateDirectInstruction(instruction.getContent());
+        return this.generateDirectInstructionFrame(instruction.getContent());
     }
 
     /**
-     * 生成间接指令
-     *
-     * @param indirectIns 间接指令码
-     */
-    public String generateIndirectInstruction(String indirectIns) {
-        return baseInstruction.generateIndirectInstruction(indirectIns);
-    }
-
-    /**
-     * 生成间接指令
+     * 生成间接指令（遥控注入数据）
      *
      * @param indirectInsId 间接指令码指令id
      */
-    public String generateIndirectInstruction(Long indirectInsId) {
+    public String generateIndirectInstructionBlock(Long indirectInsId) {
         BInstruction instruction = ServiceUtil.util.instructionService.getById(indirectInsId);
         if (instruction == null) {
             throw new RuntimeException("不存在此指令id");
         }
-        return this.generateIndirectInstruction(instruction.getContent());
+        return baseInstruction.generateIndirectInstructionBlock(instruction.getContent());
+    }
+
+    /**
+     * 生成间接指令（遥控注入数据）
+     *
+     * @param indirectIns 间接指令码
+     */
+    public String generateIndirectInstructionBlock(String indirectIns) {
+        return baseInstruction.generateIndirectInstructionBlock(indirectIns);
+    }
+
+    /**
+     * 生成间接指令（注入数据遥控帧格式）
+     *
+     * @param indirectIns 间接指令码
+     */
+    public String generateIndirectInstructionFrame(String indirectIns) {
+        return baseInstruction.generateIndirectInstructionFrame(indirectIns);
+    }
+
+    /**
+     * 生成间接指令（注入数据遥控帧格式）
+     *
+     * @param indirectInsId 间接指令码指令id
+     */
+    public String generateIndirectInstructionFrame(Long indirectInsId) {
+        BInstruction instruction = ServiceUtil.util.instructionService.getById(indirectInsId);
+        if (instruction == null) {
+            throw new RuntimeException("不存在此指令id");
+        }
+        return this.generateIndirectInstructionFrame(instruction.getContent());
     }
 
     /**

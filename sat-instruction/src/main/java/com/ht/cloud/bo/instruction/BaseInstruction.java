@@ -16,14 +16,21 @@ public abstract class BaseInstruction {
      *
      * @param directIns 直接指令码
      */
-    public abstract String generateDirectInstruction(String directIns);
+    public abstract String generateDirectInstructionFrame(String directIns);
 
     /**
-     * 生成间接指令
+     * 生成间接指令（遥控注入数据）
      *
      * @param indirectIns 间接指令码
      */
-    public abstract String generateIndirectInstruction(String indirectIns);
+    public abstract String generateIndirectInstructionBlock(String indirectIns);
+
+    /**
+     * 生成间接指令（注入数据遥控帧格式）
+     *
+     * @param indirectIns 间接指令码
+     */
+    public abstract String generateIndirectInstructionFrame(String indirectIns);
 
     /**
      * 指令块转指令帧（用于前端页面自定义数据块或数据库中数据块发送）

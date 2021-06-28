@@ -37,7 +37,7 @@ public class BNU1Instruction extends BaseInstruction {
      * @param directIns 直接指令码
      */
     @Override
-    public String generateDirectInstruction(String directIns) {
+    public String generateDirectInstructionFrame(String directIns) {
         String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = "CC"; // 方式字
@@ -45,19 +45,29 @@ public class BNU1Instruction extends BaseInstruction {
     }
 
     /**
-     * 生成间接指令
+     * 生成间接指令（遥控注入数据）
      *
      * @param indirectIns 间接指令码
      */
     @Override
-    public String generateIndirectInstruction(String indirectIns) {
+    public String generateIndirectInstructionBlock(String indirectIns) {
         String indirectInsBlock = StrUtil.concat(true, "20", "06", "00", "01", indirectIns, "AA");
         String headerBin = StrUtil.concat(true, "00", "0", "0", "00",
                 HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode, 16), 10)
                 , "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
         String header = HexUtil.bin2Hex(headerBin);
         String errorControlCode = CalculateUtil.getXorSumForHex(header + indirectInsBlock); // 计算差错控制域
-        return this.generateInstructionFrame(header + indirectInsBlock + errorControlCode);
+        return header + indirectInsBlock + errorControlCode;
+    }
+
+    /**
+     * 生成间接指令（注入数据遥控帧格式）
+     *
+     * @param indirectIns 间接指令码
+     */
+    @Override
+    public String generateIndirectInstructionFrame(String indirectIns) {
+        return this.generateInstructionFrame(this.generateIndirectInstructionBlock(indirectIns));
     }
 
     /**
