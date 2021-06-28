@@ -52,6 +52,9 @@ public class RUserMessage implements Serializable {
     @TableField(exist = false)
     private BSatellite satellite;
 
+    @TableField(exist = false)
+    private BParamData paramData;
+
     public RUserMessage() {
     }
 

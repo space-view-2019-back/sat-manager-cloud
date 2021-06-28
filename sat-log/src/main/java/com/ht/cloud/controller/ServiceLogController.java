@@ -1,12 +1,11 @@
 package com.ht.cloud.controller;
 
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
@@ -20,9 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/serviceLog")
@@ -79,8 +75,9 @@ public class ServiceLogController {
      * @return 查询日志结果
      */
     @RequestMapping("/queryLog")
-    public CommonResponse<List<SServiceLog>> queryLog(String queryCondition) {
+    public CommonResponse<IPage<SServiceLog>> queryLog(String queryCondition) {
         ServiceLogVo query = JacksonUtil.parseObject(queryCondition, ServiceLogVo.class);
+        Page<SServiceLog> page = query.getPageInfo();
         if (null == query) {
             return CommonResponse.error("请提供查询参数");
         }
@@ -89,37 +86,7 @@ public class ServiceLogController {
             query.setEndTime(LocalDateTime.now());
             query.setStartTime(query.getEndTime().minusDays(1));
         }
-        List<SServiceLog> logs = serviceLogService.lambdaQuery().eq(SServiceLog::getType, query.getType()).between(SServiceLog::getInsertTime, query.getStartTime(), query.getEndTime()).list();
-        List<SServiceLogType> userList = logTypeService.list();
-        Map<String, SServiceLogType> logTypes = new HashMap<>();
-        userList.forEach(logType -> {
-            logTypes.put(String.valueOf(logType.getType()), logType);
-        });
-        for (SServiceLog log : logs) {
-            if (null != log.getTypeInfo()) {
-                /*获取typeInfo*/
-                SServiceLogType logType = logTypes.get(String.valueOf(query.getType()));
-                String tableName = logType.getBusinessTableName();
-                Long id = log.getTypeInfo();
-                JSONObject object = serviceLogService.queryObject(tableName, id);
-                log.setTypeInfoObject(object);
-            }
-            /*获取卫星信息*/
-            if (null != log.getSatelliteId()) {
-                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, log.getSatelliteId()).one();
-                log.setSatellite(satellite);
-            }
-            /*获取操作人员信息*/
-            if (null != log.getOperateUserId()) {
-                SUser user = userService.lambdaQuery().eq(SUser::getId, log.getOperateUserId()).one();
-                log.setUser(user);
-            }
-            /*获取圈次信息*/
-            if (null != log.getTelemetryPlanId()) {
-                BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, log.getTelemetryPlanId()).one();
-                log.setTelemetryPlan(telemetryPlan);
-            }
-        }
-        return CommonResponse.success(logs);
+        IPage<SServiceLog> logPaging = serviceLogService.queryPaging(page, query);
+        return CommonResponse.success(logPaging);
     }
 }

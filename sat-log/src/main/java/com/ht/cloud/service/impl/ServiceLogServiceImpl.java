@@ -10,6 +10,7 @@ import com.ht.cloud.dao.mapper.ServiceLogMapper;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.service.IServiceLogService;
 import com.ht.cloud.vo.QueryServiceLogVo;
+import com.ht.cloud.vo.ServiceLogVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -44,5 +45,10 @@ public class ServiceLogServiceImpl extends ServiceImpl<ServiceLogMapper, SServic
     public JSONObject queryObject(String tableName, Long id) {
         JSONObject objects = serviceLogMapper.queryObject(tableName, id);
         return objects;
+    }
+
+    @Override
+    public IPage<SServiceLog> queryPaging(Page<SServiceLog> page, ServiceLogVo query) {
+        return serviceLogMapper.queryPaging(page, query);
     }
 }

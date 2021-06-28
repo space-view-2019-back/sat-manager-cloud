@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.vo.QueryServiceLogVo;
+import com.ht.cloud.vo.ServiceLogVo;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -31,4 +32,6 @@ public interface ServiceLogMapper extends BaseMapper<SServiceLog> {
 
     @Select("select * from ${tableName} where id = #{id}")
     JSONObject queryObject(String tableName, Long id);
+
+    IPage<SServiceLog> queryPaging(Page<SServiceLog> page, @Param("query") ServiceLogVo query);
 }

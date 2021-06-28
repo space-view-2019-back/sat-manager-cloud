@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.vo.QueryServiceLogVo;
+import com.ht.cloud.vo.ServiceLogVo;
 
 /**
  * <p>
@@ -19,11 +20,13 @@ import com.ht.cloud.vo.QueryServiceLogVo;
  */
 public interface IServiceLogService extends IService<SServiceLog> {
 
-	IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo, LambdaQueryWrapper<SServiceLog> queryWrapper);
+    IPage<SServiceLog> listWithDetailPaging(Page<SServiceLog> pageInfo, LambdaQueryWrapper<SServiceLog> queryWrapper);
 
 
-    IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO>page, QueryServiceLogVo query);
+    IPage<SServiceLogBO> queryLogByCondition(Page<SServiceLogBO> page, QueryServiceLogVo query);
 
 
     JSONObject queryObject(String tableName, Long id);
+
+    IPage<SServiceLog> queryPaging(Page<SServiceLog> page, ServiceLogVo query);
 }

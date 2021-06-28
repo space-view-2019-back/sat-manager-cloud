@@ -100,4 +100,8 @@ public class SServiceLog implements Serializable {
      */
     @TableField(exist = false)
     private BSatellite satellite;
+    /**
+     * 需要查询的表名
+     */
+    private String businessTableName;
 }
