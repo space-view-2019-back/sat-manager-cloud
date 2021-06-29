@@ -64,8 +64,6 @@ public class ParamDataHealthMsgConsumer {
 
     /**
      * recketMq健康判读消费类
-     *
-     * @throws Exception
      */
     @PostConstruct
     public void consume() {

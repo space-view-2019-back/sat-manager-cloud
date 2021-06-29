@@ -261,7 +261,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         return null;
     }
 
-
     /**
      * 使用用户规定的计算规则对参数进行计算
      *
@@ -303,33 +302,5 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             return new HealthCheckResult(ParamValidateEnum.ALGORITHMIC_ERROR, msg, paramRule);
         }
         return null;
-    }
-
-    /**
-     * 初始化钉钉消息
-     *
-     * @param title
-     * @param content
-     * @param satelliteId
-     * @return
-     */
-    private DingTalkMessage constructDingTalkMessage(String title, String content, Long satelliteId) {
-        DingTalkMessage dingTalkMessage = new DingTalkMessage();
-        dingTalkMessage.setTitle(title);
-        dingTalkMessage.setContent(content);
-        dingTalkMessage.setSatelliteId(satelliteId);
-        return dingTalkMessage;
-    }
-
-    /**
-     * 根据卫星ID 获取该卫星所有的参数判读规则
-     *
-     * @param satelliteId
-     * @return
-     */
-    @Override
-    public List<BParamRuleBO> getRuleBySatelliteId(Long satelliteId) {
-        List<BParamRuleBO> paramRuleBOS = paramRuleMapper.getBySatelliteId(satelliteId);
-        return paramRuleBOS;
     }
 }
