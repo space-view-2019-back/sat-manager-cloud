@@ -192,7 +192,7 @@ public class ParamDataHealthMsgConsumer {
                                 this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
                                 log.error(checkDtl.getMessage());
                             } else {
-                                log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
+//                                log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
                             }
                         }
                     }
