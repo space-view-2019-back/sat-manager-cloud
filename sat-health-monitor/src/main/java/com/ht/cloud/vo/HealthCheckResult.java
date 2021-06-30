@@ -1,25 +1,29 @@
 package com.ht.cloud.vo;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.enums.ParamValidateEnum;
-import lombok.AllArgsConstructor;
+
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class HealthCheckResult {
 
-    private ParamValidateEnum paramValidateEnum;
-    private String message;
     private BParamData paramData;
-    private BParamRule paramRule;
+    
+    private List<HealthCheckDetail> checkDtlList;
 
-    public HealthCheckResult(ParamValidateEnum paramValidateEnum, String message, BParamRule paramRule) {
-        this.paramValidateEnum = paramValidateEnum;
-        this.message = message;
-        this.paramRule = paramRule;
+    public HealthCheckResult( BParamData paramData) {
+       this.paramData = paramData;
+       this.checkDtlList = new ArrayList<>();
+    }
+    
+    public void addCheckDetail(HealthCheckDetail reuslt) {
+        if(null != reuslt) {
+            this.checkDtlList.add(reuslt);
+        }
     }
 }

@@ -1,13 +1,14 @@
 package com.ht.cloud.utils;
 
-import lombok.extern.slf4j.Slf4j;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -47,6 +48,14 @@ public class ParamValidateUtil {
         double maxD = Double.parseDouble(max);
         return ParamValidateUtil.validateThreshold(valueD, minD, maxD);
     }
+    
+    
+    public static Boolean validateThreshold(boolean showErrorMsg,String value, String min, String max) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateThreshold(value, min, max);
+    }
 
     /**
      * 判断正常值
@@ -73,6 +82,14 @@ public class ParamValidateUtil {
                 .map(Long::parseLong).collect(Collectors.toList());
         return ParamValidateUtil.validateNormalStatus(value, normalValueList);
     }
+    
+    
+    public static Boolean validateNormalStatus(boolean showErrorMsg,Number value, String[] normalValues) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateNormalStatus(value, normalValues);
+    }
 
     /**
      * 判断异常值
@@ -95,6 +112,15 @@ public class ParamValidateUtil {
     public static Boolean validateAbnormalStatus(Number value, String[] abnormalStatus) {
         return !ParamValidateUtil.validateNormalStatus(value, abnormalStatus);
     }
+    
+    public static Boolean validateAbnormalStatus(boolean showErrorMsg,Number value, String[] abnormalStatus) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateAbnormalStatus(value, abnormalStatus);
+    }
+    
+   
 
     /**
      * 判断随时间不变
@@ -109,6 +135,13 @@ public class ParamValidateUtil {
         double currentValueD = Double.parseDouble(currentValue.toString());
         return preValueD == currentValueD;
     }
+    public static Boolean validateUnchanged(boolean showErrorMsg,Number preValue, Number currentValue) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateUnchanged(preValue, currentValue);
+    }
+    
 
     /**
      * 判断随时间递增
@@ -122,6 +155,14 @@ public class ParamValidateUtil {
         double currentValueD = Double.parseDouble(currentValue.toString());
         return preValueD < currentValueD;
     }
+    
+    public static Boolean validateIncrease(boolean showErrorMsg, Number preValue, Number currentValue) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateIncrease(preValue, currentValue);
+    }
+  
 
     /**
      * 判断随时间递减
@@ -135,6 +176,14 @@ public class ParamValidateUtil {
         double currentValueD = Double.parseDouble(currentValue.toString());
         return preValueD > currentValueD;
     }
+    
+    public static Boolean validateDecrease(boolean showErrorMsg,Number preValue, Number currentValue) {
+        if(showErrorMsg) {
+            return false;
+        }
+        return validateDecrease(preValue, currentValue);
+    }
+    
 
     /**
      * 判断模加

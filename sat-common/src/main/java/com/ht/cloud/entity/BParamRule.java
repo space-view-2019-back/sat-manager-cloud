@@ -51,12 +51,12 @@ public class BParamRule implements Serializable {
     /**
      * 关联参数id
      */
-    private String associatedParamId;
+    private String associateParamId;
 
     /**
      * 关键规则id
      */
-    private String associatedRuleId;
+    private String associateRuleId;
 
     /**
      * 允许偏差范围
@@ -67,4 +67,9 @@ public class BParamRule implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
+    
+    /**
+     * 是否被关联
+     */
+    private Boolean isAssociated;
 }
