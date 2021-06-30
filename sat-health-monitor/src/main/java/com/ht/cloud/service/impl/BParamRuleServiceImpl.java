@@ -68,10 +68,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     @Autowired
     IBSatelliteService satelliteService;
-    
+
     @Autowired
     private RocketMQService rocketMQService;
-    
 
     /**
      * 参数健康状态判读
@@ -96,11 +95,11 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 }
             }
             RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
-            if(null == ruleType) {
-                 pushRuleCfgErrorMsg(satellite.getId(), "判读规则配置判读类型出错", paramRule.getId());
-                 continue;
+            if (null == ruleType) {
+                pushRuleCfgErrorMsg(satellite.getId(), "判读规则配置判读类型出错", paramRule.getId());
+                continue;
             }
-            
+
             switch (ruleType) {
                 case THRESHOLD:// 超出阈值1
                     healthCheckResult.addCheckDetail(isParaValueOutOfRange(param, paramData, paramRule));
@@ -123,14 +122,13 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         return healthCheckResult;
     }
 
-    
     private void pushRuleCfgErrorMsg(Long satelliteId, String title, Long ruleId) {
-        DingTalkMessage msg = new DingTalkMessage(satelliteId, title, ruleId +" # 配置异常",
-                DingTalkLogEnum.PARAM_ERROR.getValue());
+        DingTalkMessage msg =
+            new DingTalkMessage(satelliteId, title, ruleId + " # 配置异常", DingTalkLogEnum.PARAM_ERROR.getValue());
         msg.setLevel(1);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
     }
-    
+
     /**
      * 都满足条件，才会报警
      * 
@@ -193,7 +191,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "阈值范围：("
                     + split[0] + "," + split[1] + ")";
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
-            return new HealthCheckDetail(paramData,RuleTypeEnum.THRESHOLD, errorMsg, paramRule);
+            return new HealthCheckDetail(paramData, RuleTypeEnum.THRESHOLD, errorMsg, paramRule);
         }
         return null;
     }
@@ -225,7 +223,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
                     + paramData.getRawValue() + "\n\n" + "正常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
                     + paramData.getParamValueDetail();
-            return new HealthCheckDetail(paramData,RuleTypeEnum.DESC_NORMAL, errorMsg, paramRule);
+            return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_NORMAL, errorMsg, paramRule);
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         } else {
             isValid = ParamValidateUtil.validateAbnormalStatus(paramValue.intValue(), split);
@@ -239,7 +237,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     + paramData.getParamValueDetail();
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         }
-        return new HealthCheckDetail(paramData,RuleTypeEnum.DESC_ERROR, errorMsg, paramRule);
+        return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_ERROR, errorMsg, paramRule);
     }
 
     /**
@@ -282,7 +280,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             + paramData.getParamValueDetail() + "\n\n" + "变化：" + preValueDisplay + "->" + currentValueDisplay + "\n\n"
             + "正常随时间变化：";
         Boolean isValid;
-        
+
         RuleTypeEnum ruleEnum = RuleTypeEnum.getEnum(paramRule.getRuleType());
         switch (ruleEnum) {
             case NO_CHANGE_OVER_TIME:
@@ -291,21 +289,21 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
-                return new HealthCheckDetail(paramData,RuleTypeEnum.NO_CHANGE_OVER_TIME, msg + "随时间不变", paramRule);
+                return new HealthCheckDetail(paramData, RuleTypeEnum.NO_CHANGE_OVER_TIME, msg + "随时间不变", paramRule);
             case DECREASE_WITH_TIME:
                 isValid = ParamValidateUtil.validateDecrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
-                return new HealthCheckDetail(paramData,RuleTypeEnum.DECREASE_WITH_TIME, msg + "随时间减小", paramRule);
+                return new HealthCheckDetail(paramData, RuleTypeEnum.DECREASE_WITH_TIME, msg + "随时间减小", paramRule);
             case INCREASE_WITH_TIME:
                 isValid = ParamValidateUtil.validateIncrease(preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
-                return new HealthCheckDetail(paramData,RuleTypeEnum.INCREASE_WITH_TIME, msg + "随时间增大", paramRule);
+                return new HealthCheckDetail(paramData, RuleTypeEnum.INCREASE_WITH_TIME, msg + "随时间增大", paramRule);
             default:
         }
         return null;
@@ -351,7 +349,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "计算公式："
                 + algorithm + "\n\n" + "允许最小偏差范围：" + range;
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
-            return new HealthCheckDetail(paramData,RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
+            return new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
         }
         return null;
     }
