@@ -1,13 +1,12 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamRule;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParamRule;
 
 /**
  * @program: sat-manager-cloud
@@ -37,6 +36,18 @@ public class CacheUtil {
             paramIdRulesJsonMap.put(String.valueOf(key), JacksonUtil.toJsonString(value));
         });
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramIdRulesJsonMap);
+    }
+    
+    
+    /**
+     * 缓存所有参数的rule，key-ruleId value-bParamRuleJsons
+     */
+    public static void initRuleIdRuleJsonsMap() {
+        Map<String, String> paramIdRulesJsonMap = new HashMap<>();
+        ServiceUtil.util.paramRuleService.list().stream().forEach((rule) -> {
+            paramIdRulesJsonMap.put(String.valueOf(rule.getId()), JacksonUtil.toJsonString(rule));
+        });
+        ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID, paramIdRulesJsonMap);
     }
 
     /**

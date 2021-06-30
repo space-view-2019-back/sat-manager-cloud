@@ -1,20 +1,26 @@
 package com.ht.cloud.lifecycle;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ThreadUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.util.stream.Collectors;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRUserParamService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.CacheUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ThreadUtil;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat_manager
@@ -43,11 +49,13 @@ public class RunAtStart implements ApplicationRunner {
         CacheUtil.initSatelliteIdSatelliteJsonMap();
         CacheUtil.initParamIdParamJsonMap();
         CacheUtil.initParamIdRuleJsonsMap();
+        CacheUtil.initRuleIdRuleJsonsMap();
         this.initUserParamCache();
         this.synchronizeParamDataToPg();
         // this.partitionBParamDataTable();
         // this.partitionBPrameDataParamIdTable();
     }
+    
 
     /**
      * 为pg库b_param_data表创建分区

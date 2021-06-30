@@ -211,7 +211,8 @@ public class ParamDataHealthMsgConsumer {
                             String currentRawValue = paramData.getRawValue();
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
-                                userMessageListToSave.add(new RUserMessage(2, checkDtl.getParamValidateEnum().getDesc(), checkDtl.getMessage(), paramId, satellite));
+                                String errorFmt = "判断[%s]错误";
+                                userMessageListToSave.add(new RUserMessage(2,String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite));
                                 this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
                                 log.error(checkDtl.getMessage());
                             } else {

@@ -1,12 +1,21 @@
 package com.ht.cloud.utils;
 
 
-import com.ht.cloud.service.*;
+import java.util.Map;
+
+import javax.annotation.PostConstruct;
+
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
 
 /**
  * @program: sat-manager-cloud
@@ -40,9 +49,25 @@ public class ServiceUtil {
 
     @Autowired
     IRedisService redisService;
+    
+    private volatile Map<Object, Object> paramRulesMap;
 
     @PostConstruct
     public void init() {
         util = this;
     }
+    
+    public Map<Object, Object> getParamRuleCache() {
+        if (paramRulesMap == null) {
+            synchronized (ServiceUtil.class){
+                paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
+                if (paramRulesMap == null) {
+                    CacheUtil.initRuleIdRuleJsonsMap();
+                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
+                }
+            }
+        }
+        return paramRulesMap;
+    }
+    
 }

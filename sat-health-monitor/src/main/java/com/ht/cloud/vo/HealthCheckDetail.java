@@ -1,7 +1,8 @@
 package com.ht.cloud.vo;
 
+import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.enums.ParamValidateEnum;
+import com.ht.cloud.enums.RuleTypeEnum;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,13 +11,16 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class HealthCheckDetail {
 
-    private ParamValidateEnum paramValidateEnum;
+    private RuleTypeEnum errorEnum;
     private String message;
     private BParamRule paramRule;
 
-    public HealthCheckDetail(ParamValidateEnum paramValidateEnum, String message, BParamRule paramRule) {
-        this.paramValidateEnum = paramValidateEnum;
+    public HealthCheckDetail(BParamData paramData,RuleTypeEnum errorEnum, String message, BParamRule paramRule) {
+        this.errorEnum = errorEnum;
         this.message = message;
         this.paramRule = paramRule;
+        if(null != paramData && null != errorEnum) {
+            paramData.setErrorFlag(errorEnum.getType().shortValue());
+        }
     }
 }
