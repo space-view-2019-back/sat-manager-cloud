@@ -1,13 +1,24 @@
 package com.ht.cloud.rocketmq;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-
+import cn.hutool.core.collection.CollectionUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.CacheUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.HealthCheckDetail;
+import com.ht.cloud.vo.HealthCheckResult;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -19,37 +30,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.entity.RUserParam;
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.CacheUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-
-import cn.hutool.core.collection.CollectionUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.util.*;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * @program: sat-manager-cloud
@@ -59,8 +41,8 @@ import lombok.extern.slf4j.Slf4j;
  **/
 @Slf4j
 @Component
-@Order(1)
-public class ParamDataHealthMsgConsumer implements ApplicationRunner{
+@Order(2)
+public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     @Autowired
     private RocketMQProperties properties;
 
@@ -84,46 +66,46 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner{
     private Map<Object, Object> paramRulesMap;
 
     @Override
-    public void run(ApplicationArguments args) throws Exception {
-        log.info("run# {}",this.getClass().getName());
-        consume();
-    }
-    /***
-     * rocketMq健康判读消费类
-     */
-    public void consume() {
+    public void run(ApplicationArguments args) {
         try {
-            /* 获取参数判断所需的数据 */
-            this.getParamDataJudgeCache();
-            DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
-                    RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
-            consumer.setNamesrvAddr(properties.getNameServer());
-            consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
-            consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
-            consumer.setConsumeThreadMin(1); // 最小消费线程数
-            consumer.setConsumeThreadMax(2); // 最大消费线程数
-            consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
-            consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
-            consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, "*");
-            consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
-                if (CollectionUtil.isEmpty(list)) {
-                    return ConsumeOrderlyStatus.SUCCESS;
-                }
-
-                /* 从mq中获取paramDataList */
-                List<BParamData> paramDataList = JacksonUtil.parseObject(new String(list.get(0).getBody()),
-                        new TypeReference<List<BParamData>>() {
-                        });
-
-                /* 处理paramDataList */
-                this.handleParamDataList(paramDataList);
-
-                return ConsumeOrderlyStatus.SUCCESS;
-            });
-            consumer.start();
+            this.consume();
         } catch (Exception e) {
             log.error("健康判读异常!", e);
         }
+    }
+
+    /***
+     * rocketMq健康判读消费类
+     */
+    public void consume() throws Exception {
+        /* 获取参数判断所需的数据 */
+        this.getParamDataJudgeCache();
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
+                RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
+        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
+        consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
+        consumer.setConsumeThreadMin(1); // 最小消费线程数
+        consumer.setConsumeThreadMax(2); // 最大消费线程数
+        consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
+        consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, "*");
+        consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
+            if (CollectionUtil.isEmpty(list)) {
+                return ConsumeOrderlyStatus.SUCCESS;
+            }
+
+            /* 从mq中获取paramDataList */
+            List<BParamData> paramDataList = JacksonUtil.parseObject(new String(list.get(0).getBody()),
+                    new TypeReference<List<BParamData>>() {
+                    });
+
+            /* 处理paramDataList */
+            this.handleParamDataList(paramDataList);
+
+            return ConsumeOrderlyStatus.SUCCESS;
+        });
+        consumer.start();
     }
 
     /**
@@ -215,7 +197,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner{
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
-                                userMessageListToSave.add(new RUserMessage(2,String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite));
+                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite));
                                 this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
                                 log.error(checkDtl.getMessage());
                             } else {

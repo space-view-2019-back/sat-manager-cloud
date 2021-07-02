@@ -1,13 +1,7 @@
 package com.ht.cloud.service.impl;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -19,25 +13,18 @@ import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.RuleTypeEnum;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserParamService;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ParamValidateUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * <p>
@@ -80,7 +67,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      */
     @Override
     public HealthCheckResult healthCheck(Boolean isAssociated, BSatellite satellite, BParam param, BParamData paramData,
-        List<BParamRule> paramRuleList) {
+                                         List<BParamRule> paramRuleList) {
         HealthCheckResult healthCheckResult = new HealthCheckResult(paramData);
         for (BParamRule paramRule : paramRuleList) {
             /* 若参数只用于关联判断，在非关联计算中，应该直接跳过*/
@@ -90,13 +77,13 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             /* 若常规判断正常，则进行关联判断 */
             boolean hasAssociatedRule = StrUtil.isNotBlank(paramRule.getAssociateRuleId());
             if (hasAssociatedRule) {
-                if (!combineCheck(paramData,param,satellite, paramRule.getAssociateRuleId())) {
+                if (!combineCheck(paramData, param, satellite, paramRule.getAssociateRuleId())) {
                     continue;
                 }
             }
             RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
             if (null == ruleType) {
-                pushRuleCfgErrorMsg(satellite.getId(),paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
+                pushRuleCfgErrorMsg(satellite.getId(), paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
                 continue;
             }
             switch (ruleType) {
@@ -121,24 +108,27 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         return healthCheckResult;
     }
 
-    private void pushRuleCfgErrorMsg(Long satelliteId,Long telemetryPlanId, String title, Long ruleId) {
-        String keyFmt="%s#%s";
-        String redisKey = String.format(keyFmt, title,ruleId);
+    /**
+     * 推送判读规则错误信息到钉钉
+     */
+    private void pushRuleCfgErrorMsg(Long satelliteId, Long telemetryPlanId, String title, Long ruleId) {
+        String keyFmt = "%s#%s";
+        String redisKey = String.format(keyFmt, title, ruleId);
         Object historyValue = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, redisKey);
-        if(null == historyValue ||
-            !Long.valueOf(historyValue.toString()).equals(telemetryPlanId)) {
-            DingTalkMessage msg =
-                new DingTalkMessage(satelliteId, title, ruleId + " # 配置异常", DingTalkLogEnum.PARAM_ERROR.getValue());
+        if (null == historyValue || !Long.valueOf(historyValue.toString()).equals(telemetryPlanId)) {
+            DingTalkMessage msg = new DingTalkMessage(satelliteId, title, ruleId + " # 配置异常", DingTalkLogEnum.PARAM_ERROR.getValue());
             msg.setLevel(1);
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, redisKey, telemetryPlanId,3600);
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, redisKey, telemetryPlanId, 3600);
         }
-   }
+    }
 
-    
-    private BParamData getHistoryParamData(BParamData currData,BParam param) {
+    /**
+     * 获取参数历史数据
+     */
+    private BParamData getHistoryParamData(BParamData currData, BParam param) {
         Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,
-            currData.getParamId().toString());
+                currData.getParamId().toString());
         if (preParamData == null) {
             return null;
         }
@@ -147,32 +137,28 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             return null;
         }
         /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
-        if(!param.getIsCompareWithPrevious() && !historyParamData.getTelemetryPlanId().equals(currData.getTelemetryPlanId())) {
+        if (!param.getIsCompareWithPrevious() && !historyParamData.getTelemetryPlanId().equals(currData.getTelemetryPlanId())) {
             return null;
         }
         return historyParamData;
     }
-    
+
     /**
-     * 都满足条件，才会报警
-     * 
-     * @param satellite
-     * @param associatedRuleId
-     * @return
+     * 关联判断，满足前置条件时，才报警
      */
-    private Boolean combineCheck(BParamData currData,BParam param,BSatellite satellite, String associatedRuleId) {
+    private Boolean combineCheck(BParamData currData, BParam param, BSatellite satellite, String associatedRuleId) {
         HealthCheckResult combineCheckResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
         for (String ruleId : paramRuleIds) {
             Object ruleObj = ServiceUtil.util.getParamRuleCache().get(ruleId);
             if (null == ruleObj) {
-                pushRuleCfgErrorMsg(satellite.getId(),currData.getTelemetryPlanId(), "参数规则配置不全", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
                 return false;
             }
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
-                pushRuleCfgErrorMsg(satellite.getId(),currData.getTelemetryPlanId(), "参数规则解析错误", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则解析错误", Long.valueOf(ruleId));
                 log.error("参数规则解析错误，请检查{}, JSON STR=>", ruleId, ruleObj.toString());
                 return false;
             }
@@ -183,8 +169,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             }
             // 获取对应的参数信息
             BParam bParam = JacksonUtil.parseObject(redisService
-                .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
-                .toString(), BParam.class);
+                    .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
+                    .toString(), BParam.class);
             List<BParamRule> paramRuleList = new ArrayList<>();
             paramRuleList.add(paramRule);
             HealthCheckResult checkRet = healthCheck(true, satellite, bParam, bParamData, paramRuleList);
@@ -208,10 +194,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         boolean isValid = ParamValidateUtil.validateThreshold(paramData.getParamValue().toString(), split[0], split[1]);
         if (!isValid) {
             String errorMsg =
-                MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")超出门限:") + "\n\n"
-                    + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                    + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "阈值范围：("
-                    + split[0] + "," + split[1] + ")";
+                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")超出门限:") + "\n\n"
+                            + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
+                            + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "阈值范围：("
+                            + split[0] + "," + split[1] + ")";
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
             return new HealthCheckDetail(paramData, RuleTypeEnum.THRESHOLD, errorMsg, paramRule);
         }
@@ -221,12 +207,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * paramRule类型为2或3 判断源码值是否含有状态类错误
      *
-     * @param bParam
-     *            参数信息
-     * @param paramData
-     *            数据
-     * @param paramRule
-     *            规则
+     * @param bParam    参数信息
+     * @param paramData 数据
+     * @param paramRule 规则
      * @return
      */
     private HealthCheckDetail isParaValueInErrorStatus(BParam bParam, BParamData paramData, BParamRule paramRule) {
@@ -241,10 +224,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 return null;
             }
             errorMsg =
-                MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值不为正常值")
-                    + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                    + paramData.getRawValue() + "\n\n" + "正常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
-                    + paramData.getParamValueDetail();
+                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值不为正常值")
+                            + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
+                            + paramData.getRawValue() + "\n\n" + "正常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
+                            + paramData.getParamValueDetail();
             return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_NORMAL, errorMsg, paramRule);
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         } else {
@@ -253,10 +236,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 return null;
             }
             errorMsg =
-                MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值为异常值")
-                    + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                    + paramData.getRawValue() + "\n\n" + "异常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
-                    + paramData.getParamValueDetail();
+                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值为异常值")
+                            + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
+                            + paramData.getRawValue() + "\n\n" + "异常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
+                            + paramData.getParamValueDetail();
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         }
         return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_ERROR, errorMsg, paramRule);
@@ -265,17 +248,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * paramRule类型为4/5/6 判断源码值是否含有随时间变化类错误
      *
-     * @param bParam
-     *            参数信息
-     * @param paramData
-     *            数据
-     * @param paramRule
-     *            规则
+     * @param bParam    参数信息
+     * @param paramData 数据
+     * @param paramRule 规则
      * @return 判读消息
      */
     private HealthCheckDetail isParaValueInErrorChange(BParam bParam, BParamData paramData, BParamRule paramRule) {
         BParamData bParamData = getHistoryParamData(paramData, bParam);
-        if(null == bParamData) {
+        if (null == bParamData) {
             return null;
         }
         Double preValue = bParamData.getParamValue();
@@ -292,10 +272,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
         /* 判断 */
         String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")随时间变化错误:")
-            + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-            + paramData.getRawValue() + "\n\n" + "上次工程值：" + preValueDisplay + "\n\n" + "工程值："
-            + paramData.getParamValueDetail() + "\n\n" + "变化：" + preValueDisplay + "->" + currentValueDisplay + "\n\n"
-            + "正常随时间变化：";
+                + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
+                + paramData.getRawValue() + "\n\n" + "上次工程值：" + preValueDisplay + "\n\n" + "工程值："
+                + paramData.getParamValueDetail() + "\n\n" + "变化：" + preValueDisplay + "->" + currentValueDisplay + "\n\n"
+                + "正常随时间变化：";
         Boolean isValid;
 
         RuleTypeEnum ruleEnum = RuleTypeEnum.getEnum(paramRule.getRuleType());
@@ -308,14 +288,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.NO_CHANGE_OVER_TIME, msg + "随时间不变", paramRule);
             case DECREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateDecrease(bParam.getParaMask(),preValue, currentValue);
+                isValid = ParamValidateUtil.validateDecrease(bParam.getParaMask(), preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.DECREASE_WITH_TIME, msg + "随时间减小", paramRule);
             case INCREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateIncrease(bParam.getParaMask(),preValue, currentValue);
+                isValid = ParamValidateUtil.validateIncrease(bParam.getParaMask(), preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
@@ -329,12 +309,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * 使用用户规定的计算规则对参数进行计算
      *
-     * @param bParam
-     *            参数信息
-     * @param paramData
-     *            数据
-     * @param paramRule
-     *            规则
+     * @param bParam    参数信息
+     * @param paramData 数据
+     * @param paramRule 规则
      * @return 判读消息
      */
 
@@ -359,9 +336,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         boolean Calculation = ParamValidateUtil.validateAlgorithmicCalculation(targetValue, algorithm, range);
         if (!Calculation) {
             String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")计算异常:")
-                + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "计算公式："
-                + algorithm + "\n\n" + "允许最小偏差范围：" + range;
+                    + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
+                    + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "计算公式："
+                    + algorithm + "\n\n" + "允许最小偏差范围：" + range;
             // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
             return new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
         }
