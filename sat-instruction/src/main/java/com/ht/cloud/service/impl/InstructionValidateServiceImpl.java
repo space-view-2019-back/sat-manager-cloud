@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.entity.BInstructionRule;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
@@ -177,5 +178,23 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
 		}
 		return JacksonUtil.parseObject(dbData.toString(),BParamData.class) ;
 	}
+
+    @Override
+    public BParamData getHistoryParamData(Long telemetryPlanId, BParam param) {
+        Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,
+            param.getId().toString());
+        if (preParamData == null) {
+            return null;
+        }
+        BParamData historyParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
+        if (historyParamData == null) {
+            return null;
+        }
+        /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
+        if(!param.getIsCompareWithPrevious() && !telemetryPlanId.equals(historyParamData.getTelemetryPlanId())) {
+            return null;
+        }
+        return historyParamData;
+    }
 
 }

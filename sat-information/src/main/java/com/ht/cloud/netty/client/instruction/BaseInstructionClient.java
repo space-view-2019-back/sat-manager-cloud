@@ -108,7 +108,6 @@ public class BaseInstructionClient extends BaseClient {
                     break;
                 }
             }
-            log.error("未接收到地面站正确响应。。");
         } catch (Exception e) {
             log.error("指令发送失败！");
             log.error(e.getMessage(), e);
@@ -116,6 +115,8 @@ public class BaseInstructionClient extends BaseClient {
         boolean isSuccess = false;
         if(null != ackObj) {
             isSuccess =   Boolean.valueOf(ackObj.toString());
+        }else {
+            log.error("未接收到地面站正确响应。。");
         }
         data.setSendStatus(
             isSuccess ? InstructionStatusEnum.SEND_SUCCESS.getStatus() : InstructionStatusEnum.SEND_ERROR.getStatus());

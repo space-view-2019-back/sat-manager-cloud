@@ -22,6 +22,7 @@ public class CacheUtil {
     public static void initSatelliteIdSatelliteJsonMap() {
         Map<String, String> satelliteIdBSatelliteMap = ServiceUtil.util.satelliteService.list()
                 .stream().collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
+        ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, satelliteIdBSatelliteMap);
     }
 
@@ -35,6 +36,7 @@ public class CacheUtil {
         paramIdRulesMap.forEach((key, value) -> {
             paramIdRulesJsonMap.put(String.valueOf(key), JacksonUtil.toJsonString(value));
         });
+        ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramIdRulesJsonMap);
     }
     
@@ -47,6 +49,7 @@ public class CacheUtil {
         ServiceUtil.util.paramRuleService.list().stream().forEach((rule) -> {
             paramIdRulesJsonMap.put(String.valueOf(rule.getId()), JacksonUtil.toJsonString(rule));
         });
+        ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID, paramIdRulesJsonMap);
     }
 
@@ -56,6 +59,7 @@ public class CacheUtil {
     public static void initParamIdParamJsonMap() {
         Map<String, String> paramIdParamJsonMap = ServiceUtil.util.paramService.list()
                 .stream().collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
+        ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
     }
 }

@@ -1,35 +1,55 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserParam;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.CacheUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.HealthCheckDetail;
+import com.ht.cloud.vo.HealthCheckResult;
+
+import cn.hutool.core.collection.CollectionUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -39,7 +59,8 @@ import java.util.concurrent.CountDownLatch;
  **/
 @Slf4j
 @Component
-public class ParamDataHealthMsgConsumer {
+@Order(1)
+public class ParamDataHealthMsgConsumer implements ApplicationRunner{
     @Autowired
     private RocketMQProperties properties;
 
@@ -58,16 +79,22 @@ public class ParamDataHealthMsgConsumer {
     @Autowired
     private IRedisService redisService;
 
-    Map<Object, Object> satelliteMap;
-    Map<Object, Object> paramMap;
-    Map<Object, Object> paramRulesMap;
+    private Map<Object, Object> satelliteMap;
+    private Map<Object, Object> paramMap;
+    private Map<Object, Object> paramRulesMap;
 
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        log.info("run# {}",this.getClass().getName());
+        consume();
+    }
     /***
      * rocketMq健康判读消费类
      */
-    @PostConstruct
     public void consume() {
         try {
+            /* 获取参数判断所需的数据 */
+            this.getParamDataJudgeCache();
             DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
                     RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
             consumer.setNamesrvAddr(properties.getNameServer());

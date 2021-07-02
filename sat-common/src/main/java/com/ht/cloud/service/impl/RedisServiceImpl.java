@@ -92,7 +92,7 @@ public class RedisServiceImpl implements IRedisService {
     }
 
     @Override
-    public Boolean hSetAll(String key, Map<String, Object> map, long time) {
+    public Boolean hSetAll(String key, Map<String, ?> map, long time) {
         redisTemplate.opsForHash().putAll(key, map);
         return expire(key, time);
     }

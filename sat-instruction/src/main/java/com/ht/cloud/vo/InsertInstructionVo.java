@@ -18,5 +18,6 @@ import lombok.EqualsAndHashCode;
      private Long id;
 
      private Integer sendType;
-
+     
+     private InsertInsCustomBlockVo dataBlock;
  }

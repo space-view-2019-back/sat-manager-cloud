@@ -52,9 +52,9 @@ public class DingTalkMsgConsumer {
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
         // 消费线程数最小大值
-        consumer.setConsumeThreadMin(10);
+        consumer.setConsumeThreadMin(1);
         // 消费线程数最大值
-        consumer.setConsumeThreadMax(20);
+        consumer.setConsumeThreadMax(2);
         // 单队列并行消费允许的最大跨度取值范围
         consumer.setConsumeConcurrentlyMaxSpan(5000);
         // 是拉消息本地队列缓存消息最大数
@@ -89,6 +89,7 @@ public class DingTalkMsgConsumer {
                             log.error("message 格式错误，请检查" + JSON.toJSONString(message));
                             return ConsumeOrderlyStatus.SUCCESS;
                         }
+                        log.info(msgBody);
                         boolean isSendSuccess = false;
                         // 循环发送至成功为止
                         while (!isSendSuccess) {

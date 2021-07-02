@@ -90,16 +90,15 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             /* 若常规判断正常，则进行关联判断 */
             boolean hasAssociatedRule = StrUtil.isNotBlank(paramRule.getAssociateRuleId());
             if (hasAssociatedRule) {
-                if (!combineCheck(satellite, paramRule.getAssociateRuleId())) {
+                if (!combineCheck(paramData,param,satellite, paramRule.getAssociateRuleId())) {
                     continue;
                 }
             }
             RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
             if (null == ruleType) {
-                pushRuleCfgErrorMsg(satellite.getId(), "判读规则配置判读类型出错", paramRule.getId());
+                pushRuleCfgErrorMsg(satellite.getId(),paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
                 continue;
             }
-
             switch (ruleType) {
                 case THRESHOLD:// 超出阈值1
                     healthCheckResult.addCheckDetail(isParaValueOutOfRange(param, paramData, paramRule));
@@ -122,13 +121,38 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         return healthCheckResult;
     }
 
-    private void pushRuleCfgErrorMsg(Long satelliteId, String title, Long ruleId) {
-        DingTalkMessage msg =
-            new DingTalkMessage(satelliteId, title, ruleId + " # 配置异常", DingTalkLogEnum.PARAM_ERROR.getValue());
-        msg.setLevel(1);
-        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-    }
+    private void pushRuleCfgErrorMsg(Long satelliteId,Long telemetryPlanId, String title, Long ruleId) {
+        String keyFmt="%s#%s";
+        String redisKey = String.format(keyFmt, title,ruleId);
+        Object historyValue = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, redisKey);
+        if(null == historyValue ||
+            !Long.valueOf(historyValue.toString()).equals(telemetryPlanId)) {
+            DingTalkMessage msg =
+                new DingTalkMessage(satelliteId, title, ruleId + " # 配置异常", DingTalkLogEnum.PARAM_ERROR.getValue());
+            msg.setLevel(1);
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, redisKey, telemetryPlanId,3600);
+        }
+   }
 
+    
+    private BParamData getHistoryParamData(BParamData currData,BParam param) {
+        Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,
+            currData.getParamId().toString());
+        if (preParamData == null) {
+            return null;
+        }
+        BParamData historyParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
+        if (historyParamData == null) {
+            return null;
+        }
+        /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
+        if(!param.getIsCompareWithPrevious() && !historyParamData.getTelemetryPlanId().equals(currData.getTelemetryPlanId())) {
+            return null;
+        }
+        return historyParamData;
+    }
+    
     /**
      * 都满足条件，才会报警
      * 
@@ -136,29 +160,27 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @param associatedRuleId
      * @return
      */
-    private Boolean combineCheck(BSatellite satellite, String associatedRuleId) {
+    private Boolean combineCheck(BParamData currData,BParam param,BSatellite satellite, String associatedRuleId) {
         HealthCheckResult combineCheckResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
         for (String ruleId : paramRuleIds) {
             Object ruleObj = ServiceUtil.util.getParamRuleCache().get(ruleId);
             if (null == ruleObj) {
-                pushRuleCfgErrorMsg(satellite.getId(), "参数规则配置不全", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satellite.getId(),currData.getTelemetryPlanId(), "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
                 return false;
             }
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
-                pushRuleCfgErrorMsg(satellite.getId(), "参数规则解析错误", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satellite.getId(),currData.getTelemetryPlanId(), "参数规则解析错误", Long.valueOf(ruleId));
                 log.error("参数规则解析错误，请检查{}, JSON STR=>", ruleId, ruleObj.toString());
                 return false;
             }
-            Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,
-                paramRule.getParamId().toString());
-            if (preParamData == null) {
+            BParamData bParamData = getHistoryParamData(currData, param);
+            if (bParamData == null) {
                 combineCheckResult.addCheckDetail(new HealthCheckDetail());
                 continue;
             }
-            BParamData bParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
             // 获取对应的参数信息
             BParam bParam = JacksonUtil.parseObject(redisService
                 .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
@@ -252,17 +274,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @return 判读消息
      */
     private HealthCheckDetail isParaValueInErrorChange(BParam bParam, BParamData paramData, BParamRule paramRule) {
-        Long paramId = paramData.getParamId();
-        /* 从redis中取历史值,若无历史值则将最新值放入redis并直接返回 */
-        Object preParamData =
-            redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId.toString());
-        if (preParamData == null) {
+        BParamData bParamData = getHistoryParamData(paramData, bParam);
+        if(null == bParamData) {
             return null;
         }
-        BParamData bParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
         Double preValue = bParamData.getParamValue();
         Double currentValue = paramData.getParamValue();
-
         /* 防止数值显示为科学记数法 */
         String preValueDisplay = new BigDecimal(preValue).setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
         if (preValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
@@ -291,14 +308,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.NO_CHANGE_OVER_TIME, msg + "随时间不变", paramRule);
             case DECREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateDecrease(preValue, currentValue);
+                isValid = ParamValidateUtil.validateDecrease(bParam.getParaMask(),preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
                 // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.DECREASE_WITH_TIME, msg + "随时间减小", paramRule);
             case INCREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateIncrease(preValue, currentValue);
+                isValid = ParamValidateUtil.validateIncrease(bParam.getParaMask(),preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
@@ -332,13 +349,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         String[] paramIdArr = RegexUtil.getNumAndLetter(algorithm);
         /* 获取参数对应的value,并替换掉算式中对应的参数code */
         for (int i = 0, len = paramIdArr.length; i < len; i++) {
-            Object preParamData =
-                redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdArr[i]);
-            if (preParamData == null) {
+            BParamData bParamData = getHistoryParamData(paramData, bParam);
+            if (bParamData == null) {
                 return null;
             }
-            BParamData bParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
-
             algorithm = algorithm.replace(paramIdArr[i], bParamData.getParamValue().toString());
         }
 

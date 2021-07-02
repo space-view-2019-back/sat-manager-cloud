@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -32,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 @Profile("!test")
 @Slf4j
 @Component
+@Order(2)
 public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBParamDataService paramDataService;
@@ -46,6 +48,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        log.info("run# {}",this.getClass().getName());
         CacheUtil.initSatelliteIdSatelliteJsonMap();
         CacheUtil.initParamIdParamJsonMap();
         CacheUtil.initParamIdRuleJsonsMap();

@@ -87,7 +87,7 @@ public interface IRedisService {
     /**
      * 直接设置整个Hash结构
      */
-    Boolean hSetAll(String key, Map<String, Object> map, long time);
+    Boolean hSetAll(String key, Map<String, ?> map, long time);
 
     /**
      * 直接设置整个Hash结构

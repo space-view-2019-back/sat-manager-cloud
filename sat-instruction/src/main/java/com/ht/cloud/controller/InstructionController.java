@@ -49,6 +49,7 @@ import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
 
 import lombok.extern.slf4j.Slf4j;
@@ -329,6 +330,7 @@ public class InstructionController {
         if(!valRet.isStatus()) {
             return valRet;
         }
+        Long satelliteId  = Long.valueOf(valRet.getInfo().toString());
         InsInsertTypeEnum insertTypeEnum = InsInsertTypeEnum.getEnum(insertType);
         /* 当前卫星有过境，可以做插入指令的操作 */
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
@@ -350,19 +352,31 @@ public class InstructionController {
             List<RTelemetryPlanInstruction> addList = new ArrayList<>();
             for (int index = 0; index < insLists.size(); index++) {
                 InsertInstructionVo insVo = insLists.get(index);
-                Long insId = insVo.getId();
-                BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, insId)
-                        .eq(BInstruction::getSatelliteId,Long.valueOf(valRet.getInfo().toString()))
-                        .eq(BInstruction::getIsDisable, false).one();
-                /* 校验前台传过来的ID */
-                if (ObjectUtils.isEmpty(dbIns)
-                        || null == InsSendTypeEnum.getEnum(insVo.getSendType())) {
-                    return CommonResponse.error("指令错误！！请检查指令！！");
-                }
                 /* 实体生成 */
                 RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
+                String unBlockContent= null,desc = null;
+                Integer insType = null;
+                InsertInsCustomBlockVo dataBloc =  insVo.getDataBlock();
+                if(null != dataBloc) {
+                    unBlockContent = dataBloc.getContent();
+                    insType = dataBloc.getInsType();
+                    desc = dataBloc.getDescription();
+                }else {
+                    Long insId = insVo.getId();
+                    BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, insId)
+                            .eq(BInstruction::getSatelliteId,satelliteId)
+                            .eq(BInstruction::getIsDisable, false).one();
+                    /* 校验前台传过来的ID */
+                    if (ObjectUtils.isEmpty(dbIns)
+                            || null == InsSendTypeEnum.getEnum(insVo.getSendType())) {
+                        return CommonResponse.error("指令错误！！请检查指令！！");
+                    }
+                    unBlockContent = dbIns.getContent();
+                    insType = dbIns.getType();
+                    desc = dbIns.getName();
+                }
                 try {
-                    CommonResponse<String> generateRet= generateInstruction(dbIns.getSatelliteId(), dbIns.getContent(), dbIns.getType());
+                    CommonResponse<String> generateRet= generateInstruction(satelliteId, unBlockContent, insType);
                     if(!generateRet.isStatus()) {
                         return CommonResponse.error(generateRet.getMsg());
                     }
@@ -370,10 +384,10 @@ public class InstructionController {
                 }catch (Exception e) {
                    log.error(e.getMessage(),e);
                 }
-                ety.setInstructionType(dbIns.getType());
-                ety.setContent(dbIns.getContent());
-                ety.setInstructionId(dbIns.getId());
-                ety.setDescription(dbIns.getName());
+                ety.setInstructionType(insType);
+                ety.setContent(unBlockContent);
+                ety.setInstructionId(insVo.getId());
+                ety.setDescription(desc);
                 ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                 ety.setInsertTime(LocalDateTime.now());
                 ety.setInstructionSendType(insVo.getSendType());

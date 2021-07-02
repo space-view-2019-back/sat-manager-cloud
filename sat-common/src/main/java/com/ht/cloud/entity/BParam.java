@@ -1,11 +1,12 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
 
 /**
  * <p>
@@ -96,4 +97,9 @@ public class BParam implements Serializable, Cloneable {
      * 参数所属卫星id
      */
     private Long satelliteId;
+    
+    /**
+     * 健康状态判读时是否与上一圈比较
+     */
+    private Boolean isCompareWithPrevious;
 }

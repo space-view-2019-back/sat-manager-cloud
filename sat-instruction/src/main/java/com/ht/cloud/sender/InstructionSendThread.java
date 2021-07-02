@@ -462,13 +462,14 @@ public class InstructionSendThread extends Thread {
                paramData =  ServiceUtil.util.instructionValidateService.getNewParamData(rule.getParamId());
            }catch (Exception e) {
                log.error(e.getMessage(),e);
-               return;
            }
-           BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-           // 实时遥测速览实体生成
-           InstructionParamVo paramVo = new InstructionParamVo(bParam.getParaCode(), bParam.getParaName(), bParam.getId());
-           BeanUtils.copyProperties(paramData, paramVo);
-           pushParamData.add(paramVo);
+           if(null != paramData) {
+               BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+               // 实时遥测速览实体生成
+               InstructionParamVo paramVo = new InstructionParamVo(bParam.getParaCode(), bParam.getParaName(), bParam.getId());
+               BeanUtils.copyProperties(paramData, paramVo);
+               pushParamData.add(paramVo); 
+           }
        });
        if(!messageHeader.getMessageList().isEmpty()
            && null != currInstruction 
@@ -627,11 +628,18 @@ public class InstructionSendThread extends Thread {
             if(InsJudgeTypeEnum.MANUAL.equals(InsJudgeTypeEnum.getEnum(rule.getJudgeType()))) {
                 rules.pop();
             }
+           // 查询出Param判读是否取上一圈次作为历史值
+            Object paramObj = paramMap.get(rule.getParamId().toString());
+            if (ObjectUtils.isEmpty(paramObj)) {
+                log.error("{} ## 查找param失败，id为{}", msgType, rule.getParamId());
+                continue;
+            }
+            BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
             BParamData paramData = null;
             /* 没有缓存data就去数据库取最新的 */
             if (null == beforParamData) {
                 try {
-                    paramData =  ServiceUtil.util.instructionValidateService.getNewParamData(rule.getParamId());
+                    paramData =  ServiceUtil.util.instructionValidateService.getHistoryParamData(currInstruction.getTelemetryPlanId(),bParam);
                 }catch (Exception e) {
                     log.error(e.getMessage(),e);
                     continue;
@@ -640,7 +648,7 @@ public class InstructionSendThread extends Thread {
                 paramData = beforParamData;
             }
             /* 校验数据 */
-            boolean isSuccess = validateInstructionRule(paramData, rule, msgType,rulesSize - rules.size());
+            boolean isSuccess = validateInstructionRule(paramData,bParam, rule, msgType,rulesSize - rules.size());
             /* 如果校验成功，移除缓存data */
             if (isSuccess) {
                 beforParamData = null;
@@ -676,16 +684,11 @@ public class InstructionSendThread extends Thread {
         return rules.isEmpty();
     }
 
-    private boolean validateInstructionRule(BParamData paramData, BInstructionRule rule, String msgType,Integer ruleIndex) {
+    private boolean validateInstructionRule(BParamData paramData,BParam bParam, BInstructionRule rule, String msgType,Integer ruleIndex) {
         // 如果没有获取到BParamData，直接跳出循环
         if (ObjectUtils.isEmpty(paramData)) {
             log.error("{} ## paramData 获取错误 ，ParamId {} ", msgType, rule.getParamId());
             ThreadUtil.safeSleep(100);
-            return false;
-        }
-        Object paramObj = paramMap.get(rule.getParamId().toString());
-        if (ObjectUtils.isEmpty(paramObj)) {
-            log.error("{} ## 查找param失败，id为{}", msgType, rule.getParamId());
             return false;
         }
         /* 校验并获取规则描述 */
@@ -697,8 +700,6 @@ public class InstructionSendThread extends Thread {
             return false;
         }
         boolean isSuccess = StringUtil.isNotEmpty(ruleDesc);
-        // 查询出Param用来做推送展示处理
-        BParam bParam = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
         // 如果失败直接跳出循环
         String parseDesc =bParam.getParaName();
         if (isSuccess) {
@@ -935,7 +936,7 @@ public class InstructionSendThread extends Thread {
        }
        return curInsIndex;
     }
-
+   
     public void blindAddTelemetryPlanIns(RTelemetryPlanInstruction ins) {
         String lockKey = "blindAddTelemetryPlanIns"+ins.getTelemetryPlanId();
         ServiceUtil.util.redisService.set(lockKey, lockKey,30);
