@@ -135,6 +135,51 @@ public class ParamValidateUtil {
         double currentValueD = Double.parseDouble(currentValue.toString());
         return preValueD > currentValueD;
     }
+    
+    
+    /**
+     * 判断随时间递减
+     *
+     * @param preValue     上一值
+     * @param currentValue 当前值
+     * @return true-状态正常 false-状态异常
+     */
+    public static Boolean validateDecrease(String hexVal,Number preValue, Number currentValue) {
+        double preValueD = Double.parseDouble(preValue.toString());
+        double currentValueD = Double.parseDouble(currentValue.toString());
+        if(currentValueD > preValueD) {
+            return validateChange(hexVal, preValueD, currentValueD);
+        }
+        return preValueD > currentValueD;
+    }
+    /**
+     * 判断随时间递减
+     *
+     * @param preValue     上一值
+     * @param currentValue 当前值
+     * @return true-状态正常 false-状态异常
+     */
+    public static Boolean validateChange(String hexVal,double preValue, double currentValue) {
+        String binStr = Long.toBinaryString(Long.decode(hexVal.toUpperCase())).replaceAll("0", "");
+        double halfValue =(Long.parseLong(binStr,2)+1)/2;
+        return Math.abs(preValue - currentValue ) >= halfValue;
+    }
+    
+    /**
+     * 判断随时间递增
+     *
+     * @param preValue     上一值
+     * @param currentValue 当前值 ,如当前值为0，直接按true
+     * @return true-状态正常 false-状态异常
+     */
+    public static Boolean validateIncrease(String hexVal,Number preValue, Number currentValue) {
+        double preValueD = Double.parseDouble(preValue.toString());
+        double currentValueD = Double.parseDouble(currentValue.toString());
+        if(preValueD > currentValueD) {
+            return validateChange(hexVal, preValueD, currentValueD);
+        }
+        return preValueD < currentValueD;
+    }
 
     /**
      * 判断模加
@@ -186,7 +231,9 @@ public class ParamValidateUtil {
         Long[] arr = new Long[]{1L, 2L, 3L, 4L};
         String[] split = "1,2,3,4".split(",");
         List<Long> longs = Arrays.asList(arr);
-        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3, "1+2", 0.2);
-        System.out.println(aBoolean);
+//        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3, "1+2", 0.2);
+//        System.out.println(aBoolean);
+        String hexVal = "0xff";
+        System.out.println(validateDecrease(hexVal, 10, 180));
     }
 }
