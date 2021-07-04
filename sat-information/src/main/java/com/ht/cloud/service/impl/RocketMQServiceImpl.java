@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import org.apache.rocketmq.client.producer.SendCallback;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
@@ -23,6 +24,8 @@ public class RocketMQServiceImpl implements RocketMQService {
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
 
+    private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
+
     @Override
     public void asyncSend(String destination, Object message) {
         rocketMQTemplate.asyncSend(destination, JacksonUtil.toJsonString(message), new SendCallback() {
@@ -42,4 +45,20 @@ public class RocketMQServiceImpl implements RocketMQService {
 
     }
 
+    @Override
+    public void asyncSendOrderly(String destination, Object message) {
+        rocketMQTemplate.asyncSendOrderly(destination, JacksonUtil.toJsonString(message),orderlyIdGenerator.nextId(this).toString(),new SendCallback() {
+            @Override
+            public void onSuccess(SendResult sendResult) {
+                // 发送失败
+                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+                    log.error(destination + "发送失败..." + sendResult.getMsgId());
+                }
+            }
+            @Override
+            public void onException(Throwable e) {
+                log.error(e.getMessage(), e);
+            }
+        });
+    }
 }

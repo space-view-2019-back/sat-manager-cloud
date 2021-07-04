@@ -46,7 +46,7 @@ public class BaseReceiveHandler extends BaseHandler {
     public BaseReceiveHandler(BaseClient client) {
         super(client);
     }
-    
+
     private synchronized boolean putToText(String telemetryDemoData) {
         try {
             File file = new File("C:\\Users\\AA\\Desktop\\test\\test_new.txt");
@@ -62,9 +62,10 @@ public class BaseReceiveHandler extends BaseHandler {
         return true;
     }
 
-    public BaseReceiveHandler(BProviderTcp providerTcp,NettyServer server) {
+    public BaseReceiveHandler(BProviderTcp providerTcp, NettyServer server) {
         super(providerTcp);
     }
+
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         ProviderFactory factory = client.getProviderFactory();
@@ -75,17 +76,17 @@ public class BaseReceiveHandler extends BaseHandler {
 //        }
         try {
             factory.parseHexData(HexUtil
-                .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
-        }catch (Exception e) {
-            log.info("{}##{} 解析出错  ==》》》　{}",client.getProvider().getName(),client.getProviderTcp().getSatellite().getCnName(),msg);
-            log.error(e.getMessage(),e);
+                    .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+        } catch (Exception e) {
+            log.info("{}##{} 解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
+            log.error(e.getMessage(), e);
             e.printStackTrace();
             return;
         }
-         /*指令应答*/
+        /*指令应答*/
         if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
-            BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
-                getClient().getProviderTcp().getSatelliteId());
+            BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(),
+                    getClient().getProviderTcp().getSatelliteId());
             if (null != instructionClient) {
                 instructionClient.stationAck(factory.isSuccessAck());
             }
@@ -96,46 +97,41 @@ public class BaseReceiveHandler extends BaseHandler {
         }
         client.setJobConnect(false);
         // 重置计数
-        String redCountKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
+        String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(redCountKey);
-        
+
         //标识接收活跃
-        String receiveKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, factory.getProvider().getEnName(),factory.getSatellite().getEnName());
+        String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, factory.getProvider().getEnName(), factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.set(receiveKey, "1", SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
-        
+
         //存放最新地面站标识
-        String statcionKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(),factory.getSatellite().getId());
+        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(), factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey, factory.getStationBitMark());
-        
-       /*补全卫星标识占位*/
+
+        /*补全卫星标识占位*/
        /* String satHex =
            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),
                client.getProviderFactory().getSatelliteConfig().getCodeLength());
        putToText(satHex.concat(msg));*/
 
-       //遥测开始标记
-       String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, factory.getSatellite().getEnName());
-         /* 判读是否已经记录入境 */
-        if (null == ServiceUtil.util.redisService.hGet(satEndKey,SatInfoGlobalConstant.START)) {
-            String redKey =
-                String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getSatellite().getEnName());
+        //遥测开始标记
+        String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, factory.getSatellite().getEnName());
+        /* 判读是否已经记录入境 */
+        if (null == ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.START)) {
+            String redKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getSatellite().getEnName());
             /* 卫星记录入境时间*/
             String redVal = DateUtil.formatByDefault(LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(satEndKey,SatInfoGlobalConstant.START,true);
-            ServiceUtil.util.redisService.hDel(satEndKey,SatInfoGlobalConstant.END);
-            ServiceUtil.util.redisService.set(redKey,redVal);
+            ServiceUtil.util.redisService.hSet(satEndKey, SatInfoGlobalConstant.START, true);
+            ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END);
+            ServiceUtil.util.redisService.set(redKey, redVal);
             this.onReceiveBegin(factory);
         }
         /*查询当前圈次*/
-        String telemetryKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,factory.getProvider().getId(),factory.getSatellite().getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN, factory.getProvider().getId(), factory.getSatellite().getId());
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId(),
-            factory.getTelemetryData(),Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString()), true);
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString()), true);
+        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 释放资源 */
         ReferenceCountUtil.release(msg);
     }
@@ -154,32 +150,31 @@ public class BaseReceiveHandler extends BaseHandler {
     }
 
     @Override
-    protected void onAllIdle(ChannelHandlerContext ctx) {}
+    protected void onAllIdle(ChannelHandlerContext ctx) {
+    }
 
-    private void onReceiveBegin( ProviderFactory factory) {
+    private void onReceiveBegin(ProviderFactory factory) {
         BSatellite satellite = factory.getSatellite();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
         String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收开始");
         BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityBySatelliteId(satellite.getId());
-        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satelliteInfo.getCnName(), warningMsg,
-            DingTalkLogEnum.EXIT_ENTRY.getValue());
+        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
         log.info("{} 发送遥测参数接收开始消息到钉钉", satellite.getCnName());
-       
-        BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
-            getClient().getProviderTcp().getSatelliteId());
-        
+
+        BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(), getClient().getProviderTcp().getSatelliteId());
+
         /*遥测圈次为空*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
-            factory.getProvider().getId(),factory.getSatellite().getId());
+                factory.getProvider().getId(), factory.getSatellite().getId());
         if (!ServiceUtil.util.redisService.hasKey(telemetryKey)) {
             Long telemetryId = null;
             /* 找到本圈次 */
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
-                .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
-                .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
-                .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+                    .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
+                    .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
+                    .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
             if (plans.size() == 0) {
                 // 该圈次不是计划中圈次
                 BTelemetryPlan plan = new BTelemetryPlan();
@@ -190,8 +185,8 @@ public class BaseReceiveHandler extends BaseHandler {
                 plan.setIsAutoAdd(true);
                 plan.setSatelliteId(satellite.getId());
                 plan.setStation("未知");
-                BStation  station =  ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
-                if(null != station) {
+                BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
+                if (null != station) {
                     plan.setStationId(station.getId());
                     plan.setStation(station.getName());
                 }
@@ -201,30 +196,28 @@ public class BaseReceiveHandler extends BaseHandler {
                 plan.setIsAutoAdd(true);
                 ServiceUtil.util.telemetryPlanService.save(plan);
                 log.info("{} ,{}该圈次不是计划中圈次，已自动添加", satellite.getCnName(), plan.getId());
-                telemetryId =  plan.getId();
+                telemetryId = plan.getId();
             } else {
                 BTelemetryPlan currentPlan = plans.get(0);
                 // 该圈次是计划中圈次，记录遥测开始时间
-                telemetryId =  currentPlan.getId();
+                telemetryId = currentPlan.getId();
                 ServiceUtil.util.telemetryPlanService.lambdaUpdate().eq(BTelemetryPlan::getId, currentPlan.getId())
-                    .set(currentPlan.getActualStartTime() == null, BTelemetryPlan::getActualStartTime, now)
-                    .set(BTelemetryPlan::getActualEndTime, null).set(BTelemetryPlan::getUpdateTime, now).update();
+                        .set(currentPlan.getActualStartTime() == null, BTelemetryPlan::getActualStartTime, now)
+                        .set(BTelemetryPlan::getActualEndTime, null).set(BTelemetryPlan::getUpdateTime, now).update();
                 log.info("{} ,{}是计划中圈次，记录遥测开始时间", satellite.getCnName(), currentPlan.getId());
             }
             ServiceUtil.util.redisService.set(telemetryKey, telemetryId);
             /* 唤醒指令发送程序 */
             if (null != instructionClient) {
-                instructionClient.getInstructions(satellite,telemetryId);
+                instructionClient.getInstructions(satellite, telemetryId);
             }
         }
-        
+
         try {
             /* 通知 user模块，卫星过境 */
             ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
-        }catch (Exception e) {
-             log.info(e.getMessage(),e);
+        } catch (Exception e) {
+            log.info(e.getMessage(), e);
         }
-       
     }
-
 }
