@@ -57,7 +57,7 @@
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
-        <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com/qxsj</docker.image.prefix>
+        <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
     </properties>
 
     <dependencies>
