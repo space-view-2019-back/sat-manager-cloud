@@ -27,7 +27,7 @@ public class YuXingProvider extends BaseProvider {
             StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength());
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeHex);
         if (null == proInfo) {
-            throw new RuntimeException("数据格式错误，请检查！！！！！！！！");
+            throw new RuntimeException("数据格式错误，请检查！！！！！！！！\n 消息类型："+infoTypeHex+"数据内容\n"+hexData);
         }
         logBuffer.append(provider.getName()).append("#### ");
         if (null != satellite) {
@@ -38,7 +38,7 @@ public class YuXingProvider extends BaseProvider {
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
-            log.info(logBuffer.toString());
+//            log.info(logBuffer.toString());
             return;
         }
         String sendTarHex =

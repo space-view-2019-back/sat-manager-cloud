@@ -25,7 +25,7 @@ public class TianLianProvider extends BaseProvider {
             StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength());
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeHex);
         if (null == proInfo) {
-            throw new RuntimeException("数据格式错误，请检查！！！！！！！！");
+            throw new RuntimeException("数据格式错误，请检查！！！！！！！！\n 消息类型："+infoTypeHex+"数据内容\n"+hexData);
         }
         
         logBuffer.append(provider.getName()).append("#### ");
@@ -36,7 +36,7 @@ public class TianLianProvider extends BaseProvider {
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
-            log.info(logBuffer.toString());
+//            log.info(logBuffer.toString());
             return;
         }
         String dataLengthHex = HexUtil.reverseHex(
@@ -88,8 +88,8 @@ public class TianLianProvider extends BaseProvider {
                 BProviderFrameConfig ackConfig = infoTypeConfig.get(0);
                 String hexAckData = 
                     StrUtil.subWithLength(telemetryDataInfoHex, ackConfig.getCodeOffset(), ackConfig.getCodeLength());
-                logBuffer.append(String.format(LOG_FORMFAT, ackConfig.getName(), hexAckData, isSuccessAck));
                 super.isSuccessAck = "CC".equals(hexAckData);
+                logBuffer.append(String.format(LOG_FORMFAT, ackConfig.getName(), hexAckData, isSuccessAck));
             default:
                 // 其他的先不处理
                 break;
