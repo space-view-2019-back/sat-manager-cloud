@@ -23,5 +23,4 @@ COPY target/classes/orekit-data ./orekit-data
 
 # 改为每个微服务对应的端口
 EXPOSE 8041
-
-CMD sleep 60; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher
+CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher
