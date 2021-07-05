@@ -8,7 +8,6 @@ spring:
     nacos:
       discovery:
         server-addr: 139.9.209.119:8848
-        ip: 192.168.1.178
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -41,6 +40,7 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   redis:
     host: 139.9.209.119
+    #host: 139.9.209.119
     port: 6379
     password: qxsjcloud
     database: 0
