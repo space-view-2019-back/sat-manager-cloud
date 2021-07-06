@@ -1,24 +1,11 @@
 package com.ht.cloud.utils;
 
-import javax.annotation.PostConstruct;
-
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InformationFeignService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.service.IBInstructionRuleService;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRTemplateInstructionService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
-import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
-import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.service.feign.InformationFeignService;
+import javax.annotation.PostConstruct;
 
 /**
  * @author WangHuan
@@ -53,7 +40,7 @@ public class ServiceUtil {
 
     @Autowired
     public IBParamService paramService;
-    
+
     @Autowired
     public InformationFeignService informationFeignService;
 
@@ -64,13 +51,28 @@ public class ServiceUtil {
     public IBSatelliteService satelliteService;
 
     @Autowired
-    public IRTemplateInstructionService templateInstructionService;
+    public IBInstructionService instructionService;
 
     @Autowired
-    public IBInstructionService instructionService;
-    
-    @Autowired
     public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
+
+    @Autowired
+    public IRTemplateBlockCategoryService templateBlockCategoryService;
+
+    @Autowired
+    public IBInstructionBlockCategoryDetailService instructionBlockCategoryDetailService;
+
+    @Autowired
+    public IBBlockCategoryService blockCategoryService;
+
+    @Autowired
+    public IRDataBlockInstructionCategoryTypeService dataBlockInstructionCategoryTypeService;
+
+    @Autowired
+    public IBDataBlockTypeService dataBlockTypeService;
+
+    @Autowired
+    public IBDataBlockTypeDetailService dataBlockTypeDetailService;
 
     @PostConstruct
     public void init() {

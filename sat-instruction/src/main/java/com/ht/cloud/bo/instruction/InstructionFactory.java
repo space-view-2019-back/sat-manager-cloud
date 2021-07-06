@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -121,28 +123,30 @@ public class InstructionFactory {
     }
 
     /**
-     * 根据指令模板和指令配置生成程控指令块
+     * 根据指令模板生成模板指令（遥控注入数据）
      *
-     * @param templateId b_instruction_template表id
-     * @param configMap  模板指令配置项，key-r_template_instruction表id value-用户指令选项
+     * @param templateId 指令模板id
      * @param startTime  任务开始时间
      * @param endTime    任务结束时间
      */
-    public String generateInstructionBlock(Long templateId, Map<Long, String> configMap, String startTime, String endTime) {
+    public List<String> generateTemplateInstruction(Long templateId, String startTime, String endTime, Map<Long, String> idSelectedOptionMap) {
         LocalDateTime start = DateUtil.parseLocalDateTime(startTime, "yyyy-MM-dd HH:mm:ss");
         LocalDateTime end = DateUtil.parseLocalDateTime(endTime, "yyyy-MM-dd HH:mm:ss");
-        return baseInstruction.generateInstructionBlock(templateId, configMap, start, end);
+        return baseInstruction.generateTemplateInstruction(templateId, start, end, idSelectedOptionMap);
     }
 
     /**
-     * 根据指令模板和指令配置生成程控指令块
+     * 根据指令模板生成模板指令（注入数据遥控帧格式）
      *
-     * @param templateId b_instruction_template表id
-     * @param configMap  模板指令配置项，key-r_template_instruction表id value-用户指令选项
+     * @param templateId 指令模板id
      * @param startTime  任务开始时间
      * @param endTime    任务结束时间
      */
-    public String generateInstructionBlock(Long templateId, Map<Long, String> configMap, LocalDateTime startTime, LocalDateTime endTime) {
-        return baseInstruction.generateInstructionBlock(templateId, configMap, startTime, endTime);
+    public List<String> generateTemplateInstructionFrame(Long templateId, String startTime, String endTime, Map<Long, String> idSelectedOptionMap) {
+        List<String> templateInstructionFrameList = new ArrayList<>();
+        this.generateTemplateInstruction(templateId, startTime, endTime, idSelectedOptionMap).forEach(block -> {
+            templateInstructionFrameList.add(this.generateIndirectInstructionFrame(block));
+        });
+        return templateInstructionFrameList;
     }
 }

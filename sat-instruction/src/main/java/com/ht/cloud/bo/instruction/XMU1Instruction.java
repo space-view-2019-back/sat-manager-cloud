@@ -1,14 +1,13 @@
 package com.ht.cloud.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.utils.*;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @program: sat-manager-cloud
@@ -18,10 +17,11 @@ import java.util.Map;
  **/
 
 public class XMU1Instruction extends BaseInstruction {
-
     private final String addressCode = "B447"; // 地址同步字
     private final String satCode = "347"; // 航天器标识字
     private final String xorKey = "146F"; // 异或字
+    private final LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss"); // 基准时间
+
     private final Map<Integer, String> methodCodeMap = new HashMap<Integer, String>() {{
         put(16, "5A");
         put(64, "69");
@@ -71,17 +71,9 @@ public class XMU1Instruction extends BaseInstruction {
         return this.generateInstructionFrame(this.generateIndirectInstructionBlock(indirectIns));
     }
 
-    /**
-     * 根据指令模板和指令配置生成程控指令块
-     *
-     * @param templateId b_instruction_template表id
-     * @param configMap  模板指令配置项，key-r_template_instruction表id value-用户指令选项
-     * @param startTime  任务开始时间
-     * @param endTime    任务结束时间
-     */
     @Override
-    public String generateInstructionBlock(Long templateId, Map<Long, String> configMap, LocalDateTime startTime, LocalDateTime endTime) {
-        /*   *//* 转UTC时间，星上时间是UTC *//*
+    public String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
         if (startTime != null) {
             startTime = startTime.minusHours(8);
         }
@@ -89,88 +81,175 @@ public class XMU1Instruction extends BaseInstruction {
             endTime = endTime.minusHours(8);
         }
 
-        *//* 获取模板指令并加载配置 *//*
-        List<RTemplateInstruction> templateInstructionList = ServiceUtil.util.templateInstructionService.lambdaQuery()
-                .eq(RTemplateInstruction::getTemplateId, templateId)
-                .orderByAsc(RTemplateInstruction::getOffsetTime)
+        List<BInstructionBlockCategoryDetail> categoryDetailList = ServiceUtil.util.instructionBlockCategoryDetailService.lambdaQuery().eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
+                .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
                 .list();
-        List<RTemplateInstruction> configuredTemplateInstructionList = new ArrayList<>(); // 最终处理的指令，给“可选指令”赋值上了instruction_id
-        for (RTemplateInstruction templateInstruction : templateInstructionList) {
-            Integer instructionType = templateInstruction.getInstructionType();
-            if (TemplateInstructionTypeEnum.FIXED_INSTRUCTION.getType().equals(instructionType)) {
-                *//* 固定指令直接加入指令列表 *//*
-                configuredTemplateInstructionList.add(templateInstruction);
-            } else if (TemplateInstructionTypeEnum.SELECTABLE_INSTRUCTION.getType().equals(instructionType)) {
-                *//* 配置类指令根据配置加载 *//*
-                // 校验前台是否传入配置项
-                if (CollectionUtil.isEmpty(configMap)) {
-                    throw new RuntimeException("模板中存在可选指令，但未传入用户配置项！");
-                }
-                // 根据配置项获取对应指令
-                Map<String, Number> optionMap = JacksonUtil.parseObject(templateInstruction.getInstructionOption(), HashMap.class);
-                String selectedConfigName = configMap.get(templateInstruction.getId());
-                if (StrUtil.isBlank(selectedConfigName)) {
-                    throw new RuntimeException("模板中存在可选指令，但存在未选择配置项的指令！");
-                }
-                // 将获取到的指令填充至指令模板
-                long selectedInstructionId = Long.valueOf(optionMap.get(selectedConfigName).toString());
-                if (0L == selectedInstructionId) {// 若指令id为-1，则直接取出此条指令
-                    continue;
-                }
-                templateInstruction.setInstructionId(selectedInstructionId);
-                configuredTemplateInstructionList.add(templateInstruction);
-            } else if (TemplateInstructionTypeEnum.INPUT_INSTRUCTION.getType().equals(instructionType)) {
-                *//* 用户输入类指令根据用户配置生成指令 *//*
-                // 暂未适配。。。。。；
-                continue;
+
+        List<InstructionBlockContent> instructionBlockContents = new ArrayList<>();
+        for (BInstructionBlockCategoryDetail categoryDetail : categoryDetailList) {/* 获取指令内容 */
+            String instructionCode;
+            String instructionOption = categoryDetail.getInstructionOption();
+            String instructionId;
+            switch (categoryDetail.getInstructionType()) {
+                case 1: // 固定指令
+                    instructionId = instructionOption;
+                    break;
+                case 2: // 可选指令:
+                    String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
+                    instructionId = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
+                    break;
+                default:
+                    throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
             }
+            instructionCode = JacksonUtil.parseObject(
+                    ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instructionId).toString()
+                    , BInstruction.class).getContent();
+
+            /* 获取任务时间 */
+            Integer offsetTime = categoryDetail.getOffsetTime();
+            long insBaseTime;
+            switch (categoryDetail.getOffsetTimeType()) {
+                case 1: // 时间偏移量基于任务开始时间
+                    insBaseTime = (long) (Duration.between(baseTime, startTime).toMillis() / 1e3);
+                    break;
+                case 2: // 时间偏移量基于任务结束时间
+                    insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
+                    break;
+                default:
+                    throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
+            }
+            instructionBlockContents.add(new InstructionBlockContent(insBaseTime + offsetTime, instructionCode));
         }
+        return this.generateInstructionBlock(instructionBlockContents);
+    }
 
-        *//* 获取所有指令id *//*
-        Set<Long> instructionIdList = configuredTemplateInstructionList.stream()
-                .map(RTemplateInstruction::getInstructionId).collect(Collectors.toSet());
-
-        *//* 获取key-instructionId value-BInstruction的Map *//*
-        Map<Long, BInstruction> insIdBInsMap = ServiceUtil.util.instructionService.lambdaQuery().in(BInstruction::getId, instructionIdList).list()
-                .stream().collect(Collectors.toMap(BInstruction::getId, e -> e));
-
-        *//* 指令组装为程控指令块 *//*
-        int instructionNum = configuredTemplateInstructionList.size();
-        LocalDateTime base = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss"); // 基准时间
+    @Override
+    public String generateInstructionBlock(List<InstructionBlockContent> instructionBlockContents) {
+        int instructionNum = instructionBlockContents.size();
         StringBuilder stringBuilder = new StringBuilder();
         String sign = "80"; // 程控指令块标识
         String effectiveData = HexUtil.toFixedLengthHexString(8 * instructionNum + 2, 2); // 有效数据长度，8*n+2(n为指令条数)
         String placeHolder = "00"; // 保留字
         String insNum = HexUtil.toFixedLengthHexString(instructionNum, 2); // 指令条数
         stringBuilder.append(sign).append(effectiveData).append(placeHolder).append(insNum);
-        for (RTemplateInstruction tempIns : configuredTemplateInstructionList) {
-            Integer offsetTimeType = tempIns.getOffsetTimeType();
-            *//* 获取指令偏移的基准时间 *//*
-            long insBaseTime = 0;
-            if (offsetTimeType == 1) {
-                *//* 程控指令块中指令时间基于任务开始时间偏移 *//*
-                if (startTime == null) {
-                    throw new RuntimeException("前端传入的startTime为空！");
-                }
-                insBaseTime = (long) (Duration.between(base, startTime).toMillis() / 1e3);
-            } else if (offsetTimeType == 2) {
-                *//* 程控指令块中指令时间基于任务结束时间偏移 *//*
-                if (endTime == null) {
-                    throw new RuntimeException("前端传入的endTime为空！");
-                }
-                insBaseTime = (long) (Duration.between(base, endTime).toMillis() / 1e3);
-            }
-            String insTime = HexUtil.toFixedLengthHexString(insBaseTime + tempIns.getOffsetTime(), 8);
-            stringBuilder.append(insTime).append(insIdBInsMap.get(tempIns.getInstructionId()).getContent());
-        }
 
-        *//* 程控指令块补AA,长须需为249 *//*
+        instructionBlockContents.forEach(instructionBlockContent -> {
+            String insTime = HexUtil.toFixedLengthHexString(instructionBlockContent.getOffsetTime(), 8);
+            stringBuilder.append(insTime).append(instructionBlockContent.getInstructionContent());
+        });
+
+        /* 程控指令块补AA,长须需为249 */
         String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
 
         String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
-        return this.generateInstructionFrame(header + insBlock + errorControlCode);*/
-        return null;
+        return header + insBlock + errorControlCode;
+    }
+
+    @Override
+    public String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (startTime != null) {
+            startTime = startTime.minusHours(8);
+        }
+        if (endTime != null) {
+            endTime = endTime.minusHours(8);
+        }
+
+        /* 获取数据块类型序列表内容 */
+        List<RDataBlockInstructionCategoryType> categoryTypeList = ServiceUtil.util.dataBlockInstructionCategoryTypeService.lambdaQuery()
+                .eq(RDataBlockInstructionCategoryType::getCategoryId, categoryId)
+                .orderByAsc(RDataBlockInstructionCategoryType::getSort).list();
+        /* 获取数据块内容List */
+        Map<Long, List<DataBlockContent>> typeIdContentMap = new HashMap<>();
+        for (RDataBlockInstructionCategoryType categoryType : categoryTypeList) {/* 获取任务时间 */
+            Integer offsetTime = categoryType.getOffsetTime();
+            long insBaseTime;
+            switch (categoryType.getOffsetTimeType()) {
+                case 1: // 时间偏移量基于任务开始时间
+                    insBaseTime = (long) (Duration.between(baseTime, startTime).toMillis() / 1e3);
+                    break;
+                case 2: // 时间偏移量基于任务结束时间
+                    insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
+                    break;
+                default:
+                    throw new RuntimeException("数据块生成异常，不存在的offsetTimeType！");
+            }
+
+            /* 组程控数据块中的具体内容 */
+            BDataBlockType dataBlockType = ServiceUtil.util.dataBlockTypeService.lambdaQuery().eq(BDataBlockType::getId, categoryType.getTypeId()).one();
+            List<BDataBlockTypeDetail> blockTypeDetailList = ServiceUtil.util.dataBlockTypeDetailService.lambdaQuery()
+                    .eq(BDataBlockTypeDetail::getDataBlockTypeId, dataBlockType.getId())
+                    .orderByAsc(BDataBlockTypeDetail::getByteOffset)
+                    .list();
+            List<DataBlockContent> dataBlockContentList = new ArrayList<>();
+            blockTypeDetailList.forEach(blockTypeDetail -> {
+                Long blockTypeDetailId = blockTypeDetail.getId();
+                int hexLen = blockTypeDetail.getByteLength() << 1;
+                String content;
+                String valueOption = blockTypeDetail.getValueOption();
+                switch (blockTypeDetail.getType()) {
+                    case 1: // 固定值
+                        content = StrUtil.padPre(valueOption.toUpperCase(), hexLen, '0');
+                        break;
+                    case 2: { // 可选值
+                        String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
+                        content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
+                    }
+                    break;
+                    case 3: { // 用户输入值
+                        String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
+                        if (selectedOption == null) {
+                            if (valueOption == null) {
+                                throw new RuntimeException("数据块生成异常，自定义输入数据为空！");
+                            } else {
+                                selectedOption = valueOption;
+                            }
+                        }
+                        content = StrUtil.padPre(selectedOption.toUpperCase(), hexLen, '0');
+                    }
+                    break;
+                    default:
+                        throw new RuntimeException("数据块生成异常，不存在的Type！");
+                }
+
+                dataBlockContentList.add(new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content));
+            });
+            typeIdContentMap.put(categoryType.getTypeId(), dataBlockContentList);
+        }
+        return this.generateDataBlock(typeIdContentMap);
+    }
+
+    @Override
+    public String generateDataBlock(Map<Long, List<DataBlockContent>> typeIdContentMap) {
+        int blockNum = typeIdContentMap.size();
+        StringBuilder stringBuilder = new StringBuilder();
+        String sign = "B0"; // 程控指令块标识
+        String placeHolder = "00"; // 保留字
+        String insNum = HexUtil.toFixedLengthHexString(blockNum, 2); // 指令条数
+        stringBuilder.append(sign).append(placeHolder).append(insNum);
+
+        typeIdContentMap.forEach((typeId, dataBlockContentList) -> {
+            StringBuilder blockContent;
+            DataBlockContent current = dataBlockContentList.get(0);
+            /* 当前块条内容先加上虚拟信道号和时间 */
+            blockContent = new StringBuilder(current.getChannelCode() + HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
+            for (DataBlockContent dataBlockContent : dataBlockContentList) {
+                blockContent.append(dataBlockContent.getContent());
+            }
+            /* 判断当前块条内容长度是否够30字节，否则补A */
+            if (blockContent.length() > 60) {
+                throw new RuntimeException("数据块生成异常，数据块中条内容总长度大于30字节！");
+            }
+            stringBuilder.append(StrUtil.padAfter(blockContent.toString(), 60, "A"));
+        });
+
+        /* 程控指令块补AA,长须需为249 */
+        String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
+
+        String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
     }
 
     /**

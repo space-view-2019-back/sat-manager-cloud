@@ -1,7 +1,16 @@
 package com.ht.cloud.bo.instruction;
 
+import com.ht.cloud.entity.BBlockCategory;
+import com.ht.cloud.entity.RTemplateBlockCategory;
+import com.ht.cloud.utils.ServiceUtil;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -40,13 +49,115 @@ public abstract class BaseInstruction {
     public abstract String generateInstructionFrame(String data);
 
     /**
-     * 根据指令模板和指令配置生成程控指令块
+     * 根据指令模板生成模板指令
      *
-     * @param templateId b_instruction_template表id
-     * @param configMap  模板指令配置项，key-r_template_instruction表id value-用户指令选项
+     * @param templateId 指令模板id
      * @param startTime  任务开始时间
      * @param endTime    任务结束时间
      */
-    public abstract String generateInstructionBlock(Long templateId, Map<Long, String> configMap, LocalDateTime startTime, LocalDateTime endTime);
+    public List<String> generateTemplateInstruction(Long templateId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 获取块类型id */
+        List<Long> blockCategoryIdList = ServiceUtil.util.templateBlockCategoryService.lambdaQuery().eq(RTemplateBlockCategory::getInstructionTemplateId, templateId)
+                .orderByAsc(RTemplateBlockCategory::getBlockCategorySort).list()
+                .stream().map(RTemplateBlockCategory::getBlockCategoryId).collect(Collectors.toList());
+        /* 获取对应的块类型，确保数组顺序与blockCategorySort一致 */
+        List<BBlockCategory> blockCategoryList = new ArrayList<>();
+        Map<Long, BBlockCategory> idBlockCategoryMap = ServiceUtil.util.blockCategoryService.lambdaQuery().in(BBlockCategory::getId, blockCategoryIdList).list()
+                .stream().collect(Collectors.toMap(BBlockCategory::getId, e -> e));
+        blockCategoryIdList.forEach(blockCategoryId -> {
+            blockCategoryList.add(idBlockCategoryMap.get(blockCategoryId));
+        });
+        /* 根据块类型组装指令块或数据块 */
+        List<String> templateInstructionList = new ArrayList<>();
+        blockCategoryList.forEach(blockCategory -> {
+            Long categoryId = blockCategory.getId();
+            Integer type = blockCategory.getType();
+            String instruction;
+            switch (type) {
+                case 1: // 程控指令块:
+                    instruction = this.generateInstructionBlock(categoryId, startTime, endTime, idSelectedOptionMap);
+                    break;
+                case 2: // 程控数据块:
+                    instruction = this.generateDataBlock(categoryId, startTime, endTime, idSelectedOptionMap);
+                    break;
+                default:
+                    throw new RuntimeException("不存在的指令类型！");
+            }
+            templateInstructionList.add(instruction);
+        });
+        return templateInstructionList;
+    }
 
+    /**
+     * 根据指令模板和指令配置生成程控指令块（遥控注入数据）
+     *
+     * @param templateId          b_instruction_template表id
+     * @param startTime           任务开始时间
+     * @param endTime             任务结束时间
+     * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
+     */
+    public abstract String generateInstructionBlock(Long templateId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
+
+    /**
+     * 生成程控数据块（遥控注入数据）
+     *
+     * @param instructionBlockContents 指令块内容List
+     */
+    public abstract String generateInstructionBlock(List<InstructionBlockContent> instructionBlockContents);
+
+    /**
+     * 生成程控数据块（遥控注入数据）
+     *
+     * @param categoryId          块种类表id
+     * @param startTime           任务开始时间
+     * @param endTime             任务结束时间
+     * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
+     */
+    public abstract String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
+
+    /**
+     * 生成程控数据块（遥控注入数据）
+     *
+     * @param typeIdContentMap key-typeId,value-对应数据块type内容List
+     */
+    public abstract String generateDataBlock(Map<Long, List<DataBlockContent>> typeIdContentMap);
+
+    /**
+     * 指令块内容内部类
+     */
+    @Data
+    @AllArgsConstructor
+    class InstructionBlockContent {
+        /**
+         * 时间偏移量
+         */
+        private Long offsetTime;
+
+        /**
+         * 间接指令内容
+         */
+        private String instructionContent;
+    }
+
+    /**
+     * 数据块内容内部类
+     */
+    @Data
+    @AllArgsConstructor
+    class DataBlockContent {
+        /**
+         * 虚拟信道识别字
+         */
+        private String channelCode;
+
+        /**
+         * 时间偏移量
+         */
+        private Long offsetTime;
+
+        /**
+         * 程控数据块内容
+         */
+        private String content;
+    }
 }

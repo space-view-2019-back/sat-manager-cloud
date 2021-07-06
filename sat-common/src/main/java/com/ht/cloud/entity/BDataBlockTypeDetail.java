@@ -33,7 +33,7 @@ public class BDataBlockTypeDetail implements Serializable {
     private String description;
 
     /**
-     * 参数类型 1-固定值 2-用户输入值 3-可选值
+     * 参数类型 1-固定值 2-可选值 3-用户输入值
      */
     private Integer type;
 
@@ -43,7 +43,10 @@ public class BDataBlockTypeDetail implements Serializable {
     private Integer valueType;
 
     /**
-     * 参数值，十六进制，若type=1则此字段存储固定值,若type=3，则选用此字段内容作用可选值
+     * 参数值，十六进制，
+     * 若type=1，则此字段存储固定值
+     * 若type=2，则选用此字段内容作用可选值
+     * 若type=3，则此字段作为默认值
      */
     private String valueOption;
 
@@ -60,12 +63,12 @@ public class BDataBlockTypeDetail implements Serializable {
     /**
      * 参数字节偏移量
      */
-    private Integer offset;
+    private Integer byteOffset;
 
     /**
      * 参数字节长度
      */
-    private Integer length;
+    private Integer byteLength;
 
     /**
      * 数据块类型表id，对应b_data_block_type表id

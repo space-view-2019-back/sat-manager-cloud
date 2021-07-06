@@ -20,7 +20,7 @@ public class RedisGlobalConstant {
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
      */
-    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTelemetryFormat";
+    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTELEMETRYFORMAT";
 
     /**
      * key-satelliteId field-pkgFlag value-bPkgJson
@@ -69,7 +69,7 @@ public class RedisGlobalConstant {
      * key-b_satellite id value - b_satellite
      */
     public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
-    
+
     /**
      * key-b_satellite id value - b_satellite
      */
@@ -147,7 +147,7 @@ public class RedisGlobalConstant {
      */
     public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION = "SMC:INFORMATION:RECEIVE:PROVIDER%s:STATION:SATELLITE%s";
 
-    
+
     /**
      * key-server name INFORMATION 卫星接受遥测帧开始时间
      */
@@ -192,7 +192,7 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID = "SMC:HEALTHMONITOR:PARAMRULE:RULEID";
-    
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
     /**
      * KEY SATELLITE_ID 获取paramdate
@@ -281,19 +281,22 @@ public class RedisGlobalConstant {
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
     public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID:%s";
-    
-    
+
+    /**
+     * field-instructionId,value-BInstruction的Map
+     */
+    public static String HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION = "SMC:INSTRUCTION:INSTRUCTIONID:BINSTRUCTION";
     /* ====================sat-task======================= */
-    
+
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
     public static String HASH_SMC_TASK_STATION_PROVIDER = "SMC:TASK:STATION:PROVIDER";
-    
+
     /**
      * 角色缓存
      */
     public static String HASH_SMC_TASK_ROLE = "SMC:TASK:ROLE";
-    
+
 
 }

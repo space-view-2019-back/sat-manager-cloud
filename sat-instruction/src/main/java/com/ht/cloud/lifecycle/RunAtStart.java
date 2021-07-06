@@ -1,4 +1,4 @@
-package com.ht.cloud.lifeCycle;
+package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
@@ -35,13 +35,14 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.cacheIntruction();
+        this.cacheSatelliteIdInstruction();
+        this.cacheInstructionIdBInstructionMap();
     }
 
     /**
      * 缓存圈次 key satelliteId  HASH_SMC_INSTRUCTION_SATELLITE_ID
      */
-    public void cacheIntruction() {
+    public void cacheSatelliteIdInstruction() {
         List<BInstruction> list = instructionService.list();
         Map<Long, List<BInstruction>> instructionMap = list.stream().collect(Collectors.groupingBy(BInstruction::getSatelliteId));
         Map<String, String> satelliteInsMap = new HashMap<>();
@@ -49,6 +50,14 @@ public class RunAtStart implements ApplicationRunner {
             satelliteInsMap.put(String.valueOf(key), JacksonUtil.toJsonString(Ins));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, satelliteInsMap);
+    }
+
+    /**
+     * 缓存key-instructionId,value-BInstruction的Map
+     */
+    public void cacheInstructionIdBInstructionMap() {
+        Map<String, String> IdBInstructionMap = instructionService.list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, IdBInstructionMap);
     }
 }
 
