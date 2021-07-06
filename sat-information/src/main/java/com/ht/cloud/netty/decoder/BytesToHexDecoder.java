@@ -1,12 +1,11 @@
 package com.ht.cloud.netty.decoder;
 
-import java.util.List;
-
 import com.ht.cloud.utils.HexUtil;
-
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToMessageDecoder;
+
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -24,6 +23,6 @@ public class BytesToHexDecoder extends MessageToMessageDecoder<ByteBuf> {
             return;
         }
         int hexLen = b.length << 1;
-        out.add(HexUtil.bytesToFixedLenthHex(b, hexLen));
+        out.add(HexUtil.bytesToFixedLengthHex(b, hexLen));
     }
 }

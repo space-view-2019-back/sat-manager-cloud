@@ -110,10 +110,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * byte[] to Hex String
      */
-    public static String bytesToFixedLenthHex(byte[] byteArray,int length) {
+    public static String bytesToFixedLengthHex(byte[] byteArray, int length) {
         return StrUtil.padPre(new BigInteger(1, byteArray).toString(16).toUpperCase(), length, '0');
     }
-    
+
     /**
      * byte[] to Bin String
      */
@@ -192,9 +192,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         result = result.replaceAll("[\u0000]", "0");
         return result;
     }
-    
+
     /**
      * 高低位反转
+     *
      * @param hex 十六进制字符串
      * @return
      */
