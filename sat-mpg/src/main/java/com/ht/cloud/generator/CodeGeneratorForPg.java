@@ -45,11 +45,11 @@ public class CodeGeneratorForPg {
 
         // 数据源配置
         DataSourceConfig dsc = new DataSourceConfig();
-        dsc.setUrl("jdbc:postgresql://139.9.206.20:5432/satmanager_cloud");
+        dsc.setUrl("jdbc:postgresql://139.9.206.20:6432/satmanager_cloud");
         // dsc.setSchemaName("public");
         dsc.setDriverName("org.postgresql.Driver");
-        dsc.setUsername("postgres");
-        dsc.setPassword("123456");
+        dsc.setUsername("root");
+        dsc.setPassword("qxsjcloud");
         mpg.setDataSource(dsc);
 
         // 包配置
