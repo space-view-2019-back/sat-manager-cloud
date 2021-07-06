@@ -1,12 +1,12 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -14,7 +14,7 @@ import lombok.EqualsAndHashCode;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-05-10
+ * @since 2021-07-06
  */
 @Data
 @EqualsAndHashCode(callSuper = false)

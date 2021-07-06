@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author JiachengLai
- * @since 2021-05-10
+ * @since 2021-07-06
  */
 @Service
 public class BInstructionTemplateServiceImpl extends ServiceImpl<BInstructionTemplateMapper, BInstructionTemplate> implements IBInstructionTemplateService {

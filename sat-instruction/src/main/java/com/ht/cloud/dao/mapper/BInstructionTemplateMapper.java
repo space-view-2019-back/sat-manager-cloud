@@ -5,11 +5,11 @@ import com.ht.cloud.entity.BInstructionTemplate;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
- * @author LJH
- * @since 2021-05-10
+ * @author JiachengLai
+ * @since 2021-07-06
  */
 public interface BInstructionTemplateMapper extends BaseMapper<BInstructionTemplate> {
 

@@ -1,16 +1,14 @@
 package com.ht.cloud.bo.instruction;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.RTemplateInstruction;
-import com.ht.cloud.enums.TemplateInstructionTypeEnum;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.StrUtil;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -80,7 +78,7 @@ public class BNU1Instruction extends BaseInstruction {
      */
     @Override
     public String generateInstructionBlock(Long templateId, Map<Long, String> configMap, LocalDateTime startTime, LocalDateTime endTime) {
-        /* 转UTC时间，星上时间是UTC */
+        /* *//* 转UTC时间，星上时间是UTC *//*
         if (startTime != null) {
             startTime = startTime.minusHours(8);
         }
@@ -88,7 +86,7 @@ public class BNU1Instruction extends BaseInstruction {
             endTime = endTime.minusHours(8);
         }
 
-        /* 获取模板指令并加载配置 */
+        *//* 获取模板指令并加载配置 *//*
         List<RTemplateInstruction> templateInstructionList = ServiceUtil.util.templateInstructionService.lambdaQuery()
                 .eq(RTemplateInstruction::getTemplateId, templateId)
                 .orderByAsc(RTemplateInstruction::getOffsetTime)
@@ -97,10 +95,10 @@ public class BNU1Instruction extends BaseInstruction {
         for (RTemplateInstruction templateInstruction : templateInstructionList) {
             Integer instructionType = templateInstruction.getInstructionType();
             if (TemplateInstructionTypeEnum.FIXED_INSTRUCTION.getType().equals(instructionType)) {
-                /* 固定指令直接加入指令列表 */
+                *//* 固定指令直接加入指令列表 *//*
                 configuredTemplateInstructionList.add(templateInstruction);
             } else if (TemplateInstructionTypeEnum.SELECTABLE_INSTRUCTION.getType().equals(instructionType)) {
-                /* 配置类指令根据配置加载 */
+                *//* 配置类指令根据配置加载 *//*
                 // 校验前台是否传入配置项
                 if (CollectionUtil.isEmpty(configMap)) {
                     throw new RuntimeException("模板中存在可选指令，但未传入用户配置项！");
@@ -119,21 +117,21 @@ public class BNU1Instruction extends BaseInstruction {
                 templateInstruction.setInstructionId(selectedInstructionId);
                 configuredTemplateInstructionList.add(templateInstruction);
             } else if (TemplateInstructionTypeEnum.INPUT_INSTRUCTION.getType().equals(instructionType)) {
-                /* 用户输入类指令根据用户配置生成指令 */
+                *//* 用户输入类指令根据用户配置生成指令 *//*
                 // 暂未适配。。。。。；
                 continue;
             }
         }
 
-        /* 获取所有指令id */
+        *//* 获取所有指令id *//*
         Set<Long> instructionIdList = configuredTemplateInstructionList.stream()
                 .map(RTemplateInstruction::getInstructionId).collect(Collectors.toSet());
 
-        /* 获取key-instructionId value-BInstruction的Map */
+        *//* 获取key-instructionId value-BInstruction的Map *//*
         Map<Long, BInstruction> insIdBInsMap = ServiceUtil.util.instructionService.lambdaQuery().in(BInstruction::getId, instructionIdList).list()
                 .stream().collect(Collectors.toMap(BInstruction::getId, e -> e));
 
-        /* 指令组装为程控指令块 */
+        *//* 指令组装为程控指令块 *//*
         int instructionNum = configuredTemplateInstructionList.size();
         LocalDateTime base = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss"); // 基准时间
         StringBuilder stringBuilder = new StringBuilder();
@@ -144,16 +142,16 @@ public class BNU1Instruction extends BaseInstruction {
         stringBuilder.append(sign).append(effectiveData).append(placeHolder).append(insNum);
         for (RTemplateInstruction tempIns : configuredTemplateInstructionList) {
             Integer offsetTimeType = tempIns.getOffsetTimeType();
-            /* 获取指令偏移的基准时间 */
+            *//* 获取指令偏移的基准时间 *//*
             long insBaseTime = 0;
             if (offsetTimeType == 1) {
-                /* 程控指令块中指令时间基于任务开始时间偏移 */
+                *//* 程控指令块中指令时间基于任务开始时间偏移 *//*
                 if (startTime == null) {
                     throw new RuntimeException("前端传入的startTime为空！");
                 }
                 insBaseTime = (long) (Duration.between(base, startTime).toMillis() / 1e3);
             } else if (offsetTimeType == 2) {
-                /* 程控指令块中指令时间基于任务结束时间偏移 */
+                *//* 程控指令块中指令时间基于任务结束时间偏移 *//*
                 if (endTime == null) {
                     throw new RuntimeException("前端传入的endTime为空！");
                 }
@@ -163,12 +161,13 @@ public class BNU1Instruction extends BaseInstruction {
             stringBuilder.append(insTime).append(insIdBInsMap.get(tempIns.getInstructionId()).getContent());
         }
 
-        /* 程控指令块补AA,长须需为249 */
+        *//* 程控指令块补AA,长须需为249 *//*
         String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
 
         String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
-        return this.generateInstructionFrame(header + insBlock + errorControlCode);
+        return this.generateInstructionFrame(header + insBlock + errorControlCode);*/
+        return null;
     }
 
     /**
