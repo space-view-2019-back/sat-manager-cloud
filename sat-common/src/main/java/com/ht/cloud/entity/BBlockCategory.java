@@ -1,11 +1,13 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * <p>
@@ -47,5 +49,15 @@ public class BBlockCategory implements Serializable {
      */
     private Long satelliteId;
 
+    /**
+     * 某一数据块类型中的指令详情
+     */
+    @TableField(exist = false)
+    private List<BInstructionBlockCategoryDetail> instructionBlockCategoryDetailList;
 
+    /**
+     * 某一指令块类型中的数据块内容类型详情
+     */
+    @TableField(exist = false)
+    private List<RDataBlockInstructionCategoryType> dataBlockInstructionCategoryTypeList;
 }

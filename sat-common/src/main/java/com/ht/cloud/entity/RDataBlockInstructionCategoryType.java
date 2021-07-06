@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -62,5 +63,9 @@ public class RDataBlockInstructionCategoryType implements Serializable {
      */
     private Integer sort;
 
-
+    /**
+     * typeId对应的数据块类型
+     */
+    @TableField(exist = false)
+    private BDataBlockType dataBlockType;
 }
