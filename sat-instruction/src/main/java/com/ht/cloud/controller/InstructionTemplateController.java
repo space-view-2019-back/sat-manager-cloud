@@ -2,14 +2,19 @@ package com.ht.cloud.controller;
 
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.instruction.InstructionFactory;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -71,6 +76,15 @@ public class InstructionTemplateController {
                                 .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
                                 .list();
                         blockCategory.setInstructionBlockCategoryDetailList(instructionBlockCategoryDetails);
+                        instructionBlockCategoryDetails.forEach(instructionBlockCategoryDetail -> {
+                            if (instructionBlockCategoryDetail.getInstructionType() == 1) {
+                                String insId = instructionBlockCategoryDetail.getInstructionOption();
+                                BInstruction instruction = JacksonUtil.parseObject(
+                                        ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, insId).toString()
+                                        , BInstruction.class);
+                                instructionBlockCategoryDetail.setInstruction(instruction);
+                            }
+                        });
                         break;
                     case 2:
                         List<RDataBlockInstructionCategoryType> dataBlockInstructionCategoryTypes = ServiceUtil.util.dataBlockInstructionCategoryTypeService.lambdaQuery()
@@ -95,5 +109,30 @@ public class InstructionTemplateController {
             });
         });
         return CommonResponse.success(instructionTemplates);
+    }
+
+    /**
+     * 根据指令模板生成模板指令
+     *
+     * @param satelliteId             卫星id
+     * @param templateId              指令模板id
+     * @param startTime               任务开始时间
+     * @param endTime                 任务结束时间
+     * @param idSelectedOptionMapJson key-b_instruction_block_category_detail或b_data_block_type_detail表id value-用户的选项或输入值
+     */
+    @RequestMapping(value = "/generateTemplateInstruction")
+    public CommonResponse<?> generateTemplateInstruction(Long satelliteId, Long templateId
+            , String startTime, String endTime, @RequestParam("idSelectedOptionMap") String idSelectedOptionMapJson) {
+        try {
+            Map<Long, String> idSelectedOptionMap = new HashMap<>();
+            JacksonUtil.parseObject(idSelectedOptionMapJson, HashMap.class).forEach((key, value) -> {
+                idSelectedOptionMap.put(Long.parseLong(key.toString()), value.toString());
+            });
+            List<String> instructions = new InstructionFactory(satelliteId).generateTemplateInstruction(templateId,
+                    startTime, endTime, idSelectedOptionMap);
+            return CommonResponse.success(instructions);
+        } catch (Exception e) {
+            return CommonResponse.error(e.getMessage());
+        }
     }
 }
