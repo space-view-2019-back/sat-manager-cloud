@@ -67,18 +67,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0/30 * * * * ?")
     public void tmpRefreshTelemetryTcp() {
-        final String redisKey = Thread.currentThread().getStackTrace()[1].getClassName();
-        if (!redisService.hasKey(redisKey)) {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    refreshTelemetryTcp();
-                } catch (Exception e) {
-                    log.error(e.getMessage(), e);
-                } finally {
-                    redisService.del(redisKey);
-                }
-            });
-        }
+        refreshTelemetryTcp();
     }
 
     private void refreshTelemetryTcp() {
@@ -123,7 +112,11 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0 0 * * * ?")
     public void tmpRefreshTleInfo() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            TleUtil.getLatestTleData();
+            try {
+                TleUtil.getLatestTleData();
+            }catch (Exception e) {
+                log.error(e.getMessage(), e);
+            }
         });
     }
 

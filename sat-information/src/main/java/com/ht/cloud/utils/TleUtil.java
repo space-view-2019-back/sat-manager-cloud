@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -44,13 +45,13 @@ import lombok.extern.slf4j.Slf4j;
 public class TleUtil {
 
     public static BTle getTLEByCatId(String catId) throws Exception {
-        String response = new RestTemplate()
-            .getForObject("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={1}", String.class, catId);
+        String response = new RestTemplate(getRequestFactory())
+                .getForObject("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={1}", String.class, catId);
         String[] split = response.split("\r\n");
 
         /* 获取catId所对应卫星id */
         BSatellite satellite = ServiceUtil.util.satelliteService.lambdaQuery()
-            .select(BSatellite::getId, BSatellite::getCnName).eq(BSatellite::getCatalogNumber, catId).one();
+                .select(BSatellite::getId, BSatellite::getCnName).eq(BSatellite::getCatalogNumber, catId).one();
 
         /* 填充BTle对象 */
         BTle tle = new BTle();
@@ -70,6 +71,14 @@ public class TleUtil {
         return tle;
     }
 
+    private static SimpleClientHttpRequestFactory getRequestFactory() {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(30000);// 设置连接超时
+        requestFactory.setReadTimeout(30000); // 设置读取超时
+        return requestFactory;
+    }
+
+
     public static List<BTle> getTLEByCatIds(List<String> catIdList) throws Exception {
         /* 抓包用配置 */
         // System.setProperty("http.proxyHost", "127.0.0.1");
@@ -77,7 +86,7 @@ public class TleUtil {
         // System.setProperty("http.proxyPort", "8888");
         // System.setProperty("https.proxyPort", "8888");
         /* 调用登录API */
-        RestTemplate restTemplate = new RestTemplate();
+        RestTemplate restTemplate = new RestTemplate(getRequestFactory());
         restTemplate.getMessageConverters().add(new StringHttpMessageConverter(StandardCharsets.UTF_8));
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
@@ -85,7 +94,7 @@ public class TleUtil {
         postParameters.add("identity", "is.jiacheng@gmail.com");
         postParameters.add("password", "lai640524640524");
         ResponseEntity<String> loginResp =
-            restTemplate.postForEntity("https://www.space-track.org/ajaxauth/login", postParameters, String.class);
+                restTemplate.postForEntity("https://www.space-track.org/ajaxauth/login", postParameters, String.class);
         // 拿到登陆ResponseHeader中的cookie
         String loginRespCookie = loginResp.getHeaders().get("Set-Cookie").toString().split(";")[0].substring(1);
 
@@ -95,7 +104,7 @@ public class TleUtil {
         tleHeaders.add(HttpHeaders.COOKIE, loginRespCookie);
         HttpEntity<String> tleRequestEntity = new HttpEntity<>(tleHeaders);
 
-        restTemplate = new RestTemplate();
+        restTemplate = new RestTemplate(getRequestFactory());
         List<HttpMessageConverter<?>> messageConverters = new ArrayList<>();
         MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
         converter.setSupportedMediaTypes(Collections.singletonList(MediaType.ALL));
@@ -105,19 +114,19 @@ public class TleUtil {
         // 获取卫星ID
         String catIdArrStr = String.join(",", catIdList);
         ResponseEntity<Object[]> resEntity = restTemplate.exchange(
-            "https://www.space-track.org//basicspacedata/query/class/tle_latest/ORDINAL/1/NORAD_CAT_ID/{catIdArrStr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/",
-            HttpMethod.GET, tleRequestEntity, Object[].class, catIdArrStr);
+                "https://www.space-track.org//basicspacedata/query/class/tle_latest/ORDINAL/1/NORAD_CAT_ID/{catIdArrStr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/",
+                HttpMethod.GET, tleRequestEntity, Object[].class, catIdArrStr);
 
         /* 调用登出API */
         restTemplate = new RestTemplate();
         restTemplate.getMessageConverters().add(new StringHttpMessageConverter(StandardCharsets.UTF_8));
         restTemplate.exchange("https://www.space-track.org/ajaxauth/logout", HttpMethod.GET, tleRequestEntity,
-            String.class);
+                String.class);
 
         /* TLE数据处理 */
         List<BTle> tleList = new ArrayList<>();
         for (Object respObj : resEntity.getBody()) {
-            LinkedHashMap respObjMap = (LinkedHashMap)respObj;
+            LinkedHashMap respObjMap = (LinkedHashMap) respObj;
             // String name = respObjMap.get("OBJECT_NAME").toString();
             String tleLine1 = respObjMap.get("TLE_LINE1").toString();
             String tleLine2 = respObjMap.get("TLE_LINE2").toString();
@@ -139,7 +148,7 @@ public class TleUtil {
 
     public static void getLatestTleData() {
         List<BSatellite> satelliteList =
-            ServiceUtil.util.satelliteService.lambdaQuery().ge(BSatellite::getCatalogNumber, StringUtils.EMPTY).list();
+                ServiceUtil.util.satelliteService.lambdaQuery().ge(BSatellite::getCatalogNumber, StringUtils.EMPTY).list();
         List<String> catList = satelliteList.stream().map(BSatellite::getCatalogNumber).collect(Collectors.toList());
         /* 通过space-track批量获取TLE数据 */
         try {
@@ -149,12 +158,12 @@ public class TleUtil {
             // tle数据进缓存
             tleList.forEach(item -> {
                 ServiceUtil.util.redisService.set(
-                    String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getSatelliteId()),
-                    JacksonUtil.toJsonString(item));
+                        String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getSatelliteId()),
+                        JacksonUtil.toJsonString(item));
             });
             // 推送至日志MQ
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN,
-                JacksonUtil.toJsonString(tleList), null, null);
+                    JacksonUtil.toJsonString(tleList), null, null);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         } catch (Exception e) {
             e.printStackTrace();
@@ -166,11 +175,11 @@ public class TleUtil {
                     tle = TleUtil.getTLEByCatId(item.getCatalogNumber());
                     ServiceUtil.util.tleService.save(tle);
                     ServiceUtil.util.redisService.set(
-                        String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()),
-                        JacksonUtil.toJsonString(tle));
+                            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_BTLE_ID, item.getId()),
+                            JacksonUtil.toJsonString(tle));
                     // 推送至日志MQ
                     SServiceLog log =
-                        ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tle, null, item.getId());
+                            ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_TLE_GAIN, tle, null, item.getId());
                     ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
                 } catch (Exception e2) {
                     log.error("备份方案失败..{}", e2.getMessage());
