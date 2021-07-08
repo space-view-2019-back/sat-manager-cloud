@@ -120,7 +120,7 @@ public class UserSubscribeController {
     public CommonResponse<Object> querySubscribeInfo(String queryCondition, HttpServletRequest request) {
         QueryParamBO queryParamBO = JacksonUtil.parseObject(queryCondition, QueryParamBO.class);
         Long userId1 = Objects.requireNonNull(AuthUtil.getUserInfo(request)).getId();
-        RUserRole userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).one();
+        List<RUserRole> userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).eq(RUserRole::getRoleId, 1).list();
         List<Long> userIds = queryParamBO.getUserIds();
         List<Long> satIds = queryParamBO.getSatelliteIds();
         List<Long> paramIds = queryParamBO.getParamIds();
@@ -129,7 +129,7 @@ public class UserSubscribeController {
             //首先判断目前登录的人员是否是管理员身份
             /*判断是否有卫星id*/
             if (null != satIds && satIds.size() > 0) {
-                if (userRole.getRoleId() == 1) {
+                if (userRole.size() > 0) {
                     //通过satId获取所有用户订阅
                     Map<Long, Map<Long, List<BParam>>> userParam = new HashMap<>();
                     if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
@@ -153,7 +153,8 @@ public class UserSubscribeController {
                         userParam.putAll(userParamDetail);
                     }
                     return CommonResponse.success(userParam);
-                } else {//如果是普通用户,仅可以查看自己的订阅信息
+                } else {
+                    //如果是普通用户,仅可以查看自己的订阅信息
                     List<RUserParam> userParams = new ArrayList<>();
                     for (Long satId : satIds) {
                         List<RUserParam> userPar = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId1).eq(RUserParam::getSatelliteId, satId).list();
@@ -165,7 +166,7 @@ public class UserSubscribeController {
             } else {
                 Map<Long, Map<Long, List<BParam>>> userParam = new HashMap<>();
                 //如果是管理员登录,则查看其他用户的订阅信息,如果是普通用户,仅可以查看自己的订阅信息
-                if (userRole.getRoleId() == 1) {
+                if (userRole.size() > 0) {
                     if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                         for (Long userId : userIds) {
                             Map<Long, Map<Long, List<BParam>>> maps = generateParamMap(userId);
@@ -183,7 +184,7 @@ public class UserSubscribeController {
             }
         } else if (queryParamBO.getQueryType() == 2) {
             /*用户订阅卫星信息*/
-            if (userRole.getRoleId() == 1) {
+            if (userRole.size() > 0) {
                 //管理员
                 if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                     Map<Long, List<BSatellite>> userSatMap = new HashMap<>();
@@ -221,37 +222,46 @@ public class UserSubscribeController {
                 return CommonResponse.success(userSatMap);
             }
         } else {
-            /*卫星id不为空,但是paramId为空,查询卫星信息*/
-            if (CollectionUtil.isNotEmpty(satIds) && satIds.size() > 0 && CollectionUtil.isEmpty(paramIds) || paramIds.size() == 0) {
-                Map<Long, List<SUser>> satUserMap = new HashMap<>();
-                List<Long> satelliteIds = queryParamBO.getSatelliteIds();
-                for (Long satelliteId : satelliteIds) {
-                    List<RUserParam> userSatList = userParamService.queryUserSat(satelliteId);
-                    List<SUser> users = new ArrayList<>();
-                    for (RUserParam userParam : userSatList) {
-                        SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
-                        users.add(user);
+            /*查询卫星或参数被订阅情况,仅支持管理员操作*/
+            /*卫星id不为空,但是paramId为空,仅查询卫星被订阅信息*/
+            //此功能仅支持管理员操作
+            if (userRole.size() > 0) {
+                if (CollectionUtil.isNotEmpty(satIds) && satIds.size() > 0 && paramIds.size() == 0) {
+                    Map<Long, List<SUser>> satUserMap = new HashMap<>();
+                    List<Long> satelliteIds = queryParamBO.getSatelliteIds();
+                    for (Long satelliteId : satelliteIds) {
+                        List<RUserParam> userSatList = userParamService.queryUserSat(satelliteId);
+                        List<SUser> users = new ArrayList<>();
+                        for (RUserParam userParam : userSatList) {
+                            SUser user = userService.lambdaQuery().eq(SUser::getId, userParam.getUserId()).one();
+                            user.setPassword(null);
+                            users.add(user);
+                        }
+                        satUserMap.put(satelliteId, users);
                     }
-                    satUserMap.put(satelliteId, users);
-                }
-                return CommonResponse.success(satUserMap);
-            } else if (CollectionUtil.isEmpty(satIds) || satIds.size() == 0 && CollectionUtil.isNotEmpty(paramIds) && paramIds.size() > 0) {
-                /*查看参数被订阅信息*/
-                Map<Long, List<SUser>> map = new HashMap<>();
-                for (Long paramId : paramIds) {
-                    List<SUser> users = new ArrayList<>();
-                    List<RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
-                    for (RUserParam userParam : userParams) {
-                        Object object = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_USER, String.valueOf(userParam.getUserId()));
-                        SUser user = JacksonUtil.parseObject(object.toString(), SUser.class);
-                        users.add(user);
+                    return CommonResponse.success(satUserMap);
+                } else if (CollectionUtil.isEmpty(satIds) || 0 == satIds.size() && CollectionUtil.isNotEmpty(paramIds) && paramIds.size() > 0) {
+                    /*卫星id为空 参数id不为空,则查询参数被订阅信息*/
+                    Map<Long, List<SUser>> map = new HashMap<>();
+                    for (Long paramId : paramIds) {
+                        List<SUser> users = new ArrayList<>();
+                        List<RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getParamId, paramId).list();
+                        for (RUserParam userParam : userParams) {
+                            Object object = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_USER, String.valueOf(userParam.getUserId()));
+                            SUser user = JacksonUtil.parseObject(object.toString(), SUser.class);
+                            user.setPassword(null);
+                            users.add(user);
+                        }
+                        map.put(paramId, users);
                     }
-                    map.put(paramId, users);
+                    return CommonResponse.success(map);
+                } else {
+                    //不支持此查询条件下同时传卫星id和参数id
+                    return CommonResponse.success("参数错误");
                 }
-                return CommonResponse.success(map);
-            } else {
-                return CommonResponse.error("");
             }
+            return CommonResponse.validateError("仅支持管理员操作");
+
         }
     }
 
