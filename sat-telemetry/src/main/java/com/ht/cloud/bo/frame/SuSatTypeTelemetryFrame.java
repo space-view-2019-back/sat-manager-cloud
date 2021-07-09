@@ -251,7 +251,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 如果遥测帧连续 */
         if (this.isContinuous()) {
             // 与上一遥测帧剩余数据拼接
-            this.allPackageData = this.preFrame.getRemainingData() + this.decryptedData;
+            String remainingData = this.preFrame.getRemainingData();
+            this.allPackageData = (remainingData == null ? "" : remainingData) + this.decryptedData;
             return;
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
