@@ -195,6 +195,7 @@ public class XMU1Instruction extends BaseInstruction {
                     case 2: { // 可选值
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
                         content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
+                        content = StrUtil.padPre(content.toUpperCase(), hexLen, '0');
                     }
                     break;
                     case 3: { // 用户输入值

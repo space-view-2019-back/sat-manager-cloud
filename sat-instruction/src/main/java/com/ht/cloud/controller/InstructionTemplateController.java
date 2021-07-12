@@ -8,6 +8,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/instructionTemplate")
 public class InstructionTemplateController {
@@ -132,6 +134,7 @@ public class InstructionTemplateController {
                     startTime, endTime, idSelectedOptionMap);
             return CommonResponse.success(instructions);
         } catch (Exception e) {
+            log.error("模板指令生成错误！", e);
             return CommonResponse.error(e.getMessage());
         }
     }
