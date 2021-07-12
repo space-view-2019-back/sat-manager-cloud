@@ -3,6 +3,7 @@ package com.ht.cloud;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -58,13 +59,18 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IMSBSpecService msBSpecService;
 
-    private final Long satelliteId = 1L;
+    @Autowired
+    private IMSBCommandService msBCommandService;
+
+    @Autowired
+    private IPGBInstructionService pgBInstructionService;
 
     /**
      * 迁移b_param表数据
      */
     @Test
     public void migrateBParam() {
+        final Long satelliteId = 1L;
         List<PGBParam> pgParams = pgIBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
         List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
@@ -127,6 +133,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurve() {
+        final Long satelliteId = 1L;
         /* 移除pg原数据 */
         pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurve  */
@@ -150,6 +157,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurvePoint() {
+        final Long satelliteId = 1L;
         /* 移除pg原数据 */
         pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurvePoint  */
@@ -173,6 +181,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBPackage() {
+        final Long satelliteId = 1L;
         /* 移除pg原数据 */
         pgBPackageService.lambdaUpdate().eq(PGBPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
@@ -198,6 +207,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBSpec() {
+        final Long satelliteId = 1L;
         /* 移除pg原数据 */
         pgBSpecService.lambdaUpdate().eq(PGBSpec::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BSpec  */
@@ -219,5 +229,56 @@ public class SatDataMigrateApplicationTests {
             pgBSpecList.add(pgBSpec);
         });
         pgBSpecService.saveBatch(pgBSpecList);
+    }
+
+    /**
+     * 迁移指令表
+     */
+    @Test
+    public void migrateBCommand() {
+        final Long satelliteId = 2L;
+        final String indirectInstructionSign = "20060001"; // 间接指令的标志
+        /* 移除pg中原数据 */
+        pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
+        /* 读取MS中的BCommand */
+        List<MSBCommand> msBCommandList = msBCommandService.list();
+        List<PGBInstruction> pgBInstructionList = new ArrayList<>();
+        msBCommandList.forEach(msBCommand -> {
+            PGBInstruction pgBInstruction = new PGBInstruction();
+            pgBInstruction.setSatelliteId(satelliteId);
+            String cmdCode = msBCommand.getCmdCode();
+            String cmdCodeHeader = cmdCode.substring(0, 1);
+            pgBInstruction.setCode(cmdCode);
+            pgBInstruction.setName(msBCommand.getCmdName());
+
+            Integer cmdLeng = msBCommand.getCmdLeng();
+            String cmdContent = msBCommand.getCmdContent();
+            if (cmdLeng == 0 && StrUtil.isEmpty(cmdContent)) { /* 直接指令 */
+                pgBInstruction.setType(1);
+                pgBInstruction.setContent("");
+                pgBInstruction.setIsDisable(true);
+                pgBInstruction.setCategory(cmdCodeHeader);
+            } else {
+                /* 间接指令或数据块 */
+                if (cmdLeng == 16 && cmdContent.contains(indirectInstructionSign)) {
+                    pgBInstruction.setType(2);
+                    pgBInstruction.setContent(cmdContent.substring(18, 26));
+                    pgBInstruction.setIsDisable(false);
+                    pgBInstruction.setCategory(cmdCodeHeader);
+                } else {
+                    pgBInstruction.setType(3);
+                    pgBInstruction.setContent(cmdContent);
+                    pgBInstruction.setIsDisable(false);
+                    pgBInstruction.setCategory(cmdCodeHeader);
+                }
+            }
+            pgBInstructionList.add(pgBInstruction);
+        });
+        pgBInstructionService.saveBatch(pgBInstructionList);
+    }
+
+    public static void main(String[] args) {
+        String substring = "03E0400F00200600015610AAAAAAFE99".substring(18, 26);
+        System.out.println();
     }
 }
