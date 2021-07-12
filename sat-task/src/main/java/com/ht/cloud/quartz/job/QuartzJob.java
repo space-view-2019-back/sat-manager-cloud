@@ -25,6 +25,7 @@ import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
+import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
 
@@ -50,9 +51,11 @@ public class QuartzJob {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
+    private ISUserService userService;
+    @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-	public RocketMQService rocketMQService;
+    public RocketMQService rocketMQService;
 
     @PostConstruct
     public void init() {
@@ -68,45 +71,46 @@ public class QuartzJob {
         Long telemetryPlanId = JSON.parseObject(invokeParam, BTelemetryPlan.class).getId();
         BTelemetryPlan telemetryPlan = quartzJob.telemetryPlanService.getById(telemetryPlanId);
         BSatellite satellite = quartzJob.satelliteService.getById(telemetryPlan.getSatelliteId());
-        if(null != telemetryPlan) {
-            sendDingTalkMsg(telemetryPlan,satellite);
+        if (null != telemetryPlan) {
+            sendDingTalkMsg(telemetryPlan, satellite);
         }
         /* 删除发送完毕的测控计划 */
         SScheduleJob scheduleJob = (SScheduleJob) data.get("scheduleJob");
         scheduleJobService.delete(scheduleJob.getId());
     }
-    
-    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan,BSatellite satellite) {
-        log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息",telemetryPlan.getId(),telemetryPlan.getScheduledStartTime());
+
+    private void sendDingTalkMsg(BTelemetryPlan telemetryPlan, BSatellite satellite) {
+        log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
         List<String> mobileList = new ArrayList<>();
-        
+
         String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
         String markdownMsg = "站点：" + telemetryPlan.getStation() + "\n\n"
-            + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
-            + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
-            + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
-            + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
-        SUser user = telemetryPlan.getCaretakerUser();
-        if (null != user && !StringUtils.isEmpty(user.getMobile())) {
-                String userMobile = user.getMobile();
-                mobileList.add(userMobile);
-                markdownMsg += ("值班人员：" + "@" + userMobile + "\n\n");
-        } else {
-            markdownMsg += ("值班人员：未设定\n\n");
+                + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
+                + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
+                + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
+                + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
+        if (null != telemetryPlan.getCaretakerUserId()) {
+            SUser user = userService.getById(telemetryPlan.getCaretakerUserId());
+            if (null != user && StringUtils.isNotEmpty(user.getMobile())) {
+                mobileList.add(user.getMobile());
+                markdownMsg += ("值班人员：" + "@" + user.getMobile() + "\n\n");
+            } else {
+                markdownMsg += ("值班人员：未设定\n\n");
+            }
         }
         markdownMsg += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
         DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,
-            markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+                markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
         dingTalkMsg.setMobileList(mobileList);
         dingTalkMsg.setShowMobileList(false);
         /* 通知钉钉群里负责人 */
         quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
-        try {
-            /* 通知用户，卫星即将过境 */
-//            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);
-        }catch (Exception e) {
-           log.error(e.getMessage(),e);
-        }
+        /*try {
+            //通知用户，卫星即将过境
+            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }*/
     }
 
 }
