@@ -66,7 +66,7 @@ public class YW1Instruction extends BaseInstruction {
      */
     @Override
     public String generateIndirectInstructionFrame(String indirectIns) {
-        return this.generateInstructionFrame(this.generateIndirectInstructionBlock(indirectIns));
+        return this.generateRemoteControlFrame(this.generateIndirectInstructionBlock(indirectIns));
     }
 
     /**
@@ -75,7 +75,7 @@ public class YW1Instruction extends BaseInstruction {
      * @param data 遥测注入数据
      */
     @Override
-    public String generateInstructionFrame(String data) {
+    public String generateRemoteControlFrame(String data) {
         String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字

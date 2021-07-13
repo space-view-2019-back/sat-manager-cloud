@@ -114,12 +114,12 @@ public class InstructionFactory {
     }
 
     /**
-     * 指令块转指令帧（用于前端页面自定义数据块或数据库中数据块发送）
+     * “遥控注入数据“转“注入数据遥控帧”（用于前端页面自定义数据块或数据库中数据块发送）
      *
      * @param data 指令块
      */
-    public String generateInstructionFrame(String data) {
-        return baseInstruction.generateInstructionFrame(data);
+    public String generateRemoteControlFrame(String data) {
+        return baseInstruction.generateRemoteControlFrame(data);
     }
 
     /**

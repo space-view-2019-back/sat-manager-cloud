@@ -425,7 +425,7 @@ public class InstructionController {
             //程控数据块  程控指令块
             case PROGRAM_CONTROL_INSTRUCTION_BLOCK:
             case PROGRAM_CONTROL_DATA_BLOCK:
-                return CommonResponse.success(instructionFactory.generateInstructionFrame(content));
+                return CommonResponse.success(instructionFactory.generateRemoteControlFrame(content));
             default:
                 break;
         }
