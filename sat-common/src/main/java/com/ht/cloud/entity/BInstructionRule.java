@@ -1,8 +1,10 @@
 package com.ht.cloud.entity;
 
 import java.io.Serializable;
+import java.util.LinkedList;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -78,17 +80,31 @@ public class BInstructionRule implements Serializable {
     /**
      * 排序，越小越在前面
      */
-    private Integer sort;
+    private Integer sort=1;
     
     /**
      * 1. 自动判断  2. 人工判断
      */
     private Integer judgeType;
+    
+    
+    /**
+     * 是否为 或计算
+     */
+    private Boolean isOr;
+    
+    /**
+     * 1-直接指令 2-间接指令 3-程控数据块 4-程控指令块
+     */
+    private Integer instructionType;
 
     /**
      * 卫星id
      */
     private Long satelliteId;
+    
+    @TableField(exist = false)
+    private LinkedList<BInstructionRule> assInsList;
 
 	@Override
 	public boolean equals(Object obj) {

@@ -16,6 +16,8 @@ import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 
+import cn.hutool.core.collection.CollectionUtil;
+
 /**
  * <p>
  * 服务实现类
@@ -30,19 +32,22 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 
 	@Autowired
 	private IRedisService redisService;
+	
+	private final String rule_key_Fmt = "%s_%s";
 
 	@Override
 	public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
-			Long instructionId) {
-		String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
-				typeEnum.getStageType(), instructionId);
-		Object redisObj = redisService.get(redisKey);
-		if (ObjectUtils.isEmpty(redisObj)) {
+	    Long instructionId,Integer instructionType) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
+                String.format(rule_key_Fmt,typeEnum.getStageType(),instructionType), instructionId);
+     	Object redisObj = redisService.get(redisKey);
+     	if (ObjectUtils.isEmpty(redisObj)) {
 			List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
 					.eq(BInstructionRule::getSatelliteId, satelliteId)
 					.eq(ObjectUtils.isNotEmpty(instructionId),BInstructionRule::getAssociatedInstructionId, instructionId)
+					.eq(BInstructionRule::getInstructionType, instructionType)
 					.orderByAsc(BInstructionRule::getSort).list();
-			if (ObjectUtils.isNotEmpty(ety)) {
+			if (CollectionUtil.isNotEmpty(ety)) {
 				redisService.set(redisKey, JacksonUtil.toJsonString(ety));
 			}
 			return ety;

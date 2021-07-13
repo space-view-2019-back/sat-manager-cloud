@@ -9,7 +9,8 @@ public enum InsJudgeStatusEnum {
     
     WAIT(0,"处理中"),
     SUCCESS(1,"处理成功"),
-    FAIL(2,"处理失败");
+    FAIL(2,"处理失败"),
+    SKIP(3,"跳过处理");
     
     private Integer status;
     

@@ -49,22 +49,17 @@ import java.util.stream.Collectors;
 public class InstructionController {
 
     @Autowired
-    private IBInstructionService instructionService;
-
-    @Autowired
-    private IBStationService stationService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-    @Autowired
-    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
-
-    @Autowired
     public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
-
     @Autowired
     public IRedisService redisService;
+    @Autowired
+    private IBInstructionService instructionService;
+    @Autowired
+    private IBStationService stationService;
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+    @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     /**
      * 获取指令发送队列
