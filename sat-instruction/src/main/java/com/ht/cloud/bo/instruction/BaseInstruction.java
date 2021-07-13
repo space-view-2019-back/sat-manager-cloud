@@ -46,7 +46,7 @@ public abstract class BaseInstruction {
      *
      * @param data 指令块
      */
-    public abstract String generateInstructionFrame(String data);
+    public abstract String generateRemoteControlFrame(String data);
 
     /**
      * 根据指令模板生成模板指令
