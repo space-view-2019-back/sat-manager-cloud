@@ -1,10 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.QueryParamBO;
-import com.ht.cloud.bo.RUserSubscribeBO;
-import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -72,8 +69,8 @@ public class UserSubscribeController {
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
                 userParam.getParamId().toString()).toString(), BParam.class);
         //记录用户订阅日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
-                "用户:" + user.getUsername() + "在 " + LocalDateTime.now() + "订阅了参数: " + param.getParaName(), userParam.getId(),
+        UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "订阅参数: " + param.getParaName());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION, logInfo, userParam.getId(),
                 param.getSatelliteId());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success("订阅成功");
@@ -102,9 +99,8 @@ public class UserSubscribeController {
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
                 userParam.getParamId().toString()).toString(), BParam.class);
         //记录用户取消订阅日志
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION,
-                "用户: " + user.getUsername() + "在 " + LocalDateTime.now() + "取消订阅参数: " + param.getParaName(), userParam.getId(),
-                param.getSatelliteId());
+        UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "取消订阅参数: " + param.getParaName());
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION, logInfo, userParam.getId(), param.getSatelliteId(), userParam.getUserId());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success("取消订阅成功");
     }
@@ -344,15 +340,15 @@ public class UserSubscribeController {
         } else if (type == 3) {
             userMessage.setMessage("卫星: " + satellite.getCnName() + "10分钟后即将入境");
         }
-            WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
-            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-            userMessageService.save(userMessage);
-            List<Long> ids = Arrays.stream(userIds.split(",")).map(s -> Long.parseLong(s.trim())).collect(Collectors.toList());
-            RUserSubscribe userSubscribe = new RUserSubscribe();
-            for (Long id : ids) {
-                userSubscribe.setUserId(id);
-                userSubscribe.setMessageId(userMessage.getId());
-                userSubscribeService.save(userSubscribe);
+        WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+        userMessageService.save(userMessage);
+        List<Long> ids = Arrays.stream(userIds.split(",")).map(s -> Long.parseLong(s.trim())).collect(Collectors.toList());
+        RUserSubscribe userSubscribe = new RUserSubscribe();
+        for (Long id : ids) {
+            userSubscribe.setUserId(id);
+            userSubscribe.setMessageId(userMessage.getId());
+            userSubscribeService.save(userSubscribe);
         }
     }
 

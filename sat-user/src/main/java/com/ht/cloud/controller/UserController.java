@@ -5,6 +5,7 @@ import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ErrorResponseEnum;
@@ -19,7 +20,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -253,7 +253,8 @@ public class UserController {
 
         /* 推送至日志MQ */
         Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "信息创建成功"), finalUserId, null, operUserId);
+        UserLogInfoBO logInfo = new UserLogInfoBO(id, user.getNickname(), LocalDateTime.now(), "信息创建成功");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, finalUserId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -270,7 +271,8 @@ public class UserController {
         userService.lambdaUpdate().eq(SUser::getId, userId).remove();
         //获取此时操作的用户ID
         Long operUserId = AuthUtil.getUserInfo(request).getId();
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, JacksonUtil.toJsonString("用户 " + user.getUsername() + "删除成功"), userId, null, operUserId);
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, user.getNickname(), LocalDateTime.now(), "删除成功");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, userId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         redisService.del(String.valueOf(userId));
         return CommonResponse.success();
@@ -307,9 +309,9 @@ public class UserController {
     @RequestMapping("/logout")
     public CommonResponse logout(SUser user) {
         // 推送至日志MQ
-        String data = new SimpleDateFormat("yyyy" + "年" + "MM" + "月" + "dd" + "日" + "hh" + "点" + "mm" + "分" + "ss" + "秒").format(new Date());
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, JacksonUtil.toJsonString("用户: " + user.getUsername() + " 在" + data + "退出登录"), user.getId(), null);
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+        UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), "退出登录");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGOUT, logInfo, user.getId(), null, user.getId());
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success();
     }
 
@@ -391,13 +393,17 @@ public class UserController {
      * @param id 用户id
      */
     @RequestMapping("/toggleUserStatus")
-    public CommonResponse<?> toggleUserStatus(Long id) {
+    public CommonResponse<?> toggleUserStatus(Long id, HttpServletRequest request) {
         if (id == null) {
             return CommonResponse.error("传入用户id为空！");
         }
         SUser user = userService.getById(id);
         int newStatus = new Integer(1).equals(user.getStatus()) ? 0 : 1;
         userService.lambdaUpdate().eq(SUser::getId, id).set(SUser::getStatus, newStatus).update();
+        Long operUserId = AuthUtil.getUserInfo(request).getId();
+        UserLogInfoBO logInfo = new UserLogInfoBO(id, user.getNickname(), LocalDateTime.now(), "启用/禁用用户");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
 
