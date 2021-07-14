@@ -26,6 +26,7 @@
         <module>sat-instruction</module>
         <module>sat-log</module>
         <module>sat-data-migrate</module>
+        <module>sat-customized-23</module>
     </modules>
 
     <parent>
