@@ -228,16 +228,12 @@ public class SatelliteController {
      * 返回当前卫星过境时或上一圈的圈次信息
      *
      * @param satelliteId 卫星ID
-     * @return　圈次信息
+     * @return 圈次信息
      */
     @ResponseBody
     @RequestMapping(value = "/preTelemetryPlan", method = {RequestMethod.POST})
     public CommonResponse<Object> preTelemetryPlan(@RequestParam Long satelliteId) {
-        List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
-                BTelemetryPlan::getScheduledStartTime,
-                BTelemetryPlan::getScheduledEndTime,
-                BTelemetryPlan::getActualStartTime,
-                BTelemetryPlan::getActualEndTime)
+        List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery()
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
                 .isNotNull(BTelemetryPlan::getActualStartTime)
                 .orderByDesc(BTelemetryPlan::getActualStartTime)
