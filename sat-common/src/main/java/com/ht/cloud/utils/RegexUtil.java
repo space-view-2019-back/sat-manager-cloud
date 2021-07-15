@@ -36,7 +36,7 @@ public class RegexUtil {
      */
     public static String[] getNumAndLetter(String data) {
         List<String> list = new ArrayList<>();
-        String regex = "[A-Za-z0-9]+";
+        String regex = "[A-Za-z0-9.]+";
         Matcher matcher = RegexUtil.getMatcher(regex, data);
         while (matcher.find()) {
             list.add(matcher.group());

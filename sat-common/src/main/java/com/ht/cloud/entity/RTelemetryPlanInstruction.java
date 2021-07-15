@@ -113,6 +113,11 @@ public class RTelemetryPlanInstruction implements Serializable {
     private Integer instructionSendType;
     
     /**
+     * 指令重新发送次数
+     */
+    private Integer resendCount;
+    
+    /**
      * 指令插入人员
      */
     private Long insertUserId;

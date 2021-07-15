@@ -1,9 +1,12 @@
 package com.ht.cloud.config.rocketmq;
 
-import java.util.List;
-
-import javax.annotation.PostConstruct;
-
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.sender.InstructionSendCenter;
+import com.ht.cloud.sender.InstructionSendThread;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyContext;
@@ -15,14 +18,8 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.sender.InstructionSendCenter;
-import com.ht.cloud.sender.InstructionSendThread;
-import com.ht.cloud.utils.JacksonUtil;
-
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
+import java.util.List;
 
 @Slf4j
 @Component
@@ -33,7 +30,7 @@ public class InstructionMessageConsumer {
 
     public void start() throws Exception {
         DefaultMQPushConsumer consumer =
-            new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_INSTRUCTION_STATUS_MSG_GROUP);
+                new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_INSTRUCTION_STATUS_MSG_GROUP);
         consumer.setNamesrvAddr(rocketMQProperties.getNameServer());
 
         // 消费者去broker拉取消息时，一次拉取多少条
@@ -57,26 +54,26 @@ public class InstructionMessageConsumer {
                         InstructionDataMessage message = JacksonUtil.parseObject(data, InstructionDataMessage.class);
                         // 获取对应线程
                         InstructionSendThread thread =
-                            InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
+                                InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
                         InstructionStatusEnum instructionStatus =
-                            InstructionStatusEnum.getEnum(message.getSendStatus());
+                                InstructionStatusEnum.getEnum(message.getSendStatus());
                         switch (instructionStatus) {
                             case PREJUDGE_GOING:
                                 /*如果队列是发送暂停状态，继续发送*/
                                 if (ObjectUtils.isNotEmpty(thread)) {
-                                    if(!thread.getAutoStart()) {
+                                    if (!thread.getAutoStart()) {
                                         try {
                                             thread.autoStart(message);
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }
-                                    }else if(thread.isSuspend() && !thread.isStop()) {
+                                    } else if (thread.isSuspend() && !thread.isStop()) {
                                         try {
-                                            thread.resumeThread(message.getQueueDesc());
+                                            thread.resumeThread(message.getQueueDesc(), false);
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }
-                                    } 
+                                    }
                                 } else if (ObjectUtils.isEmpty(thread)) {
                                     thread = new InstructionSendThread(message);
                                     // 放入map ,线程启动
@@ -95,7 +92,7 @@ public class InstructionMessageConsumer {
                                     // 是否已经停止
                                     if (thread.isSuspend() || thread.isStop()) {
                                         log.info("{} 暂停失败，当前线程 暂停{} ,中止{}", thread.getName(), thread.isSuspend(),
-                                            thread.isStop());
+                                                thread.isStop());
                                     } else {
                                         try {
                                             thread.suspendThread(message.getQueueDesc());

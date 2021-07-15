@@ -269,7 +269,7 @@ public class RedisGlobalConstant {
      * SATELLITEID 卫星ID TYPE:1-前判 2-后判 3-公共前判 4-公共后判 ID: b_instruction
      * 获取对应的BInstructionRule的对象
      */
-    public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%S:ID:%s";
+    public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%s:ID:%s";
 
     /**
      * key : TELEMETRY_PLAN ID 圈次ID

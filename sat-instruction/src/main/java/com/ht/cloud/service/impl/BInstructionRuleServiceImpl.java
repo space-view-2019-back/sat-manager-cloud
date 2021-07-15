@@ -1,11 +1,6 @@
 package com.ht.cloud.service.impl;
 
-import java.util.List;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -15,8 +10,11 @@ import com.ht.cloud.enums.InstructionStageTypeEnum;
 import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.List;
 
 /**
  * <p>
@@ -28,31 +26,31 @@ import cn.hutool.core.collection.CollectionUtil;
  */
 @Service
 public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMapper, BInstructionRule>
-		implements IBInstructionRuleService {
+        implements IBInstructionRuleService {
 
-	@Autowired
-	private IRedisService redisService;
-	
-	private final String rule_key_Fmt = "%s_%s";
+    @Autowired
+    private IRedisService redisService;
 
-	@Override
-	public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
-	    Long instructionId,Integer instructionType) {
+    private final String rule_key_Fmt = "%s_%s";
+
+    @Override
+    public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
+                                                   Long instructionId, Integer instructionType) {
         String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
-                String.format(rule_key_Fmt,typeEnum.getStageType(),instructionType), instructionId);
-     	Object redisObj = redisService.get(redisKey);
-     	if (ObjectUtils.isEmpty(redisObj)) {
-			List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
-					.eq(BInstructionRule::getSatelliteId, satelliteId)
-					.eq(ObjectUtils.isNotEmpty(instructionId),BInstructionRule::getAssociatedInstructionId, instructionId)
-					.eq(BInstructionRule::getInstructionType, instructionType)
-					.orderByAsc(BInstructionRule::getSort).list();
-			if (CollectionUtil.isNotEmpty(ety)) {
-				redisService.set(redisKey, JacksonUtil.toJsonString(ety));
-			}
-			return ety;
-		}
-		return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {
-		});
-	}
+                String.format(rule_key_Fmt, typeEnum.getStageType(), instructionType), instructionId);
+        Object redisObj = redisService.get(redisKey);
+        if (ObjectUtils.isEmpty(redisObj)) {
+            List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
+                    .eq(BInstructionRule::getSatelliteId, satelliteId)
+                    .eq(ObjectUtils.isNotEmpty(instructionId), BInstructionRule::getAssociatedInstructionId, instructionId)
+                    .eq(BInstructionRule::getInstructionType, instructionType)
+                    .orderByAsc(BInstructionRule::getSort).list();
+            if (CollectionUtil.isNotEmpty(ety)) {
+                redisService.set(redisKey, JacksonUtil.toJsonString(ety));
+            }
+            return ety;
+        }
+        return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {
+        });
+    }
 }

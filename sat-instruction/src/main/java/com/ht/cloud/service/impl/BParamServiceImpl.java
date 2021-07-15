@@ -1,11 +1,10 @@
 package com.ht.cloud.service.impl;
 
-import org.springframework.stereotype.Service;
-
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamMapper;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.service.IBParamService;
+import org.springframework.stereotype.Service;
 
 /**
  * <p>

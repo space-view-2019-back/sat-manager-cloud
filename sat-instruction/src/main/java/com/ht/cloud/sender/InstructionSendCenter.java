@@ -18,6 +18,4 @@ public class InstructionSendCenter {
     public static Map<Long, InstructionSendThread> satIdSendThreadMap = new HashMap<>();
 
 
-
-
 }

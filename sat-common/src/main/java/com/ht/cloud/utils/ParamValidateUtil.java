@@ -1,13 +1,14 @@
 package com.ht.cloud.utils;
 
-import lombok.extern.slf4j.Slf4j;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -226,14 +227,25 @@ public class ParamValidateUtil {
         double targetValueMin = targetValueD * (1 - range);
         return (resultD <= targetValueMax && resultD >= targetValueMin);
     }
-
+    
+    
+    @SuppressWarnings("unchecked")
+    public static  <T> T executeJsScript(String algorithm,  Class<T> resultType) {
+        ScriptEngineManager manager = new ScriptEngineManager();
+        ScriptEngine se = manager.getEngineByName("js");
+        try {
+           T evalRest = (T) se.eval(algorithm);
+           if(!resultType.getName().equals(evalRest.getClass().getName())) {
+              return null; 
+           } 
+           return evalRest;
+        } catch (ScriptException e) {
+            log.error("eval函数调用异常！", e);
+            return null;
+        }
+    }
+    
     public static void main(String[] args) {
-        Long[] arr = new Long[]{1L, 2L, 3L, 4L};
-        String[] split = "1,2,3,4".split(",");
-        List<Long> longs = Arrays.asList(arr);
-//        Boolean aBoolean = ParamValidateUtil.validateAlgorithmicCalculation(3, "1+2", 0.2);
-//        System.out.println(aBoolean);
-        String hexVal = "0xff";
-        System.out.println(validateDecrease(hexVal, 10, 180));
+        System.out.println(executeJsScript("1==1",Boolean.class));
     }
 }

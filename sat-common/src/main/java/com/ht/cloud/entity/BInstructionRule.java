@@ -2,6 +2,7 @@ package com.ht.cloud.entity;
 
 import java.io.Serializable;
 import java.util.LinkedList;
+import java.util.List;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -62,10 +63,6 @@ public class BInstructionRule implements Serializable {
      */
     private String associatedRuleId;
 
-    /**
-     * 允许最小偏差范围
-     */
-    private String errorRange;
 
     /**
      * 1-前判 2-后判 3-公共前判 4-公共后判
@@ -73,25 +70,14 @@ public class BInstructionRule implements Serializable {
     private Integer stageType;
 
     /**
-     * 超时时间(ms)
-     */
-    private Integer timeOut;
-    
-    /**
      * 排序，越小越在前面
      */
     private Integer sort=1;
     
     /**
-     * 1. 自动判断  2. 人工判断
+     * 预期计算结果  false true
      */
-    private Integer judgeType;
-    
-    
-    /**
-     * 是否为 或计算
-     */
-    private Boolean isOr;
+    private Boolean expectResult;
     
     /**
      * 1-直接指令 2-间接指令 3-程控数据块 4-程控指令块
@@ -105,6 +91,9 @@ public class BInstructionRule implements Serializable {
     
     @TableField(exist = false)
     private LinkedList<BInstructionRule> assInsList;
+    
+    @TableField(exist = false)
+    private List<Long> paramIdList;
 
 	@Override
 	public boolean equals(Object obj) {

@@ -1,63 +1,42 @@
 package com.ht.cloud.vo;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class InstructionMessageDetailVo extends InstructionMessageVo implements Serializable {
+public class InstructionMessageDetailVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /**
-     * 指令状态更新时间
+     * 主键-int8雪花算法
      */
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime updateTime;
+    protected Long id;
 
-    
     /**
-     * 1 自动发送指令 2 听口令指令';
+     * 指令描述
      */
-    private Integer instructionSendType;
-    
+    protected String description;
+
     /**
-     * 指令前后判日志
+     * 判据状态，详情查看 InsJudgeStatusEnum
      */
-    private Map<String, List<InstructionMessageVo>> judgeLog;
-    
-    /**
-     * 遥测参数列表
-     */
-    private List<InstructionParamVo> paramData;
-    
-    /**
-     * 0-等待处理 
-    12-前判中 13-前判通过
-    21-等待发送 22-发送中 23-发送成功 24-发送失败
-    31-等待后判 32-后判中 33-后判成功 34-后判失败
-    41-上注成功 51 中止
-     */
-    protected Integer sendStatus;
-    
-    public void clearMsg() {
-//        this.judgeLog = null;
-        this.paramData = new ArrayList<>();
+    protected Integer judgeStatus;
+
+    public InstructionMessageDetailVo(Long id, String description, Integer judgeStatus) {
+        this(id, description);
+        this.judgeStatus = judgeStatus;
     }
 
-    public InstructionMessageDetailVo(Long id, String description, Integer sendStatus) {
-       super(id, description);
-       this.sendStatus = sendStatus;
+    public InstructionMessageDetailVo(Long id, String description) {
+        super();
+        this.id = id;
+        this.description = description;
     }
-    
+
 }

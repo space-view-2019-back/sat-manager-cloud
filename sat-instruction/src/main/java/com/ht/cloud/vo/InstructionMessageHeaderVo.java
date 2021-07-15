@@ -1,35 +1,67 @@
 package com.ht.cloud.vo;
 
-import java.io.Serializable;
-import java.util.LinkedList;
-import java.util.List;
-
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class InstructionMessageHeaderVo implements Serializable {
+public class InstructionMessageHeaderVo extends InstructionMessageDetailVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /**
-     * 0  中止状态，不能发送指令和操作【开始】和【暂停】按钮
-     *  1  暂停状态，可以发送指令和操作【暂停】按钮 ，显示【开始】按钮
-     *  2  正常状态，不可以发送指令和操作【开始】按钮，显示【暂停】按钮
+     * 指令状态更新时间
      */
-    private Integer queueStatus = 2; 
-    
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime updateTime;
+
+
     /**
-     * 队列描述
+     * 1 自动发送指令 2 听口令指令';
      */
-    private String queueStatusDesc; 
-    
+    private Integer instructionSendType;
+
+    /**
+     * 指令前后判日志
+     */
+    private Map<String, List<InstructionMessageDetailVo>> judgeLog;
+
     /**
      * 遥测参数列表
      */
-    private List<InstructionMessageDetailVo> messageList = new LinkedList<>();
-    
+    private List<InstructionParamVo> paramData;
+
+    /**
+     * 0-等待处理
+     * 12-前判中 13-前判通过
+     * 21-等待发送 22-发送中 23-发送成功 24-发送失败
+     * 31-等待后判 32-后判中 33-后判成功 34-后判失败
+     * 41-上注成功 51 中止
+     */
+    private Integer sendStatus;
+
+    /**
+     * 指令重新发送次数
+     */
+    private Integer resendCount;
+
+    public void clearMsg() {
+//        this.judgeLog = null;
+        this.paramData = new ArrayList<>();
+    }
+
+    public InstructionMessageHeaderVo(Long id, String description, Integer sendStatus) {
+        super(id, description);
+        this.sendStatus = sendStatus;
+    }
+
 }

@@ -1,11 +1,13 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.util.Map;
 
 /**
  * @author WangHuan
@@ -74,8 +76,26 @@ public class ServiceUtil {
     @Autowired
     public IBDataBlockTypeDetailService dataBlockTypeDetailService;
 
+    /**
+     * 参数MAP
+     */
+    private volatile Map<Object, Object> paramMap = null;
+
     @PostConstruct
     public void init() {
         util = this;
     }
+
+    public Map<Object, Object> getParamCache() {
+        if (paramMap == null) {
+            synchronized (ServiceUtil.class) {
+                paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+                if (paramMap == null) {
+                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+                }
+            }
+        }
+        return paramMap;
+    }
+
 }

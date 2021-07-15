@@ -1,11 +1,11 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BTelemetryPlan;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BTelemetryPlan;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
  * @author wh

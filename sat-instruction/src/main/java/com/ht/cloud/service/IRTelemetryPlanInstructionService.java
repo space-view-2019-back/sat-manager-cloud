@@ -5,7 +5,7 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author JiachengLai
@@ -13,6 +13,6 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
  */
 public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPlanInstruction> {
 
-    void updateTelemetryPlanInstruction(Integer sort,Integer size,Long  telemetryPlanId);
-    
+    void updateTelemetryPlanInstruction(Integer sort, Integer size, Long telemetryPlanId);
+
 }

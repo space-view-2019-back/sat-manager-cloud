@@ -1,10 +1,10 @@
 package com.ht.cloud.service;
 
-import java.util.List;
-
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.enums.InstructionStageTypeEnum;
+
+import java.util.List;
 
 /**
  * <p>
@@ -16,5 +16,5 @@ import com.ht.cloud.enums.InstructionStageTypeEnum;
  */
 public interface IBInstructionRuleService extends IService<BInstructionRule> {
 
-	public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum,Long satelliteId, Long instructionId,Integer instructionType);
+    public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId, Long instructionId, Integer instructionType);
 }

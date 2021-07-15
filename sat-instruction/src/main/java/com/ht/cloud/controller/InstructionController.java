@@ -302,6 +302,11 @@ public class InstructionController {
             return CommonResponse.error("插入类型【insertType】不正确！！！");
         }
         RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertTypeEnum);
+        int dbSort = 0;
+        if (null == dbPlanIns) {
+            dbSort = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                    .count();
+        }
         List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList, new TypeReference<List<InsertInstructionVo>>() {
         });
         /* 插入指令的节点正确，并且含有插入指令 */
@@ -355,7 +360,7 @@ public class InstructionController {
                     ety.setTaskType(dbPlanIns.getTaskType());
                     ety.setTaskId(dbPlanIns.getTaskId());
                 } else {
-                    ety.setSort(index + 1);
+                    ety.setSort(dbSort + index + 1);
                     ety.setTelemetryPlanId(telemetryPlanId);
                     ety.setTaskType(1);
                     ety.setTaskId(telemetryPlanId);
@@ -509,6 +514,7 @@ public class InstructionController {
         ety.setDescription(dbIns.getName());
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
+        ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
         ety.setInstructionSendType(insVo.getSendType());
         ety.setSort(sort + 1);
         ety.setTelemetryPlanId(telemetryPlanId);

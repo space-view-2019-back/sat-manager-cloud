@@ -1,11 +1,11 @@
 package com.ht.cloud.vo;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 @Data
 @NoArgsConstructor
@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 public class InstructionParamVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
-    
+
     /**
      * 参数代号
      */
@@ -54,11 +54,11 @@ public class InstructionParamVo implements Serializable {
      */
     private Long paramId;
 
-	public InstructionParamVo(String paraCode, String paraName, Long paramId) {
-		super();
-		this.paraCode = paraCode;
-		this.paraName = paraName;
-		this.paramId = paramId;
-	}
+    public InstructionParamVo(String paraCode, String paraName, Long paramId) {
+        super();
+        this.paraCode = paraCode;
+        this.paraName = paraName;
+        this.paramId = paramId;
+    }
 
 }

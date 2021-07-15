@@ -6,14 +6,14 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum InsJudgeTypeEnum {
-    
-    AUTO(1,"自动判断"),
-    MANUAL(2,"人工判断");
-    
+
+    AUTO(1, "自动判断"),
+    MANUAL(2, "人工判断");
+
     private Integer insertType;
-    
+
     private String desc;
-    
+
     public static InsJudgeTypeEnum getEnum(Integer insertType) {
         InsJudgeTypeEnum[] enums = InsJudgeTypeEnum.values();
         for (InsJudgeTypeEnum temp : enums) {
@@ -21,6 +21,6 @@ public enum InsJudgeTypeEnum {
                 return temp;
             }
         }
-       return null;
+        return null;
     }
 }

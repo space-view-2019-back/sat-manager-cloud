@@ -1,23 +1,23 @@
- package com.ht.cloud.vo;
-
-import java.io.Serializable;
+package com.ht.cloud.vo;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 @Data
- @EqualsAndHashCode(callSuper = false)
- public class InsertInstructionVo implements Serializable {
+@EqualsAndHashCode(callSuper = false)
+public class InsertInstructionVo implements Serializable {
 
-     private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
 
-     /**
-      * 指令ID
-      */
-     private Long id;
+    /**
+     * 指令ID
+     */
+    private Long id;
 
-     private Integer sendType;
-     
-     private InsertInsCustomBlockVo dataBlock;
- }
+    private Integer sendType;
+
+    private InsertInsCustomBlockVo dataBlock;
+}

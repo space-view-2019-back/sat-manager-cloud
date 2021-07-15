@@ -5,7 +5,7 @@ import com.ht.cloud.entity.RUserInstructionSequence;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author lijinghua
