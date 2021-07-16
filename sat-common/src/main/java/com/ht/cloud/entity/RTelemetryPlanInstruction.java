@@ -115,7 +115,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     /**
      * 指令重新发送次数
      */
-    private Integer resendCount;
+    private Integer resendCount = 0;
     
     /**
      * 指令插入人员
