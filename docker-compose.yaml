@@ -1,0 +1,62 @@
+version: '2'
+services:
+  sat-auth:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-auth:latest
+    build:
+      context: ./sat-auth
+
+  sat-data-transmission:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-transmission:latest
+    build:
+      context: ./sat-data-transmission
+
+  sat-gateway:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-gateway:latest
+    build:
+      context: ./sat-gateway
+
+  sat-health-monitor:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-health-monitor:latest
+    build:
+      context: ./sat-health-monitor
+
+  sat-information:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-information:latest
+    build:
+      context: ./sat-information
+
+  sat-instruction:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-instruction:latest
+    build:
+      context: ./sat-instruction
+
+  sat-log:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-log:latest
+    build:
+      context: ./sat-log
+
+  sat-satellite:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-satellite:latest
+    build:
+      context: ./sat-satellite
+
+  sat-station:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-transmission:latest
+    build:
+      context: ./sat-station
+
+  sat-task:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-task:latest
+    build:
+      context: ./sat-task
+
+  sat-telemetry:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-telemetry:latest
+    build:
+      context: ./sat-telemetry
+
+  sat-user:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-user:latest
+    build:
+      context: ./sat-user
+
