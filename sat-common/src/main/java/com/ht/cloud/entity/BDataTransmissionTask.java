@@ -1,0 +1,122 @@
+package com.ht.cloud.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * <p>
+ *
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-07-16
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class BDataTransmissionTask implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 主键-int8雪花算法
+     */
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 预计开始时间
+     */
+    private LocalDateTime scheduledStartTime;
+
+    /**
+     * 预计结束时间
+     */
+    private LocalDateTime scheduledEndTime;
+
+    /**
+     * 预计持续时间，单位 秒
+     */
+    private Integer scheduledDuration;
+
+    /**
+     * 最高仰角
+     */
+    private String maxElevation;
+
+    /**
+     * 数传任务指令模板配置，JSON格式存储
+     */
+    private String instructionConfig;
+
+    /**
+     * 任务模板id，对应b_instruction_template表id
+     */
+    private Long instructionTemplateId;
+
+    /**
+     * 数传任务描述
+     */
+    private String description;
+
+    /**
+     * 数传整包数据dat绝对路径
+     */
+    private String datFilePath;
+
+    /**
+     * 数传整包数据dat开始帧地址，十六进制字符串
+     */
+    private String datFileFrameStartAddress;
+
+    /**
+     * 数传整包数据dat结束帧地址，十六进制字符串
+     */
+    private String datFileFrameEndAddress;
+
+    /**
+     * 数传帧数据质量
+     */
+    private String datFileQuality;
+
+    /**
+     * 各虚拟信道的数据详情（含各虚拟信道 接收总帧数、正确帧数、错误帧数、缺失帧数、帧质量），JSON格式存储
+     */
+    private String virtualChannelDataQualityDetail;
+
+    /**
+     * 各虚拟信道的推送标识（0-未推送 1-推送中 2-推送成功 3-推送失败），JSON格式存储
+     */
+    private String virtualChannelDataPushFlag;
+
+    /**
+     * 指令上注标识，0-未上注 1-上注成功 2-上注失败
+     */
+    private Integer instructionSendFlag;
+
+    /**
+     * 数传整包数据dat解析标识，0-未解析 1-解析中 2-解析成功 3-解析失败
+     */
+    private Integer datFileParseFlag;
+
+    /**
+     * 遥测圈次id，对应b_telemetry_plan表id
+     */
+    private Long telemetryPlanId;
+
+    /**
+     * 地面站id，对应b_station表id
+     */
+    private Long stationId;
+
+    /**
+     * 卫星id，对应b_satellite表id
+     */
+    private Long satelliteId;
+
+
+}
