@@ -1,6 +1,21 @@
 package com.ht.cloud.sender;
 
-import cn.hutool.core.collection.CollectionUtil;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
+
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -9,23 +24,37 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.entity.BInstructionRule;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.entity.STelemetryPlanQueueLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InsInsertTypeEnum;
+import com.ht.cloud.enums.InsJudgeStatusEnum;
+import com.ht.cloud.enums.InsSendTypeEnum;
+import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.QueueStatusEnum;
+import com.ht.cloud.enums.RelationalOperatorsEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.exception.InstructionLockException;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InstructionMessageDetailVo;
 import com.ht.cloud.vo.InstructionMessageHeaderVo;
 import com.ht.cloud.vo.InstructionParamVo;
 import com.ht.cloud.vo.InstructionQueuerVo;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanUtils;
 
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -70,6 +99,11 @@ public class InstructionSendThread extends Thread {
      * 当前圈次指令的所有规则
      */
     private InstructionQueuerVo messageHeader = new InstructionQueuerVo();
+    
+    /**
+     * 发送到地面站前的参数缓存
+     */
+    private Map<Long,BParamData> beforDataCacheMap = Collections.synchronizedMap(new HashMap<>());
     /**
      * 盲法指令List
      */
@@ -387,7 +421,7 @@ public class InstructionSendThread extends Thread {
         }
         setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
         isSuccess = queryRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
-                InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 800L);
+                InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 400L);
         return isSuccess;
     }
 
@@ -503,6 +537,7 @@ public class InstructionSendThread extends Thread {
                 msg.setId(rule.getId());
                 String ruleDesc = rule.getRuleDesc();
                 StringBuffer calcDesc = new StringBuffer();
+                List<Long> paramIdList = new ArrayList<>();
                 String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDesc);
                 //表达式ID及运算符替换
                 for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
@@ -510,6 +545,9 @@ public class InstructionSendThread extends Thread {
                     // 双数为ID
                     if (parIndex % 2 == 0) {
                         Long paramId = Long.valueOf(parId);
+                        if (!paramIdList.contains(paramId)) {
+                            paramIdList.add(paramId);
+                        }
                         BParam param = ServiceUtil.util.instructionValidateService.getParamByCache(paramId);
                         if (null != param) {
                             int idIndex = ruleDesc.indexOf(parId) + parId.length();
@@ -537,6 +575,7 @@ public class InstructionSendThread extends Thread {
                     }
 
                 }
+                rule.setParamIdList(paramIdList);
                 if (StringUtils.isNotEmpty(ruleDesc)) {
                     calcDesc.append(ruleDesc);
                 }
@@ -565,7 +604,47 @@ public class InstructionSendThread extends Thread {
             }
         });
     }
-
+    
+    /**
+     * 把后判中所有的参数ID缓存到MAP
+     * @param ruleList
+     */
+    private void pushBeforDataToMap(List<BInstructionRule> ruleList) {
+        //把后判的所有参数，缓存到MAP
+        ruleList.forEach(rule -> {
+            if(InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType().equals(rule.getStageType()) 
+                || InstructionStageTypeEnum.AFTER_JUDGE.getStageType().equals(rule.getStageType())) {
+                //普通参数ID
+                if(null != rule.getParamId()) {
+                    BParamData paramData = null;
+                    try {
+                        paramData = ServiceUtil.util.instructionValidateService.getNewParamData(rule.getParamId());
+                    } catch (Exception e) {
+                        log.error(e.getMessage(), e);
+                    }
+                    beforDataCacheMap.put(rule.getParamId(), paramData);
+                }
+                //表达式里的ID
+                if(CollectionUtil.isNotEmpty(rule.getParamIdList())) {
+                    rule.getParamIdList().forEach(expParamID -> {
+                        BParamData paramData = null;
+                        try {
+                            paramData = ServiceUtil.util.instructionValidateService.getNewParamData(expParamID);
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                        beforDataCacheMap.put(expParamID, paramData);
+                    });
+                }
+                //含有关联的
+                if(CollectionUtil.isNotEmpty(rule.getAssInsList())) {
+                    pushBeforDataToMap(rule.getAssInsList());
+                }
+            }
+        });
+        
+        
+    }
     /**
      * 通知信息交互微服务，发送指令
      *
@@ -573,6 +652,10 @@ public class InstructionSendThread extends Thread {
      * @throws InstructionLockException
      */
     private boolean notifyInformationSendInstruction() throws InstructionLockException {
+        /*map 清空和缓存*/
+        beforDataCacheMap.clear();
+        pushBeforDataToMap(currInsRuleList);
+        
         InstructionDataMessage sendData = new InstructionDataMessage();
         BeanUtils.copyProperties(currInstruction, sendData);
         sendData.setRawContent(currInstruction.getContentBlock());
@@ -631,23 +714,16 @@ public class InstructionSendThread extends Thread {
         log.info("{}=>> {} 指令 {}....", currInstruction.getDescription(), msgType, currInstruction.getId());
         /* 指令规则获取 */
         LinkedList<BInstructionRule> ruleList = getInstructionRule(common, other);
-        return validateRuleLink(isAfterJudge, resendCountKey, sleepMillis, ruleList);
+        TimeInterval timer = DateUtil.timer();
+        boolean isSuccess =  validateRuleLink(isAfterJudge, resendCountKey, sleepMillis, ruleList);
+        log.info("type#{},圈次指令ID#{} 耗时# {} ms",msgType,currInstruction.getId(),timer.interval());
+        return isSuccess;
     }
 
     private String getMsgType(boolean isAfterJudge) {
         return isAfterJudge ? StringUtil.AFTER_JUDGE : StringUtil.BEFOR_JUDGE;
     }
 
-
-    private void changeCurInsRuleParamIdList(BInstructionRule rule) {
-        if (CollectionUtil.isNotEmpty(rule.getParamIdList())) {
-            currInsRuleList.forEach(item -> {
-                if (rule.getId().equals(item.getId())) {
-                    item.setParamIdList(rule.getParamIdList());
-                }
-            });
-        }
-    }
 
     /**
      * @param isAfterJudge   是否为后判
@@ -667,13 +743,10 @@ public class InstructionSendThread extends Thread {
         int resendCount = 999999;
         if (StringUtils.isNotBlank(resendCountKey)) {
             // 获取判断失败 重试次数
-            resendCount =
-                    Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache(resendCountKey).getValue());
+            resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache(resendCountKey).getValue());
         }
         // 尝试次数
         int tryResendCount = 0;
-        // 缓存data
-        BParamData beforParamData = null;
         /* 开始遍历队列*/
         while (!rulesList.isEmpty()) {
             if (isStop || isSuspend) {
@@ -690,24 +763,38 @@ public class InstructionSendThread extends Thread {
                 if (null == bParam) {
                     return false;
                 }
-                /* 没有缓存data就去数据库取最新的 */
-                if (null == beforParamData) {
-                    try {
-                        paramData = ServiceUtil.util.instructionValidateService.getHistoryParamData(currInstruction.getTelemetryPlanId(), bParam);
-                    } catch (Exception e) {
-                        log.error(e.getMessage(), e);
-                        continue;
-                    }
-                } else {
-                    paramData = beforParamData;
+                switch (rule.getRuleType()) {
+                    /*
+                       4判断随时间无变化
+                       5判断随时间递减
+                       6判断随时间递增
+                       8模加 直接拿发送到地面站之前的缓存数据
+                     */
+                    case RuleTypeConstant.NO_CHANGE_OVER_TIME:
+                    case RuleTypeConstant.DECREASE_WITH_TIME:
+                    case RuleTypeConstant.INCREASE_WITH_TIME:
+                    case RuleTypeConstant.MODULE_STACK:
+                        paramData = beforDataCacheMap.get(rule.getParamId());
+                        break;
+                    /*不需要拿data*/
+                    case RuleTypeConstant.EVAL_CALC:
+                        break;
+                    /*其他直接拿最新的*/
+                    default:
+                        /* 没有缓存data就去数据库取最新的 */
+                        try {
+                            paramData = ServiceUtil.util.instructionValidateService.getHistoryParamData(currInstruction.getTelemetryPlanId(), bParam);
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                            continue;
+                        }
+                        break;
                 }
             }
             /* 校验数据 */
             boolean isSuccess = validateInstructionRule(paramData, bParam, rule, msgType);
-            changeCurInsRuleParamIdList(rule);
             /* 如果校验成功，移除缓存data */
             if (isSuccess) {
-                beforParamData = null;
                 /*关联规则校验*/
                 isSuccess = validateRuleLink(isAfterJudge, resendCountKey, sleepMillis, rule.getAssInsList());
                 if (isSuccess) {
@@ -716,28 +803,14 @@ public class InstructionSendThread extends Thread {
             } else if (skipJudge) {
                 skipJudge = false;
                 log.info("校验参数 #{} 失败,直接跳过", paramData.getParamId());
-                beforParamData = null;
                 rulesList.pop();
             } else {
-               /*
-                * 4判断随时间无变化
-                  5判断随时间递减
-                  6判断随时间递增
-                  8模加  以上判读类型，如果判断失败，保留上一帧的数据
-                */
-                boolean needSavePreData = rule.getRuleType().equals(RuleTypeConstant.NO_CHANGE_OVER_TIME)
-                        || rule.getRuleType().equals(RuleTypeConstant.DECREASE_WITH_TIME)
-                        || rule.getRuleType().equals(RuleTypeConstant.INCREASE_WITH_TIME)
-                        || rule.getRuleType().equals(RuleTypeConstant.MODULE_STACK);
+                
                 tryResendCount++;
-                if (isAfterJudge && needSavePreData) {
-                    beforParamData = paramData;
-//                   log.info("后判失败，保留上一帧的数据");
-                }
                 if (tryResendCount > resendCount) {
                     return false;
                 }
-//               log.info("尝试再次{}，当前尝试次数{}", msgType, tryResendCount);
+//            log.info("尝试再次{}，当前尝试次数{}", msgType, tryResendCount);
                 ThreadUtil.safeSleep(sleepMillis);
             }
         }
@@ -1034,7 +1107,7 @@ public class InstructionSendThread extends Thread {
 
         InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(ins.getId(), ins.getDescription(), ins.getSendStatus());
         insMsg.setInstructionSendType(ins.getInstructionSendType());
-
+        insMsg.setResendCount(ins.getResendCount());
         Map<String, List<InstructionMessageDetailVo>> insJudeLogMap = new HashMap<>(); // 批量放入redis的历史数据
         insJudeLogMap.put(StringUtil.BEFOR_JUDGE, new ArrayList<>());
         insJudeLogMap.put(StringUtil.AFTER_JUDGE, new ArrayList<>());

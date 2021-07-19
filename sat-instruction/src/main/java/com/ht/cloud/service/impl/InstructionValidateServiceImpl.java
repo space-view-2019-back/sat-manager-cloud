@@ -1,5 +1,10 @@
 package com.ht.cloud.service.impl;
 
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.entity.BInstructionRule;
@@ -7,15 +12,13 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ParamValidateUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
 
-import java.util.ArrayList;
-import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -135,16 +138,12 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
             return null;
         }
         String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDesc);
-        List<Long> paramIdList = new ArrayList<>();
         //正常ID值替换
         for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
             String parId = paramIdArr[parIndex];
             // 双数为ID
             if (parIndex % 2 == 0) {
                 Long paramId = Long.valueOf(parId);
-                if (!paramIdList.contains(paramId)) {
-                    paramIdList.add(paramId);
-                }
                 String val = "0";
                 BParamData data = null;
                 try {
@@ -156,7 +155,6 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
                 ruleDesc = ruleDesc.replace(parId, val);
             }
         }
-        instructionRule.setParamIdList(paramIdList);
         Boolean result = ParamValidateUtil.executeJsScript(ruleDesc, Boolean.class);
         /*与预期结果一致*/
         if (instructionRule.getExpectResult().equals(result)) {

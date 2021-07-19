@@ -110,7 +110,9 @@ public class SScheduleJobServiceImpl extends ServiceImpl<SScheduleJobMapper, SSc
     public void delete(Long id) {
         /* 根据id获取对应实体 */
         SScheduleJob scheduleJob = this.getById(id);
-
+        if(scheduleJob == null) {
+            return ;
+        }
         /* 从任务队列中删除该任务 */
         try {
             IQuartzService.operateJob(JobOperateEnum.DELETE, scheduleJob);

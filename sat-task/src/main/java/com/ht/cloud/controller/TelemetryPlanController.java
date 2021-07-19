@@ -55,6 +55,8 @@ import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
 import com.ht.cloud.vo.TaskPlanVo;
 
+import cn.hutool.core.collection.CollectionUtil;
+
 /**
  * 测控计划Controller
  */
@@ -183,7 +185,7 @@ public class TelemetryPlanController {
         telemetryPlanService.saveOrUpdate(ety);
         
         removeScheduleJobByPlanId(ety.getId());
-        saveScheduleJob(ety, satellite);
+        saveScheduleJob(ety, satellite,curUserId);
         //手动指定运管人员
         if(ObjectUtils.isNotEmpty(taskPlan.getCaretakerUserId())) {
             BCaretakerPlanManaage addPlanMag = new BCaretakerPlanManaage();
@@ -241,17 +243,20 @@ public class TelemetryPlanController {
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
-    private void saveScheduleJob(BTelemetryPlan ety,BSatellite satellite) {
+    private void saveScheduleJob(BTelemetryPlan ety,BSatellite satellite,Long curUserId) {
         // 新建对应圈次quartz任务
            SScheduleJob tempScheduleJob = new SScheduleJob();
            LocalDateTime startTime = ety.getScheduledStartTime();
+//           startTime = LocalDateTime.now().plusMinutes(10);
            startTime = startTime.minusMinutes(SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE);
-           tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime);
+           tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime+"tid:"+ety.getId());
            tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
            tempScheduleJob.setBeanName("quartzJob");
            tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
            tempScheduleJob.setStatus(1);
            tempScheduleJob.setDeleteFlag(0);
+           tempScheduleJob.setCreatedTime(LocalDateTime.now());
+           tempScheduleJob.setCreatorId(curUserId);;
            tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
            scheduleJobService.add(tempScheduleJob);
     }
@@ -377,20 +382,27 @@ public class TelemetryPlanController {
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
-    private void removeScheduleJobByPlanId(Long telemetryPlanId) {
-        SScheduleJob scheduleJob = this.getScheduleJobByPlanId(telemetryPlanId);
-        if (scheduleJob != null) {
-            scheduleJobService.delete(scheduleJob.getId());
+    private void removeScheduleJobByPlanId(Long ... telemetryPlanId) {
+        List<SScheduleJob> scheduleJob = this.getScheduleJobByPlanId(telemetryPlanId);
+        if (CollectionUtil.isNotEmpty(scheduleJob)) {
+            for (SScheduleJob jbo : scheduleJob) {
+                scheduleJobService.delete(jbo.getId());
+            }
         }
     }
 
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
-    private SScheduleJob getScheduleJobByPlanId(Long telemetryPlanId) {
+    private List<SScheduleJob> getScheduleJobByPlanId(Long ... telemetryPlanId) {
+        List<String> paramList = new ArrayList<>();
+        String paramFmt = "{\"id\":%s}";
+        for (Long id : telemetryPlanId) {
+            paramList.add(String.format(paramFmt, id));
+        }
         return scheduleJobService.lambdaQuery()
                 .eq(SScheduleJob::getMethodName, "sendTelemetryPlanToDingTalk")
-                .eq(SScheduleJob::getInvokeParam, "{\"id\":" + telemetryPlanId + "}").one();
+                .in(SScheduleJob::getInvokeParam, paramList).list();
     }
     
     /**
@@ -401,6 +413,9 @@ public class TelemetryPlanController {
     @ResponseBody
     @RequestMapping("/batchRemove")
     public CommonResponse<Object> batchRemove(@RequestParam("ids") LinkedList<Long> ids) {
+        if(CollectionUtils.isEmpty(ids)) {
+            return CommonResponse.error("请填写需要移除的圈次ID");
+        }
         /* 先找到对应指令 */
         List<RTelemetryPlanInstruction> insList = planInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId)
@@ -417,6 +432,7 @@ public class TelemetryPlanController {
                     .in(RTelemetryPlanInstruction::getId, insIdList)
                     .remove();
         }
+        removeScheduleJobByPlanId(ids.toArray(new Long[] {}));
         telemetryPlanService.removeByIds(ids);
         return CommonResponse.success();
     }
