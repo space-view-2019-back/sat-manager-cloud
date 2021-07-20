@@ -41,10 +41,10 @@ public enum ServiceLogTypeEnum {
     USER_ROLE_MANAGE(SatGlobalConstant.SAT_USER, 702, true, "角色管理"),
     USER_PERMISSION_MANAGE(SatGlobalConstant.SAT_USER, 703, true, "权限管理"),
     USER_SUBSCRIBE_MANAGE(SatGlobalConstant.SAT_USER, 704, true, "订阅管理"),
-    USER_LOGIN(SatGlobalConstant.SAT_USER, 705, true, "用户登录"),
-    USER_LOGOUT(SatGlobalConstant.SAT_USER, 706, true, "用户退出"),
-    USRE_SUBSCRIPTION(SatGlobalConstant.SAT_USER, 707, true, "用户新增参数订阅"),
-    USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 708, true, "用户取消参数订阅"),
+    USER_LOGIN(SatGlobalConstant.SAT_USER, 705, false, "用户登录"),
+    USER_LOGOUT(SatGlobalConstant.SAT_USER, 706, false, "用户退出"),
+    USRE_SUBSCRIPTION(SatGlobalConstant.SAT_USER, 707, false, "用户新增参数订阅"),
+    USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 708, false, "用户取消参数订阅"),
     /* sat-health-monitor */
     PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读"),
     /*sat-instruction*/

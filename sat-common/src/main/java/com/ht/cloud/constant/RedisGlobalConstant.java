@@ -297,6 +297,10 @@ public class RedisGlobalConstant {
      * 角色缓存
      */
     public static String HASH_SMC_TASK_ROLE = "SMC:TASK:ROLE";
+    /**
+     * 地面站链路状态
+     */
+    public static String HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID = "SMC:STATION:LINKSTATUS:PROVIDER:ID";
 
 
 }
