@@ -23,6 +23,6 @@ public class BytesToHexDecoder extends MessageToMessageDecoder<ByteBuf> {
             return;
         }
         int hexLen = b.length << 1;
-        out.add(HexUtil.bytesToFixedLengthHex(b, hexLen));
+        out.add(HexUtil.bytesToHex(b, hexLen));
     }
 }

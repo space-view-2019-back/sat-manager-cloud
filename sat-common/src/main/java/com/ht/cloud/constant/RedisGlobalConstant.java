@@ -316,6 +316,5 @@ public class RedisGlobalConstant {
      * 文件名缓存
      */
     public static String HASH_SMC_FTP_FILE_NAME = "SMC:CUSTOMIZED23:FTP_FILE_NAME";
-    
 
 }

@@ -101,17 +101,26 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * byte[] to Hex String
+     * byte[] to hex string
      */
-    public static String bytesToHex(byte[] byteArray) {
-        return new BigInteger(1, byteArray).toString(16).toUpperCase();
+    public static String bytesToHex(byte[] bytes) {
+        final char[] hexDigits = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
+        int bytesLen = bytes.length;
+        char[] chars = new char[bytesLen << 1];
+        for (int i = 0; i < bytesLen; i++) {
+            int b = bytes[i];
+            int index = i << 1;
+            chars[index] = hexDigits[(b >> 4) & 0xF];
+            chars[index + 1] = hexDigits[b & 0xF];
+        }
+        return new String(chars);
     }
 
     /**
-     * byte[] to Hex String
+     * byte[] to fixed length hex string
      */
-    public static String bytesToFixedLengthHex(byte[] byteArray, int length) {
-        return StrUtil.padPre(new BigInteger(1, byteArray).toString(16).toUpperCase(), length, '0');
+    public static String bytesToHex(byte[] bytes, int length) {
+        return StrUtil.padPre(bytesToHex(bytes), length, '0');
     }
 
     /**
