@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import javax.xml.soap.Detail;
-
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
 import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
@@ -40,8 +39,11 @@ import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRStationDetailService;
+import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.HttpClientUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SecretkeyUtils;
 
 
 @RestController
