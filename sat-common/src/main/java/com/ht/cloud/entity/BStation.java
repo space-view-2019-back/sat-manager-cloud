@@ -105,7 +105,7 @@ public class BStation implements Serializable {
      * 站点详情信息
      */
     @TableField(exist = false)
-    private List<RStationDetail> details;
+    private List<RStationDetail> stationDetails;
 
     /**
      * 站点详情信息
@@ -132,9 +132,4 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private String taskType;
-    /**
-     * 链路状态
-     */
-    @TableField(exist = false)
-    private Boolean linkStatus;
 }

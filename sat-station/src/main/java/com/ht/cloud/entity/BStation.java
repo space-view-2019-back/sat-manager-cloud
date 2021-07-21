@@ -119,7 +119,7 @@ public class BStation implements Serializable {
      * 站点详情信息
      */
     @TableField(exist = false)
-    private List<RStationDetail> details;
+    private List<RStationDetail> stationDetails;
 
     /**
      * 可见性分析时所用最低仰角
@@ -140,10 +140,10 @@ public class BStation implements Serializable {
     private Set<String> functions;
 
     /**
-     * 链路状态  true-链路通畅 false-链路断开
+     * 链路状态
      */
     @TableField(exist = false)
-    private Boolean connectionStatus;
+    private Boolean linkStatus;
 
 
 }
