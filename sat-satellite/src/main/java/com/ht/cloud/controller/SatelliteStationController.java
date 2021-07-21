@@ -153,7 +153,7 @@ public class SatelliteStationController {
             BStation station = JacksonUtil.parseObject(JacksonUtil.toJsonString(tempStation), BStation.class);
             BProvider provider = idBProviderMap.get(station.getProviderId());
             station.setProvider(provider);
-            station.setStationDetails(new ArrayList<RStationDetail>() {{
+            station.setDetails(new ArrayList<RStationDetail>() {{
                 add(stationDetail);
             }});
             station.setMaxElevation(stationDetail.getMaxElevation());
