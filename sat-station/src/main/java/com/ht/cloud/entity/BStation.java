@@ -1,15 +1,14 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.util.List;
-import java.util.Set;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -28,7 +27,7 @@ public class BStation implements Serializable {
     /**
      * 主键-int8雪花算法
      */
-    @TableId(type = IdType.ASSIGN_UUID)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -95,8 +94,20 @@ public class BStation implements Serializable {
      * 地面站描述
      */
     private String description;
-    
-    
+    /**
+     * 地面站位标识
+     */
+    private String bitMark;
+    /**
+     * 是否有卫星过境
+     */
+    private Boolean isPassing;
+    /**
+     * 当前高程
+     */
+    private Double currentElevation;
+
+
     /*========================以下为自定义参数========================*/
     /**
      * 是否需要站点详情
@@ -108,7 +119,7 @@ public class BStation implements Serializable {
      * 站点详情信息
      */
     @TableField(exist = false)
-    private List<RStationDetail> stationDetails;
+    private List<RStationDetail> details;
 
     /**
      * 可见性分析时所用最低仰角
@@ -127,6 +138,12 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private Set<String> functions;
+
+    /**
+     * 链路状态  true-链路通畅 false-链路断开
+     */
+    @TableField(exist = false)
+    private Boolean connectionStatus;
 
 
 }

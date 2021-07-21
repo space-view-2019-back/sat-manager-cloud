@@ -1,0 +1,56 @@
+package com.ht.cloud.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+
+/**
+ * <p>
+ *
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-07-20
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class BFtpConfig implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    private Long providerId;
+
+    private String name;
+
+    private String host;
+
+    private Long port;
+
+    private String type;
+
+    private String ftpUser;
+
+    private String ftpPwd;
+
+    private String uploadPath;
+
+    private String downloadPath;
+
+    /**
+     * 1 扫描  2 推送
+     */
+    private Integer function;
+
+    /**
+     * 供应商使用的卫星ID
+     */
+    private String satelliteCatlogNum;
+
+
+}

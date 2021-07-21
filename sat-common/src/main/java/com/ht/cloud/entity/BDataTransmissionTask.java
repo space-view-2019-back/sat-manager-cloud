@@ -2,6 +2,7 @@ package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -31,11 +32,13 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * 预计开始时间
      */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledStartTime;
 
     /**
      * 预计结束时间
      */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledEndTime;
 
     /**
@@ -117,6 +120,16 @@ public class BDataTransmissionTask implements Serializable {
      * 卫星id，对应b_satellite表id
      */
     private Long satelliteId;
+    /**
+     * 任务实际开始时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualStartTime;
+    /**
+     * 任务实际结束时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualEndTime;
 
 
 }
