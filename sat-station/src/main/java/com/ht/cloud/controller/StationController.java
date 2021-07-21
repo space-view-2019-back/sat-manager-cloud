@@ -237,19 +237,6 @@ public class StationController {
                 for (BSecretkey secretkey : secretkeys) {
                     secretkey.setFileHistoryId(fileHistory.getId());
                 }
-                /* 保存ftpConfig */
-                BFtpConfig ftpConfig = new BFtpConfig();
-                ftpConfig.setFtpUser("sat");
-                ftpConfig.setProviderId(provider.getId());
-                ftpConfig.setName(provider.getName() + "秘钥推送");
-                ftpConfig.setHost("192.168.10.122");
-                ftpConfig.setPort(21L);
-                ftpConfig.setType("key_push");
-                ftpConfig.setFtpPwd("123123q");
-                ftpConfig.setDownloadPath(filepath);
-                ftpConfig.setFunction(2);
-                ftpConfig.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
-                ftpConfigService.save(ftpConfig);
             }
             /* save secretKeys */
             secretkeyService.saveBatch(secretkeys);
