@@ -34,11 +34,6 @@ public class BDataTransmissionErrorFrameLog implements Serializable {
     private String virtualChannelCode;
 
     /**
-     * 问题帧类型 1-帧缺失 2-帧错误
-     */
-    private Integer errorType;
-
-    /**
      * 问题帧前一有效帧序号
      */
     private Integer preFrameCount;

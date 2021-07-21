@@ -87,9 +87,9 @@ public class BDataTransmissionTask implements Serializable {
     private String datFileQuality;
 
     /**
-     * 各虚拟信道的数据详情（含各虚拟信道 接收总帧数、正确帧数、错误帧数、缺失帧数、帧质量），JSON格式存储
+     * 数传帧数据质量详情（含接收总帧数、正确帧数、错误帧数），JSON格式存储
      */
-    private String virtualChannelDataQualityDetail;
+    private String datFileQualityDetail;
 
     /**
      * 各虚拟信道的推送标识（0-未推送 1-推送中 2-推送成功 3-推送失败），JSON格式存储
