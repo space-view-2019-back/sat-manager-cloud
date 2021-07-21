@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import com.alibaba.nacos.api.config.filter.IFilterConfig;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
@@ -16,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -42,6 +43,14 @@ public class StationController {
     private IBFileHistoryService fileHistoryService;
     @Autowired
     private IBFtpConfigService ftpConfigService;
+
+    public static void main(String[] args) {
+        int flag = new Random().nextInt(99999);
+        if (flag < 10000) {
+            flag += 10000;
+        }
+        System.out.println(flag);
+    }
 
     /**
      * 获取satellite
@@ -129,14 +138,15 @@ public class StationController {
 
     /**
      * 秘钥文件生成,每月25日之前生成下个月所需的秘钥,用户指定月份;
-     *
+     * <p>
      * * @param time 指定生成秘钥的日期
+     *
      * @return
      * @throws Exception
      */
     @RequestMapping("/generateSecretKey")
     public CommonResponse generateSecretKey(String time) throws Exception {
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType,"key_push").one();
+        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push").one();
         String path = ftpConfig.getUploadPath();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         LocalDateTime time1 = LocalDateTime.parse(time, df);
@@ -167,19 +177,22 @@ public class StationController {
             //生成秘钥文件
             BProvider provider = providerService.getById(providerTcp.getProviderId());
             File file = new File(path);
-            if (!file.exists()){
+            if (!file.exists()) {
                 file.mkdirs();
             }
             if (file.isDirectory()) {
+                //模拟圈号
+                int circleId= new Random().nextInt(99999);
+                if (circleId < 10000) {
+                    circleId += 10000;
+                }
                 //String fileName = provider.getName() + year + "年" + time1.getMonthValue() + "" + "月份秘钥表" + ".txt";
                 Date date = new Date();
-                String Yearstr = String.valueOf(date.getYear());
-                String MouthStr = String.valueOf(date.getMonth());
-                String Daystr = String.valueOf(date.getDay());
-                String Hourstr = String.valueOf(date.getHours());
-                String Minutestr = String.valueOf(date.getMinutes());
-                String Secondstr = String.valueOf(date.getSeconds());
-                String fileName ="QX0101"+"00000001"+"MY"+Yearstr+MouthStr+Daystr+Hourstr+Minutestr+Secondstr + "00000"+"0001"+".txt";
+                Instant instant = date.toInstant();
+                ZoneId zoneId = ZoneId.systemDefault();
+                String dateTime = String.valueOf(instant.atZone(zoneId).toLocalDateTime()).replace("-","").replace(":","").replace("T","");
+                System.out.println(dateTime);
+                String fileName = "QX0101" + "00000001" + "MY" + dateTime.substring(0,13) +circleId + "0001" + ".txt";
                 String filepath = path + "\\" + fileName;
                 //校验是否有同名文件
                 Boolean isExists = FileUtil.fileExists(filepath);
@@ -232,19 +245,19 @@ public class StationController {
     @RequestMapping("/stationRealTimeInfo")
     public CommonResponse stationRealTimeInfo(String satelliteCatlogNum) {
         String url = "http://124.115.219.22:8070/DSI23/SQL/StationRTIs";
-        String  response = "";
-        if (null != satelliteCatlogNum && !"".equals(satelliteCatlogNum)){
-            String url1 = url+"/"+satelliteCatlogNum;
+        String response = "";
+        if (null != satelliteCatlogNum && !"".equals(satelliteCatlogNum)) {
+            String url1 = url + "/" + satelliteCatlogNum;
             response = HttpClientUtil.doGet(url1);
-        }else {
+        } else {
             response = HttpClientUtil.doGet(url);
         }
-        ResponseInfoBO responseInfoBO = JacksonUtil.parseObject(response,ResponseInfoBO.class);
-        if(null != responseInfoBO){
+        ResponseInfoBO responseInfoBO = JacksonUtil.parseObject(response, ResponseInfoBO.class);
+        if (null != responseInfoBO) {
             List<ClientData> data = responseInfoBO.getData();
             for (ClientData clientData : data) {
                 BStation station1 = stationService.getById(clientData.getStationId());
-                if (null == station1){
+                if (null == station1) {
                     return CommonResponse.error("无对应地面站");
                 }
                 station1.setId(clientData.getStationId());
@@ -264,10 +277,10 @@ public class StationController {
                 List<Detail> details = clientData.getDetails();
                 for (Detail detail : details) {
                     RStationDetail stationDetail = stationDetailService.lambdaQuery()
-                            .eq(RStationDetail::getStationId,station1.getId())
-                            .eq(RStationDetail::getFunction,detail.getFunction())
+                            .eq(RStationDetail::getStationId, station1.getId())
+                            .eq(RStationDetail::getFunction, detail.getFunction())
                             .one();
-                    if (null == stationDetail){
+                    if (null == stationDetail) {
                         return CommonResponse.error("无对应地面站详情");
                     }
                     stationDetail.setFrequencyChannel(detail.getFrequencyChannel());

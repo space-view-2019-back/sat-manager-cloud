@@ -144,6 +144,4 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private Boolean linkStatus;
-
-
 }

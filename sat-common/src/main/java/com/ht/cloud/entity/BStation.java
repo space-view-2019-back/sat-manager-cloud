@@ -132,4 +132,10 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private String taskType;
+
+    /**
+     * 链路状态
+     */
+    @TableField(exist = false)
+    private Boolean linkStatus;
 }
