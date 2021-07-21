@@ -310,11 +310,17 @@ public class RedisGlobalConstant {
      * 角色缓存
      */
     public static String HASH_SMC_TASK_ROLE = "SMC:TASK:ROLE";
-    
+
     /* ====================sat-customized-23======================= */
     /**
      * 文件名缓存
      */
     public static String HASH_SMC_FTP_FILE_NAME = "SMC:CUSTOMIZED23:FTP_FILE_NAME";
+
+    /* ======================= sat-station ========================= */
+    /**
+     * 链路状态
+     */
+    public static String HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID = "SMC:STATION:LINKSTATUS:PROVIDER:ID";
 
 }

@@ -1,16 +1,16 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BProvider;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BFtpConfig;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
- * @author wh
+ * @author JiachengLai
  * @since 2021-07-20
  */
-public interface IBProviderService extends IService<BProvider> {
+public interface IBFtpConfigService extends IService<BFtpConfig> {
 
 }

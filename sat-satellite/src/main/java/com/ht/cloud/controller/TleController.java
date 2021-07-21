@@ -2,14 +2,14 @@ package com.ht.cloud.controller;
 
 import cesiumlanguagewriter.CesiumOutputStream;
 import cesiumlanguagewriter.CesiumStreamWriter;
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
-import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BSatelliteOrbital;
 import com.ht.cloud.entity.BTle;
+import com.ht.cloud.service.IBSatelliteOrbitalService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.JacksonUtil;
@@ -56,6 +56,9 @@ public class TleController {
 
     @Autowired
     IBSatelliteService satelliteService;
+
+    @Autowired
+    IBSatelliteOrbitalService satelliteOrbitalService;
 
     /**
      * 根据卫星ID和用户指定时间查询最近的两行数
@@ -122,7 +125,7 @@ public class TleController {
         /* 获取所有卫星的TLE */
         List<BTle> tleList = new ArrayList<>();
         List<BSatellite> satellites = satelliteService.lambdaQuery()
-                .in(ArrayUtil.isNotEmpty(satelliteIds),BSatellite::getId, satelliteIds).list();
+                .in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).list();
         satellites.forEach(item -> {
             BTle tle = tleService.getLatestTleBySatelliteId(item.getId());
             tleList.add(tle);
@@ -169,7 +172,7 @@ public class TleController {
 
             // 定义卫星的图标
             // if (i > 0) {
-                // defaultBillboardInfoProvider.setImageReferenceString("1#billboard.image");
+            // defaultBillboardInfoProvider.setImageReferenceString("1#billboard.image");
             // }
             billboardWriter.setBillboardInfoProvider(defaultBillboardInfoProvider);
 
@@ -205,5 +208,17 @@ public class TleController {
         }
         cesiumOutputStream.writeEndSequence();
         return stringWriter.toString();
+    }
+
+    /**
+     * 航天器精轨瞬时根数接收接口
+     */
+    @RequestMapping("/satelliteOribital")
+    public CommonResponse satelliteOribital(String satelliteOrbital) {
+        BSatelliteOrbital satelliteOrbital1 = JacksonUtil.parseObject(satelliteOrbital, BSatelliteOrbital.class);
+        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCatalogNumber, satelliteOrbital1.getSatelliteCatlogNum()).one();
+        satelliteOrbital1.setSatelliteId(satellite.getId());
+        satelliteOrbitalService.save(satelliteOrbital1);
+        return CommonResponse.success();
     }
 }
