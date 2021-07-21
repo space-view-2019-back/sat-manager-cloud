@@ -15,9 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -146,18 +144,19 @@ public class StationController {
      */
     @RequestMapping("/generateSecretKey")
     public CommonResponse generateSecretKey(String time) throws Exception {
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push").one();
-        String path = ftpConfig.getUploadPath();
+        Long providerId = 3L;
+        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push").eq(BFtpConfig::getProviderId, providerId).one();
+        String path = ftpConfig.getDownloadPath();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         LocalDateTime time1 = LocalDateTime.parse(time, df);
         Integer isTest = Integer.valueOf(enumerateService.getById(1).getValue());
         List<BProviderTcp> providerTcps = new ArrayList<>();
         if (0 == isTest) {
             //获取tcp  is_test = enum 的所有供应商
-            List<BProviderTcp> providerTcp = providerTcpService.queryTestFalse();
+            List<BProviderTcp> providerTcp = providerTcpService.queryTestFalse(providerId);
             providerTcps.addAll(providerTcp);
         } else {
-            List<BProviderTcp> providerTcp = providerTcpService.queryTestTrue();
+            List<BProviderTcp> providerTcp = providerTcpService.queryTestTrue(providerId);
             providerTcps.addAll(providerTcp);
         }
         for (BProviderTcp providerTcp : providerTcps) {
@@ -175,24 +174,12 @@ public class StationController {
                 secretkeys.add(secretkey);
             }
             //生成秘钥文件
-            BProvider provider = providerService.getById(providerTcp.getProviderId());
             File file = new File(path);
             if (!file.exists()) {
                 file.mkdirs();
             }
             if (file.isDirectory()) {
-                //模拟圈号
-                int circleId= new Random().nextInt(99999);
-                if (circleId < 10000) {
-                    circleId += 10000;
-                }
-                //String fileName = provider.getName() + year + "年" + time1.getMonthValue() + "" + "月份秘钥表" + ".txt";
-                Date date = new Date();
-                Instant instant = date.toInstant();
-                ZoneId zoneId = ZoneId.systemDefault();
-                String dateTime = String.valueOf(instant.atZone(zoneId).toLocalDateTime()).replace("-","").replace(":","").replace("T","");
-                System.out.println(dateTime);
-                String fileName = "QX0101" + "00000001" + "MY" + dateTime.substring(0,13) +circleId + "0001" + ".txt";
+                String fileName = "QX0101_" + "00000001_" + "密钥MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + 0 + "_" + "0001" + ".txt";
                 String filepath = path + "\\" + fileName;
                 //校验是否有同名文件
                 Boolean isExists = FileUtil.fileExists(filepath);

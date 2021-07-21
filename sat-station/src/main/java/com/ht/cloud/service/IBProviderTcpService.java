@@ -15,8 +15,8 @@ import java.util.List;
  */
 public interface IBProviderTcpService extends IService<BProviderTcp> {
 
-    List<BProviderTcp> queryTestFalse();
+    List<BProviderTcp> queryTestFalse(Long providerId);
 
-    List<BProviderTcp> queryTestTrue();
+    List<BProviderTcp> queryTestTrue(Long providerId);
 
 }

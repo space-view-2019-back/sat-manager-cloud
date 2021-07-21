@@ -16,21 +16,9 @@ import java.util.List;
  */
 public interface BProviderTcpMapper extends BaseMapper<BProviderTcp> {
 
-    @Select("SELECT DISTINCT\n" +
-            "\tprovider_id,\n" +
-            "\tsatellite_id \n" +
-            "FROM\n" +
-            "\t\"b_provider_tcp\" \n" +
-            "WHERE\n" +
-            "\tis_test = FALSE")
-    List<BProviderTcp> queryTestFalse();
+    @Select("SELECT DISTINCT provider_id,satellite_id FROM b_provider_tcp WHERE is_test = false and provider_id = #{providerId}")
+    List<BProviderTcp> queryTestFalse(Long providerId);
 
-    @Select("SELECT DISTINCT\n" +
-            "\tprovider_id,\n" +
-            "\tsatellite_id \n" +
-            "FROM\n" +
-            "\t\"b_provider_tcp\" \n" +
-            "WHERE\n" +
-            "\tis_test = TRUE")
-    List<BProviderTcp> queryTestTrue();
+    @Select("SELECT DISTINCT provider_id,satellite_id FROM b_provider_tcp WHERE is_test = true and provider_id = #{providerId}")
+    List<BProviderTcp> queryTestTrue(Long providerId);
 }

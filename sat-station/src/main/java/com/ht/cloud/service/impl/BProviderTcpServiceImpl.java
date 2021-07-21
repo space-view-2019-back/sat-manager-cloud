@@ -23,12 +23,12 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     private BProviderTcpMapper providerTcpMapper;
 
     @Override
-    public List<BProviderTcp> queryTestFalse() {
-        return providerTcpMapper.queryTestFalse();
+    public List<BProviderTcp> queryTestFalse(Long providerId) {
+        return providerTcpMapper.queryTestFalse(providerId);
     }
 
     @Override
-    public List<BProviderTcp> queryTestTrue() {
-        return providerTcpMapper.queryTestTrue();
+    public List<BProviderTcp> queryTestTrue(Long providerId) {
+        return providerTcpMapper.queryTestTrue(providerId);
     }
 }
