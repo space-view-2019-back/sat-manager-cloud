@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -30,17 +31,16 @@ import java.util.stream.Collectors;
 public class TaskInfoGenerator {
 
     /**
-     * 每晚00：00生成数传任务规划文件（内容为：昨天一天的数传任务）
+     * 每晚00：00生成数传任务规划文件（内容为：今天一天的数传任务）
      */
     @Scheduled(cron = "0 0 0 * * ?")
     public void generateTaskInfoFile() {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime yesterday = now.minusDays(1);
-        LocalDateTime beginOfYesterday = DateUtil.beginOfDay(yesterday);
-        LocalDateTime endOfYesterday = DateUtil.endOfDay(yesterday);
+        LocalDateTime beginOfToady = DateUtil.beginOfDay(now);
+        LocalDateTime endOfToady = DateUtil.endOfDay(now);
         List<BDataTransmissionTask> transmissionTasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, 8L)
-                .between(BDataTransmissionTask::getScheduledStartTime, beginOfYesterday, endOfYesterday)
+                .between(BDataTransmissionTask::getScheduledStartTime, beginOfToady, endOfToady)
                 .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
 
@@ -61,7 +61,7 @@ public class TaskInfoGenerator {
             taskInfoFileContent.setStation(stationInfo);
             taskInfoFileContent.setStartTime(transmissionTask.getScheduledStartTime());
             taskInfoFileContent.setEndTime(transmissionTask.getScheduledEndTime());
-            taskInfoFileContent.setDuration(transmissionTask.getScheduledDuration() / 60.0);
+            taskInfoFileContent.setDuration(new BigDecimal(transmissionTask.getScheduledDuration() / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue());
             taskInfoFileContent.setFrameStartAddr("");
             taskInfoFileContent.setFrameEndAddr("");
             contents.add(taskInfoFileContent);

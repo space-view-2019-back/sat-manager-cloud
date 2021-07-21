@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ public class TaskMetaInfoGenerator {
             taskMetaInfoFileContent.setStation(stationInfo);
             taskMetaInfoFileContent.setStartTime(transmissionTask.getScheduledStartTime());
             taskMetaInfoFileContent.setEndTime(transmissionTask.getScheduledEndTime());
-            taskMetaInfoFileContent.setDuration(transmissionTask.getScheduledDuration() / 60.0);
+            taskMetaInfoFileContent.setDuration(new BigDecimal(transmissionTask.getScheduledDuration() / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue());
             taskMetaInfoFileContent.setFrameStartAddr("");
             taskMetaInfoFileContent.setFrameEndAddr("");
             String datFileQualityDetailJson = transmissionTask.getDatFileQualityDetail();
