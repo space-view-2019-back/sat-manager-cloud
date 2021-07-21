@@ -13,7 +13,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @create: 2021-07-14
  **/
 
-
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication

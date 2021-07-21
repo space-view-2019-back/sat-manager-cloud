@@ -1,6 +1,6 @@
 package com.ht.cloud;
 
-import com.ht.cloud.bo.frame.FileDataTransmission;
+import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,7 +20,7 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void Test1() {
-        String filePath = "C:\\Users\\JiachengLai\\Desktop\\数传文件\\SD_2021_03_25_22_39_02_ZZ.dat";
-        new FileDataTransmission(1L, filePath).unpack();
+        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(8L, 1L, "E:\\QX数传测试\\测试.dat", "E:\\QX数传测试\\output");
+        dataHandler.startHandle();
     }
 }

@@ -59,6 +59,11 @@ spring:
 feign:
   okhttp:
     enabled: true
+  client:
+    config:
+      sat-data-transmission:
+        connectTimeout: 90000
+        readTimeout: 90000
 
 # Mybatis Plus配置
 mybatis-plus:

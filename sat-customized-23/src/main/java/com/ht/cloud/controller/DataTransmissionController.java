@@ -1,0 +1,277 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.io.file.FileWriter;
+import cn.hutool.crypto.digest.MD5;
+import com.alibaba.fastjson.JSON;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.feign.SatDataTransmissionFeignService;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDCustomizedEnumerate23Service;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.codec.digest.DigestUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestTemplate;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * @program: sat-manager-cloud
+ * @description:
+ * @author: JiachengLai
+ * @create: 2021-07-20
+ **/
+
+@RestController
+@Slf4j
+@RequestMapping("/dataTransmission")
+public class DataTransmissionController {
+
+    @Autowired
+    SatDataTransmissionFeignService satDataTransmissionFeignService;
+
+    @Autowired
+    IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Autowired
+    IBStationService stationService;
+
+    @Autowired
+    private IDCustomizedEnumerate23Service customizedEnumerate23Service;
+
+    /**
+     * 处理数传数据
+     */
+    @RequestMapping(value = "/handleDataTransmissionFile")
+    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, String sourceFilePath, String outputFolderPath) {
+        outputFolderPath = outputFolderPath.endsWith("\\") ? outputFolderPath : outputFolderPath + "\\";
+        /* 获取对应的数传任务 */
+        LocalDateTime now = LocalDateTime.now();
+        List<BDataTransmissionTask> transmissionTasks = dataTransmissionTaskService.lambdaQuery()
+                .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now)
+                .list();
+        if (CollectionUtil.isEmpty(transmissionTasks)) {
+            return CommonResponse.error("获取不到数传文件" + sourceFilePath + "对应的数传任务");
+        }
+        BDataTransmissionTask transmissionTask = transmissionTasks.get(0);
+
+        /* 数传文件解析 */
+        CommonResponse<Object> response = satDataTransmissionFeignService.handleDataTransmissionFile(satelliteId, transmissionTask.getId(), sourceFilePath, outputFolderPath);
+        if (!response.isStatus()) {
+            return CommonResponse.error("数传文件" + sourceFilePath + "解析失败");
+        }
+
+        /* 获取基础信息 */
+        Long stationId = transmissionTask.getStationId();
+        BStation station = stationService.getById(stationId);
+        LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
+        int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
+
+        /* 生成定位数据 */
+        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+        File posFile = new File(outputFolderPath + "定位数据.dat");
+        File newPosFile = new File(outputFolderPath + newPosName);
+        posFile.renameTo(newPosFile);
+        this.sendPosArriveMsg(newPosFile);
+
+        /* 生成载荷原始探测数据 */
+        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+        File occFile = new File(outputFolderPath + "科学数据.dat");
+        File newOccFile = new File(outputFolderPath + newOccName);
+        occFile.renameTo(newOccFile);
+        this.sendOccArriveMsg(newOccFile);
+
+        /* 生成掩星探测仪工程参数 */
+        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+        File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
+        File newTMxxFile = new File(outputFolderPath + newTMxxName);
+        tMxxFile.renameTo(newTMxxFile);
+        this.sendTMxxArriveMsg(newTMxxFile);
+
+        /* 生成数传数据元数据文件 */
+        List<File> files = new ArrayList<File>() {
+            {
+                add(newPosFile);
+                add(newOccFile);
+                add(newTMxxFile);
+            }
+        };
+        this.generateDataMetaInfoFile(station, files);
+
+        /* 删除DCS数据、空帧、实时遥测数据 */
+        File dcsFile = new File(outputFolderPath + "DCS数据.dat");
+        if (dcsFile.exists()) {
+            dcsFile.delete();
+        }
+        File emptyFile = new File(outputFolderPath + "空帧.dat");
+        if (emptyFile.exists()) {
+            emptyFile.delete();
+        }
+        File telemetryFile = new File(outputFolderPath + "实时遥测数据.dat");
+        if (telemetryFile.exists()) {
+            telemetryFile.delete();
+        }
+
+        return CommonResponse.success();
+    }
+
+    /**
+     * 生成数传数据元数据信息文件
+     */
+    private void generateDataMetaInfoFile(BStation station, List<File> dataFiles) {
+        DataMetaInfoFile dataMetaInfoFile = new DataMetaInfoFile();
+        dataMetaInfoFile.setSatelliteId(8L);
+        dataMetaInfoFile.setCycleId(0L);
+        StationInfo stationInfo = new StationInfo();
+        stationInfo.setName(station.getName());
+        stationInfo.setLongitude(station.getLongitude());
+        stationInfo.setLatitude(station.getLatitude());
+        stationInfo.setAltitude(station.getAltitude());
+        dataMetaInfoFile.setStation(stationInfo);
+        dataMetaInfoFile.setIsUrgent(false);
+
+        List<DataMetaInfoFileContent> fileContents = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        dataFiles.forEach(file -> {
+            DataMetaInfoFileContent fileContent = new DataMetaInfoFileContent();
+            fileContent.setName(file.getName());
+            fileContent.setSize(file.length());
+            fileContent.setPath(file.getAbsolutePath());
+            try {
+                fileContent.setMd5(DigestUtils.md5Hex(new FileInputStream(file)));
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            fileContent.setCreateTime(now);
+            fileContents.add(fileContent);
+        });
+        dataMetaInfoFile.setDataInfo(fileContents);
+
+        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath");
+        String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
+        FileWriter fileWriter = new FileWriter(dataMetaInfoFilePath + fileName, StandardCharsets.UTF_8);
+        fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));
+    }
+
+    private void sendPosArriveMsg(File posFile) {
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(posFile.getName());
+        file.setFileSize(String.valueOf(posFile.length()));
+        file.setFilePath(posFile.getAbsolutePath());
+        file.setFileType("MCS_GNOGNSS");
+        file.setMd5(MD5.create().digestHex(posFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送Pos文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送Pos文件到达通知返回：" + result);
+    }
+
+    private void sendOccArriveMsg(File occFile) {
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(occFile.getName());
+        file.setFileSize(String.valueOf(occFile.length()));
+        file.setFilePath(occFile.getAbsolutePath());
+        file.setFileType("MCS_GNOSLV0");
+        file.setMd5(MD5.create().digestHex(occFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送Occ文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送Occ文件到达通知返回：" + result);
+    }
+
+    private void sendTMxxArriveMsg(File tMxxFile) {
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(tMxxFile.getName());
+        file.setFileSize(String.valueOf(tMxxFile.length()));
+        file.setFilePath(tMxxFile.getAbsolutePath());
+        file.setFileType("MCS_GNOSTM");
+        file.setMd5(MD5.create().digestHex(tMxxFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送TMxx文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送TMxx文件到达通知返回：" + result);
+    }
+
+    @Data
+    public class DataFile {
+        private String fileName;
+        private String fileSize;
+        private String filePath;
+        private String fileType;
+        private String md5;
+        private String createTime;
+    }
+
+    @Data
+    public class DataMetaInfoFile {
+        private Long satelliteId;
+        private Long cycleId;
+        private StationInfo station;
+        private List<DataMetaInfoFileContent> dataInfo;
+        private Boolean isUrgent;
+    }
+
+    @Data
+    public class DataMetaInfoFileContent {
+        private String name;
+        private Long size;
+        private String path;
+        private String md5;
+        private LocalDateTime createTime;
+    }
+
+    @Data
+    public class StationInfo {
+        private String name;
+        private Double longitude;
+        private Double latitude;
+        private Double altitude;
+    }
+}

@@ -1,5 +1,6 @@
 package com.ht.cloud.util;
 
+import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IRedisService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -21,12 +22,15 @@ public class ServiceUtil {
     @Autowired
     public IRedisService redisService;
 
+    @Autowired
+    public IBDataTransmissionTaskService dataTransmissionTaskService;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;
     }
 
-    public static IRedisService getRedisService(){
+    public static IRedisService getRedisService() {
         return ServiceUtil.serviceUtil.redisService;
     }
 }
