@@ -61,7 +61,7 @@ public class BaseClient {
     private int connectDelayTimes = 100;
     /*  分钟*秒数 */
     private int connectFailMaxTimes = 5 * 60 / 2;
-    
+
     private boolean isInstructionSendServer = false;
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
@@ -72,7 +72,7 @@ public class BaseClient {
         this.provider = providerTcp.getProvider();
         this.providerTcp = providerTcp;
         this.clientDesc =
-            provider.getName().concat("==>>").concat(providerTcp.getSatellite().getCnName()).concat("#").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
+                provider.getName().concat("==>>").concat(providerTcp.getSatellite().getCnName()).concat("#").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new ProviderFactory(provider);
         providerFactory.setProviderTcp(providerTcp);
@@ -85,7 +85,7 @@ public class BaseClient {
         EventLoopGroup workerGroup = new NioEventLoopGroup();
         try {
             bootstrap = new Bootstrap();
-            bootstrap.option(ChannelOption.SO_KEEPALIVE, true). group(workerGroup).channel(NioSocketChannel.class).handler(handler);
+            bootstrap.option(ChannelOption.SO_KEEPALIVE, true).group(workerGroup).channel(NioSocketChannel.class).handler(handler);
             this.doConnect();
         } catch (Exception e) {
             log.error(clientDesc + "msg", e);
@@ -96,19 +96,19 @@ public class BaseClient {
      * 先断线后重连
      */
     public void reconnect() {
-        if(!providerTcp.getIsServer()) {
+        if (!providerTcp.getIsServer()) {
             this.channel.disconnect();
         }
         /* 断线后自动会去调用 channelInactive 方法断线重连 */
     }
-    
+
     public void jobConnect() {
-        if(!providerTcp.getIsServer()) {
-        	try {
-        		 this.channel.disconnect();
-        	}catch (Exception e) {
-				log.error(clientDesc +" jobConnect error",e);
-			}
+        if (!providerTcp.getIsServer()) {
+            try {
+                this.channel.disconnect();
+            } catch (Exception e) {
+                log.error(clientDesc + " jobConnect error", e);
+            }
         }
         isJobConnect = true;
     }
@@ -133,13 +133,13 @@ public class BaseClient {
             return;
         }
         ChannelFuture channelFuture = bootstrap.connect(providerTcp.getHost(), providerTcp.getPort());
-        channelFuture.addListener((ChannelFutureListener)futureListener -> {
+        channelFuture.addListener((ChannelFutureListener) futureListener -> {
             if (channelFuture.isSuccess()) {
                 this.channel = futureListener.channel();
                 this.onConnectSuccess();
             } else {
                 this.onConnectFail();
-                log.debug("{}【服务器】连接失败，100毫秒后自动重连",clientDesc);
+                log.debug("{}【服务器】连接失败，100毫秒后自动重连", clientDesc);
                 futureListener.channel().eventLoop().schedule(this::doConnect, connectDelayTimes, TimeUnit.MILLISECONDS);
             }
         });
@@ -162,11 +162,12 @@ public class BaseClient {
             tcpReceive.setEndTime(LocalDateTime.now());
             // 推送至日志MQ,清除信息
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_LINK_RETENTION, tcpReceive,
-                null, getProvider().getId());
+                    null, getProvider().getId());
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
             tcpReceive.setEndTime(null);
             tcpReceive.setStartTime(null);
         }
+        ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId().toString(), "1"); 
         this.isConnectInterrupted = false;
     }
 
@@ -174,13 +175,14 @@ public class BaseClient {
         connectFailTimes++;
         // 首次连接失败 或者连接次数超过最大次数，仍未连接成功，报警写日志
         if (!isConnectInterrupted || connectFailTimes > connectFailMaxTimes) {
-            DingTalkMessage msg = new DingTalkMessage(providerTcp.getSatelliteId(), clientDesc, "TEST温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
-                DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
+            DingTalkMessage msg = new DingTalkMessage(providerTcp.getSatelliteId(), clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
+                    DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
             msg.setLevel(1);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
-            log.info("{} {}:{} 尝试连接次数{}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(),connectFailTimes);
+            log.info("{} {}:{} 尝试连接次数{}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
+            ServiceUtil.util.redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId().toString()); 
         }
         this.isConnectInterrupted = true;
     }

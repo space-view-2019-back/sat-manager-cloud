@@ -3,31 +3,36 @@ package com.ht.cloud.factory.provider;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
+
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ProviderInfoType;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class TianLianProvider extends BaseProvider {
-
+public class SatProvider extends BaseProvider {
+    
     private InformationTypeEnum typeEnum;
 
     @Override
     public void parseHexData(String hexData) {
         super.hexData = hexData;
         StringBuffer logBuffer = new StringBuffer();
-        String infoTypeHex =
-            StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength());
+        String infoTypeHex =transBitValue(
+            StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength()));
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeHex);
         if (null == proInfo) {
             throw new RuntimeException("数据格式错误，请检查！！！！！！！！\n 消息类型："+infoTypeHex+"数据内容\n"+hexData);
         }
-        
         logBuffer.append(provider.getName()).append("#### ");
         if (null != satellite) {
             logBuffer.append(satellite.getCnName()).append("#### ");
@@ -36,37 +41,36 @@ public class TianLianProvider extends BaseProvider {
         typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         logBuffer.append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
         if (InformationTypeEnum.HEARTBEAT.equals(typeEnum)) {
-//            log.info(logBuffer.toString());
             return;
         }
-        String dataLengthHex = HexUtil.reverseHex(
+        String dataLengthHex = transBitValue(
             StrUtil.subWithLength(hexData, dataLenthConfig.getCodeOffset(), dataLenthConfig.getCodeLength()));
         Integer dataLength = Integer.valueOf(dataLengthHex, 16);
         logBuffer.append(String.format(LOG_FORMFAT, dataLenthConfig.getName(), dataLengthHex, dataLength));
 
         String sendTarHex =
-            StrUtil.subWithLength(hexData, sendTarConfig.getCodeOffset(), sendTarConfig.getCodeLength());
+            transBitValue(StrUtil.subWithLength(hexData, sendTarConfig.getCodeOffset(), sendTarConfig.getCodeLength()));
         logBuffer.append(String.format(LOG_FORMFAT, sendTarConfig.getName(), sendTarHex, sendTarHex));
         
         String sendSrcHex =
-            StrUtil.subWithLength(hexData, sendSrcConfig.getCodeOffset(), sendSrcConfig.getCodeLength());
+            transBitValue(StrUtil.subWithLength(hexData, sendSrcConfig.getCodeOffset(), sendSrcConfig.getCodeLength()));
         logBuffer.append(String.format(LOG_FORMFAT, sendSrcConfig.getName(), sendSrcHex, sendSrcHex));
         
-        String dateHex = StrUtil.subWithLength(hexData, dateConfig.getCodeOffset(), dateConfig.getCodeLength());
+        String dateHex = transBitValue(StrUtil.subWithLength(hexData, dateConfig.getCodeOffset(), dateConfig.getCodeLength()));
         logBuffer.append(String.format(LOG_FORMFAT, dateConfig.getName(), dateHex, dateHex));
 
-        String timeHex = StrUtil.subWithLength(hexData, timeConfig.getCodeOffset(), timeConfig.getCodeLength());
+        String timeHex = transBitValue(StrUtil.subWithLength(hexData, timeConfig.getCodeOffset(), timeConfig.getCodeLength()));
         logBuffer.append(String.format(LOG_FORMFAT, timeConfig.getName(), timeHex, timeHex));
 
-        String pckageSeqHex =
-            StrUtil.subWithLength(hexData, packageSeqConfig.getCodeOffset(), packageSeqConfig.getCodeLength());
+        String pckageSeqHex =transBitValue(
+            StrUtil.subWithLength(hexData, packageSeqConfig.getCodeOffset(), packageSeqConfig.getCodeLength()));
         logBuffer.append(String.format(LOG_FORMFAT, packageSeqConfig.getName(), pckageSeqHex, pckageSeqHex));
 
         String telemetryDataInfoHex = StrUtil.subWithLength(hexData,
             dataLenthConfig.getCodeOffset() + dataLenthConfig.getCodeLength(), dataLength << 1);
-
+        telemetryDataInfoHex = transData(telemetryDataInfoHex,dataLength);
+        
         List<BProviderFrameConfig> infoTypeConfig = proInfo.getHandle();
-
         switch (typeEnum) {
             case TELEMETRY:
             case TELEMETRY_PLAYBACK:
@@ -76,10 +80,15 @@ public class TianLianProvider extends BaseProvider {
                             providerConfig.getCodeLength());
                         logBuffer.append(String.format(LOG_FORMFAT, providerConfig.getName(), valHex, valHex));
                     } else {
-                        String telHexData = StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),
-                            telemetryDataInfoHex.length() - providerConfig.getCodeOffset());
+                        int telEndIndex = telemetryDataInfoHex.length() - providerConfig.getCodeOffset();
+                        String telHexData = StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),telEndIndex);
                         // log.info("{} {}", providerConfig.getName(), telHexData);
                         super.telemetryData = telHexData;
+                        String splitHdr =  StrUtil.subWithLength(telHexData, 0, 8);
+                        if(!SatInfoGlobalConstant.SPLIT_1ACFFC1D.equals(splitHdr)) {
+                            super.telemetryData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),telEndIndex-8));
+                        }
+                        log.info(telemetryData);
                     }
                 }
                 this.stationBitMark = sendSrcHex;
@@ -105,17 +114,25 @@ public class TianLianProvider extends BaseProvider {
         // 小环结果
         StringBuffer telemetryHexData = new StringBuffer(proInfo.getHandle().get(0).getHandleDetail()); // 小环结果
         // 遥控指令长度
-        telemetryHexData.append(HexUtil.toFixedLengthHexString(Long.valueOf(sendData.length() >> 1),
-            proInfo.getHandle().get(1).getCodeLength()));
+        telemetryHexData.append(transBitValue(HexUtil.toFixedLengthHexString(Long.valueOf(sendData.length() >> 1),
+            proInfo.getHandle().get(1).getCodeLength())));
         // 发令日期
-        telemetryHexData.append(getTodaySumDateHex(now, proInfo.getHandle().get(2).getCodeLength()));// 发令日期
+        telemetryHexData.append(transBitValue(getTodaySumDateHex(now, proInfo.getHandle().get(2).getCodeLength())));// 发令日期
         // 发令时间
-        telemetryHexData.append(proInfo.getHandle().get(3).getHandleDetail());
+        telemetryHexData.append(transBitValue(proInfo.getHandle().get(3).getHandleDetail()));
         // 遥控指令
         telemetryHexData.append(sendData);
-        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
-            satelliteConfig.getCodeLength()));
-        return generateData(satHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now);
+        String satHex = HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
+            satelliteConfig.getCodeLength());
+        
+        // 目标地址,天链使用配置地址，其他使地面站来源地址
+        String tarHex = provider.getTarMark();
+        if(!provider.getIsUseTarMark()) {
+            String statcionKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, getProvider().getId(),getSatellite().getId());
+            tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
+        }
+        return generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now);
     }
 
     @Override
@@ -129,34 +146,41 @@ public class TianLianProvider extends BaseProvider {
         LocalDateTime now = LocalDateTime.now();
         StringBuffer telemetryHexData = new StringBuffer(); // 小环结果1字节
         telemetryHexData.append(getTodaySumDateHex(now, dateConfig.getCodeLength()));// 发令日期2字节
-        return generateData("F0FFFF",InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now);
+        String satHex = provider.getHeartbeatMark();
+        //如果为空，则用卫星两行作为标记
+        if(StringUtils.isEmpty(satHex)) {
+            satHex = HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
+                satelliteConfig.getCodeLength());
+        }
+        return generateData(satHex,provider.getTarMark(),InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now);
     }
 
-    private String generateData(String satHex,InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
+    private String generateData(String satHex,String tarHex,InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now) {
         StringBuffer dataBlock = new StringBuffer();
         // 卫星标识
-        dataBlock.append(satHex);
+        dataBlock.append(transBitValue(satHex));
         // 信源地址
-        dataBlock.append(provider.getSrcMark());
+        dataBlock.append(transBitValue(provider.getSrcMark()));
         // 目标地址
-        dataBlock.append(provider.getTarMark());
+        dataBlock.append(transBitValue(tarHex));
         // 数据标志
-        dataBlock.append(infoTypeMap.get(typeEnum.getCode()));
+        dataBlock.append(transBitValue(infoTypeMap.get(typeEnum.getCode())));
         // 包序号
         dataBlock.append(
-            HexUtil.reverseHex(HexUtil.toFixedLengthHexString(getPackageSequence(), packageSeqConfig.getCodeLength())));
+            transBitValue(HexUtil.toFixedLengthHexString(getPackageSequence(), packageSeqConfig.getCodeLength())));
         // 天链要求保留
-        dataBlock.append("10");
+        if(reserveConfig != null) {
+            dataBlock.append(transBitValue(reserveConfig.getHandleDetail()));
+        }
         // 日期
-        dataBlock.append(HexUtil.reverseHex(getTodaySumDateHex(now, dateConfig.getCodeLength())));
+        dataBlock.append(transBitValue(getTodaySumDateHex(now, dateConfig.getCodeLength())));
         // 时间
-        dataBlock.append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())));
+        dataBlock.append(transBitValue(getTodaySumMinutesHex(now, timeConfig.getCodeLength())));
         Integer dataLength = telemetryData.length() >> 1;
         // 数据域长度
-        dataBlock.append(HexUtil
-            .reverseHex(HexUtil.toFixedLengthHexString(dataLength.longValue(), dataLenthConfig.getCodeLength())));
-        //  数据域【不需要高低字节互转】
-        dataBlock.append(telemetryData);
+        dataBlock.append(transBitValue(HexUtil.toFixedLengthHexString(dataLength.longValue(), dataLenthConfig.getCodeLength())));
+        //数据域
+        dataBlock.append(transData(telemetryData,dataLength));
         return dataBlock.toString();
     }
 
@@ -166,13 +190,27 @@ public class TianLianProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())))
             .append(telemetryData);
-        String satHex = HexUtil.reverseHex(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
+        String satHex = transBitValue(HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
             satelliteConfig.getCodeLength()));
-        return generateData(satHex,InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
+        return generateData(satHex,provider.getTarMark(),InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now);
     }
 
     @Override
     public String getPramaValHex(String pramaVal) {
-         return HexUtil.reverseHex(pramaVal);
+         return transBitValue(pramaVal);
     }
+    
+    private String getXorForHex(String telemetryHexData, Integer dataLength) {
+        String dataEncryptKey = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString()).toString();
+        String xorKey = dataEncryptKey.substring(0, dataLength % 8);
+        return CalculateUtil.xorForHex(telemetryHexData, xorKey);
+    }
+    
+    private String transData(String val, Integer dataLength) {
+        if(SatInfoGlobalConstant.ENCRYPTION_XORFORHEX.equals(provider.getEncryptionType())) {
+            return getXorForHex(val,dataLength);
+         }
+        return val;
+    }
+    
 }

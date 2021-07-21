@@ -1,9 +1,8 @@
 package com.ht.cloud.utils;
 
-import cn.hutool.core.date.DateTime;
-
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -11,6 +10,8 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
+
+import cn.hutool.core.date.DateTime;
 
 /**
  * @program: sat_manager
@@ -73,6 +74,14 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      */
     public static LocalDateTime toLocalDateTime(CharSequence dateStr, String format) {
         DateTimeFormatter df = DateTimeFormatter.ofPattern(format);
+        return LocalDateTime.parse(dateStr, df);
+    }
+    
+    /**
+     * 字符串按指定格式转LocalDateTime(yyyy-MM-dd HH:mm:ss)
+     */
+    public static LocalDateTime toLocalDateTime(CharSequence dateStr) {
+        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         return LocalDateTime.parse(dateStr, df);
     }
 
@@ -147,6 +156,11 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     public static LocalDateTime nowWithoutMillisecond() {
         LocalDateTime now = LocalDateTime.now();
         return emptyMillisecond(now);
+    }
+    
+    public static LocalDateTime timestamToDatetime(long timestamp){
+        Instant instant = Instant.ofEpochMilli(timestamp);
+        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
     }
 
     /**

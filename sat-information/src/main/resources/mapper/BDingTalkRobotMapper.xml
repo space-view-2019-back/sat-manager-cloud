@@ -9,6 +9,7 @@
 			sdt.level,
 			sdt.webhook,
 			sdt.status,
+			sdt.is_test as isTest,
 			sdt.sign_key as signKey,
 			rdt.satellite_id as satelliteId
 		from
@@ -18,6 +19,7 @@
 		and sdt.level = #{level}
 		and sdt.status = true
 		and sdt.id = rdt.ding_robot_id 
+		and sdt.is_test = #{isTest}
 	</select>
 
 </mapper>

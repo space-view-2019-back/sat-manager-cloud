@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -45,17 +46,18 @@ public abstract class BaseProvider {
     protected String stationBitMark;
 
     /* 供应商数据解析基本配置 */
-    protected BProviderFrameConfig satelliteConfig; // 卫星标识配置
-    protected BProviderFrameConfig infoTypeConfig; // 信息类别配置
-    protected BProviderFrameConfig sendSrcConfig; // 发送方标识
-    protected BProviderFrameConfig sendTarConfig; // 接收方标识
-    protected BProviderFrameConfig packageSeqConfig; // 包序号配置
-    protected BProviderFrameConfig dateConfig; // 日期配置
-    protected BProviderFrameConfig timeConfig; // 时间配置
-    protected BProviderFrameConfig dataLenthConfig; // 数据域长度配置
+    protected BProviderFrameConfig satelliteConfig;     // 卫星标识配置
+    protected BProviderFrameConfig infoTypeConfig;      // 信息类别配置
+    protected BProviderFrameConfig sendSrcConfig;       // 发送方标识
+    protected BProviderFrameConfig sendTarConfig;       // 接收方标识
+    protected BProviderFrameConfig packageSeqConfig;    // 包序号配置
+    protected BProviderFrameConfig dateConfig;          // 日期配置
+    protected BProviderFrameConfig timeConfig;          // 时间配置
+    protected BProviderFrameConfig dataLenthConfig;     // 数据域长度配置
+    protected BProviderFrameConfig reserveConfig;       //预留字段
 
-    protected Map<String, ProviderInfoType> hexInfoTypeMap = new HashMap<>();// 十六进制信息类别对应的处理方法
-    protected Map<String, String> infoTypeMap = new HashMap<>(); // 信息类别对应的十六进制字符串
+    protected Map<String, ProviderInfoType> hexInfoTypeMap = new HashMap<>();   // 十六进制信息类别对应的处理方法
+    protected Map<String, String> infoTypeMap = new HashMap<>();                // 信息类别对应的十六进制字符串
 
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
@@ -72,6 +74,9 @@ public abstract class BaseProvider {
         timeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TIME_LENGTH.getType()).get(0);
         dateConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATE_LENGTH.getType()).get(0);
         packageSeqConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.PACKAGE_SEQ.getType()).get(0);
+        if(null != handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType())) {
+            reserveConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType()).get(0);
+        }
         hexInfoTypeMap = JacksonUtil.parseObject(infoTypeConfig.getHandleDetail(),
             new TypeReference<Map<String, ProviderInfoType>>() {});
         hexInfoTypeMap.forEach((key, val) -> {
@@ -132,6 +137,18 @@ public abstract class BaseProvider {
         Duration duration = Duration.between(satrt, time);
         return HexUtil.toFixedLengthHexString(duration.toMinutes() * 10, length);
     }
+    
+    /**
+     * 高低位转换
+     * @param val
+     * @return
+     */
+    protected String transBitValue(String val) {
+        if(provider.getIsHighBit()) {
+           return HexUtil.reverseHex(val);
+        }
+        return val;
+    }
 
     public abstract String generateTelemetryDemoData(String telemetryData);
     
@@ -140,4 +157,10 @@ public abstract class BaseProvider {
     public void setProviderTcp(BProviderTcp providerTcp) {
         this.providerTcp = providerTcp;
     }
+    
+    public String getSatHex() {
+        return transBitValue(HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getStationCatalogNumber()),
+           getSatelliteConfig().getCodeLength()));
+    }
+    
 }

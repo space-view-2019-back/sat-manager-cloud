@@ -113,6 +113,11 @@ public class BTelemetryPlan implements Serializable {
      * 状态 1 正常 2 取消  3禁用编辑
      */
     private Integer status = 1;
+    
+    /**
+     * 计划类型 0：应急 1：普通
+     */
+    private Integer planType;
 
     /**
      * 圈次描述

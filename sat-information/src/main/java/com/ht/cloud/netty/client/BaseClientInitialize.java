@@ -28,9 +28,7 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
 
     @Override
     protected void initChannel(SocketChannel socketChannel) {
-        String satHex =
-            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getStationCatalogNumber()),
-                client.getProviderFactory().getSatelliteConfig().getCodeLength());
+        String satHex =client.getProviderFactory().getSatHex();
         ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
         ChannelPipeline pipeline = socketChannel.pipeline();
         /* 若10s没有触发读，则调用userEventTriggered() */

@@ -21,14 +21,7 @@ public class ProviderFactory {
     }
 
     public ProviderFactory(BProvider provider) {
-        String pkg = "com.ht.cloud.factory.provider.";
-        String className = provider.getEnName() + "Provider";
-        String classPath = pkg + className;
-        try {
-            baseProvider = (BaseProvider)Class.forName(classPath).newInstance();
-        } catch (Exception e) {
-            throw new RuntimeException(String.format("构造供应商生成类时，构造的供应商生成类(%s)不存在", classPath));
-        }
+        baseProvider = new SatProvider();
         this.provider = provider;
         baseProvider.loadProviderConfig(provider);
     }
@@ -82,5 +75,9 @@ public class ProviderFactory {
     
     public void setProviderTcp(BProviderTcp providerTcp) {
         baseProvider.setProviderTcp(providerTcp);
+    }
+    
+    public String getSatHex() {
+        return baseProvider.getSatHex();
     }
 }

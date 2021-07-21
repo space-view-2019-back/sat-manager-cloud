@@ -87,9 +87,7 @@ public class NettyServer {
                     }
                     ChannelPipeline pipeline = socketChannel.pipeline();
                     // 解码器，接收的数据进行解码
-                    String satHex = handler.getClient().getProviderFactory().getPramaValHex(
-                        HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getStationCatalogNumber()),
-                            handler.getClient().getProviderFactory().getSatelliteConfig().getCodeLength()));
+                    String satHex = handler.getClient().getProviderFactory().getSatHex();
                     ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
                     pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
                     pipeline.addLast("encoder", new StringEncoder());

@@ -5,6 +5,7 @@ import javax.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
@@ -71,5 +72,10 @@ public class ServiceUtil {
     @PostConstruct
     public void init() {
         util = this;
+    }
+    
+    public Boolean isTest() {
+        DEnumerate demoEnum = enumerateService.getEntityByCache("IsTestMode");
+        return "1".equals(demoEnum.getValue());
     }
 }

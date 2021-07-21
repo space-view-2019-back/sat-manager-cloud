@@ -56,6 +56,11 @@ public class BDingTalkRobot implements Serializable {
     private Boolean status;
     
     /**
+     * 是否测试  f 正式 t 测试
+     */
+    private Boolean isTest;
+    
+    /**
      * 卫星ID
      */
     @TableField(exist = false)

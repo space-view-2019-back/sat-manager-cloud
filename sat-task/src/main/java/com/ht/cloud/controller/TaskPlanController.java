@@ -1,27 +1,41 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.util.ArrayUtil;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+
+import javax.annotation.Resource;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import com.ht.cloud.vo.hy.ReqWorkPlanVo;
+import com.ht.cloud.vo.hy.ResultWorkPlanVo;
 
-import javax.annotation.Resource;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import cn.hutool.core.util.ArrayUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat_manager
@@ -37,6 +51,8 @@ public class TaskPlanController {
     private IBTelemetryPlanService telemetryPlanService;
     @Resource
     private IRedisService redisService;
+    @Resource
+    private IBProviderServiceNotifyService providerServiceNotifyService;
 
     /**
      * 查询数传,测控任务列表
@@ -166,6 +182,31 @@ public class TaskPlanController {
             return CommonResponse.success(telemetryPlanService.listWithSatellitePaging(page, queryWrapper));
         }
         return CommonResponse.success(dataList);
+    }
+    
+    /**
+     * 查询数传,测控任务列表
+     *
+     * @param queryCondition 信息体
+     * @return 返回是否添加成功
+     */
+    @ResponseBody
+    @RequestMapping(value = "/test", method = RequestMethod.POST)
+    public CommonResponse<Object> test() {
+        
+        BProviderServiceNotify service = providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, 3)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.FILE_PUSH_NOTIFY.getFunCode()).one();
+       
+        ReqFilePush vo = new ReqFilePush();
+        vo.setFileName("11111");
+        vo.setFilePath("11111");
+        vo.setSatelliteCatlogNum(44444);
+        vo.setMd5("12313213213210");
+        vo.setFileSize(312L);
+        
+        Object ret =  SatHttpUtil.execute(service, vo, String.class);
+        log.info(JacksonUtil.toJsonString(ret));
+        return  CommonResponse.success();
     }
 
 }

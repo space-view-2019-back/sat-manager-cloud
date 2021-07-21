@@ -3,6 +3,7 @@ package com.ht.cloud.lifecycle;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -56,8 +57,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        DEnumerate demoEnum = enumerateService.getEntityByCache("IsTestMode");
-        boolean isTestMode = "1".equals(demoEnum.getValue());
+        boolean isTestMode = ServiceUtil.util.isTest();
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
     }
@@ -214,24 +214,36 @@ public class RunAtStart implements ApplicationRunner {
     private void clearProviderTcpLog(BProviderTcp tcpInfo) {
         // 重置供应商下所有的卫星计数
         String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, tcpInfo.getName());
-        ServiceUtil.util.redisService.del(redCountKey);
+        redisService.del(redCountKey);
         log.info("clear ==>>{} ", redCountKey);
         String timeKey =
                 String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
-        ServiceUtil.util.redisService.del(timeKey);
+        redisService.del(timeKey);
         log.info("clear ==>>{} ", timeKey);
         String telemetryKey =
                 String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
-        ServiceUtil.util.redisService.del(telemetryKey);
+        redisService.del(telemetryKey);
         log.info("clear ==>>{} ", telemetryKey);
         String satEndKey =
                 String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName());
-        ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
+        redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
         log.info("clear ==>>{} ", satEndKey);
 
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
-        ServiceUtil.util.redisService.del(redDateKey);
+        redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
+        
+         initProviderSecretKey(tcpInfo);
+    }
+    
+    private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {
+        if(StringUtils.isNotEmpty(tcpInfo.getProvider().getEncryptionType())) {
+            Object obj =  redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,tcpInfo.getProviderId().toString());
+            if(null == obj) {
+                //初始密钥，避免报错 。等待供应商推送密钥
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,tcpInfo.getProviderId().toString(),"11111111");
+            }  
+        }
     }
 
     private void runNettyServerFactory(boolean isTestMode) {

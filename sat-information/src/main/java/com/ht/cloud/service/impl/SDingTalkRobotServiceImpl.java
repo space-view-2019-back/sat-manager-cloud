@@ -19,6 +19,7 @@ import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RobotHelperUtil;
+import com.ht.cloud.utils.ServiceUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,7 +38,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
 
     @Resource
     public RedisTemplate<String, Object> redisTemplate;
-
+    
     @Autowired
     public BDingTalkRobotMapper dingTalkRobotMapper;
 
@@ -52,8 +53,8 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
 //                log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
                 return false;
             }
-//            log.debug("使用机器人{}【{}】 发送信息", robot.getRemark(), robot.getId());
-            /*boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+            /*log.debug("使用机器人{}【{}】 发送信息", robot.getRemark(), robot.getId());
+            boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
                               其他行为导致发送失败，不要计数 
             if (!isSendSuccess) {
                 String robotCountKey =
@@ -97,7 +98,8 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             satelliteId, level);
         Object robotObj = redisTemplate.opsForValue().get(redisKey);
         if (ObjectUtils.isEmpty(robotObj)) {
-            List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level);
+            boolean isTestMode = ServiceUtil.util.isTest();
+            List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level,isTestMode);
             redisTemplate.opsForValue().set(redisKey, JacksonUtil.toJsonString(robotList));
             return robotList;
         }

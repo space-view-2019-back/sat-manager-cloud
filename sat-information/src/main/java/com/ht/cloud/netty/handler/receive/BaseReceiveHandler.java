@@ -18,6 +18,7 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.factory.provider.ProviderFactory;
 import com.ht.cloud.netty.client.BaseClient;
@@ -47,13 +48,15 @@ public class BaseReceiveHandler extends BaseHandler {
         super(client);
     }
 
-    private synchronized boolean putToText(String telemetryDemoData) {
+    private synchronized boolean putToText(List<String> telemetryDemoDatas,ProviderFactory factory) {
         try {
-            File file = new File("C:\\Users\\AA\\Desktop\\test\\test_new.txt");
+            File file = new File("C:\\Users\\AA\\Desktop\\test\\0716_YX_XMU.txt");
             BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
-            output.write(telemetryDemoData);
-            log.info("write to txt....");
-            output.write("\r\n");// 换行
+            for (String sendData : telemetryDemoDatas) {
+                log.info("write to txt....");
+                output.write(factory.generateTelemetryDemoData(sendData));
+                output.write("\r\n");// 换行
+            }
             output.flush();
             output.close();
         } catch (IOException e) {
@@ -74,13 +77,18 @@ public class BaseReceiveHandler extends BaseHandler {
 //            putToText(demoData);
 //            return;
 //        }
+        
+/*List<String> tmpList = FileFix.readFileByBytes("C:\\Users\\AA\\Desktop\\test\\20210714_100000.dat", 26, 523);
+if(CollectionUtil.isNotEmpty(tmpList)) {
+    putToText(tmpList,factory);
+    return;
+}*/
         try {
             factory.parseHexData(HexUtil
                     .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
         } catch (Exception e) {
-            log.info("{}##{} 解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
+            log.info("{}##{} 遥测接收解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
             log.error(e.getMessage(), e);
-            e.printStackTrace();
             return;
         }
         /*指令应答*/
@@ -174,6 +182,7 @@ public class BaseReceiveHandler extends BaseHandler {
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
                     .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
+                    .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
                     .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
             if (plans.size() == 0) {
                 // 该圈次不是计划中圈次

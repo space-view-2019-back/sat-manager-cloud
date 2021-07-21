@@ -35,9 +35,15 @@ public class BaseInstructionHandler extends BaseHandler {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         ProviderFactory factory = client.getProviderFactory();
-        /*补全卫星标识占位*/
-        factory.parseHexData(HexUtil
-            .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+         try {
+             /*补全卫星标识占位*/
+             factory.parseHexData(HexUtil
+                 .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+         } catch (Exception e) {
+            log.info("{}##{} 指令发送解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
+            log.error(e.getMessage(), e);
+            return;
+        }
         /*只处理指令应答*/
         if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
             BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),

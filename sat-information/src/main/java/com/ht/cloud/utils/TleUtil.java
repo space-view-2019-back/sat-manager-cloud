@@ -118,7 +118,7 @@ public class TleUtil {
                 HttpMethod.GET, tleRequestEntity, Object[].class, catIdArrStr);
 
         /* 调用登出API */
-        restTemplate = new RestTemplate();
+        restTemplate = new RestTemplate(getRequestFactory());
         restTemplate.getMessageConverters().add(new StringHttpMessageConverter(StandardCharsets.UTF_8));
         restTemplate.exchange("https://www.space-track.org/ajaxauth/logout", HttpMethod.GET, tleRequestEntity,
                 String.class);

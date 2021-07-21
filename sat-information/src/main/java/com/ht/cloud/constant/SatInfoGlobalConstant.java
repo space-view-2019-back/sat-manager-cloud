@@ -25,4 +25,8 @@ public class SatInfoGlobalConstant {
     
     public static final String END = "end";
     
+    public static final String PROVIDER_TIAN_LIAN = "TianLian";
+    
+    public static final String ENCRYPTION_XORFORHEX ="XorForHex";
+    
 }

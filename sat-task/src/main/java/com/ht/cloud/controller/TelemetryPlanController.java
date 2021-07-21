@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.ObjectUtils;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -28,7 +30,9 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BCaretakerPlanManaage;
 import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SScheduleJob;
@@ -36,8 +40,11 @@ import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
 import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBProviderServiceNotifyService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
@@ -50,10 +57,14 @@ import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
 import com.ht.cloud.vo.TaskPlanVo;
+import com.ht.cloud.vo.hy.ReqEmergencyApplyDetailVo;
+import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVo;
+import com.ht.cloud.vo.hy.ReqEmergencyApplyVo;
 
 import cn.hutool.core.collection.CollectionUtil;
 
@@ -88,6 +99,10 @@ public class TelemetryPlanController {
     private IRTelemetryPlanInstructionService planInstructionService;
     @Autowired
     private ISRoleService roleService;
+    @Resource
+    private IBProviderServiceNotifyService providerServiceNotifyService;
+    @Autowired
+    private IBSatelliteService  satelliteService;
     
     @ResponseBody
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
@@ -358,6 +373,45 @@ public class TelemetryPlanController {
         .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
         .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         return CommonResponse.success(daaList);
+    }
+    
+    
+    /**
+     * 圈次应急
+     */
+    @ResponseBody
+    @RequestMapping("/emergency")
+    public CommonResponse<Object> emergency(Long telemetryPlanId) {
+        BTelemetryPlan plan =  telemetryPlanService.lambdaQuery()
+            .eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if (telemetryPlanId == null) {
+            return CommonResponse.validateError("传入的测控圈次id不能为空!");
+        }
+        
+        BStation statcion  = stationService.lambdaQuery().eq(BStation::getId, plan.getStationId()).one();
+        BProviderServiceNotify service = providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, statcion.getProviderId())
+            .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.EMERGENCY_APPLY.getFunCode()).one();
+        BSatellite satellite  = satelliteService.lambdaQuery().eq(BSatellite::getId, plan.getSatelliteId()).one();
+        
+        ReqEmergencyApplyVo reqVo = new ReqEmergencyApplyVo();
+        reqVo.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
+        reqVo.setToken(plan.getId().toString());
+        
+        ReqEmergencyApplyDetailVo reqDtlVo = new ReqEmergencyApplyDetailVo();
+        reqDtlVo.setStart(plan.getScheduledStartTime());
+        reqDtlVo.setEnd(plan.getScheduledEndTime());
+        reqVo.setTtc(reqDtlVo);
+        
+        ReqEmergencyApplyHeaderVo reqHeader = new ReqEmergencyApplyHeaderVo();
+        List<ReqEmergencyApplyVo> reqVoList = new ArrayList<>();
+        reqVoList.add(reqVo);
+        reqHeader.setApplications(reqVoList);
+        String desc = "申请使用应急设备";
+        plan.setDescription(StringUtils.isEmpty(plan.getDescription())?desc:plan.getDescription().concat(desc));
+        telemetryPlanService.updateById(plan);
+        
+        SatHttpUtil.execute(service, reqHeader, null);
+        return CommonResponse.success();
     }
 
     /**
