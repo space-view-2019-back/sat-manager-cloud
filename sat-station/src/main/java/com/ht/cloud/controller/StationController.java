@@ -179,7 +179,7 @@ public class StationController {
                 file.mkdirs();
             }
             if (file.isDirectory()) {
-                String fileName = "QX0101_" + "00000001_" + "密钥MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + 0 + "_" + "0001" + ".txt";
+                String fileName = "QX0101_" + "00000001_" + "MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + 0 + "_" + "0001" + ".txt";
                 String filepath = path + "\\" + fileName;
                 //校验是否有同名文件
                 Boolean isExists = FileUtil.fileExists(filepath);
