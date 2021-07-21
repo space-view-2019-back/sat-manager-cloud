@@ -3,14 +3,11 @@ package com.ht.cloud.schedule;
 import cn.hutool.core.io.file.FileWriter;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -32,31 +29,22 @@ import java.util.stream.Collectors;
 @Component
 public class TaskInfoGenerator {
 
-    @Autowired
-    private IBDataTransmissionTaskService dataTransmissionTaskService;
-
-    @Autowired
-    private IBStationService stationService;
-
-    @Autowired
-    private IDCustomizedEnumerate23Service customizedEnumerate23Service;
-
     /**
      * 每晚00：00生成数传任务规划文件（内容为：昨天一天的数传任务）
      */
-    @Scheduled(cron = "0 0 0 * * ? *")
+    @Scheduled(cron = "0 0 0 * * ?")
     public void generateTaskInfoFile() {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime yesterday = now.minusDays(1);
         LocalDateTime beginOfYesterday = DateUtil.beginOfDay(yesterday);
         LocalDateTime endOfYesterday = DateUtil.endOfDay(yesterday);
-        List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
+        List<BDataTransmissionTask> transmissionTasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, 8L)
                 .between(BDataTransmissionTask::getScheduledStartTime, beginOfYesterday, endOfYesterday)
                 .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
 
-        Map<Long, BStation> idStationMap = this.stationService.list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+        Map<Long, BStation> idStationMap = ServiceUtil.serviceUtil.stationService.list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
 
         TaskInfoFile taskInfoFile = new TaskInfoFile();
         List<TaskInfoFileContent> contents = new ArrayList<>();
@@ -82,7 +70,7 @@ public class TaskInfoGenerator {
         taskInfoFile.setCreateTime(now);
         taskInfoFile.setContents(contents);
 
-        String taskInfoFilePath = customizedEnumerate23Service.getValue("TaskInfoFilePath");
+        String taskInfoFilePath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TaskInfoFilePath");
         String fileName = String.format("taskInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
         FileWriter fileWriter = new FileWriter(taskInfoFilePath + fileName, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(taskInfoFile));

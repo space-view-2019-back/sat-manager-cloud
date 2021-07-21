@@ -1,5 +1,8 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.service.IRedisService;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +27,15 @@ public class ServiceUtil {
 
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
+
+    @Autowired
+    public IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Autowired
+    public IBStationService stationService;
+
+    @Autowired
+    public IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
     @PostConstruct
     public void init() {
