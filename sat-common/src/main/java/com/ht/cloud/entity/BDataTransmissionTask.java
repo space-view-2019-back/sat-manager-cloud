@@ -49,7 +49,7 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * 最高仰角
      */
-    private String maxElevation;
+    private Float maxElevation;
 
     /**
      * 数传任务指令模板配置，JSON格式存储
@@ -120,16 +120,26 @@ public class BDataTransmissionTask implements Serializable {
      * 卫星id，对应b_satellite表id
      */
     private Long satelliteId;
+
     /**
      * 任务实际开始时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime actualStartTime;
+
     /**
      * 任务实际结束时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime actualEndTime;
 
+    /**
+     * 实际持续时间，单位 秒
+     */
+    private Integer actualDuration;
 
+    /**
+     * 最近更新时间
+     */
+    private LocalDateTime updateTime;
 }
