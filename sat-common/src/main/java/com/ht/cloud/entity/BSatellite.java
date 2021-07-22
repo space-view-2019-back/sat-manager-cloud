@@ -97,6 +97,21 @@ public class BSatellite implements Serializable {
      * 卫星别名（主要用于前端展示使用）
      */
     private String alias;
+    
+    
+    /**
+     * 轨道倾角
+     */
+    private String orbitDip;
+    /**
+     * 轨道高度
+     */
+    private String orbitHeight;
+    /**
+     * 健康描述
+     */
+    private String healthDesc;
+
 
     /*====================自定义参数=========================*/
 
@@ -129,5 +144,16 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private String runTime;
+    
+    /**
+     * 站点数目
+     */
+    @TableField(exist = false)
+    private Long stationCount = 0L;
 
+    /**
+     * 机器人数目
+     */
+    @TableField(exist = false)
+    private Long robotCount =0L;
 }

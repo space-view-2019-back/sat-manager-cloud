@@ -1,20 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.*;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -23,6 +8,39 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BConstellation;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.IBConstellationService;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ZipUtil;
 
 /**
  * 卫星基本属性Controller
@@ -43,6 +61,9 @@ public class SatelliteController {
     private IBConstellationService constellationService;
     @Autowired
     IRedisService redisService;
+    
+    
+    
 
 
     /**
@@ -60,6 +81,19 @@ public class SatelliteController {
         ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
         return CommonResponse.success("删除" + satellite.getCnName() + "成功");
     }
+    
+    @RequestMapping(value = "/list")
+    public CommonResponse<Object> list(String condition) {
+        BSatellite query = JacksonUtil.parseObject(condition, BSatellite.class);
+        if(null == query) {
+            query = new BSatellite();
+        }
+       List<BSatellite>  listData =  satelliteService.lambdaQuery()
+           .eq(null != query.getConstellationId(), BSatellite::getConstellationId, query.getConstellationId())
+           .eq(StringUtils.isNotBlank(query.getCnName()), BSatellite::getCnName, query.getCnName()).list() ;
+        return CommonResponse.success(listData);
+    }
+    
 
     /**
      * 查询卫星信息

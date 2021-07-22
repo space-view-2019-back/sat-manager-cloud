@@ -41,7 +41,7 @@ public class SatelliteDingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/listRelation", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<List<RSatelliteDingRobot>> list(@RequestParam("satelliteId") Long satelliteId) {
+	public CommonResponse<List<RSatelliteDingRobot>> list(@RequestParam(name = "satelliteId",required = false) Long satelliteId) {
 		return CommonResponse.success(satelliteDingRobotService.listSatelliteDingRobot(satelliteId));
 	}
 

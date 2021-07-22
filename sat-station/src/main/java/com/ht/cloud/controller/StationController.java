@@ -1,23 +1,48 @@
 package com.ht.cloud.controller;
 
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.io.File;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
+import com.ht.cloud.entity.BFileHistory;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRStationDetailService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.FileUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.HttpClientUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SecretkeyUtils;
 
 @RestController
 @RequestMapping("/station")
@@ -42,19 +67,15 @@ public class StationController {
     @Autowired
     private IBFtpConfigService ftpConfigService;
 
-    public static void main(String[] args) {
-        int flag = new Random().nextInt(99999);
-        if (flag < 10000) {
-            flag += 10000;
-        }
-        System.out.println(flag);
-    }
-
     /**
      * 获取satellite
      */
     @RequestMapping("/listStationsByCondition")
-    public CommonResponse<List<BStation>> listStationsByCondition(@RequestBody BStation station) {
+    public CommonResponse<List<BStation>> listStationsByCondition(@RequestParam String queryCondition ) {
+        BStation station = JacksonUtil.parseObject(queryCondition, BStation.class);
+        if(null == station) {
+           station = new BStation();
+        }
         Boolean status = station.getStatus();
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
@@ -83,7 +104,11 @@ public class StationController {
      * 新建或修改站点
      */
     @RequestMapping("/saveOrUpdateStation")
-    public CommonResponse<Object> saveOrUpdateStation(@RequestBody BStation station) {
+    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition ) {
+        BStation station = JacksonUtil.parseObject(condition, BStation.class);
+        if(null == station) {
+            return CommonResponse.error("地面站信息不能为空");
+        }
         /* 若为新建站点，默认设置站点启用 */
         boolean isSave = false;
         if (station.getId() == null) {
@@ -91,7 +116,7 @@ public class StationController {
             isSave = true;
         }
         /* 保存站点信息 */
-        stationService.saveOrUpdate(station);
+        stationService.save(station);
         /* 保存站点详情信息 */
         List<RStationDetail> stationDetails = station.getStationDetails();
         // 如果是新建站点，将站点ID赋到站点详情中
@@ -107,18 +132,19 @@ public class StationController {
     }
 
     /**
-     * @param id
-     * @param status
-     * @param description
+     * 
+     * @param ids           ID集合
+     * @param status        状态
+     * @param description   描述
      * @return
      */
     @RequestMapping("/changeStatus")
-    public CommonResponse<Object> changeStatus(Long id, boolean status, String description) {
+    public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids,@RequestParam("status") boolean status,@RequestParam ("description")String description) {
         LambdaUpdateChainWrapper<BStation> update = stationService.lambdaUpdate().set(BStation::getStatus, !status);
         if (!StringUtils.isEmpty(description)) {
             update.set(BStation::getDescription, description);
         }
-        update.eq(BStation::getId, id).update();
+        update.in(BStation::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
 
@@ -179,7 +205,7 @@ public class StationController {
                 file.mkdirs();
             }
             if (file.isDirectory()) {
-                String fileName = "QX0101_" + "00000001_" + "MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + 0 + "_" + "0001" + ".txt";
+                String fileName = "QX0101_" + "00000001_" + "MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + "00000" + "_" + "0001" + ".txt";
                 String filepath = path + "\\" + fileName;
                 //校验是否有同名文件
                 Boolean isExists = FileUtil.fileExists(filepath);
@@ -283,4 +309,5 @@ public class StationController {
         }
         return CommonResponse.success("站点实时信息更新成功");
     }
+    
 }

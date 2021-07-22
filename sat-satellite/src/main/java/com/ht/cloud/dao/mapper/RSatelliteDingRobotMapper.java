@@ -24,9 +24,15 @@ public interface RSatelliteDingRobotMapper extends BaseMapper<RSatelliteDingRobo
 	@Results({
         @Result(column = "ding_robot_id", property = "dingRobotId"),
         @Result(column = "ding_robot_id", property = "robotInfo",
-                one = @One(select = "com.ht.cloud.dao.mapper.SDingTalkRobotMapper.selectById"))
+                one = @One(select = "com.ht.cloud.dao.mapper.BDingTalkRobotMapper.selectById"))
 	})
-	@Select("select * from r_satellite_ding_robot where satellite_id = #{satelliteId}")
+	@Select({"<script>",
+	    "select * from r_satellite_ding_robot",
+	    "WHERE 1=1",
+	    "<when test='satelliteId !=null'>",
+	    "AND  satellite_id = #{satelliteId}",
+	    "</when>",
+	    "</script>"})
 	List<RSatelliteDingRobot> listSatelliteDingRobot(@Param("satelliteId")  Long satelliteId);
 
 }
