@@ -4,11 +4,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
-import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.commons.net.ftp.FTPFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -17,15 +14,18 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BLeoEvent;
+import com.ht.cloud.entity.DCustomizedEnumerate23;
 import com.ht.cloud.enums.FileTypeEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBLeoEventService;
+import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.utils.DateUtil;
@@ -34,8 +34,8 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.CharsetUtil;
-import cn.hutool.extra.ftp.Ftp;
-import cn.hutool.extra.ftp.FtpMode;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.ssh.Sftp;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -63,62 +63,66 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private InformationFeignService informationFeignService;
     
+    @Autowired
+    private DataTransmissionController dataTransmissionController;
+    
+    @Autowired
+    private IDCustomizedEnumerate23Service customizedEnumerate23Service;
+    
     /**
      * FTP 扫描下载文件
      */
     @Scheduled(cron = "0/30 * * * * ?")
     public void scanFtpFile() {
-       String redisKey =  "SMC:CUST23:SCANFTP"; 
+       String redisKey =  "SMC:CUST23:LOCK:SCANFTP:%s"; 
        List<BFtpConfig> ftpList =  ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
        for (BFtpConfig ftpConfig:ftpList) {
            CachedThreadPoolSingleton.getInstance().execute(()->{
-               String redisHashKey = ftpConfig.getType().concat(ftpConfig.getId().toString());
-               Object obj =  redisService.hGet(redisKey,redisHashKey);
+               String redisLockKey = String.format(redisKey,ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
+               Object obj =  redisService.get(redisLockKey);
                if(obj != null) {
                    return;
                }
-               redisService.hSet(redisKey,redisHashKey,redisHashKey);
-               Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8, FtpMode.Active);
-               FTPFile[] files = ftp.lsFiles(ftpConfig.getDownloadPath());
-               if(null == files || files.length == 0) {
+               redisService.set(redisLockKey,1,60*2);
+               Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+               List<String> files = ftp.lsFiles(ftpConfig.getDownloadPath());
+               if(CollectionUtil.isEmpty(files)) {
+                   redisService.del(redisLockKey);
                    return;
                }
-               Arrays.sort(files,(FTPFile f1, FTPFile f2) -> (f1.getName().compareTo(f2.getName())));  
+               files.sort((a, b) -> b.compareTo(a));
                String key =  ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
                Object cacheFileName =  redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key);
                List<BFileHistory> saveFile  = new ArrayList<>();
                boolean startDownload = cacheFileName == null;
-               for (FTPFile ftpFile : files) {
-                   //是文件的类型
-                   if(FTPFile.FILE_TYPE == ftpFile.getType()) {
-                       if(!startDownload) {
-                           if(ftpFile.getName().equals(cacheFileName.toString())) {
-                               startDownload = true;
-                           }
-                          continue;
+               for (String fileName : files) {
+                   if(!startDownload) {
+                       if(fileName.equals(cacheFileName.toString())) {
+                           startDownload = true;
                        }
-                       String fileSrcPath = ftpConfig.getDownloadPath()+"/"+ftpFile.getName(),fileTarPath = ftpConfig.getUploadPath()+"/"+ ftpFile.getName();
-                       File downFile =  FileUtil.file(fileTarPath);
-                       ftp.download(fileSrcPath, downFile);
-                       BFileHistory fileHistory = new BFileHistory();
-                       fileHistory.setFileName(ftpFile.getName());
-                       fileHistory.setTarFilePath(fileSrcPath);
-                       fileHistory.setSrcFilePath(fileTarPath);
-                       fileHistory.setFtpId(ftpConfig.getId());
-                       try {
-                           fileHistory.setMd5(DigestUtils.md5Hex(new FileInputStream(downFile)));
-                       }  catch (Exception e) {
-                            e.printStackTrace();
-                       }
-                       fileHistory.setFileSize(ftpFile.getSize());
-                       fileHistory.setInsertTime(LocalDateTime.now());
-                       fileHistory.setStatus(3);
-                       fileHistory.setType(ftpConfig.getType());
-                       fileHistory.setSatelliteCatlogNum(ftpConfig.getSatelliteCatlogNum());
-                       log.info("下载文件#{}",fileHistory.getTarFilePath());
-                       redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,ftpFile.getName());
-                       saveFile.add(fileHistory);
+                      continue;
                    }
+                   String fileSrcPath = ftpConfig.getDownloadPath()+"/"+fileName,fileTarPath = ftpConfig.getUploadPath()+"/"+ fileName;
+                   File downFile =  FileUtil.file(fileTarPath);
+                   ftp.download(fileSrcPath, downFile);
+                   BFileHistory fileHistory = new BFileHistory();
+                   fileHistory.setFileName(fileName);
+                   fileHistory.setTarFilePath(fileSrcPath);
+                   fileHistory.setSrcFilePath(fileTarPath);
+                   fileHistory.setFtpId(ftpConfig.getId());
+                   try {
+                       fileHistory.setMd5(SecureUtil.md5(new FileInputStream(downFile)));
+                   }  catch (Exception e) {
+                        e.printStackTrace();
+                   }
+                   fileHistory.setFileSize(FileUtil.size(downFile));
+                   fileHistory.setInsertTime(LocalDateTime.now());
+                   fileHistory.setStatus(3);
+                   fileHistory.setType(ftpConfig.getType());
+                   fileHistory.setSatelliteCatlogNum(ftpConfig.getSatelliteCatlogNum());
+                   log.info("下载文件#{}",fileHistory.getTarFilePath());
+                   redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
+                   saveFile.add(fileHistory);
                }
                fileHistoryService.saveBatch(saveFile);
                try {
@@ -126,7 +130,7 @@ public class RunAtStart implements ApplicationRunner {
                } catch (Exception e) {
                    e.printStackTrace();
                }
-               redisService.hDel(redisKey,redisHashKey);
+               redisService.del(redisLockKey);
            });
         }
     }
@@ -136,17 +140,21 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0/30 * * * * ?")
     public void handelFtpFile() {
-        String redisKey =  "SMC:CUST23:HANDELFILE"; 
+        String redisKey =  "SMC:CUST23:LOCK:HANDELFILE:%s"; 
         for(FileTypeEnum fileEnum:FileTypeEnum.values() ) {
             CachedThreadPoolSingleton.getInstance().execute(()->{
-                String redisHashKey = fileEnum.getType();
-                Object obj =  redisService.hGet(redisKey,redisHashKey);
+                String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase()) ;
+                Object obj =  redisService.get(redisLockKey);
                 if(obj != null) {
                     return;
                 }
-                redisService.hSet(redisKey,redisHashKey,redisHashKey);
+                redisService.set(redisLockKey,1,60*2);
                 List<BFileHistory> fileList =  fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
                     .eq(BFileHistory::getStatus, fileEnum.getHandelStatus()).list();  
+                if(CollectionUtil.isEmpty(fileList)) {
+                    redisService.del(redisLockKey);
+                    return ;
+                }
                 switch (fileEnum) {
                     case KEY_PUSH:
                         hadelKeyPush(fileList,3L,fileEnum);
@@ -154,24 +162,25 @@ public class RunAtStart implements ApplicationRunner {
                     case LEO_DOWNLOAD:
                         hadelLeoDownload(fileList);
                         break;
+                    case DATA_TRANS_DOWNLOAD:
+                        hadelDataTransDownload(fileList);
+                        break;
                     default:
                         break;
                 }
-               redisService.hDel(redisKey,redisHashKey);
+                fileHistoryService.saveOrUpdateBatch(fileList);
+                redisService.del(redisLockKey);
             });
         }
     }
     
     private void hadelKeyPush(List<BFileHistory> fileList,Long providerId,  FileTypeEnum fileEnum) {
-        if(CollectionUtil.isEmpty(fileList)) {
-            return ;
-        }
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getProviderId, providerId).eq(BFtpConfig::getType, fileEnum.getType()).one();
-        Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8, FtpMode.Active);
+        Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
         List<ReqFilePush> push = new ArrayList<>();
         for (BFileHistory fileHis:fileList) {
             String uploadPath = ftpConfig.getUploadPath().concat("/").concat(fileHis.getFileName());
-            boolean uploadSuccess =  ftp.upload(ftpConfig.getUploadPath(),fileHis.getFileName(), FileUtil.file(fileHis.getSrcFilePath()));
+            boolean uploadSuccess =  ftp.upload(fileHis.getFileName(), FileUtil.file(fileHis.getSrcFilePath()));
             log.info("上传文件#{},上传结果为：{}",uploadPath,uploadSuccess);
             if(uploadSuccess) {
                 fileHis.setTarFilePath(uploadPath);
@@ -190,14 +199,18 @@ public class RunAtStart implements ApplicationRunner {
         }catch (Exception e) {
             log.error("调用微服务失败",e);
         }
-        //更新状态
-        fileHistoryService.saveOrUpdateBatch(fileList);
+    }
+    
+    private void hadelDataTransDownload(List<BFileHistory> fileList) {
+        DCustomizedEnumerate23 enum23 = customizedEnumerate23Service.lambdaQuery().eq(DCustomizedEnumerate23::getLabel, "DataOutFilePath").one();
+        fileList.forEach(item->{
+            dataTransmissionController.handleDataTransmissionFile(8L,item.getSrcFilePath(),enum23.getValue());
+            item.setStatus(item.getStatus()+1);
+            item.setUpdateTime(LocalDateTime.now());
+        });
     }
     
     private void hadelLeoDownload(List<BFileHistory> fileList) {
-        if(CollectionUtil.isEmpty(fileList)) {
-            return ;
-        }
         List<BLeoEvent> saveLeoList = new ArrayList<>();
         for (BFileHistory fileHis:fileList) {
             List<String> fileBodyList = FileUtil.readLines(fileHis.getSrcFilePath(), CharsetUtil.UTF_8);
@@ -229,7 +242,6 @@ public class RunAtStart implements ApplicationRunner {
             fileHis.setUpdateTime(LocalDateTime.now());
         }
         leoEventService.saveBatch(saveLeoList);
-        fileHistoryService.saveOrUpdateBatch(fileList);
     }
 
     @Override
