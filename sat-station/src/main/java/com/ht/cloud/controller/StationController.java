@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import cn.hutool.crypto.SecureUtil;
+import com.ht.cloud.utils.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,12 +39,6 @@ import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
 
 @RestController
 @RequestMapping("/station")
@@ -211,7 +207,7 @@ public class StationController {
                 //入库fileHistory
                 BFileHistory fileHistory = new BFileHistory();
                 //获取文件的MD5
-                String MD5 = FileUtil.getMD5(filepath);
+                String MD5 = SecureUtil.md5(new File(filepath));
                 fileHistory.setMd5(MD5);
                 //获取文件大小
                 Integer fileSize = FileUtil.getFileSize(new File(filepath));
@@ -304,5 +300,5 @@ public class StationController {
         }
         return CommonResponse.success("站点实时信息更新成功");
     }
-    
+
 }

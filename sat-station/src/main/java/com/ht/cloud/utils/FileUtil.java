@@ -40,14 +40,14 @@ public class FileUtil {
             file.createNewFile();
         }
         BufferedWriter writer = new BufferedWriter(new FileWriter(path));
-        writer.write("年       月   日    密钥" + "\r\n");
+        writer.write("年       月   日    密钥" + "\n");
         for (BSecretkey secretkey : secretkeys) {
             String time = secretkey.getEffectiveTime().toString();
             String year = time.substring(0, 4);
             String mouth = time.substring(5, 7);
             String day = time.substring(8, 10);
             String key = secretkey.getSecretkey();
-            writer.write(year + "   " + mouth + "   " + day + "   " + key + "\r\n");
+            writer.write(year + "   " + mouth + "   " + day + "   " + key + "\n");
         }
         writer.close();
     }
