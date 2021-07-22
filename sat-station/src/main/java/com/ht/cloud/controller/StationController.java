@@ -207,11 +207,6 @@ public class StationController {
             if (file.isDirectory()) {
                 String fileName = "QX0101_" + "00000001_" + "MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + "00000" + "_" + "0001" + ".txt";
                 String filepath = path + "\\" + fileName;
-                //校验是否有同名文件
-                Boolean isExists = FileUtil.fileExists(filepath);
-                if (isExists) {
-                    return CommonResponse.error("已有同名文件");
-                }
                 FileUtil.writeFileContext(secretkeys, filepath);
                 //入库fileHistory
                 BFileHistory fileHistory = new BFileHistory();
