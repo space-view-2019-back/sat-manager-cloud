@@ -124,12 +124,8 @@ public class RunAtStart implements ApplicationRunner {
                    redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
                    saveFile.add(fileHistory);
                }
+               ftp.close();
                fileHistoryService.saveBatch(saveFile);
-               try {
-                   ftp.close();
-               } catch (Exception e) {
-                   e.printStackTrace();
-               }
                redisService.del(redisLockKey);
            });
         }
@@ -180,7 +176,7 @@ public class RunAtStart implements ApplicationRunner {
         List<ReqFilePush> push = new ArrayList<>();
         for (BFileHistory fileHis:fileList) {
             String uploadPath = ftpConfig.getUploadPath().concat("/").concat(fileHis.getFileName());
-            boolean uploadSuccess =  ftp.upload(fileHis.getFileName(), FileUtil.file(fileHis.getSrcFilePath()));
+            boolean uploadSuccess =  ftp.upload(uploadPath, FileUtil.file(fileHis.getSrcFilePath()));
             log.info("上传文件#{},上传结果为：{}",uploadPath,uploadSuccess);
             if(uploadSuccess) {
                 fileHis.setTarFilePath(uploadPath);
@@ -194,6 +190,7 @@ public class RunAtStart implements ApplicationRunner {
                 push.add(pushInfo);
             }
         }
+        ftp.close();
         try {
             informationFeignService.filePushNotify(push);
         }catch (Exception e) {
