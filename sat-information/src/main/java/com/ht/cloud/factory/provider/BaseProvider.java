@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -123,7 +122,7 @@ public abstract class BaseProvider {
     protected String getTodaySumDateHex(LocalDateTime time, Integer length) {
         LocalDateTime satrt = LocalDateTimeUtil.parse(dateConfig.getHandleDetail(), "yyyy-MM-dd");
         Duration duration = Duration.between(satrt, time);
-        return HexUtil.toFixedLengthHexString(duration.toDays(), length);
+        return HexUtil.toFixedLengthHexString(duration.toDays()+1, length);
     }
 
     /**
@@ -135,7 +134,7 @@ public abstract class BaseProvider {
     protected String getTodaySumMinutesHex(LocalDateTime time, Integer length) {
         LocalDateTime satrt = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(time, "yyyy-MM-dd"), "yyyy-MM-dd");
         Duration duration = Duration.between(satrt, time);
-        return HexUtil.toFixedLengthHexString(duration.toMinutes() * 10, length);
+        return HexUtil.toFixedLengthHexString(duration.toMillis()*10, length);
     }
     
     /**

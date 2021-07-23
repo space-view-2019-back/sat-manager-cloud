@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -67,10 +68,17 @@ import lombok.extern.slf4j.Slf4j;
 public class InstructionSendThread extends Thread {
 
     private static final String EVAL_CALC_MSG_FORMAT = "待计算表达式：<br/>%s <br/>预期计算结果：%s";
+
     /**
-     * 休眠时间
+     * 休眠时间 ????
      */
     private final Long sleepMillis = 500L;
+
+    /**
+     * 发送指令到地面站出现异常情况的休眠时间
+     */
+    private final Long resendToStationSleepMillis = 1000L;
+
     /**
      * 后判出现异常情况的休眠时间
      */
@@ -99,11 +107,11 @@ public class InstructionSendThread extends Thread {
      * 当前圈次指令的所有规则
      */
     private InstructionQueuerVo messageHeader = new InstructionQueuerVo();
-    
+
     /**
      * 发送到地面站前的参数缓存
      */
-    private Map<Long,BParamData> beforDataCacheMap = Collections.synchronizedMap(new HashMap<>());
+    private Map<Long, BParamData> beforeDataCacheMap = Collections.synchronizedMap(new HashMap<>());
     /**
      * 盲法指令List
      */
@@ -604,28 +612,30 @@ public class InstructionSendThread extends Thread {
             }
         });
     }
-    
+
     /**
      * 把后判中所有的参数ID缓存到MAP
+     *
      * @param ruleList
      */
-    private void pushBeforDataToMap(List<BInstructionRule> ruleList) {
+    private void pushBeforeDataToMap(List<BInstructionRule> ruleList) {
         //把后判的所有参数，缓存到MAP
         ruleList.forEach(rule -> {
-            if(InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType().equals(rule.getStageType()) 
-                || InstructionStageTypeEnum.AFTER_JUDGE.getStageType().equals(rule.getStageType())) {
+            Integer ruleStageType = rule.getStageType();
+            if (InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType().equals(ruleStageType)
+                    || InstructionStageTypeEnum.AFTER_JUDGE.getStageType().equals(ruleStageType)) {
                 //普通参数ID
-                if(null != rule.getParamId()) {
+                if (null != rule.getParamId()) {
                     BParamData paramData = null;
                     try {
                         paramData = ServiceUtil.util.instructionValidateService.getNewParamData(rule.getParamId());
                     } catch (Exception e) {
                         log.error(e.getMessage(), e);
                     }
-                    beforDataCacheMap.put(rule.getParamId(), paramData);
+                    beforeDataCacheMap.put(rule.getParamId(), paramData);
                 }
                 //表达式里的ID
-                if(CollectionUtil.isNotEmpty(rule.getParamIdList())) {
+                if (CollectionUtil.isNotEmpty(rule.getParamIdList())) {
                     rule.getParamIdList().forEach(expParamID -> {
                         BParamData paramData = null;
                         try {
@@ -633,18 +643,19 @@ public class InstructionSendThread extends Thread {
                         } catch (Exception e) {
                             log.error(e.getMessage(), e);
                         }
-                        beforDataCacheMap.put(expParamID, paramData);
+                        beforeDataCacheMap.put(expParamID, paramData);
                     });
                 }
                 //含有关联的
-                if(CollectionUtil.isNotEmpty(rule.getAssInsList())) {
-                    pushBeforDataToMap(rule.getAssInsList());
+                if (CollectionUtil.isNotEmpty(rule.getAssInsList())) {
+                    pushBeforeDataToMap(rule.getAssInsList());
                 }
             }
         });
-        
-        
+
+
     }
+
     /**
      * 通知信息交互微服务，发送指令
      *
@@ -652,10 +663,10 @@ public class InstructionSendThread extends Thread {
      * @throws InstructionLockException
      */
     private boolean notifyInformationSendInstruction() throws InstructionLockException {
-        /*map 清空和缓存*/
-        beforDataCacheMap.clear();
-        pushBeforDataToMap(currInsRuleList);
-        
+        /*map 清空和缓存
+        this.beforeDataCacheMap.clear();
+        this.pushBeforeDataToMap(currInsRuleList);*/
+
         InstructionDataMessage sendData = new InstructionDataMessage();
         BeanUtils.copyProperties(currInstruction, sendData);
         sendData.setRawContent(currInstruction.getContentBlock());
@@ -664,6 +675,7 @@ public class InstructionSendThread extends Thread {
         sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
         // 获取对地面站发送信息失败的重发次数
         String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
+        resendCount="9999999";
         for (int index = 0; index < Integer.valueOf(resendCount); index++) {
             if (isStop || isSuspend) {
                 String excStr = "队列暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
@@ -688,7 +700,7 @@ public class InstructionSendThread extends Thread {
                 log.error(e.getMessage(), e);
             }
             // 失败等待在发送
-            ThreadUtil.safeSleep(errorSleepMillis);
+            ThreadUtil.safeSleep(resendToStationSleepMillis);
         }
         pushInstructionData(InsJudgeStatusEnum.FAIL, "指令发往地面站");
         DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往地面站异常",
@@ -715,8 +727,8 @@ public class InstructionSendThread extends Thread {
         /* 指令规则获取 */
         LinkedList<BInstructionRule> ruleList = getInstructionRule(common, other);
         TimeInterval timer = DateUtil.timer();
-        boolean isSuccess =  validateRuleLink(isAfterJudge, resendCountKey, sleepMillis, ruleList);
-        log.info("type#{},圈次指令ID#{} 耗时# {} ms",msgType,currInstruction.getId(),timer.interval());
+        boolean isSuccess = this.validateRuleList(isAfterJudge, resendCountKey, sleepMillis, ruleList);
+        log.info("type#{},圈次指令ID#{} 耗时# {} ms", msgType, currInstruction.getId(), timer.interval());
         return isSuccess;
     }
 
@@ -733,7 +745,7 @@ public class InstructionSendThread extends Thread {
      * @return
      * @throws InstructionLockException
      */
-    private Boolean validateRuleLink(boolean isAfterJudge, String resendCountKey, Long sleepMillis, LinkedList<BInstructionRule> rulesList) throws InstructionLockException {
+    private Boolean validateRuleList(boolean isAfterJudge, String resendCountKey, Long sleepMillis, LinkedList<BInstructionRule> rulesList) throws InstructionLockException {
         /* 指令规则获取 */
         if (CollectionUtil.isEmpty(rulesList)) {
             return true;
@@ -747,76 +759,89 @@ public class InstructionSendThread extends Thread {
         }
         // 尝试次数
         int tryResendCount = 0;
-        /* 开始遍历队列*/
-        while (!rulesList.isEmpty()) {
-            if (isStop || isSuspend) {
-                String excStr = "队列状态异常,暂停当前指令的判读 msgType = %s || isStop= %s || isSuspend = %s";
-                throw new InstructionLockException(String.format(excStr, msgType, isStop, isSuspend));
-            }
-            BInstructionRule rule = rulesList.element();
-            BParamData paramData = null;
-            BParam bParam = null;
-            //表达式计算类型，不需要data 和 param
-            if (RuleTypeConstant.EVAL_CALC != rule.getRuleType().intValue()) {
-                // 查询出Param判读是否取上一圈次作为历史值
-                bParam = ServiceUtil.util.instructionValidateService.getParamByCache(rule.getParamId());
-                if (null == bParam) {
-                    return false;
+        // 缓存dataMap
+        Map<Long,BParamData> dataMap = new HashMap<>();
+        startValidate:
+        for (; ; ) {
+            Iterator<BInstructionRule> iterator = rulesList.iterator();
+            while (iterator.hasNext()) {
+                BInstructionRule rule = iterator.next();
+                if (isStop || isSuspend) {
+                    String excStr = "队列状态异常,暂停当前指令的判读 msgType = %s || isStop= %s || isSuspend = %s";
+                    throw new InstructionLockException(String.format(excStr, msgType, isStop, isSuspend));
                 }
-                switch (rule.getRuleType()) {
-                    /*
-                       4判断随时间无变化
-                       5判断随时间递减
-                       6判断随时间递增
-                       8模加 直接拿发送到地面站之前的缓存数据
-                     */
-                    case RuleTypeConstant.NO_CHANGE_OVER_TIME:
-                    case RuleTypeConstant.DECREASE_WITH_TIME:
-                    case RuleTypeConstant.INCREASE_WITH_TIME:
-                    case RuleTypeConstant.MODULE_STACK:
-                        paramData = beforDataCacheMap.get(rule.getParamId());
-                        break;
-                    /*不需要拿data*/
-                    case RuleTypeConstant.EVAL_CALC:
-                        break;
-                    /*其他直接拿最新的*/
-                    default:
-                        /* 没有缓存data就去数据库取最新的 */
+                BParamData paramData = null;
+                BParam bParam = null;
+                //表达式计算类型，不需要data 和 param
+                if (RuleTypeConstant.EXPRESSION_CALC != rule.getRuleType()) {
+                    // 查询出Param判读是否取上一圈次作为历史值
+                    bParam = ServiceUtil.util.instructionValidateService.getParamByCache(rule.getParamId());
+                    if (null == bParam) {
+                        return false;
+                    }
+                    /* 没有缓存data就去数据库取最新的 */
+                    if (null == dataMap.get(bParam.getId())) {
                         try {
                             paramData = ServiceUtil.util.instructionValidateService.getHistoryParamData(currInstruction.getTelemetryPlanId(), bParam);
                         } catch (Exception e) {
                             log.error(e.getMessage(), e);
                             continue;
                         }
-                        break;
+                    } else {
+                        paramData = dataMap.get(bParam.getId());
+                    }
+                }
+                //确保前判拿最新的值
+                if(!isAfterJudge && null != paramData && !paramData.getTelemetryPlanId().equals(instructionData.getTelemetryPlanId())) {
+                    continue;
+                }
+                /* 校验数据 */
+                boolean isSuccess = validateInstructionRule(paramData, bParam, rule, msgType);
+                /* 如果校验成功，移除缓存data */
+                if (isSuccess) {
+                    if(null != bParam) {
+                        dataMap.remove(bParam.getId());
+                    }
+                    /*关联规则校验*/
+                    isSuccess = validateRuleList(isAfterJudge, resendCountKey, sleepMillis, rule.getAssInsList());
+                    if (isSuccess) {
+                        iterator.remove();
+                    }
+                } else if (skipJudge) {
+                    skipJudge = false;
+                    log.info("校验参数 #{} 失败,直接跳过", paramData.getParamId());
+                    if(null != bParam) {
+                        dataMap.remove(bParam.getId());
+                    }
+                    iterator.remove();
+                } else {
+                   /*
+                    * 4判断随时间无变化
+                      5判断随时间递减
+                      6判断随时间递增
+                      8模加  以上判读类型，如果判断失败，保留上一帧的数据
+                    */
+                    boolean needSavePreData = rule.getRuleType().equals(RuleTypeConstant.NO_CHANGE_OVER_TIME)
+                            || rule.getRuleType().equals(RuleTypeConstant.DECREASE_WITH_TIME)
+                            || rule.getRuleType().equals(RuleTypeConstant.INCREASE_WITH_TIME)
+                            || rule.getRuleType().equals(RuleTypeConstant.MODULAR_ADDITION);
+                    if (isAfterJudge && needSavePreData) {
+                        dataMap.put(bParam.getId(),paramData);
+                    }
                 }
             }
-            /* 校验数据 */
-            boolean isSuccess = validateInstructionRule(paramData, bParam, rule, msgType);
-            /* 如果校验成功，移除缓存data */
-            if (isSuccess) {
-                /*关联规则校验*/
-                isSuccess = validateRuleLink(isAfterJudge, resendCountKey, sleepMillis, rule.getAssInsList());
-                if (isSuccess) {
-                    rulesList.pop();
-                }
-            } else if (skipJudge) {
-                skipJudge = false;
-                log.info("校验参数 #{} 失败,直接跳过", paramData.getParamId());
-                rulesList.pop();
-            } else {
-                
-                tryResendCount++;
-                if (tryResendCount > resendCount) {
+            if (CollectionUtil.isNotEmpty(rulesList)) {
+                 ThreadUtil.safeSleep(sleepMillis);
+                 tryResendCount++;
+                 if (tryResendCount > resendCount) {
                     return false;
                 }
-//            log.info("尝试再次{}，当前尝试次数{}", msgType, tryResendCount);
-                ThreadUtil.safeSleep(sleepMillis);
+                continue startValidate;
+            }else {
+                return true;
             }
         }
-        return rulesList.isEmpty();
     }
-
 
     private boolean validateInstructionRule(BParamData paramData, BParam bParam, BInstructionRule rule, String msgType) {
         /* 校验并获取规则描述 */

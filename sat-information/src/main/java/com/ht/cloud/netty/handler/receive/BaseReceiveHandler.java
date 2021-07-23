@@ -30,7 +30,6 @@ import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
-import cn.hutool.core.thread.ThreadUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +49,7 @@ public class BaseReceiveHandler extends BaseHandler {
 
     private synchronized boolean putToText(List<String> telemetryDemoDatas,ProviderFactory factory) {
         try {
-            File file = new File("C:\\Users\\AA\\Desktop\\test\\0716_YX_XMU.txt");
+            File file = new File("C:\\Users\\AA\\Desktop\\test\\0723_TL_XMU.txt");
             BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
             for (String sendData : telemetryDemoDatas) {
                 log.info("write to txt....");
@@ -72,17 +71,18 @@ public class BaseReceiveHandler extends BaseHandler {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         ProviderFactory factory = client.getProviderFactory();
+//        ThreadUtil.safeSleep(1000);
 //        String demoData = factory.generateTelemetryDemoData(SatInfoGlobalConstant.SPLIT_1ACFFC1D+msg);
 //        if(!StringUtils.isEmpty(demoData)) {
 //            putToText(demoData);
 //            return;
 //        }
         
-/*List<String> tmpList = FileFix.readFileByBytes("C:\\Users\\AA\\Desktop\\test\\20210714_100000.dat", 26, 523);
-if(CollectionUtil.isNotEmpty(tmpList)) {
-    putToText(tmpList,factory);
-    return;
-}*/
+//    List<String> tmpList = FileFix.readFileByBytes("C:\\Users\\AA\\Desktop\\test\\20210714_100000.dat", 26, 523);
+//    if(CollectionUtil.isNotEmpty(tmpList)) {
+//        putToText(tmpList,factory);
+//        return;
+//    }
         try {
             factory.parseHexData(HexUtil
                     .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
@@ -197,7 +197,7 @@ if(CollectionUtil.isNotEmpty(tmpList)) {
                 BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
                 if (null != station) {
                     plan.setStationId(station.getId());
-                    plan.setStation(station.getName());
+                    plan.setStation(station.getName().concat("_自动"));
                 }
                 String enName = satellite.getEnName().toUpperCase();
                 plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));

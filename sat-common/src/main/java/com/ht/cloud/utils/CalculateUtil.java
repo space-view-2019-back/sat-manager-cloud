@@ -68,7 +68,7 @@ public class CalculateUtil {
 
         int index = 0;
         int len = xorContent.length();
-        int stepLen = xorKey.length() * 2;// 被字节异或字符串长度的2倍
+        int stepLen = xorKey.length();// 被字节异或字符串长度
 
         String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
         Long xorValue = Long.parseLong(tripleXorHexValue, 16);

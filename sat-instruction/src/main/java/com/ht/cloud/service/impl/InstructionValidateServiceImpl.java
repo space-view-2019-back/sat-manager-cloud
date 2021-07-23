@@ -30,7 +30,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
     @Override
     public String validateParamInfo(BParamData paramData, BInstructionRule instructionRule) {
         Integer ruleType = instructionRule.getRuleType();
-        if (RuleTypeConstant.EVAL_CALC != ruleType.intValue()
+        if (RuleTypeConstant.EXPRESSION_CALC != ruleType.intValue()
                 && null == paramData) {
             return null;
         }
@@ -55,10 +55,10 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
             case RuleTypeConstant.INCREASE_WITH_TIME:// 判断随时间递增
                 return validateIncrease(paramData);
 
-            case RuleTypeConstant.MODULE_STACK: // 模加
+            case RuleTypeConstant.MODULAR_ADDITION: // 模加
                 return validateModularAddition(paramData, ruleDesc);
 
-            case RuleTypeConstant.EVAL_CALC: // 表达式计算
+            case RuleTypeConstant.EXPRESSION_CALC: // 表达式计算
                 return validateEvalExpression(instructionRule);
 
             default:

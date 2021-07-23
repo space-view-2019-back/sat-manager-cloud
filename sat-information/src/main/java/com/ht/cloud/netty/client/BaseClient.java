@@ -60,7 +60,7 @@ public class BaseClient {
     private int connectFailTimes = 0;
     private int connectDelayTimes = 100;
     /*  分钟*秒数 */
-    private int connectFailMaxTimes = 5 * 60 / 2;
+    private int connectFailMaxTimes = 5 * 60 * 10;
 
     private boolean isInstructionSendServer = false;
     // 链路保持信息日志
@@ -138,8 +138,8 @@ public class BaseClient {
                 this.channel = futureListener.channel();
                 this.onConnectSuccess();
             } else {
-                this.onConnectFail();
                 log.debug("{}【服务器】连接失败，100毫秒后自动重连", clientDesc);
+                this.onConnectFail();
                 futureListener.channel().eventLoop().schedule(this::doConnect, connectDelayTimes, TimeUnit.MILLISECONDS);
             }
         });
