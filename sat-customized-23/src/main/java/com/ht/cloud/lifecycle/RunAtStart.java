@@ -1,42 +1,35 @@
 package com.ht.cloud.lifecycle;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
-
-import com.ht.cloud.bo.hy.ReqFilePush;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BLeoEvent;
-import com.ht.cloud.entity.DCustomizedEnumerate23;
-import com.ht.cloud.enums.FileTypeEnum;
-import com.ht.cloud.enums.hy.HuanYuApiEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBLeoEventService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.feign.InformationFeignService;
-import com.ht.cloud.utils.DateUtil;
-
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.extra.ssh.Sftp;
+import com.ht.cloud.bo.hy.ReqFilePush;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.entity.BFileHistory;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.entity.BLeoEvent;
+import com.ht.cloud.enums.FileTypeEnum;
+import com.ht.cloud.enums.hy.HuanYuApiEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InformationFeignService;
+import com.ht.cloud.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @program: sat_manager
@@ -50,32 +43,32 @@ import lombok.extern.slf4j.Slf4j;
 public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IRedisService redisService;
-    
+
     @Autowired
     private IBFtpConfigService ftpConfigService;
-    
+
     @Autowired
     private IBFileHistoryService fileHistoryService;
-    
+
     @Autowired
     private IBLeoEventService leoEventService;
-    
+
     @Autowired
     private InformationFeignService informationFeignService;
-    
+
     @Autowired
     private DataTransmissionController dataTransmissionController;
-    
+
     @Autowired
     private IDCustomizedEnumerate23Service customizedEnumerate23Service;
-    
+
     /**
      * FTP 扫描下载文件
      */
     @Scheduled(cron = "0/30 * * * * ?")
     public void scanFtpFile() {
-       String redisKey =  "SMC:CUST23:LOCK:SCANFTP:%s"; 
-       List<BFtpConfig> ftpList =  ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
+        String redisKey = "SMC:CUST23:LOCK:SCANFTP:%s";
+        List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
        for (BFtpConfig ftpConfig:ftpList) {
            CachedThreadPoolSingleton.getInstance().execute(()->{
                String redisLockKey = String.format(redisKey,ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
@@ -134,13 +127,13 @@ public class RunAtStart implements ApplicationRunner {
            });
         }
     }
-    
+
     /**
      * 历史文件处理
      */
     @Scheduled(cron = "0/30 * * * * ?")
     public void handelFtpFile() {
-        String redisKey =  "SMC:CUST23:LOCK:HANDELFILE:%s"; 
+        String redisKey = "SMC:CUST23:LOCK:HANDELFILE:%s";
         for(FileTypeEnum fileEnum:FileTypeEnum.values() ) {
             CachedThreadPoolSingleton.getInstance().execute(()->{
                 String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase()) ;
@@ -149,22 +142,22 @@ public class RunAtStart implements ApplicationRunner {
                     return;
                 }
                 redisService.set(redisLockKey,1,60*2);
-                List<BFileHistory> fileList =  fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
-                    .eq(BFileHistory::getStatus, fileEnum.getHandelStatus()).list();  
+                List<BFileHistory> fileList = fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
+                        .eq(BFileHistory::getStatus, fileEnum.getHandelStatus()).list();
                 if(CollectionUtil.isEmpty(fileList)) {
                     redisService.del(redisLockKey);
                     return ;
                 }
                 switch (fileEnum) {
                     case KEY_PUSH:
-                        hadelKeyPush(fileList,3L,fileEnum);
+                        hadelKeyPush(fileList, 3L, fileEnum);
                         break;
                     case LEO_DOWNLOAD:
                         hadelLeoDownload(fileList);
                         break;
-                    case DATA_TRANS_DOWNLOAD:
-                        hadelDataTransDownload(fileList);
-                        break;
+                    // case DATA_TRANS_DOWNLOAD:
+                    //     handleDataTransDownload(fileList);
+                    //     break;
                     default:
                         break;
                 }
@@ -173,7 +166,7 @@ public class RunAtStart implements ApplicationRunner {
             });
         }
     }
-    
+
     private void hadelKeyPush(List<BFileHistory> fileList,Long providerId,  FileTypeEnum fileEnum) {
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getProviderId, providerId).eq(BFtpConfig::getType, fileEnum.getType()).one();
         Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
@@ -196,23 +189,22 @@ public class RunAtStart implements ApplicationRunner {
         }
         try {
             informationFeignService.filePushNotify(push);
-        }catch (Exception e) {
-            log.error("调用微服务失败",e);
+        } catch (Exception e) {
+            log.error("调用微服务失败", e);
         }
     }
-    
-    private void hadelDataTransDownload(List<BFileHistory> fileList) {
-        DCustomizedEnumerate23 enum23 = customizedEnumerate23Service.lambdaQuery().eq(DCustomizedEnumerate23::getLabel, "DataOutFilePath").one();
-        fileList.forEach(item->{
-            dataTransmissionController.handleDataTransmissionFile(8L,item.getSrcFilePath(),enum23.getValue());
-            item.setStatus(item.getStatus()+1);
+
+    private void handleDataTransDownload(List<BFileHistory> fileList) {
+        fileList.forEach(item -> {
+            dataTransmissionController.handleDataTransmissionFile(8L, null, item.getSrcFilePath());
+            item.setStatus(item.getStatus() + 1);
             item.setUpdateTime(LocalDateTime.now());
         });
     }
-    
+
     private void hadelLeoDownload(List<BFileHistory> fileList) {
         List<BLeoEvent> saveLeoList = new ArrayList<>();
-        for (BFileHistory fileHis:fileList) {
+        for (BFileHistory fileHis : fileList) {
             List<String> fileBodyList = FileUtil.readLines(fileHis.getSrcFilePath(), CharsetUtil.UTF_8);
             for (int index = 0; index < fileBodyList.size(); index++) {
                 String fileBody = fileBodyList.get(index);
@@ -248,5 +240,5 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
 
     }
-    
+
 }

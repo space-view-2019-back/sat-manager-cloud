@@ -2,6 +2,7 @@ package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.netty.factory.NettyClientFactory;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -32,6 +33,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
+        NettyClientFactory.startTcpClient();
     }
 
     /**
