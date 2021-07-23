@@ -18,4 +18,6 @@ public interface IRSatelliteStationService extends IService<RSatelliteStation> {
 
 
     List<SatelliteStationBO> getInfoBySatId(Long satelliteId);
+
+    List<Long> getStationIds(Long satelliteId);
 }

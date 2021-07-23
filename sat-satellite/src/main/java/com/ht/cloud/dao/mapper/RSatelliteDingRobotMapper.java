@@ -32,7 +32,12 @@ public interface RSatelliteDingRobotMapper extends BaseMapper<RSatelliteDingRobo
 	    "<when test='satelliteId !=null'>",
 	    "AND  satellite_id = #{satelliteId}",
 	    "</when>",
+			"<when test='satelliteId !=null'>",
+			"AND  ding_robot_id = #{robotId}",
+			"</when>",
 	    "</script>"})
-	List<RSatelliteDingRobot> listSatelliteDingRobot(@Param("satelliteId")  Long satelliteId);
+	List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId,Long robotId);
 
+	@Select("SELECT satellite_id from r_satellite_ding_robot where ding_robot_id = #{robotId} and satellite_id = #{satId}")
+    List<Long> querySatIds(Long robotId,Long satId);
 }

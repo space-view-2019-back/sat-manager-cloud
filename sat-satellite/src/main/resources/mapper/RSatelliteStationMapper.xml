@@ -3,14 +3,14 @@
 <mapper namespace="com.ht.cloud.dao.mapper.RSatelliteStationMapper">
 
     <select id="getInfoBySatId" resultType="com.ht.cloud.bo.SatelliteStationBO" parameterType="java.lang.Long">
-        SELECT bss.*,
+        SELECT rss.*,
                sat.cn_name as satelliteName,
                sta."name"  as stationName
-        FROM b_satellite_station bss,
+        FROM r_satellite_station rss,
              b_satellite sat,
              b_station sta
-        WHERE bss.station_id = sta."id"
-          AND bss.satellite_id = sat."id"
+        WHERE rss.station_id = sta."id"
+          AND rss.satellite_id = sat."id"
           AND sat."id" = #{satelliteId}
     </select>
 </mapper>

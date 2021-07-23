@@ -24,8 +24,13 @@ public class RSatelliteDingRobotServiceImpl extends ServiceImpl<RSatelliteDingRo
 	private RSatelliteDingRobotMapper satelliteDingRobotMapper;
 	
 	@Override
-	public List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId) {
-		return satelliteDingRobotMapper.listSatelliteDingRobot(satelliteId);
+	public List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId,Long robotId) {
+		return satelliteDingRobotMapper.listSatelliteDingRobot(satelliteId,robotId);
+	}
+
+	@Override
+	public List<Long> querySatIds(Long robotId,Long satId) {
+		return satelliteDingRobotMapper.querySatIds(robotId,satId);
 	}
 
 }

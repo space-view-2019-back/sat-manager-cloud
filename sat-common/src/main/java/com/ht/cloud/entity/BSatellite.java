@@ -156,4 +156,16 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private Long robotCount =0L;
+
+    /**
+     * 卫星关联的地面站list
+     */
+    @TableField(exist = false)
+    private List<Long> stationIdList;
+
+    /**
+     * 卫星配备的钉钉机器人list
+     */
+    @TableField(exist = false)
+    private List<BDingTalkRobot> robotList;
 }

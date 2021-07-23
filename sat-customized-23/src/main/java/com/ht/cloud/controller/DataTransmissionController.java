@@ -3,7 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
-import cn.hutool.crypto.digest.MD5;
+import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -61,28 +61,33 @@ public class DataTransmissionController {
      * 处理数传数据
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
-    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, String sourceFilePath, String outputFolderPath) {
-        outputFolderPath = outputFolderPath.endsWith("\\") ? outputFolderPath : outputFolderPath + "\\";
+    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) {
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath");
         /* 获取对应的数传任务 */
         LocalDateTime now = LocalDateTime.now();
-        List<BDataTransmissionTask> transmissionTasks = dataTransmissionTaskService.lambdaQuery()
-                .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
-                .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now)
-                .list();
-        if (CollectionUtil.isEmpty(transmissionTasks)) {
-            return CommonResponse.error("获取不到数传文件" + sourceFilePath + "对应的数传任务");
+        BDataTransmissionTask transmissionTask;
+        if (taskId == null) {
+            List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
+                    .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
+                    .list();
+            if (CollectionUtil.isEmpty(transmissionTasks)) {
+                return CommonResponse.error("获取不到数传文件" + sourceFilePath + "对应的数传任务");
+            }
+            transmissionTask = transmissionTasks.get(0);
+        } else {
+            transmissionTask = this.dataTransmissionTaskService.getById(taskId);
         }
-        BDataTransmissionTask transmissionTask = transmissionTasks.get(0);
 
         /* 数传文件解析 */
-        CommonResponse<Object> response = satDataTransmissionFeignService.handleDataTransmissionFile(satelliteId, transmissionTask.getId(), sourceFilePath, outputFolderPath);
+        CommonResponse<Object> response = this.satDataTransmissionFeignService.handleDataTransmissionFile(satelliteId, transmissionTask.getId(), sourceFilePath, outputFolderPath);
         if (!response.isStatus()) {
             return CommonResponse.error("数传文件" + sourceFilePath + "解析失败");
         }
 
         /* 获取基础信息 */
         Long stationId = transmissionTask.getStationId();
-        BStation station = stationService.getById(stationId);
+        BStation station = this.stationService.getById(stationId);
         LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
         LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
         int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
@@ -188,7 +193,7 @@ public class DataTransmissionController {
         file.setFileSize(String.valueOf(posFile.length()));
         file.setFilePath(posFile.getAbsolutePath());
         file.setFileType("MCS_GNOGNSS");
-        file.setMd5(MD5.create().digestHex(posFile));
+        file.setMd5(SecureUtil.md5(posFile));
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送Pos文件到达通知入参：" + JSON.toJSON(file));
@@ -209,7 +214,7 @@ public class DataTransmissionController {
         file.setFileSize(String.valueOf(occFile.length()));
         file.setFilePath(occFile.getAbsolutePath());
         file.setFileType("MCS_GNOSLV0");
-        file.setMd5(MD5.create().digestHex(occFile));
+        file.setMd5(SecureUtil.md5(occFile));
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送Occ文件到达通知入参：" + JSON.toJSON(file));
@@ -230,7 +235,7 @@ public class DataTransmissionController {
         file.setFileSize(String.valueOf(tMxxFile.length()));
         file.setFilePath(tMxxFile.getAbsolutePath());
         file.setFileType("MCS_GNOSTM");
-        file.setMd5(MD5.create().digestHex(tMxxFile));
+        file.setMd5(SecureUtil.md5(tMxxFile));
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送TMxx文件到达通知入参：" + JSON.toJSON(file));

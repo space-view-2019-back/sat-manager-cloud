@@ -38,4 +38,7 @@ public class RSatelliteDingRobot implements Serializable {
     
     @TableField(exist = false)
     private BDingTalkRobot  robotInfo;
+
+    @TableField(exist = false)
+    private BSatellite satellite;
 }

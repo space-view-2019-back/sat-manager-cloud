@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import java.io.File;
+import java.lang.management.PlatformManagedObject;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -136,7 +137,7 @@ public class StationController {
      */
     @RequestMapping("/changeStatus")
     public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids,@RequestParam("status") boolean status,@RequestParam ("description")String description) {
-        LambdaUpdateChainWrapper<BStation> update = stationService.lambdaUpdate().set(BStation::getStatus, !status);
+        LambdaUpdateChainWrapper<BStation> update = stationService.lambdaUpdate().set(BStation::getStatus, status);
         if (!StringUtils.isEmpty(description)) {
             update.set(BStation::getDescription, description);
         }
@@ -301,4 +302,11 @@ public class StationController {
         return CommonResponse.success("站点实时信息更新成功");
     }
 
+
+    @RequestMapping("/queryStation")
+    public CommonResponse<BStation> queryStation(Long id){
+        BStation station = stationService.lambdaQuery().eq(BStation::getId,id).one();
+        System.out.println(JacksonUtil.toJsonString(station));
+        return CommonResponse.success();
+    }
 }

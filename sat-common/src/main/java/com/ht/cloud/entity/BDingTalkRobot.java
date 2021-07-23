@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import java.io.Serializable;
+import java.util.List;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -65,5 +66,11 @@ public class BDingTalkRobot implements Serializable {
      */
     @TableField(exist = false)
     private Long satelliteId;
+
+    @TableField(exist = false)
+    private List<Long> satelliteIds;
+
+    @TableField(exist = false)
+    private Boolean isBindSatellite;
 
 }

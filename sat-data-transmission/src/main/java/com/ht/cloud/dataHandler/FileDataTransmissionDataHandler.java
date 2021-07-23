@@ -13,6 +13,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -221,9 +222,11 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         bufferedInputStream.close();
 
         /* 保存帧质量数据 */
+        double datFileQuality = new BigDecimal(this.frameQualityInfo.getRightCount() / this.frameQualityInfo.getTotalCount()).setScale(4, BigDecimal.ROUND_HALF_DOWN).doubleValue() * 100;
         ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, super.dataTransmissionTask.getId())
                 .set(BDataTransmissionTask::getDatFileQualityDetail, JacksonUtil.toJsonString(this.frameQualityInfo))
+                .set(BDataTransmissionTask::getDatFileQuality, datFileQuality)
                 .update();
         System.out.println("数传数据处理完毕： " + timer.intervalMs());
     }
