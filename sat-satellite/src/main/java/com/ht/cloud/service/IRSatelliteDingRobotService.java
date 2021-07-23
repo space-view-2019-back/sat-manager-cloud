@@ -15,6 +15,7 @@ import com.ht.cloud.entity.RSatelliteDingRobot;
  */
 public interface IRSatelliteDingRobotService extends IService<RSatelliteDingRobot> {
 	
-	List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId);
-	
+	List<RSatelliteDingRobot> listSatelliteDingRobot(Long satelliteId,Long robotId);
+
+    List<Long> querySatIds(Long robotId,Long satId);
 }

@@ -29,4 +29,9 @@ public class RSatelliteStationServiceImpl extends ServiceImpl<RSatelliteStationM
         List<SatelliteStationBO> list = satelliteStationMapper.getInfoBySatId(satelliteId);
         return list;
     }
+
+    @Override
+    public List<Long> getStationIds(Long satelliteId) {
+        return satelliteStationMapper.getStationIds(satelliteId);
+    }
 }
