@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,7 +65,8 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/saveOrUpdate", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> saveOrUpdate(@RequestBody BDingTalkRobot data) {
+	public CommonResponse<Object> saveOrUpdate(@RequestParam String condition) {
+	    BDingTalkRobot data = JacksonUtil.parseObject(condition, BDingTalkRobot.class);
 		if (StringUtils.isEmpty(data.getSignKey())) {
 			return CommonResponse.validateError("signKey不能为空!");
 		}
@@ -95,17 +97,17 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/remove", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> remove(@RequestBody BDingTalkRobot data) {
-		if (ObjectUtils.isEmpty(data.getId())) {
+	public CommonResponse<Object> remove(@RequestParam Long id) {
+		if (ObjectUtils.isEmpty(id)) {
 			return CommonResponse.validateError("id不能为空!");
 		}
-		BDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, data.getId()).one();
+		BDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, id).one();
 		if (ObjectUtils.isEmpty(dbEty)) {
 			CommonResponse.validateError("id 不存在!");
 		}
 		// 移除关联表数据
-		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, data.getId()).remove();
-		dingTalkRobotService.removeById(data.getId());
+		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, id).remove();
+		dingTalkRobotService.removeById(id);
 		return CommonResponse.success();
 	}
 
