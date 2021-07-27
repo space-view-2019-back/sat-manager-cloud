@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 
 import javax.annotation.Resource;
 
@@ -31,8 +30,6 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
-import com.ht.cloud.vo.hy.ReqWorkPlanVo;
-import com.ht.cloud.vo.hy.ResultWorkPlanVo;
 
 import cn.hutool.core.util.ArrayUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +62,7 @@ public class TaskPlanController {
     public CommonResponse<Object> list(@RequestParam String queryCondition) {
         QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
         List<Object> dataList = new ArrayList<>();
-        CountDownLatch countDownLatch = new CountDownLatch(null == query.getMissionType() ? 2 : 1);
+//        CountDownLatch countDownLatch = new CountDownLatch(null == query.getMissionType() ? 2 : 1);
         // if (null == query.getMissionType() || TaskTypeEnum.DATA_TRANSMISSION_TASK.getType().equals(query.getMissionType())) {
         //     CachedThreadPoolSingleton.getInstance().execute(() -> {
         //         LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
@@ -128,14 +125,14 @@ public class TaskPlanController {
                     }
                     dataList.add(item);
                 });
-                countDownLatch.countDown();
+//                countDownLatch.countDown();
             });
         }
-        try {
+        /* try {
             countDownLatch.await();
         } catch (InterruptedException e) {
             e.printStackTrace();
-        }
+        }*/
         return CommonResponse.success(dataList);
     }
 
