@@ -14,13 +14,12 @@ public interface SatUserFeignService {
 
     /**
      * 推送用户订阅卫星信息,内部调用,不允许外部调用
-     *
-     * @param satelliteId
-     *            卫星id
-     * @param type
-     *            消息类型 1-卫星过境 2-卫星出境
+     * @param satelliteId           卫星id
+     * @param title                 标题
+     * @param content               内容
      */
     @PostMapping("/subscribe/pushUserSatelliteMsg")
-    public void pushUserSatelliteMsg(@RequestParam("satelliteId") Long satelliteId, @RequestParam("type") Integer type);
+    public void pushUserSatelliteMsg(@RequestParam("satelliteId") Long satelliteId, @RequestParam("title")  String title, @RequestParam("content") String content);
+
 
 }

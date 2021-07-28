@@ -130,7 +130,7 @@ public class SatelliteStationController {
         /* 获取符合任务条件的地面站频段详情 */
         List<RStationDetail> allStationDetails = new ArrayList<>();
         Arrays.asList(functions.split("\\|")).forEach(function -> {
-            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, satelliteStationId)
+            List<RStationDetail> stationDetails = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, satelliteStationId).eq(RStationDetail::getIsEnabled, true)
                     .like(RStationDetail::getFunction, function).list();
             stationDetails.forEach(stationDetail -> {
                 stationDetail.setFunction(function);

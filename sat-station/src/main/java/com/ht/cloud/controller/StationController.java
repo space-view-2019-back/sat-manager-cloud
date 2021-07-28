@@ -144,6 +144,19 @@ public class StationController {
         update.in(BStation::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
+    
+    /**
+     * 
+     * @param ids           ID集合
+     * @param isEnabled     状态(true/false)
+     * @return
+     */
+    @RequestMapping("/changeDetailStatus")
+    public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids,@RequestParam("isEnabled") boolean isEnabled) {
+        LambdaUpdateChainWrapper<RStationDetail> update = stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
+        update.in(RStationDetail::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
+        return CommonResponse.success();
+    }
 
     /**
      * 删除站点
