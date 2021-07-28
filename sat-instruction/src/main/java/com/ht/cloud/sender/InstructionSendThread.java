@@ -413,9 +413,9 @@ public class InstructionSendThread extends Thread {
     private boolean autoSendIns() throws InstructionLockException {
         pushJudgeMsg(false);
         setInstructionStatus(InstructionStatusEnum.PREJUDGE_GOING, "前判中..");
-        boolean isSuccess = false;
-        isSuccess = queryRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
+        queryRuleLink(false, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,
                 InstructionStageTypeEnum.BEFOR_JUDGE, null, 200L);
+        boolean isSuccess = false;
         // 判断完成，没有异常，更改指令圈次状态，生成指令日志
         setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
         pushCurrentQueueMessage();
@@ -430,6 +430,9 @@ public class InstructionSendThread extends Thread {
         setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
         isSuccess = queryRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
                 InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 400L);
+        if(!isSuccess) {
+            setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_ERROR, "后判失败");
+        }
         return isSuccess;
     }
 
@@ -437,7 +440,13 @@ public class InstructionSendThread extends Thread {
         pushJudgeMsg(true);
         // 通知 信息交互微服务， 尝试发送指令到地面站
         setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
-        return notifyInformationSendInstruction();
+        boolean isSuccess=  notifyInformationSendInstruction();
+        if(isSuccess) {
+            setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
+        }else {
+            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站失败");
+        }
+        return isSuccess;
     }
 
     private void pushJudgeMsg(boolean onlyStation) {
@@ -675,14 +684,13 @@ public class InstructionSendThread extends Thread {
         sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
         // 获取对地面站发送信息失败的重发次数
         String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
-        resendCount="9999999";
         for (int index = 0; index < Integer.valueOf(resendCount); index++) {
             if (isStop || isSuspend) {
                 String excStr = "队列暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
                 throw new InstructionLockException(String.format(excStr, isStop, isSuspend));
             }
             try {
-                log.info("开始调用信息交互微服务>>>");
+                log.info("开始调用信息交互微服务>>>{}",JacksonUtil.toJsonString(sendData));
                 CommonResponse<Object> ret = ServiceUtil.util.informationFeignService.sendInstruction(sendData);
                 log.info("返回结果为::: {}", JacksonUtil.toJsonString(ret));
                 /*成功，更改指令圈次状态，生成指令日志*/

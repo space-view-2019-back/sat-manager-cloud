@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -91,17 +93,22 @@ public class BaseReceiveHandler extends BaseHandler {
             log.error(e.getMessage(), e);
             return;
         }
-        /*指令应答*/
-        if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
-            BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(),
+        
+        switch (factory.getInformationType()) {
+            /*指令应答处理*/
+            case ACK:
+                BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(),
                     getClient().getProviderTcp().getSatelliteId());
-            if (null != instructionClient) {
-                instructionClient.stationAck(factory.isSuccessAck());
-            }
-            return;
-            /*心跳不需要处理*/
-        } else if (InformationTypeEnum.HEARTBEAT.equals(factory.getInformationType())) {
-            return;
+                if (null != instructionClient) {
+                    instructionClient.stationAck(factory.isSuccessAck());
+                }
+                return;
+            /*【心跳】和【小环比对】不需要处理*/   
+            case HEARTBEAT:
+            case SMALL_COMPARE:
+                return;
+            default:
+                break;
         }
         client.setJobConnect(false);
         // 重置计数
@@ -165,9 +172,9 @@ public class BaseReceiveHandler extends BaseHandler {
         BSatellite satellite = factory.getSatellite();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
-        String warningMsg = MarkdownUtil.generateBoldContent("遥测参数接收开始");
-        BSatellite satelliteInfo = ServiceUtil.util.satelliteService.getEntityBySatelliteId(satellite.getId());
-        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satelliteInfo.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+        String title = "遥测参数接收开始";
+        String warningMsg = MarkdownUtil.generateBoldContent(title);
+        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
         log.info("{} 发送遥测参数接收开始消息到钉钉", satellite.getCnName());
 
@@ -221,10 +228,9 @@ public class BaseReceiveHandler extends BaseHandler {
                 instructionClient.getInstructions(satellite, telemetryId);
             }
         }
-
         try {
-            /* 通知 user模块，卫星过境 */
-            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 1);
+            /* 通知 user模块，遥测开始 */
+            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title),"开始时间：".concat(DateUtil.formatByDefault(now)));
         } catch (Exception e) {
             log.info(e.getMessage(), e);
         }

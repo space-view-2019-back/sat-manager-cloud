@@ -13,14 +13,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderServiceNotify;
+import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.feign.SatCustomized23FeignService;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -39,6 +43,9 @@ public class Customized23Controller {
     
     @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
+    
+    @Autowired
+    private SatCustomized23FeignService satCustomized23FeignService;
 
     /**
      * 3.1.4 文件推送到达通知接口  -- 供应商调用
@@ -51,8 +58,15 @@ public class Customized23Controller {
      */
     @RequestMapping(value = "/filePush/notify", method = {RequestMethod.POST,RequestMethod.GET})
     public CommonResponse<Boolean> filePushNotify(@RequestParam Integer satelliteCatlogNum,
-        @RequestParam String fileName,@RequestParam String fileSize,@RequestParam String filePath,@RequestParam String md5) {
-       return CommonResponse.success();
+        @RequestParam String fileName, @RequestParam String fileSize, @RequestParam String filePath,
+        @RequestParam String md5) {
+        log.info("customized-23 通知扫描FTP satelliteCatlogNum#{},fileName#{},fileSize#{},filePath#{},md5#{}",satelliteCatlogNum,fileName,fileSize,filePath,md5);
+        try {
+            satCustomized23FeignService.ftpFileScan();
+        } catch (Exception e) {
+            log.info(e.getMessage(), e);
+        }
+        return CommonResponse.success();
     }
     
     
@@ -63,11 +77,13 @@ public class Customized23Controller {
      */
     @RequestMapping(value = "/secretKeyChange/notify", method = {RequestMethod.POST,RequestMethod.GET})
     public CommonResponse<Object> filePushNotify(@RequestParam String secretKey) {
+        log.info("customized-23 通知更换密钥{}",secretKey);
         if (StringUtils.isEmpty(secretKey)) {
             return CommonResponse.error("密钥不能为空！！");
         }
         BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString(),secretKey);
+        SecretKey keyInfo  =  new SecretKey(secretKey);
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString(),JacksonUtil.toJsonString(keyInfo));
         return CommonResponse.success();
     }
     

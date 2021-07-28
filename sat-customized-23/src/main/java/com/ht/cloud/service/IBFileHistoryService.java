@@ -12,5 +12,14 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2021-07-16
  */
 public interface IBFileHistoryService extends IService<BFileHistory> {
+    
+    /**
+     * 扫描FTP待下载文件
+     */
+   void scanFtpFile();
 
+   /**
+    * 处理已经下载的文件
+    */
+   void handleFtpFile();
 }

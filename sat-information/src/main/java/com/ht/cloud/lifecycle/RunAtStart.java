@@ -11,12 +11,15 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.factory.netty.ReceiveFactory;
@@ -25,12 +28,15 @@ import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.system.HostInfo;
 import lombok.extern.slf4j.Slf4j;
@@ -48,13 +54,16 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     private IBProviderTcpService providerTcpService;
+    
+    @Autowired
+    private IBSecretkeyService secretkeyService;
 
     @Autowired
     private IBSatelliteService satelliteService;
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
-
+    
     @Override
     public void run(ApplicationArguments args) {
         boolean isTestMode = ServiceUtil.util.isTest();
@@ -71,7 +80,6 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void refreshTelemetryTcp() {
-        log.info("refreshTelemetryTcp check==>>");
         /* 查询出所有五分钟后即将入境的圈次 */
         List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0, 10);
         for (BTelemetryPlan telemetryPlan : planList) {
@@ -210,6 +218,37 @@ public class RunAtStart implements ApplicationRunner {
             }
         }
     }
+    
+    /**
+     * 寰宇切换密钥
+     */
+    @Scheduled(cron = "0 0 0 * * ?")
+    private void changeSecretKey() {
+        Long providerId = 3L;
+        List<Long> unComSatIdList = new ArrayList<>();
+        List<BSatellite> satList =  satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        /*判断是否含有正在过境的圈次*/
+        for (BSatellite bSatellite : satList) {
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,providerId,bSatellite.getId());
+            Object planObj = redisService.get(redisKey);
+            if(null != planObj) {
+                unComSatIdList.add(bSatellite.getId());
+            }
+        }
+        /* 没有正在进行的圈次，直接替换密钥*/
+        if(CollectionUtil.isEmpty(unComSatIdList)) {
+            secretkeyService.changeSecretKey(providerId);
+        }else {
+            /*有正在进行的圈次，需要等待圈次完成*/
+            Object obj =  redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString());
+            if(null != obj) {
+                SecretKey chcheKey = JacksonUtil.parseObject(obj.toString(), SecretKey.class);
+                chcheKey.setStatus(SecretKeyStatusEnum.WAIT_REPLACE.getStatus());
+                chcheKey.setSatIdList(unComSatIdList);
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString(),JacksonUtil.toJsonString(chcheKey));
+            }
+        }
+    }
 
     private void clearProviderTcpLog(BProviderTcp tcpInfo) {
         // 重置供应商下所有的卫星计数
@@ -233,16 +272,13 @@ public class RunAtStart implements ApplicationRunner {
         redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
         
-         initProviderSecretKey(tcpInfo);
+        initProviderSecretKey(tcpInfo);
     }
     
     private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {
         if(StringUtils.isNotEmpty(tcpInfo.getProvider().getEncryptionType())) {
-            Object obj =  redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,tcpInfo.getProviderId().toString());
-            if(null == obj) {
-                //初始密钥，避免报错 。等待供应商推送密钥
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,tcpInfo.getProviderId().toString(),"11111111");
-            }  
+            //初始密钥，避免报错 。等待供应商推送密钥
+            secretkeyService.changeSecretKey(tcpInfo.getProviderId());
         }
     }
 

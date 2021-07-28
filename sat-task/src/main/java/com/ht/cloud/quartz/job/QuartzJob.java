@@ -27,6 +27,7 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.DateUtil;
 
 import lombok.extern.slf4j.Slf4j;
@@ -55,7 +56,9 @@ public class QuartzJob {
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-    public RocketMQService rocketMQService;
+    public  RocketMQService rocketMQService;
+    @Autowired
+    private SatUserFeignService satUserFeignService;
 
     @PostConstruct
     public void init() {
@@ -89,28 +92,29 @@ public class QuartzJob {
                 + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
                 + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
                 + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
+        String markdownMsgDetail = markdownMsg;
         if (null != telemetryPlan.getCaretakerUserId()) {
             SUser user = userService.getById(telemetryPlan.getCaretakerUserId());
             if (null != user && StringUtils.isNotEmpty(user.getMobile())) {
                 mobileList.add(user.getMobile());
-                markdownMsg += ("值班人员：" + "@" + user.getMobile() + "\n\n");
+                markdownMsgDetail += ("值班人员：" + "@" + user.getMobile() + "\n\n");
             } else {
-                markdownMsg += ("值班人员：未设定\n\n");
+                markdownMsgDetail += ("值班人员：未设定\n\n");
             }
         }
-        markdownMsg += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
+        markdownMsgDetail += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
         DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,
-                markdownMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
+            markdownMsgDetail, DingTalkLogEnum.EXIT_ENTRY.getValue());
         dingTalkMsg.setMobileList(mobileList);
         dingTalkMsg.setShowMobileList(false);
         /* 通知钉钉群里负责人 */
         quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
-        /*try {
+        try {
             //通知用户，卫星即将过境
-            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), 3);
+            satUserFeignService.pushUserSatelliteMsg(satellite.getId(), warningTitle,markdownMsg);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
-        }*/
+        }
     }
 
 }
