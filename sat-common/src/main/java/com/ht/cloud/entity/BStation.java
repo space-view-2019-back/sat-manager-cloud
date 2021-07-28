@@ -137,5 +137,5 @@ public class BStation implements Serializable {
      * 链路状态
      */
     @TableField(exist = false)
-    private Boolean linkStatus;
+    private Boolean connectionStatus;
 }

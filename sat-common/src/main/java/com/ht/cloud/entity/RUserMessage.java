@@ -45,6 +45,10 @@ public class RUserMessage implements Serializable {
      * 消息体
      */
     private String message;
+    /**
+     * 消息标签
+     */
+    private String lable;
 
     @TableField(exist = false)
     private Long paramId;

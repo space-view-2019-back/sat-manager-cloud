@@ -310,13 +310,14 @@ public class UserSubscribeController {
      * 推送用户订阅卫星信息,内部调用,不允许外部调用
      *
      * @param satelliteId 卫星id
-     * @param type        消息类型  1-卫星过境  2-卫星出境  3-卫星10分钟后即将入境
+     * @param title       标题
+     * @param content     消息内容
      */
     @RequestMapping("/pushUserSatelliteMsg")
-    public void pushUserSatelliteMsg(Long satelliteId, Integer type) {
+    public void pushUserSatelliteMsg(Long satelliteId, String title, String content) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
-        List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).list();
-        if (CollectionUtil.isEmpty(userParamList)){
+        List<RUserParam> userParamList = userParamService.lambdaQuery().eq(RUserParam::getSatelliteId, satelliteId).eq(RUserParam::getIsSatelliteEntryReminder,true).list();
+        if (CollectionUtil.isEmpty(userParamList)) {
             return;
         }
         String userIds = "";
@@ -331,15 +332,10 @@ public class UserSubscribeController {
             userIds += userParamList.get(i).getUserId() + ",";
         }
         RUserMessage userMessage = new RUserMessage();
-        userMessage.setTitle("卫星过境信息");
-        userMessage.setType(type);
-        if (type == 1) {
-            userMessage.setMessage("卫星: " + satellite.getCnName() + "正在过境");
-        } else if (type == 2) {
-            userMessage.setMessage("卫星: " + satellite.getCnName() + "正在出境");
-        } else if (type == 3) {
-            userMessage.setMessage("卫星: " + satellite.getCnName() + "10分钟后即将入境");
-        }
+        userMessage.setTitle(title);
+        userMessage.setType(1);
+        userMessage.setMessage(content);
+        userMessage.setLable(satellite.getCnName() + " " + "出入境提醒");
         WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
         userMessageService.save(userMessage);
@@ -364,5 +360,74 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserSubscribeBO> list = userSubscribeService.queryUnReadMessage(userId);
         return CommonResponse.success(list);
+    }
+
+    /**
+     * 用户设置消息已读
+     */
+    @RequestMapping("/userReadMsg")
+    public CommonResponse userReadMsg(Long[] messageIds) {
+        List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().in(RUserSubscribe::getMessageId, messageIds).list();
+        for (RUserSubscribe userSubscribe : userSubscribes) {
+            userSubscribe.setReadTime(LocalDateTime.now());
+        }
+        userSubscribeService.lambdaUpdate().in(RUserSubscribe::getMessageId, messageIds).remove();
+        userSubscribeService.saveBatch(userSubscribes);
+        return CommonResponse.success("success");
+    }
+
+    /**
+     * 删除用户订阅消息
+     */
+    @RequestMapping("/deleteUserMessage")
+    public CommonResponse deleteUserMessage(Long[] messageIds) {
+        userMessageService.lambdaUpdate().in(RUserMessage::getId, messageIds).remove();
+        userSubscribeService.lambdaUpdate().in(RUserSubscribe::getMessageId, messageIds).remove();
+        return CommonResponse.success("success");
+    }
+
+    /**
+     * 卫星订阅配置
+     */
+    @RequestMapping("/satSubscribeConfig")
+    public CommonResponse satSubscribeConfig(Long [] satelliteIds,Boolean isPushSat,Boolean isPushPara,HttpServletRequest request){
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List<RUserParam> userParams = userParamService.lambdaQuery().in(RUserParam::getSatelliteId,satelliteIds).eq(RUserParam::getUserId,userId).list();
+        userParams.forEach(userParam -> {
+            if (null != isPushSat){
+                userParam.setIsSatelliteEntryReminder(isPushSat);
+            }
+            if (null != isPushPara){
+                userParam.setIsParamErrorAlarm(isPushPara);
+            }
+        });
+        userParamService.lambdaUpdate().eq(RUserParam::getUserId,userId).in(RUserParam::getSatelliteId,satelliteIds).remove();
+        userParamService.saveBatch(userParams);
+        //刷新用户订阅参数redis缓存
+
+        return CommonResponse.success("卫星订阅配置修改成功");
+    }
+
+    /**
+     * 参数订阅配置
+     */
+    @RequestMapping("/paramSubscribeConfig")
+    public CommonResponse paramSubscribeConfig(Long [] paraIds,Boolean isPushSat,Boolean isPushPara,Boolean isParamRulePush,HttpServletRequest request){
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List <RUserParam> userParams = userParamService.lambdaQuery().eq(RUserParam::getUserId,userId).in(RUserParam::getParamId,paraIds).list();
+        userParams.forEach(userParam -> {
+            if (null != isPushSat){
+                userParam.setIsSatelliteEntryReminder(isPushSat);
+            }
+            if (null != isPushPara){
+                userParam.setIsParamErrorAlarm(isPushPara);
+            }
+            if (isParamRulePush){
+                userParam.setIsParamRulePush(isParamRulePush);
+            }
+        });
+        userParamService.lambdaUpdate().eq(RUserParam::getUserId,userId).in(RUserParam::getParamId,paraIds).remove();
+        userParamService.saveBatch(userParams);
+        return CommonResponse.success("参数订阅配置修改成功");
     }
 }

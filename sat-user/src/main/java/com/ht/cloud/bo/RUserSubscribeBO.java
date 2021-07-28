@@ -44,4 +44,13 @@ public class RUserSubscribeBO implements Serializable {
      * 消息内容
      */
     private String message;
+    /**
+     * 消息标题
+     */
+    private String title;
+    /**
+     * 卫星名
+     */
+    private String satelliteName;
+
 }

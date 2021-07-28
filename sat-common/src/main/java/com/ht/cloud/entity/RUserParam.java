@@ -43,6 +43,21 @@ public class RUserParam implements Serializable {
      */
     private Long satelliteId;
 
+    /**
+     * 是否推送卫星过境信息
+     */
+    private Boolean isSatelliteEntryReminder;
+
+    /**
+     * 是否推送参数报警信息
+     */
+    private Boolean isParamErrorAlarm;
+
+    /**
+     * 是否推送参数规则变动信息
+     */
+    private Boolean isParamRulePush;
+
     @TableField(exist = false)
     private String mobile;
 

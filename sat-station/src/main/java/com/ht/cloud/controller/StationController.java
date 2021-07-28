@@ -1,17 +1,13 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.lang.management.PlatformManagedObject;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
 import cn.hutool.crypto.SecureUtil;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,27 +15,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRStationDetailService;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/station")
@@ -113,7 +94,7 @@ public class StationController {
             isSave = true;
         }
         /* 保存站点信息 */
-        stationService.save(station);
+        stationService.saveOrUpdate(station);
         /* 保存站点详情信息 */
         List<RStationDetail> stationDetails = station.getStationDetails();
         // 如果是新建站点，将站点ID赋到站点详情中
@@ -162,11 +143,11 @@ public class StationController {
      * 删除站点
      */
     @RequestMapping("/removeStation")
-    public CommonResponse<Object> removeStation(Long id) {
-        /* 删除站点 */
-        stationService.lambdaUpdate().eq(BStation::getId, id).remove();
-        /* 删除站点详情 */
-        stationDetailService.lambdaUpdate().eq(RStationDetail::getStationId, id).remove();
+    public CommonResponse<Object> removeStation(Long [] id) {
+            /* 删除站点 */
+            stationService.lambdaUpdate().in(BStation::getId, id).remove();
+            /* 删除站点详情 */
+            stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
         return CommonResponse.success();
     }
 
@@ -313,13 +294,5 @@ public class StationController {
             }
         }
         return CommonResponse.success("站点实时信息更新成功");
-    }
-
-
-    @RequestMapping("/queryStation")
-    public CommonResponse<BStation> queryStation(Long id){
-        BStation station = stationService.lambdaQuery().eq(BStation::getId,id).one();
-        System.out.println(JacksonUtil.toJsonString(station));
-        return CommonResponse.success();
     }
 }

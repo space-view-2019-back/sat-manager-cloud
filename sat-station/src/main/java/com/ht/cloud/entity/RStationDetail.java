@@ -72,5 +72,9 @@ public class RStationDetail implements Serializable {
      */
     private Double antennaGain;
 
+    /**
+     * 是否启用
+     */
+    private Boolean isEnabled;
 
 }

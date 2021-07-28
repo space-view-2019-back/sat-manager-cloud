@@ -19,7 +19,7 @@ public interface RUserSubscribeMapper extends BaseMapper<RUserSubscribe> {
 
     @Select("SELECT\n" +
             "\tr_user_subscribe.*,\n" +
-            "\tr_user_message.message \n" +
+            "\tr_user_message.* \n" +
             "FROM\n" +
             "\tr_user_message\n" +
             "\tINNER JOIN r_user_subscribe ON r_user_message.ID = r_user_subscribe.message_id \n" +

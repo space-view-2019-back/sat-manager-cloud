@@ -41,6 +41,8 @@ public class PlanAndStatusController {
     private IRedisService redisService;
     @Autowired
     private IBDataTransmissionTaskService transmissionTaskService;
+    @Autowired
+    private IBProviderService providerService;
 
     public static void main(String[] args) {
         MissionDemands demands = new MissionDemands();
@@ -71,8 +73,8 @@ public class PlanAndStatusController {
             List<BParam> params = paramService.queryByCondition(satId);
             Map<String, BParamData> map = new HashMap<>();
             for (BParam param : params) {
-                BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, param.getId())
-                        .orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
+                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,param.getId().toString());
+                BParamData paramData = JacksonUtil.parseObject(String.valueOf(obj),BParamData.class);
                 map.put(param.getParaName(), paramData);
             }
             paramInfoMap.put(satId, map);
@@ -221,18 +223,27 @@ public class PlanAndStatusController {
             long[] stationId = (long[]) ConvertUtils.convert(stationIds, long.class);
             List<BStation> stations = new ArrayList<>();
             for (long id : stationId) {
-                BStation station = stationService.lambdaQuery().eq(BStation::getId, id).one();
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setLinkStatus(null == obj);
+                BStation station = stationService.lambdaQuery()
+                        .eq(BStation::getId, id)
+                        .select(BStation::getId,BStation::getName, BStation::getProviderId,BStation::getLongitude,BStation::getAltitude,BStation::getLatitude,BStation::getStatus)
+                        .one();
+                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId,station.getProviderId()).one();
+                station.setProvider(provider);
+                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                station.setConnectionStatus(null == obj);
                 stations.add(station);
             }
             Map<Long, List<BStation>> map = stations.stream().collect(Collectors.groupingBy(BStation::getProviderId));
             return CommonResponse.success(map);
         } else {
-            List<BStation> stations = stationService.list();
+            List<BStation> stations = stationService.lambdaQuery()
+                    .select(BStation::getId,BStation::getName, BStation::getProviderId,BStation::getLongitude,BStation::getAltitude,BStation::getLatitude,BStation::getStatus)
+                    .list();
             for (BStation station : stations) {
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setLinkStatus(null == obj);
+                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId,station.getProviderId()).one();
+                station.setProvider(provider);
+                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                station.setConnectionStatus(null == obj);
             }
             Map<Long, List<BStation>> map = stations.stream().collect(Collectors.groupingBy(BStation::getProviderId));
             return CommonResponse.success(map);

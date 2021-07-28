@@ -12,7 +12,6 @@ public class MissionDemands {
     /**
      * 需求结束时间
      */
-    @JsonProperty("11111")
     private String endTime;
     /**
      * 区域左上角位置经纬度

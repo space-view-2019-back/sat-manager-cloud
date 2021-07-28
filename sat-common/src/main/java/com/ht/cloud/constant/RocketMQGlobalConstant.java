@@ -60,5 +60,10 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_SATELLITE_MANAGE_MSG = "topic_satellite_manage_msg";
     public static final String CONSUMER_SATELLITE_MANAGE_MSG = "consumer_satellite_manage_msg";
-    
+    /**
+     * 参数判读规则推送渠道号
+     */
+    public static  final String TOPIC_PARAM_RULE_MSG = "topic_param_rule_msg";
+    public static  final String CONSUMER_PARAM_RULE_MSG = "consumer_param_rule_msg";
+
 }

@@ -103,8 +103,9 @@ public class BStation implements Serializable {
      */
     private Boolean isPassing;
     /**
-     * 当前高程
+     * 当前地面站仰角
      */
+    @TableField(exist = false)
     private Double currentElevation;
 
 
