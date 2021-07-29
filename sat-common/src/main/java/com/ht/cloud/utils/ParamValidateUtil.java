@@ -1,14 +1,13 @@
 package com.ht.cloud.utils;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -136,8 +135,7 @@ public class ParamValidateUtil {
         double currentValueD = Double.parseDouble(currentValue.toString());
         return preValueD > currentValueD;
     }
-    
-    
+
     /**
      * 判断随时间递减
      *
@@ -145,14 +143,15 @@ public class ParamValidateUtil {
      * @param currentValue 当前值
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateDecrease(String hexVal,Number preValue, Number currentValue) {
+    public static Boolean validateDecrease(String hexVal, Number preValue, Number currentValue) {
         double preValueD = Double.parseDouble(preValue.toString());
         double currentValueD = Double.parseDouble(currentValue.toString());
-        if(currentValueD > preValueD) {
+        if (currentValueD > preValueD) {
             return validateChange(hexVal, preValueD, currentValueD);
         }
         return preValueD > currentValueD;
     }
+
     /**
      * 判断随时间递减
      *
@@ -160,12 +159,12 @@ public class ParamValidateUtil {
      * @param currentValue 当前值
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateChange(String hexVal,double preValue, double currentValue) {
+    public static Boolean validateChange(String hexVal, double preValue, double currentValue) {
         String binStr = Long.toBinaryString(Long.decode(hexVal.toUpperCase())).replaceAll("0", "");
-        double halfValue =(Long.parseLong(binStr,2)+1)/2;
-        return Math.abs(preValue - currentValue ) >= halfValue;
+        double halfValue = (Long.parseLong(binStr, 2) + 1) / 2;
+        return Math.abs(preValue - currentValue) >= halfValue;
     }
-    
+
     /**
      * 判断随时间递增
      *
@@ -173,10 +172,10 @@ public class ParamValidateUtil {
      * @param currentValue 当前值 ,如当前值为0，直接按true
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateIncrease(String hexVal,Number preValue, Number currentValue) {
+    public static Boolean validateIncrease(String hexVal, Number preValue, Number currentValue) {
         double preValueD = Double.parseDouble(preValue.toString());
         double currentValueD = Double.parseDouble(currentValue.toString());
-        if(preValueD > currentValueD) {
+        if (preValueD > currentValueD) {
             return validateChange(hexVal, preValueD, currentValueD);
         }
         return preValueD < currentValueD;
@@ -188,19 +187,19 @@ public class ParamValidateUtil {
      * @param preValue     上一值
      * @param currentValue 当前值
      * @param addend       加数
-     * @param circleNum    模值
+     * @param maxNum       最大值
      * @return true-状态正常 false-状态异常
      */
-    public static Boolean validateModularAddition(Number preValue, Number currentValue, Long addend, Long circleNum) {
+    public static Boolean validateModularAddition(Number preValue, Number currentValue, Long addend, Long maxNum) {
         long preValueL = Long.parseLong(preValue.toString());
         long currentValueL = Long.parseLong(currentValue.toString());
 
         /* 先校验当前值是否在阈值范围内 */
-        if (!ParamValidateUtil.validateThreshold(currentValueL, 0, circleNum - 1)) {
+        if (!ParamValidateUtil.validateThreshold(currentValueL, 0, maxNum)) {
             return false;
         }
         /* 判断值是否模加 */
-        return currentValueL == CalculateUtil.circleAdd(preValueL, addend, circleNum);
+        return currentValueL == CalculateUtil.circleAdd(preValueL, addend, maxNum + 1);
     }
 
     /**
@@ -227,25 +226,21 @@ public class ParamValidateUtil {
         double targetValueMin = targetValueD * (1 - range);
         return (resultD <= targetValueMax && resultD >= targetValueMin);
     }
-    
-    
+
+
     @SuppressWarnings("unchecked")
-    public static  <T> T executeJsScript(String algorithm,  Class<T> resultType) {
+    public static <T> T executeJsScript(String algorithm, Class<T> resultType) {
         ScriptEngineManager manager = new ScriptEngineManager();
         ScriptEngine se = manager.getEngineByName("js");
         try {
-           T evalRest = (T) se.eval(algorithm);
-           if(!resultType.getName().equals(evalRest.getClass().getName())) {
-              return null; 
-           } 
-           return evalRest;
+            T evalRest = (T) se.eval(algorithm);
+            if (!resultType.getName().equals(evalRest.getClass().getName())) {
+                return null;
+            }
+            return evalRest;
         } catch (ScriptException e) {
             log.error("eval函数调用异常！", e);
             return null;
         }
-    }
-    
-    public static void main(String[] args) {
-        System.out.println(executeJsScript("1==1",Boolean.class));
     }
 }
