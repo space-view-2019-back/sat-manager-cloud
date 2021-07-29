@@ -223,7 +223,7 @@ public class RunAtStart implements ApplicationRunner {
      * 寰宇切换密钥
      */
     @Scheduled(cron = "0 0 0 * * ?")
-    private void changeSecretKey() {
+    public void changeSecretKey() {
         Long providerId = 3L;
         List<Long> unComSatIdList = new ArrayList<>();
         List<BSatellite> satList =  satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
