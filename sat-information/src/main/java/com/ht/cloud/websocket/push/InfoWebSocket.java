@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.AuthUtil;
@@ -123,7 +124,7 @@ public class InfoWebSocket {
             switch (pushEnum) {
                 case USER:
                     // 用户类型，需解析订阅
-                    isSuccess = handleUserPush();
+                    isSuccess = handleUserPush(info);
                     break;
                 case PARAM:
                     // 参数类型，需追加订阅
@@ -183,10 +184,11 @@ public class InfoWebSocket {
         }
     }
 
-    private boolean handleUserPush() {
+    private boolean handleUserPush(WebSocketClientInfo info) {
         try {
-            clientInfo.getParamsSet().add(AuthUtil.getUserInfo(clientInfo.getParams()).getId().toString());
-            log.info("用户ID=====》》》{}", clientInfo.getParams());
+            SUser user = AuthUtil.getUserInfo(info.getParams());
+            clientInfo.getParamsSet().add(user.getId().toString());
+            log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
         } catch (Exception e) {
             log.error("token 错误 !!!!!!!!");
             sendMessage("token 错误 !!!!!!!!");
