@@ -222,7 +222,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 寰宇切换密钥
      */
-    @Scheduled(cron = "0 0 0 * * ?")
+//    @Scheduled(cron = "0 0 0 * * ?")
     public void changeSecretKey() {
         Long providerId = 3L;
         List<Long> unComSatIdList = new ArrayList<>();
@@ -272,7 +272,7 @@ public class RunAtStart implements ApplicationRunner {
         redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
         
-        initProviderSecretKey(tcpInfo);
+//        initProviderSecretKey(tcpInfo);
     }
     
     private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {

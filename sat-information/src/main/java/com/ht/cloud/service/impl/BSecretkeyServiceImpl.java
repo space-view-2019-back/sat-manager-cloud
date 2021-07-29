@@ -1,25 +1,17 @@
 package com.ht.cloud.service.impl;
 
-import java.time.LocalDateTime;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.SecretKey;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSecretkeyMapper;
 import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author wh
@@ -30,10 +22,10 @@ public class BSecretkeyServiceImpl extends ServiceImpl<BSecretkeyMapper, BSecret
 
     @Autowired
     private IRedisService redisService;
-    
+
     @Override
-    public void validateChangeSecretKey(Long providerId,Long satelliteId) {
-        Object obj =  redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString());
+    public void validateChangeSecretKey(Long providerId, Long satelliteId) {
+        /*Object obj =  redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString());
         if(null == obj) {
             changeSecretKey(providerId);
             return;
@@ -41,21 +33,23 @@ public class BSecretkeyServiceImpl extends ServiceImpl<BSecretkeyMapper, BSecret
         SecretKey cacheKey = JacksonUtil.parseObject(obj.toString(), SecretKey.class);
         if(SecretKeyStatusEnum.WAIT_REPLACE.getStatus().equals(cacheKey.getStatus())) {
             cacheKey.getSatIdList().remove(satelliteId);
-            /*供应商下所有的卫星，没有正在进行遥测的*/
+            供应商下所有的卫星，没有正在进行遥测的
             if(CollectionUtil.isEmpty(cacheKey.getSatIdList())) {
                 changeSecretKey(providerId);
                 return;
             }
-            /*仍然还有进行遥测的卫星，等待其他卫星结束遥测*/
+            仍然还有进行遥测的卫星，等待其他卫星结束遥测
             redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString(),JacksonUtil.toJsonString(cacheKey));
-        }
+        }*/
     }
+
     @Override
-    public void changeSecretKey(Long providerId){
-        LocalDateTime end = LocalDateTime.now();
-        LocalDateTime start = end.minusDays(1);
-        BSecretkey dbKey = lambdaQuery().eq(BSecretkey::getProviderId, providerId).between(BSecretkey::getEffectiveTime, start, end).eq(BSecretkey::getIsEffect, true).one();
-        SecretKey secKey = new SecretKey(dbKey.getSecretkey());
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString(),JacksonUtil.toJsonString(secKey));
+    public void changeSecretKey(Long providerId) {
+        // LocalDateTime end = LocalDateTime.now();
+        // LocalDateTime start = end.minusDays(1);
+        // BSecretkey dbKey = lambdaQuery().eq(BSecretkey::getProviderId,
+        // providerId).between(BSecretkey::getEffectiveTime, start, end).eq(BSecretkey::getIsEffect, true).one();
+        // SecretKey secKey = new SecretKey(dbKey.getSecretkey());
+        // redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,providerId.toString(),JacksonUtil.toJsonString(secKey));
     }
 }
