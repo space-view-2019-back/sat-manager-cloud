@@ -19,7 +19,6 @@ public interface IBDingTalkRobotService extends IService<BDingTalkRobot> {
      * 
      * @param msg
      *            消息对象
-     * @return true 匹配发送成功 false 匹配发送失败
      */
-    boolean sendDingTalkMessage(DingTalkMessage msg);
+    void sendDingTalkMessage(DingTalkMessage msg);
 }

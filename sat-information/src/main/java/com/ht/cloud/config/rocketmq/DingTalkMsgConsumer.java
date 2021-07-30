@@ -1,6 +1,5 @@
 package com.ht.cloud.config.rocketmq;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,11 +23,9 @@ import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 
-import cn.hutool.core.thread.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -89,17 +86,7 @@ public class DingTalkMsgConsumer {
                             log.error("message 格式错误，请检查" + JSON.toJSONString(message));
                             return ConsumeOrderlyStatus.SUCCESS;
                         }
-                        log.info(msgBody);
-                        boolean isSendSuccess = false;
-                        // 循环发送至成功为止
-                        while (!isSendSuccess) {
-                            isSendSuccess = dingTalkRobotService.sendDingTalkMessage(message);
-                            if (!isSendSuccess) {
-                                log.debug("{}:未发送成功，延时3S再次尝试卫星ID{}==级别{}", DateUtil.formatByDefault(LocalDateTime.now()),
-                                    message.getSatelliteId(), message.getLevel());
-                                ThreadUtil.safeSleep(3000);
-                            }
-                        }
+                        dingTalkRobotService.sendDingTalkMessage(message);
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

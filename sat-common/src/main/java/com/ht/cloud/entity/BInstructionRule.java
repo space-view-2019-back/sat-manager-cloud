@@ -94,6 +94,11 @@ public class BInstructionRule implements Serializable {
     
     @TableField(exist = false)
     private List<Long> paramIdList;
+    
+    /**
+     *  t-启用 f-禁用 
+     */
+    private Boolean status;
 
 	@Override
 	public boolean equals(Object obj) {

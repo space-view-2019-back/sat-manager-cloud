@@ -1,6 +1,11 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.List;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -10,11 +15,9 @@ import com.ht.cloud.enums.InstructionStageTypeEnum;
 import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
+import com.ht.cloud.utils.StringUtil;
 
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
 
 /**
  * <p>
@@ -31,19 +34,18 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
     @Autowired
     private IRedisService redisService;
 
-    private final String rule_key_Fmt = "%s_%s";
-
     @Override
     public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
                                                    Long instructionId, Integer instructionType) {
         String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
-                String.format(rule_key_Fmt, typeEnum.getStageType(), instructionType), instructionId);
+                String.format(StringUtil.RULE_KEY_FMT, typeEnum.getStageType(), instructionType), instructionId);
         Object redisObj = redisService.get(redisKey);
         if (ObjectUtils.isEmpty(redisObj)) {
             List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
                     .eq(BInstructionRule::getSatelliteId, satelliteId)
                     .eq(ObjectUtils.isNotEmpty(instructionId), BInstructionRule::getAssociatedInstructionId, instructionId)
                     .eq(BInstructionRule::getInstructionType, instructionType)
+//                    .eq(BInstructionRule::getStatus, true)
                     .orderByAsc(BInstructionRule::getSort).list();
             if (CollectionUtil.isNotEmpty(ety)) {
                 redisService.set(redisKey, JacksonUtil.toJsonString(ety));

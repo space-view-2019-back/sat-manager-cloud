@@ -344,7 +344,7 @@ public class InstructionSendThread extends Thread {
             /* 获取当前指令 */
             currInstruction = instructionList.element();
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
-            if (errorSize >= errorMaxSize) {
+            if (errorSize > errorMaxSize) {
                 /*超过重试次数，直接跳过当前指令*/
                 skipIns("超过重试次数，直接跳过当前指令");
                 errorSize = 0;
@@ -373,6 +373,7 @@ public class InstructionSendThread extends Thread {
                     }
                     break;
             }
+            updateResendCount();
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
@@ -385,7 +386,6 @@ public class InstructionSendThread extends Thread {
             errorSize++;
             // 通知信息交互，断线重连
             ServiceUtil.util.informationFeignService.reconnectServer(instructionData);
-            updateResendCount();
             ThreadUtil.safeSleep(errorSleepMillis);
             log.info("后判含有异常，已端口重连TCP，重新进行前判");
         } else {
@@ -402,7 +402,7 @@ public class InstructionSendThread extends Thread {
                 .set(RTelemetryPlanInstruction::getResendCount, afterResendCount).update();
         if (updateSuccess) {
             messageHeader.getMessageList().get(getMsgHeaderIndex()).setResendCount(afterResendCount);
-            currInstruction.setResendCount(currInstruction.getResendCount() + 1);
+            currInstruction.setResendCount(afterResendCount);
         }
     }
 

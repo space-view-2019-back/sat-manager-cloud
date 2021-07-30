@@ -521,6 +521,7 @@ public class InstructionController {
         ety.setTaskType(telemetryPlan.getTaskType());
         ety.setTaskId(telemetryPlanId);
         ety.setSendType(2);
+        ety.setResendCount(1);//盲发为一次
         try {
             CommonResponse<String> generateRet = generateInstruction(dbIns.getSatelliteId(), dbIns.getContent(), dbIns.getType());
             if (!generateRet.isStatus()) {

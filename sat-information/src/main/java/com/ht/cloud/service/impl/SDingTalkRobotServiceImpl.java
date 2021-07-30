@@ -21,6 +21,8 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RobotHelperUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.thread.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -46,26 +48,27 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
      * 发送群消息到钉钉 true 发送成功 false 失败
      */
     @Override
-    public boolean sendDingTalkMessage(DingTalkMessage msg) {
+    public void  sendDingTalkMessage(DingTalkMessage msg) {
         BDingTalkRobot robot = getSDingTalkRobot(msg);
         try {
             if (null == robot) {
-//                log.error("未匹配到机器人 info: 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
-                return false;
+                /*没有匹配到机器人，休眠等待重发*/
+                ThreadUtil.safeSleep(3000);
+                log.info("未匹配到机器人 延时3S 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
+                sendDingTalkMessage(msg);
+                return;
             }
-            /*log.debug("使用机器人{}【{}】 发送信息", robot.getRemark(), robot.getId());
             boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
-                              其他行为导致发送失败，不要计数 
-            if (!isSendSuccess) {
-                String robotCountKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());
-                redisTemplate.opsForValue().decrement(robotCountKey);
-            }*/
-            return  RobotHelperUtil.sendMessageByMarkdown(msg, robot);
+            if(!isSendSuccess) {
+                //发送失败，寻找新的机器人匹配发送
+               log.info("发送失败，寻找新的机器人匹配发送,卫星ID{}==级别{}",msg.getSatelliteId(), msg.getLevel());
+               ThreadUtil.safeSleep(100);
+               sendDingTalkMessage(msg);
+               return;
+            }
         } catch (Exception e) {
-            log.error("{} info:{},{}", e.getMessage(), msg.getSatelliteId(), msg.getLevel());
+            log.error("发送失败， info:{},数据：{}", e.getMessage(), JacksonUtil.toJsonString(msg));
         }
-        return false;
     }
 
     /**
@@ -100,7 +103,11 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
         if (ObjectUtils.isEmpty(robotObj)) {
             boolean isTestMode = ServiceUtil.util.isTest();
             List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level,isTestMode);
-            redisTemplate.opsForValue().set(redisKey, JacksonUtil.toJsonString(robotList));
+            long timeout = 60 * 24; //存放1天
+            if(CollectionUtil.isEmpty(robotList)) {
+                timeout = 2;
+            }
+            redisTemplate.opsForValue().set(redisKey, JacksonUtil.toJsonString(robotList),timeout,TimeUnit.MINUTES);
             return robotList;
         }
         return JacksonUtil.parseObject(robotObj.toString(), new TypeReference<List<BDingTalkRobot>>() {});
