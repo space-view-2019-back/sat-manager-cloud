@@ -373,7 +373,6 @@ public class InstructionSendThread extends Thread {
                     }
                     break;
             }
-            updateResendCount();
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
@@ -426,7 +425,9 @@ public class InstructionSendThread extends Thread {
         if (!isSuccess) {
             setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
             pushCurrentQueueMessage();
+            return false;
         }
+        updateResendCount();
         setInstructionStatus(InstructionStatusEnum.AFTERJUDGE_GOING, "后判中");
         isSuccess = queryRuleLink(true, InstructionStageTypeEnum.COMMON_AFTER_JUDGE,
                 InstructionStageTypeEnum.AFTER_JUDGE, "AfterJudgeErrorResendCount", 400L);
@@ -442,6 +443,7 @@ public class InstructionSendThread extends Thread {
         setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
         boolean isSuccess=  notifyInformationSendInstruction();
         if(isSuccess) {
+            updateResendCount();
             setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
         }else {
             setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站失败");
@@ -1119,6 +1121,18 @@ public class InstructionSendThread extends Thread {
         pushCurrentQueueMessage();
     }
 
+    private int geBlindIndex(RTelemetryPlanInstruction currIns) {
+        int curInsIndex = -1;
+        for (int index = 0; index < blindMessageList.size(); index++) {
+            InstructionMessageHeaderVo item =blindMessageList.get(index);
+            if (null != currIns && item.getId().equals(currIns.getId())) {
+                curInsIndex = index;
+                break;
+            }
+        }
+        return curInsIndex;
+    }
+    
     private int getMsgHeaderIndex() {
         if (currInstruction == null && CollectionUtil.isNotEmpty(messageHeader.getMessageList())) {
             return messageHeader.getMessageList().size() - 1;
@@ -1171,6 +1185,13 @@ public class InstructionSendThread extends Thread {
             /*成功，更改指令圈次状态，生成指令日志*/
             if (ret.isStatus()) {
                 setInstructionStatus(ins, InstructionStatusEnum.HANDLE_SUCCESS, "发送至地面站成功");
+                int afterResendCount = 1;
+                boolean updateSuccess = ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
+                    .eq(RTelemetryPlanInstruction::getId, ins.getId())
+                    .set(RTelemetryPlanInstruction::getResendCount, afterResendCount).update();
+                if (updateSuccess) {
+                    blindMessageList.get(geBlindIndex(ins)).setResendCount(afterResendCount);
+                }
                 pushBlindInstructionData(ins, lockKey, insMsg, InsJudgeStatusEnum.SUCCESS);
                 ServiceUtil.util.redisService.del(lockKey);
                 return;
