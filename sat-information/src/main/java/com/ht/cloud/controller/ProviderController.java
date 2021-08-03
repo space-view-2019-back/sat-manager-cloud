@@ -18,7 +18,6 @@ import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderServiceNotify;
-import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
@@ -32,8 +31,8 @@ import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
-@RequestMapping("/customized-23")
-public class Customized23Controller {
+@RequestMapping("/provider")
+public class ProviderController {
 
     @Autowired
     private IRedisService redisService;
@@ -42,10 +41,10 @@ public class Customized23Controller {
     private IBProviderService providerService;
     
     @Autowired
-    private IBProviderServiceNotifyService providerServiceNotifyService;
+    private SatCustomized23FeignService satCustomized23FeignService;
     
     @Autowired
-    private SatCustomized23FeignService satCustomized23FeignService;
+    private IBProviderServiceNotifyService providerServiceNotifyService;
 
     /**
      * 3.1.4 文件推送到达通知接口  -- 供应商调用
@@ -57,10 +56,10 @@ public class Customized23Controller {
      * @return
      */
     @RequestMapping(value = "/filePush/notify", method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Boolean> filePushNotify(@RequestParam Integer satelliteCatlogNum,
-        @RequestParam String fileName, @RequestParam String fileSize, @RequestParam String filePath,
+    public CommonResponse<Boolean> filePushNotify(@RequestParam String satelliteCatlogNum,
+        @RequestParam String fileName, @RequestParam Long fileSize, @RequestParam String filePath,
         @RequestParam String md5) {
-        log.info("customized-23 通知扫描FTP satelliteCatlogNum#{},fileName#{},fileSize#{},filePath#{},md5#{}",satelliteCatlogNum,fileName,fileSize,filePath,md5);
+        log.info("customized 通知扫描FTP satelliteCatlogNum#{},fileName#{},fileSize#{},filePath#{},md5#{}",satelliteCatlogNum,fileName,fileSize,filePath,md5);
         try {
             satCustomized23FeignService.ftpFileScan();
         } catch (Exception e) {
@@ -76,8 +75,8 @@ public class Customized23Controller {
      * @return
      */
     @RequestMapping(value = "/secretKeyChange/notify", method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> filePushNotify(@RequestParam String secretKey) {
-        log.info("customized-23 通知更换密钥{}",secretKey);
+    public CommonResponse<Object> secretKeyChangeNotify(@RequestParam String secretKey) {
+        log.info("customized 通知更换密钥{}",secretKey);
         if (StringUtils.isEmpty(secretKey)) {
             return CommonResponse.error("密钥不能为空！！");
         }
@@ -86,7 +85,6 @@ public class Customized23Controller {
         redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString(),JacksonUtil.toJsonString(keyInfo));
         return CommonResponse.success();
     }
-    
     
     /**
      * 文件推送到达通知接口  -- 推送至供应商

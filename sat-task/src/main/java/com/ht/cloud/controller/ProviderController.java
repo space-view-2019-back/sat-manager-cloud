@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.Resource;
@@ -27,7 +28,9 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.vo.hy.ReqWorkPlanVo;
+import com.ht.cloud.vo.hy.RespEmergencyApplyDetailVo;
 import com.ht.cloud.vo.hy.RespEmergencyApplyHeaderVo;
+import com.ht.cloud.vo.hy.RespEmergencyApplyPlanVo;
 import com.ht.cloud.vo.hy.RespEmergencyApplyVo;
 import com.ht.cloud.vo.hy.ResultWorkPlanVo;
 
@@ -36,8 +39,8 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
-@RequestMapping("/customized-23")
-public class Customized23Controller {
+@RequestMapping("/provider")
+public class ProviderController {
     
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
@@ -76,7 +79,7 @@ public class Customized23Controller {
             .eq(BTelemetryPlan::getScheduledStartTime,DateUtil.toLocalDateTime(startTime))
             .eq(BTelemetryPlan::getScheduledEndTime,DateUtil.toLocalDateTime(endTime)).list();
         if (CollectionUtil.isNotEmpty(planList)) {
-            Long[] telemetryPlanId = planList.stream().map(e -> e.getId()).toArray(Long[]::new);
+//            Long[] telemetryPlanId = planList.stream().map(e -> e.getId()).toArray(Long[]::new);
             for (BTelemetryPlan plan : planList) {
                 plan.setStatus(TaskStatusEnum.CANCEL.getStatus());
                 String desc = "无可以设备，取消计划";
@@ -108,8 +111,8 @@ public class Customized23Controller {
                     if(appVo.getStatus()) {
                         dbPlan.setPlanType(0);
                     }
+                    telemetryPlanService.updateById(dbPlan);
                 }
-                telemetryPlanService.updateById(dbPlan);
             }
         }
         return CommonResponse.success();
@@ -126,5 +129,20 @@ public class Customized23Controller {
         ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);
         return  CommonResponse.success(result);
     }
-
+    
+    
+    public static void main(String[] args) {
+        RespEmergencyApplyHeaderVo applyVo  = new RespEmergencyApplyHeaderVo();
+        List<RespEmergencyApplyVo>  list = new ArrayList<>();
+        RespEmergencyApplyVo vo = new RespEmergencyApplyVo();
+        RespEmergencyApplyPlanVo plans = new RespEmergencyApplyPlanVo();
+        RespEmergencyApplyDetailVo ttc  = new RespEmergencyApplyDetailVo();
+        RespEmergencyApplyDetailVo hdt  = new RespEmergencyApplyDetailVo();
+        plans.setHdt(hdt);
+        plans.setTtc(ttc);
+        vo.setPlans(plans);
+        list.add(vo);
+        applyVo.setResponses(list);
+        System.out.println(JacksonUtil.toJsonString(applyVo));
+    }
 }

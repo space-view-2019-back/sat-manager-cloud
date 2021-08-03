@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
  * @author wh
  * @date 2021年07月26日
  */
-@FeignClient("customized-23")
+@FeignClient("sat-customized-23")
 public interface SatCustomized23FeignService {
 
     @PostMapping("/ftpFile/scan")

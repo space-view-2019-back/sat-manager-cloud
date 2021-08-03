@@ -25,7 +25,7 @@ public interface InformationFeignService {
      * @param data 消息体
      * @return
      */
-    @PostMapping("/customized-23/info/filePush/notify")
+    @PostMapping("/provider/info/filePush/notify")
     CommonResponse<Object> filePushNotify(@RequestBody List<ReqFilePush> push);
 
 }
