@@ -3,7 +3,6 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.TypeReference;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.UserLogInfoBO;
@@ -81,10 +80,15 @@ public class UserController {
 
     @Autowired
     RunAtStart start;
+
     @Autowired
     IRUserApplicationService userApplicationService;
+
     @Autowired
     IRUserSatelliteService userSatelliteService;
+
+    @Autowired
+    IDEnumerateService enumerateService;
 
     /**
      * 登录
@@ -362,13 +366,16 @@ public class UserController {
     @RequestMapping("/isPass")
     public CommonResponse<Object> isPass(HttpServletRequest request, String url) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        // Object menuListJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
-        //获取用户的菜单
         List<SMenu> menuList = menuService.getMenuByUserId(userId);
-        long count = menuList.stream().filter(e -> e.getUrl().equals(url)).count();
-        if (url.contains("/telemetryDisplay")) { // 由参数权限动态生成的菜单不在s_menu表中 直接放行
+        /* 白名单用户直接放行 */
+        String menuWhiteListJson = this.enumerateService.getValue("menuWhiteList");
+        List<String> menuWhiteList = JacksonUtil.parseObject(menuWhiteListJson, ArrayList.class);
+        if (menuWhiteList.contains(url)) {
             return CommonResponse.success(menuList);
         }
+
+        /* 获取用户的菜单 */
+        long count = menuList.stream().filter(e -> e.getUrl().equals(url)).count();
         if (count == 0) {
             return CommonResponse.error(ErrorResponseEnum.FORBIDDEN);
         }
@@ -637,7 +644,7 @@ public class UserController {
     @RequestMapping("/userapplication")
     public CommonResponse userapplication(String applicationStr, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserApplication> applications = JacksonUtil.jsonToList(applicationStr,RUserApplication.class);
+        List<RUserApplication> applications = JacksonUtil.jsonToList(applicationStr, RUserApplication.class);
         for (RUserApplication application : applications) {
             RUserApplication userApplication = new RUserApplication();
             userApplication.setUserId(userId);
@@ -672,7 +679,7 @@ public class UserController {
         applications.add(a);
         applications.add(b);
         applications.add(c);
-       // System.out.println(applications);
+        // System.out.println(applications);
         String ccc = JacksonUtil.toJsonString(applications);
         System.out.println(JacksonUtil.toJsonString(applications));
         System.out.println(JacksonUtil.jsonToList(ccc, RUserApplication.class));
@@ -693,10 +700,10 @@ public class UserController {
             application.setStatus(status);
             application.setExamineUserId(AuthUtil.getUserInfo(request).getId());
             //管理员通过,保存用户数据
-            if (2 == status){
+            if (2 == status) {
                 //保存用户申请数据
-                List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId,application.getUserId()).eq(RUserSatellite::getSatelliteId,application.getSatelliteId()).list();
-                if (0 == userSatellites.size()){
+                List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, application.getUserId()).eq(RUserSatellite::getSatelliteId, application.getSatelliteId()).list();
+                if (0 == userSatellites.size()) {
                     RUserSatellite userSatellite = new RUserSatellite();
                     userSatellite.setUserId(application.getUserId());
                     userSatellite.setSatelliteId(application.getSatelliteId());
@@ -712,7 +719,7 @@ public class UserController {
                 List<Long> roleIds = Arrays.asList(convert);
                 List<Long> permissionIds = Arrays.asList(convert1);
                 roleIds.forEach(roleId -> {
-                    List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId).eq(RUserRole::getSatelliteId,application.getSatelliteId()).list();
+                    List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId).eq(RUserRole::getSatelliteId, application.getSatelliteId()).list();
                     if (0 == userRoleList.size()) {
                         RUserRole userRole = new RUserRole();
                         userRole.setRoleId(roleId);
