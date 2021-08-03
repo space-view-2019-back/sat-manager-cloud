@@ -1,10 +1,10 @@
 package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.RUserParam;
+import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.entity.SMenu;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.IRUserParamService;
+import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISUserService;
@@ -30,7 +30,7 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     ISUserService userService;
     @Autowired
-    IRUserParamService userParamService;
+    IRUserSubscribeService userSubscribeService;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
@@ -49,6 +49,7 @@ public class RunAtStart implements ApplicationRunner {
             List<SMenu> allMenu = isMenuService.getMenuByUserId(userId);
             Map<Long, List<SMenu>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(SMenu::getUserId));
             userIdMenuMap.forEach((uId, menuList) -> {
+                redisService.del(RedisGlobalConstant.HASH_SMC_USER_MENU);
                 redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU, uId.toString(), JacksonUtil.toJsonString(menuList));
             });
         }
@@ -61,9 +62,10 @@ public class RunAtStart implements ApplicationRunner {
         List<SUser> allUser = userService.list();
         for (SUser user : allUser) {
             userId = user.getId();
-            List<RUserParam> allMenu = userParamService.lambdaQuery().eq(RUserParam::getUserId, userId).list();
-            Map<Long, List<RUserParam>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserParam::getUserId));
+            List<RUserSubscribe> allMenu = userSubscribeService.list();
+            Map<Long, List<RUserSubscribe>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
             userParamMap.forEach((uId, paramList) -> {
+                redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
                 redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
             });
         }

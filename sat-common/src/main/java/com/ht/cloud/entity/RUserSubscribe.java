@@ -1,21 +1,20 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
 
 /**
  * <p>
  * 
  * </p>
  *
- * @author LJH
- * @since 2021-04-13
+ * @author JiachengLai
+ * @since 2021-07-29
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -24,32 +23,42 @@ public class RUserSubscribe implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键-int8雪花算法
+     * 主键ID
+
      */
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
-     * user表id
+     * user表主键
+
      */
     private Long userId;
 
     /**
-     * messaeg表id
+     * param表主键
      */
-    private Long messageId;
+    private Long paramId;
 
     /**
-     * 信息入库时间
+     * 是否推送参数报警信息  t-推送  f-不推送
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime insertTime;
+    private Boolean isParamErrorAlarm;
 
     /**
-     * 用户阅读信息时间
+     * 是否退送参数判读规则变动信息  t-推送 f-不推送
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime readTime;
+    private Boolean isParamRuleReminder;
+
+    /**
+     * 用户订阅卫星id
+     */
+    private Long satelliteId;
+    /**
+     * 用户手机号
+     */
+    @TableField(exist = false)
+    private String mobile;
 
 
 }

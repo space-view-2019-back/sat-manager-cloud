@@ -4,7 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RRolePermissionBO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.lifecycle.RunAtStart;
+//import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -36,8 +36,8 @@ public class RoleController {
     IBParamService paramService;
     @Autowired
     IRedisService redisService;
-    @Autowired
-    RunAtStart start;
+//    @Autowired
+//    RunAtStart start;
 
     /**
      * 添加新角色
@@ -55,7 +55,7 @@ public class RoleController {
      *
      * @return 所有角色list
      */
-    @RequestMapping(value = "/getAllRoleInfos", method = {RequestMethod.POST})
+    @RequestMapping(value = "/getAllRoleInfos")
     public CommonResponse<List<SRole>> getAllRoleInfos() {
         /* 获取所有角色 */
         List<SRole> roleList = roleService.lambdaQuery().orderByAsc(SRole::getId).list();
@@ -66,7 +66,7 @@ public class RoleController {
             List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getRoleId, roleId).list();
             Set<Long> userIdSet = userRoleList.stream().map(RUserRole::getUserId).collect(Collectors.toSet());
             if (userIdSet.size() != 0) {
-                List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, userIdSet).eq(SUser::getStatus, true).list();
+                List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).in(SUser::getId, userIdSet).eq(SUser::getStatus, 1).list();
                 role.setUserList(userList);
             } else {
                 role.setUserList(new ArrayList<>());
@@ -93,7 +93,7 @@ public class RoleController {
      * @return
      */
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
-    public CommonResponse<Object> saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, String[] paramIds) {
+    public CommonResponse<Object> saveOrUpdate(@RequestParam("roleInfo") String roleJson, Long[] permissionIds, Long[] paramIds) {
         SRole role = JacksonUtil.parseObject(roleJson, SRole.class);
         roleService.saveOrUpdate(role);
         Long roleId = null;
@@ -115,7 +115,7 @@ public class RoleController {
             }
             rolePermissionService.saveBatch(rolePermissionList);
             //刷新用户菜单缓存
-            start.cacheUserMenu();
+//            start.cacheUserMenu();
         }
         return CommonResponse.success();
     }

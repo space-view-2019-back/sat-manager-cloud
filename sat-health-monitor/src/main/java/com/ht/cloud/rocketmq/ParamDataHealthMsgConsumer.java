@@ -29,8 +29,8 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.entity.RUserParam;
 import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.RUserSubscribeMessage;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
@@ -38,7 +38,7 @@ import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRUserSubscribeMessageService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
@@ -70,7 +70,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     private IRUserMessageService userMessageService;
 
     @Autowired
-    private IRUserSubscribeService userSubscribeService;
+    private IRUserSubscribeMessageService userSubscribeMessageService;
 
     @Autowired
     private RocketMQService rocketMQService;
@@ -205,7 +205,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
-                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite));
+                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite,null));
                                 this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
                                 log.error(checkDtl.getMessage());
                             } else {
@@ -279,7 +279,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
-        List<RUserSubscribe> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
+        List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
         /* 获取参数-订阅用户List的数据 */
         Map<Object, Object> paramIdUserParamsMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID);
@@ -298,17 +298,17 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 continue;
             }
 
-            List<RUserParam> userParams = JacksonUtil.parseObject(userParamsObj.toString(), new TypeReference<List<RUserParam>>() {
+            List<RUserSubscribe> userParams = JacksonUtil.parseObject(userParamsObj.toString(), new TypeReference<List<RUserSubscribe>>() {
             });
             for (int paramIndex = 0, paramLength = userParams.size(); paramIndex < paramLength; paramIndex++) {
-                RUserParam userParam = userParams.get(paramIndex);
+                RUserSubscribe userParam = userParams.get(paramIndex);
 
                 /* 生成用户WebSocket推送消息 */
                 WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId().toString(), message);
                 userMsgList.add(userMsg);
 
                 /* 将用户消息入库 */
-                RUserSubscribe addMsg = new RUserSubscribe();
+                RUserSubscribeMessage addMsg = new RUserSubscribeMessage();
                 addMsg.setUserId(userParam.getUserId());
                 addMsg.setMessageId(currMsg.getId());
                 addUserSubscribeList.add(addMsg);
@@ -320,7 +320,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 用户消息持久化与推送 */
         if (CollectionUtil.isNotEmpty(addUserSubscribeList)) {
-            userSubscribeService.saveBatch(addUserSubscribeList);
+            userSubscribeMessageService.saveBatch(addUserSubscribeList);
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, userMsgList);
         }
     }

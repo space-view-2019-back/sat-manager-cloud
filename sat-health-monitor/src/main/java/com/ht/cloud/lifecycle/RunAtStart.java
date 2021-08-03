@@ -15,9 +15,8 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRUserParamService;
+import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -41,7 +40,7 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-    private IRUserParamService userParamService;
+    private IRUserSubscribeService userParamService;
     @Autowired
     private IBParamService paramService;
     @Autowired
@@ -54,13 +53,11 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getParamIdParamCache();
         ServiceUtil.util.getParamRuleEtyCache();
         ServiceUtil.util.getSatelliteIdSatelliteCache();
-        
         this.initUserParamCache();
-
         /* 另启动一个线程用于数据同步 */
-        new Thread(() -> {
-            this.synchronizeParamDataToPg();
-        }).start();
+//        new Thread(() -> {
+//            this.synchronizeParamDataToPg();
+//        }).start();
         // this.partitionBParamDataTable();
         // this.partitionBParamDataParamIdTable();
     }

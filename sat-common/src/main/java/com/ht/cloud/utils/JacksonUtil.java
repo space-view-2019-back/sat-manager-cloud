@@ -1,8 +1,11 @@
 package com.ht.cloud.utils;
 
+import com.alibaba.fastjson.JSONArray;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.factory.ObjectMapperSingleton;
+
+import java.util.List;
 
 /**
  * @program: sat_manager
@@ -38,5 +41,13 @@ public class JacksonUtil {
             e.printStackTrace();
         }
         return null;
+    }
+    /**
+     * json 转 List<T>
+     */
+    public static <T> List<T> jsonToList(String jsonString, Class<T> clazz) {
+        @SuppressWarnings("unchecked")
+        List<T> ts = (List<T>) JSONArray.parseArray(jsonString, clazz);
+        return ts;
     }
 }

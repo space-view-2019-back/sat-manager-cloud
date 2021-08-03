@@ -62,11 +62,12 @@ public class RUserMessage implements Serializable {
     public RUserMessage() {
     }
 
-    public RUserMessage(Integer type, String title, String message, Long paramId, BSatellite satellite) {
+    public RUserMessage(Integer type, String title, String message, Long paramId, BSatellite satellite,String lable) {
         this.type = type;
         this.title = title;
         this.message = message;
         this.paramId = paramId;
         this.satellite = satellite;
+        this.lable = lable;
     }
 }

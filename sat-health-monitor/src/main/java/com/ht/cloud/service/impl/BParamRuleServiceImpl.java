@@ -22,8 +22,6 @@ import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRUserParamService;
-import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
@@ -53,12 +51,6 @@ import lombok.extern.slf4j.Slf4j;
 public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamRule> implements IBParamRuleService {
     @Autowired
     IRedisService redisService;
-
-    @Autowired
-    IRUserParamService userParamService;
-
-    @Autowired
-    IRUserSubscribeService userSubscribeService;
 
     @Autowired
     IRUserMessageService messageService;

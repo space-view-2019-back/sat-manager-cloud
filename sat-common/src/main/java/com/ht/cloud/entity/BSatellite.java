@@ -168,4 +168,14 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private List<BDingTalkRobot> robotList;
+    /**
+     * 是否订阅该卫星参数报警
+     */
+    @TableField(exist = false)
+    private Boolean isParamErrorAlarm;
+    /**
+     * 是否订阅该卫星出入境提醒
+     */
+    @TableField(exist = false)
+    private Boolean isSatelliteInfoReminder;
 }

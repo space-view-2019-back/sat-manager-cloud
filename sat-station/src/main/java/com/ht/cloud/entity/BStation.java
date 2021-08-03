@@ -145,4 +145,9 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private Boolean linkStatus;
+    /**
+     * 供应商名字
+     */
+    @TableField(exist = false)
+    private String providerName;
 }
