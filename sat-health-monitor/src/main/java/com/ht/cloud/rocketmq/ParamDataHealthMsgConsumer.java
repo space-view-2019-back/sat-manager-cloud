@@ -1,24 +1,13 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -30,8 +19,36 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserParam;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.HealthCheckDetail;
+import com.ht.cloud.vo.HealthCheckResult;
+
+import cn.hutool.core.collection.CollectionUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -61,10 +78,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     @Autowired
     private IRedisService redisService;
 
-    private Map<Object, Object> satelliteMap;
-    private Map<Object, Object> paramMap;
-    private Map<Object, Object> paramRulesMap;
-
     @Override
     public void run(ApplicationArguments args) {
         try {
@@ -78,8 +91,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
      * rocketMq健康判读消费类
      */
     public void consume() throws Exception {
-        /* 获取参数判断所需的数据 */
-        this.getParamDataJudgeCache();
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
                 RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
         consumer.setNamesrvAddr(properties.getNameServer());
@@ -127,9 +138,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             this.cacheParamDataListToSave(paramDataListToSave);
             return;
         }
-
-        /* 获取参数判断所需的数据 */
-        this.getParamDataJudgeCache();
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
@@ -142,7 +150,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     String paramIdStr = paramId.toString();
 
                     /* 无判读规则直接推送至页面、持久化与缓存历史值 */
-                    Object paramRulesJson = paramRulesMap.get(paramIdStr);
+                    Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
                     if (paramRulesJson == null) {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
 
@@ -158,8 +166,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     /* 如果为非延时类型且存在判读规则则判读 */
                     Long satelliteId = paramData.getSatelliteId();
-                    BSatellite satellite = JacksonUtil.parseObject(satelliteMap.get(satelliteId.toString()).toString(), BSatellite.class);// 参数对应的卫星
-                    BParam bParam = JacksonUtil.parseObject(this.paramMap.get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
+                    BSatellite satellite = JacksonUtil.parseObject(ServiceUtil.util.getSatelliteIdSatelliteCache().get(satelliteId.toString()).toString(), BSatellite.class);// 参数对应的卫星
+                    BParam bParam = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
                     List<BParamRule> paramRules = JacksonUtil.parseObject(paramRulesJson.toString(),
                             new TypeReference<List<BParamRule>>() {
                             });// 参数对应的规则
@@ -227,36 +235,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         this.cacheParamDataListToSave(paramDataListToSave); // 缓存待持久化数据到Redis
-    }
-
-    /**
-     * 获取参数判断所需数据
-     */
-    public void getParamDataJudgeCache() {
-        /* 从缓存中拿取所有的卫星缓存 */
-        if (this.satelliteMap == null) {
-            this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-            if (this.satelliteMap == null) {
-                CacheUtil.initSatelliteIdSatelliteJsonMap();
-                this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-            }
-        }
-        /* 从缓存中拿取所有的参数缓存 */
-        if (this.paramMap == null) {
-            this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-            if (this.paramMap == null) {
-                CacheUtil.initParamIdParamJsonMap();
-                this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-            }
-        }
-        /* 从缓存中拿取所有的参数规则缓存 */
-        if (this.paramRulesMap == null) {
-            this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            if (this.paramRulesMap == null) {
-                CacheUtil.initParamIdRuleJsonsMap();
-                this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            }
-        }
     }
 
     /**

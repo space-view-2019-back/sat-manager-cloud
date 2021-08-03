@@ -50,6 +50,12 @@ public class ServiceUtil {
     @Autowired
     IRedisService redisService;
     
+    private volatile Map<Object, Object> paramRuleEtyMap;
+    
+    private volatile Map<Object, Object> satelliteMap;
+    
+    private volatile Map<Object, Object> paramMap;
+    
     private volatile Map<Object, Object> paramRulesMap;
 
     @PostConstruct
@@ -57,17 +63,73 @@ public class ServiceUtil {
         util = this;
     }
     
-    public Map<Object, Object> getParamRuleCache() {
-        if (paramRulesMap == null) {
+    public void resetParamRuleEtyCache() {
+        CacheUtil.initRuleIdRuleJsonsMap();
+        paramRuleEtyMap = null;
+        getParamRuleEtyCache();
+    }
+    
+    public void resetParamRulesCache() {
+        CacheUtil.initParamIdRuleJsonsMap();
+        paramRulesMap = null;
+        getParamRulesCache();
+    }
+    
+    /**
+     * 从缓存中拿取所有的参数规则缓存
+     * @return
+     */
+    public Map<Object, Object> getParamRulesCache() {
+        if (this.paramRulesMap == null) {
+            this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
+            if (this.paramRulesMap == null) {
+                CacheUtil.initParamIdRuleJsonsMap();
+                this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
+            }
+        }
+        return paramRulesMap;
+    }
+    
+    public Map<Object, Object> getParamRuleEtyCache() {
+        if (paramRuleEtyMap == null) {
             synchronized (ServiceUtil.class){
-                paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                if (paramRulesMap == null) {
+                paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
+                if (paramRuleEtyMap == null) {
                     CacheUtil.initRuleIdRuleJsonsMap();
                     return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
                 }
             }
         }
-        return paramRulesMap;
+        return paramRuleEtyMap;
+    }
+    
+    /**
+     * 从缓存中拿取所有的卫星缓存
+     */
+    public Map<Object, Object> getSatelliteIdSatelliteCache() {
+        if (this.satelliteMap == null) {
+            this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
+            if (this.satelliteMap == null) {
+                CacheUtil.initSatelliteIdSatelliteJsonMap();
+                this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
+            }
+        }
+        return satelliteMap;
+    }
+    
+    /**
+     * 从缓存中拿取所有的参数缓存
+     */
+    public Map<Object, Object> getParamIdParamCache() {
+        /*  */
+        if (this.paramMap == null) {
+            this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+            if (this.paramMap == null) {
+                CacheUtil.initParamIdParamJsonMap();
+                this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+            }
+        }
+        return paramMap;
     }
     
 }

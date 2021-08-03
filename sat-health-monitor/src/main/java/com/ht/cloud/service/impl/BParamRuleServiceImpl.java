@@ -1,7 +1,13 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -13,18 +19,25 @@ import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.RuleTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserParamService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.ParamValidateUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -150,7 +163,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         HealthCheckResult combineCheckResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
         for (String ruleId : paramRuleIds) {
-            Object ruleObj = ServiceUtil.util.getParamRuleCache().get(ruleId);
+            Object ruleObj = ServiceUtil.util.getParamRuleEtyCache().get(ruleId);
             if (null == ruleObj) {
                 pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
@@ -343,5 +356,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             return new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
         }
         return null;
+    }
+    
+    public static void main(String[] args) {
+        String algorithm= "(000001==1)&&(000002==1) || ((000003==3)||000004==2)";
+        String[] paramIdArr = RegexUtil.getNumAndLetter(algorithm);
+        System.out.println(JacksonUtil.toJsonString(paramIdArr));
+        System.out.println("1401212338832408576".length());
     }
 }

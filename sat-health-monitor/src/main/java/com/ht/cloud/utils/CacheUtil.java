@@ -30,7 +30,8 @@ public class CacheUtil {
      * 缓存所有参数的rule，key-paramId value-bParamRuleJsons
      */
     public static void initParamIdRuleJsonsMap() {
-        Map<Long, List<BParamRule>> paramIdRulesMap = ServiceUtil.util.paramRuleService.list()
+        Map<Long, List<BParamRule>> paramIdRulesMap = ServiceUtil.util.paramRuleService.lambdaQuery()
+            .eq(BParamRule::getStatus, true).list()
                 .stream().collect(Collectors.groupingBy(BParamRule::getParamId));
         Map<String, String> paramIdRulesJsonMap = new HashMap<>();
         paramIdRulesMap.forEach((key, value) -> {
@@ -46,7 +47,7 @@ public class CacheUtil {
      */
     public static void initRuleIdRuleJsonsMap() {
         Map<String, String> paramIdRulesJsonMap = new HashMap<>();
-        ServiceUtil.util.paramRuleService.list().stream().forEach((rule) -> {
+        ServiceUtil.util.paramRuleService.lambdaQuery().eq(BParamRule::getStatus, true).list().stream().forEach((rule) -> {
             paramIdRulesJsonMap.put(String.valueOf(rule.getId()), JacksonUtil.toJsonString(rule));
         });
         ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
