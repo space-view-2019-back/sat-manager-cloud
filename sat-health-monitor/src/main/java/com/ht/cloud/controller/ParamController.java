@@ -28,8 +28,6 @@ public class ParamController {
     @Autowired
     private IBParamService ibParamService;
     @Autowired
-    private ISUserService userService;
-    @Autowired
     private IRedisService redisService;
     @Autowired
     private IBSatelliteService satelliteService;
@@ -86,7 +84,7 @@ public class ParamController {
     }
 
     /**
-     * 刷新用户订阅参数缓存
+     * 刷新参数缓存
      */
     @RequestMapping("/initUserParamCache")
     public void initUserParamCache() {
@@ -95,6 +93,7 @@ public class ParamController {
         allParam.forEach(param -> {
             idBParamMap.put(String.valueOf(param.getId()), JacksonUtil.toJsonString(param));
         });
+        redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, idBParamMap);
     }
 

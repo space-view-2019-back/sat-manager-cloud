@@ -38,6 +38,10 @@ public class RUserRole implements Serializable {
      * 角色ID
      */
     private Long roleId;
+    /**
+     * 卫星ID
+     */
+    private Long satelliteId;
 
     @TableField (exist = false)
     List<SRole> roleList;

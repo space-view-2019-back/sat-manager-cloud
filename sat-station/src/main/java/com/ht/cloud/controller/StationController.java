@@ -18,7 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -55,9 +58,13 @@ public class StationController {
            station = new BStation();
         }
         Boolean status = station.getStatus();
+        Long providerId = station.getProviderId();
+        String name = station.getName();
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
                 .eq(status != null, BStation::getStatus, status)
+                .eq(providerId != null,BStation::getProviderId,providerId)
+                .like(null != name,BStation::getName,name)
                 .orderByAsc(BStation::getId).list();
         /* 获取地面站频段和功能信息 */
         stations.forEach(item -> {
@@ -65,6 +72,10 @@ public class StationController {
                     .eq(RStationDetail::getStationId, item.getId()).list();
             HashSet<String> frequencyChannels = new HashSet<>();
             HashSet<String> functions = new HashSet<>();
+            BProvider provider = providerService.lambdaQuery().eq(BProvider::getId,item.getProviderId()).one();
+            if (null != provider){
+                item.setProviderName(provider.getName());
+            }
             details.forEach(detail -> {
                 String frequencyChannel = detail.getFrequencyChannel();
                 String function = detail.getFunction();
@@ -219,7 +230,16 @@ public class StationController {
                     secretkey.setFileHistoryId(fileHistory.getId());
                 }
             }
-            /* save secretKeys */
+            /* 如果当月有新的秘钥生成,同年同月份的旧秘钥全部作废 */
+            for (String s : fullDay) {
+                LocalDateTime time2 = LocalDateTime.parse(s,df);
+                List<BSecretkey> secretkeys1 = secretkeyService.lambdaQuery().eq(BSecretkey::getEffectiveTime,time2).list();
+                for (BSecretkey secretkey : secretkeys1) {
+                    secretkey.setIsEffect(false);
+                    secretkeyService.saveOrUpdate(secretkey);
+                }
+            }
+            /* save new secretKeys */
             secretkeyService.saveBatch(secretkeys);
         }
         return CommonResponse.success("");

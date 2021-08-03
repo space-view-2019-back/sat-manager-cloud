@@ -3,7 +3,6 @@ package com.ht.cloud.lifecycle;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +33,7 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBSatelliteService satelliteService;
     @Autowired
-    private IRUserParamService userParamService;
+    private IRUserSubscribeService userParamService;
     @Autowired
     private IBParamService paramService;
     @Autowired
@@ -42,16 +41,16 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        CacheUtil.initSatelliteIdSatelliteJsonMap();
-        CacheUtil.initParamIdParamJsonMap();
-        CacheUtil.initParamIdRuleJsonsMap();
-        CacheUtil.initRuleIdRuleJsonsMap();
-        this.initUserParamCache();
+//        CacheUtil.initSatelliteIdSatelliteJsonMap();
+//        CacheUtil.initParamIdParamJsonMap();
+//        CacheUtil.initParamIdRuleJsonsMap();
+//        CacheUtil.initRuleIdRuleJsonsMap();
+//        this.initUserParamCache();
 
         /* 另启动一个线程用于数据同步 */
-        new Thread(() -> {
-            this.synchronizeParamDataToPg();
-        }).start();
+//        new Thread(() -> {
+//            this.synchronizeParamDataToPg();
+//        }).start();
         // this.partitionBParamDataTable();
         // this.partitionBParamDataParamIdTable();
     }

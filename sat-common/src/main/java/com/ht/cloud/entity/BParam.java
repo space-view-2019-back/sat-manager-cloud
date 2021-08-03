@@ -3,6 +3,7 @@ package com.ht.cloud.entity;
 import java.io.Serializable;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -102,4 +103,29 @@ public class BParam implements Serializable, Cloneable {
      * 健康状态判读时是否与上一圈比较
      */
     private Boolean isCompareWithPrevious;
+    /**
+     * 参数所属卫星
+     */
+    @TableField(exist = false)
+    private String satelliteName;
+    /**
+     * 是否订阅参数报警
+     */
+    @TableField(exist = false)
+    private Boolean isParamErrorAlarm;
+    /**
+     * 是否订阅规则变更
+     */
+    @TableField(exist = false)
+    private Boolean isParamRuleReminder;
+    /**
+     * 参数错误计数
+     */
+    @TableField(exist = false)
+    private Integer errorCount;
+    /**
+     * 参数范围
+     */
+    @TableField(exist = false)
+    private String paramRuleDesc;
 }

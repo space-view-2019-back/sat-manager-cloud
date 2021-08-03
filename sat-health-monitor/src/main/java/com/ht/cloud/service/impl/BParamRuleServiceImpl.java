@@ -42,12 +42,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     IRedisService redisService;
 
     @Autowired
-    IRUserParamService userParamService;
-
-    @Autowired
-    IRUserSubscribeService userSubscribeService;
-
-    @Autowired
     IRUserMessageService messageService;
 
     @Autowired

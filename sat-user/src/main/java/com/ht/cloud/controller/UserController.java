@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.TypeReference;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.UserLogInfoBO;
@@ -14,6 +15,7 @@ import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.beanutils.ConvertUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -48,9 +50,6 @@ public class UserController {
     IRRolePermissionService rolePermissionService;
 
     @Autowired
-    IRUserParamService userParamService;
-
-    @Autowired
     IBParamService paramService;
 
     @Autowired
@@ -82,6 +81,10 @@ public class UserController {
 
     @Autowired
     RunAtStart start;
+    @Autowired
+    IRUserApplicationService userApplicationService;
+    @Autowired
+    IRUserSatelliteService userSatelliteService;
 
     /**
      * 登录
@@ -110,7 +113,7 @@ public class UserController {
         if (user == null) {
             return CommonResponse.error("用户创建失败，已存在用户名相同的用户！");
         }
-        start.cacheUser();
+//        start.cacheUser();
         return CommonResponse.success(user);
     }
 
@@ -249,7 +252,7 @@ public class UserController {
         userParamPermissionService.saveBatch(userParamPermissions);
 
         /* 刷新用户菜单缓存 */
-        start.cacheUserMenu();
+//        start.cacheUserMenu();
 
         /* 推送至日志MQ */
         Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
@@ -283,16 +286,14 @@ public class UserController {
      *
      * @param oldPassword 旧密码
      * @param newPassword 新密码
-     * @param id          用户id
      * @return
      */
     @RequestMapping("/resetPassword")
-    public CommonResponse resetPassword(@RequestParam("oldPassword") String oldPassword,
-                                        @RequestParam("newPassword") String newPassword,
-                                        @RequestParam("id") Long id) {
+    public CommonResponse resetPassword(String oldPassword, String newPassword, HttpServletRequest request) {
         // 先匹配旧密码是否正确
         // 不正确则返回信息,正确则加密新密码入库
-        SUser user = userService.lambdaQuery().eq(SUser::getId, id).one();
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         boolean ifRight = BCrypt.checkpw(oldPassword, user.getPassword());
         if (ifRight) {
             user.setPassword(BCrypt.hashpw(newPassword));
@@ -432,7 +433,6 @@ public class UserController {
     public CommonResponse addQuickSequence(String insList, Long satelliteId, String name, String description, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSequence sequence = new RUserSequence();
-
         sequence.setUserId(userId);
         sequence.setSatelliteId(satelliteId);
         sequence.setLabel(name);
@@ -629,5 +629,122 @@ public class UserController {
         /* 查询角色用户 */
         List<SUser> users = userService.lambdaQuery().in(SUser::getId, roleUserIds).list();
         return CommonResponse.success(users);
+    }
+
+    /**
+     * 权限申请,支持批量新增
+     */
+    @RequestMapping("/userapplication")
+    public CommonResponse userapplication(String applicationStr, HttpServletRequest request) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        List<RUserApplication> applications = JacksonUtil.jsonToList(applicationStr,RUserApplication.class);
+        for (RUserApplication application : applications) {
+            RUserApplication userApplication = new RUserApplication();
+            userApplication.setUserId(userId);
+            userApplication.setSatelliteId(application.getSatelliteId());
+            userApplication.setRoleIds(application.getRoleIds());
+            userApplication.setPermissionIds(application.getPermissionIds());
+            userApplication.setApplicationDesc(application.getApplicationDesc());
+            userApplication.setStatus(1);
+            userApplicationService.saveOrUpdate(userApplication);
+        }
+
+        return CommonResponse.success("提交成功,等待管理员审核");
+    }
+
+    public static void main(String[] args) {
+        List<RUserApplication> applications = new ArrayList<>();
+        RUserApplication a = new RUserApplication();
+        RUserApplication b = new RUserApplication();
+        RUserApplication c = new RUserApplication();
+        a.setSatelliteId(8L);
+        a.setRoleIds("1,2,3,4");
+        a.setPermissionIds("1001,1002,1003,1004");
+        a.setApplicationDesc("申请1");
+        b.setSatelliteId(9L);
+        b.setRoleIds("1,2,3,4");
+        b.setPermissionIds("1001,1002,1003,1004");
+        b.setApplicationDesc("申请2");
+        c.setSatelliteId(7L);
+        c.setRoleIds("1,2,3,4");
+        c.setPermissionIds("1001,1002,1003,1004");
+        c.setApplicationDesc("申请3");
+        applications.add(a);
+        applications.add(b);
+        applications.add(c);
+       // System.out.println(applications);
+        String ccc = JacksonUtil.toJsonString(applications);
+        System.out.println(JacksonUtil.toJsonString(applications));
+        System.out.println(JacksonUtil.jsonToList(ccc, RUserApplication.class));
+
+
+    }
+
+    //管理员审批用户申请
+    @RequestMapping("/reviewApplication")
+    public CommonResponse reviewApplication(String ids, HttpServletRequest request, String desc, Integer status) {
+        String[] applicationIds = ids.split(",");
+        Long[] applicationIdConvert = (Long[]) ConvertUtils.convert(applicationIds, Long.class);
+        List<Long> applicationIdList = Arrays.asList(applicationIdConvert);
+        List<RUserApplication> applications = userApplicationService.lambdaQuery().in(RUserApplication::getId, applicationIdList).list();
+        applications.forEach(application -> {
+            application.setExamineTime(LocalDateTime.now());
+            application.setExamineDesc(desc);
+            application.setStatus(status);
+            application.setExamineUserId(AuthUtil.getUserInfo(request).getId());
+            //管理员通过,保存用户数据
+            if (2 == status){
+                //保存用户申请数据
+                List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId,application.getUserId()).eq(RUserSatellite::getSatelliteId,application.getSatelliteId()).list();
+                if (0 == userSatellites.size()){
+                    RUserSatellite userSatellite = new RUserSatellite();
+                    userSatellite.setUserId(application.getUserId());
+                    userSatellite.setSatelliteId(application.getSatelliteId());
+                    userSatellite.setIsSatelliteInfoReminder(true);
+                    userSatellite.setIsParamErrorAlarm(true);
+                    userSatelliteService.save(userSatellite);
+                }
+                //保存用户-角色列表
+                String[] roleIdStr = application.getRoleIds().split(",");
+                String[] permissionIdStr = application.getPermissionIds().split(",");
+                Long[] convert = (Long[]) ConvertUtils.convert(roleIdStr, Long.class);
+                Long[] convert1 = (Long[]) ConvertUtils.convert(permissionIdStr, Long.class);
+                List<Long> roleIds = Arrays.asList(convert);
+                List<Long> permissionIds = Arrays.asList(convert1);
+                roleIds.forEach(roleId -> {
+                    List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId).eq(RUserRole::getSatelliteId,application.getSatelliteId()).list();
+                    if (0 == userRoleList.size()) {
+                        RUserRole userRole = new RUserRole();
+                        userRole.setRoleId(roleId);
+                        userRole.setUserId(application.getUserId());
+                        userRole.setSatelliteId(application.getSatelliteId());
+                        userRoleService.save(userRole);
+                    }
+                    //保存角色-权限列表
+                    permissionIds.forEach(permissionId -> {
+                        List<RRolePermission> rolePermissionList = rolePermissionService.lambdaQuery().eq(RRolePermission::getRoleId, roleId).eq(RRolePermission::getPermissionId, permissionId).list();
+                        if (0 == rolePermissionList.size()) {
+                            RRolePermission rolePermission = new RRolePermission();
+                            rolePermission.setRoleId(roleId);
+                            rolePermission.setPermissionId(permissionId);
+                            rolePermission.setStatus(true);
+                            rolePermissionService.save(rolePermission);
+                        }
+                    });
+                });
+            }
+        });
+        userApplicationService.lambdaUpdate().in(RUserApplication::getId, applicationIdList).remove();
+        userApplicationService.saveBatch(applications);
+        return CommonResponse.success("success");
+    }
+
+    /**
+     * 显示未审批的申请列表
+     */
+    @RequestMapping("/unReviewApplications")
+    public CommonResponse<List<RUserApplication>> unReviewApplications() {
+        List<RUserApplication> applications = userApplicationService.lambdaQuery().isNull(RUserApplication::getExamineTime).orderByDesc(RUserApplication::getInsertTime).list();
+        return CommonResponse.success(applications);
     }
 }

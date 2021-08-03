@@ -44,17 +44,6 @@ public class PlanAndStatusController {
     @Autowired
     private IBProviderService providerService;
 
-    public static void main(String[] args) {
-        MissionDemands demands = new MissionDemands();
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        demands.setStartTime("2020-10-01 12:00:00");
-        demands.setEndTime("2021-10-01 12:00:00");
-        Number[] lefttop = {1.78, 1.99};
-        demands.setLeftTop(lefttop);
-        Number[] rightBottom = {2.5, 2.9};
-        demands.setRightBottom(rightBottom);
-        System.out.println("demands.........." + JacksonUtil.toJsonString(demands));
-    }
 
     /**
      * 卫星状态信息查询  6.3.2
@@ -63,13 +52,9 @@ public class PlanAndStatusController {
      * @return
      */
     @RequestMapping("/querySatSatus")
-    public CommonResponse<Map<Long, Map<String, BParamData>>> querySatSatus(String satelliteIds) {
-        //截取字符串
-        String[] strArr = satelliteIds.split(",");
-        //转换long类型的数组
-        long[] satIds = (long[]) ConvertUtils.convert(strArr, long.class);
+    public CommonResponse<Map<Long, Map<String, BParamData>>> querySatSatus(Long [] satelliteIds) {
         Map<Long, Map<String, BParamData>> paramInfoMap = new HashMap<>();
-        for (long satId : satIds) {
+        for (long satId : satelliteIds) {
             List<BParam> params = paramService.queryByCondition(satId);
             Map<String, BParamData> map = new HashMap<>();
             for (BParam param : params) {
@@ -218,11 +203,10 @@ public class PlanAndStatusController {
      * 地面站状态接口 6.3.6
      */
     @RequestMapping("/stationStatus")
-    public CommonResponse<Map<Long, List<BStation>>> stationStatus(String[] stationIds) {
+    public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long [] stationIds) {
         if (null != stationIds && stationIds.length > 0) {
-            long[] stationId = (long[]) ConvertUtils.convert(stationIds, long.class);
             List<BStation> stations = new ArrayList<>();
-            for (long id : stationId) {
+            for (long id : stationIds) {
                 BStation station = stationService.lambdaQuery()
                         .eq(BStation::getId, id)
                         .select(BStation::getId,BStation::getName, BStation::getProviderId,BStation::getLongitude,BStation::getAltitude,BStation::getLatitude,BStation::getStatus)
