@@ -1,8 +1,12 @@
 package com.ht.cloud.lifecycle;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -10,18 +14,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.ThreadUtil;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -55,11 +49,11 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
         /* 另启动一个线程用于数据同步 */
-//        new Thread(() -> {
-//            this.synchronizeParamDataToPg();
-//        }).start();
-        // this.partitionBParamDataTable();
-        // this.partitionBParamDataParamIdTable();
+        new Thread(() -> {
+            this.synchronizeParamDataToPg();
+        }).start();
+        this.partitionBParamDataTable();
+        this.partitionBParamDataParamIdTable();
     }
 
 
