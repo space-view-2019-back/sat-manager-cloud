@@ -35,6 +35,8 @@ public enum ServiceLogTypeEnum {
     SATELLITE_MANAGE(SatGlobalConstant.SAT_SATELLITE, 601, true, "卫星资源"),
     SATELLITE_SATTION_CONNECT(SatGlobalConstant.SAT_SATELLITE, 602, true, "卫星地面站关联"),
     SATELLITE_SATTION_DISCONNECT(SatGlobalConstant.SAT_SATELLITE, 603, true, "卫星地面站解除关联"),
+    SATELLITE_ROBOT_MANAGE(SatGlobalConstant.SAT_SATELLITE, 604, false, "机器人管理"),
+    SATELLITE_ROBOT_REMOVE(SatGlobalConstant.SAT_SATELLITE, 605, false, "机器人移除"),
 
     /* sat-user */
     USER_MANAGE(SatGlobalConstant.SAT_USER, 701, true, "用户管理"),

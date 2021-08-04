@@ -72,4 +72,9 @@ public class BParamRule implements Serializable {
      * 是否被关联
      */
     private Boolean isAssociated;
+    
+    /**
+     *  t-启用 f-禁用 
+     */
+    private Boolean status;
 }
