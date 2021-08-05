@@ -455,8 +455,19 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             case "开拓1A":
                 valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
                 break;
-            case "":
-
+            case "海丝二号":
+                switch (paraCode) {
+                    case "NH009":
+                    case "NH010":
+                    case "NH011":
+                    case "NH012":
+                    case "NH015":
+                        valueR = (12000 * unhandledParamValue) / (255 - unhandledParamValue);
+                        break;
+                    default:
+                        break;
+                }
+                break;
             default:
                 break;
         }
