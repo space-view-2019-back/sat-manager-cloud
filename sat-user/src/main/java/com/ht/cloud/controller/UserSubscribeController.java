@@ -556,9 +556,12 @@ public class UserSubscribeController {
      * 用户的订阅卫星和状态
      */
     @RequestMapping("/subscribableSat")
-    public CommonResponse<List<BSatellite>> subscribableSat(HttpServletRequest request) {
+    public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<BSatellite> satellites = getsatelliteByUserRole(request);
+        if (satellites.size() == 0) {
+            return CommonResponse.success("当前用户未订阅卫星");
+        }
         for (BSatellite satellite : satellites) {
             RUserSatellite userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
             satellite.setIsSatelliteInfoReminder(userSatellites.getIsSatelliteInfoReminder());
@@ -614,14 +617,20 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
         List<BSatellite> satellites = new ArrayList<>();
-        userRoleList.forEach(userRole -> {
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, userRole.getSatelliteId()).one();
-            BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
-            satellite.setConstellation(constellation.getConstellationName());
-            satellites.add(satellite);
-        });
-        satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
-        return satellites;
+        if (userRoleList.size() > 0) {
+            userRoleList.forEach(userRole -> {
+                BSatellite satellite = satelliteService.lambdaQuery().eq(null != userRole.getSatelliteId(), BSatellite::getId, userRole.getSatelliteId()).one();
+                if (null != satellite) {
+                    BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
+                    satellite.setConstellation(constellation.getConstellationName());
+                    satellites.add(satellite);
+                }
+            });
+            satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
+            return satellites;
+        } else {
+            return satellites;
+        }
     }
 
     /**
