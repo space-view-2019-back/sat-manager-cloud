@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 import static com.ht.cloud.enums.RawValueTypeEnum.getEnumByType;
 
 /**
- * @program: sat_manager
+ * @program: sat-manager-cloud
  * @description: 苏丹一号遥测包对象
  * @author: JiachengLai
  * @create: 2021-01-08
@@ -59,6 +59,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     /* 自定义参数 */
     private boolean isDelayed;                  // 是否是延遥,true-延时 false-实时
     private BPackage bPackage;                  // 对应的遥测包
+    private String satelliteCnName;             // 卫星中文名
     private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
     List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
 
@@ -73,7 +74,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         Object pkgParams = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), this.bPackage.getPkgCode());
         if (pkgParams == null) {
-            log.info("{},无此类型包（{}）参数", this.frame.getSatellite().getCnName(), this.bPackage.getPkgCode());
+            log.info("{},无此类型包（{}）参数", satelliteCnName, this.bPackage.getPkgCode());
             return;
         }
         List<BParam> params = JacksonUtil.parseObject(pkgParams.toString(), new TypeReference<List<BParam>>() {
@@ -108,7 +109,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
                 , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
         if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
-            log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", this.frame.getSatellite().getCnName());
+            log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", satelliteCnName);
             Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
             List<SuSatTypeTelemetryPackage> packageList;
             if (packages == null) {
@@ -140,7 +141,11 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     String rawValue = this.getRawValue(bParam);
                     Double unhandledParamValue = this.getUnhandledParamValue(bParam, rawValue);
                     Double paramValue = this.getParamValue(bParam, unhandledParamValue);
-                    // paramValue = Double.parseDouble(String.format("%.4f", paramValue)); // double/float精确到小数点后四位
+                    if (paramValue == null) {
+                        String paraCode = bParam.getParaCode();
+                        log.error("{},参数{}解析不出工程值！", satelliteCnName, paraCode);
+                        return;
+                    }
                     String paramValueDesc = this.getParamValueDesc(bParam, paramValue);
 
                     /* 构建BParamData */
@@ -158,7 +163,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
                 } catch (Exception e) {
-                    log.error(this.frame.getSatellite().getCnName() + "遥测帧解析异常，", e);
+                    log.error(satelliteCnName + "遥测帧解析异常，", e);
                 } finally {
                     latch.countDown();
                 }
@@ -344,12 +349,13 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
      */
     private Double handleCurveType(BParam bParam, Double unhandledParamValue) {
         String procDesc = StrUtil.deleteWhitespace(bParam.getProcDesc());
+        String paraCode = bParam.getParaCode();
         long satelliteId = this.frame.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
         Object bCurveJson = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), procDesc);
         if (bCurveJson == null) {
-            log.error("{},参数对应曲线解析方式{}在曲线表中不存在！", this.frame.getSatellite().getCnName(), procDesc);
+            log.error("{},参数{}对应曲线解析方式{}在曲线表中不存在！", satelliteCnName, paraCode, procDesc);
             return null;
         }
         BCurve bCurve = JacksonUtil.parseObject(bCurveJson.toString(), BCurve.class);
@@ -358,7 +364,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         Object bCurvePoints = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), bCurve.getId());
         if (bCurvePoints == null) {
-            log.error("{},参数对应曲线{}对应曲线点不存在！", this.frame.getSatellite().getCnName(), procDesc);
+            log.error("{},参数{}对应曲线{}对应曲线点不存在！", satelliteCnName, paraCode, procDesc);
             return null;
         }
         List<BCurvePoint> bCurvePointList = JacksonUtil.parseObject(bCurvePoints.toString(), new TypeReference<List<BCurvePoint>>() {
@@ -396,7 +402,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             double[] constantsFromLinearEquation = CalculateUtil.getConstantsFromLinearEquation(bCurvePoint0.getPointX(), bCurvePoint0.getPointY(), bCurvePoint1.getPointX(), bCurvePoint1.getPointY());
             return constantsFromLinearEquation[0] * unhandledParamValue + constantsFromLinearEquation[1];
         } else {
-            log.error("{},参数{}对应曲线解析方式({})在曲线点表中数量不足2点！", this.frame.getSatellite().getCnName(), bParam.getParaCode(), procDesc);
+            log.error("{},参数{}对应曲线解析方式({})在曲线点表中数量不足2点！", satelliteCnName, paraCode, procDesc);
             return null;
         }
     }
@@ -406,20 +412,19 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
      */
     private Double handleTemperature(BParam param, Double unhandledParamValue) {
         String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
-        String satelliteName = this.frame.getSatellite().getCnName();
         Object bSpecJson = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC, param.getSatelliteId()), procDesc);
+        String paraCode = param.getParaCode();
         if (bSpecJson == null) {
-            log.error("{},{}温度类型解析异常，找不到对应温度号！", satelliteName, procDesc);
+            log.error("{},参数{}温度类型{}解析异常，找不到对应温度号！", satelliteCnName, paraCode, procDesc);
             return null;
         }
         BSpec bSpec = JacksonUtil.parseObject(bSpecJson.toString(), BSpec.class);
-        String paraCode = param.getParaCode();
         Double valueA = bSpec.getValueA();
         Double valueB = bSpec.getValueB();
         Double valueC = bSpec.getValueC();
         Double valueR = null;
-        switch (satelliteName) {
+        switch (satelliteCnName) {
             case "苏丹一号":
                 switch (paraCode) {
                     case "US001":
@@ -457,7 +462,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         }
 
         if (valueR == null) {
-            log.error("{},{}无此温度类型处理方式！", satelliteName, procDesc);
+            log.error("{},参数{}温度类型{}处理方式！", satelliteCnName, paraCode, procDesc);
             return null;
         } else {
             return (2 * valueC) / (-1 * valueB + Math.sqrt(Math.pow(valueB, 2) - 4 * valueC * (valueA - Math.log(valueR)))) - 273.15;
