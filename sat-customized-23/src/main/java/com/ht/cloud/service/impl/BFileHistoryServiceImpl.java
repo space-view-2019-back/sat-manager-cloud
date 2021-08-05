@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dao.mapper.BFileHistoryMapper;
@@ -18,16 +17,13 @@ import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BLeoEvent;
 import com.ht.cloud.enums.FileTypeEnum;
-import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBLeoEventService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.utils.DateUtil;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.CharsetUtil;
@@ -60,11 +56,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     private IBLeoEventService leoEventService;
 
     @Autowired
-    private InformationFeignService informationFeignService;
-
-    @Autowired
     private DataTransmissionController dataTransmissionController;
-
     
     @Override
     public void scanFtpFile() {
@@ -79,7 +71,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 }
                 redisService.set(redisLockKey, 1, 60 * 2);
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                List<String> files = ftp.lsFiles(ftpConfig.getDownloadPath());
+                List<String> files = ftp.lsFiles(ftpConfig.getUploadPath());
                 if (CollectionUtil.isEmpty(files)) {
                     redisService.del(redisLockKey);
                     return;
@@ -96,7 +88,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         }
                         continue;
                     }
-                    String fileSrcPath = ftpConfig.getDownloadPath() + "/" + fileName, fileTarPath = ftpConfig.getUploadPath() + "/" + fileName;
+                    String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileName, fileTarPath = ftpConfig.getDownloadPath() + "/" + fileName;
                     File downFile = FileUtil.file(fileTarPath);
                     ftp.download(fileSrcPath, downFile);
                     BFileHistory fileHistory = new BFileHistory();
@@ -127,7 +119,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Override
     public void handleFtpFile() {
         String redisKey = "SMC:CUST23:LOCK:HANDLEFILE:%s";
-        for (FileTypeEnum fileEnum : FileTypeEnum.values()) {
+        FileTypeEnum[] fileEnums = {FileTypeEnum.LEO_DOWNLOAD,FileTypeEnum.DATA_TRANS_DOWNLOAD};
+        for (FileTypeEnum fileEnum : fileEnums) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase());
                 Object obj = redisService.get(redisLockKey);
@@ -136,15 +129,13 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 }
                 redisService.set(redisLockKey, 1, 60 * 2);
                 List<BFileHistory> fileList = fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
-                        .eq(BFileHistory::getStatus, fileEnum.getHandleStatus()).list();
+                        .eq(BFileHistory::getStatus, fileEnum.getHandleStatus())
+                        .eq(BFileHistory::getType, fileEnum.getType()).list();
                 if (CollectionUtil.isEmpty(fileList)) {
                     redisService.del(redisLockKey);
                     return;
                 }
                 switch (fileEnum) {
-                    case KEY_PUSH:
-                        handleKeyPush(fileList, 3L, fileEnum);
-                        break;
                     case LEO_DOWNLOAD:
                         handleLeoDownload(fileList);
                         break;
@@ -152,7 +143,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         handleDataTransDownload(fileList);
                         break;
                     default:
-                        break;
+                        redisService.del(redisLockKey);
+                        return;
                 }
                 fileHistoryService.saveOrUpdateBatch(fileList);
                 redisService.del(redisLockKey);
@@ -160,34 +152,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         }
     }
     
-    private void handleKeyPush(List<BFileHistory> fileList, Long providerId, FileTypeEnum fileEnum) {
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getProviderId, providerId).eq(BFtpConfig::getType, fileEnum.getType()).one();
-        Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-        List<ReqFilePush> push = new ArrayList<>();
-        for (BFileHistory fileHis : fileList) {
-            String uploadPath = ftpConfig.getUploadPath().concat("/").concat(fileHis.getFileName());
-            boolean uploadSuccess =  ftp.upload(uploadPath, FileUtil.file(fileHis.getSrcFilePath()));
-            log.info("上传文件#{},上传结果为：{}",uploadPath,uploadSuccess);
-            if(uploadSuccess) {
-                fileHis.setTarFilePath(uploadPath);
-                fileHis.setUpdateTime(LocalDateTime.now());
-                fileHis.setStatus(fileHis.getStatus() + 1);
-                ReqFilePush pushInfo = new ReqFilePush();
-                BeanUtil.copyProperties(fileHis, pushInfo);
-                pushInfo.setFilePath(fileHis.getTarFilePath());
-                pushInfo.setFunCode(HuanYuApiEnum.FILE_PUSH_NOTIFY.getFunCode());
-                pushInfo.setProviderId(providerId);
-                push.add(pushInfo);
-            }
-        }
-        ftp.close();
-        try {
-            informationFeignService.filePushNotify(push);
-        } catch (Exception e) {
-            log.error("调用微服务失败", e);
-        }
-    }
-
     private void handleDataTransDownload(List<BFileHistory> fileList) {
         fileList.forEach(item -> {
             dataTransmissionController.handleDataTransmissionFile(8L, null, item.getSrcFilePath());

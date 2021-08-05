@@ -21,6 +21,9 @@ public class BFtpConfig implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 主键-int8雪花算法
+     */
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
@@ -30,7 +33,7 @@ public class BFtpConfig implements Serializable {
 
     private String host;
 
-    private Long port;
+    private Integer port;
 
     private String type;
 
@@ -46,11 +49,10 @@ public class BFtpConfig implements Serializable {
      * 1 扫描  2 推送
      */
     private Integer function;
-
+    
     /**
      * 供应商使用的卫星ID
      */
     private String satelliteCatlogNum;
-
 
 }

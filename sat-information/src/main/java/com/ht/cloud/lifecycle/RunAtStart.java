@@ -26,6 +26,7 @@ import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.netty.server.NettyServer;
+import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
@@ -64,6 +65,9 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     
+    @Autowired
+    private IBFileHistoryService fileHistoryService;
+    
     @Override
     public void run(ApplicationArguments args) {
         boolean isTestMode = ServiceUtil.util.isTest();
@@ -78,6 +82,15 @@ public class RunAtStart implements ApplicationRunner {
     public void tmpRefreshTelemetryTcp() {
         refreshTelemetryTcp();
     }
+    
+    /**
+     * 历史文件处理
+     */
+    @Scheduled(cron = "0/30 * * * * ?")
+    public void handleFtpFile() {
+        fileHistoryService.handleFtpFile();
+    }
+
 
     private void refreshTelemetryTcp() {
         /* 查询出所有五分钟后即将入境的圈次 */
@@ -222,7 +235,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 寰宇切换密钥
      */
-//    @Scheduled(cron = "0 0 0 * * ?")
+    @Scheduled(cron = "0 0 0 * * ?")
     public void changeSecretKey() {
         Long providerId = 3L;
         List<Long> unComSatIdList = new ArrayList<>();
@@ -272,7 +285,7 @@ public class RunAtStart implements ApplicationRunner {
         redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
         
-//        initProviderSecretKey(tcpInfo);
+        initProviderSecretKey(tcpInfo);
     }
     
     private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {

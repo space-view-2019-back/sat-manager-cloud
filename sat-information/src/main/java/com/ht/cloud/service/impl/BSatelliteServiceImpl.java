@@ -147,7 +147,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getActualEndTime, endTime)  
                         .set(null != actSatId,BTelemetryPlan::getActualStationId, actSatId)        
                         .eq(BTelemetryPlan::getId, sendData.getTelemetryPlanId()).update();
-                    secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());
+                    try {
+                        secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());
+                    }catch (Exception e) {
+                       log.error("validateChangeSecretKey",e);
+                    }
                 }
             }
         }
