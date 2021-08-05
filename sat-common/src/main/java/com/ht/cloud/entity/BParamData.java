@@ -88,4 +88,10 @@ public class BParamData implements Serializable {
     @TableField(exist = false)
     private Boolean needPushMessage = true;
 
+    /**
+     * 数据对应的遥测参数
+     */
+    @TableField(exist = false)
+    private BParam param;
+
 }
