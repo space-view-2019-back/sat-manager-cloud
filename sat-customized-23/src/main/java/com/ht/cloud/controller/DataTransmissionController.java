@@ -62,9 +62,13 @@ public class DataTransmissionController {
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
     public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) {
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath");
-        /* 获取对应的数传任务 */
         LocalDateTime now = LocalDateTime.now();
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        File outputFolder = new File(outputFolderPath);
+        if (!outputFolder.exists()) {
+            outputFolder.mkdirs();
+        }
+        /* 获取对应的数传任务 */
         BDataTransmissionTask transmissionTask;
         if (taskId == null) {
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
@@ -175,7 +179,11 @@ public class DataTransmissionController {
         });
         dataMetaInfoFile.setDataInfo(fileContents);
 
-        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath");
+        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        File outputFolder = new File(dataMetaInfoFilePath);
+        if (!outputFolder.exists()) {
+            outputFolder.mkdirs();
+        }
         String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
         FileWriter fileWriter = new FileWriter(dataMetaInfoFilePath + fileName, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));

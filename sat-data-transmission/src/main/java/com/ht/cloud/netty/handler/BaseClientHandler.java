@@ -18,10 +18,7 @@ import io.netty.util.CharsetUtil;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedOutputStream;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
-import java.io.IOException;
+import java.io.*;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -216,7 +213,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             receiveStartTime = LocalDateTime.now();
             try {
                 /* 创建创建对应输出流 */
-                String outputPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TcpDataTransmissionOutputPath");
+                String outputPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TcpDataTransmissionOutputPath") + DateUtil.format(now, "yyyyMMdd") + "/";
+                File outputFolder = new File(outputPath);
+                if (!outputFolder.exists()) {
+                    outputFolder.mkdirs();
+                }
                 this.outputFilePath = outputPath + String.format("FtpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
                 this.outputStream = new BufferedOutputStream(new FileOutputStream(this.outputFilePath, true));
             } catch (FileNotFoundException e) {
