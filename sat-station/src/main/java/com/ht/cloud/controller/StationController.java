@@ -9,6 +9,7 @@ import com.ht.cloud.bo.ResponseInfoBO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@Slf4j
 @RestController
 @RequestMapping("/station")
 public class StationController {
@@ -55,7 +57,7 @@ public class StationController {
     public CommonResponse<List<BStation>> listStationsByCondition(@RequestParam String queryCondition ) {
         BStation station = JacksonUtil.parseObject(queryCondition, BStation.class);
         if(null == station) {
-           station = new BStation();
+            station = new BStation();
         }
         Boolean status = station.getStatus();
         Long providerId = station.getProviderId();
@@ -121,7 +123,7 @@ public class StationController {
     }
 
     /**
-     * 
+     *
      * @param ids           ID集合
      * @param status        状态
      * @param description   描述
@@ -136,9 +138,9 @@ public class StationController {
         update.in(BStation::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
-    
+
     /**
-     * 
+     *
      * @param ids           ID集合
      * @param isEnabled     状态(true/false)
      * @return
@@ -155,10 +157,10 @@ public class StationController {
      */
     @RequestMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long [] id) {
-            /* 删除站点 */
-            stationService.lambdaUpdate().in(BStation::getId, id).remove();
-            /* 删除站点详情 */
-            stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
+        /* 删除站点 */
+        stationService.lambdaUpdate().in(BStation::getId, id).remove();
+        /* 删除站点详情 */
+        stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
         return CommonResponse.success();
     }
 
@@ -174,6 +176,10 @@ public class StationController {
     public CommonResponse generateSecretKey(String time) throws Exception {
         Long providerId = 3L;
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push").eq(BFtpConfig::getProviderId, providerId).one();
+        if (null != ftpConfig) {
+            log.info("ftp配置缺失");
+            return CommonResponse.error("");
+        }
         String path = ftpConfig.getDownloadPath();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         LocalDateTime time1 = LocalDateTime.parse(time, df);
@@ -186,6 +192,10 @@ public class StationController {
         } else {
             List<BProviderTcp> providerTcp = providerTcpService.queryTestTrue(providerId);
             providerTcps.addAll(providerTcp);
+        }
+        if (providerTcps.size() == 0) {
+            log.info("providerTcp为空");
+            return CommonResponse.error("");
         }
         for (BProviderTcp providerTcp : providerTcps) {
             int year = time1.getYear();
@@ -201,14 +211,23 @@ public class StationController {
                 secretkey.setEffectiveTime(LocalDateTime.parse(fullDay.get(i), df));
                 secretkeys.add(secretkey);
             }
+            if (secretkeys.size() != fullDay.size()) {
+                log.info("秘钥生成异常");
+                return CommonResponse.error("");
+            }
             //生成秘钥文件
             File file = new File(path);
             if (!file.exists()) {
-                file.mkdirs();
+                boolean mkdir = file.mkdirs();
+                log.info("创建文件夹结果为: " + mkdir);
+                if (false == mkdir) {
+                    log.info("文件创建异常");
+                    return CommonResponse.error("");
+                }
             }
             if (file.isDirectory()) {
                 String fileName = "QX0101_" + "00000001_" + "MY_" + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + "00000" + "_" + "0001" + ".txt";
-                String filepath = path + "\\" + fileName;
+                String filepath = path + "/" + fileName;
                 FileUtil.writeFileContext(secretkeys, filepath);
                 //入库fileHistory
                 BFileHistory fileHistory = new BFileHistory();
