@@ -231,15 +231,18 @@ public class StationController {
                 }
             }
             /* 如果当月有新的秘钥生成,同年同月份的旧秘钥全部作废 */
+            List<LocalDateTime> timeList = new ArrayList<>();
             for (String s : fullDay) {
-                LocalDateTime time2 = LocalDateTime.parse(s,df);
-                List<BSecretkey> secretkeys1 = secretkeyService.lambdaQuery().eq(BSecretkey::getEffectiveTime,time2).list();
-                for (BSecretkey secretkey : secretkeys1) {
-                    secretkey.setIsEffect(false);
-                    secretkeyService.saveOrUpdate(secretkey);
-                }
+                LocalDateTime time2 = LocalDateTime.parse(s, df);
+                timeList.add(time2);
             }
+            List<BSecretkey> secretkeys1 = secretkeyService.lambdaQuery().in(BSecretkey::getEffectiveTime, timeList).eq(BSecretkey::getIsEffect, true).list();
+            for (BSecretkey secretkey : secretkeys1) {
+                secretkey.setIsEffect(false);
+            }
+            secretkeyService.lambdaUpdate().in(BSecretkey::getEffectiveTime, timeList).remove();
             /* save new secretKeys */
+            secretkeyService.saveBatch(secretkeys1);
             secretkeyService.saveBatch(secretkeys);
         }
         return CommonResponse.success("");
