@@ -1,7 +1,11 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BParam;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.entity.BParam;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,5 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface BParamMapper extends BaseMapper<BParam> {
 
+    IPage<BParam> queryBySatellites(Page<BParam> page, List<Long> satelliteIds);
 }

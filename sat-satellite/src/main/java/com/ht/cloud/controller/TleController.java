@@ -216,6 +216,9 @@ public class TleController {
     public CommonResponse satelliteOribital(String satelliteOrbital) {
         BSatelliteOrbital satelliteOrbital1 = JacksonUtil.parseObject(satelliteOrbital, BSatelliteOrbital.class);
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCatalogNumber, satelliteOrbital1.getSatelliteCatlogNum()).one();
+        if (null == satellite) {
+            return CommonResponse.validateError("卫星两行根数代号错误");
+        }
         satelliteOrbital1.setSatelliteId(satellite.getId());
         satelliteOrbitalService.save(satelliteOrbital1);
         return CommonResponse.success();

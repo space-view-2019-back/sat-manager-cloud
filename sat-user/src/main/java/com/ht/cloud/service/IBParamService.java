@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BParam;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BParam;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBParamService extends IService<BParam> {
 
+    IPage<BParam> queryBySatellites(Page<BParam> page, List<Long> satelliteIds);
 }
