@@ -23,7 +23,7 @@ public class ListenerDisk {
 
     public static List<DiskMonitorParam> get() {
         //本地
-        String diskPath = "./disk.txt";
+        String diskPath = "./monitor/disk.txt";
         ListenerDisk LD = new ListenerDisk();
         List<DiskMonitorParam> list = LD.listenerDisk(diskPath, "123456", "GK01");
         System.out.println(list.toString());

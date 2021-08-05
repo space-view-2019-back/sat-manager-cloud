@@ -22,8 +22,8 @@ import java.util.*;
 public class ListenerNet {
 
     public static List<NetMonitorParam> get() {
-        String path1 = "./net1.txt";
-        String path2 = "./net2.txt";
+        String path1 = "./monitor/net1.txt";
+        String path2 = "./monitor/net2.txt";
         ListenerNet LN = new ListenerNet();
         List<NetMonitorParam> list = LN.listenerNet(path1, path2, 1, "123", "GK01");
         return list;

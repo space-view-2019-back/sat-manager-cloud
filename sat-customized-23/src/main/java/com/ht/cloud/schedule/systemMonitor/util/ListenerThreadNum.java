@@ -19,7 +19,7 @@ import java.io.IOException;
 public class ListenerThreadNum {
     public static Integer get() {
         //本地
-        String raidInfoPath = "./threadNum.txt";
+        String raidInfoPath = "./monitor/threadNum.txt";
         ListenerThreadNum LR = new ListenerThreadNum();
         return LR.listenerThreadNum(raidInfoPath);
     }

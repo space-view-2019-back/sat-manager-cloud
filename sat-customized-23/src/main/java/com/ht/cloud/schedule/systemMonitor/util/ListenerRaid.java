@@ -23,7 +23,7 @@ public class ListenerRaid {
 
     public static List<RaidMonitorParam> get() {
         //本地
-        String raidInfoPath = "./raidinfo.txt";
+        String raidInfoPath = "./monitor/raidinfo.txt";
         ListenerRaid LR = new ListenerRaid();
         List<RaidMonitorParam> result = LR.listenerRaid(raidInfoPath, "123", "GK01");
         return result;

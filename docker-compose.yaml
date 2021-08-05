@@ -41,7 +41,7 @@ services:
       context: ./sat-satellite
 
   sat-station:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-transmission:latest
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-station:latest
     build:
       context: ./sat-station
 
@@ -59,4 +59,9 @@ services:
     image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-user:latest
     build:
       context: ./sat-user
+
+  sat-customized-23:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-customized-23:latest
+    build:
+      context: ./sat-customized-23
 
