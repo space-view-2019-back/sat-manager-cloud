@@ -307,13 +307,16 @@ public class SatelliteController {
         }
         satelliteService.saveOrUpdate(bSatellite);
         List<Long> stationIdList = bSatellite.getStationIdList();
+        List<RSatelliteStation> satelliteStations = new ArrayList<>();
         if (stationIdList.size() > 0) {
-            stationIdList.forEach(stationId ->{
+            stationIdList.forEach(stationId -> {
                 RSatelliteStation satelliteStation = new RSatelliteStation();
                 satelliteStation.setSatelliteId(bSatellite.getId());
                 satelliteStation.setStationId(stationId);
-                satelliteStationService.saveOrUpdate(satelliteStation);
+                satelliteStations.add(satelliteStation);
             });
+            satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
+            satelliteStationService.saveBatch(satelliteStations);
         }
         //记录日志
         Long satelliteId = bSatellite.getId();
