@@ -76,7 +76,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     redisService.del(redisLockKey);
                     return;
                 }
-                files.sort((a, b) -> b.compareTo(a));
+                files.sort((a, b) -> a.compareTo(b));
                 String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
                 Object cacheFileName = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME, key);
                 List<BFileHistory> saveFile = new ArrayList<>();
