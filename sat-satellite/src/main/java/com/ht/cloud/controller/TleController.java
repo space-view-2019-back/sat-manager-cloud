@@ -31,7 +31,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scala.Some;
 
@@ -39,9 +38,9 @@ import java.awt.*;
 import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 两行数相关Controller
@@ -107,33 +106,14 @@ public class TleController {
     /**
      * 分页查询指定时间段内的两行数
      *
-     * @param satelliteIds 需要查询的卫星ID 集合
+     * @param queryCondition 查询条件
      */
     @RequestMapping("/queryListByPaging")
-    public CommonResponse<List<BTle>> queryListByPaging(Long [] satelliteIds) {
-//        QueryBtleConditionVO query = JacksonUtil.parseObject(queryCondition, QueryBtleConditionVO.class);
-//        Page<BTle> page = query.getPage();
-//        IPage<BTle> tleList = tleService.listPaging(page, query);
-        List<BTle>tleList = new ArrayList<>();
-        for (Long satelliteId : satelliteIds) {
-            List<BTle> tle = tleService.lambdaQuery().eq(BTle::getSatelliteId,satelliteId).orderByDesc(BTle::getInsertTime).last("limit 1 offset 0").list();
-            tleList.addAll(tle);
-        }
-        tleList.stream().sorted(Comparator.comparing(BTle::getSatelliteId)).collect(Collectors.toList());
+    public CommonResponse<IPage<BTle>> queryListByPaging(String queryCondition) {
+        QueryBtleConditionVO query = JacksonUtil.parseObject(queryCondition, QueryBtleConditionVO.class);
+        Page<BTle> page = query.getPage();
+        IPage<BTle> tleList = tleService.listPaging(page, query);
         return CommonResponse.success(tleList);
-    }
-
-    public static void main(String[] args) {
-        QueryBtleConditionVO vo = new QueryBtleConditionVO();
-        vo.setSatelliteId(9L);
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        vo.setTleTimeStart(LocalDateTime.parse("2021-06-11 11:02:39",df));
-        vo.setTleTimeStart(LocalDateTime.parse("2021-06-22 02:22:23",df));
-        Page<BTle> page = new Page<>();
-        page.setSize(5);
-        page.setCurrent(1);
-        vo.setPage(page);
-        System.out.println(JacksonUtil.toJsonString(vo));
     }
 
     /**
@@ -236,6 +216,9 @@ public class TleController {
     public CommonResponse satelliteOribital(String satelliteOrbital) {
         BSatelliteOrbital satelliteOrbital1 = JacksonUtil.parseObject(satelliteOrbital, BSatelliteOrbital.class);
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCatalogNumber, satelliteOrbital1.getSatelliteCatlogNum()).one();
+        if (null == satellite) {
+            return CommonResponse.validateError("卫星两行根数代号错误");
+        }
         satelliteOrbital1.setSatelliteId(satellite.getId());
         satelliteOrbitalService.save(satelliteOrbital1);
         return CommonResponse.success();

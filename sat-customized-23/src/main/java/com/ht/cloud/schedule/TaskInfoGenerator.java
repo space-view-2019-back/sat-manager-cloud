@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -70,7 +71,11 @@ public class TaskInfoGenerator {
         taskInfoFile.setCreateTime(now);
         taskInfoFile.setContents(contents);
 
-        String taskInfoFilePath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TaskInfoFilePath");
+        String taskInfoFilePath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TaskInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        File outputFolder = new File(taskInfoFilePath);
+        if (!outputFolder.exists()) {
+            outputFolder.mkdirs();
+        }
         String fileName = String.format("taskInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
         FileWriter fileWriter = new FileWriter(taskInfoFilePath + fileName, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(taskInfoFile));

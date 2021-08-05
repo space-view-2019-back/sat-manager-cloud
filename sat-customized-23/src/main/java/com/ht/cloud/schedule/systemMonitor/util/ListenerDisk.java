@@ -1,6 +1,7 @@
 package com.ht.cloud.schedule.systemMonitor.util;
 
 import com.ht.cloud.schedule.systemMonitor.bo.DiskMonitorParam;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -23,7 +24,7 @@ public class ListenerDisk {
 
     public static List<DiskMonitorParam> get() {
         //本地
-        String diskPath = "./disk.txt";
+        String diskPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorDiskFilePath");
         ListenerDisk LD = new ListenerDisk();
         List<DiskMonitorParam> list = LD.listenerDisk(diskPath, "123456", "GK01");
         System.out.println(list.toString());

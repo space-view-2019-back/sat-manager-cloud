@@ -16,10 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -43,7 +40,23 @@ public class PlanAndStatusController {
     private IBDataTransmissionTaskService transmissionTaskService;
     @Autowired
     private IBProviderService providerService;
+    @Autowired
+    private IBTleService ibTleService;
 
+
+    /**
+     * 轨道查询返回两行数6.3.1  √
+     */
+    @RequestMapping("/queryTle")
+    public CommonResponse<List<BTle>> queryListByPaging(Long[] satelliteIds) {
+        List<BTle> tleList = new ArrayList<>();
+        for (Long satelliteId : satelliteIds) {
+            List<BTle> tle = ibTleService.lambdaQuery().eq(BTle::getSatelliteId, satelliteId).orderByDesc(BTle::getInsertTime).last("limit 1 offset 0").list();
+            tleList.addAll(tle);
+        }
+        tleList.stream().sorted(Comparator.comparing(BTle::getSatelliteId)).collect(Collectors.toList());
+        return CommonResponse.success(tleList);
+    }
 
     /**
      * 卫星状态信息查询  6.3.2
@@ -52,14 +65,14 @@ public class PlanAndStatusController {
      * @return
      */
     @RequestMapping("/querySatSatus")
-    public CommonResponse<Map<Long, Map<String, BParamData>>> querySatSatus(Long [] satelliteIds) {
+    public CommonResponse<Map<Long, Map<String, BParamData>>> querySatSatus(Long[] satelliteIds) {
         Map<Long, Map<String, BParamData>> paramInfoMap = new HashMap<>();
         for (long satId : satelliteIds) {
             List<BParam> params = paramService.queryByCondition(satId);
             Map<String, BParamData> map = new HashMap<>();
             for (BParam param : params) {
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,param.getId().toString());
-                BParamData paramData = JacksonUtil.parseObject(String.valueOf(obj),BParamData.class);
+                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, param.getId().toString());
+                BParamData paramData = JacksonUtil.parseObject(String.valueOf(obj), BParamData.class);
                 map.put(param.getParaName(), paramData);
             }
             paramInfoMap.put(satId, map);

@@ -60,13 +60,11 @@ public class UserSubscribeController {
      *
      * @param subscribeCondition 需要订阅的参数集合
      * @return 订阅成功
-     *
-     *
      */
     @RequestMapping(value = "/saveSubscribe")
     public CommonResponse saveOrUpdate(String subscribeCondition, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<BParam> bParams = JacksonUtil.jsonToList(subscribeCondition,BParam.class);
+        List<BParam> bParams = JacksonUtil.jsonToList(subscribeCondition, BParam.class);
         List<String> paramNames = new ArrayList<>();
         for (BParam param : bParams) {
             RUserSubscribe userSubscribe = new RUserSubscribe();
@@ -76,8 +74,8 @@ public class UserSubscribeController {
             userSubscribe.setIsParamErrorAlarm(true);
             userSubscribe.setSatelliteId(param.getSatelliteId());
             //保存用户参数订阅信息
-            List<RUserSubscribe> subscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId,userId).eq(RUserSubscribe::getParamId,param.getId()).list();
-            if (0 == subscribes.size()){
+            List<RUserSubscribe> subscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).eq(RUserSubscribe::getParamId, param.getId()).list();
+            if (0 == subscribes.size()) {
                 userSubscribeService.saveOrUpdate(userSubscribe);
                 paramNames.add(param.getSatelliteName());
             }
@@ -516,7 +514,7 @@ public class UserSubscribeController {
      * 卫星订阅配置
      */
     @RequestMapping("/satSubscribeConfig")
-    public CommonResponse satSubscribeConfig(@RequestParam Long [] satelliteIds, Boolean isSatelliteInfo, Boolean isParamAlarm, HttpServletRequest request) {
+    public CommonResponse satSubscribeConfig(@RequestParam Long[] satelliteIds, Boolean isSatelliteInfo, Boolean isParamAlarm, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> satIds = Arrays.asList(satelliteIds);
         List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satIds).list();
@@ -537,7 +535,7 @@ public class UserSubscribeController {
      * 参数订阅配置
      */
     @RequestMapping("/paramSubscribeConfig")
-        public CommonResponse paramSubscribeConfig(@RequestParam Long [] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
+    public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
         List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getParamId, paramIds).list();
@@ -553,13 +551,17 @@ public class UserSubscribeController {
         userSubscribeService.saveBatch(userParams);
         return CommonResponse.success("参数订阅配置修改成功");
     }
+
     /**
      * 用户的订阅卫星和状态
      */
     @RequestMapping("/subscribableSat")
-    public CommonResponse<List<BSatellite>> subscribableSat(HttpServletRequest request) {
+    public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<BSatellite> satellites = getsatelliteByUserRole(request);
+        if (satellites.size() == 0) {
+            return CommonResponse.success("当前用户未订阅卫星");
+        }
         for (BSatellite satellite : satellites) {
             RUserSatellite userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
             satellite.setIsSatelliteInfoReminder(userSatellites.getIsSatelliteInfoReminder());
@@ -572,17 +574,16 @@ public class UserSubscribeController {
      * 用户有权限订阅的参数
      */
     @RequestMapping("/parasWithPermission")
-    public CommonResponse<List<BParam>> parasWithPermission(HttpServletRequest request) {
+    public CommonResponse<IPage<BParam>> parasWithPermission(Long size, Long current, HttpServletRequest request) {
         List<BSatellite> satellites = getsatelliteByUserRole(request);
         List<Long> satelliteIds = new ArrayList<>();
         for (BSatellite satellite : satellites) {
-          satelliteIds.add(satellite.getId());
+            satelliteIds.add(satellite.getId());
         }
-        List<BParam> params = paramService.lambdaQuery().in(BParam::getSatelliteId,satelliteIds).list();
-        params.forEach(param ->{
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId,param.getSatelliteId()).one();
-            param.setSatelliteName(satellite.getCnName());
-        });
+        Page<BParam> page = new Page<>();
+        page.setCurrent(current);
+        page.setSize(size);
+        IPage<BParam> params = paramService.queryBySatellites(page, satelliteIds);
         return CommonResponse.success(params);
     }
 
@@ -592,18 +593,18 @@ public class UserSubscribeController {
     @RequestMapping("/subscribableParam")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List <RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId,userId).list();
+        List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         List<BParam> params = new ArrayList<>();
         userSubscribes.forEach(userSubscribe -> {
-            BParam param = paramService.lambdaQuery().eq(BParam::getId,userSubscribe.getParamId()).one();
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId,param.getSatelliteId()).one();
+            BParam param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
             param.setSatelliteName(satellite.getCnName());
-            List<SServiceLog> logs = serviceLogService.lambdaQuery().eq(SServiceLog::getType,801).eq(SServiceLog::getTypeInfo,param.getId()).list();
+            List<SServiceLog> logs = serviceLogService.lambdaQuery().eq(SServiceLog::getType, 801).eq(SServiceLog::getTypeInfo, param.getId()).list();
             param.setErrorCount(logs.size());
             param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
             param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
-            BParamRule paramRule =paramRuleService.lambdaQuery().eq(BParamRule::getParamId,param.getId()).one();
-            if (null!= paramRule){
+            BParamRule paramRule = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, param.getId()).one();
+            if (null != paramRule) {
                 param.setParamRuleDesc(paramRule.getRuleDesc());
             }
             params.add(param);
@@ -616,14 +617,20 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
         List<BSatellite> satellites = new ArrayList<>();
-        userRoleList.forEach(userRole -> {
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, userRole.getSatelliteId()).one();
-            BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
-            satellite.setConstellation(constellation.getConstellationName());
-            satellites.add(satellite);
-        });
-        satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
-        return satellites;
+        if (userRoleList.size() > 0) {
+            userRoleList.forEach(userRole -> {
+                BSatellite satellite = satelliteService.lambdaQuery().eq(null != userRole.getSatelliteId(), BSatellite::getId, userRole.getSatelliteId()).one();
+                if (null != satellite) {
+                    BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
+                    satellite.setConstellation(constellation.getConstellationName());
+                    satellites.add(satellite);
+                }
+            });
+            satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
+            return satellites;
+        } else {
+            return satellites;
+        }
     }
 
     /**
@@ -635,13 +642,13 @@ public class UserSubscribeController {
 //        List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId)
 //                .eq(RUserSubscribeMessage::getReadTime, null).list();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.queryUserUnreadMessage(userId);
-        if (0 < userSubscribeMessage.size()){
+        if (0 < userSubscribeMessage.size()) {
             List<Long> subscribes = new ArrayList<>();
             userSubscribeMessage.forEach(subscribeMessage -> {
                 subscribeMessage.setReadTime(LocalDateTime.now());
                 subscribes.add(subscribeMessage.getId());
             });
-            userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getId,subscribes).remove();
+            userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getId, subscribes).remove();
             userSubscribeMessageService.saveBatch(userSubscribeMessage);
         }
         return CommonResponse.success("success");
@@ -654,7 +661,7 @@ public class UserSubscribeController {
     public CommonResponse deleteAllMessage(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).list();
-        if(0< userSubscribeMessage.size()){
+        if (0 < userSubscribeMessage.size()) {
             List<Long> messageIds = new ArrayList<>();
             userSubscribeMessage.forEach(rUserSubscribeMessage -> {
                 messageIds.add(rUserSubscribeMessage.getMessageId());

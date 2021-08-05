@@ -323,6 +323,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 this.allPackageData = this.allPackageData.substring(this.packageHeaderLength + packageDataBinLen);
                 continue;
             }
+            pkg.setSatelliteCnName(this.satellite.getCnName());
             pkg.setBPackage(JacksonUtil.parseObject(pkgObj.toString(), BPackage.class)); // 设置对应的bPkg
 
             /* 判断剩余空间是否够存放一个完整的遥测包 */
@@ -403,6 +404,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         pkg.setDelayed(false);
         pkg.setDelayFlag("0");
         pkg.setPackageData(this.fixedPackageData);
+        pkg.setSatelliteCnName(this.satellite.getCnName());
         pkg.setBPackage(JacksonUtil.parseObject(pkgObj.toString(), BPackage.class)); // 设置对应的bPkg
         return pkg;
     }

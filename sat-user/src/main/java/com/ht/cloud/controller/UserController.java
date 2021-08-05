@@ -659,34 +659,6 @@ public class UserController {
         return CommonResponse.success("提交成功,等待管理员审核");
     }
 
-    public static void main(String[] args) {
-        List<RUserApplication> applications = new ArrayList<>();
-        RUserApplication a = new RUserApplication();
-        RUserApplication b = new RUserApplication();
-        RUserApplication c = new RUserApplication();
-        a.setSatelliteId(8L);
-        a.setRoleIds("1,2,3,4");
-        a.setPermissionIds("1001,1002,1003,1004");
-        a.setApplicationDesc("申请1");
-        b.setSatelliteId(9L);
-        b.setRoleIds("1,2,3,4");
-        b.setPermissionIds("1001,1002,1003,1004");
-        b.setApplicationDesc("申请2");
-        c.setSatelliteId(7L);
-        c.setRoleIds("1,2,3,4");
-        c.setPermissionIds("1001,1002,1003,1004");
-        c.setApplicationDesc("申请3");
-        applications.add(a);
-        applications.add(b);
-        applications.add(c);
-        // System.out.println(applications);
-        String ccc = JacksonUtil.toJsonString(applications);
-        System.out.println(JacksonUtil.toJsonString(applications));
-        System.out.println(JacksonUtil.jsonToList(ccc, RUserApplication.class));
-
-
-    }
-
     //管理员审批用户申请
     @RequestMapping("/reviewApplication")
     public CommonResponse reviewApplication(String ids, HttpServletRequest request, String desc, Integer status) {

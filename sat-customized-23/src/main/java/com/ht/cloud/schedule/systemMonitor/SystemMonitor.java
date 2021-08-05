@@ -3,11 +3,13 @@ package com.ht.cloud.schedule.systemMonitor;
 import cn.hutool.core.date.DateUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.schedule.systemMonitor.bo.*;
-import com.ht.cloud.schedule.systemMonitor.util.*;
+import com.ht.cloud.schedule.systemMonitor.util.ListenerDisk;
+import com.ht.cloud.schedule.systemMonitor.util.ListenerNet;
+import com.ht.cloud.schedule.systemMonitor.util.ListenerRaid;
+import com.ht.cloud.schedule.systemMonitor.util.ListenerThreadNum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import oshi.SystemInfo;
@@ -38,7 +40,7 @@ public class SystemMonitor {
         this.systemStartTime = LocalDateTime.now();
     }
 
-    @Scheduled(fixedRate = 10000)
+    // @Scheduled(fixedRate = 10000)
     public void getSystemStatus() {
         String timeFormat = "yyyy-MM-dd HH:mm:ss";
         SystemStatus systemStatus = new SystemStatus();
@@ -90,42 +92,42 @@ public class SystemMonitor {
         performance.setMemoryUsage(memUsage);
         log.info("当前内存使用率：{}%", memUsage);
 
-        /* 执行获取系统信息脚本 */
-        List<String> monitorRaidSh = new ArrayList<String>() {{
-            add("/bin/sh");
-            add("-c");
-            add("/opt/MegaRAID/MegaCli/MegaCli64 -CfgDsply -aALL > ./raidinfo.txt");
-        }};
-        List<String> monitorSh = new ArrayList<String>() {{
-            add("/bin/sh");
-            add("-c");
-            add("./monitor.sh");
-        }};
-        List<String> ThreadNumSh = new ArrayList<String>() {{
-            add("/bin/sh");
-            add("-c");
-            add("sudo ps axu|wc -l > threadNum.txt");
-        }};
-
-        try {
-            CommandUtil.run(monitorRaidSh.toArray(new String[monitorRaidSh.size()]));
-            log.info("执行monitor_raid.sh成功");
-        } catch (Exception e) {
-            log.error("执行monitor_raid.sh失败,", e);
-        }
-        try {
-            CommandUtil.run(monitorSh.toArray(new String[monitorSh.size()]));
-            log.info("执行monitor.sh成功");
-        } catch (Exception e) {
-            log.error("执行monitor.sh失败,", e);
-        }
-        try {
-            CommandUtil.run(ThreadNumSh.toArray(new String[ThreadNumSh.size()]));
-            log.info("执行线程数采集成功");
-        } catch (Exception e) {
-            log.error("执行线程数采集失败,", e);
-        }
-        Util.sleep(1100);
+        // /* 执行获取系统信息脚本 */
+        // List<String> monitorRaidSh = new ArrayList<String>() {{
+        //     add("/bin/sh");
+        //     add("-c");
+        //     add("/opt/MegaRAID/MegaCli/MegaCli64 -CfgDsply -aALL > ./raidinfo.txt");
+        // }};
+        // List<String> monitorSh = new ArrayList<String>() {{
+        //     add("/bin/sh");
+        //     add("-c");
+        //     add("./monitor.sh");
+        // }};
+        // List<String> ThreadNumSh = new ArrayList<String>() {{
+        //     add("/bin/sh");
+        //     add("-c");
+        //     add("sudo ps axu|wc -l > threadNum.txt");
+        // }};
+        //
+        // try {
+        //     CommandUtil.run(monitorRaidSh.toArray(new String[monitorRaidSh.size()]));
+        //     log.info("执行monitor_raid.sh成功");
+        // } catch (Exception e) {
+        //     log.error("执行monitor_raid.sh失败,", e);
+        // }
+        // try {
+        //     CommandUtil.run(monitorSh.toArray(new String[monitorSh.size()]));
+        //     log.info("执行monitor.sh成功");
+        // } catch (Exception e) {
+        //     log.error("执行monitor.sh失败,", e);
+        // }
+        // try {
+        //     CommandUtil.run(ThreadNumSh.toArray(new String[ThreadNumSh.size()]));
+        //     log.info("执行线程数采集成功");
+        // } catch (Exception e) {
+        //     log.error("执行线程数采集失败,", e);
+        // }
+        // Util.sleep(1100);
 
         /* Raid监视数据 */
         List<RaidMonitorParam> raidMonitorParams = ListenerRaid.get();
