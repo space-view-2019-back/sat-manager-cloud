@@ -2,6 +2,7 @@ package com.ht.cloud.schedule.systemMonitor.util;
 
 
 import com.ht.cloud.schedule.systemMonitor.bo.RaidMonitorParam;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -23,7 +24,7 @@ public class ListenerRaid {
 
     public static List<RaidMonitorParam> get() {
         //本地
-        String raidInfoPath = "./monitor/raidinfo.txt";
+        String raidInfoPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorRaidInfoFilePath");
         ListenerRaid LR = new ListenerRaid();
         List<RaidMonitorParam> result = LR.listenerRaid(raidInfoPath, "123", "GK01");
         return result;

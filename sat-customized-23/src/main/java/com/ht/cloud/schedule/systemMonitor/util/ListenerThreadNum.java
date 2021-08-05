@@ -1,6 +1,7 @@
 package com.ht.cloud.schedule.systemMonitor.util;
 
 
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -19,9 +20,9 @@ import java.io.IOException;
 public class ListenerThreadNum {
     public static Integer get() {
         //本地
-        String raidInfoPath = "./monitor/threadNum.txt";
+        String path = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorThreadNumFilePath");
         ListenerThreadNum LR = new ListenerThreadNum();
-        return LR.listenerThreadNum(raidInfoPath);
+        return LR.listenerThreadNum(path);
     }
 
     public Integer listenerThreadNum(String raidInfoPath) {

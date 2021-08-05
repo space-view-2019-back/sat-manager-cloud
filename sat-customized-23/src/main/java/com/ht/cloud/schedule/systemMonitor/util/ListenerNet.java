@@ -1,6 +1,7 @@
 package com.ht.cloud.schedule.systemMonitor.util;
 
 import com.ht.cloud.schedule.systemMonitor.bo.NetMonitorParam;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -22,8 +23,8 @@ import java.util.*;
 public class ListenerNet {
 
     public static List<NetMonitorParam> get() {
-        String path1 = "./monitor/net1.txt";
-        String path2 = "./monitor/net2.txt";
+        String path1 = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorNet1FilePath");
+        String path2 = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorNet2FilePath");
         ListenerNet LN = new ListenerNet();
         List<NetMonitorParam> list = LN.listenerNet(path1, path2, 1, "123", "GK01");
         return list;
