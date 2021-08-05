@@ -49,7 +49,10 @@
             <type>jar</type>
             <optional>false</optional>
         </dependency>
-
+		<dependency>
+	      <groupId>com.jcraft</groupId>
+	      <artifactId>jsch</artifactId>
+	    </dependency>
  		<!--钉钉工具包-->
         <dependency>
             <groupId>com.taobao.top</groupId>
