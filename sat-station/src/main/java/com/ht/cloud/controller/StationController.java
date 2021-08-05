@@ -176,7 +176,7 @@ public class StationController {
     public CommonResponse generateSecretKey(String time) throws Exception {
         Long providerId = 3L;
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push").eq(BFtpConfig::getProviderId, providerId).one();
-        if (null != ftpConfig) {
+        if (null == ftpConfig) {
             log.info("ftp配置缺失");
             return CommonResponse.error("");
         }
