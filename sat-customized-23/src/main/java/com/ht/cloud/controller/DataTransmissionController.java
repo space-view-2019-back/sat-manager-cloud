@@ -6,9 +6,9 @@ import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
-import com.ht.cloud.feign.SatDataTransmissionFeignService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
@@ -46,9 +46,6 @@ import java.util.List;
 public class DataTransmissionController {
 
     @Autowired
-    SatDataTransmissionFeignService satDataTransmissionFeignService;
-
-    @Autowired
     IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
@@ -76,17 +73,42 @@ public class DataTransmissionController {
                     .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
                     .list();
             if (CollectionUtil.isEmpty(transmissionTasks)) {
-                return CommonResponse.error("获取不到数传文件" + sourceFilePath + "对应的数传任务");
+                String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务";
+                log.error(errorInfo);
+                return CommonResponse.error(errorInfo);
             }
             transmissionTask = transmissionTasks.get(0);
         } else {
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
         }
 
+        /* 将datFile状态置为解析中 */
+        this.dataTransmissionTaskService.lambdaUpdate()
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFileParseFlag, 1)
+                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .update();
+
+        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
         /* 数传文件解析 */
-        CommonResponse<Object> response = this.satDataTransmissionFeignService.handleDataTransmissionFile(satelliteId, transmissionTask.getId(), sourceFilePath, outputFolderPath);
-        if (!response.isStatus()) {
-            return CommonResponse.error("数传文件" + sourceFilePath + "解析失败");
+        try {
+            dataHandler.startHandle();
+            /* 将datFile状态置为解析成功 */
+            this.dataTransmissionTaskService.lambdaUpdate()
+                    .eq(BDataTransmissionTask::getId, taskId)
+                    .set(BDataTransmissionTask::getDatFileParseFlag, 2)
+                    .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                    .update();
+        } catch (Exception e) {
+            e.printStackTrace();
+            /* 将datFile状态置为解析失败 */
+            this.dataTransmissionTaskService.lambdaUpdate()
+                    .eq(BDataTransmissionTask::getId, taskId)
+                    .set(BDataTransmissionTask::getDatFileParseFlag, 3)
+                    .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                    .update();
+            log.error("数传文件{}解析失败", sourceFilePath);
+            return CommonResponse.error(e.getMessage());
         }
 
         /* 获取基础信息 */

@@ -54,9 +54,9 @@ public class StationController {
      * 获取satellite
      */
     @RequestMapping("/listStationsByCondition")
-    public CommonResponse<List<BStation>> listStationsByCondition(@RequestParam String queryCondition ) {
+    public CommonResponse<List<BStation>> listStationsByCondition(@RequestParam String queryCondition) {
         BStation station = JacksonUtil.parseObject(queryCondition, BStation.class);
-        if(null == station) {
+        if (null == station) {
             station = new BStation();
         }
         Boolean status = station.getStatus();
@@ -65,8 +65,8 @@ public class StationController {
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
                 .eq(status != null, BStation::getStatus, status)
-                .eq(providerId != null,BStation::getProviderId,providerId)
-                .like(null != name,BStation::getName,name)
+                .eq(providerId != null, BStation::getProviderId, providerId)
+                .like(null != name, BStation::getName, name)
                 .orderByAsc(BStation::getId).list();
         /* 获取地面站频段和功能信息 */
         stations.forEach(item -> {
@@ -74,8 +74,8 @@ public class StationController {
                     .eq(RStationDetail::getStationId, item.getId()).list();
             HashSet<String> frequencyChannels = new HashSet<>();
             HashSet<String> functions = new HashSet<>();
-            BProvider provider = providerService.lambdaQuery().eq(BProvider::getId,item.getProviderId()).one();
-            if (null != provider){
+            BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, item.getProviderId()).one();
+            if (null != provider) {
                 item.setProviderName(provider.getName());
             }
             details.forEach(detail -> {
@@ -95,9 +95,9 @@ public class StationController {
      * 新建或修改站点
      */
     @RequestMapping("/saveOrUpdateStation")
-    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition ) {
+    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) {
         BStation station = JacksonUtil.parseObject(condition, BStation.class);
-        if(null == station) {
+        if (null == station) {
             return CommonResponse.error("地面站信息不能为空");
         }
         /* 若为新建站点，默认设置站点启用 */
@@ -123,32 +123,30 @@ public class StationController {
     }
 
     /**
-     *
-     * @param ids           ID集合
-     * @param status        状态
-     * @param description   描述
+     * @param ids         ID集合
+     * @param status      状态
+     * @param description 描述
      * @return
      */
     @RequestMapping("/changeStatus")
-    public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids,@RequestParam("status") boolean status,@RequestParam ("description")String description) {
+    public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids, @RequestParam("status") boolean status, @RequestParam("description") String description) {
         LambdaUpdateChainWrapper<BStation> update = stationService.lambdaUpdate().set(BStation::getStatus, status);
         if (!StringUtils.isEmpty(description)) {
             update.set(BStation::getDescription, description);
         }
-        update.in(BStation::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
+        update.in(BStation::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
 
     /**
-     *
-     * @param ids           ID集合
-     * @param isEnabled     状态(true/false)
+     * @param ids       ID集合
+     * @param isEnabled 状态(true/false)
      * @return
      */
     @RequestMapping("/changeDetailStatus")
-    public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids,@RequestParam("isEnabled") boolean isEnabled) {
+    public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids, @RequestParam("isEnabled") boolean isEnabled) {
         LambdaUpdateChainWrapper<RStationDetail> update = stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
-        update.in(RStationDetail::getId,Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
+        update.in(RStationDetail::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
 
@@ -156,7 +154,7 @@ public class StationController {
      * 删除站点
      */
     @RequestMapping("/removeStation")
-    public CommonResponse<Object> removeStation(Long [] id) {
+    public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */
         stationService.lambdaUpdate().in(BStation::getId, id).remove();
         /* 删除站点详情 */
@@ -236,13 +234,13 @@ public class StationController {
                 fileHistory.setMd5(MD5);
                 //获取文件大小
                 Integer fileSize = FileUtil.getFileSize(new File(filepath));
-                fileHistory.setFileSize(fileSize);
+                fileHistory.setFileSize(fileSize.longValue());
                 fileHistory.setFileName(fileName);
                 fileHistory.setSrcFilePath(filepath);
                 BSatellite satellite = satelliteService.getById(providerTcp.getSatelliteId());
                 fileHistory.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
                 fileHistory.setFtpId(1L);
-                fileHistory.setStatus(1L);
+                fileHistory.setStatus(1);
                 fileHistory.setType("key_push");
                 fileHistoryService.save(fileHistory);
                 for (BSecretkey secretkey : secretkeys) {

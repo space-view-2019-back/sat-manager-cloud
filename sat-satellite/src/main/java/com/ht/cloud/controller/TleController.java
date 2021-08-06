@@ -117,7 +117,7 @@ public class TleController {
     }
 
     /**
-     * 根据卫星两行数生成CZML
+     * 根据卫星id生成CZML
      */
     @RequestMapping(value = "/getCzmlByCondition")
     public String getCzmlByCondition(Long[] satelliteIds) {
