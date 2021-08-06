@@ -17,6 +17,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -123,7 +124,11 @@ public class DataTransmissionController {
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
         File posFile = new File(outputFolderPath + "定位数据.dat");
         File newPosFile = new File(outputFolderPath + newPosName);
-        posFile.renameTo(newPosFile);
+        try {
+            FileUtils.copyFileToDirectory(posFile, newPosFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
         this.sendPosArriveMsg(newPosFile);
 
         /* 生成载荷原始探测数据 */
@@ -131,7 +136,11 @@ public class DataTransmissionController {
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
         File occFile = new File(outputFolderPath + "科学数据.dat");
         File newOccFile = new File(outputFolderPath + newOccName);
-        occFile.renameTo(newOccFile);
+        try {
+            FileUtils.copyFileToDirectory(occFile, newOccFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
         this.sendOccArriveMsg(newOccFile);
 
         /* 生成掩星探测仪工程参数 */
@@ -139,7 +148,11 @@ public class DataTransmissionController {
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
-        tMxxFile.renameTo(newTMxxFile);
+        try {
+            FileUtils.copyFileToDirectory(tMxxFile, newTMxxFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
         this.sendTMxxArriveMsg(newTMxxFile);
 
         /* 生成数传数据元数据文件 */
