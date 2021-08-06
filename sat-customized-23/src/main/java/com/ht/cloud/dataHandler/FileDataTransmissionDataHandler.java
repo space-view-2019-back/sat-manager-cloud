@@ -115,7 +115,7 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         Map<String, String> handleDetailMap = JacksonUtil.parseObject(super.virtualChannelConfig.getHandleDetail(), HashMap.class);
         handleDetailMap.forEach((virtualChannel, fileName) -> {
             try {
-                File outputFile = new File(this.outputFileFolderPath + (this.outputFileFolderPath.endsWith("\\") ? "" : "\\") + fileName);
+                File outputFile = new File(this.outputFileFolderPath + fileName);
                 if (!outputFile.exists()) {
                     outputFile.createNewFile();
                 }

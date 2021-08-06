@@ -121,39 +121,51 @@ public class DataTransmissionController {
 
         /* 生成定位数据 */
         String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), "QQ");
         File posFile = new File(outputFolderPath + "定位数据.dat");
         File newPosFile = new File(outputFolderPath + newPosName);
         try {
-            FileUtils.copyFileToDirectory(posFile, newPosFile);
+            FileUtils.copyFile(posFile, newPosFile);
         } catch (IOException e) {
             e.printStackTrace();
         }
-        this.sendPosArriveMsg(newPosFile);
+        try {
+            this.sendPosArriveMsg(newPosFile);
+        } catch (Exception e) {
+            log.error("发送Pos文件到达通知失败");
+        }
 
         /* 生成载荷原始探测数据 */
         String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), "QQ");
         File occFile = new File(outputFolderPath + "科学数据.dat");
         File newOccFile = new File(outputFolderPath + newOccName);
         try {
-            FileUtils.copyFileToDirectory(occFile, newOccFile);
+            FileUtils.copyFile(occFile, newOccFile);
         } catch (IOException e) {
             e.printStackTrace();
         }
-        this.sendOccArriveMsg(newOccFile);
+        try {
+            this.sendOccArriveMsg(newOccFile);
+        } catch (Exception e) {
+            log.error("发送Occ文件到达通知失败");
+        }
 
         /* 生成掩星探测仪工程参数 */
         String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), "QQ");
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
         try {
-            FileUtils.copyFileToDirectory(tMxxFile, newTMxxFile);
+            FileUtils.copyFile(tMxxFile, newTMxxFile);
         } catch (IOException e) {
             e.printStackTrace();
         }
-        this.sendTMxxArriveMsg(newTMxxFile);
+        try {
+            this.sendTMxxArriveMsg(newTMxxFile);
+        } catch (Exception e) {
+            log.error("发送TMxx文件到达通知失败");
+        }
 
         /* 生成数传数据元数据文件 */
         List<File> files = new ArrayList<File>() {
@@ -224,7 +236,7 @@ public class DataTransmissionController {
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));
     }
 
-    private void sendPosArriveMsg(File posFile) {
+    private void sendPosArriveMsg(File posFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -245,7 +257,7 @@ public class DataTransmissionController {
         System.out.println("发送Pos文件到达通知返回：" + result);
     }
 
-    private void sendOccArriveMsg(File occFile) {
+    private void sendOccArriveMsg(File occFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -266,7 +278,7 @@ public class DataTransmissionController {
         System.out.println("发送Occ文件到达通知返回：" + result);
     }
 
-    private void sendTMxxArriveMsg(File tMxxFile) {
+    private void sendTMxxArriveMsg(File tMxxFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
