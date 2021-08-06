@@ -220,7 +220,7 @@ public class StationController {
             if (!file.exists()) {
                 boolean mkdir = file.mkdirs();
                 log.info("创建文件夹结果为: " + mkdir);
-                if (false == mkdir) {
+                if (!mkdir) {
                     log.info("文件创建异常");
                     return CommonResponse.error("");
                 }
@@ -249,19 +249,10 @@ public class StationController {
                     secretkey.setFileHistoryId(fileHistory.getId());
                 }
             }
-            /* 如果当月有新的秘钥生成,同年同月份的旧秘钥全部作废 */
-            List<LocalDateTime> timeList = new ArrayList<>();
-            for (String s : fullDay) {
-                LocalDateTime time2 = LocalDateTime.parse(s, df);
-                timeList.add(time2);
-            }
-            List<BSecretkey> secretkeys1 = secretkeyService.lambdaQuery().in(BSecretkey::getEffectiveTime, timeList).eq(BSecretkey::getIsEffect, true).list();
-            for (BSecretkey secretkey : secretkeys1) {
-                secretkey.setIsEffect(false);
-            }
-            secretkeyService.lambdaUpdate().in(BSecretkey::getEffectiveTime, timeList).remove();
+            LocalDateTime start = DateUtil.parseLocalDateTime(fullDay.get(0));
+            LocalDateTime end = DateUtil.parseLocalDateTime(fullDay.get(fullDay.size() - 1));
+            secretkeyService.lambdaUpdate().between(BSecretkey::getEffectiveTime, start, end).set(BSecretkey::getIsEffect, false).update();
             /* save new secretKeys */
-            secretkeyService.saveBatch(secretkeys1);
             secretkeyService.saveBatch(secretkeys);
         }
         return CommonResponse.success("");
