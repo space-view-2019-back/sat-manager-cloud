@@ -220,7 +220,7 @@ public class StationController {
             if (!file.exists()) {
                 boolean mkdir = file.mkdirs();
                 log.info("创建文件夹结果为: " + mkdir);
-                if (false == mkdir) {
+                if (!mkdir) {
                     log.info("文件创建异常");
                     return CommonResponse.error("");
                 }
