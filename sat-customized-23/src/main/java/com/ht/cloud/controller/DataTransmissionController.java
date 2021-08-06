@@ -129,6 +129,9 @@ public class DataTransmissionController {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        if (posFile.exists()) {
+            posFile.delete();
+        }
         try {
             this.sendPosArriveMsg(newPosFile);
         } catch (Exception e) {
@@ -145,6 +148,9 @@ public class DataTransmissionController {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        if (occFile.exists()) {
+            occFile.delete();
+        }
         try {
             this.sendOccArriveMsg(newOccFile);
         } catch (Exception e) {
@@ -160,6 +166,9 @@ public class DataTransmissionController {
             FileUtils.copyFile(tMxxFile, newTMxxFile);
         } catch (IOException e) {
             e.printStackTrace();
+        }
+        if (tMxxFile.exists()) {
+            tMxxFile.delete();
         }
         try {
             this.sendTMxxArriveMsg(newTMxxFile);
