@@ -96,7 +96,13 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             log.info("{} 下载目标文件#{}，下载至#{}",ftpConfig.getName(),fileSrcPath,fileTarPath);
                             ftp.download(fileSrcPath, downFile);
                             redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
-                            saveFile.add(generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath));
+                            BFileHistory ety = generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
+                            //数传的立即处理下载
+                            if(FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
+                                log.info("调用数传处理#{}",ety.getSrcFilePath());
+                                handleDataTransDownload(ety);
+                            }
+                            saveFile.add(ety);
                        }
                        if(CollectionUtil.isNotEmpty(saveFile)) {
                             log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),saveFile.size());
@@ -172,10 +178,14 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     
     private void handleDataTransDownload(List<BFileHistory> fileList) {
         fileList.forEach(item -> {
-            dataTransmissionController.handleDataTransmissionFile(8L, null, item.getSrcFilePath());
-            item.setStatus(item.getStatus() + 1);
-            item.setUpdateTime(LocalDateTime.now());
+            handleDataTransDownload(item);
         });
+    }
+    
+    private void handleDataTransDownload(BFileHistory fileHistory) {
+        dataTransmissionController.handleDataTransmissionFile(8L, null, fileHistory.getSrcFilePath());
+        fileHistory.setStatus(fileHistory.getStatus() + 1);
+        fileHistory.setUpdateTime(LocalDateTime.now());
     }
 
     private void handleLeoDownload(List<BFileHistory> fileList) {
