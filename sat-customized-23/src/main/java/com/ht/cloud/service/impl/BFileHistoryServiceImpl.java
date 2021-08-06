@@ -60,55 +60,55 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     
     @Override
     public void scanFtpFile() {
-        String redisKey = "SMC:CUST23:LOCK:SCANFTP:%s";
+        String redisLockKey = "SMC:CUST23:LOCK:SCANFTP";
+        Object obj = redisService.get(redisLockKey);
+        if (obj != null) {
+            redisService.del(redisLockKey);
+            return;
+        }
         List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
+        List<BFileHistory> saveFile =  new ArrayList<>();
         for (BFtpConfig ftpConfig : ftpList) {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
-                Object obj = redisService.get(redisLockKey);
-                if (obj != null) {
-                    return;
-                }
-                redisService.set(redisLockKey, 1, 60 * 2);
-                Sftp ftp = null;
-                try {
-                    ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                    List<String> files = ftp.lsFiles(ftpConfig.getUploadPath());
-                    if (CollectionUtil.isNotEmpty(files)) {
-                        files.sort((a, b) -> a.compareTo(b));
-                        String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
-                        Object cacheFileName = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME, key);
-                        List<BFileHistory> saveFile = new ArrayList<>();
-                        boolean startDownload = cacheFileName == null;
-                        for (String fileName : files) {
-                            if (!startDownload) {
-                                if (fileName.equals(cacheFileName.toString())) {
-                                    startDownload = true;
-                                }
-                                continue;
+            redisService.set(redisLockKey, 1, 60 * 2);
+            Sftp ftp = null;
+            try {
+                ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                List<String> files = ftp.lsFiles(ftpConfig.getUploadPath());
+                if (CollectionUtil.isNotEmpty(files)) {
+                    files.sort((a, b) -> a.compareTo(b));
+                    String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
+                    Object cacheFileName = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME, key);
+                    boolean startDownload = cacheFileName == null;
+                    for (String fileName : files) {
+                        if (!startDownload) {
+                            if (fileName.equals(cacheFileName.toString())) {
+                                startDownload = true;
                             }
-                            String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileName, fileTarPath = ftpConfig.getDownloadPath() + "/" + fileName;
-                            File downFile = FileUtil.file(fileTarPath);
-                            ftp.download(fileSrcPath, downFile);
-                            redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
-                            saveFile.add(generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath));
-                            fileHistoryService.saveBatch(saveFile);
-                       }
-                    }
-                }catch (Exception e) {
-                    log.error("下载文件异常："+ftpConfig.getName(),e);
-                } finally {
-                    redisService.del(redisLockKey);
-                    if(null != ftp) {
-                        ftp.close();
-                    }
+                            continue;
+                        }
+                        String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileName, fileTarPath = ftpConfig.getDownloadPath() + "/" + fileName;
+                        File downFile = FileUtil.file(fileTarPath);
+                        log.info("{} 开始下载目标文件#{}，下载至#{}",ftpConfig.getName(),fileSrcPath,fileTarPath);
+                        ftp.download(fileSrcPath, downFile);
+                        redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
+                        saveFile.add(generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath));
+                   }
                 }
-           });
+            }catch (Exception e) {
+                log.error("下载文件异常："+ftpConfig.getName(),e);
+            } finally {
+                redisService.del(redisLockKey);
+                if(null != ftp) {
+                    ftp.close();
+                }
+            }
+        }
+        if(CollectionUtil.isNotEmpty(saveFile)) {
+            fileHistoryService.saveBatch(saveFile);
         }
     }
     
     private BFileHistory generateFileHistory(File downFile,BFtpConfig ftpConfig,String fileSrcPath,String fileTarPath) throws Exception {
-        log.info("下载文件#{}",fileSrcPath);
         BFileHistory fileHistory = new BFileHistory();
         fileHistory.setFileName(downFile.getName());
         fileHistory.setTarFilePath(fileSrcPath);
@@ -122,6 +122,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         fileHistory.setStatus(3);
         fileHistory.setType(ftpConfig.getType());
         fileHistory.setSatelliteCatlogNum(ftpConfig.getSatelliteCatlogNum());
+        log.info("文件#{}下载完成",fileSrcPath);
         return fileHistory;
     }
 
