@@ -96,7 +96,15 @@ public class XMU1Instruction extends BaseInstruction {
                     break;
                 case 2: // 可选指令:
                     String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
-                    instructionId = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
+                    if (selectedOption == null) {
+                        String instructionDefault = categoryDetail.getInstructionDefault();
+                        if (instructionDefault == null) {
+                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                        }
+                        instructionId = instructionDefault;
+                    } else {
+                        instructionId = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
+                    }
                     break;
                 default:
                     throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
@@ -188,23 +196,31 @@ public class XMU1Instruction extends BaseInstruction {
                 int hexLen = blockTypeDetail.getByteLength() << 1;
                 String content;
                 String valueOption = blockTypeDetail.getValueOption();
-                switch (blockTypeDetail.getType()) {
+                String valueDefault = blockTypeDetail.getValueDefault();
+                switch (blockTypeDetail.getValueDataType()) {
                     case 1: // 固定值
-                        content = StrUtil.padPre(valueOption.toUpperCase(), hexLen, '0');
+                        content = StrUtil.padPre(valueDefault.toUpperCase(), hexLen, '0');
                         break;
                     case 2: { // 可选值
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
-                        content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
+                        if (selectedOption == null) {
+                            if (valueDefault == null) {
+                                throw new RuntimeException("数据块生成异常，可选数据块默认值为空！");
+                            }
+                            content = valueDefault;
+                        } else {
+                            content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
+                        }
                         content = StrUtil.padPre(content.toUpperCase(), hexLen, '0');
                     }
                     break;
                     case 3: { // 用户输入值
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
                         if (selectedOption == null) {
-                            if (valueOption == null) {
+                            if (valueDefault == null) {
                                 throw new RuntimeException("数据块生成异常，自定义输入数据为空！");
                             } else {
-                                selectedOption = valueOption;
+                                selectedOption = valueDefault;
                             }
                         }
                         content = StrUtil.padPre(selectedOption.toUpperCase(), hexLen, '0');
