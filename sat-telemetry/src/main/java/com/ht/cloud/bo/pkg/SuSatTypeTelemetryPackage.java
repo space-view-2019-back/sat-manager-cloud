@@ -163,7 +163,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
                 } catch (Exception e) {
-                    log.error(satelliteCnName + "遥测帧解析异常，", e);
+                    log.error(String.format("%s中参数%s解析异常", satelliteCnName, bParam.getParaCode()), e);
                 } finally {
                     latch.countDown();
                 }
@@ -207,6 +207,11 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /* 根据值和掩码得出值 */
         String valueBin = StrUtil.subWithLength(this.packageData, paramOffset << 3, paraLen << 3);
+
+        if (StrUtil.isEmpty(valueBin)) {
+            throw new RuntimeException(this.satelliteCnName + "中参数" + bParam.getParaCode() + "截取源码错误，请检查参数解析规则！");
+        }
+
         Long valueLong = Long.parseLong(valueBin, 2);
         Long paraMaskLong = Long.parseLong(paraMask, 16);
         long tempResultLong = valueLong & paraMaskLong;
