@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,15 +19,19 @@ import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderServiceNotify;
+import com.ht.cloud.entity.BSecretkey;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
+import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.SatCustomized23FeignService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -45,6 +50,9 @@ public class ProviderController {
     
     @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
+    
+    @Autowired
+    private IBSecretkeyService secretkeyService;
 
     /**
      * 3.1.4 文件推送到达通知接口  -- 供应商调用
@@ -71,18 +79,27 @@ public class ProviderController {
     
     /**
      * 3.1.6 密钥更换  -- 供应商调用
-     * @param secretKey   密钥值
+     * @param dateTime   切换日期
      * @return
      */
     @RequestMapping(value = "/secretKeyChange/notify", method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> secretKeyChangeNotify(@RequestParam String secretKey) {
-        log.info("customized 通知更换密钥{}",secretKey);
-        if (StringUtils.isEmpty(secretKey)) {
-            return CommonResponse.error("密钥不能为空！！");
+    public CommonResponse<Object> secretKeyChangeNotify(String dateTime) {
+        log.info("customized 通知更换密钥{}",dateTime);
+        if (StringUtils.isEmpty(dateTime)) {
+            return CommonResponse.error("日期不能为空！！");
         }
-        BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
-        SecretKey keyInfo  =  new SecretKey(secretKey);
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString(),JacksonUtil.toJsonString(keyInfo));
+        try {
+            LocalDateTime queryDate = LocalDateTimeUtil.parse(dateTime, "yyyy-MM-dd");
+            BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
+            BSecretkey dbKey =  secretkeyService.lambdaQuery().eq(BSecretkey::getEffectiveTime, queryDate).eq(BSecretkey::getIsEffect, true).one();
+            if(null == dbKey) {
+                return CommonResponse.error("当前日期无匹配密钥，请检查。。");
+            }
+            SecretKey keyInfo  =  new SecretKey(dbKey.getSecretkey());
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString(),JacksonUtil.toJsonString(keyInfo));
+        }catch (Exception e) {
+            return CommonResponse.error("日期格式错误！！");
+        }
         return CommonResponse.success();
     }
     
