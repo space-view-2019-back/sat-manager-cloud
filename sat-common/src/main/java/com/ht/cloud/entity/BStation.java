@@ -35,6 +35,11 @@ public class BStation implements Serializable {
     private String name;
 
     /**
+     * 地面站英文名称
+     */
+    private String enName;
+
+    /**
      * 地面站运营商名称
      */
     private Long providerId;

@@ -39,11 +39,16 @@ public class BInstructionBlockCategoryDetail implements Serializable {
     private Integer instructionType;
 
     /**
-     * 指令选项，值取决于instruction_type。
-     * 固定指令：值为instruction_id
-     * 可选指令：值为可选指令项
+     * instructionType1：固定值
+     * instructionType2：可选指令项
      */
     private String instructionOption;
+
+    /**
+     * instructionType2：可选指令默认值
+     * instructionType3：用户输入指令默认值
+     */
+    private String instructionDefault;
 
     /**
      * 1-时间偏移基于任务开始时间 2-时间偏移基于任务结束时间

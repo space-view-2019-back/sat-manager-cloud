@@ -49,15 +49,21 @@
             <version>${commons-net.version}</version>
         </dependency>
 
+        <!-- Dynamic DataSource -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>dynamic-datasource-spring-boot-starter</artifactId>
+        </dependency>
+
         <!-- https://mvnrepository.com/artifact/com.github.oshi/oshi-core -->
         <dependency>
             <groupId>com.github.oshi</groupId>
             <artifactId>oshi-core</artifactId>
             <version>5.7.0</version>
         </dependency>
-        
+
         <dependency>
-	      <groupId>com.jcraft</groupId>
+            <groupId>com.jcraft</groupId>
 	      <artifactId>jsch</artifactId>
 	    </dependency>
 	    

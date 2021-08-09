@@ -1,9 +1,7 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -37,8 +35,21 @@ public class ServiceUtil {
     @Autowired
     public IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
+    @Autowired
+    public IBProviderTcpService providerTcpService;
+
+    @Autowired
+    public IDEnumerateService enumerateService;
+
+    @Autowired
+    public DataTransmissionController dataTransmissionController;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;
+    }
+
+    public static IRedisService getRedisService() {
+        return ServiceUtil.serviceUtil.redisService;
     }
 }

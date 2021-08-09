@@ -179,12 +179,12 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
                 this.receiveStartTime = null;
                 log.info("{}触发文件解析,数据接收结束时间{},数传文件路径{}", this.client.getProviderTcp().getTcpDesc(), endTime, this.outputFilePath);
-                if (this.client.getProviderTcp().getSatelliteId() == 8L) {
-                    ServiceUtil.serviceUtil.satCustomized23FeignService.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);
-                    this.outputStream = null;
-                    this.outputFilePath = null;
-                    this.currentTask = null;
-                }
+
+                /* 数传文件处理 */
+                // ServiceUtil.serviceUtil.satCustomized23FeignService.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);
+                // this.outputStream = null;
+                // this.outputFilePath = null;
+                // this.currentTask = null;
             }
         }
     }

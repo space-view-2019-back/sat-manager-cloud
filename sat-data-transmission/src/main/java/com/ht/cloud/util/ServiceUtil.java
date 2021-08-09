@@ -1,6 +1,5 @@
 package com.ht.cloud.util;
 
-import com.ht.cloud.feign.SatCustomized23FeignService;
 import com.ht.cloud.service.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -27,9 +26,6 @@ public class ServiceUtil {
 
     @Autowired
     public IDCustomizedEnumerate23Service customizedEnumerate23Service;
-
-    @Autowired
-    public SatCustomized23FeignService satCustomized23FeignService;
 
     @Autowired
     public IBProviderTcpService providerTcpService;

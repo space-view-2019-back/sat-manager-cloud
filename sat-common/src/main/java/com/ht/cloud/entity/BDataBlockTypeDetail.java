@@ -35,20 +35,24 @@ public class BDataBlockTypeDetail implements Serializable {
     /**
      * 参数类型 1-固定值 2-可选值 3-用户输入值
      */
-    private Integer type;
+    private Integer valueType;
 
     /**
      * 参数值类型，1-Double 2-Float 3-Integer 4-Long1
      */
-    private Integer valueType;
+    private Integer valueDataType;
 
     /**
-     * 参数值，十六进制，
-     * 若type=1，则此字段存储固定值
-     * 若type=2，则选用此字段内容作用可选值
-     * 若type=3，则此字段作为默认值
+     * valueType1：内容固定值
+     * valueType2：内容可选项
      */
     private String valueOption;
+
+    /**
+     * valueType=2：可选值默认值
+     * valueType=3：用户输入值默认值
+     */
+    private String valueDefault;
 
     /**
      * 参数值校验正则

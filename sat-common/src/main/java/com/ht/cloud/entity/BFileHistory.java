@@ -45,7 +45,7 @@ public class BFileHistory implements Serializable {
      * 2 上传完成
      * 3 下载完成
      */
-    private Long status;
+    private Integer status;
 
     /**
      * 插入时间
@@ -65,7 +65,7 @@ public class BFileHistory implements Serializable {
     /**
      * 文件大小
      */
-    private Integer fileSize;
+    private Long fileSize;
 
     /**
      * 文件路径

@@ -6,9 +6,9 @@ import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
-import com.ht.cloud.feign.SatDataTransmissionFeignService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
@@ -17,6 +17,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -46,9 +47,6 @@ import java.util.List;
 public class DataTransmissionController {
 
     @Autowired
-    SatDataTransmissionFeignService satDataTransmissionFeignService;
-
-    @Autowired
     IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
@@ -76,17 +74,42 @@ public class DataTransmissionController {
                     .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
                     .list();
             if (CollectionUtil.isEmpty(transmissionTasks)) {
-                return CommonResponse.error("获取不到数传文件" + sourceFilePath + "对应的数传任务");
+                String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务";
+                log.error(errorInfo);
+                return CommonResponse.error(errorInfo);
             }
             transmissionTask = transmissionTasks.get(0);
         } else {
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
         }
 
+        /* 将datFile状态置为解析中 */
+        this.dataTransmissionTaskService.lambdaUpdate()
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFileParseFlag, 1)
+                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .update();
+
+        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
         /* 数传文件解析 */
-        CommonResponse<Object> response = this.satDataTransmissionFeignService.handleDataTransmissionFile(satelliteId, transmissionTask.getId(), sourceFilePath, outputFolderPath);
-        if (!response.isStatus()) {
-            return CommonResponse.error("数传文件" + sourceFilePath + "解析失败");
+        try {
+            dataHandler.startHandle();
+            /* 将datFile状态置为解析成功 */
+            this.dataTransmissionTaskService.lambdaUpdate()
+                    .eq(BDataTransmissionTask::getId, taskId)
+                    .set(BDataTransmissionTask::getDatFileParseFlag, 2)
+                    .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                    .update();
+        } catch (Exception e) {
+            e.printStackTrace();
+            /* 将datFile状态置为解析失败 */
+            this.dataTransmissionTaskService.lambdaUpdate()
+                    .eq(BDataTransmissionTask::getId, taskId)
+                    .set(BDataTransmissionTask::getDatFileParseFlag, 3)
+                    .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                    .update();
+            log.error("数传文件{}解析失败", sourceFilePath);
+            return CommonResponse.error(e.getMessage());
         }
 
         /* 获取基础信息 */
@@ -98,27 +121,60 @@ public class DataTransmissionController {
 
         /* 生成定位数据 */
         String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File posFile = new File(outputFolderPath + "定位数据.dat");
         File newPosFile = new File(outputFolderPath + newPosName);
-        posFile.renameTo(newPosFile);
-        this.sendPosArriveMsg(newPosFile);
+        try {
+            FileUtils.copyFile(posFile, newPosFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (posFile.exists()) {
+            posFile.delete();
+        }
+        try {
+            this.sendPosArriveMsg(newPosFile);
+        } catch (Exception e) {
+            log.error("发送Pos文件到达通知失败");
+        }
 
         /* 生成载荷原始探测数据 */
         String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File occFile = new File(outputFolderPath + "科学数据.dat");
         File newOccFile = new File(outputFolderPath + newOccName);
-        occFile.renameTo(newOccFile);
-        this.sendOccArriveMsg(newOccFile);
+        try {
+            FileUtils.copyFile(occFile, newOccFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (occFile.exists()) {
+            occFile.delete();
+        }
+        try {
+            this.sendOccArriveMsg(newOccFile);
+        } catch (Exception e) {
+            log.error("发送Occ文件到达通知失败");
+        }
 
         /* 生成掩星探测仪工程参数 */
         String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getName(), " ");
+                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
-        tMxxFile.renameTo(newTMxxFile);
-        this.sendTMxxArriveMsg(newTMxxFile);
+        try {
+            FileUtils.copyFile(tMxxFile, newTMxxFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (tMxxFile.exists()) {
+            tMxxFile.delete();
+        }
+        try {
+            this.sendTMxxArriveMsg(newTMxxFile);
+        } catch (Exception e) {
+            log.error("发送TMxx文件到达通知失败");
+        }
 
         /* 生成数传数据元数据文件 */
         List<File> files = new ArrayList<File>() {
@@ -189,7 +245,7 @@ public class DataTransmissionController {
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));
     }
 
-    private void sendPosArriveMsg(File posFile) {
+    private void sendPosArriveMsg(File posFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -210,7 +266,7 @@ public class DataTransmissionController {
         System.out.println("发送Pos文件到达通知返回：" + result);
     }
 
-    private void sendOccArriveMsg(File occFile) {
+    private void sendOccArriveMsg(File occFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -231,7 +287,7 @@ public class DataTransmissionController {
         System.out.println("发送Occ文件到达通知返回：" + result);
     }
 
-    private void sendTMxxArriveMsg(File tMxxFile) {
+    private void sendTMxxArriveMsg(File tMxxFile) throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
