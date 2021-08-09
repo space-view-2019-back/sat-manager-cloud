@@ -1,8 +1,10 @@
 package com.ht.cloud.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BDataBlockType;
+import com.ht.cloud.entity.BDataBlockTypeDetail;
+import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
+import com.ht.cloud.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.utils.*;
 
 import java.time.Duration;
@@ -89,10 +91,9 @@ public class XMU1Instruction extends BaseInstruction {
         for (BInstructionBlockCategoryDetail categoryDetail : categoryDetailList) {/* 获取指令内容 */
             String instructionCode;
             String instructionOption = categoryDetail.getInstructionOption();
-            String instructionId;
             switch (categoryDetail.getInstructionType()) {
                 case 1: // 固定指令
-                    instructionId = instructionOption;
+                    instructionCode = instructionOption;
                     break;
                 case 2: // 可选指令:
                     String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
@@ -101,17 +102,14 @@ public class XMU1Instruction extends BaseInstruction {
                         if (instructionDefault == null) {
                             throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
                         }
-                        instructionId = instructionDefault;
+                        instructionCode = instructionDefault;
                     } else {
-                        instructionId = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
+                        instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
                     }
                     break;
                 default:
-                    throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
+                    throw new RuntimeException("指令块生成异常，不存在的instructionType！");
             }
-            instructionCode = JacksonUtil.parseObject(
-                    ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instructionId).toString()
-                    , BInstruction.class).getContent();
 
             /* 获取任务时间 */
             Integer offsetTime = categoryDetail.getOffsetTime();
@@ -197,9 +195,9 @@ public class XMU1Instruction extends BaseInstruction {
                 String content;
                 String valueOption = blockTypeDetail.getValueOption();
                 String valueDefault = blockTypeDetail.getValueDefault();
-                switch (blockTypeDetail.getValueDataType()) {
+                switch (blockTypeDetail.getValueType()) {
                     case 1: // 固定值
-                        content = StrUtil.padPre(valueDefault.toUpperCase(), hexLen, '0');
+                        content = StrUtil.padPre(valueOption.toUpperCase(), hexLen, '0');
                         break;
                     case 2: { // 可选值
                         String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);

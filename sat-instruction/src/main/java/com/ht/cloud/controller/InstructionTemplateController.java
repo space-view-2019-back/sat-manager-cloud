@@ -3,7 +3,6 @@ package com.ht.cloud.controller;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
@@ -78,15 +77,6 @@ public class InstructionTemplateController {
                                 .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
                                 .list();
                         blockCategory.setInstructionBlockCategoryDetailList(instructionBlockCategoryDetails);
-                        instructionBlockCategoryDetails.forEach(instructionBlockCategoryDetail -> {
-                            if (instructionBlockCategoryDetail.getInstructionType() == 1) {
-                                String insId = instructionBlockCategoryDetail.getInstructionOption();
-                                BInstruction instruction = JacksonUtil.parseObject(
-                                        ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, insId).toString()
-                                        , BInstruction.class);
-                                instructionBlockCategoryDetail.setInstruction(instruction);
-                            }
-                        });
                         break;
                     case 2:
                         List<RDataBlockInstructionCategoryType> dataBlockInstructionCategoryTypes = ServiceUtil.util.dataBlockInstructionCategoryTypeService.lambdaQuery()
