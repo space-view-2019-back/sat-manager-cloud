@@ -2,6 +2,9 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.DCustomizedEnumerate23;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,7 @@ import com.ht.cloud.entity.DCustomizedEnumerate23;
  */
 public interface DCustomizedEnumerate23Mapper extends BaseMapper<DCustomizedEnumerate23> {
 
+    @Select("SELECT * from d_customized_enumerate_23 where \"label\" in ('BatteryStatus','DataTransmissionStatus','StartPointPosition','SatelliteAttitude','LightConditions')\n" +
+            "and status = 1\n")
+    List<DCustomizedEnumerate23> queryByAllLabel();
 }
