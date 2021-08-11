@@ -16,7 +16,10 @@ import java.util.List;
  */
 public interface DCustomizedEnumerate23Mapper extends BaseMapper<DCustomizedEnumerate23> {
 
-    @Select("SELECT * from d_customized_enumerate_23 where \"label\" in ('BatteryStatus','DataTransmissionStatus','StartPointPosition','SatelliteAttitude','LightConditions')\n" +
-            "and status = 1\n")
-    List<DCustomizedEnumerate23> queryByAllLabel();
+    @Select("SELECT * from d_customized_enumerate_23 \n" +
+            "where \n" +
+            "label in ('BatteryStatus','DataTransmissionStatus','StartPointPosition','SatelliteAttitude','LightConditions')\n" +
+            "and status = 1\n" +
+            "and satellite_id = #{satelliteId}")
+    List<DCustomizedEnumerate23> queryByAllLabel(Long satelliteId);
 }

@@ -30,7 +30,7 @@ public class DCustomizedEnumerate23ServiceImpl extends ServiceImpl<DCustomizedEn
     }
 
     @Override
-    public List<DCustomizedEnumerate23> queryByAllLabel() {
-        return enumerate23Mapper.queryByAllLabel();
+    public List<DCustomizedEnumerate23> queryByAllLabel(Long satelliteId) {
+        return enumerate23Mapper.queryByAllLabel(satelliteId);
     }
 }

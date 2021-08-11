@@ -66,75 +66,80 @@ public class PlanAndStatusController {
      * @return
      */
     @RequestMapping("/querySatStatus")
-    public CommonResponse<Map<String, Object>> querySatStatus() {
+    public CommonResponse<Map<String, Map<String, Object>>> querySatStatus(Long[] satelliteIds) {
+        Map<String, Map<String, Object>> queryMap = new HashMap<>();
         Map<String, Object> map = new HashMap<>();
         //获取蓄电池组状态
-        List<DCustomizedEnumerate23> enumerate23s = idCustomizedEnumerate23Service.queryByAllLabel();
-        if (enumerate23s.size() > 0) {
-            for (DCustomizedEnumerate23 enumerate23 : enumerate23s) {
-                List<Long> ids = stringToLong(enumerate23.getValue());
-                switch (enumerate23.getLabel()) {
-                    case "BatteryStatus":
-                        for (Long id : ids) {
-                            BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                            Double paramValue = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
-                            Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
-                            map.put("蓄电池状态", deep);
-                        }
-                        break;
-                    case "DataTransmissionStatus":
-                        Double record = 0.0;
-                        Double playback = 0.0;
-                        Double total = 65535.0;
-                        for (Long id : ids) {
-                            BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                            if (param.getParaName().equals("固存回放地址")) {
-                                playback = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
-                            } else if (param.getParaName().equals("固存记录地址")) {
-                                record = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+        for (Long satelliteId : satelliteIds) {
+            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
+            List<DCustomizedEnumerate23> enumerate23s = idCustomizedEnumerate23Service.queryByAllLabel(satelliteId);
+            if (enumerate23s.size() > 0) {
+                for (DCustomizedEnumerate23 enumerate23 : enumerate23s) {
+                    List<Long> ids = stringToLong(enumerate23.getValue());
+                    switch (enumerate23.getLabel()) {
+                        case "BatteryStatus":
+                            for (Long id : ids) {
+                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                Double paramValue = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+                                Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
+                                map.put("蓄电池状态", deep);
                             }
-                        }
-                        Double dataTransmissionStatus = 0.0;
-                        if (null != record && null != playback) {
-                            if (record > playback) {
-                                dataTransmissionStatus = ((record + 1) + (total - playback)) / total;
-                                map.put("数传固存状态", dataTransmissionStatus);
-                            } else if (record < playback) {
-                                dataTransmissionStatus = (playback - record) / total;
-                                map.put("数传固存状态", dataTransmissionStatus);
-                            } else {
-                                map.put("数传固存状态", 0.0);
+                            break;
+                        case "DataTransmissionStatus":
+                            Double record = 0.0;
+                            Double playback = 0.0;
+                            Double total = 65535.0;
+                            for (Long id : ids) {
+                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                if (param.getParaName().equals("固存回放地址")) {
+                                    playback = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+                                } else if (param.getParaName().equals("固存记录地址")) {
+                                    record = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+                                }
                             }
-                        }
-                        break;
-                    case "StartPointPosition":
-                        String[] arr = new String[2];
-                        String latitude = "";
-                        String longitude = "";
-                        for (Long id : ids) {
-                            BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                            if ("星下点地理纬度".equals(param.getParaName())) {
-                                latitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
-                            } else if ("星下点地理经度".equals(param.getParaName())) {
-                                longitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
+                            Double dataTransmissionStatus = 0.0;
+                            if (null != record && null != playback) {
+                                if (record > playback) {
+                                    dataTransmissionStatus = ((record + 1) + (total - playback)) / total;
+                                    map.put("数传固存状态", dataTransmissionStatus);
+                                } else if (record < playback) {
+                                    dataTransmissionStatus = (playback - record) / total;
+                                    map.put("数传固存状态", dataTransmissionStatus);
+                                } else {
+                                    map.put("数传固存状态", 0.0);
+                                }
                             }
-                        }
-                        arr[0] = latitude;
-                        arr[1] = longitude;
-                        map.put("星下点位置", Arrays.toString(arr));
-                        break;
-                    case "SatelliteAttitude":
-                    case "LightConditions":
-                        for (Long id : ids) {
-                            BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                            BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
-                            map.put(param.getParaName(), paramData.getParamValueDetail());
-                        }
-                        break;
+                            break;
+                        case "StartPointPosition":
+                            String[] arr = new String[2];
+                            String latitude = "";
+                            String longitude = "";
+                            for (Long id : ids) {
+                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                if ("星下点地理纬度".equals(param.getParaName())) {
+                                    latitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
+                                } else if ("星下点地理经度".equals(param.getParaName())) {
+                                    longitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
+                                }
+                            }
+                            arr[0] = latitude;
+                            arr[1] = longitude;
+                            map.put("星下点位置", Arrays.toString(arr));
+                            break;
+                        case "SatelliteAttitude":
+                        case "LightConditions":
+                            for (Long id : ids) {
+                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
+                                map.put(param.getParaName(), paramData.getParamValueDetail());
+                            }
+                            break;
+                    }
                 }
+                queryMap.put(satellite.getCnName(), map);
             }
         }
-        return CommonResponse.success(map);
+        return CommonResponse.success(queryMap);
     }
 
     //String 转List<Long>

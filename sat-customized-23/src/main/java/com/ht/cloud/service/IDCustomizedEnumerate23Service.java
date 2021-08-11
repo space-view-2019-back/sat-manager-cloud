@@ -16,5 +16,5 @@ import java.util.List;
 public interface IDCustomizedEnumerate23Service extends IService<DCustomizedEnumerate23> {
     String getValue(String labelName);
 
-    List<DCustomizedEnumerate23> queryByAllLabel();
+    List<DCustomizedEnumerate23> queryByAllLabel(Long satelliteId);
 }
