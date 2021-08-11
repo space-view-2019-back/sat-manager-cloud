@@ -70,21 +70,44 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBParam() {
-        final Long satelliteId = 1L;
+        final Long satelliteId = 7L;
         List<PGBParam> pgParams = pgIBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
         List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
             /* 若PG库中无对应卫星参数，则直接迁移 */
             List<PGBParam> pgbParamsToSave = new ArrayList<>();
             msParams.forEach(msParam -> {
+                int actualByteLen = 0;
+                Integer offset1 = msParam.getOffset1();
+                actualByteLen = offset1 > -1 ? 1 : actualByteLen;
+                Integer offset2 = msParam.getOffset2();
+                actualByteLen = offset2 > -1 ? 2 : actualByteLen;
+                Integer offset3 = msParam.getOffset3();
+                actualByteLen = offset3 > -1 ? 3 : actualByteLen;
+                Integer offset4 = msParam.getOffset4();
+                actualByteLen = offset4 > -1 ? 4 : actualByteLen;
+
+                String paraCode = msParam.getParaCode();
+                Integer scheduledByteLen = msParam.getParaLen();
+                String paraMask = msParam.getParaMask();
+                String paraName = msParam.getParaName();
+                if (actualByteLen != scheduledByteLen) {
+                    log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
+                    scheduledByteLen = actualByteLen;
+                }
+                String tempParaMask = paraMask.replaceAll("0x", "");
+                if (tempParaMask.length() >> 1 != actualByteLen) {
+                    log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
+                }
+
                 PGBParam tempPGParam = new PGBParam();
-                tempPGParam.setParaCode(msParam.getParaCode());
-                tempPGParam.setParaName(msParam.getParaName());
+                tempPGParam.setParaCode(paraCode);
+                tempPGParam.setParaName(paraName);
                 tempPGParam.setParaValueType(msParam.getParaValueType());
                 tempPGParam.setRawValueType(msParam.getRawValueType());
-                tempPGParam.setParaLen(msParam.getParaLen());
-                tempPGParam.setParaOffset(msParam.getOffset1());
-                tempPGParam.setParaMask(msParam.getParaMask());
+                tempPGParam.setParaLen(scheduledByteLen);
+                tempPGParam.setParaOffset(offset1);
+                tempPGParam.setParaMask(paraMask);
                 tempPGParam.setProcId(msParam.getProcId());
                 tempPGParam.setProcDesc(msParam.getProcDesc());
                 tempPGParam.setUpdateTime(msParam.getUpdateTime());
@@ -96,25 +119,48 @@ public class SatDataMigrateApplicationTests {
             });
             pgIBParamService.saveBatch(pgbParamsToSave);
         } else {
+            /* 若PG库中有对应卫星参数，则保留原参数id迁移 */
             /* 删除pg库中老数据 */
             pgIBParamService.lambdaUpdate().eq(PGBParam::getSatelliteId, satelliteId).remove();
             /* 若PG库中有对应卫星参数，则迁移时不重新生成id，保留pg中原参数id */
             Map<String, Long> pgCodeIdMap = pgParams.stream().collect(Collectors.toMap(PGBParam::getParaCode, PGBParam::getId));
             List<PGBParam> pgbParamsToSave = new ArrayList<>();
             msParams.forEach(msParam -> {
-                PGBParam tempPGParam = new PGBParam();
+                int actualByteLen = 0;
+                Integer offset1 = msParam.getOffset1();
+                actualByteLen = offset1 > -1 ? 1 : actualByteLen;
+                Integer offset2 = msParam.getOffset2();
+                actualByteLen = offset2 > -1 ? 2 : actualByteLen;
+                Integer offset3 = msParam.getOffset3();
+                actualByteLen = offset3 > -1 ? 3 : actualByteLen;
+                Integer offset4 = msParam.getOffset4();
+                actualByteLen = offset4 > -1 ? 4 : actualByteLen;
+
                 String paraCode = msParam.getParaCode();
+                Integer scheduledByteLen = msParam.getParaLen();
+                String paraMask = msParam.getParaMask();
+                String paraName = msParam.getParaName();
+                if (actualByteLen != scheduledByteLen) {
+                    log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
+                    scheduledByteLen = actualByteLen;
+                }
+                String tempParaMask = paraMask.replaceAll("0x", "");
+                if (tempParaMask.length() >> 1 != actualByteLen) {
+                    log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
+                }
+
+                PGBParam tempPGParam = new PGBParam();
                 Long pgOriginId = pgCodeIdMap.get(paraCode);
                 if (pgOriginId != null) {
                     tempPGParam.setId(pgOriginId);
                 }
                 tempPGParam.setParaCode(paraCode);
-                tempPGParam.setParaName(msParam.getParaName());
+                tempPGParam.setParaName(paraName);
                 tempPGParam.setParaValueType(msParam.getParaValueType());
                 tempPGParam.setRawValueType(msParam.getRawValueType());
-                tempPGParam.setParaLen(msParam.getParaLen());
-                tempPGParam.setParaOffset(msParam.getOffset1());
-                tempPGParam.setParaMask(msParam.getParaMask());
+                tempPGParam.setParaLen(scheduledByteLen);
+                tempPGParam.setParaOffset(offset1);
+                tempPGParam.setParaMask(paraMask);
                 tempPGParam.setProcId(msParam.getProcId());
                 tempPGParam.setProcDesc(msParam.getProcDesc());
                 tempPGParam.setUpdateTime(msParam.getUpdateTime());
@@ -133,7 +179,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurve() {
-        final Long satelliteId = 1L;
+        final Long satelliteId = 11L;
         /* 移除pg原数据 */
         pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurve  */
@@ -157,7 +203,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurvePoint() {
-        final Long satelliteId = 1L;
+        final Long satelliteId = 11L;
         /* 移除pg原数据 */
         pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurvePoint  */
@@ -181,7 +227,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBPackage() {
-        final Long satelliteId = 1L;
+        final Long satelliteId = 11L;
         /* 移除pg原数据 */
         pgBPackageService.lambdaUpdate().eq(PGBPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
@@ -207,7 +253,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBSpec() {
-        final Long satelliteId = 1L;
+        final Long satelliteId = 11L;
         /* 移除pg原数据 */
         pgBSpecService.lambdaUpdate().eq(PGBSpec::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BSpec  */
@@ -236,7 +282,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCommand() {
-        final Long satelliteId = 2L;
+        final Long satelliteId = 11L;
         final String indirectInstructionSign = "20060001"; // 间接指令的标志
         /* 移除pg中原数据 */
         pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
