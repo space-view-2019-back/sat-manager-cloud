@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
@@ -142,4 +143,15 @@ public class BDataTransmissionTask implements Serializable {
      * 最近更新时间
      */
     private LocalDateTime updateTime;
+    /*==================自定义字段=================*/
+    /**
+     * 卫星对象
+     */
+    @TableField(exist = false)
+    private BSatellite satellite;
+    /**
+     * 地面站对象
+     */
+    @TableField(exist = false)
+    private BStation station;
 }

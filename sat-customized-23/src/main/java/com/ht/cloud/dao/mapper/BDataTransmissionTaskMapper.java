@@ -1,11 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.bo.PlanInfosBO;
 import com.ht.cloud.entity.BDataTransmissionTask;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * <p>
@@ -17,5 +13,4 @@ import java.util.List;
  */
 public interface BDataTransmissionTaskMapper extends BaseMapper<BDataTransmissionTask> {
 
-    List<PlanInfosBO> queryInfo(long satId, long stationId, LocalDateTime scheduleStartTime, LocalDateTime scheduleEndTime);
 }

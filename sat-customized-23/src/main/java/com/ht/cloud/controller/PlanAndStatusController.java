@@ -2,11 +2,15 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.util.IdUtil;
 import com.google.common.collect.Lists;
-import com.ht.cloud.bo.*;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.MissionDemands;
+import com.ht.cloud.bo.PolygonBO;
+import com.ht.cloud.bo.ReceiveInfos;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.TypeEnums;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.beanutils.ConvertUtils;
@@ -155,33 +159,21 @@ public class PlanAndStatusController {
      * 地面站接收计划信息接口 6.3.3
      */
     @RequestMapping("receiveTask")
-    public CommonResponse<Map<Long, List<PlanInfosBO>>> receiveTask(String[] satelliteIds, String[] stationIds, String startTime, String endTime) {
+    public CommonResponse<Map<Long, List<BDataTransmissionTask>>> receiveTask(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
         //参数处理
-        if (satelliteIds.length == 0) {
-            return CommonResponse.validateError("无卫星id");
+        List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
+                .in(null != satelliteIds && satelliteIds.length > 0, BDataTransmissionTask::getSatelliteId, satelliteIds)
+                .in(null != stationIds && stationIds.length > 0, BDataTransmissionTask::getStationId, stationIds)
+                .le(!"".equals(endTime) && null != endTime, BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
+                .ge(!"".equals(startTime) && null != startTime, BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime)).list();
+        for (BDataTransmissionTask dataTransmissionTask : dataTransmissionTasks) {
+            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, dataTransmissionTask.getSatelliteId()).select(BSatellite::getId, BSatellite::getCnName).one();
+            BStation station = stationService.lambdaQuery().eq(BStation::getId, dataTransmissionTask.getStationId())
+                    .select(BStation::getId, BStation::getName, BStation::getLongitude, BStation::getLatitude, BStation::getAltitude).one();
+            dataTransmissionTask.setSatellite(satellite);
+            dataTransmissionTask.setStation(station);
         }
-        if (0 == stationIds.length) {
-            return CommonResponse.validateError("无地面站id");
-        }
-        long[] satIds = (long[]) ConvertUtils.convert(satelliteIds, long.class);
-        long[] stationIds1 = (long[]) ConvertUtils.convert(stationIds, long.class);
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        LocalDateTime scheduleStartTime = LocalDateTime.parse(startTime, df);
-        LocalDateTime scheduleEndTime = LocalDateTime.parse(endTime, df);
-        List<PlanInfosBO> planInfos = new ArrayList<>();
-        for (long satId : satIds) {
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satId).select(BSatellite::getId, BSatellite::getCnName).one();
-            for (long stationId : stationIds1) {
-                List<PlanInfosBO> telemetryPlan = transmissionTaskService.queryInfo(satId, stationId, scheduleStartTime, scheduleEndTime);
-                planInfos.addAll(telemetryPlan);
-                for (PlanInfosBO planInfo : planInfos) {
-                    BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).select(BStation::getId, BStation::getAltitude, BStation::getLongitude, BStation::getAltitude).one();
-                    planInfo.setStation(station);
-                    planInfo.setSatellite(satellite);
-                }
-            }
-        }
-        Map<Long, List<PlanInfosBO>> map = planInfos.stream().collect(Collectors.groupingBy(PlanInfosBO::getId));
+        Map<Long, List<BDataTransmissionTask>> map = dataTransmissionTasks.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getId));
         return CommonResponse.success(map);
     }
 
