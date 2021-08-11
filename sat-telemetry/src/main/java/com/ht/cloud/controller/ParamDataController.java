@@ -200,7 +200,7 @@ public class ParamDataController {
         /* 历史数据查询 */
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
         lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValueDetail, BParamData::getErrorFlag
-                , BParamData::getSatelliteTime, BParamData::getParamId, BParamData::getSatelliteId);
+                , BParamData::getSatelliteTime, BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId);
         lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
         switch (timeType) {
             case 2:
