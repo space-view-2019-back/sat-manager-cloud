@@ -102,7 +102,7 @@ public class XMU1Instruction extends BaseInstruction {
                         if (instructionDefault == null) {
                             throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
                         }
-                        instructionCode = instructionDefault;
+                        instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(instructionDefault).toString();
                     } else {
                         instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
                     }
@@ -205,7 +205,7 @@ public class XMU1Instruction extends BaseInstruction {
                             if (valueDefault == null) {
                                 throw new RuntimeException("数据块生成异常，可选数据块默认值为空！");
                             }
-                            content = valueDefault;
+                            content = JacksonUtil.parseObject(valueOption, HashMap.class).get(valueDefault).toString();
                         } else {
                             content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
                         }
