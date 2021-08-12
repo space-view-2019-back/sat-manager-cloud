@@ -48,6 +48,8 @@ public class PlanAndStatusController {
     private IBTleService ibTleService;
     @Autowired
     private IDCustomizedEnumerate23Service idCustomizedEnumerate23Service;
+    @Autowired
+    private IRSatelliteStationService satelliteStationService;
 
 
     /**
@@ -160,9 +162,18 @@ public class PlanAndStatusController {
      */
     @RequestMapping("receiveTask")
     public CommonResponse<Map<Long, List<BDataTransmissionTask>>> receiveTask(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
+        if (null == satelliteIds || satelliteIds.length == 0) {
+            return CommonResponse.validateError("请输入卫星ID");
+        }
+        if ("" == startTime) {
+            return CommonResponse.validateError("请输入开始时间");
+        }
+        if ("" == endTime) {
+            return CommonResponse.validateError("请输入结束时间");
+        }
         //参数处理
         List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
-                .in(null != satelliteIds && satelliteIds.length > 0, BDataTransmissionTask::getSatelliteId, satelliteIds)
+                .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
                 .in(null != stationIds && stationIds.length > 0, BDataTransmissionTask::getStationId, stationIds)
                 .le(!"".equals(endTime) && null != endTime, BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
                 .ge(!"".equals(startTime) && null != startTime, BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime)).list();
@@ -186,41 +197,59 @@ public class PlanAndStatusController {
      * @return
      */
     @RequestMapping("/stationReceivePlanStatisticsInfo")
-    public CommonResponse<Map<String, List<ReceiveInfos>>> stationReceivePlanStatisticsInfo(long[] stationIds, String startTime, String endTime) {
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        LocalDateTime startTime1 = LocalDateTime.parse(startTime, df);
-        LocalDateTime endTime1 = LocalDateTime.parse(endTime, df);
+    public CommonResponse<Map<String, List<ReceiveInfos>>> stationReceivePlanStatisticsInfo(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
+        if (null == satelliteIds || satelliteIds.length == 0) {
+            return CommonResponse.validateError("请输入卫星ID");
+        }
+        if ("".equals(startTime)) {
+            return CommonResponse.validateError("请输入正确的开始时间");
+        }
+        if ("".equals(endTime)) {
+            return CommonResponse.validateError("请输入正确的结束时间");
+        }
+        LocalDateTime scheduledStartTime = DateUtil.parseLocalDateTime(startTime);
+        LocalDateTime scheduledEndTime = DateUtil.parseLocalDateTime(endTime);
         List<ReceiveInfos> receiveInfos = new ArrayList<>();
         if (null != stationIds && stationIds.length > 0) {
-            for (long stationId : stationIds) {
-                ReceiveInfos receiveInfos1 = new ReceiveInfos();
-                BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
-                receiveInfos1.setStationName(station.getName());
-                int totalCount = transmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getStationId, stationId)
-                        .between(BDataTransmissionTask::getScheduledStartTime, startTime1, endTime1).count();
-                int remainedCount = transmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getStationId, stationId)
-                        .eq(BDataTransmissionTask::getActualStartTime, null)
-                        .between(BDataTransmissionTask::getScheduledStartTime, startTime1, endTime1).count();
-                receiveInfos1.setTotalCount(totalCount);
-                receiveInfos1.setRemainedCount(remainedCount);
-                receiveInfos1.setPassedCount(totalCount - remainedCount);
-                receiveInfos.add(receiveInfos1);
+            for (long satelliteId : satelliteIds) {
+                for (Long stationId : stationIds) {
+                    ReceiveInfos receiveInfos1 = new ReceiveInfos();
+                    BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
+                    receiveInfos1.setStationName(station.getName());
+                    List<BDataTransmissionTask> totalCount = transmissionTaskService.lambdaQuery()
+                            .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                            .eq(BDataTransmissionTask::getStationId, stationId)
+                            .le(null != scheduledEndTime, BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
+                            .ge(null != scheduledStartTime, BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
+                            .list();
+                    List<BDataTransmissionTask> remainedCount = transmissionTaskService.queryRemainedTask(satelliteId, stationId, scheduledStartTime, scheduledEndTime);
+                    List<BDataTransmissionTask> passedCount = transmissionTaskService.queryPassedTask(satelliteId, stationId, scheduledStartTime, scheduledEndTime);
+                    receiveInfos1.setStationName(station.getName());
+                    receiveInfos1.setTotalCount(totalCount.size());
+                    receiveInfos1.setRemainedCount(remainedCount.size());
+                    receiveInfos1.setPassedCount(passedCount.size());
+                    receiveInfos.add(receiveInfos1);
+                }
             }
             Map<String, List<ReceiveInfos>> map = receiveInfos.stream().collect(Collectors.groupingBy(ReceiveInfos::getStationName));
             return CommonResponse.success(map);
         } else {
-            List<BStation> stations = stationService.list();
-            for (BStation station : stations) {
+            List<RSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery().in(RSatelliteStation::getSatelliteId, satelliteIds).list();
+            for (RSatelliteStation satelliteStation : satelliteStations) {
                 ReceiveInfos receiveInfos1 = new ReceiveInfos();
+                BStation station = stationService.lambdaQuery().eq(BStation::getId, satelliteStation.getStationId()).one();
+                List<BDataTransmissionTask> totalCount = transmissionTaskService.lambdaQuery()
+                        .eq(BDataTransmissionTask::getSatelliteId, satelliteStation.getSatelliteId())
+                        .eq(BDataTransmissionTask::getStationId, satelliteStation.getStationId())
+                        .le(null != scheduledEndTime, BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
+                        .ge(null != scheduledStartTime, BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
+                        .list();
+                List<BDataTransmissionTask> remainedCount = transmissionTaskService.queryRemainedTask(satelliteStation.getSatelliteId(), satelliteStation.getStationId(), scheduledStartTime, scheduledEndTime);
+                List<BDataTransmissionTask> passedCount = transmissionTaskService.queryPassedTask(satelliteStation.getSatelliteId(), satelliteStation.getStationId(), scheduledStartTime, scheduledEndTime);
                 receiveInfos1.setStationName(station.getName());
-                int totalCount = transmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getStationId, station.getId())
-                        .between(BDataTransmissionTask::getScheduledStartTime, startTime1, endTime1).count();
-                int remainedCount = transmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getStationId, station.getId())
-                        .eq(BDataTransmissionTask::getActualStartTime, null)
-                        .between(BDataTransmissionTask::getScheduledStartTime, startTime1, endTime1).count();
-                receiveInfos1.setTotalCount(totalCount);
-                receiveInfos1.setRemainedCount(remainedCount);
-                receiveInfos1.setPassedCount(totalCount - remainedCount);
+                receiveInfos1.setTotalCount(totalCount.size());
+                receiveInfos1.setRemainedCount(remainedCount.size());
+                receiveInfos1.setPassedCount(passedCount.size());
                 receiveInfos.add(receiveInfos1);
             }
             Map<String, List<ReceiveInfos>> map = receiveInfos.stream().collect(Collectors.groupingBy(ReceiveInfos::getStationName));
@@ -234,6 +263,9 @@ public class PlanAndStatusController {
     @RequestMapping("/urgentTask")
     public CommonResponse urgentTask(String missionDemands) {
         MissionDemands demands = JacksonUtil.parseObject(missionDemands, MissionDemands.class);
+        if (null == demands.getSatelliteId()) {
+            return CommonResponse.validateError("请指定卫星id");
+        }
         BUrgentTask bUrgentTask = new BUrgentTask();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         //获取左上角和右下角经纬度
@@ -270,7 +302,7 @@ public class PlanAndStatusController {
         bUrgentTask.setPriority(1L);
         bUrgentTask.setCloudPercent(0.05);
         bUrgentTask.setUserId(35L);
-        bUrgentTask.setSatelliteId(1L);
+        bUrgentTask.setSatelliteId(demands.getSatelliteId());
         urgentTaskService.saveUrgentTask(bUrgentTask);
         return CommonResponse.success();
     }
@@ -279,12 +311,18 @@ public class PlanAndStatusController {
      * 地面站状态接口 6.3.6
      */
     @RequestMapping("/stationStatus")
-    public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] stationIds) {
-        if (null != stationIds && stationIds.length > 0) {
+    public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] satelliteIds, Long[] stationIds) {
+        if (null == satelliteIds || satelliteIds.length == 0) {
+            return CommonResponse.validateError("请输入卫星ID");
+        }
+        if (null == stationIds) {
+            List<RSatelliteStation> satelliteStations = satelliteStationService.lambdaQuery()
+                    .in(RSatelliteStation::getSatelliteId, satelliteIds)
+                    .in(null != stationIds && stationIds.length > 0, RSatelliteStation::getStationId, stationIds).list();
             List<BStation> stations = new ArrayList<>();
-            for (long id : stationIds) {
+            for (RSatelliteStation satelliteStation : satelliteStations) {
                 BStation station = stationService.lambdaQuery()
-                        .eq(BStation::getId, id)
+                        .eq(BStation::getId, satelliteStation.getStationId())
                         .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
                         .one();
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
@@ -293,19 +331,24 @@ public class PlanAndStatusController {
                 station.setConnectionStatus(null == obj);
                 stations.add(station);
             }
-            Map<Long, List<BStation>> map = stations.stream().collect(Collectors.groupingBy(BStation::getProviderId));
+            List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
+            Map<Long, List<BStation>> map = stations1.stream().collect(Collectors.groupingBy(BStation::getProviderId));
             return CommonResponse.success(map);
         } else {
-            List<BStation> stations = stationService.lambdaQuery()
-                    .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
-                    .list();
-            for (BStation station : stations) {
+            List<BStation> stations = new ArrayList<>();
+            for (Long stationId : stationIds) {
+                BStation station = stationService.lambdaQuery()
+                        .eq(BStation::getId, stationId)
+                        .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
+                        .one();
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
                 station.setProvider(provider);
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
                 station.setConnectionStatus(null == obj);
+                stations.add(station);
             }
-            Map<Long, List<BStation>> map = stations.stream().collect(Collectors.groupingBy(BStation::getProviderId));
+            List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
+            Map<Long, List<BStation>> map = stations1.stream().collect(Collectors.groupingBy(BStation::getProviderId));
             return CommonResponse.success(map);
         }
     }

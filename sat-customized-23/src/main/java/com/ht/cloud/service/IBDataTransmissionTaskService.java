@@ -3,6 +3,9 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BDataTransmissionTask;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * <p>
  * 服务类
@@ -13,4 +16,7 @@ import com.ht.cloud.entity.BDataTransmissionTask;
  */
 public interface IBDataTransmissionTaskService extends IService<BDataTransmissionTask> {
 
+    List<BDataTransmissionTask> queryPassedTask(long satelliteId, Long stationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime);
+
+    List<BDataTransmissionTask> queryRemainedTask(long satelliteId, Long stationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime);
 }
