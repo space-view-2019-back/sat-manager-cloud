@@ -1,21 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.crypto.SecureUtil;
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -25,6 +9,45 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.entity.BFileHistory;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRStationDetailService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.FileUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.HttpClientUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SecretkeyUtils;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -64,14 +87,17 @@ public class StationController {
         String name = station.getName();
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
-                .eq(status != null, BStation::getStatus, status)
                 .eq(providerId != null, BStation::getProviderId, providerId)
                 .like(null != name, BStation::getName, name)
                 .orderByAsc(BStation::getId).list();
+        List<BStation> retStaList = new ArrayList<>();
         /* 获取地面站频段和功能信息 */
         stations.forEach(item -> {
             List<RStationDetail> details = stationDetailService.lambdaQuery()
-                    .eq(RStationDetail::getStationId, item.getId()).list();
+                    .eq(RStationDetail::getStationId, item.getId()).eq(status != null, RStationDetail::getIsEnabled, status).list();
+            if(CollectionUtil.isEmpty(details)) {
+                return;
+            }
             HashSet<String> frequencyChannels = new HashSet<>();
             HashSet<String> functions = new HashSet<>();
             BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, item.getProviderId()).one();
@@ -87,8 +113,9 @@ public class StationController {
             item.setFrequencyChannels(frequencyChannels);
             item.setFunctions(functions);
             item.setStationDetails(details);
+            retStaList.add(item);
         });
-        return CommonResponse.success(stations);
+        return CommonResponse.success(retStaList);
     }
 
     /**
@@ -135,6 +162,7 @@ public class StationController {
             update.set(BStation::getDescription, description);
         }
         update.in(BStation::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
+        
         return CommonResponse.success();
     }
 
@@ -145,8 +173,21 @@ public class StationController {
      */
     @RequestMapping("/changeDetailStatus")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids, @RequestParam("isEnabled") boolean isEnabled) {
+        List<Long> staIds =  Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList());
         LambdaUpdateChainWrapper<RStationDetail> update = stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
-        update.in(RStationDetail::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
+        update.in(RStationDetail::getId,staIds).update();
+        List<RStationDetail> curStaList = stationDetailService.lambdaQuery().in(RStationDetail::getId,staIds).list();
+        if(CollectionUtil.isNotEmpty(curStaList)) {
+            RStationDetail firstSta = curStaList.get(0);
+            List<RStationDetail> allStaList = stationDetailService.lambdaQuery().in(RStationDetail::getStationId,firstSta.getStationId()).list();
+            boolean staHdrStatus = false;
+            for (RStationDetail satDtl : allStaList) {
+                if(satDtl.getIsEnabled()) {
+                    staHdrStatus = satDtl.getIsEnabled();
+                }
+            }
+            stationService.lambdaUpdate().eq(BStation::getId, firstSta.getStationId()).set(BStation::getStatus, staHdrStatus).update();
+        }
         return CommonResponse.success();
     }
 
