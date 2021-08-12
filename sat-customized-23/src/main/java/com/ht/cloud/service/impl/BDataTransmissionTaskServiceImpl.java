@@ -1,7 +1,6 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.PlanInfosBO;
 import com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
@@ -21,12 +20,16 @@ import java.util.List;
  */
 @Service
 public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmissionTaskMapper, BDataTransmissionTask> implements IBDataTransmissionTaskService {
-
     @Autowired
     private BDataTransmissionTaskMapper taskMapper;
 
     @Override
-    public List<PlanInfosBO> queryInfo(long satId, long stationId, LocalDateTime scheduleStartTime, LocalDateTime scheduleEndTime) {
-        return taskMapper.queryInfo(satId, stationId, scheduleStartTime, scheduleEndTime);
+    public List<BDataTransmissionTask> queryPassedTask(long satelliteId, Long stationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime) {
+        return taskMapper.queryPassedTask(satelliteId, stationId, scheduledStartTime, scheduledEndTime);
+    }
+
+    @Override
+    public List<BDataTransmissionTask> queryRemainedTask(long satelliteId, Long stationId, LocalDateTime scheduledStartTime, LocalDateTime scheduledEndTime) {
+        return taskMapper.queryRemainedTask(satelliteId, stationId, scheduledStartTime, scheduledEndTime);
     }
 }

@@ -83,6 +83,16 @@ public class SUser implements Serializable {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime loginTime;
 
+    /**
+     * 用户座机
+     */
+    private String telephone;
+    /**
+     * 用户职位
+     */
+    private String position;
+
+
     /*====================================自定义参数==================================*/
     /**
      * 用户拥有的角色id

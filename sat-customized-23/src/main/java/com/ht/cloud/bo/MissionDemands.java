@@ -1,6 +1,5 @@
 package com.ht.cloud.bo;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 @Data
@@ -21,4 +20,8 @@ public class MissionDemands {
      * 区域右下角位置经纬度
      */
     private Number[] rightBottom;
+    /**
+     * 指定卫星id
+     */
+    private Long satelliteId;
 }
