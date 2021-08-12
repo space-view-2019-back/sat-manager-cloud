@@ -325,7 +325,7 @@ public class PlanAndStatusController {
                         .eq(BStation::getId, satelliteStation.getStationId())
                         .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
                         .one();
-                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
+                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
                 station.setConnectionStatus(null == obj);
@@ -341,7 +341,7 @@ public class PlanAndStatusController {
                         .eq(BStation::getId, stationId)
                         .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
                         .one();
-                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).one();
+                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
                 station.setConnectionStatus(null == obj);
