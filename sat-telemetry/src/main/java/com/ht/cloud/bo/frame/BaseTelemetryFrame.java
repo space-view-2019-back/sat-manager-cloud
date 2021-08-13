@@ -1,17 +1,5 @@
 package com.ht.cloud.bo.frame;
 
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import org.apache.rocketmq.client.producer.SendCallback;
-import org.apache.rocketmq.client.producer.SendResult;
-
-import java.util.Collections;
-import java.util.HashSet;
-
 /**
  * @program: sat_manager
  * @description: 遥测帧接口

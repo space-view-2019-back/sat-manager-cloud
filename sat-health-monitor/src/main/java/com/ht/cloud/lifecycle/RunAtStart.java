@@ -49,9 +49,7 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
         /* 另启动一个线程用于数据同步 */
-        new Thread(() -> {
-            this.synchronizeParamDataToPg();
-        }).start();
+        new Thread(this::synchronizeParamDataToPg).start();
         this.partitionBParamDataTable();
         this.partitionBParamDataParamIdTable();
     }

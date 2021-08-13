@@ -1,12 +1,10 @@
 package com.ht.cloud.bo.pkg;
 
-import cn.hutool.core.util.IdUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
@@ -15,9 +13,6 @@ import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.client.producer.SendCallback;
-import org.apache.rocketmq.client.producer.SendResult;
-import org.apache.rocketmq.client.producer.SendStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -44,15 +39,19 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     private String version;                     // 版本号(Bin)
     private String type;                        // 类型，用于与遥控包区分(Bin)
     private String subHeaderSign;               // 副导头标识(Bin)
+
     /* 应用过程识别中包含字段 */
     private String packageContentType;          // 应用过程识别(包内容种类),二进制
     private String delayFlag;                   // 延时遥测标志(Bin)
     private String packageType;                 // 遥测包种类(Bin)
+
     /* 包顺序控制区 */
     private String groupSign;                   // 分组标志(Bin)
     private String packageCount;                // 包顺序计数(Bin)
+
     /* 包长 */
     private String packageLen;                  // 包长(Bin)
+
     /* 包数据域 */
     private String packageData;                 // 包数据域(Bin)
 
@@ -63,19 +62,18 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
     List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
 
-
     public SuSatTypeTelemetryPackage() {
     }
 
     @Override
-    public void unpack() {
+    public List<BParamData> unpack(LocalDateTime paramInsertTime) {
         /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
         long satelliteId = this.frame.getSatelliteId();
         Object pkgParams = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), this.bPackage.getPkgCode());
         if (pkgParams == null) {
-            log.info("{},无此类型包（{}）参数", satelliteCnName, this.bPackage.getPkgCode());
-            return;
+            log.error("{},无此类型包（{}）参数", satelliteCnName, this.bPackage.getPkgCode());
+            return new ArrayList<>();
         }
         List<BParam> params = JacksonUtil.parseObject(pkgParams.toString(), new TypeReference<List<BParam>>() {
         });
@@ -106,8 +104,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         }
 
         /* 获取当时星时 */
-        Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
-                , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
+        Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
         if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
             log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", satelliteCnName);
             Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
@@ -119,9 +116,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 });
             }
             packageList.add(this);
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
-                    , "telemetryPackages", JacksonUtil.toJsonString(packageList));
-            return;
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages", JacksonUtil.toJsonString(packageList));
+            return new ArrayList<>();
         }
         LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss");
 
@@ -155,10 +151,12 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setParamValueDetail(paramValueDesc);
                     paramData.setDelayFlag(this.isDelayed);
                     paramData.setSatelliteTime(satelliteTime);
-                    paramData.setInsertTime(LocalDateTime.now());
+                    paramData.setInsertTime(paramInsertTime == null ? LocalDateTime.now() : paramInsertTime);
                     paramData.setParamId(bParam.getId());
                     paramData.setSatelliteId(bParam.getSatelliteId());
                     paramData.setTelemetryPlanId(this.frame.getTelemetryPlanId());
+                    paramData.setParam(bParam);
+                    paramData.setFrameData(this.frame.getFrameData());
 
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
@@ -175,23 +173,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         } catch (Exception e) {
         }
 
-        /* 按包发送遥测参数消息给健康判读所用MQ */
-        String message = JacksonUtil.toJsonString(paramDataList);
-        String hashKey = String.valueOf(IdUtil.getSnowflake(1, 1).nextId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, hashKey, new SendCallback() {
-            @Override
-            public void onSuccess(SendResult sendResult) {
-                //发送失败
-                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error("参数{}发送给健康判读微服务失败！", message);
-                }
-            }
-
-            @Override
-            public void onException(Throwable throwable) {
-                log.error("参数{}发送给健康判读微服务失败！", message);
-            }
-        });
+        return paramDataList;
     }
 
     /**

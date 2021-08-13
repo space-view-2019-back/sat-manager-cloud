@@ -1,13 +1,7 @@
 package com.ht.cloud.service.impl;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -19,23 +13,18 @@ import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.RuleTypeEnum;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRUserMessageService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ParamValidateUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * <p>
@@ -164,7 +153,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
                 pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则解析错误", Long.valueOf(ruleId));
-                log.error("参数规则解析错误，请检查{}, JSON STR=>", ruleId, ruleObj.toString());
+                log.error("参数规则解析错误，请检查{}, JSON STR=>{}", ruleId, ruleObj);
                 return false;
             }
             BParamData bParamData = getHistoryParamData(currData, param);
@@ -349,9 +338,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         }
         return null;
     }
-    
+
     public static void main(String[] args) {
-        String algorithm= "(000001==1)&&(000002==1) || ((000003==3)||000004==2)";
+        String algorithm = "(000001==1)&&(000002==1) || ((000003==3)||000004==2)";
         String[] paramIdArr = RegexUtil.getNumAndLetter(algorithm);
         System.out.println(JacksonUtil.toJsonString(paramIdArr));
         System.out.println("1401212338832408576".length());

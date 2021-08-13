@@ -94,4 +94,9 @@ public class BParamData implements Serializable {
     @TableField(exist = false)
     private BParam param;
 
+    /**
+     * 数据对应的遥测帧对象
+     */
+    @TableField(exist = false)
+    private BFrameData frameData;
 }

@@ -1,16 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -97,21 +96,31 @@ public class BSatellite implements Serializable {
      * 卫星别名（主要用于前端展示使用）
      */
     private String alias;
-    
-    
+
     /**
      * 轨道倾角
      */
     private String orbitDip;
+
     /**
      * 轨道高度
      */
     private String orbitHeight;
+
     /**
      * 健康描述
      */
     private String healthDesc;
 
+    /**
+     * 实时星时偏移最大范围（秒）
+     */
+    private Integer realTimeOffsetRange;
+
+    /**
+     * 延时星时偏移最大范围（秒）
+     */
+    private Integer delayOffsetRange;
 
     /*====================自定义参数=========================*/
 

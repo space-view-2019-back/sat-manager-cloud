@@ -1,6 +1,10 @@
 package com.ht.cloud.bo.pkg;
 
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: sat_manager
@@ -14,7 +18,7 @@ public abstract class BaseTelemetryPackage {
     /**
      * 解析遥测包内的遥测参数
      */
-    abstract void unpack();
+    abstract List<BParamData> unpack(LocalDateTime paramInsertTime);
 
     /**
      * 获取源码值

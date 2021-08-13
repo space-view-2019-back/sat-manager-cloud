@@ -1,21 +1,15 @@
 package com.ht.cloud.utils;
 
 
-import java.util.Map;
-
-import javax.annotation.PostConstruct;
-
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
+import javax.annotation.PostConstruct;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -49,34 +43,35 @@ public class ServiceUtil {
 
     @Autowired
     IRedisService redisService;
-    
+
     private volatile Map<Object, Object> paramRuleEtyMap;
-    
+
     private volatile Map<Object, Object> satelliteMap;
-    
+
     private volatile Map<Object, Object> paramMap;
-    
+
     private volatile Map<Object, Object> paramRulesMap;
 
     @PostConstruct
     public void init() {
         util = this;
     }
-    
+
     public void resetParamRuleEtyCache() {
         CacheUtil.initRuleIdRuleJsonsMap();
         paramRuleEtyMap = null;
         getParamRuleEtyCache();
     }
-    
+
     public void resetParamRulesCache() {
         CacheUtil.initParamIdRuleJsonsMap();
         paramRulesMap = null;
         getParamRulesCache();
     }
-    
+
     /**
      * 从缓存中拿取所有的参数规则缓存
+     *
      * @return
      */
     public Map<Object, Object> getParamRulesCache() {
@@ -89,12 +84,12 @@ public class ServiceUtil {
         }
         return paramRulesMap;
     }
-    
+
     public Map<Object, Object> getParamRuleEtyCache() {
-        if (paramRuleEtyMap == null) {
-            synchronized (ServiceUtil.class){
+        if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
+            synchronized (ServiceUtil.class) {
                 paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                if (paramRuleEtyMap == null) {
+                if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
                     CacheUtil.initRuleIdRuleJsonsMap();
                     return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
                 }
@@ -102,21 +97,21 @@ public class ServiceUtil {
         }
         return paramRuleEtyMap;
     }
-    
+
     /**
      * 从缓存中拿取所有的卫星缓存
      */
     public Map<Object, Object> getSatelliteIdSatelliteCache() {
-        if (this.satelliteMap == null) {
+        if (CollectionUtil.isEmpty(this.satelliteMap)) {
             this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-            if (this.satelliteMap == null) {
+            if (CollectionUtil.isEmpty(this.satelliteMap)) {
                 CacheUtil.initSatelliteIdSatelliteJsonMap();
                 this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
             }
         }
         return satelliteMap;
     }
-    
+
     /**
      * 从缓存中拿取所有的参数缓存
      */
@@ -131,5 +126,5 @@ public class ServiceUtil {
         }
         return paramMap;
     }
-    
+
 }
