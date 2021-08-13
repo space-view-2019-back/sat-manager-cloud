@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,7 +31,7 @@ import java.util.stream.Collectors;
 public class SatDataMigrateApplicationTests {
 
     @Autowired
-    private IPGBParamService pgIBParamService;
+    private IPGBParamService pgBParamService;
 
     @Autowired
     private IMSBParamService msBParamService;
@@ -65,13 +66,19 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IPGBInstructionService pgBInstructionService;
 
+    @Autowired
+    private IPGOldBParamService pgOldBParamService;
+
+    @Autowired
+    private IPGBParamRuleService pgBParamRuleService;
+
     /**
      * 迁移b_param表数据
      */
     @Test
     public void migrateBParam() {
-        final Long satelliteId = 7L;
-        List<PGBParam> pgParams = pgIBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
+        final Long satelliteId = 9L;
+        List<PGBParam> pgParams = pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
         List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
             /* 若PG库中无对应卫星参数，则直接迁移 */
@@ -117,11 +124,11 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setSatelliteId(satelliteId);
                 pgbParamsToSave.add(tempPGParam);
             });
-            pgIBParamService.saveBatch(pgbParamsToSave);
+            pgBParamService.saveBatch(pgbParamsToSave);
         } else {
             /* 若PG库中有对应卫星参数，则保留原参数id迁移 */
             /* 删除pg库中老数据 */
-            pgIBParamService.lambdaUpdate().eq(PGBParam::getSatelliteId, satelliteId).remove();
+            pgBParamService.lambdaUpdate().eq(PGBParam::getSatelliteId, satelliteId).remove();
             /* 若PG库中有对应卫星参数，则迁移时不重新生成id，保留pg中原参数id */
             Map<String, Long> pgCodeIdMap = pgParams.stream().collect(Collectors.toMap(PGBParam::getParaCode, PGBParam::getId));
             List<PGBParam> pgbParamsToSave = new ArrayList<>();
@@ -170,7 +177,7 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setSatelliteId(satelliteId);
                 pgbParamsToSave.add(tempPGParam);
             });
-            pgIBParamService.saveBatch(pgbParamsToSave);
+            pgBParamService.saveBatch(pgbParamsToSave);
         }
     }
 
@@ -321,6 +328,69 @@ public class SatDataMigrateApplicationTests {
             pgBInstructionList.add(pgBInstruction);
         });
         pgBInstructionService.saveBatch(pgBInstructionList);
+    }
+
+    /**
+     * 迁移判读参数规则
+     */
+    @Test
+    public void migrateBParamRule() {
+        final Long satelliteId = 2L;
+        List<PGOldBParam> pgOldBParams = this.pgOldBParamService.lambdaQuery()
+                .eq(PGOldBParam::getSatelliteId, satelliteId)
+                .in(PGOldBParam::getWatcherType, Arrays.asList(1, 2, 3, 4))
+                .list();
+        Map<String, Long> pgNewParamCodeParamIdMap = this.pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list()
+                .stream().collect(Collectors.toMap(PGBParam::getParaCode, PGBParam::getId));
+        List<PGBParamRule> pgBParamRules = new ArrayList<>();
+        pgOldBParams.forEach(pgOldBParam -> {
+            String pgOldParamOld = pgOldBParam.getParaCode();
+            String pgOldWatcherDesc = pgOldBParam.getWatcherDesc();
+            PGBParamRule pgBParamRule = new PGBParamRule();
+            Integer ruleType = null;
+            String ruleDesc = null;
+            switch (pgOldBParam.getWatcherType()) {
+                case 1:
+                    Double minValue = pgOldBParam.getMinValue();
+                    Double maxValue = pgOldBParam.getMaxValue();
+                    ruleType = 1;
+                    ruleDesc = minValue + "," + maxValue;
+                    break;
+                case 2: {
+                    ruleType = 2;
+                    String[] split = pgOldWatcherDesc.split("\\|");
+                    ruleDesc = String.join(",", split);
+                }
+                break;
+                case 3: {
+                    ruleType = 3;
+                    String[] split = pgOldWatcherDesc.split("\\|");
+                    ruleDesc = String.join(",", split);
+                }
+                break;
+                case 4:
+                    switch (Integer.parseInt(pgOldWatcherDesc)) {
+                        case -1: // 随时间递减
+                            ruleType = 5;
+                            break;
+                        case 0: // 随时间不变
+                            ruleType = 4;
+                            break;
+                        case 1: // 随时间递增
+                            ruleType = 6;
+                            break;
+                    }
+                    break;
+            }
+            pgBParamRule.setParamId(pgNewParamCodeParamIdMap.get(pgOldParamOld));
+            pgBParamRule.setRuleType(ruleType);
+            pgBParamRule.setRuleDesc(ruleDesc);
+            pgBParamRule.setSatelliteId(satelliteId);
+            pgBParamRule.setStatus(true);
+            pgBParamRules.add(pgBParamRule);
+        });
+        this.pgBParamRuleService.lambdaUpdate().eq(PGBParamRule::getSatelliteId, satelliteId).remove();
+        this.pgBParamRuleService.saveBatch(pgBParamRules);
     }
 
     public static void main(String[] args) {

@@ -47,7 +47,7 @@
         <hutool.version>5.7.5</hutool.version>
         <postgresql-connector.version>42.2.14</postgresql-connector.version>
         <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>
-        <dynamic-datasource.version>3.4.0</dynamic-datasource.version>
+        <dynamic-datasource.version>3.4.1</dynamic-datasource.version>
         <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
         <logstash-logback.version>5.3</logstash-logback.version>
         <rocketmq.version>2.2.0</rocketmq.version>

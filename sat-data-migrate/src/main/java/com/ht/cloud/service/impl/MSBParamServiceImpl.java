@@ -1,6 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.MSBParamMapper;
 import com.ht.cloud.entity.MSBParam;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Service;
  * @since 2021-06-16
  */
 @Service
-@DS("sqlserver")
 public class MSBParamServiceImpl extends ServiceImpl<MSBParamMapper, MSBParam> implements IMSBParamService {
 
 }

@@ -18,7 +18,7 @@ import java.io.Serializable;
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-@TableName(value = "b_param")
+@TableName("b_param")
 public class PGBParam implements Serializable {
 
     private static final long serialVersionUID = 1L;

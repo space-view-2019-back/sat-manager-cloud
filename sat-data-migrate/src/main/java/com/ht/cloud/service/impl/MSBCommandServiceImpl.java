@@ -1,6 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.MSBCommandMapper;
 import com.ht.cloud.entity.MSBCommand;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Service;
  * @since 2021-07-12
  */
 @Service
-@DS("sqlserver")
 public class MSBCommandServiceImpl extends ServiceImpl<MSBCommandMapper, MSBCommand> implements IMSBCommandService {
 
 }

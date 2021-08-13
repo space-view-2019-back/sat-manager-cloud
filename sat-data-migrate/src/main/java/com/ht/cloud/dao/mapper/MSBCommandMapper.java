@@ -1,5 +1,6 @@
 package com.ht.cloud.dao.mapper;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.MSBCommand;
 
@@ -11,6 +12,7 @@ import com.ht.cloud.entity.MSBCommand;
  * @author JiachengLai
  * @since 2021-07-12
  */
+@DS("sqlserver")
 public interface MSBCommandMapper extends BaseMapper<MSBCommand> {
 
 }

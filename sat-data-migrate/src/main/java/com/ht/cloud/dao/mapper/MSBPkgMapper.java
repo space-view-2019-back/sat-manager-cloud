@@ -1,7 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.MSBPkg;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.MSBPkg;
 
 /**
  * <p>
@@ -11,6 +12,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @author JiachengLai
  * @since 2021-06-16
  */
+@DS("sqlserver")
 public interface MSBPkgMapper extends BaseMapper<MSBPkg> {
 
 }
