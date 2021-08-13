@@ -1,8 +1,9 @@
 package com.ht.cloud.utils;
 
-import com.alibaba.fastjson.JSONArray;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.factory.ObjectMapperSingleton;
 
 import java.util.List;
@@ -25,29 +26,36 @@ public class JacksonUtil {
         return json;
     }
 
-    public static <T> T parseObject(String Json, Class<T> clazz) {
+    public static <T> T parseObject(String json, Class<T> clazz) {
         try {
-            return ObjectMapperSingleton.getInstance().readValue(Json, clazz);
+            return ObjectMapperSingleton.getInstance().readValue(json, clazz);
         } catch (JsonProcessingException e) {
             e.printStackTrace();
         }
         return null;
     }
 
-    public static <T> T parseObject(String Json, TypeReference<T> valueTypeRef) {
+    public static <T> T parseObject(String json, TypeReference<T> valueTypeRef) {
         try {
-            return ObjectMapperSingleton.getInstance().readValue(Json, valueTypeRef);
+            return ObjectMapperSingleton.getInstance().readValue(json, valueTypeRef);
         } catch (JsonProcessingException e) {
             e.printStackTrace();
         }
         return null;
     }
+
     /**
      * json 转 List<T>
      */
-    public static <T> List<T> jsonToList(String jsonString, Class<T> clazz) {
-        @SuppressWarnings("unchecked")
-        List<T> ts = (List<T>) JSONArray.parseArray(jsonString, clazz);
-        return ts;
+    public static <T> List<T> jsonToList(String json, Class<T> clazz) {
+        List<T> list = null;
+        ObjectMapper mapper = ObjectMapperSingleton.getInstance();
+        try {
+            JavaType t = mapper.getTypeFactory().constructParametricType(List.class, clazz);
+            list = mapper.readValue(json, t);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 }
