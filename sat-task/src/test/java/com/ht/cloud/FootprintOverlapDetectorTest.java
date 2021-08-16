@@ -19,11 +19,9 @@ package com.ht.cloud;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 
-import com.ht.cloud.utils.OrekitUtil;
 import org.hipparchus.geometry.euclidean.threed.Line;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
@@ -57,7 +55,6 @@ import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.events.EventsLogger;
 import org.orekit.propagation.events.EventsLogger.LoggedEvent;
-import org.orekit.propagation.events.FieldEventsLogger;
 import org.orekit.propagation.events.FootprintOverlapDetector;
 import org.orekit.propagation.events.handlers.ContinueOnEvent;
 import org.orekit.time.AbsoluteDate;
@@ -127,13 +124,13 @@ public class FootprintOverlapDetectorTest {
         // Extrapolate from the initial to the final date
         propagator.propagate(initialOrbit.getDate().shiftedBy(635000),
                 initialOrbit.getDate().shiftedBy(735000));
-
         List<LoggedEvent> events = logger.getLoggedEvents();
-        System.out.println(events);
         Assert.assertEquals(8, events.size());
-
         // the first two consecutive close events occur during the same ascending orbit
         // we first see Corsica, then lose visibility over the sea, then see continental France
+        for (int i = 0; i < events.size(); i++) {
+            checkFootPrint(fov, events.get(i).getState(), earth);
+        }
 
         // above Mediterranean sea, between Illes Balears and Sardigna,
         // pointing to Corsica towards North-East
@@ -235,6 +232,23 @@ public class FootprintOverlapDetectorTest {
         checkEventPair(events.get(6), events.get(7),
                 727696.1034, 112.8867, 42.9486, -4.0325, 45.8192, -1.4565);
 
+    }
+
+    private void checkFootPrint(final FieldOfView fov, final SpacecraftState state, final OneAxisEllipsoid body) {
+        Transform inertToBody = state.getFrame().getTransformTo(body.getBodyFrame(), state.getDate());
+        Transform fovToBody = new Transform(state.getDate(),
+                state.toTransform().getInverse(),
+                inertToBody);
+        final List testFoot = fov.getFootprint(fovToBody, body, 10);
+        for (int i = 0; i < testFoot.size(); i++) {
+            List<GeodeticPoint> currentList = (List<GeodeticPoint>) testFoot.get(i);
+            currentList.forEach(current -> {
+                Double lon = FastMath.toDegrees(current.getLongitude());
+                Double lat = FastMath.toDegrees(current.getLatitude());
+                System.out.printf(String.format("[%s,%s],", lat.toString(), lon.toString()));
+            });
+        }
+        System.out.println();
     }
 
     private void checkEventPair(final LoggedEvent start, final LoggedEvent end,
