@@ -50,8 +50,8 @@ public class RunAtStart implements ApplicationRunner {
         this.initUserParamCache();
         /* 另启动一个线程用于数据同步 */
         new Thread(this::synchronizeParamDataToPg).start();
-        this.partitionBParamDataTable();
-        this.partitionBParamDataParamIdTable();
+        // this.partitionBParamDataTable();
+        // this.partitionBParamDataParamIdTable();
     }
 
 

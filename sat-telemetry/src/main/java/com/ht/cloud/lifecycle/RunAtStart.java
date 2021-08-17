@@ -56,7 +56,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         /* 为pg库b_frame_data表创建分区 */
-        this.partitionBFrameDataTable();
+        // this.partitionBFrameDataTable();
 
         /* 缓存热点数据到Redis */
         this.cacheBSatellites();

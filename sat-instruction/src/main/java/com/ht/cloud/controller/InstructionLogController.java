@@ -32,8 +32,8 @@ public class InstructionLogController {
      * 查询指令日志（指令日志中包含指令信息）
      *
      * @param satelliteId 卫星ID
-     * @param startTime   查询开始星时
-     * @param endTime     查询结束星时
+     * @param startTime   插入开始时间
+     * @param endTime     插入结束时间
      * @return 指令日志List
      */
     @RequestMapping(value = "/query")
@@ -42,9 +42,9 @@ public class InstructionLogController {
             @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         LambdaQueryWrapper<STelemetryPlanInstructionLog> instructionLogWrapper = Wrappers.lambdaQuery();
-        instructionLogWrapper.between(STelemetryPlanInstructionLog::getSatelliteTime, startTime, endTime)
+        instructionLogWrapper.between(STelemetryPlanInstructionLog::getInsertTime, startTime, endTime)
                 .eq(STelemetryPlanInstructionLog::getSatelliteId, satelliteId)
-                .orderByAsc(STelemetryPlanInstructionLog::getSatelliteTime);
+                .orderByAsc(STelemetryPlanInstructionLog::getInsertTime);
         List<STelemetryPlanInstructionLog> instructionLogList = instructionLogService.listWithInstruction(instructionLogWrapper);
         return CommonResponse.success(instructionLogList);
     }
