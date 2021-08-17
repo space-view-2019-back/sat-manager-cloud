@@ -103,11 +103,10 @@ public class SatelliteStationController {
      * @return
      */
     @RequestMapping(value = "/querySatelliteStation")
-    public CommonResponse<Object> querySatelliteStation(@RequestParam("satelliteId") Long satelliteId) {
+    public CommonResponse<Map<Long, List<SatelliteStationBO>>> querySatelliteStation(Long satelliteId) {
         List<SatelliteStationBO> list = satelliteStationService.getInfoBySatId(satelliteId);
         Map<Long, List<SatelliteStationBO>> map = new HashMap<>();
         map.put(satelliteId, list);
-        System.out.println(map);
         return CommonResponse.success(map);
     }
 

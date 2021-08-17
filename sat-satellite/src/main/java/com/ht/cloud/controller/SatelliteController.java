@@ -49,6 +49,8 @@ public class SatelliteController {
     private IRSatelliteStationService satelliteStationService;
     @Autowired
     private IRSatelliteDingRobotService satelliteDingRobotService;
+    @Autowired
+    private IBParamDataService paramDataService;
 
     /**
      * 删除指定的卫星信息
@@ -318,6 +320,9 @@ public class SatelliteController {
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
             satelliteStationService.saveBatch(satelliteStations);
         }
+        //为新增卫星和参数创建新的数据库表
+        partitionBParamDataTable();
+        partitionBParamDataParamIdTable();
         //记录日志
         Long satelliteId = bSatellite.getId();
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(satelliteId, bSatellite.getCnName(), "卫星信息变更", LocalDateTime.now());
@@ -358,5 +363,23 @@ public class SatelliteController {
         Duration duration = Duration.between(satellite.getLaunchTime(), LocalDateTime.now());
         satellite.setRunTime(String.valueOf(duration.toMillis() / 1000));
         return CommonResponse.success(satellite);
+    }
+
+    /**
+     * 为pg库b_param_data表创建分区
+     */
+    public void partitionBParamDataTable() {
+        satelliteService.list().forEach(sat -> {
+            paramDataService.createSatelliteIdListPartitionTable(sat.getId());
+        });
+    }
+
+    /**
+     * 为pg库b_param_data表创建satellite_paramid分区
+     */
+    public void partitionBParamDataParamIdTable() {
+        paramService.list().forEach(param -> {
+            paramDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
+        });
     }
 }

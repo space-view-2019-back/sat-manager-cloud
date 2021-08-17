@@ -2,4 +2,27 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BParamDataMapper">
 
+    <update id="createSatelliteIdListPartitionTable">
+        CREATE TABLE if not exists b_param_data_${satelliteId}
+            PARTITION OF b_param_data
+            FOR VALUES IN
+        (
+            ${satelliteId}
+        )
+            PARTITION BY LIST
+        (
+            param_id
+        );
+    </update>
+
+    <update id="createSatelliteIdParamIdListPartitionTable">
+        CREATE TABLE if not exists
+            b_param_data_${satelliteId}_${paramId}
+            PARTITION OF b_param_data_${satelliteId}
+            FOR VALUES IN
+        (
+            ${paramId}
+        );
+    </update>
+
 </mapper>
