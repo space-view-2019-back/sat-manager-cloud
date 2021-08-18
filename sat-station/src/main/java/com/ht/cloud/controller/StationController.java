@@ -12,7 +12,6 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
-import net.sourceforge.pinyin4j.format.exception.BadHanyuPinyinOutputFormatCombination;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -102,7 +101,7 @@ public class StationController {
      * 新建或修改站点
      */
     @RequestMapping("/saveOrUpdateStation")
-    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) throws BadHanyuPinyinOutputFormatCombination {
+    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) {
         BStation station = JacksonUtil.parseObject(condition, BStation.class);
         if (null == station) {
             return CommonResponse.error("地面站信息不能为空");
@@ -358,12 +357,5 @@ public class StationController {
             }
         }
         return CommonResponse.success("站点实时信息更新成功");
-    }
-
-    @RequestMapping("/query1")
-    public CommonResponse<BStation> query1() {
-        BStation station = stationService.lambdaQuery().eq(BStation::getId, 1349542918382489602L).one();
-        System.out.println(JacksonUtil.toJsonString(station));
-        return CommonResponse.success(station);
     }
 }
