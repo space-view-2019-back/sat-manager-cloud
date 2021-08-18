@@ -337,7 +337,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             pkg.setBPackage(JacksonUtil.parseObject(pkgObj.toString(), BPackage.class)); // 设置对应的bPkg
 
             /* 判断剩余空间是否够存放一个完整的遥测包 */
-            if (this.allPackageData.length() <= this.packageHeaderLength + packageDataBinLen) {
+            if (this.allPackageData.length() < this.packageHeaderLength + packageDataBinLen) {
                 this.remainingData = this.allPackageData;
                 break;
             } else {
