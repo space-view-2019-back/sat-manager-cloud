@@ -26,8 +26,8 @@ public class TelemetryFrameFactory {
         final String frameType = telemetryFormat.getFrameType();
         try {
             return (BaseTelemetryFrame) Class.forName("com.ht.cloud.bo.frame." + frameType + "TelemetryFrame")
-                    .getConstructor(Long.class, String.class, Long.class).newInstance(tcpDataMessage.getSatelliteId()
-                            , tcpDataMessage.getMessage(), tcpDataMessage.getTelemetryPlanId());
+                    .getConstructor(Long.class, String.class, String.class, Long.class).newInstance(tcpDataMessage.getSatelliteId()
+                            , tcpDataMessage.getMessage(), null, tcpDataMessage.getTelemetryPlanId());
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
         }
