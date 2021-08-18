@@ -243,7 +243,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             return false;
         }
         this.preFrame = JacksonUtil.parseObject(preFrameJson.toString(), SuSatTypeTelemetryFrame.class);
-        int preFrameCount = Integer.parseInt(this.preFrame.getFrameCount());
+        int preFrameCount = Integer.parseInt(this.preFrame.getFrameCount(), 2);
         /* 计算当前帧计数 */
         int currentFrameCount = Integer.parseInt(this.frameCount, 2);
         /* 计算帧计数循环最大值 */
