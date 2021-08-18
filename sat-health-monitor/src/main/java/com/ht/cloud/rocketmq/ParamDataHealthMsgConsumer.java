@@ -152,18 +152,18 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         // String testBackupTime = DateUtil.formatByDefault(paramData.getSatelliteTime());
                         long secDuration = Math.abs(Duration.between(satelliteTime, frameInsertTime).getSeconds());
 
-                        /* 判断实遥是否星时错乱，实遥星时没有错乱校准不了延遥 */
-                        if (secDuration < realTimeOffsetRange) {
-                            return;
-                        }
-
-                        /* 都满足条件，进行延遥星时校准,校准后直接入库，无需健康判读 */
+                        /* 进行延遥星时校准,校准后直接入库，无需健康判读 */
                         if (secDuration >= satellite.getDelayOffsetRange()) {
+                            /* 判断实遥是否星时错乱，实遥星时没有错乱校准不了延遥 */
+                            if (secDuration < realTimeOffsetRange) {
+                                return;
+                            }
+
                             paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
                             // log.info("延时遥测{}已进行星时校准,原:{},当前:{}", paramData.getParam().getParaCode(), testBackupTime, paramData.getSatelliteTime());
-                            paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
-                            return;
                         }
+                        paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
+                        return;
                     } else {
                         /* 实时遥测 */
                         LocalDateTime satelliteTime = paramData.getSatelliteTime();

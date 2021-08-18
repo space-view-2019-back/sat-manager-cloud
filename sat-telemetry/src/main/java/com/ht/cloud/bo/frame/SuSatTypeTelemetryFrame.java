@@ -92,7 +92,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public SuSatTypeTelemetryFrame(Long satelliteId, String frame, String frameInsertTime, Long telemetryPlanId) {
         this.satelliteId = satelliteId;
         this.telemetryPlanId = telemetryPlanId;
-        this.frameInsertTime = DateUtil.toLocalDateTime(frameInsertTime, "yyyy-MM-dd HH:mm:ss");
+        this.frameInsertTime = frameInsertTime == null ? null : DateUtil.toLocalDateTime(frameInsertTime, "yyyy-MM-dd HH:mm:ss");
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
