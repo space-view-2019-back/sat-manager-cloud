@@ -67,7 +67,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private Boolean isValid;                                        // 遥测帧是否校验通过
 
     private SuSatTypeTelemetryFrame preFrame;                       // 前一连续遥测帧
-    private LocalDateTime satelliteTime;                            // 卫星星时
 
     private String fixedPackageCode;                                // 固定遥包包代号，Bin
     @JsonIgnore
@@ -128,6 +127,16 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.extract();
         /* 数据解密及校验 */
         this.decryptAndVerify();
+        /* 构建BFrameData对象 */
+        BFrameData frameData = new BFrameData();
+        frameData.setFrameData(this.frame);
+        frameData.setDelayFlag(0);
+        frameData.setInsertTime(this.frameInsertTime == null ? LocalDateTime.now() : this.frameInsertTime);
+        frameData.setSatelliteId(this.satelliteId);
+        frameData.setIsValid(this.isValid);
+        frameData.setTelemetryPlanId(this.telemetryPlanId);
+        this.frameData = frameData;
+        /* 校验遥测帧正确性 */
         if (!this.isValid) { // 校验不通过 入库返回
             this.saveTelemetryFrame();
             return;
@@ -142,12 +151,14 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
         /* 输出拆出的遥测包 */
         this.printTelemetryPackages();
-        /* 存储遥测帧 */
-        this.saveTelemetryFrame();
         /* 遥测包解析 */
         List<BParamData> paramDataList = new ArrayList<>();
         paramDataList.addAll(this.unpackFixedPackages());
         paramDataList.addAll(this.unpackNormalPackages());
+        /* 存储遥测帧 */
+        Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
+        frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss"));
+        this.saveTelemetryFrame();
         /* 发送解析后数据到MQ中 */
         this.sendParamDataToMQ(paramDataList);
         /* 缓存当前帧到Redis */
@@ -239,7 +250,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public boolean isContinuous() {
         /* 获取上一帧数据 */
         Object preFrameJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
-        if (preFrameJson == null) {
+        if (preFrameJson == null || StrUtil.isEmpty(preFrameJson.toString())) {
             return false;
         }
         this.preFrame = JacksonUtil.parseObject(preFrameJson.toString(), SuSatTypeTelemetryFrame.class);
@@ -355,28 +366,15 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
     @Override
     public void saveTelemetryFrame() {
-        Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService
-                .hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
-
-        /* 入pg过程库 */
-        BFrameData frameData = new BFrameData();
-        frameData.setFrameData(this.frame);
-        frameData.setDelayFlag(0);
-        if (satelliteTimeObj != null) {
-            frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss"));
-        }
-        frameData.setInsertTime(this.frameInsertTime == null ? LocalDateTime.now() : this.frameInsertTime);
-        frameData.setSatelliteId(this.satelliteId);
-        frameData.setIsValid(this.isValid);
-        frameData.setTelemetryPlanId(this.telemetryPlanId);
-        this.frameData = frameData;
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            ServiceUtil.serviceUtil.frameDataService.save(frameData);
-        });
+        CachedThreadPoolSingleton.getInstance().execute(() -> ServiceUtil.serviceUtil.frameDataService.save(this.frameData));
     }
 
     @Override
     public void cacheTelemetryFrame() {
+        SuSatTypeTelemetryFrame preFrame = this.getPreFrame();
+        if (preFrame != null) {
+            preFrame.setPreFrame(null);
+        }
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId)
                 , "telemetryFrame", JacksonUtil.toJsonString(this));
