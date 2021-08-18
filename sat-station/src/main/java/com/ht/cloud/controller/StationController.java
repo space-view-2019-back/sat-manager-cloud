@@ -1,5 +1,24 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
+import net.sourceforge.pinyin4j.format.exception.BadHanyuPinyinOutputFormatCombination;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -9,45 +28,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -122,7 +102,7 @@ public class StationController {
      * 新建或修改站点
      */
     @RequestMapping("/saveOrUpdateStation")
-    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) {
+    public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) throws BadHanyuPinyinOutputFormatCombination {
         BStation station = JacksonUtil.parseObject(condition, BStation.class);
         if (null == station) {
             return CommonResponse.error("地面站信息不能为空");
@@ -132,6 +112,18 @@ public class StationController {
         if (station.getId() == null) {
             station.setStatus(true);
             isSave = true;
+        }
+        if (null == station.getName()) {
+            return CommonResponse.error("请输入地面站名称");
+        }
+        if (null == station.getEnName()) {
+            String pin = PinyinUtil.getPinyin(station.getName());
+            String[] pings = pin.split(" ");
+            StringBuilder sb = new StringBuilder();
+            for (String s : pings) {
+                sb.append(s.substring(0, 1).toUpperCase());
+            }
+            station.setEnName(sb.toString());
         }
         /* 保存站点信息 */
         stationService.saveOrUpdate(station);
@@ -366,5 +358,12 @@ public class StationController {
             }
         }
         return CommonResponse.success("站点实时信息更新成功");
+    }
+
+    @RequestMapping("/query1")
+    public CommonResponse<BStation> query1() {
+        BStation station = stationService.lambdaQuery().eq(BStation::getId, 1349542918382489602L).one();
+        System.out.println(JacksonUtil.toJsonString(station));
+        return CommonResponse.success(station);
     }
 }
