@@ -42,7 +42,7 @@ public class ServiceUtil {
     public RocketMQService rocketMQService;
 
     @Autowired
-    IRedisService redisService;
+    public IRedisService redisService;
 
     private volatile Map<Object, Object> paramRuleEtyMap;
 
@@ -75,9 +75,9 @@ public class ServiceUtil {
      * @return
      */
     public Map<Object, Object> getParamRulesCache() {
-        if (this.paramRulesMap == null) {
+        if (CollectionUtil.isEmpty(this.paramRulesMap)) {
             this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            if (this.paramRulesMap == null) {
+            if (CollectionUtil.isEmpty(this.paramRulesMap)) {
                 CacheUtil.initParamIdRuleJsonsMap();
                 this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
             }
@@ -116,15 +116,13 @@ public class ServiceUtil {
      * 从缓存中拿取所有的参数缓存
      */
     public Map<Object, Object> getParamIdParamCache() {
-        /*  */
-        if (this.paramMap == null) {
+        if (CollectionUtil.isEmpty(this.paramMap)) {
             this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-            if (this.paramMap == null) {
+            if (CollectionUtil.isEmpty(this.paramMap)) {
                 CacheUtil.initParamIdParamJsonMap();
                 this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
             }
         }
         return paramMap;
     }
-
 }
