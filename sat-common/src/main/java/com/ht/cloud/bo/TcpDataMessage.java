@@ -15,11 +15,23 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TcpDataMessage {
+    /**
+     * 卫星ID
+     */
     private Long satelliteId;
+
+    /**
+     * 遥测帧内容
+     */
     private String message;
+
+    /**
+     * 遥测圈次id
+     */
     private Long telemetryPlanId;
+
     /**
      * 是否需要推送钉钉和用户消息
      */
-    private Boolean needPushMessage;
+    private Boolean needPushMessage = true;
 }

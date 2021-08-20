@@ -1,5 +1,7 @@
 package com.ht.cloud.bo.frame;
 
+import com.ht.cloud.entity.BFrameData;
+
 /**
  * @program: sat_manager
  * @description: 遥测帧接口
@@ -66,7 +68,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 持久化遥测帧数据
      */
-    public abstract void saveTelemetryFrame();
+    public abstract void saveTelemetryFrame(BFrameData frameData);
 
     /**
      * 缓存遥测帧数据

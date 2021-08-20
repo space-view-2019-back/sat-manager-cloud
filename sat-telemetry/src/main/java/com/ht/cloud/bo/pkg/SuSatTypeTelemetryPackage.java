@@ -151,12 +151,12 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setParamValueDetail(paramValueDesc);
                     paramData.setDelayFlag(this.isDelayed);
                     paramData.setSatelliteTime(satelliteTime);
-                    paramData.setInsertTime(paramInsertTime == null ? LocalDateTime.now() : paramInsertTime);
+                    paramData.setInsertTime(paramInsertTime);
                     paramData.setParamId(bParam.getId());
                     paramData.setSatelliteId(bParam.getSatelliteId());
                     paramData.setTelemetryPlanId(this.frame.getTelemetryPlanId());
-                    paramData.setParam(bParam);
-                    paramData.setFrameData(this.frame.getFrameData());
+                    paramData.setFrameDataInsertTime(this.frame.getFrameInsertTime());
+                    paramData.setNeedPushMessage(this.frame.getNeedPushMessage());
 
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);

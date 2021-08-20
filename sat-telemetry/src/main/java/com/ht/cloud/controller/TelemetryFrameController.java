@@ -1,12 +1,18 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FrameQualityData;
+import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBFrameDataService;
-import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +38,12 @@ import java.util.stream.Collectors;
 public class TelemetryFrameController {
     @Autowired
     private IBFrameDataService frameDataService;
+
+    @Autowired
+    private IBParamDataService paramDataService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
 
     /**
      * 查询遥测帧信息
@@ -138,5 +151,39 @@ public class TelemetryFrameController {
         echartsDataMap.put("emptyCountList", emptyCountList);
 
         return CommonResponse.success(echartsDataMap);
+    }
+
+    @ResponseBody
+    @RequestMapping("/playBackByString")
+    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, Integer interval) {
+        String regex = "1ACFFC1D\\w{1016}";
+        Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, StrUtil.deleteWhitespace(frameData.toUpperCase()));
+
+        List<String> telemetryFrameList = new ArrayList<>();
+        while (matcher.find()) {
+            telemetryFrameList.add(matcher.group());
+        }
+
+        if (CollectionUtil.isEmpty(telemetryFrameList)) {
+            return CommonResponse.error("传入数据中不存在遥测帧数据！");
+        }
+
+        try {
+            DEnumerate enumerate = enumerateService.lambdaQuery()
+                    .eq(DEnumerate::getLabel, "TelemetryPlaybackPushMessage")
+                    .eq(DEnumerate::getStatus, 1).one();
+            Boolean needPushMessage = false;
+            if (null != enumerate) {
+                needPushMessage = Boolean.valueOf(enumerate.getValue());
+            }
+            for (String telemetryFrame : telemetryFrameList) {
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, needPushMessage);
+                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly((RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG), tcpData, String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
+                ThreadUtil.safeSleep(interval);
+            }
+        } catch (Exception e) {
+            log.error("数据回放遥测帧处理异常", e);
+        }
+        return CommonResponse.success();
     }
 }

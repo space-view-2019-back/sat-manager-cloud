@@ -72,7 +72,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @JsonIgnore
     private SuSatTypeTelemetryPackage fixedPackage;                 // 固定遥测包（实时）
     @JsonIgnore
-    private SuSatTypeTelemetryPackage delayedFixedPackage;          // 固定遥测包（延时）
+    private List<SuSatTypeTelemetryPackage> delayedFixedPackages = new ArrayList<>();     // 固定遥测包（延时）
     @JsonIgnore
     private List<SuSatTypeTelemetryPackage> packages;               // 帧数据域中包含的遥测数据包
 
@@ -84,14 +84,15 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private int packageHeaderLength;                                // 遥测包主导头Bin长度
 
     private Long telemetryPlanId;                                   // 遥测帧对应的遥测圈次id
-    private BFrameData frameData;                                   // 遥测帧对象
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime frameInsertTime;                          // 遥测帧插入时间
+    private Boolean needPushMessage;                                // 此遥测帧的参数是否需要钉钉报警
 
-    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, String frameInsertTime, Long telemetryPlanId) {
+    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, LocalDateTime frameInsertTime, Boolean needPushMessage, Long telemetryPlanId) {
         this.satelliteId = satelliteId;
         this.telemetryPlanId = telemetryPlanId;
-        this.frameInsertTime = frameInsertTime == null ? null : DateUtil.toLocalDateTime(frameInsertTime, "yyyy-MM-dd HH:mm:ss");
+        this.frameInsertTime = frameInsertTime == null ? LocalDateTime.now() : frameInsertTime;
+        this.needPushMessage = needPushMessage == null || needPushMessage;
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
@@ -131,14 +132,13 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
         frameData.setDelayFlag(0);
-        frameData.setInsertTime(this.frameInsertTime == null ? LocalDateTime.now() : this.frameInsertTime);
+        frameData.setInsertTime(this.frameInsertTime);
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
         frameData.setTelemetryPlanId(this.telemetryPlanId);
-        this.frameData = frameData;
         /* 校验遥测帧正确性 */
         if (!this.isValid) { // 校验不通过 入库返回
-            this.saveTelemetryFrame();
+            this.saveTelemetryFrame(frameData);
             return;
         }
         /* 判断遥测帧连续性，并进行相应操作 */
@@ -158,7 +158,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 存储遥测帧 */
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
         frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss"));
-        this.saveTelemetryFrame();
+        this.saveTelemetryFrame(frameData);
         /* 发送解析后数据到MQ中 */
         this.sendParamDataToMQ(paramDataList);
         /* 缓存当前帧到Redis */
@@ -353,7 +353,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 break;
             } else {
                 if (this.fixedPackageCode.equals(packageType)) {
-                    this.delayedFixedPackage = pkg;
+                    this.delayedFixedPackages.add(pkg);
                 } else {
                     this.packages.add(pkg);
                 }
@@ -365,8 +365,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     @Override
-    public void saveTelemetryFrame() {
-        CachedThreadPoolSingleton.getInstance().execute(() -> ServiceUtil.serviceUtil.frameDataService.save(this.frameData));
+    public void saveTelemetryFrame(BFrameData frameData) {
+        CachedThreadPoolSingleton.getInstance().execute(() -> ServiceUtil.serviceUtil.frameDataService.save(frameData));
     }
 
     @Override
@@ -384,9 +384,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public void printTelemetryPackages() {
         List<SuSatTypeTelemetryPackage> outputPackages = new ArrayList<>();
         outputPackages.add(this.fixedPackage);
-        if (this.delayedFixedPackage != null) {
-            outputPackages.add(this.delayedFixedPackage);
-        }
+        outputPackages.addAll(this.delayedFixedPackages);
         outputPackages.addAll(this.packages);
         List<String> pkgDescList = outputPackages.stream()
                 .map(e -> (e.isDelayed() ? "延时" : "实时") + e.getBPackage().getPkgDesc())
@@ -433,9 +431,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private List<BParamData> unpackFixedPackages() {
         List<SuSatTypeTelemetryPackage> fixedPackages = new ArrayList<>();
         fixedPackages.add(this.fixedPackage);
-        if (this.delayedFixedPackage != null) {
-            fixedPackages.add(this.delayedFixedPackage);
-        }
+        fixedPackages.addAll(this.delayedFixedPackages);
 
         List<BParamData> paramDataList = new ArrayList<>();
         fixedPackages.forEach(pkg -> paramDataList.addAll(pkg.unpack(this.frameInsertTime)));
@@ -484,13 +480,13 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             public void onSuccess(SendResult sendResult) {
                 //发送失败
                 if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error("消息{}发送给健康判读微服务失败！", message);
+                    log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
                 }
             }
 
             @Override
             public void onException(Throwable throwable) {
-                log.error("消息{}发送给健康判读微服务失败！", message);
+                log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
             }
         });
     }

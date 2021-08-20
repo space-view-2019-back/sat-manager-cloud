@@ -95,8 +95,9 @@ public class BParamData implements Serializable {
     private BParam param;
 
     /**
-     * 数据对应的遥测帧对象
+     * 数据对应的遥测帧的插入时间
      */
     @TableField(exist = false)
-    private BFrameData frameData;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime frameDataInsertTime;
 }

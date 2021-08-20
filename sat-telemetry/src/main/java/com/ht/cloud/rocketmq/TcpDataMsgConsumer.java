@@ -39,7 +39,7 @@ public class TcpDataMsgConsumer {
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
         consumer.setConsumeThreadMin(1); // 最小消费线程数
-        consumer.setConsumeThreadMax(30); // 最大消费线程数
+        consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
         consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, "*");

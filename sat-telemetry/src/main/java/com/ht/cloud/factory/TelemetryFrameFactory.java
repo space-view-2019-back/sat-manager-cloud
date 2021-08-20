@@ -8,6 +8,8 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.LocalDateTime;
+
 /**
  * @program: sat-manager-cloud
  * @description: TelemetryFrame工厂类
@@ -26,8 +28,9 @@ public class TelemetryFrameFactory {
         final String frameType = telemetryFormat.getFrameType();
         try {
             return (BaseTelemetryFrame) Class.forName("com.ht.cloud.bo.frame." + frameType + "TelemetryFrame")
-                    .getConstructor(Long.class, String.class, String.class, Long.class).newInstance(tcpDataMessage.getSatelliteId()
-                            , tcpDataMessage.getMessage(), null, tcpDataMessage.getTelemetryPlanId());
+                    .getConstructor(Long.class, String.class, LocalDateTime.class, Boolean.class, Long.class)
+                    .newInstance(tcpDataMessage.getSatelliteId(), tcpDataMessage.getMessage()
+                            , null, tcpDataMessage.getNeedPushMessage(), tcpDataMessage.getTelemetryPlanId());
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
         }

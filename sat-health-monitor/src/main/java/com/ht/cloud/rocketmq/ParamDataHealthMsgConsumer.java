@@ -120,7 +120,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /* 计算当前帧插入时间与实遥星时之间的差值,第一个参数值一定是实时遥测的YY001 */
         BParamData baseRealTimeParam = paramDataList.get(0);
         LocalDateTime realTimeSatelliteTime = baseRealTimeParam.getSatelliteTime();
-        LocalDateTime frameInsertTime = baseRealTimeParam.getFrameData().getInsertTime();
+        LocalDateTime frameInsertTime = baseRealTimeParam.getFrameDataInsertTime();
         long satelliteTimeSecDuration = Duration.between(realTimeSatelliteTime, frameInsertTime).getSeconds();
 
         /* 获取当前帧的卫星 */
@@ -145,6 +145,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     Long paramId = paramData.getParamId();
                     String paramIdStr = paramId.toString();
 
+                    /* 获取对应参数 */
+                    BParam bParam = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
+
                     /* 星时校时 */
                     if (paramData.getDelayFlag()) {
                         /* 延时遥测，延遥星时与插入时间对比>设定的时间最大偏差值 则说明星时错乱 */
@@ -160,7 +163,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             }
 
                             paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
-                            // log.info("延时遥测{}已进行星时校准,原:{},当前:{}", paramData.getParam().getParaCode(), testBackupTime, paramData.getSatelliteTime());
+                            // log.info("延时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
                         }
                         paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
                         return;
@@ -171,7 +174,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         long secDuration = Math.abs(Duration.between(satelliteTime, frameInsertTime).getSeconds());
                         if (secDuration >= realTimeOffsetRange) {
                             paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
-                            // log.info("实时遥测{}已进行星时校准,原:{},当前:{}", paramData.getParam().getParaCode(), testBackupTime, paramData.getSatelliteTime());
+                            // log.info("实时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
                         }
                     }
 
@@ -191,7 +194,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     }
 
                     /* 如果为非延时类型且存在判读规则则判读 */
-                    BParam bParam = paramData.getParam();// 获取对应的参数信息
                     List<BParamRule> paramRules = JacksonUtil.parseObject(paramRulesJson.toString(),
                             new TypeReference<List<BParamRule>>() {
                             });// 参数对应的规则
