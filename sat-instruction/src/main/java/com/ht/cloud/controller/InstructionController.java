@@ -566,7 +566,10 @@ public class InstructionController {
             // 目标地址
             String statcionKey =
                     String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, station.getProviderId(), telemetryPlan.getSatelliteId());
-            redisService.set(statcionKey, station.getBitMark());
+            /*如果对应供应商有地面站信息，不做处理，否则使用圈次站点对应的标识*/
+            if(!redisService.hasKey(statcionKey)) {
+                redisService.set(statcionKey, station.getBitMark());
+            }
             thread.blindAddTelemetryPlanIns(ety);
         });
 
