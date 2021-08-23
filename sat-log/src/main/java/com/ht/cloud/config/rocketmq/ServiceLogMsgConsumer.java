@@ -70,8 +70,7 @@ public class ServiceLogMsgConsumer {
                 for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
                     SServiceLog message = messageList.get(index);
                     //检查实体格式
-                    if (!ServiceLogUtil.checkSuccess(ServiceLogTypeEnum.getEtyByType(message.getType()), message.getContent(), message.getTypeInfo())
-                            ||  !ServiceLogUtil.isJsonFormat(message.getContent())) {
+                    if (!ServiceLogUtil.checkSuccess(ServiceLogTypeEnum.getEtyByType(message.getType()), message.getContent(), message.getTypeInfo())) {
                         log.error("message 格式错误，请检查{}", msgBody);
                         continue;
                     }
@@ -96,35 +95,6 @@ public class ServiceLogMsgConsumer {
         }
     }
 
-    public static void main(String[] args) {
-        LinkedList<SServiceLog> messageList = new LinkedList<>();
-
-        SServiceLog lgo1 = new SServiceLog();
-        lgo1.setContent("11111111");
-
-
-        SServiceLog lgo2 = new SServiceLog();
-        lgo2.setContent("22222222");
-
-        SServiceLog lgo3 = new SServiceLog();
-        lgo3.setContent("333");
-
-        messageList.add(lgo2);
-        messageList.add(lgo3);
-        messageList.add(lgo1);
-
-
-        for (int index = 0,msgLength = messageList.size(); index <msgLength ; index++) {
-            SServiceLog message = messageList.get(msgLength);
-            //检查实体格式
-            if ("333".equals(message.getContent())) {
-                messageList.remove(index);
-                msgLength = messageList.size();
-                continue;
-            }
-        }
-        System.out.println(messageList);
-    }
 }
 
 
