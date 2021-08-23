@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import java.sql.Timestamp;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
@@ -27,12 +28,29 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     public static String formatByDefault(Date date) {
         return format(date, "yyyy-MM-dd HH:mm:ss");
     }
+    
+    
+    /**
+     * 根据时间戳，默认pattern为：yyyy-MM-dd HH:mm:ss
+     */
+    public static String formatByDefault(long timestamp,String format) {
+        Instant instant = Instant.ofEpochMilli(timestamp);
+        return format(LocalDateTime.ofInstant(instant, ZoneId.systemDefault()), format);
+    }
 
     /**
      * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
     public static String formatByDefault(LocalDateTime localDateTime) {
         return format(localDateTime, "yyyy-MM-dd HH:mm:ss");
+    }
+    
+    
+    /**
+     * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
+     */
+    public static String formatByDefault(Timestamp timestamp) {
+        return format(timestamp.toLocalDateTime(), "yyyy-MM-dd HH:mm:ss");
     }
 
     /**
