@@ -1,8 +1,11 @@
 package com.ht.cloud.bo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
 
 /**
  * @program: sat-manager-cloud
@@ -29,6 +32,12 @@ public class TcpDataMessage {
      * 遥测圈次id
      */
     private Long telemetryPlanId;
+
+    /**
+     * 遥测帧插入时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss:SSS")
+    private LocalDateTime insertTime;
 
     /**
      * 是否需要推送钉钉和用户消息

@@ -84,7 +84,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private int packageHeaderLength;                                // 遥测包主导头Bin长度
 
     private Long telemetryPlanId;                                   // 遥测帧对应的遥测圈次id
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime frameInsertTime;                          // 遥测帧插入时间
     private Boolean needPushMessage;                                // 此遥测帧的参数是否需要钉钉报警
 

@@ -1,14 +1,5 @@
 package com.ht.cloud.netty.handler.receive;
 
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.apache.commons.lang3.StringUtils;
-
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -19,7 +10,6 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.factory.provider.ProviderFactory;
@@ -27,14 +17,18 @@ import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
+import com.ht.cloud.utils.*;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -49,7 +43,7 @@ public class BaseReceiveHandler extends BaseHandler {
         super(client);
     }
 
-    private synchronized boolean putToText(List<String> telemetryDemoDatas,ProviderFactory factory) {
+    private synchronized boolean putToText(List<String> telemetryDemoDatas, ProviderFactory factory) {
         try {
             File file = new File("C:\\Users\\AA\\Desktop\\test\\0723_TL_XMU.txt");
             BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
@@ -79,7 +73,7 @@ public class BaseReceiveHandler extends BaseHandler {
 //            putToText(demoData);
 //            return;
 //        }
-        
+
 //    List<String> tmpList = FileFix.readFileByBytes("C:\\Users\\AA\\Desktop\\test\\20210714_100000.dat", 26, 523);
 //    if(CollectionUtil.isNotEmpty(tmpList)) {
 //        putToText(tmpList,factory);
@@ -93,17 +87,17 @@ public class BaseReceiveHandler extends BaseHandler {
             log.error(e.getMessage(), e);
             return;
         }
-        
+
         switch (factory.getInformationType()) {
             /*指令应答处理*/
             case ACK:
                 BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(),
-                    getClient().getProviderTcp().getSatelliteId());
+                        getClient().getProviderTcp().getSatelliteId());
                 if (null != instructionClient) {
                     instructionClient.stationAck(factory.isSuccessAck());
                 }
                 return;
-            /*【心跳】和【小环比对】不需要处理*/   
+            /*【心跳】和【小环比对】不需要处理*/
             case HEARTBEAT:
             case SMALL_COMPARE:
                 return;
@@ -144,9 +138,10 @@ public class BaseReceiveHandler extends BaseHandler {
         /*查询当前圈次*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN, factory.getProvider().getId(), factory.getSatellite().getId());
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
-        TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId(),
-                factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString()), true);
-        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+        TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
+                , factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
+                , LocalDateTime.now(), true);
+        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData));
         /* 释放资源 */
         ReferenceCountUtil.release(msg);
     }
@@ -230,7 +225,7 @@ public class BaseReceiveHandler extends BaseHandler {
         }
         try {
             /* 通知 user模块，遥测开始 */
-            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title),"开始时间：".concat(DateUtil.formatByDefault(now)));
+            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
         } catch (Exception e) {
             log.info(e.getMessage(), e);
         }

@@ -2,15 +2,18 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.FileInputStream;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -44,6 +48,12 @@ public class TelemetryFrameController {
 
     @Autowired
     private IDEnumerateService enumerateService;
+
+    @Autowired
+    private TelemetryFrameController telemetryFrameController;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
 
     /**
      * 查询遥测帧信息
@@ -168,6 +178,12 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
 
+        LocalDateTime insertTime = null;
+        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isNotEmpty(telemetryPlan)) {
+            insertTime = telemetryPlan.getScheduledStartTime();
+        }
+
         try {
             DEnumerate enumerate = enumerateService.lambdaQuery()
                     .eq(DEnumerate::getLabel, "TelemetryPlaybackPushMessage")
@@ -177,13 +193,29 @@ public class TelemetryFrameController {
                 needPushMessage = Boolean.valueOf(enumerate.getValue());
             }
             for (String telemetryFrame : telemetryFrameList) {
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, needPushMessage);
-                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly((RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG), tcpData, String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
+                insertTime = insertTime == null ? LocalDateTime.now() : insertTime;
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needPushMessage);
+                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
                 ThreadUtil.safeSleep(interval);
             }
         } catch (Exception e) {
             log.error("数据回放遥测帧处理异常", e);
         }
         return CommonResponse.success();
+    }
+
+    @ResponseBody
+    @RequestMapping("/playBackByDat")
+    public CommonResponse<?> playBackByDat(Long satelliteId, String filePath, Long telemetryPlanId, Integer interval) {
+        try {
+            FileInputStream fileInputStream = new FileInputStream(filePath);
+            int available = fileInputStream.available();
+            byte[] bytes = new byte[available];
+            fileInputStream.read(bytes);
+            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, interval);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("遥测帧回放失败！");
+        }
     }
 }

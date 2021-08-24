@@ -74,7 +74,7 @@ public class StationController {
         stations.forEach(item -> {
             List<RStationDetail> details = stationDetailService.lambdaQuery()
                     .eq(RStationDetail::getStationId, item.getId()).eq(status != null, RStationDetail::getIsEnabled, status).list();
-            if(CollectionUtil.isEmpty(details)) {
+            if (CollectionUtil.isEmpty(details)) {
                 return;
             }
             HashSet<String> frequencyChannels = new HashSet<>();
@@ -153,7 +153,7 @@ public class StationController {
             update.set(BStation::getDescription, description);
         }
         update.in(BStation::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
-        
+
         return CommonResponse.success();
     }
 
@@ -164,16 +164,16 @@ public class StationController {
      */
     @RequestMapping("/changeDetailStatus")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids, @RequestParam("isEnabled") boolean isEnabled) {
-        List<Long> staIds =  Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList());
+        List<Long> staIds = Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList());
         LambdaUpdateChainWrapper<RStationDetail> update = stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
-        update.in(RStationDetail::getId,staIds).update();
-        List<RStationDetail> curStaList = stationDetailService.lambdaQuery().in(RStationDetail::getId,staIds).list();
-        if(CollectionUtil.isNotEmpty(curStaList)) {
+        update.in(RStationDetail::getId, staIds).update();
+        List<RStationDetail> curStaList = stationDetailService.lambdaQuery().in(RStationDetail::getId, staIds).list();
+        if (CollectionUtil.isNotEmpty(curStaList)) {
             RStationDetail firstSta = curStaList.get(0);
-            List<RStationDetail> allStaList = stationDetailService.lambdaQuery().in(RStationDetail::getStationId,firstSta.getStationId()).list();
+            List<RStationDetail> allStaList = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, firstSta.getStationId()).list();
             boolean staHdrStatus = false;
             for (RStationDetail satDtl : allStaList) {
-                if(satDtl.getIsEnabled()) {
+                if (satDtl.getIsEnabled()) {
                     staHdrStatus = satDtl.getIsEnabled();
                 }
             }
