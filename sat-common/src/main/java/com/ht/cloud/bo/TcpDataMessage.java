@@ -36,7 +36,7 @@ public class TcpDataMessage {
     /**
      * 遥测帧插入时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss:SSS")
     private LocalDateTime insertTime;
 
     /**

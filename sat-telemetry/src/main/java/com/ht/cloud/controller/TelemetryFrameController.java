@@ -178,9 +178,10 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
 
+        LocalDateTime insertTime = null;
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
-        if (ObjectUtil.isNull(telemetryPlan)) {
-            return CommonResponse.error("不存在对应的测控圈次！");
+        if (ObjectUtil.isNotEmpty(telemetryPlan)) {
+            insertTime = telemetryPlan.getScheduledStartTime();
         }
 
         try {
@@ -192,7 +193,8 @@ public class TelemetryFrameController {
                 needPushMessage = Boolean.valueOf(enumerate.getValue());
             }
             for (String telemetryFrame : telemetryFrameList) {
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, telemetryPlan.getScheduledStartTime(), needPushMessage);
+                insertTime = insertTime == null ? LocalDateTime.now() : insertTime;
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needPushMessage);
                 ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
                 ThreadUtil.safeSleep(interval);
             }
