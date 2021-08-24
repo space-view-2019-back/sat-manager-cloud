@@ -34,8 +34,15 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * 根据时间戳，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
     public static String formatByDefault(long timestamp,String format) {
+        return format(toLocalDateTime(timestamp),format);
+    }
+    
+    /**
+     * 时间戳转LocalDateTime
+     */
+    public static LocalDateTime toLocalDateTime(long timestamp) {
         Instant instant = Instant.ofEpochMilli(timestamp);
-        return format(LocalDateTime.ofInstant(instant, ZoneId.systemDefault()), format);
+        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
     }
 
     /**
