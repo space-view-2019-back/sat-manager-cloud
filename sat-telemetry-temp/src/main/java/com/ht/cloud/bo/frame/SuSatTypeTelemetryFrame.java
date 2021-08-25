@@ -1,14 +1,17 @@
 package com.ht.cloud.bo.frame;
 
-/**
- * @program: sat-manager-cloud
- * @description: 苏丹一号类型的遥测帧
- * @author: JiachengLai
- * @create: 2021-03-16
- **/
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.IdUtil;
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -17,25 +20,28 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryFormat;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.SatLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
+
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.IdUtil;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.client.producer.SendCallback;
-import org.apache.rocketmq.client.producer.SendResult;
-import org.apache.rocketmq.client.producer.SendStatus;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
 
 /**
  * 和苏丹一号同一类型的遥测帧 使用此类处理，格式如下：
@@ -481,12 +487,14 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 //发送失败
                 if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
                     log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
+                    ServiceUtil.serviceUtil.pushLog("mq-send-error.txt", frame);
                 }
             }
 
             @Override
             public void onException(Throwable throwable) {
                 log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
+                ServiceUtil.serviceUtil.pushLog("mq-send-error.txt", frame);
             }
         });
     }
