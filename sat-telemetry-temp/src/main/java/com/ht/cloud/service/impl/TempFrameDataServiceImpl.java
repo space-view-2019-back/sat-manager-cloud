@@ -73,6 +73,7 @@ public class TempFrameDataServiceImpl extends ServiceImpl<BFrameDataMapper, BFra
               String dateFmt = DateUtil.format(data.getInsertTime(), "yyyy_MM_dd_HH_mm_ss_SSS");
               String checkTimeKey = String.format(insertTimeKey, dateFmt);
               /*redis 里面含有已经插入的时间*/
+              
               if(null != redisService.get(checkTimeKey)) {
                   /*星时为空，产生随机秒，作为毫秒，追加到插入时间*/
                   int randInt =  RandomUtil.randomInt(666);
@@ -81,16 +82,15 @@ public class TempFrameDataServiceImpl extends ServiceImpl<BFrameDataMapper, BFra
                       randInt = Integer.valueOf(DateUtil.format(data.getSatelliteTime(), "ss"));
                   }
                   data.setInsertTime(data.getInsertTime().plusNanos(randInt*1000*1000));
-              }else {
-                  /*放2分钟*/
-                  redisService.set(checkTimeKey, checkTimeKey,1*60);
               }
+              /*可能存在没有解析完，KEY已经失效，导致相同插入时间的遥测帧被TD覆盖， 所以Key需要再放1分钟*/
+              redisService.set(checkTimeKey, checkTimeKey,1*60);
               log.info("@@{}@@{}#{} 开始解析导入{}#{}",count+1,bSatellite.getCnName(),bSatellite.getId(),index,data.getFrameData());
-//               pushLog("D:\\out\\tel-add-log.txt",data.getFrameData());
+//            pushLog("D:\\out\\tel-add-log.txt",data.getFrameData());
               try {
                 new SuSatTypeTelemetryFrame(data.getSatelliteId(), data.getFrameData(),data.getInsertTime(),false, data.getTelemetryPlanId()==null ?0L : data.getTelemetryPlanId())
                       .unpack();
-                ThreadUtil.safeSleep(150);
+                ThreadUtil.safeSleep(100);
                 redisService.hSet(redisKey, bSatellite.getId().toString(),data.getId());
                 index++;
                 count++;
