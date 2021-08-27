@@ -83,8 +83,8 @@ public class TempFrameDataServiceImpl extends ServiceImpl<BFrameDataMapper, BFra
                   }
                   data.setInsertTime(data.getInsertTime().plusNanos(randInt*1000*1000));
               }
-              /*可能存在没有解析完，KEY已经失效，导致相同插入时间的遥测帧被TD覆盖， 所以Key需要再放1分钟*/
-              redisService.set(checkTimeKey, checkTimeKey,1*60);
+              /*可能存在没有解析完，KEY已经失效，导致相同插入时间的遥测帧被TD覆盖， 所以Key需要再放2分钟*/
+              redisService.set(checkTimeKey, checkTimeKey,2*60);
               log.info("@@{}@@{}#{} 开始解析导入{}#{}",count+1,bSatellite.getCnName(),bSatellite.getId(),index,data.getFrameData());
 //            pushLog("D:\\out\\tel-add-log.txt",data.getFrameData());
               try {
