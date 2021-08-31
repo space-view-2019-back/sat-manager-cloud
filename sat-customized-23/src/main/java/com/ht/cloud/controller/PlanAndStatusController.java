@@ -182,7 +182,18 @@ public class PlanAndStatusController {
             BStation station = stationService.lambdaQuery().eq(BStation::getId, dataTransmissionTask.getStationId())
                     .select(BStation::getId, BStation::getName, BStation::getLongitude, BStation::getLatitude, BStation::getAltitude).one();
             dataTransmissionTask.setSatellite(satellite);
-            dataTransmissionTask.setStation(station);
+            if (null == station) {
+                Double d = Double.NaN;
+                BStation bStation = new BStation();
+                bStation.setId(dataTransmissionTask.getStationId());
+                bStation.setName("null");
+                bStation.setLongitude(d);
+                bStation.setLatitude(d);
+                bStation.setAltitude(d);
+                dataTransmissionTask.setStation(bStation);
+            } else {
+                dataTransmissionTask.setStation(station);
+            }
         }
         Map<Long, List<BDataTransmissionTask>> map = dataTransmissionTasks.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getId));
         return CommonResponse.success(map);
