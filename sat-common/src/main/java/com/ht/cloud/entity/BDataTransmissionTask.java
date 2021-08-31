@@ -53,6 +53,11 @@ public class BDataTransmissionTask implements Serializable {
     private Float maxElevation;
 
     /**
+     * 最低仰角
+     */
+    private Float minElevation;
+
+    /**
      * 数传任务指令模板配置，JSON格式存储
      */
     private String instructionConfig;

@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.entity.*;
@@ -47,12 +48,16 @@ public class InstructionTemplateController {
     /**
      * 根据卫星ID获取指令模板及模板详情
      *
-     * @param satelliteId 卫星id
+     * @param satelliteId  卫星id
+     * @param templateType 任务指令模板类型，详见TemplateTypeEnum
      */
     @RequestMapping(value = "/getInstructionTemplateDetails")
-    public CommonResponse<?> getInstructionTemplateDetails(Long satelliteId) {
+    public CommonResponse<?> getInstructionTemplateDetails(Long satelliteId, Integer templateType) {
         /* 获取卫星的所有指令模板 */
-        List<BInstructionTemplate> instructionTemplates = instructionTemplateService.lambdaQuery().eq(BInstructionTemplate::getSatelliteId, satelliteId).list();
+        List<BInstructionTemplate> instructionTemplates = instructionTemplateService.lambdaQuery()
+                .eq(BInstructionTemplate::getSatelliteId, satelliteId)
+                .eq(ObjectUtil.isNotEmpty(templateType), BInstructionTemplate::getType, templateType)
+                .list();
         /* 获取指令模板的具体详情 */
         instructionTemplates.forEach(instructionTemplate -> {
             /* 获取指令模板块类详情 */
