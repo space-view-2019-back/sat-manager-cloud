@@ -1,12 +1,6 @@
 package com.ht.cloud.utils.orekit;
 
-import java.io.File;
-import java.net.URISyntaxException;
-import java.time.LocalDateTime;
-import java.util.Locale;
-
-import javax.annotation.PostConstruct;
-
+import lombok.extern.slf4j.Slf4j;
 import org.orekit.data.DataContext;
 import org.orekit.data.DataProvidersManager;
 import org.orekit.data.DirectoryCrawler;
@@ -14,9 +8,10 @@ import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.constant.SatInfoGlobalConstant;
-
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * @program: sat_manager
@@ -31,15 +26,16 @@ public class OrekitUtil {
     @PostConstruct
     public void init() {
         try {
-			configureOrekit();
-		} catch (Exception e) {
-			log.error(e.getMessage(),e);
-		}
+            configureOrekit();
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
     }
 
     /**
      * configure Orekit
-     * @throws Exception 
+     *
+     * @throws Exception
      */
     public static void configureOrekit() throws Exception {
         String dataFolderPath = new File(OrekitUtil.class.getResource("/").toURI()).getAbsolutePath();
@@ -64,15 +60,4 @@ public class OrekitUtil {
         int second = localDateTime.getSecond();
         return new AbsoluteDate(year, month, day, hour, minute, second, TimeScalesFactory.getUTC());
     }
-    
-    public static void main(String[] args) {
-    	try {
-			configureOrekit();
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-	}
-    
-
 }
