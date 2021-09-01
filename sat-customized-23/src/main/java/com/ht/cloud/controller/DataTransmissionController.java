@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
@@ -118,6 +119,14 @@ public class DataTransmissionController {
         LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
         LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
         int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
+
+        if (ObjectUtil.isNull(station)) {
+            station = new BStation();
+            station.setName("未知");
+            station.setEnName("unknown");
+            station.setLongitude(0.0D);
+            station.setLatitude(0.0D);
+        }
 
         /* 生成定位数据 */
         String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime

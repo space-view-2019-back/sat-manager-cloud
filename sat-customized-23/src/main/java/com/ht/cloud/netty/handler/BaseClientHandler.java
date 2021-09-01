@@ -239,6 +239,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setScheduledEndTime(this.receiveStartTime.plusMinutes(30));
                 dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
+                dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
                 dataTransmissionTask.setActualStartTime(this.receiveStartTime);
