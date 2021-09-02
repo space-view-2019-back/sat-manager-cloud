@@ -129,7 +129,7 @@ public class DataTransmissionController {
         }
 
         /* 生成定位数据 */
-        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File posFile = new File(outputFolderPath + "定位数据.dat");
         File newPosFile = new File(outputFolderPath + newPosName);
@@ -141,14 +141,9 @@ public class DataTransmissionController {
         if (posFile.exists()) {
             posFile.delete();
         }
-        try {
-            this.sendPosArriveMsg(newPosFile);
-        } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败");
-        }
 
         /* 生成载荷原始探测数据 */
-        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File occFile = new File(outputFolderPath + "科学数据.dat");
         File newOccFile = new File(outputFolderPath + newOccName);
@@ -160,14 +155,9 @@ public class DataTransmissionController {
         if (occFile.exists()) {
             occFile.delete();
         }
-        try {
-            this.sendOccArriveMsg(newOccFile);
-        } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败");
-        }
 
         /* 生成掩星探测仪工程参数 */
-        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledEndTime
+        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
                 , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
@@ -179,11 +169,6 @@ public class DataTransmissionController {
         if (tMxxFile.exists()) {
             tMxxFile.delete();
         }
-        try {
-            this.sendTMxxArriveMsg(newTMxxFile);
-        } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败");
-        }
 
         /* 生成数传数据元数据文件 */
         List<File> files = new ArrayList<File>() {
@@ -194,6 +179,23 @@ public class DataTransmissionController {
             }
         };
         this.generateDataMetaInfoFile(station, files);
+
+        /* 发送文件到达通知 */
+        try {
+            this.sendOccArriveMsg(newOccFile);
+        } catch (Exception e) {
+            log.error("发送Occ文件到达通知失败");
+        }
+        try {
+            this.sendPosArriveMsg(newPosFile);
+        } catch (Exception e) {
+            log.error("发送Pos文件到达通知失败");
+        }
+        try {
+            this.sendTMxxArriveMsg(newTMxxFile);
+        } catch (Exception e) {
+            log.error("发送TMxx文件到达通知失败");
+        }
 
         /* 删除DCS数据、空帧、实时遥测数据 */
         File dcsFile = new File(outputFolderPath + "DCS数据.dat");

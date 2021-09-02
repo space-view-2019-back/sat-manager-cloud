@@ -61,7 +61,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 10分钟未收到数据判断为数据接收真正结束
      */
-    private final Integer receiveEndJudgeTime = 6;
+    private final Integer receiveEndJudgeTime = 60;
     /**
      * 输出流
      */
@@ -77,6 +77,8 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
+        this.timeCount = 0;
+
         /* 拆包器拆包后加上拆包字符 */
         msg = "1ACFFC1D" + msg;
 
@@ -228,7 +230,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         if (this.currentTask == null) {
             List<BDataTransmissionTask> tasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, this.client.getProviderTcp().getSatelliteId())
-                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
+                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(10), now.plusMinutes(10))
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                     .list();
 
@@ -239,6 +241,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setScheduledEndTime(this.receiveStartTime.plusMinutes(30));
                 dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
+                dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
                 dataTransmissionTask.setActualStartTime(this.receiveStartTime);

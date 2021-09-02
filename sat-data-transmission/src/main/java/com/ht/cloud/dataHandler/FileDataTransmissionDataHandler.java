@@ -170,8 +170,8 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
             frameQualityInfo.increaseRightCount();
             /* 获取虚拟信道标识与当前虚拟信道帧计数 */
             String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
-            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()));
-            int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()));
+            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()), 2);
+            int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()), 2);
             Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
             Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
             String playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));

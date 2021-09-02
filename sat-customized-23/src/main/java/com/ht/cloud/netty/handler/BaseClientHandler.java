@@ -61,7 +61,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 10分钟未收到数据判断为数据接收真正结束
      */
-    private final Integer receiveEndJudgeTime = 6;
+    private final Integer receiveEndJudgeTime = 60;
     /**
      * 输出流
      */
@@ -241,7 +241,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         if (this.currentTask == null) {
             List<BDataTransmissionTask> tasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, this.client.getProviderTcp().getSatelliteId())
-                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
+                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(10), now.plusMinutes(10))
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                     .list();
 
