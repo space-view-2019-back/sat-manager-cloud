@@ -274,7 +274,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      * 从推过来的TCP包中获取数传帧
      */
     private List<String> getFrame(String tcpData) {
-        String regex = "1ACFFC1D\\w{2040}";
+        String regex = "1ACFFC1D44\\w{2038}";
         Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, tcpData);
 
         List<String> frames = new ArrayList<>();
