@@ -1,13 +1,13 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.util.List;
 
 /**
  * <p>
@@ -128,4 +128,16 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableField(exist = false)
     private String paramRuleDesc;
+
+    /**
+     * 参数判读规则集合
+     */
+    @TableField(exist = false)
+    private List<BParamRule> paramRules;
+
+    /**
+     * 是否已被用户订阅
+     */
+    @TableField(exist = false)
+    private Boolean isSubscribed;
 }

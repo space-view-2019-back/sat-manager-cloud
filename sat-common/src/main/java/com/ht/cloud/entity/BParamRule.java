@@ -1,6 +1,7 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -67,14 +68,25 @@ public class BParamRule implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
-    
+
     /**
      * 是否被关联
      */
     private Boolean isAssociated;
-    
+
     /**
-     *  t-启用 f-禁用 
+     * t-启用 f-禁用
      */
     private Boolean status;
+
+    /**
+     * 参数代号
+     */
+    @TableField(exist = false)
+    private String paraCode;
+    /**
+     * 参数名
+     */
+    @TableField(exist = false)
+    private String paraName;
 }

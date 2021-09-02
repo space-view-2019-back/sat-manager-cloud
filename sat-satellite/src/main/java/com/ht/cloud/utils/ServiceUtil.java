@@ -1,6 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +16,8 @@ import javax.annotation.PostConstruct;
 @Component
 public class ServiceUtil {
 
-    /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil util;
+//    /* 用于调用 @Autowired注入的参数 */
+//    public static ServiceUtil util;
 
     @Autowired
     public IBTelemetryPlanService telemetryPlanService;
@@ -60,6 +59,8 @@ public class ServiceUtil {
 
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
+    @Autowired
+    public IBParamRuleService paramRuleService;
 
 
     /* 用于调用 @Autowired注入的参数 */

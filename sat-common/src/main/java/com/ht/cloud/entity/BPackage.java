@@ -62,4 +62,10 @@ public class BPackage implements Serializable {
     /* 自定义参数 */
     @TableField(exist = false)
     private List<BParam> bParamList;
+
+    /**
+     * 该包下是否已有参数被订阅
+     */
+    @TableField(exist = false)
+    private Boolean isParamSubscribe;
 }
