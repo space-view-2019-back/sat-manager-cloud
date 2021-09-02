@@ -1,12 +1,12 @@
 package com.ht.cloud.netty.handler;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -100,6 +100,17 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         /* 处理数传帧 */
         frames.forEach(frame -> {
             log.info("{}收到数传帧数据{}", this.client.getProviderTcp().getTcpDesc(), frame);
+
+            /* 判断是否遥测帧数据 */
+            String telemetryRegex = "1ACFFC1D44C1";
+            Matcher matcher = RegexUtil.getMatcherByRegAndData(telemetryRegex, frame);
+            if (matcher.find()) {
+                /* 是遥测帧数据 */
+                log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
+                TcpDataMessage tcpData = new TcpDataMessage(8L, frame, this.currentTask.getId(), LocalDateTime.now(), true);
+                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
+            }
+
             try {
                 outputStream.write(HexUtil.hexToBytes(frame));
             } catch (IOException e) {
