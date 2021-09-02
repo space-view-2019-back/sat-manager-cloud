@@ -80,7 +80,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         this.timeCount = 0;
 
         /* 拆包器拆包后加上拆包字符 */
-        msg = "1ACFFC1D" + msg;
+        msg = "1ACFFC1D44" + msg;
 
         /* 根据正则表达式拆分数传帧 */
         List<String> frames = this.getFrame(msg);
@@ -102,7 +102,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             log.info("{}收到数传帧数据{}", this.client.getProviderTcp().getTcpDesc(), frame);
 
             /* 判断是否遥测帧数据 */
-            String telemetryRegex = "1ACFFC1D44C1";
+            String telemetryRegex = "1ACFFC1D44C1(.*)";
             Matcher matcher = RegexUtil.getMatcherByRegAndData(telemetryRegex, frame);
             if (matcher.find()) {
                 /* 是遥测帧数据 */
