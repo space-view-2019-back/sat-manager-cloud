@@ -77,6 +77,8 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
+        this.timeCount = 0;
+
         /* 拆包器拆包后加上拆包字符 */
         msg = "1ACFFC1D" + msg;
 
