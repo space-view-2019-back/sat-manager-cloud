@@ -2,6 +2,7 @@ package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -18,6 +19,8 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-
+        /*对应缓存写入内存*/
+        ServiceUtil.serviceUtil.resetParamRuleEtyCache2();
+        ServiceUtil.serviceUtil.resetParamRulesCache2();
     }
 }

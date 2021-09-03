@@ -1,14 +1,21 @@
 package com.ht.cloud.controller;
 
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,9 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 @RestController
@@ -27,13 +32,11 @@ public class ParamRuleController {
     @Autowired
     private IBParamRuleService paramRuleService;
     @Autowired
-    private IBSatelliteService satelliteService;
-    @Autowired
     private IBParamService paramService;
     @Autowired
     private IRedisService redisService;
     @Autowired
-    private IRUserParamPermissionService paramPermissionService;
+    private IBProviderService providerService;
 
     /**
      * 新增或修改参数判读规则
@@ -44,6 +47,12 @@ public class ParamRuleController {
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
         BParamRule bParamRule = JacksonUtil.parseObject(paramRule, BParamRule.class);
+        Map<Long, Long> satMap = new HashMap<>();
+        satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
+        CommonResponse<String> result = validateSatelliteStatus(satMap);
+        if (!result.isStatus()) {
+            return result;
+        }
         if (null == bParamRule.getId()) {
             bParamRule.setStatus(true);
             paramRuleService.save(bParamRule);
@@ -59,8 +68,8 @@ public class ParamRuleController {
             }
         }
         //刷新参数判读规则缓存
-        CacheUtil.initRuleIdRuleJsonsMap();
-        CacheUtil.initParamIdRuleJsonsMap();
+        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
+        ServiceUtil.serviceUtil.resetParamRulesCache();
         return CommonResponse.success("");
     }
 
@@ -69,17 +78,9 @@ public class ParamRuleController {
      */
     @RequestMapping("queryAllRule")
     public CommonResponse<IPage<BParamRule>> queryAllRule(Long size, Long current, Long satelliteId, HttpServletRequest request) {
-//        /* 获取用户拥有的参数权限 */
-//        Long userId = AuthUtil.getUserInfo(request).getId();
-//        List<Long> paramIds = this.paramPermissionService.lambdaQuery()
-//                .eq(RUserParamPermission::getUserId, userId)
-//                .eq(satelliteId != null, RUserParamPermission::getSatelliteId, satelliteId)
-//                .list().stream().map(RUserParamPermission::getParamId).collect(Collectors.toList());
-
         Page<BParamRule> page = new Page<>();
         page.setCurrent(current);
         page.setSize(size);
-//        IPage<BParamRule> paramRuleIPage = paramRuleService.queryRulePaging(page,satelliteId,paramIds);
         IPage<BParamRule> paramRuleIPage = paramRuleService.queryParamRulePaging(page, satelliteId);
         return CommonResponse.success(paramRuleIPage);
     }
@@ -88,13 +89,22 @@ public class ParamRuleController {
      * 删除判读规则
      */
     @RequestMapping("/deleteParamRule")
-    public CommonResponse deleteParamRule(Long[] ids) {
+    public CommonResponse<String> deleteParamRule(Long[] ids) {
+        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
+        Map<Long, Long> satMap = new HashMap<>();
+        for (BParamRule paramRule : paramRules) {
+            satMap.put(paramRule.getSatelliteId(), paramRule.getSatelliteId());
+        }
+        CommonResponse<String> result = validateSatelliteStatus(satMap);
+        if (!result.isStatus()) {
+            return result;
+        }
         for (Long id : ids) {
             paramRuleService.lambdaUpdate().eq(BParamRule::getId, id).remove();
         }
         //刷新参数判读规则缓存
-        CacheUtil.initRuleIdRuleJsonsMap();
-        CacheUtil.initParamIdRuleJsonsMap();
+        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
+        ServiceUtil.serviceUtil.resetParamRulesCache();
         return CommonResponse.success("");
     }
 
@@ -124,4 +134,55 @@ public class ParamRuleController {
         return CommonResponse.success(paramRules);
     }
 
+    /**
+     * @param satMap
+     * @return
+     */
+    private CommonResponse<String> validateSatelliteStatus(Map<Long, Long> satMap) {
+        List<BProvider> providerList =
+                providerService.lambdaQuery().select(BProvider::getId).eq(BProvider::getIsDisable, false).list();
+        /*检查供应商下的卫星是否过境*/
+        if (CollectionUtil.isNotEmpty(providerList)) {
+            for (BProvider bProvider : providerList) {
+                for (Long satId : satMap.keySet()) {
+                    String telemetryKey =
+                            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
+                                    bProvider.getId(), satId);
+                    Object objData = redisService.get(telemetryKey);
+                    if (null != objData) {
+                        Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
+                        if (null != satObj) {
+                            BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
+                            return CommonResponse.error(sat.getCnName() + " 正在过境，请稍后修改");
+                        }
+                        return CommonResponse.error("卫星正在过境，请稍后修改");
+                    }
+                }
+            }
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 查询某个参数对应的判读规则
+     *
+     * @param paramId 参数ID
+     * @return paramRuleList  返回参数对应的判读规则list
+     */
+    @RequestMapping("/queryRuleByParamId")
+    public CommonResponse<List<BParamRule>> queryRuleByParamId(Long paramId) {
+        List<BParamRule> paramRuleList = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, paramId).list();
+        return CommonResponse.success(paramRuleList);
+    }
+
+    /**
+     * 刷新参数判读规则缓存
+     */
+    @RequestMapping("/resetParamRuleCache")
+    public CommonResponse resetParamRuleCache() {
+        //刷新参数判读规则缓存
+        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
+        ServiceUtil.serviceUtil.resetParamRulesCache();
+        return CommonResponse.success();
+    }
 }
