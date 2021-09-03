@@ -13,9 +13,9 @@ spring:
         pgnew:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: org.postgresql.Driver
-          url: jdbc:postgresql://139.9.206.20:6432/satmanager_cloud
-          username: root
-          password: qxsjcloud
+          url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_HOST:5432}/satmanager_cloud
+          username: ${PG_USER:sat-root}
+          password: ${PG_PASS:QxsjCloud}
           #druid相关配置
           druid:
             #监控统计拦截的filters
