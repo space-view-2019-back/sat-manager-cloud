@@ -73,7 +73,7 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
-  name-server: ${MQ_HOST:sat-mq-name-server-service}:{MQ_PORT:9876}
+  name-server: ${MQ_HOST:sat-mq-name-server-service}:${MQ_PORT:9876}
   #  name-server: 127.0.0.1:9876
   producer:
     group: sat-information
