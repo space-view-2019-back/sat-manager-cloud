@@ -686,30 +686,39 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         RUserSubscribeGroup userSubscribeGroup = JacksonUtil.parseObject(subscribeGroup, RUserSubscribeGroup.class);
         userSubscribeGroup.setUserId(userId);
+        List<RUserSubscribeGroup> groups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).eq(RUserSubscribeGroup::getGroupName, userSubscribeGroup.getGroupName()).list();
+        if (null == userSubscribeGroup.getId() && groups.size() > 0) {
+            return CommonResponse.error("该分组已存在,请重新命名");
+        }
         groupService.saveOrUpdate(userSubscribeGroup);
         List<Long> paramIds = userSubscribeGroup.getParamIds();
         if (null != paramIds && paramIds.size() > 0) {
-            List<RUserSubscribe> userSubscribes = new ArrayList<>();
             for (Long paramId : paramIds) {
                 //防止重复订阅
                 BParam param = paramService.lambdaQuery().eq(BParam::getId, paramId).one();
-                List<RUserSubscribe> userSubscribeList = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId)
+                List<RUserSubscribe> userSubscribe = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId)
                         .eq(RUserSubscribe::getParamId, paramId).list();
-                if (userSubscribeList.size() > 0) {
-                    return CommonResponse.error("当前用户已订阅了参数:" + param.getParaName());
+                if (userSubscribe.size() > 0) {
+                    for (RUserSubscribe rUserSubscribe : userSubscribe) {
+                        RUserSubscribeGroup rUserSubscribeGroups = groupService.lambdaQuery()
+                                .eq(RUserSubscribeGroup::getUserId, userId)
+                                .eq(RUserSubscribeGroup::getId, rUserSubscribe.getGroupId())
+                                .one();
+                        return CommonResponse.error("您已在 <" + rUserSubscribeGroups.getGroupName() + "> 中订阅了参数: " + param.getParaName());
+                    }
+                } else {
+                    RUserSubscribe rUserSubscribe = new RUserSubscribe();
+                    rUserSubscribe.setUserId(userId);
+                    rUserSubscribe.setParamId(paramId);
+                    rUserSubscribe.setSatelliteId(param.getSatelliteId());
+                    rUserSubscribe.setIsParamErrorAlarm(true);
+                    rUserSubscribe.setIsParamRuleReminder(true);
+                    rUserSubscribe.setGroupId(userSubscribeGroup.getId());
+                    userSubscribeService.save(rUserSubscribe);
                 }
-                RUserSubscribe rUserSubscribe = new RUserSubscribe();
-                rUserSubscribe.setUserId(userId);
-                rUserSubscribe.setParamId(paramId);
-                rUserSubscribe.setSatelliteId(param.getSatelliteId());
-                rUserSubscribe.setIsParamErrorAlarm(true);
-                rUserSubscribe.setIsParamRuleReminder(true);
-                rUserSubscribe.setGroupId(userSubscribeGroup.getId());
-                userSubscribes.add(rUserSubscribe);
             }
-            userSubscribeService.saveBatch(userSubscribes);
         }
-        return CommonResponse.success("");
+        return CommonResponse.success("success");
     }
 
     /**
@@ -752,7 +761,7 @@ public class UserSubscribeController {
             groupService.lambdaUpdate().eq(RUserSubscribeGroup::getId, id).remove();
             userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getGroupId, id).remove();
         }
-        return CommonResponse.success("");
+        return CommonResponse.success("success");
     }
 
     /**
@@ -778,6 +787,6 @@ public class UserSubscribeController {
         for (Long id : ids) {
             userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getParamId, id).eq(RUserSubscribe::getUserId, userId).remove();
         }
-        return CommonResponse.success();
+        return CommonResponse.success("success");
     }
 }
