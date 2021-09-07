@@ -54,7 +54,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Override
     public void handleFtpFile() {
         String redisKey = "SMC:CUST23:LOCK:HANDLEFILE:%s";
-        for (FileTypeEnum fileEnum : FileTypeEnum.values()) {
+        FileTypeEnum[] fileEnums = {FileTypeEnum.KEY_PUSH};
+        for (FileTypeEnum fileEnum : fileEnums) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase());
                 Object obj = redisService.get(redisLockKey);

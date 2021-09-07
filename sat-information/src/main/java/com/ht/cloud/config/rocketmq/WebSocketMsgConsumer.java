@@ -20,7 +20,7 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.websocket.push.InfoWebSocket;
+import com.ht.cloud.websocket.WebSocketSession;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -66,7 +66,8 @@ public class WebSocketMsgConsumer {
                         messageList.add(message);
                     }
                     if(!messageList.isEmpty()) {
-                        InfoWebSocket.onMessage(messageList);
+                        WebSocketSession.sendMessage(messageList);
+//                        InfoWebSocket.onMessage(messageList);
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

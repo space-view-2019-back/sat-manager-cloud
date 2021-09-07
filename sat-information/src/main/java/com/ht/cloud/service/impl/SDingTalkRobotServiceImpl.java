@@ -10,6 +10,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
+import com.alibaba.druid.util.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -57,6 +58,9 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
                 log.info("未匹配到机器人 延时3S 卫星ID={}, 级别={}", msg.getSatelliteId(), msg.getLevel());
                 sendDingTalkMessage(msg);
                 return;
+            } else if(StringUtils.isEmpty(robot.getWebhook())) {
+                log.info("未配置机器人，直接跳过。内容：{}", JacksonUtil.toJsonString(msg));
+                return;
             }
             boolean isSendSuccess = RobotHelperUtil.sendMessageByMarkdown(msg, robot);
             if(!isSendSuccess) {
@@ -79,6 +83,9 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
      */
     private synchronized BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
         List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
+        if(CollectionUtil.isEmpty(robotList)) {
+            return new BDingTalkRobot();
+        }
         for (BDingTalkRobot robot : robotList) {
             String robotCountKey =
                 String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT, robot.getId());

@@ -36,6 +36,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
+import com.ht.cloud.websocket.WebSocketServer;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
@@ -73,6 +74,8 @@ public class RunAtStart implements ApplicationRunner {
         boolean isTestMode = ServiceUtil.util.isTest();
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
+        String webSocketPort  = enumerateService.getOneByLabel("WebSocketPort").getValue();
+        WebSocketServer.start(Integer.valueOf(webSocketPort));
     }
 
     /**
@@ -284,6 +287,11 @@ public class RunAtStart implements ApplicationRunner {
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
         redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
+        
+        String statcionKey =
+            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,tcpInfo.getSatellite().getId()).concat("lock");
+        redisService.del(statcionKey);
+        log.info("clear ==>>{} ", statcionKey);
         
         initProviderSecretKey(tcpInfo);
     }
