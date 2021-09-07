@@ -1,0 +1,20 @@
+package com.ht.cloud.service.impl;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RUserParamPermissionMapper;
+import com.ht.cloud.entity.RUserParamPermission;
+import com.ht.cloud.service.IRUserParamPermissionService;
+import org.springframework.stereotype.Service;
+
+/**
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-08-31
+ */
+@Service
+public class RUserParamPermissionServiceImpl extends ServiceImpl<RUserParamPermissionMapper, RUserParamPermission> implements IRUserParamPermissionService {
+
+}

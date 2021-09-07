@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ZipUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -21,6 +22,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -89,6 +91,9 @@ public class UserController {
 
     @Autowired
     IDEnumerateService enumerateService;
+
+    @Autowired
+    IRUserSubscribeService subscribeService;
 
     /**
      * 登录
@@ -572,12 +577,22 @@ public class UserController {
         }
 
         /* 根据卫星ID对param进行分组 */
-        Map<Long, List<BParam>> satelliteIdBParamsMap = this.paramService.lambdaQuery()
+        List<BParam> authedParams = this.paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getMaxValue, BParam::getMinValue, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
                 .in(BParam::getId, authedParamIds).eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
-                .orderByAsc(BParam::getParaCode).list()
-                .stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
-
+                .orderByAsc(BParam::getParaCode).list();
+        /*获取用户已经订阅的参数*/
+        Set<Long> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId)
+                .eq(RUserSubscribe::getSatelliteId, satelliteId).list().stream().map(RUserSubscribe::getParamId).collect(Collectors.toSet());
+        for (BParam authedParam : authedParams) {
+            Long id = authedParam.getId();
+            if (userSubscribes.contains(id)) {
+                authedParam.setIsSubscribed(true);
+            } else {
+                authedParam.setIsSubscribed(false);
+            }
+        }
+        Map<Long, List<BParam>> satelliteIdBParamsMap = authedParams.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         Map<Long, List<BPackage>> satIdBPkgsMap = this.packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
@@ -604,7 +619,7 @@ public class UserController {
             result.put(satId, sortedPkgNameBParamsMap);
         });
 
-        return CommonResponse.success(result);
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
     }
 
     /**

@@ -24,5 +24,4 @@ public enum TaskTypeEnum {
         }
        	return null;
     }
-
 }

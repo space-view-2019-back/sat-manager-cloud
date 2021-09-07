@@ -1,12 +1,12 @@
 package com.ht.cloud.netty.handler;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -61,7 +61,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 10分钟未收到数据判断为数据接收真正结束
      */
-    private final Integer receiveEndJudgeTime = 6;
+    private final Integer receiveEndJudgeTime = 60;
     /**
      * 输出流
      */
@@ -77,8 +77,10 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
+        this.timeCount = 0;
+
         /* 拆包器拆包后加上拆包字符 */
-        msg = "1ACFFC1D" + msg;
+        msg = "1ACFFC1D44" + msg;
 
         /* 根据正则表达式拆分数传帧 */
         List<String> frames = this.getFrame(msg);
@@ -98,6 +100,17 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         /* 处理数传帧 */
         frames.forEach(frame -> {
             log.info("{}收到数传帧数据{}", this.client.getProviderTcp().getTcpDesc(), frame);
+
+            /* 判断是否遥测帧数据 */
+            String telemetryRegex = "1ACFFC1D44C1(.*)";
+            Matcher matcher = RegexUtil.getMatcherByRegAndData(telemetryRegex, frame);
+            if (matcher.find()) {
+                /* 是遥测帧数据 */
+                log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
+                TcpDataMessage tcpData = new TcpDataMessage(8L, frame, this.currentTask.getId(), LocalDateTime.now(), true);
+                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
+            }
+
             try {
                 outputStream.write(HexUtil.hexToBytes(frame));
             } catch (IOException e) {
@@ -228,7 +241,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         if (this.currentTask == null) {
             List<BDataTransmissionTask> tasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, this.client.getProviderTcp().getSatelliteId())
-                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
+                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(10), now.plusMinutes(10))
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                     .list();
 
@@ -239,6 +252,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setScheduledEndTime(this.receiveStartTime.plusMinutes(30));
                 dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
+                dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
                 dataTransmissionTask.setActualStartTime(this.receiveStartTime);
@@ -271,7 +285,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      * 从推过来的TCP包中获取数传帧
      */
     private List<String> getFrame(String tcpData) {
-        String regex = "1ACFFC1D\\w{2040}";
+        String regex = "1ACFFC1D44\\w{2038}";
         Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, tcpData);
 
         List<String> frames = new ArrayList<>();

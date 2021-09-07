@@ -1,5 +1,6 @@
 package com.ht.cloud.rocketmq;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -49,6 +50,10 @@ public class TcpDataMsgConsumer {
                     return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
                 }
                 TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
+                if (ObjectUtil.isNull(tcpDataMessage)) {
+                    return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+                }
+
                 /* 获取对应卫星 */
                 Long satelliteId = tcpDataMessage.getSatelliteId();
                 BSatellite satellite = JacksonUtil.parseObject(

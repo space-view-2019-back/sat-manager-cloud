@@ -22,7 +22,7 @@ public class SystemMonitorController {
      * 分析系统监视数据文件
      */
     @RequestMapping(value = "/analysisSystemMonitorFile")
-    public CommonResponse<Object> handleDataTransmissionFile() {
+    public CommonResponse<Object> analysisSystemMonitorFile() {
         new SystemMonitor().getSystemStatus();
         return CommonResponse.success();
     }

@@ -7,7 +7,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 139.9.209.119:8848
+        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
   datasource:
     name: postgre_datasource
     dynamic:
@@ -16,7 +16,7 @@ spring:
         postgre_datasource:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: org.postgresql.Driver
-          url: jdbc:postgresql://139.9.209.119:6432/satmanager_cloud
+          url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
           username: root
           password: qxsjcloud
           #druid相关配置
@@ -68,8 +68,8 @@ spring:
             pool-prepared-statements: false
             max-pool-prepared-statement-per-connection-size: 35
   redis:
-    host: 139.9.209.119
-    port: 6379
+    host: ${REDIS_HOST:sat-redis}
+    port: ${REDIS_PORT:6379}
     password: qxsjcloud
     database: 0
     timeout: 30000
@@ -107,6 +107,6 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 139.9.209.119:9876
+  name-server: ${MQ_HOST:sat-mq-name-server-service}:${MQ_PORT:9876}
   producer:
     group: sat-customized-23

@@ -15,10 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @program: sat-manager-cloud
@@ -144,6 +141,9 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         int frameCount = -1;
         List<BDataTransmissionErrorFrameLog> errorFrameLogs = new ArrayList<>();
         int maxFrameCount = 2 << (super.virtualChannelFrameCountConfig.getBitLength() - 1) - 1;
+        int dataByteStart = super.effectiveDataConfig.getBitOffset() >> 3;
+        int dataByteLen = super.effectiveDataConfig.getBitLength() >> 3;
+        int dataByteEnd = dataByteStart + dataByteLen;
         while (true) {
             ++frameCount;
             frameQualityInfo.increaseTotalCount();
@@ -170,8 +170,8 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
             frameQualityInfo.increaseRightCount();
             /* 获取虚拟信道标识与当前虚拟信道帧计数 */
             String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
-            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()));
-            int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()));
+            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()), 2);
+            int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()), 2);
             Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
             Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
             String playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
@@ -205,7 +205,8 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
             }
 
             /* 数据分组 */
-            this.classifyFrame(virtualChannel, buf);
+            byte[] dataByte = Arrays.copyOfRange(buf, dataByteStart, dataByteEnd);
+            this.classifyFrame(virtualChannel, dataByte);
         }
 
         /* 关闭虚拟信道数据输出流 */

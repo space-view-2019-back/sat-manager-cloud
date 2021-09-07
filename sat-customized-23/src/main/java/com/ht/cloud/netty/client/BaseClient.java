@@ -123,7 +123,7 @@ public class BaseClient {
 
         @Override
         protected void initChannel(SocketChannel socketChannel) {
-            String splitHeader = "1ACFFC1D";
+            String splitHeader = "1ACFFC1D44";
             ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(splitHeader));//自定义拆包字符
             ChannelPipeline pipeline = socketChannel.pipeline();
             /* 若10s没有触发读，则调用userEventTriggered() */
