@@ -114,9 +114,10 @@ public class BaseReceiveHandler extends BaseHandler {
         ServiceUtil.util.redisService.set(receiveKey, "1", SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
 
         //存放最新地面站标识
-        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, factory.getProvider().getId(), factory.getSatellite().getId());
-        ServiceUtil.util.redisService.set(statcionKey, factory.getStationBitMark());
-
+        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
+        if(!ServiceUtil.util.redisService.hasKey(receiveKey.concat("lock"))) {
+            ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
+        }
         /*补全卫星标识占位*/
        /* String satHex =
            HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),

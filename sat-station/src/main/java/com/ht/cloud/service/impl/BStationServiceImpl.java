@@ -1,11 +1,15 @@
 package com.ht.cloud.service.impl;
 
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BStationMapper;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.vo.StationVo;
 
 /**
  * <p>
@@ -17,5 +21,28 @@ import com.ht.cloud.service.IBStationService;
  */
 @Service
 public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> implements IBStationService {
+
+    @Autowired
+    private BStationMapper stationMapper;
+    
+    @Override
+    public List<StationVo> list(Long satelliteId) {
+         return stationMapper.list(satelliteId);
+    }
+
+    @Override
+    public Long getStationId(Long telemetryPlanId) {
+        return stationMapper.getStationId(telemetryPlanId);
+    }
+
+    @Override
+    public Long getStationId(String bitMark) {
+        return stationMapper.getStationId(bitMark);
+    }
+
+    @Override
+    public Long getTelemetryPlanId(Long satelliteId) {
+        return stationMapper.getTelemetryPlanId(satelliteId);
+    }
 
 }

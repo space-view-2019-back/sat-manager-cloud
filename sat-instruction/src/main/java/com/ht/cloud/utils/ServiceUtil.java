@@ -38,9 +38,6 @@ public class ServiceUtil {
     public ISTelemetryPlanInstructionLogService instructionLogService;
 
     @Autowired
-    public IBParamDataService paramDataService;
-
-    @Autowired
     public IBParamService paramService;
 
     @Autowired

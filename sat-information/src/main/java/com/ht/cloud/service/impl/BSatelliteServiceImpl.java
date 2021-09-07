@@ -135,13 +135,18 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     
                     //存放最新地面站标识
                     String statcionKey =
-                        String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION,provider.getId(),satellite.getId());
+                        String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satellite.getId());
                     Object stationBitObj = redisService.get(statcionKey);
                     Long actSatId = null;
                     if (null != stationBitObj) {
                         BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
                         if(null != station) {
                             actSatId = station.getId();
+                            String staLockKey = statcionKey.concat("lock");
+                            Object lockVal = redisService.get(staLockKey);
+                            if(station.getProviderId().equals(lockVal)) {
+                                redisService.del(staLockKey);
+                            }
                         }
                     }
                     telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getActualEndTime, endTime)  

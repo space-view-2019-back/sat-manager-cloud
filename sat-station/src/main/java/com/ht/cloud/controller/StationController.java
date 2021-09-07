@@ -1,32 +1,58 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BFileHistory;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRStationDetailService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.FileUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.HttpClientUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SecretkeyUtils;
+import com.ht.cloud.vo.StationVo;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -51,6 +77,8 @@ public class StationController {
     private IBFileHistoryService fileHistoryService;
     @Autowired
     private IBFtpConfigService ftpConfigService;
+    @Autowired
+    private IRedisService redisService;
 
     /**
      * 获取satellite
@@ -286,6 +314,43 @@ public class StationController {
             secretkeyService.saveBatch(secretkeys);
         }
         return CommonResponse.success("");
+    }
+    
+    
+    @RequestMapping("/list")
+    public CommonResponse list(Long satelliteId,Long telemetryPlanId) {
+        if (null  == satelliteId) {
+            return CommonResponse.success();
+        }
+        String flagFmt ="-【%s】";
+        List<StationVo> staList =  stationService.list(satelliteId);
+        if(null != telemetryPlanId) {
+            Long telStaId = stationService.getStationId(telemetryPlanId);
+            staList.forEach(sta-> {
+                /*计划圈次*/
+                if(sta.getId().equals(telStaId)) {
+                    sta.setName(sta.getName().concat(String.format(flagFmt, "计划")));
+                    sta.setSort(1);
+                }
+            });
+        }
+        Long checkStaId= stationService.getTelemetryPlanId(satelliteId);
+        if(null != checkStaId) {
+            //最新地面站标识
+            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satelliteId);
+            Object ingStaId = redisService.get(statcionKey);
+            if(null != ingStaId  && checkStaId.equals(stationService.getStationId(ingStaId.toString()))) {
+                staList.forEach(sta-> {
+                    /*进行圈次*/
+                    if(sta.getId().equals(checkStaId)) {
+                        sta.setName(sta.getName().concat(String.format(flagFmt, "遥测接收中")));
+                        sta.setSort(2);
+                    }
+                });
+            }
+        }
+        staList.stream().sorted(Comparator.comparing(StationVo::getSort));
+        return CommonResponse.success(staList);
     }
 
     /**
