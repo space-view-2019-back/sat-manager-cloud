@@ -53,9 +53,6 @@ public class ServiceUtil {
     public IBParamService paramService;
 
     @Autowired
-    public IBParamDataService paramDataService;
-
-    @Autowired
     public IBTleService tleService;
 
     @Autowired
