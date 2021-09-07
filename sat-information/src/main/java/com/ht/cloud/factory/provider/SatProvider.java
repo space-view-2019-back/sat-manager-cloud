@@ -85,12 +85,12 @@ public class SatProvider extends BaseProvider {
                     } else {
                         int telEndIndex = telemetryDataInfoHex.length() - providerConfig.getCodeOffset();
                         String telHexData = StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),telEndIndex);
-//                         log.info("{} {}", providerConfig.getName(), telHexData);
                         super.telemetryData = telHexData;
                         String splitHdr =  StrUtil.subWithLength(telHexData, 0, 8);
                         if(!SatInfoGlobalConstant.SPLIT_1ACFFC1D.equals(splitHdr)) {
                             super.telemetryData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(telemetryDataInfoHex, providerConfig.getCodeOffset(),telEndIndex-8));
                         }
+//                        log.info("{} {}", providerConfig.getName(), telemetryData);
                     }
                 }
                 this.stationBitMark = sendSrcHex;
@@ -107,7 +107,7 @@ public class SatProvider extends BaseProvider {
                 // 其他的先不处理
                 break;
         }
-        log.info("Port : {}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
+//        log.info("Port:{}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
     }
 
     @Override
@@ -133,7 +133,7 @@ public class SatProvider extends BaseProvider {
         String tarHex = provider.getTarMark();
         if(!provider.getIsUseTarMark()) {
             String statcionKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE_STATION, getProvider().getId(),getSatellite().getId());
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,getSatellite().getId());
             tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
         }
         return generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now,true);
