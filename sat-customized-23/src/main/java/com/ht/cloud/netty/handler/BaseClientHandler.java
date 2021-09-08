@@ -194,6 +194,10 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 log.info("{}触发文件解析,数据接收结束时间{},数传文件路径{}", this.client.getProviderTcp().getTcpDesc(), endTime, this.outputFilePath);
                 if (this.client.getProviderTcp().getSatelliteId() == 8L) {
                     ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);
+                    File tempFile = new File(outputFilePath);
+                    if (tempFile.exists()) {
+                        tempFile.delete();
+                    }
                     this.outputStream = null;
                     this.outputFilePath = null;
                     this.currentTask = null;
@@ -231,7 +235,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 if (!outputFolder.exists()) {
                     outputFolder.mkdirs();
                 }
-                this.outputFilePath = outputPath + String.format("FtpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
+                this.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
                 this.outputStream = new BufferedOutputStream(new FileOutputStream(this.outputFilePath, true));
             } catch (FileNotFoundException e) {
                 e.printStackTrace();
