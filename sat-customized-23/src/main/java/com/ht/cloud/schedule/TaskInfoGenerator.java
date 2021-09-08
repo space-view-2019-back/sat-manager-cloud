@@ -1,15 +1,23 @@
 package com.ht.cloud.schedule;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
+import cn.hutool.crypto.SecureUtil;
+import com.alibaba.fastjson.JSON;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -30,6 +38,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class TaskInfoGenerator {
+
+    @Autowired
+    public IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
     /**
      * 每晚00：00生成数传任务规划文件（内容为：今天一天的数传任务）
@@ -77,8 +88,42 @@ public class TaskInfoGenerator {
             outputFolder.mkdirs();
         }
         String fileName = String.format("taskInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
-        FileWriter fileWriter = new FileWriter(taskInfoFilePath + fileName, StandardCharsets.UTF_8);
+        File file = new File(taskInfoFilePath + fileName);
+        FileWriter fileWriter = new FileWriter(file, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(taskInfoFile));
+        /* 发送文件到达通知 */
+        this.sendTaskInfoArriveMsg(file);
+    }
+
+    private void sendTaskInfoArriveMsg(File taskInfoFile) {
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(taskInfoFile.getName());
+        file.setFileSize(String.valueOf(taskInfoFile.length()));
+        file.setFilePath(taskInfoFile.getAbsolutePath());
+        file.setFileType("MCS_TASK_INFO");
+        file.setMd5(SecureUtil.md5(taskInfoFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送TaskInfo文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送TaskInfo文件到达通知返回：" + result);
+    }
+
+    @Data
+    public class DataFile {
+        private String fileName;
+        private String fileSize;
+        private String filePath;
+        private String fileType;
+        private String md5;
+        private String createTime;
     }
 
 
