@@ -74,12 +74,26 @@ public class DataTransmissionController {
                     .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
                     .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
                     .list();
+
             if (CollectionUtil.isEmpty(transmissionTasks)) {
-                String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务";
-                log.error(errorInfo);
-                return CommonResponse.error(errorInfo);
+                BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
+                dataTransmissionTask.setScheduledStartTime(now.minusMinutes(10));
+                dataTransmissionTask.setScheduledEndTime(now);
+                dataTransmissionTask.setScheduledDuration(600);
+                dataTransmissionTask.setMaxElevation(0.0F);
+                dataTransmissionTask.setMinElevation(0.0F);
+                dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
+                dataTransmissionTask.setSatelliteId(satelliteId);
+                dataTransmissionTask.setUpdateTime(LocalDateTime.now());
+                dataTransmissionTask.setDatFileParseFlag(0);
+                dataTransmissionTask.setDatFilePath(sourceFilePath);
+                this.dataTransmissionTaskService.save(dataTransmissionTask);
+                String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务，已自动创建对应任务";
+                log.info(errorInfo);
+                transmissionTask = dataTransmissionTask;
+            } else {
+                transmissionTask = transmissionTasks.get(0);
             }
-            transmissionTask = transmissionTasks.get(0);
         } else {
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
         }
