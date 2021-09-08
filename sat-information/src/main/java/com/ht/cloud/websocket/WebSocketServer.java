@@ -18,6 +18,7 @@ public class WebSocketServer {
     
      public static void start(int port){
          CachedThreadPoolSingleton.getInstance().execute(()->{
+             log.info("WebSocketServer 启动，端口号{}",port);
              EventLoopGroup bossGroup = new NioEventLoopGroup();
              EventLoopGroup wokerGroup = new NioEventLoopGroup();
              try{
@@ -29,7 +30,7 @@ public class WebSocketServer {
                  channelFuture.channel().closeFuture().sync();
              }catch (Exception e) {
                log.error(e.getMessage(),e);
-            } finally {
+             } finally {
                  bossGroup.shutdownGracefully();
                  wokerGroup.shutdownGracefully();
              }
