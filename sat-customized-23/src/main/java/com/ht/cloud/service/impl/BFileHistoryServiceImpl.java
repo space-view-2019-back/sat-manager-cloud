@@ -79,7 +79,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     ftp = JschUtil.createSftp(session);
                     List<String> checkFileList = ftp.lsFiles(ftpConfig.getUploadPath());
-                    List<String> files = checkFileList.stream().filter(fName -> fName.startsWith("QX")).collect(Collectors.toList());
+                    List<String> files = checkFileList.stream().filter(fName -> fName.startsWith(ftpConfig.getFilePrefix())).collect(Collectors.toList());
                     if (CollectionUtil.isNotEmpty(files)) {
                         files.sort((a, b) -> a.compareTo(b));
                         files.sort((a, b) -> a.compareTo(b));
@@ -186,6 +186,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     }
     
     private void handleDataTransDownload(BFileHistory fileHistory) {
+        log.info("开始调用服务处理数传文件#{}",fileHistory.getFileName());
         dataTransmissionController.handleDataTransmissionFile(8L, null, fileHistory.getSrcFilePath());
         fileHistory.setStatus(fileHistory.getStatus() + 1);
         fileHistory.setUpdateTime(LocalDateTime.now());
@@ -224,5 +225,4 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         }
         leoEventService.saveBatch(saveLeoList);
     }
-
 }
