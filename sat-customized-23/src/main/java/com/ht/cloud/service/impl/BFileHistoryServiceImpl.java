@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -77,8 +78,10 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 try {
                     Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     ftp = JschUtil.createSftp(session);
-                    List<String> files = ftp.lsFiles(ftpConfig.getUploadPath());
+                    List<String> checkFileList = ftp.lsFiles(ftpConfig.getUploadPath());
+                    List<String> files = checkFileList.stream().filter(fName -> fName.startsWith("QX")).collect(Collectors.toList());
                     if (CollectionUtil.isNotEmpty(files)) {
+                        files.sort((a, b) -> a.compareTo(b));
                         files.sort((a, b) -> a.compareTo(b));
                         String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
                         Object cacheFileName = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME, key);
