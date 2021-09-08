@@ -96,6 +96,7 @@ public class DataTransmissionController {
                 transmissionTask = dataTransmissionTask;
             } else {
                 transmissionTask = transmissionTasks.get(0);
+                taskId = transmissionTask.getId();
             }
         } else {
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);

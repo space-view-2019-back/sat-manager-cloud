@@ -148,15 +148,35 @@ public class BDataTransmissionTask implements Serializable {
      * 最近更新时间
      */
     private LocalDateTime updateTime;
+
     /*==================自定义字段=================*/
     /**
      * 卫星对象
      */
     @TableField(exist = false)
     private BSatellite satellite;
+
     /**
      * 地面站对象
      */
     @TableField(exist = false)
     private BStation station;
+
+    /**
+     * 数传任务对应指令上注的测控圈次
+     */
+    @TableField(exist = false)
+    private BTelemetryPlan telemetryPlan;
+
+    /**
+     * 所用地面站对应的地面站运营商
+     */
+    @TableField(exist = false)
+    private BProvider provider;
+
+    /**
+     * 指令模板名称,对应b_instruction_template中的name
+     */
+    @TableField(exist = false)
+    private String instructionTemplateName;
 }
