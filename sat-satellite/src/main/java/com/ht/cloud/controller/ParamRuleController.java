@@ -5,15 +5,14 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.ParamRuleMessageBO;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.RuleTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +36,10 @@ public class ParamRuleController {
     private IRedisService redisService;
     @Autowired
     private IBProviderService providerService;
+    @Autowired
+    private IRUserSubscribeService subscribeService;
+    @Autowired
+    private RocketMQService rocketMQService;
 
     /**
      * 新增或修改参数判读规则
@@ -47,6 +50,7 @@ public class ParamRuleController {
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
         BParamRule bParamRule = JacksonUtil.parseObject(paramRule, BParamRule.class);
+        BParam param = paramService.lambdaQuery().eq(BParam::getId, bParamRule.getParamId()).one();
         Map<Long, Long> satMap = new HashMap<>();
         satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
         CommonResponse<String> result = validateSatelliteStatus(satMap);
@@ -56,16 +60,28 @@ public class ParamRuleController {
         if (null == bParamRule.getId()) {
             bParamRule.setStatus(true);
             paramRuleService.save(bParamRule);
+            //通知用户新增判读规则
+            ParamRuleMessageBO message = new ParamRuleMessageBO();
+            message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
+            if (null != param){
+                message.setParamName(param.getParaName());
+            }
+            message.setContent("新增判读规则");
+            message.setCurrentRuleDesc(bParamRule.getRuleDesc());
+            pushParamRuleMessage(bParamRule.getParamId(),JacksonUtil.toJsonString(message));
         } else {
-            Long id = bParamRule.getId();
-            List<BParamRule> dbParamRule = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, bParamRule.getParamId()).list();
-            List<Long> ids = new ArrayList<>();
-            for (BParamRule rule : dbParamRule) {
-                ids.add(rule.getId());
+            BParamRule dbParamRule = paramRuleService.lambdaQuery().eq(BParamRule::getId, bParamRule.getId()).one();
+            paramRuleService.saveOrUpdate(bParamRule);
+            //通知用户判读规则变更
+            ParamRuleMessageBO message = new ParamRuleMessageBO();
+            message.setContent("参数判读规则变更");
+            message.setPreviousRuleDesc(dbParamRule.getRuleDesc());
+            message.setCurrentRuleDesc(bParamRule.getRuleDesc());
+            if (null != param){
+                message.setParamName(param.getParaName());
             }
-            if (dbParamRule.size() > 0 && ids.contains(id)) {
-                paramRuleService.lambdaUpdate().eq(BParamRule::getId, id).update(bParamRule);
-            }
+            message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
+            pushParamRuleMessage(bParamRule.getParamId(),JacksonUtil.toJsonString(message));
         }
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
@@ -105,6 +121,18 @@ public class ParamRuleController {
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
+        //通知用户判读规则被删除
+        for (BParamRule paramRule : paramRules) {
+            BParam param = paramService.lambdaQuery().eq(BParam::getId,paramRule.getParamId()).one();
+                ParamRuleMessageBO message = new ParamRuleMessageBO();
+                if (null != param){
+                    message.setParamName(param.getParaName());
+                }
+                message.setContent("删除参数判读规则");
+                message.setType(RuleTypeEnum.getEnum(paramRule.getRuleType()).getDescription());
+                message.setCurrentRuleDesc(paramRule.getRuleDesc());
+                pushParamRuleMessage(paramRule.getParamId(),JacksonUtil.toJsonString(message));
+        }
         return CommonResponse.success("");
     }
 
@@ -184,5 +212,28 @@ public class ParamRuleController {
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
         return CommonResponse.success();
+    }
+
+    /**
+     * 根据id查询判读规则
+     */
+    @RequestMapping("/queryParamRuleByIds")
+    public CommonResponse<List<BParamRule>> queryParamRuleByIds(Long[] ids) {
+        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
+        return CommonResponse.success(paramRules);
+    }
+
+    /**
+     * 推送参数规则变更信息
+     */
+    public void pushParamRuleMessage(Long paramId,String message){
+        //通知订阅了此参数判读规则的用户
+        List<RUserSubscribe> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getParamId, paramId)
+                .eq(RUserSubscribe::getIsParamRuleReminder, true).list();
+        for (RUserSubscribe userSubscribe : userSubscribes) {
+            //推送用户
+            WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.PARAM_RULE, userSubscribe.getUserId().toString(), message);
+            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(webSocketMessage));
+        }
     }
 }

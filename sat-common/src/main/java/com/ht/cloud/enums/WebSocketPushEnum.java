@@ -27,7 +27,11 @@ public enum WebSocketPushEnum {
     /**
      * 推送遥测帧信息
      */
-    TELEMETRY_FRAME("telemetryFrame", "遥测帧");
+    TELEMETRY_FRAME("telemetryFrame", "遥测帧"),
+    /**
+     * 推送参数判读规则变更信息
+     */
+    PARAM_RULE("paramRule","参数判读规则");
 
     private String type;
 
