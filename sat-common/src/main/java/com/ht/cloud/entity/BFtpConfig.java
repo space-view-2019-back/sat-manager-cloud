@@ -54,5 +54,10 @@ public class BFtpConfig implements Serializable {
      * 供应商使用的卫星ID
      */
     private String satelliteCatlogNum;
+    
+    /**
+     * 文件前缀
+     */
+    private String filePrefix;
 
 }
