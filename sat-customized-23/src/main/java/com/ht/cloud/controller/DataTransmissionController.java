@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
@@ -77,6 +78,8 @@ public class DataTransmissionController {
 
             if (CollectionUtil.isEmpty(transmissionTasks)) {
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
+                taskId = IdUtil.getSnowflake(1, 1).nextId();
+                dataTransmissionTask.setId(taskId);
                 dataTransmissionTask.setScheduledStartTime(now.minusMinutes(10));
                 dataTransmissionTask.setScheduledEndTime(now);
                 dataTransmissionTask.setScheduledDuration(600);
