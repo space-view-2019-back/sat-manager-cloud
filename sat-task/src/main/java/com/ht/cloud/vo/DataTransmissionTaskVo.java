@@ -1,6 +1,8 @@
 package com.ht.cloud.vo;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.entity.BDataTransmissionTask;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -17,6 +19,11 @@ import java.util.Map;
 public class DataTransmissionTaskVo {
 
     /**
+     * 数传任务id
+     */
+    private Long id;
+
+    /**
      * 预计开始时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -27,6 +34,18 @@ public class DataTransmissionTaskVo {
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledEndTime;
+
+    /**
+     * 实际开始时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualStartTime;
+
+    /**
+     * 实际结束时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime actualEndTime;
 
     /**
      * 最高仰角
@@ -54,24 +73,27 @@ public class DataTransmissionTaskVo {
     private Long telemetryPlanId;
 
     /**
+     * 是否需要生成数传指令
+     */
+    private Boolean isNeedInstruction = true;
+
+    /**
      * 数传指令模板id
      */
     private Long templateId;
 
     /**
-     * 数传指令模板开始时间
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime templateStartTime;
-
-    /**
-     * 数传指令模板结束事件
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime templateEndTime;
-
-    /**
      * 数传指令模板配置
      */
-    private Map<Long, String> templateOptions;
+    private Map<String, String> templateOptions;
+
+    /**
+     * 数传任务描述
+     */
+    private String description;
+
+    /**
+     * 分页条件
+     */
+    private Page<BDataTransmissionTask> page;
 }

@@ -1,5 +1,8 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BDataTransmissionTask;
 
@@ -13,4 +16,11 @@ import com.ht.cloud.entity.BDataTransmissionTask;
  */
 public interface IBDataTransmissionTaskService extends IService<BDataTransmissionTask> {
 
+    /**
+     * 数传任务分页展示
+     *
+     * @param page    分页条件
+     * @param wrapper 查询条件
+     */
+    IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, LambdaQueryWrapper<BDataTransmissionTask> wrapper);
 }
