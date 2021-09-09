@@ -1,5 +1,6 @@
 package com.ht.cloud.bo;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -9,7 +10,7 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = false)
 public class Detail implements Serializable {
     /**
-     * 频段(各频段之间以'|'分隔)
+     * 频段(各频段之间以'、'分隔)
      */
     private String frequencyChannel;
     /**
@@ -19,6 +20,7 @@ public class Detail implements Serializable {
     /**
      * G/T(db/k)
      */
+    @JsonAlias("gPerT")
     private Double gPerT;
     /**
      * EIRP(dbw)

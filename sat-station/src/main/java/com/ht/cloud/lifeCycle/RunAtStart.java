@@ -71,7 +71,7 @@ public class RunAtStart implements ApplicationRunner {
                             }
                             station1.setId(clientData.getStationId());
                             station1.setName(clientData.getStationName());
-                            station1.setProviderId(clientData.getProvider());
+                            station1.setProviderId(3L);
                             station1.setLongitude(clientData.getLongitude());
                             station1.setLatitude(clientData.getLatitude());
                             station1.setAltitude(clientData.getAltitude());
