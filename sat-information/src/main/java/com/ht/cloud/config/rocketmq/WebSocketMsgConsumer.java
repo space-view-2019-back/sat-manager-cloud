@@ -67,8 +67,8 @@ public class WebSocketMsgConsumer {
                         messageList.add(message);
                     }
                     if(!messageList.isEmpty()) {
-//                        WebSocketSession.sendMessage(messageList);
-                        InfoWebSocket.onMessage(messageList);
+                        WebSocketSession.sendMessage(messageList);
+//                        InfoWebSocket.onMessage(messageList);
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;

@@ -74,8 +74,8 @@ public class RunAtStart implements ApplicationRunner {
         boolean isTestMode = ServiceUtil.util.isTest();
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
-//        String webSocketPort  = enumerateService.getOneByLabel("WebSocketPort").getValue();
-//        WebSocketServer.start(Integer.valueOf(webSocketPort));
+        String webSocketPort  = enumerateService.getOneByLabel("WebSocketPort").getValue();
+        WebSocketServer.start(Integer.valueOf(webSocketPort));
     }
 
     /**
