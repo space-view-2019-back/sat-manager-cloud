@@ -1,16 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -41,12 +40,12 @@ public class BTelemetryPlan implements Serializable {
      * 站点
      */
     private String station;
-    
+
     /**
      * 站点ID
      */
     private Long stationId;
-    
+
     /**
      * 实际站点ID
      */
@@ -108,12 +107,12 @@ public class BTelemetryPlan implements Serializable {
      * 是否是系统自动添加的圈次
      */
     private Boolean isAutoAdd;
-    
+
     /**
      * 状态 1 正常 2 取消  3禁用编辑
      */
     private Integer status = 1;
-    
+
     /**
      * 计划类型 0：应急 1：普通
      */
@@ -135,8 +134,13 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private SUser caretakerUser;
-    
-    
+
+    /**
+     * 值班人员名称
+     */
+    @TableField(exist = false)
+    private String caretakerUserName;
+
     @TableField(exist = false)
     private BStation stationInfo;
     /**
@@ -174,7 +178,7 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private Integer passType;
-    
+
     @TableField(exist = false)
     private Integer taskType = 1;
 
@@ -183,14 +187,14 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private Integer timeType;
-    
+
     @TableField(exist = false)
     private Long providerId;
 
     @TableField(exist = false)
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     LocalDateTime[] timeRange;
-    
+
     /**
      * 供应商ID
      */

@@ -1,9 +1,13 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -17,4 +21,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmissionTaskMapper, BDataTransmissionTask> implements IBDataTransmissionTaskService {
 
+    @Autowired
+    private BDataTransmissionTaskMapper dataTransmissionTaskMapper;
+
+    @Override
+    public IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, LambdaQueryWrapper<BDataTransmissionTask> wrapper) {
+        return this.dataTransmissionTaskMapper.listPaging(page, wrapper);
+    }
 }
