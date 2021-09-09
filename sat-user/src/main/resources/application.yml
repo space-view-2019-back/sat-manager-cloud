@@ -39,9 +39,8 @@ spring:
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
   redis:
-    host: 139.9.209.119
-    #host: 139.9.209.119
-    port: 6379
+    host: ${REDIS_HOST:sat-redis}
+    port: ${REDIS_PORT:6379}
     password: qxsjcloud
     database: 0
     timeout: 30000
