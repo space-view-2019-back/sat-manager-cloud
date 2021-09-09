@@ -45,12 +45,14 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         try {
-        	log.error("{} {} ####{}  ==>>>  Client,exceptionCaught ",client.getProvider().getName()
-             		,client.getProviderTcp().getSatellite().getCnName(),ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(),cause);
+        	log.error("{} {} ####{}  ==>>>  Client,exceptionCaught #{}, ",client.getProvider().getName()
+             		,client.getProviderTcp().getSatellite().getCnName(),ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(),cause.getMessage());
             log.info("Throwable  ==>>>　　{}",JacksonUtil.toJsonString(cause));
-            ctx.disconnect();
+            if(!client.getProviderTcp().getIsServer()) {
+                ctx.disconnect();
+            }
         }catch (Exception e) {
-        	log.error(e.getMessage(),e);
+        	log.error("disconnect error",e);
         }
     }
 
