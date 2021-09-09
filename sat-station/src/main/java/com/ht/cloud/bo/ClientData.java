@@ -12,7 +12,7 @@ public class ClientData {
 
     private Long stationId;
     private String stationName;
-    private Long provider;
+    private String provider;
     private Double longitude;
     private Double latitude;
     private Double altitude;

@@ -184,6 +184,10 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
                 /* 数传文件处理 */
                 // ServiceUtil.serviceUtil.satCustomized23FeignService.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);
+                // File tempFile = new File(outputFilePath);
+                // if (tempFile.exists()) {
+                //     tempFile.delete();
+                // }
                 // this.outputStream = null;
                 // this.outputFilePath = null;
                 // this.currentTask = null;
@@ -220,7 +224,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 if (!outputFolder.exists()) {
                     outputFolder.mkdirs();
                 }
-                this.outputFilePath = outputPath + String.format("FtpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
+                this.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
                 this.outputStream = new BufferedOutputStream(new FileOutputStream(this.outputFilePath, true));
             } catch (FileNotFoundException e) {
                 e.printStackTrace();

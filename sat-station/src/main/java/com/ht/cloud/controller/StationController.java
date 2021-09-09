@@ -1,58 +1,31 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @RestController
@@ -315,34 +288,34 @@ public class StationController {
         }
         return CommonResponse.success("");
     }
-    
-    
+
+
     @RequestMapping("/list")
-    public CommonResponse list(Long satelliteId,Long telemetryPlanId) {
-        if (null  == satelliteId) {
+    public CommonResponse list(Long satelliteId, Long telemetryPlanId) {
+        if (null == satelliteId) {
             return CommonResponse.success();
         }
-        String flagFmt ="-【%s】";
-        List<StationVo> staList =  stationService.list(satelliteId);
-        if(null != telemetryPlanId) {
+        String flagFmt = "-【%s】";
+        List<StationVo> staList = stationService.list(satelliteId);
+        if (null != telemetryPlanId) {
             Long telStaId = stationService.getStationId(telemetryPlanId);
-            staList.forEach(sta-> {
+            staList.forEach(sta -> {
                 /*计划圈次*/
-                if(sta.getId().equals(telStaId)) {
+                if (sta.getId().equals(telStaId)) {
                     sta.setName(sta.getName().concat(String.format(flagFmt, "计划")));
                     sta.setSort(1);
                 }
             });
         }
-        Long checkStaId= stationService.getTelemetryPlanId(satelliteId);
-        if(null != checkStaId) {
+        Long checkStaId = stationService.getTelemetryPlanId(satelliteId);
+        if (null != checkStaId) {
             //最新地面站标识
-            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satelliteId);
+            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
             Object ingStaId = redisService.get(statcionKey);
-            if(null != ingStaId  && checkStaId.equals(stationService.getStationId(ingStaId.toString()))) {
-                staList.forEach(sta-> {
+            if (null != ingStaId && checkStaId.equals(stationService.getStationId(ingStaId.toString()))) {
+                staList.forEach(sta -> {
                     /*进行圈次*/
-                    if(sta.getId().equals(checkStaId)) {
+                    if (sta.getId().equals(checkStaId)) {
                         sta.setName(sta.getName().concat(String.format(flagFmt, "遥测接收中")));
                         sta.setSort(2);
                     }
@@ -383,44 +356,67 @@ public class StationController {
         if (null != responseInfoBO) {
             List<ClientData> data = responseInfoBO.getData();
             for (ClientData clientData : data) {
-                BStation station1 = stationService.getById(clientData.getStationId());
-                if (null == station1) {
-                    return CommonResponse.error("无对应地面站");
-                }
-                station1.setId(clientData.getStationId());
-                station1.setName(clientData.getStationName());
-                station1.setProviderId(clientData.getProvider());
-                station1.setLongitude(clientData.getLongitude());
-                station1.setLatitude(clientData.getLatitude());
-                station1.setAltitude(clientData.getAltitude());
-                station1.setAntennaAperture(clientData.getAntennaAperture());
-                station1.setManager(clientData.getManager());
-                station1.setManagerMobile(clientData.getManagerMobile());
-                station1.setStatus(clientData.getStatus());
-                station1.setDescription(clientData.getDescription());
-                station1.setIsPassing(clientData.getIsPassing());
-                station1.setCurrentElevation(clientData.getCurrentElevation());
-                stationService.saveOrUpdate(station1);
-                List<Detail> details = clientData.getDetails();
-                for (Detail detail : details) {
-                    RStationDetail stationDetail = stationDetailService.lambdaQuery()
-                            .eq(RStationDetail::getStationId, station1.getId())
-                            .eq(RStationDetail::getFunction, detail.getFunction())
-                            .one();
-                    if (null == stationDetail) {
-                        return CommonResponse.error("无对应地面站详情");
+                String bitMakr = String.valueOf(Long.toHexString(clientData.getStationId())).toUpperCase();
+                if (!"21550001".equals(bitMakr)) {
+                    BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, bitMakr).one();
+                    if (null == station) {
+                        station = new BStation();
+                        station.setBitMark(bitMakr);
                     }
-                    stationDetail.setFrequencyChannel(detail.getFrequencyChannel());
-                    stationDetail.setGPerT(detail.getGPerT());
-                    stationDetail.setEirp(detail.getEirp());
-                    stationDetail.setReceiverSensitivity(detail.getReceiverSensitivity());
-                    stationDetail.setAntennaGain(detail.getAntennaGain());
-                    stationDetail.setMinElevation(detail.getMinElevation());
-                    stationDetail.setMaxElevation(detail.getMaxElevation());
-                    stationDetailService.saveOrUpdate(stationDetail);
+                    station.setName(clientData.getStationName());
+                    if (null == station.getEnName()) {
+                        String pin = PinyinUtil.getPinyin(clientData.getStationName());
+                        String[] pings = pin.split(" ");
+                        StringBuilder sb = new StringBuilder();
+                        for (String s : pings) {
+                            sb.append(s.substring(0, 1).toUpperCase());
+                        }
+                        station.setEnName(sb.toString());
+                    }
+                    station.setProviderId(3L);
+                    station.setLongitude(clientData.getLongitude());
+                    station.setLatitude(clientData.getLatitude());
+                    station.setAltitude(clientData.getAltitude());
+                    station.setAntennaAperture(clientData.getAntennaAperture());
+                    station.setManager(clientData.getManager());
+                    station.setManagerMobile(clientData.getManagerMobile());
+                    station.setStatus(clientData.getStatus());
+                    station.setDescription(clientData.getDescription());
+                    station.setIsPassing(clientData.getIsPassing());
+                    station.setCurrentElevation(clientData.getCurrentElevation());
+                    stationService.saveOrUpdate(station);
+                    List<Detail> details = clientData.getDetails();
+                    if(CollectionUtil.isNotEmpty(details)){
+                        for (Detail detail : details) {
+                            RStationDetail stationDetail = stationDetailService.lambdaQuery()
+                                    .eq(RStationDetail::getStationId, station.getId())
+                                    .eq(RStationDetail::getFunction, detail.getFunction().replaceAll("\\+","|"))
+                                    .one();
+                            if (null == stationDetail) {
+                                stationDetail = new RStationDetail();
+                            }
+                            try {
+                                stationDetail.setStationId(station.getId());
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
+                            stationDetail.setFrequencyChannel(detail.getFrequencyChannel().replaceAll("、","|"));
+                            stationDetail.setFunction(detail.getFunction().replaceAll("\\+","|"));
+                            stationDetail.setEirp(detail.getEirp());
+                            stationDetail.setGPerT(detail.getGPerT());
+                            stationDetail.setReceiverSensitivity(detail.getReceiverSensitivity());
+                            stationDetail.setAntennaGain(detail.getAntennaGain());
+                            stationDetail.setMinElevation(detail.getMinElevation());
+                            stationDetail.setMaxElevation(detail.getMaxElevation());
+                            stationDetailService.saveOrUpdate(stationDetail);
+
+                        }
+                    }
                 }
             }
+            return CommonResponse.success("站点实时信息更新成功");
+        } else {
+            return CommonResponse.error("无站点实时信息");
         }
-        return CommonResponse.success("站点实时信息更新成功");
     }
 }

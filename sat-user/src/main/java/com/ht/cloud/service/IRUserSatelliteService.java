@@ -3,6 +3,8 @@ package com.ht.cloud.service;
 import com.ht.cloud.entity.RUserSatellite;
 import com.baomidou.mybatisplus.extension.service.IService;
 
+import java.util.List;
+
 /**
  * <p>
  *  服务类
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IRUserSatelliteService extends IService<RUserSatellite> {
 
+    List<Long> querySatelliteIds(Long userId);
 }

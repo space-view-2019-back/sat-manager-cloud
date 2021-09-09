@@ -96,6 +96,7 @@ public class DataTransmissionController {
                 transmissionTask = dataTransmissionTask;
             } else {
                 transmissionTask = transmissionTasks.get(0);
+                taskId = transmissionTask.getId();
             }
         } else {
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
@@ -269,11 +270,35 @@ public class DataTransmissionController {
             outputFolder.mkdirs();
         }
         String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
-        FileWriter fileWriter = new FileWriter(dataMetaInfoFilePath + fileName, StandardCharsets.UTF_8);
+        File dataMetaInfo = new File(dataMetaInfoFilePath + fileName);
+        FileWriter fileWriter = new FileWriter(dataMetaInfo, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));
+        /* 发送文件到达通知 */
+        this.sendDataMetaInfoArriveMsg(dataMetaInfo);
     }
 
-    private void sendPosArriveMsg(File posFile) throws Exception {
+    private void sendDataMetaInfoArriveMsg(File metaInfoFile) {
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(metaInfoFile.getName());
+        file.setFileSize(String.valueOf(metaInfoFile.length()));
+        file.setFilePath(metaInfoFile.getAbsolutePath());
+        file.setFileType("MCS_DATA_META_INFO");
+        file.setMd5(SecureUtil.md5(metaInfoFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送DataMetaInfo文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送DataMetaInfo文件到达通知返回：" + result);
+    }
+
+    private void sendPosArriveMsg(File posFile) {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -294,7 +319,7 @@ public class DataTransmissionController {
         System.out.println("发送Pos文件到达通知返回：" + result);
     }
 
-    private void sendOccArriveMsg(File occFile) throws Exception {
+    private void sendOccArriveMsg(File occFile) {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
@@ -315,7 +340,7 @@ public class DataTransmissionController {
         System.out.println("发送Occ文件到达通知返回：" + result);
     }
 
-    private void sendTMxxArriveMsg(File tMxxFile) throws Exception {
+    private void sendTMxxArriveMsg(File tMxxFile) {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");

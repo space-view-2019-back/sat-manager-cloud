@@ -2,6 +2,9 @@ package com.ht.cloud.dao.mapper;
 
 import com.ht.cloud.entity.RUserSatellite;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface RUserSatelliteMapper extends BaseMapper<RUserSatellite> {
 
+    @Select("select distinct satellite_id from r_user_satellite where user_id = #{userId}")
+    List<Long> querySatelliteIds(Long userId);
 }

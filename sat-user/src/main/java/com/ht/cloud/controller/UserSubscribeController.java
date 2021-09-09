@@ -311,6 +311,7 @@ public class UserSubscribeController {
                     Map<Long, List<BSatellite>> userSatMap = new HashMap<>();
                     for (Long userId : userIds) {
                         List<Long> satelliteIds = userSubscribeService.querySatelliteIds(userId);
+//                        List<Long> satelliteIds = userSatelliteService.querySatelliteIds(userId);
                         List<BSatellite> satellites = new ArrayList<>();
                         for (Long satelliteId : satelliteIds) {
                             List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).list();
@@ -322,6 +323,7 @@ public class UserSubscribeController {
                 } else {
                     Map<Long, List<BSatellite>> userSatMap = new HashMap<>();
                     List<Long> satelliteIds = userSubscribeService.querySatelliteIds(userId1);
+//                    List<Long> satelliteIds = userSatelliteService.querySatelliteIds(userId1);
                     List<BSatellite> satellites = new ArrayList<>();
                     for (Long satelliteId : satelliteIds) {
                         List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).list();
@@ -715,6 +717,17 @@ public class UserSubscribeController {
                     rUserSubscribe.setIsParamRuleReminder(true);
                     rUserSubscribe.setGroupId(userSubscribeGroup.getId());
                     userSubscribeService.save(rUserSubscribe);
+                    List<RUserSatellite> rUserSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId,userId)
+                            .eq(RUserSatellite::getSatelliteId,param.getSatelliteId()).list();
+                    if (rUserSatellites.size() == 0){
+                        RUserSatellite userSatellite = new RUserSatellite();
+                        userSatellite.setUserId(userId);
+                        userSatellite.setSatelliteId(param.getSatelliteId());
+                        userSatellite.setIsSatelliteInfoReminder(true);
+                        userSatellite.setIsParamErrorAlarm(true);
+                        userSatelliteService.save(userSatellite);
+                    }
+
                 }
             }
         }
@@ -737,10 +750,12 @@ public class UserSubscribeController {
             List<BParam> params = new ArrayList<>();
             for (RUserSubscribe userSubscribe : userSubscribes) {
                 BParam param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId,param.getSatelliteId()).one();
                 param.setIsSubscribed(true);
                 param.setIsCompareWithPrevious(null);
                 Integer count = serviceLogService.lambdaQuery().eq(SServiceLog::getType, 801).eq(SServiceLog::getTypeInfo, param.getId()).count();
                 param.setErrorCount(count);
+                param.setSatelliteName(satellite.getCnName());
                 params.add(param);
             }
             userSubscribeGroup.setParams(params);
