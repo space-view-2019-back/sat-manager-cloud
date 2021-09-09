@@ -207,7 +207,9 @@ public class SatProvider extends BaseProvider {
     private String getXorForHex(String telemetryHexData, Integer dataLength) {
         Object keyObj = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID,provider.getId().toString());
         SecretKey keyInfo  =  JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
-        return CalculateUtil.xorForHex(telemetryHexData, keyInfo.getKey());
+        String xorInfo = CalculateUtil.xorForHex(telemetryHexData, keyInfo.getKey());
+        log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}",telemetryHexData,keyInfo.getKey(),xorInfo);
+        return xorInfo;
     }
     
     private String transData(String val, Integer dataLength) {
