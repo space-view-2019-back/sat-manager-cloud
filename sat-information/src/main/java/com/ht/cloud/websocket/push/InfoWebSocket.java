@@ -45,10 +45,10 @@ import lombok.extern.slf4j.Slf4j;
  **/
 
 @Slf4j
-//@Component
-//@ServerEndpoint(value = "/infoWebSocket/{clientId}", configurator = SatEndpointConfigure.class,
-//    subprotocols = {"chat", ""}) // "chat"是测试工具的子协议
-//@Scope("prototype")
+@Component
+@ServerEndpoint(value = "/infoWebSocket/{clientId}", configurator = SatEndpointConfigure.class,
+    subprotocols = {"chat", ""}) // "chat"是测试工具的子协议
+@Scope("prototype")
 public class InfoWebSocket {
     // 静态变量，用来记录当前在线连接数。应该把它设计成线程安全的。
     private static AtomicInteger OnlineCount = new AtomicInteger(0);
