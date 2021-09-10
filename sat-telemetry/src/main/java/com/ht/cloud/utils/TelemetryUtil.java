@@ -10,7 +10,7 @@ public class TelemetryUtil {
      * 从航天驭星推过来的TCP包中获取遥测帧
      */
     public static List<String> getFrameListByTcpData(String regex, String tcpData) {
-        Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, StrUtil.deleteWhitespace(tcpData.toUpperCase()));
+        Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(tcpData.toUpperCase()));
         List<String> telemetryFrameList = new ArrayList<>();
         while (matcher.find()) {
             telemetryFrameList.add(matcher.group());

@@ -279,7 +279,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      */
     private List<String> getFrame(String tcpData) {
         String regex = "1ACFFC1D\\w{2040}";
-        Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, tcpData);
+        Matcher matcher = RegexUtil.getMatcher(regex, tcpData);
 
         List<String> frames = new ArrayList<>();
         while (matcher.find()) {

@@ -1,19 +1,6 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
-
+import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
@@ -21,8 +8,18 @@ import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.RegexUtil;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 
-import cn.hutool.core.collection.CollectionUtil;
+import javax.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * 测控计划Controller
@@ -82,11 +79,11 @@ public class TelemetryPlanInstructionController {
         while (insIterator.hasNext()) {
             RTelemetryPlanInstruction instruction = insIterator.next();
             String description = instruction.getDescription();// 指令描述
-            Matcher startTimeMatcher1 = RegexUtil.getMatcherByRegAndData("\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2}", description);
+            Matcher startTimeMatcher1 = RegexUtil.getMatcher("\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2}", description);
             if (startTimeMatcher1.find()) {
                 String time = startTimeMatcher1.group();
             }
-            Matcher startTimeMatcher2 = RegexUtil.getMatcherByRegAndData("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}", description);
+            Matcher startTimeMatcher2 = RegexUtil.getMatcher("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}", description);
             if (startTimeMatcher2.find()) {
                 String time = startTimeMatcher2.group();
             }
