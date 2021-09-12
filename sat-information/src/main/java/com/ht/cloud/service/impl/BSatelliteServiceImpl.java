@@ -1,12 +1,6 @@
 package com.ht.cloud.service.impl;
 
-import java.time.LocalDateTime;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
@@ -15,28 +9,21 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
+
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -52,20 +39,20 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IRedisService redisService;
-    
+
     @Autowired
     private IBStationService stationService;
-    
+
     @Autowired
-    private IBTelemetryPlanService  telemetryPlanService;
-    
+    private IBTelemetryPlanService telemetryPlanService;
+
     @Autowired
-    private IBSecretkeyService  secretkeyService;
+    private IBSecretkeyService secretkeyService;
 
     @Override
     public BSatellite getEntityBySatelliteId(Long satelliteId) {
         Object redisObj =
-            redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(satelliteId));
+                redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, String.valueOf(satelliteId));
         if (ObjectUtils.isEmpty(redisObj)) {
             BSatellite ety = lambdaQuery().eq(BSatellite::getId, satelliteId).one();
             String objJson = JacksonUtil.toJsonString(ety);
@@ -96,9 +83,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
         if (null != dataInfo) {
             String redKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, satellite.getEnName());
-            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6*10L;
-            log.info("{} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo,DateUtil.formatByDefault(LocalDateTime.now()));
+                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, satellite.getEnName());
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 10L;
+            log.info("{} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
             if (checkCount >= countSzie) {
                 /* 减去十分钟才是真正的卫星出境时间 */
                 LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(countSzie / 6);
@@ -116,46 +103,51 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 sendData.setSatelliteId(satellite.getId());
                 // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
                 String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
-                  provider.getId(), satellite.getId());
+                        provider.getId(), satellite.getId());
                 Object planObj = redisService.get(redisKey);
                 if (null != planObj) {
+                    Long telemetryPlanId = sendData.getTelemetryPlanId();
                     sendData.setTelemetryPlanId(Long.valueOf(planObj.toString()));
                     sendData.setSatelliteName(satellite.getCnName());
                     sendData.setQueueDesc("卫星出境，指令队列中止..");
                     sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
                     /* 通知指令微服务，中止执行指令队列*/
                     ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG,
-                        sendData);
+                            sendData);
                     log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", sendData.getSatelliteName(),
-                        sendData.getTelemetryPlanId());
+                            telemetryPlanId);
                     String satEndKey =
-                        String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
-                    redisService.hDel(satEndKey,SatInfoGlobalConstant.END,SatInfoGlobalConstant.START);
+                            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
+                    redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
                     redisService.del(redisKey);
-                    
+
                     //存放最新地面站标识
                     String statcionKey =
-                        String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satellite.getId());
+                            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satellite.getId());
                     Object stationBitObj = redisService.get(statcionKey);
                     Long actSatId = null;
                     if (null != stationBitObj) {
                         BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
-                        if(null != station) {
+                        if (null != station) {
                             actSatId = station.getId();
                             String staLockKey = statcionKey.concat("lock");
                             Object lockVal = redisService.get(staLockKey);
-                            if(station.getProviderId().equals(lockVal)) {
+                            if (station.getProviderId().equals(lockVal)) {
                                 redisService.del(staLockKey);
                             }
                         }
                     }
-                    telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getActualEndTime, endTime)  
-                        .set(null != actSatId,BTelemetryPlan::getActualStationId, actSatId)        
-                        .eq(BTelemetryPlan::getId, sendData.getTelemetryPlanId()).update();
+                    BTelemetryPlan currentPlan = telemetryPlanService.getById(telemetryPlanId);
+                    Boolean isAutoAdd = currentPlan.getIsAutoAdd();
+                    telemetryPlanService.lambdaUpdate()
+                            .set(BTelemetryPlan::getActualEndTime, endTime)
+                            .set(null != actSatId, BTelemetryPlan::getActualStationId, actSatId)
+                            .set(ObjectUtil.isNotNull(isAutoAdd) && isAutoAdd, BTelemetryPlan::getScheduledEndTime, endTime)
+                            .eq(BTelemetryPlan::getId, telemetryPlanId).update();
                     try {
                         secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());
-                    }catch (Exception e) {
-                       log.error("validateChangeSecretKey",e);
+                    } catch (Exception e) {
+                        log.error("validateChangeSecretKey", e);
                     }
                 }
             }
@@ -165,52 +157,51 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public void receiveFinish(BProvider provider, BSatellite satellite) {
         String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
-        if (null != ServiceUtil.util.redisService.hGet(satEndKey,SatInfoGlobalConstant.END)) {
+        if (null != ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.END)) {
             return;
         }
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN, provider.getId(), satellite.getId());
         Object planObj = redisService.get(redisKey);
         // 必须含有过境圈次
         if (null != planObj) {
-              String title = "遥测参数接收结束";
-              LocalDateTime now = DateUtil.nowWithoutMillisecond();
-        	  redisService.hSet(satEndKey,SatInfoGlobalConstant.END, true);
-              redisService.hDel(satEndKey,SatInfoGlobalConstant.START);
-              /* 发送遥测参数接收结束消息到钉钉 */
-              String warningMsg = MarkdownUtil.generateBoldContent(title);
-              DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
-                  DingTalkLogEnum.EXIT_ENTRY.getValue());
-              ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
-              log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
-              BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(),satellite.getId());
-              /* 暂停指令发送程序 */
-              if (null != instructionClient) {
-                      Long planId = Long.valueOf(planObj.toString());
-                      instructionClient.suspendSendInstructions(satellite, planId);
-                      // 查询缓存中的入境时间
-                      String redDateKey =
-                          String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
-                      Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
-                      if (null != dataInfo) {
-                          LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
-                          TelemetryInfo logInfo =
-                              new TelemetryInfo(startTime, now, provider.getName(), satellite.getCnName());
-                          // 推送至日志MQ,清除信息
-                          SServiceLog serviceLog = ServiceLogUtil.getLogInfo(
-                              ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE, logInfo, null, satellite.getId());
-                          ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,
-                              serviceLog);
-                      }
-            } 
+            String title = "遥测参数接收结束";
+            LocalDateTime now = DateUtil.nowWithoutMillisecond();
+            redisService.hSet(satEndKey, SatInfoGlobalConstant.END, true);
+            redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
+            /* 发送遥测参数接收结束消息到钉钉 */
+            String warningMsg = MarkdownUtil.generateBoldContent(title);
+            DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
+                    DingTalkLogEnum.EXIT_ENTRY.getValue());
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+            log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
+            BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(), satellite.getId());
+            /* 暂停指令发送程序 */
+            if (null != instructionClient) {
+                Long planId = Long.valueOf(planObj.toString());
+                instructionClient.suspendSendInstructions(satellite, planId);
+                // 查询缓存中的入境时间
+                String redDateKey =
+                        String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
+                Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
+                if (null != dataInfo) {
+                    LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
+                    TelemetryInfo logInfo =
+                            new TelemetryInfo(startTime, now, provider.getName(), satellite.getCnName());
+                    // 推送至日志MQ,清除信息
+                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(
+                            ServiceLogTypeEnum.INFORMATION_TCP_TELEMETRY_RECEIVE, logInfo, null, satellite.getId());
+                    ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG,
+                            serviceLog);
+                }
+            }
             try {
                 /* 通知 user模块，遥测结束 */
                 ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(),
-                    satellite.getCnName().concat(StringUtils.SPACE).concat(title),
-                    "结束时间：".concat(DateUtil.formatByDefault(now)));
+                        satellite.getCnName().concat(StringUtils.SPACE).concat(title),
+                        "结束时间：".concat(DateUtil.formatByDefault(now)));
             } catch (Exception e) {
                 log.info(e.getMessage(), e);
             }
         }
     }
-
 }
