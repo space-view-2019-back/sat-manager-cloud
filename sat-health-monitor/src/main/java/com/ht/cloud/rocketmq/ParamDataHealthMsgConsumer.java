@@ -1,23 +1,15 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -29,10 +21,36 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserSubscribeMessageService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.HealthCheckDetail;
+import com.ht.cloud.vo.HealthCheckResult;
+
+import cn.hutool.core.collection.CollectionUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -341,9 +359,13 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
         }
 
-        /* 钉钉消息推送 */
-        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingMessageList);
-
+        try {
+            /* 钉钉消息推送 */
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
+        } catch (Exception e) {
+           log.error(e.getMessage(),e);
+        }
+       
         /* 用户消息持久化与推送 */
         if (CollectionUtil.isNotEmpty(addUserSubscribeList)) {
             userSubscribeMessageService.saveBatch(addUserSubscribeList);

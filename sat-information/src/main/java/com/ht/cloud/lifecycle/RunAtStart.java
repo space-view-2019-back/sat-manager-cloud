@@ -288,11 +288,6 @@ public class RunAtStart implements ApplicationRunner {
         redisService.del(redDateKey);
         log.info("clear ==>>{} ", redDateKey);
         
-        String statcionKey =
-            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,tcpInfo.getSatellite().getId()).concat("lock");
-        redisService.del(statcionKey);
-        log.info("clear ==>>{} ", statcionKey);
-        
         initProviderSecretKey(tcpInfo);
     }
     

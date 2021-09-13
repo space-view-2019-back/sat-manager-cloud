@@ -21,11 +21,15 @@ import com.alibaba.fastjson.JSON;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBDingTalkRobotService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 
+import cn.hutool.core.collection.CollectionUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -39,12 +43,16 @@ public class DingTalkMsgConsumer {
 
     @Autowired
     public IBDingTalkRobotService dingTalkRobotService;
+    
+    @Autowired
+    public IBSatelliteService satelliteService;
 
     @Autowired
     private RocketMQProperties rocketMqProperties;
 
-    public void start() throws Exception {
-        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DING_TALK_MSG_GROUP);
+    public void start(BSatellite sat) throws Exception {
+        
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DING_TALK_MSG_GROUP.concat(String.valueOf(sat.getId())));
         consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
@@ -57,7 +65,7 @@ public class DingTalkMsgConsumer {
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
 
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, "*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(sat.getId())),"*");
 
         consumer.setMessageListener(new MessageListenerOrderly() {
             @Override
@@ -69,6 +77,7 @@ public class DingTalkMsgConsumer {
                         return ConsumeOrderlyStatus.SUCCESS;
                     }
                     String msgBody = new String(msg.getBody());
+                    log.info("xxx {}", msgBody);
                     List<DingTalkMessage> messageList = new ArrayList<>();
                     // 截取第一个字符串，判读是否为数组
                     if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
@@ -76,6 +85,9 @@ public class DingTalkMsgConsumer {
                     } else {
                         DingTalkMessage message = JacksonUtil.parseObject(msgBody, DingTalkMessage.class);
                         messageList.add(message);
+                    }
+                    if(!CollectionUtil.isEmpty(messageList)) {
+                        return ConsumeOrderlyStatus.SUCCESS;
                     }
                     for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
                         DingTalkMessage message = messageList.get(index);
@@ -93,16 +105,21 @@ public class DingTalkMsgConsumer {
             }
         });
         consumer.start();
-        log.info("DingTalkMsgConsumer  start");
     }
 
     @PostConstruct
     public void init() throws Exception {
-        try {
-            start();
-        } catch (Exception e) {
-            log.info(e.getMessage(), e);
-        }
+        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        satList.forEach(sat -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    start(sat);
+                } catch (Exception e) {
+                    log.info(e.getMessage(), e);
+                }
+            });
+        });
+        log.info("DingTalkMsgConsumer  start");
     }
 
 }

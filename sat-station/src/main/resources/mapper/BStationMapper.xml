@@ -6,7 +6,7 @@
         select 
 			bs.id
 			,bs.bit_mark as bitMark
-			,bp.name||'-'||bs.name  as name
+			,bp.name||'-'||bs.name||'-'||bs.antenna_aperture  as name
 		from b_station bs  
 		inner join r_satellite_station  rs
 			on rs.station_id = bs.id

@@ -133,7 +133,7 @@ public class SatProvider extends BaseProvider {
         String tarHex = provider.getTarMark();
         if(!provider.getIsUseTarMark()) {
             String statcionKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,getSatellite().getId());
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION.concat("send"),getSatellite().getId());
             tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
         }
         return generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now,true);

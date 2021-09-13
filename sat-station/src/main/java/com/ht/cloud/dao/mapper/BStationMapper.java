@@ -21,7 +21,7 @@ public interface BStationMapper extends BaseMapper<BStation> {
 
     List<StationVo> list(@Param("satelliteId") Long satelliteId);
 
-    @Select("SELECT station_id from b_telemetry_plan  where  satellite_id = #{satelliteId}  and actual_start_time is not null and actual_end_time is null order by actual_start_time desc  limit 1")
+    @Select("SELECT id from b_telemetry_plan  where  satellite_id = #{satelliteId}  and actual_start_time is not null and actual_end_time is null order by actual_start_time desc  limit 1")
     Long getTelemetryPlanId(@Param("satelliteId") Long satelliteId);
 
     @Select("SELECT id from b_station  where  bit_mark = #{bitMark}")

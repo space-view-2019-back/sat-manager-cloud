@@ -108,7 +108,7 @@ public class QuartzJob {
         dingTalkMsg.setMobileList(mobileList);
         dingTalkMsg.setShowMobileList(false);
         /* 通知钉钉群里负责人 */
-        quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingTalkMsg);
+        quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
         try {
             //通知用户，卫星即将过境
             satUserFeignService.pushUserSatelliteMsg(satellite.getId(), warningTitle,markdownMsg);

@@ -136,19 +136,17 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     //存放最新地面站标识
                     String statcionKey =
                         String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satellite.getId());
+                    ServiceUtil.util.redisService.del(statcionKey.concat("lock"));
+                    ServiceUtil.util.redisService.del(statcionKey.concat("send"));
                     Object stationBitObj = redisService.get(statcionKey);
                     Long actSatId = null;
                     if (null != stationBitObj) {
                         BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
                         if(null != station) {
                             actSatId = station.getId();
-                            String staLockKey = statcionKey.concat("lock");
-                            Object lockVal = redisService.get(staLockKey);
-                            if(station.getProviderId().equals(lockVal)) {
-                                redisService.del(staLockKey);
-                            }
                         }
                     }
+                    ServiceUtil.util.redisService.del(statcionKey);
                     telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getActualEndTime, endTime)  
                         .set(null != actSatId,BTelemetryPlan::getActualStationId, actSatId)        
                         .eq(BTelemetryPlan::getId, sendData.getTelemetryPlanId()).update();
@@ -180,7 +178,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
               String warningMsg = MarkdownUtil.generateBoldContent(title);
               DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg,
                   DingTalkLogEnum.EXIT_ENTRY.getValue());
-              ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+              ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), msg);
               log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
               BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(),satellite.getId());
               /* 暂停指令发送程序 */

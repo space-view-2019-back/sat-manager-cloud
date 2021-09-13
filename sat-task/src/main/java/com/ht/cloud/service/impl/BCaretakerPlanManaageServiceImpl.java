@@ -138,7 +138,7 @@ public class BCaretakerPlanManaageServiceImpl extends ServiceImpl<BCaretakerPlan
 			sb.append(message);
 			msg.setContent(sb.toString());
 			msg.setSatelliteId(dbInfo.getSatelliteId());
-			rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG,JacksonUtil.toJsonString(msg) ,new SendCallback() {
+			rocketMQTemplate.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())),JacksonUtil.toJsonString(msg) ,new SendCallback() {
 				@Override
 				public void onSuccess(SendResult sendResult) {
 					//发送失败

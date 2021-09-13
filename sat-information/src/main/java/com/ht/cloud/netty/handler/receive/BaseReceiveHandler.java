@@ -1,5 +1,10 @@
 package com.ht.cloud.netty.handler.receive;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.apache.commons.lang3.StringUtils;
+
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -21,17 +26,10 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
+
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * @program: SatManager
@@ -46,23 +44,6 @@ public class BaseReceiveHandler extends BaseHandler {
         super(client);
     }
 
-    private synchronized boolean putToText(List<String> telemetryDemoDatas, ProviderFactory factory) {
-        try {
-            File file = new File("C:\\Users\\AA\\Desktop\\test\\0723_TL_XMU.txt");
-            BufferedWriter output = new BufferedWriter(new FileWriter(file, true));
-            for (String sendData : telemetryDemoDatas) {
-                log.info("write to txt....");
-                output.write(factory.generateTelemetryDemoData(sendData));
-                output.write("\r\n");// 换行
-            }
-            output.flush();
-            output.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return true;
-    }
-
     public BaseReceiveHandler(BProviderTcp providerTcp, NettyServer server) {
         super(providerTcp);
     }
@@ -70,18 +51,7 @@ public class BaseReceiveHandler extends BaseHandler {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         ProviderFactory factory = client.getProviderFactory();
-//        ThreadUtil.safeSleep(1000);
-//        String demoData = factory.generateTelemetryDemoData(SatInfoGlobalConstant.SPLIT_1ACFFC1D+msg);
-//        if(!StringUtils.isEmpty(demoData)) {
-//            putToText(demoData);
-//            return;
-//        }
-
-//    List<String> tmpList = FileFix.readFileByBytes("C:\\Users\\AA\\Desktop\\test\\20210714_100000.dat", 26, 523);
-//    if(CollectionUtil.isNotEmpty(tmpList)) {
-//        putToText(tmpList,factory);
-//        return;
-//    }
+        
         try {
             factory.parseHexData(HexUtil
                     .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
@@ -118,14 +88,10 @@ public class BaseReceiveHandler extends BaseHandler {
 
         //存放最新地面站标识
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
+        ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
         if(!ServiceUtil.util.redisService.hasKey(receiveKey.concat("lock"))) {
-            ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
+            ServiceUtil.util.redisService.set(statcionKey.concat("send"),factory.getStationBitMark());
         }
-        /*补全卫星标识占位*/
-       /* String satHex =
-           HexUtil.toFixedLengthHexString(Long.valueOf(client.getProviderFactory().getSatellite().getCatalogNumber()),
-               client.getProviderFactory().getSatelliteConfig().getCodeLength());
-       putToText(satHex.concat(msg));*/
 
         //遥测开始标记
         String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, factory.getSatellite().getEnName());
@@ -174,11 +140,10 @@ public class BaseReceiveHandler extends BaseHandler {
         String title = "遥测参数接收开始";
         String warningMsg = MarkdownUtil.generateBoldContent(title);
         DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(factory.getSatellite().getId())), msg);
         log.info("{} 发送遥测参数接收开始消息到钉钉", satellite.getCnName());
 
         BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(), getClient().getProviderTcp().getSatelliteId());
-
         /*遥测圈次为空*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
                 factory.getProvider().getId(), factory.getSatellite().getId());

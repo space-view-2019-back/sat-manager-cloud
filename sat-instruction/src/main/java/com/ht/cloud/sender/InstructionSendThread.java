@@ -716,7 +716,7 @@ public class InstructionSendThread extends Thread {
         DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往地面站异常",
                 "圈次【" + currInstruction.getId() + "】,指令发往地面站出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
         dingMsg.setLevel(1);
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingMsg);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         suspendThread(dingMsg.getContent());
         return false;
     }
@@ -1201,7 +1201,7 @@ public class InstructionSendThread extends Thread {
             DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往地面站异常",
                     "圈次【" + ins.getId() + "】,指令发往地面站出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
             dingMsg.setLevel(1);
-            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, dingMsg);
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         } catch (Exception e) {
             ServiceUtil.util.redisService.del(lockKey);
             log.error(e.getMessage(), e);

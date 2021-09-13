@@ -178,7 +178,7 @@ public class BaseClient {
             DingTalkMessage msg = new DingTalkMessage(providerTcp.getSatelliteId(), clientDesc, "温馨提示：" + clientDesc + "与服务器连接失败，服务器异常! ",
                     DingTalkLogEnum.SERVICE_DISCONNECT.getValue());
             msg.setLevel(1);
-            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG, msg);
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(providerTcp.getSatelliteId())), msg);
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
             log.info("{} {}:{} 尝试连接次数{}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);

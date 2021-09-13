@@ -8,8 +8,8 @@ public class RocketMQGlobalConstant {
      * 钉钉机器人推送渠道号
      * 推送内容： DingTalkMessage
      */
-    public static final String TOPIC_DING_TALK_MSG = "topic_ding_talk_msg";
-    public static final String CONSUMER_DING_TALK_MSG_GROUP = "consumer_ding_talk_msg_group";
+    public static final String TOPIC_DING_TALK_MSG = "topic_ding_talk_msg_";
+    public static final String CONSUMER_DING_TALK_MSG_GROUP = "consumer_ding_talk_msg_group_";
 
     /**
      * websocket推送渠道号
