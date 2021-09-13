@@ -8,10 +8,9 @@ import com.ht.cloud.schedule.systemMonitor.util.ListenerDisk;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerNet;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerRaid;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerThreadNum;
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -39,9 +38,6 @@ import java.util.stream.Collectors;
 @Component
 public class SystemMonitor {
     private LocalDateTime systemStartTime;
-
-    @Autowired
-    private IRedisService redisService;
 
     @PostConstruct
     public void postConstruct() {
@@ -162,11 +158,11 @@ public class SystemMonitor {
     }
 
     private List<ProcessStatus> getProcessStatuses() {
-        Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_ERROR_LOGS);
+        Long dataSize = ServiceUtil.serviceUtil.redisService.lSize(RedisGlobalConstant.LIST_SMC_ERROR_LOGS);
         if (dataSize > 0) {
-            List<Object> logsJson = redisService.lRange(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, 0, dataSize - 1);
+            List<Object> logsJson = ServiceUtil.serviceUtil.redisService.lRange(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, 0, dataSize - 1);
             List<ProcessStatus> processStatuses = logsJson.stream().map(e -> JacksonUtil.parseObject(e.toString(), ProcessStatus.class)).collect(Collectors.toList());
-            redisService.ltrim(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, dataSize);
+            ServiceUtil.serviceUtil.redisService.ltrim(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, dataSize);
             return processStatuses;
         }
 
