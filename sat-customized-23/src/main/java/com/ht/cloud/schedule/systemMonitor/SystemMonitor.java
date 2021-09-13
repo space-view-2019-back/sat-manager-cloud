@@ -2,12 +2,16 @@ package com.ht.cloud.schedule.systemMonitor;
 
 import cn.hutool.core.date.DateUtil;
 import com.alibaba.fastjson.JSON;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.schedule.systemMonitor.bo.*;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerDisk;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerNet;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerRaid;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerThreadNum;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -22,6 +26,7 @@ import javax.annotation.PostConstruct;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -34,6 +39,9 @@ import java.util.List;
 @Component
 public class SystemMonitor {
     private LocalDateTime systemStartTime;
+
+    @Autowired
+    private IRedisService redisService;
 
     @PostConstruct
     public void postConstruct() {
@@ -154,6 +162,14 @@ public class SystemMonitor {
     }
 
     private List<ProcessStatus> getProcessStatuses() {
+        Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_ERROR_LOGS);
+        if (dataSize > 0) {
+            List<Object> logsJson = redisService.lRange(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, 0, dataSize - 1);
+            List<ProcessStatus> processStatuses = logsJson.stream().map(e -> JacksonUtil.parseObject(e.toString(), ProcessStatus.class)).collect(Collectors.toList());
+            redisService.ltrim(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, dataSize);
+            return processStatuses;
+        }
+
         List<ProcessStatus> processStatuses = new ArrayList<>();
         ProcessStatus processStatus = new ProcessStatus();
         processStatus.setWorkFlow("数传解析服务");

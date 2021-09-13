@@ -43,18 +43,4 @@ public class RegexUtil {
         }
         return list.toArray(new String[0]);
     }
-
-    public static void main(String[] args) {
-        String data = "123ABC测试456";
-        String[] strings = RegexUtil.getNumAndLetter(data);
-        System.out.println(strings);
-    }
-
-    /**
-     * 根据regex和data获取对应的Matcher
-     */
-    public static Matcher getMatcherByRegAndData(String regex, String data) {
-        Pattern pattern = Pattern.compile(regex);
-        return pattern.matcher(data);
-    }
 }

@@ -167,7 +167,7 @@ public class TelemetryFrameController {
     @RequestMapping("/playBackByString")
     public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, Integer interval) {
         String regex = "1ACFFC1D\\w{1016}";
-        Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, StrUtil.deleteWhitespace(frameData.toUpperCase()));
+        Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(frameData.toUpperCase()));
 
         List<String> telemetryFrameList = new ArrayList<>();
         while (matcher.find()) {

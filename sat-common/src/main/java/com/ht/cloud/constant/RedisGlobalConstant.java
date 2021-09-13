@@ -169,19 +169,16 @@ public class RedisGlobalConstant {
      */
     public static String STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE = "SMC:INFORMATION:PROVIDER:PACKAGESEQUENCE:%s";
 
-    
     /**
      * key Provider ID
      */
     public static String HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID = "SMC:INFORMATION:LINKSTATUS:PROVIDER_ID";
 
-    
     /**
      * key Provider ID
      */
     public static String HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID = "SMC:INFORMATION:SECRET_KEY:PROVIDER_ID";
 
-    
     /**
      * 缓存订阅了某个参数的所有用户
      */
@@ -316,6 +313,11 @@ public class RedisGlobalConstant {
      * 文件名缓存
      */
     public static String HASH_SMC_FTP_FILE_NAME = "SMC:CUSTOMIZED23:FTP_FILE_NAME";
+
+    /**
+     * 需上报给23所的异常日志
+     */
+    public static String LIST_SMC_ERROR_LOGS = "SMC:CUSTOMIZED23:ERROR_LOGS";
 
     /* ======================= sat-station ========================= */
     /**

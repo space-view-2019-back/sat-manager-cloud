@@ -103,7 +103,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
             /* 判断是否遥测帧数据 */
             String telemetryRegex = "1ACFFC1D44C1(.*)";
-            Matcher matcher = RegexUtil.getMatcherByRegAndData(telemetryRegex, frame);
+            Matcher matcher = RegexUtil.getMatcher(telemetryRegex, frame);
             if (matcher.find()) {
                 /* 是遥测帧数据 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
@@ -290,7 +290,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      */
     private List<String> getFrame(String tcpData) {
         String regex = "1ACFFC1D44\\w{2038}";
-        Matcher matcher = RegexUtil.getMatcherByRegAndData(regex, tcpData);
+        Matcher matcher = RegexUtil.getMatcher(regex, tcpData);
 
         List<String> frames = new ArrayList<>();
         while (matcher.find()) {
