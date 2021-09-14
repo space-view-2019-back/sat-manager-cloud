@@ -54,5 +54,10 @@ public class DCustomizedEnumerate23 implements Serializable {
      */
     private Integer status;
 
+    /**
+     * 卫星id
+     */
+    private Long satelliteId;
+
 
 }
