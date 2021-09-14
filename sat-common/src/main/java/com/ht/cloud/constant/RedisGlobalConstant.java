@@ -50,7 +50,7 @@ public class RedisGlobalConstant {
     /**
      * key-satelliteId field-code value-bSpecJson
      */
-    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
 
     /**
      * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json

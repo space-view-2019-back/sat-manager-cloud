@@ -2,6 +2,10 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.util.StrUtil;
 
+import javax.script.ScriptEngine;
+import javax.script.ScriptEngineManager;
+import javax.script.ScriptException;
+
 /**
  * @program: sat_manager
  * @description: 计算工具类
@@ -55,7 +59,7 @@ public class CalculateUtil {
 
         return decryptedDataSB.toString();
     }
-    
+
     /**
      * 十六进制字符串多字节异或
      *
@@ -159,27 +163,6 @@ public class CalculateUtil {
     /**
      * 计算累加校验和
      *
-     * @param hexData 计算内容，十六进制
-     */
-    public static String getCheckSumForHex(String hexData) {
-        int len = hexData.length();
-        int index = 0;
-        int total = 0;
-        while (index < len) {
-            // 双字节累加
-            String s = hexData.substring(index, index + 4);
-            total += Integer.parseInt(s, 16);
-            index += 4;
-        }
-
-        /*取低2字节*/
-        int mod = total & 0xFFFF;
-        return HexUtil.toFixedLengthHexString(mod, 4);
-    }
-
-    /**
-     * 计算累加校验和
-     *
      * @param binData 计算内容，二进制
      */
     public static String getCheckSumForBin(String binData) {
@@ -219,4 +202,12 @@ public class CalculateUtil {
         return (addend + augend) % circleNum;
     }
 
+    /**
+     * 使用JS Engine计算字符串算式
+     */
+    public static Double eval(String formula) throws ScriptException {
+        ScriptEngineManager manager = new ScriptEngineManager();
+        ScriptEngine se = manager.getEngineByName("js");
+        return (double) se.eval(formula);
+    }
 }
