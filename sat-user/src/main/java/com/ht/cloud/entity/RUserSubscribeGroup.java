@@ -40,6 +40,10 @@ public class RUserSubscribeGroup implements Serializable {
      * 用户id
      */
     private Long userId;
+    /**
+     * 卫星id
+     */
+    private Long satelliteId;
 
     /**
      * 订阅组创建时间

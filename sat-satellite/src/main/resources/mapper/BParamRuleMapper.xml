@@ -2,16 +2,24 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BParamRuleMapper">
     <select id="queryRulePaging" resultType="com.ht.cloud.entity.BParamRule">
-        select * from b_param_rule
+        select
+        b_param_rule.*,
+        b_param.para_code,
+        b_param.para_name
+        from
+        b_param_rule,
+        b_param
         <where>
-            satellite_id = #{satelliteId}
+            b_param_rule.satellite_id = #{satelliteId}
+            and b_param_rule.param_id = b_param.id
             <if test="#{0} != null and #{0}.size() != 0">
-                and param_id in
+                and b_param_rule.param_id in
                 <foreach item="paramIds" collection="paramIds" open="(" separator="," close=")">
                     #{paramIds}
                 </foreach>
             </if>
         </where>
+        order by b_param.para_code asc
     </select>
 
     <select id="queryParamRulePaging" resultType="com.ht.cloud.entity.BParamRule">

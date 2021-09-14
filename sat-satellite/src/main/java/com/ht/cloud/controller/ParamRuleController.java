@@ -63,12 +63,12 @@ public class ParamRuleController {
             //通知用户新增判读规则
             ParamRuleMessageBO message = new ParamRuleMessageBO();
             message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
-            if (null != param){
+            if (null != param) {
                 message.setParamName(param.getParaName());
             }
             message.setContent("新增判读规则");
             message.setCurrentRuleDesc(bParamRule.getRuleDesc());
-            pushParamRuleMessage(bParamRule.getParamId(),JacksonUtil.toJsonString(message));
+            pushParamRuleMessage(bParamRule.getParamId(), JacksonUtil.toJsonString(message));
         } else {
             BParamRule dbParamRule = paramRuleService.lambdaQuery().eq(BParamRule::getId, bParamRule.getId()).one();
             paramRuleService.saveOrUpdate(bParamRule);
@@ -77,11 +77,11 @@ public class ParamRuleController {
             message.setContent("参数判读规则变更");
             message.setPreviousRuleDesc(dbParamRule.getRuleDesc());
             message.setCurrentRuleDesc(bParamRule.getRuleDesc());
-            if (null != param){
+            if (null != param) {
                 message.setParamName(param.getParaName());
             }
             message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
-            pushParamRuleMessage(bParamRule.getParamId(),JacksonUtil.toJsonString(message));
+            pushParamRuleMessage(bParamRule.getParamId(), JacksonUtil.toJsonString(message));
         }
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
@@ -123,15 +123,15 @@ public class ParamRuleController {
         ServiceUtil.serviceUtil.resetParamRulesCache();
         //通知用户判读规则被删除
         for (BParamRule paramRule : paramRules) {
-            BParam param = paramService.lambdaQuery().eq(BParam::getId,paramRule.getParamId()).one();
-                ParamRuleMessageBO message = new ParamRuleMessageBO();
-                if (null != param){
-                    message.setParamName(param.getParaName());
-                }
-                message.setContent("删除参数判读规则");
-                message.setType(RuleTypeEnum.getEnum(paramRule.getRuleType()).getDescription());
-                message.setCurrentRuleDesc(paramRule.getRuleDesc());
-                pushParamRuleMessage(paramRule.getParamId(),JacksonUtil.toJsonString(message));
+            BParam param = paramService.lambdaQuery().eq(BParam::getId, paramRule.getParamId()).one();
+            ParamRuleMessageBO message = new ParamRuleMessageBO();
+            if (null != param) {
+                message.setParamName(param.getParaName());
+            }
+            message.setContent("删除参数判读规则");
+            message.setType(RuleTypeEnum.getEnum(paramRule.getRuleType()).getDescription());
+            message.setCurrentRuleDesc(paramRule.getRuleDesc());
+            pushParamRuleMessage(paramRule.getParamId(), JacksonUtil.toJsonString(message));
         }
         return CommonResponse.success("");
     }
@@ -141,25 +141,30 @@ public class ParamRuleController {
      * 根据条件查询参数判读规则
      */
     @RequestMapping("/queryParamRuleByCondition")
-    public CommonResponse<List<BParamRule>> queryParamRuleByCondition(Long satelliteId, String name) {
-        List<BParamRule> paramRules = new ArrayList<>();
-        List<BParam> params = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId).like(BParam::getParaName, name).last("limit 10 offset 0").list();
-        for (BParam param : params) {
-            List<BParamRule> bParamRules = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, param.getId()).list();
-            for (BParamRule bParamRule : bParamRules) {
-                bParamRule.setParaCode(param.getParaCode());
-                bParamRule.setParaName(param.getParaName());
-                paramRules.add(bParamRule);
-            }
+    public CommonResponse<Object> queryParamRuleByCondition(Long satelliteId,
+                                                                 @RequestParam(value = "name", required = false) String name,
+                                                                 @RequestParam(value = "code", required = false) String code,
+                                                                 Long current,Long size) {
+        String paramCode = "";
+        if (null != code){
+            paramCode = code.toUpperCase(Locale.ROOT);
         }
-        //对list进行排序
-        Collections.sort(paramRules, (o1, o2) -> {
-            if (o2.getParaCode().compareTo(o1.getParaCode()) == 0) {
-                return 1;
-            }
-            return o1.getParaCode().compareTo(o2.getParaCode());
-        });
-        return CommonResponse.success(paramRules);
+        List<BParam> params = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
+                .like(null != name, BParam::getParaName, name)
+                .like(null != code, BParam::getParaCode, paramCode).list();
+        List<Long> paramIds = new ArrayList<>();
+        for (BParam param : params) {
+            paramIds.add(param.getId());
+        }
+        Page <BParamRule> paramRulePage = new Page<>();
+        paramRulePage.setCurrent(current);
+        paramRulePage.setSize(size);
+        if (paramIds.size() > 0) {
+            IPage<BParamRule> paramRules = paramRuleService.queryRulePaging(paramRulePage,satelliteId,paramIds);
+            return CommonResponse.success(paramRules);
+        }else {
+            return CommonResponse.success("没有匹配参数");
+        }
     }
 
     /**
@@ -226,14 +231,14 @@ public class ParamRuleController {
     /**
      * 推送参数规则变更信息
      */
-    public void pushParamRuleMessage(Long paramId,String message){
+    public void pushParamRuleMessage(Long paramId, String message) {
         //通知订阅了此参数判读规则的用户
         List<RUserSubscribe> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getParamId, paramId)
                 .eq(RUserSubscribe::getIsParamRuleReminder, true).list();
         for (RUserSubscribe userSubscribe : userSubscribes) {
             //推送用户
             WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.PARAM_RULE, userSubscribe.getUserId().toString(), message);
-            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG,JacksonUtil.toJsonString(webSocketMessage));
+            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, JacksonUtil.toJsonString(webSocketMessage));
         }
     }
 }

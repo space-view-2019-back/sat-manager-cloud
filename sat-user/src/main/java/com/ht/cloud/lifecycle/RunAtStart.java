@@ -3,16 +3,16 @@ package com.ht.cloud.lifecycle;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -31,12 +31,15 @@ public class RunAtStart implements ApplicationRunner {
     ISUserService userService;
     @Autowired
     IRUserSubscribeService userSubscribeService;
+    @Autowired
+    ISServiceLogService serviceLogService;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
         this.cacheUserMenu();
         this.cacheUserParam();
         this.cacheUser();
+        new Thread(this::cacheLog).start();
     }
 
     //缓存用户所拥有的菜单信息到Redis
@@ -79,5 +82,18 @@ public class RunAtStart implements ApplicationRunner {
             userMap.put(String.valueOf(user.getId()), JacksonUtil.toJsonString(user));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USER, userMap);
+    }
+
+    //缓存所有的参数判读错误信息的serverlog到redis
+    @Scheduled(fixedRate = 1000 * 3)
+    public void cacheLog(){
+            Map<String,String > logMap = new HashMap<>();
+            this.serviceLogService.lambdaQuery().eq(SServiceLog::getType,801).list().stream().collect(Collectors.groupingBy(SServiceLog::getTypeInfo))
+                    .forEach((typeInfo,logs)->{
+                        logMap.put(String.valueOf(typeInfo),JacksonUtil.toJsonString(logs));
+                    });
+            redisService.del(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO);
+            redisService.hSetAll(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, logMap);
+            ThreadUtil.sleep(5000);
     }
 }

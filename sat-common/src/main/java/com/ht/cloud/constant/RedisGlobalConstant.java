@@ -126,6 +126,7 @@ public class RedisGlobalConstant {
      * key-server name INFORMATION 服务日志标记
      */
     public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
+    public static final String HASH_SMC_LOG_LOGS_TYPEINFO = "SMC:LOG:LOGS:TYPEINFO";
 
     /**
      * key - robot id 钉钉机器人发送消息数量记录
