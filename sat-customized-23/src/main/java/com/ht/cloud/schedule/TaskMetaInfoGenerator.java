@@ -46,14 +46,13 @@ public class TaskMetaInfoGenerator {
      * 每晚00：00生成前一天数传任务的数传任务元信息文件
      */
     @Scheduled(cron = "0 0 0 * * ?")
-    public void generateTaskInfoFile() {
+    public void generateTaskMetaInfoFile() {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime yesterday = now.minusDays(1);
-        LocalDateTime beginOfYesterday = DateUtil.beginOfDay(yesterday);
-        LocalDateTime endOfYesterday = DateUtil.endOfDay(yesterday);
+        LocalDateTime beginOfToday = DateUtil.beginOfDay(now);
+        LocalDateTime endOfToday = DateUtil.endOfDay(now);
         List<BDataTransmissionTask> transmissionTasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, 8L)
-                .between(BDataTransmissionTask::getScheduledEndTime, beginOfYesterday, endOfYesterday)
+                .between(BDataTransmissionTask::getScheduledEndTime, beginOfToday, endOfToday)
                 .list();
 
         Map<Long, BStation> idStationMap = ServiceUtil.serviceUtil.stationService.list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
