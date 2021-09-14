@@ -111,4 +111,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public List<SUser> queryAllUser(Page<SServiceLog> pageInfo) {
         return userMapper.queryAllUser(pageInfo);
     }
+
+    @Override
+    public List<SUser> getUser(Long roleId) {
+         return userMapper.getUser(roleId);
+    }
 }

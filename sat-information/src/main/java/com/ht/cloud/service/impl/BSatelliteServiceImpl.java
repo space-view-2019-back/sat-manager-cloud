@@ -224,16 +224,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 //                   content.append("![screenshot]("+url+")");
                    
                    content.append(MarkdownUtil.generateBoldContent("总收到遥测帧")+"  ").append(totoal).append("\n\n")
-                   .append("         有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n")
-                   .append("         空帧：").append(NumberUtil.percentage(emptyCount, totoal)).append("\n")
-                   .append("         误码帧：").append(NumberUtil.percentage(wrongCount, totoal)).append("\n");
+                   .append("> 有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n\n")
+                   .append("> 空帧：").append(NumberUtil.percentage(emptyCount, totoal)).append("\n\n")
+                   .append("> 误码帧：").append(NumberUtil.percentage(wrongCount, totoal)).append("\n\n");
                    
                    List<RTelemetryPlanInstruction> insLIst =  ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId).orderByAsc(RTelemetryPlanInstruction::getSort).list();
                    if(CollectionUtil.isNotEmpty(insLIst)) {
                        content.append(MarkdownUtil.generateBoldContent("上注指令总数")+"  ").append(insLIst.size()).append("\n\n");
                        for (int index = 0; index < insLIst.size(); index++) {
                            RTelemetryPlanInstruction insInfo = insLIst.get(index);
-                           content.append("         ").append(index+1).append(". ").append(insInfo.getDescription()).append("").append(",   发送次数:").append(insInfo.getResendCount()).append("\n");
+                           content.append("> ").append(index+1).append(". ").append(insInfo.getDescription()).append("").append("  (").append(insInfo.getResendCount()).append(" 次 )\n");
                        }
                    }else {
                        content.append(MarkdownUtil.generateBoldContent("当前圈次未发送指令"));
