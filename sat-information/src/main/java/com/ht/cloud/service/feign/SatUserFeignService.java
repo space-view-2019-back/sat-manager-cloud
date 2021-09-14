@@ -22,4 +22,8 @@ public interface SatUserFeignService {
     public void pushUserSatelliteMsg(@RequestParam("satelliteId") Long satelliteId, @RequestParam("title")  String title, @RequestParam("content") String content);
 
 
+    @PostMapping("/user/taskRemind")
+    public void taskRemind(@RequestParam("satId") Long satId, @RequestParam("satName")  String satName);
+
+    
 }

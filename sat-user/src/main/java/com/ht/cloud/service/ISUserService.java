@@ -25,6 +25,8 @@ public interface ISUserService extends IService<SUser> {
     CommonResponse login(SUser user);
 
     SUser getEntityByCache(Long id);
+    
+    List<SUser> getUser(Long roleId);
 
     List<SUser> queryAllUser(Page<SServiceLog> pageInfo);
 }

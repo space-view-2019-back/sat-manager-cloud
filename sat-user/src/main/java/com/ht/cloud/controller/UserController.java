@@ -1,31 +1,87 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
-import cn.hutool.crypto.digest.BCrypt;
-import com.alibaba.fastjson.JSONArray;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.UserLogInfoBO;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ErrorResponseEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.lifecycle.RunAtStart;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.beanutils.ConvertUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import com.alibaba.druid.util.StringUtils;
+import com.alibaba.fastjson.JSONArray;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.UserLogInfoBO;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BConstellation;
+import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RRolePermission;
+import com.ht.cloud.entity.RUserApplication;
+import com.ht.cloud.entity.RUserParamPermission;
+import com.ht.cloud.entity.RUserRole;
+import com.ht.cloud.entity.RUserSatellite;
+import com.ht.cloud.entity.RUserSequence;
+import com.ht.cloud.entity.RUserSequenceInstruction;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.entity.SPermission;
+import com.ht.cloud.entity.SRole;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ErrorResponseEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.lifecycle.RunAtStart;
+import com.ht.cloud.service.IBConstellationService;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRRolePermissionService;
+import com.ht.cloud.service.IRUserApplicationService;
+import com.ht.cloud.service.IRUserParamPermissionService;
+import com.ht.cloud.service.IRUserRoleService;
+import com.ht.cloud.service.IRUserSatelliteService;
+import com.ht.cloud.service.IRUserSequenceInstructionService;
+import com.ht.cloud.service.IRUserSequenceService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISMenuService;
+import com.ht.cloud.service.ISPermissionService;
+import com.ht.cloud.service.ISRoleService;
+import com.ht.cloud.service.ISServiceLogService;
+import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ZipUtil;
+import cn.hutool.crypto.digest.BCrypt;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -740,5 +796,33 @@ public class UserController {
     public CommonResponse<List<RUserApplication>> unReviewApplications() {
         List<RUserApplication> applications = userApplicationService.lambdaQuery().isNull(RUserApplication::getExamineTime).orderByDesc(RUserApplication::getInsertTime).list();
         return CommonResponse.success(applications);
+    }
+    
+    /**
+     * 排布任务提醒
+     */
+    @RequestMapping("/taskRemind")
+    public CommonResponse<Object> taskRemind(@RequestParam Long satId,@RequestParam String satName) {
+        SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, "运管人员").one();
+        if(null == role) {
+          return  CommonResponse.error("未找到运管人员角色");
+        }
+        List<SUser> userList = userService.getUser(role.getId());
+        if(CollectionUtil.isEmpty(userList)) {
+            return  CommonResponse.error("未配置运管人员");
+        }
+        DingTalkMessage msg = new DingTalkMessage(satId, satName, "已无圈次任务，请注意添加",
+            DingTalkLogEnum.TASK_REMIND.getValue());
+        List<String> mList = new ArrayList<>();
+        for (SUser sUser : userList) {
+            if(!StringUtils.isEmpty(sUser.getMobile()) ) {
+                mList.add(sUser.getMobile());
+            }
+        }
+        if(CollectionUtil.isNotEmpty(mList)) {
+            msg.setMobileList(mList);
+        }
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+        return CommonResponse.success();
     }
 }

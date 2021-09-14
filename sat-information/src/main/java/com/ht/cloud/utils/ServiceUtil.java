@@ -17,6 +17,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISDingTalkLogService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.service.feign.SatUserFeignService;
 
 /**
@@ -65,6 +66,9 @@ public class ServiceUtil {
     /*===================open feign 服务调用==========================*/
     @Autowired
     public SatUserFeignService satUserFeignService;
+    
+    @Autowired
+    public SatTelemetryFeignService satTelemetryFeignService;
 
     @Autowired
     public SatHealthMonitorFeignService satHealthMonitorFeignService;

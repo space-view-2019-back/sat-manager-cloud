@@ -103,7 +103,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * byte[] to hex string
      */
-    public static String bytesToHex(byte[] bytes) {
+    public static String bytesToHex(byte ... bytes) {
         final char[] hexDigits = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
         int bytesLen = bytes.length;
         char[] chars = new char[bytesLen << 1];
@@ -163,6 +163,41 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         }
         return byteArray;
     }
+    
+    /**
+     * hex To byte array byte[].
+     */
+    public static int[] hexToInts(String hexString) {
+        hexString = hexString.toLowerCase();
+        final int[] intArray = new int[hexString.length() / 4];
+        int index = 0;
+        for (int i = 0; i < hexString.length(); i = i+4) {
+            intArray[index] = hexToInt(hexString.substring(i,i+4));
+            index ++;
+        }
+        return intArray;
+    }
+    
+    /**
+     * hex To byte array byte[].
+     */
+    public static byte[] hexToBytes2(String hexString) {
+        hexString = hexString.toLowerCase();
+        final byte[] byteArray = new byte[hexString.length()];
+        int index = 0;
+        for (int i = 0; i < hexString.length(); i++) {
+            if (index > hexString.length() - 1) {
+                return byteArray;
+            }
+            byteArray[2*i] = 0;
+            byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
+            byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
+            byteArray[2*i+1] = (byte) (highDit << 4 | lowDit);
+            index += 2;
+        }
+        return byteArray;
+    }
+      
 
     /**
      * 获取补码

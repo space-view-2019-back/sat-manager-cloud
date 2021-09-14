@@ -38,6 +38,13 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
     
     /**
+     * 根据时间戳，默认pattern为：yyyy-MM-dd HH:mm:ss
+     */
+    public static String formatByDefault(long timestamp) {
+        return format(toLocalDateTime(timestamp),"yyyy-MM-dd HH:mm:ss");
+    }
+    
+    /**
      * 时间戳转LocalDateTime
      */
     public static LocalDateTime toLocalDateTime(long timestamp) {
