@@ -56,6 +56,11 @@ public class RedisGlobalConstant {
      * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
      */
     public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
+
+    /**
+     * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
+     */
+    public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
     /* ================== sat-information模块Redis Keys ======================= */
     public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
     /**
