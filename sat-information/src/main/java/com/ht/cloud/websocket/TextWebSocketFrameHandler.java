@@ -51,7 +51,7 @@ import lombok.extern.slf4j.Slf4j;
 //                 }
                  WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
              }
-             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
+//             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
              boolean isSuccess = false;
              switch (pushEnum) {
                  case USER:
@@ -120,7 +120,7 @@ import lombok.extern.slf4j.Slf4j;
          try {
              SUser user = AuthUtil.getUserInfo(info.getParams());
              clientInfo.getParamsSet().add(user.getId().toString());
-             log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
+//             log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
          } catch (Exception e) {
              log.error("token 错误 !!!!!!!!");
              WebSocketSession.sendMessage(channel,"token 错误 !!!!!!!!");

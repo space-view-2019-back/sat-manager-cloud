@@ -77,7 +77,6 @@ public class DingTalkMsgConsumer {
                         return ConsumeOrderlyStatus.SUCCESS;
                     }
                     String msgBody = new String(msg.getBody());
-                    log.info("xxx {}", msgBody);
                     List<DingTalkMessage> messageList = new ArrayList<>();
                     // 截取第一个字符串，判读是否为数组
                     if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
@@ -85,9 +84,6 @@ public class DingTalkMsgConsumer {
                     } else {
                         DingTalkMessage message = JacksonUtil.parseObject(msgBody, DingTalkMessage.class);
                         messageList.add(message);
-                    }
-                    if(!CollectionUtil.isEmpty(messageList)) {
-                        return ConsumeOrderlyStatus.SUCCESS;
                     }
                     for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
                         DingTalkMessage message = messageList.get(index);
