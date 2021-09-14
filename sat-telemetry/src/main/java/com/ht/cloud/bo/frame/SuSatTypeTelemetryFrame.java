@@ -129,10 +129,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         Object unpackedFlag = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame);
         if (ObjectUtil.isNull(unpackedFlag)) {
             /* 记录已解析帧 */
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 10);
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 600);
         } else {
             /* 重新计时 */
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 10);
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 600);
             log.info("{}遥测帧{}重复，已抛弃！", this.satellite.getCnName(), frame);
             return;
         }
