@@ -17,8 +17,8 @@ spring:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: org.postgresql.Driver
           url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-          username: root
-          password: qxsjcloud
+          username: sat-root
+          password: QxsjCloud
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -43,9 +43,9 @@ spring:
         qxsj-dp:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: org.postgresql.Driver
-          url: jdbc:postgresql://139.9.209.119:8432/qxsj-dp
-          username: root
-          password: qxsjCloud
+          url: jdbc:postgresql://${PGIS_HOST:sat-postgis}:${PGIS_PORT:5432}/satmanager_gis
+          username: sat-root
+          password: QxsjCloud
           #druid相关配置
           druid:
             #监控统计拦截的filters
