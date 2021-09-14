@@ -24,7 +24,10 @@ import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBLeoEventService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.vo.FileVo;
 import com.jcraft.jsch.Session;
+import com.jcraft.jsch.SftpATTRS;
+import com.jcraft.jsch.SftpException;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
@@ -62,47 +65,60 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Autowired
     private DataTransmissionController dataTransmissionController;
     
+    
+    private Long getUpdateTime(Sftp ftp,String filePath) { 
+        try {
+            SftpATTRS  sftpATTRS = ftp.getClient().lstat(filePath);
+            return Long.valueOf(sftpATTRS.getMTime()) * 1000 ;
+        } catch (SftpException e) {
+            log.info("获取文件{}修改时间失败。。。",filePath);
+        }
+        return 0L;
+    }
     @Override
     public void scanFtpFile() {
         String redisKey = "SMC:CUST23:LOCK:SCANFTP:%s";
         List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
         for (BFtpConfig ftpConfig : ftpList) {
+            String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
+            Object obj = redisService.get(redisLockKey);
+            if (obj != null) {
+                continue;
+            }
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
-                Object obj = redisService.get(redisLockKey);
-                if (obj != null) {
-                    return;
-                }
-                redisService.set(redisLockKey, 1, 60 * 2);
+                redisService.set(redisLockKey, 1, 60 * 30);
                 Sftp ftp = null;
                 try {
                     Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     ftp = JschUtil.createSftp(session);
                     List<String> checkFileList = ftp.lsFiles(ftpConfig.getUploadPath());
-                    List<String> files = checkFileList.stream().filter(fName -> fName.startsWith(ftpConfig.getFilePrefix())).collect(Collectors.toList());
+                    List<FileVo> files = checkFileList.stream().filter(fName -> fName.startsWith(ftpConfig.getFilePrefix())).map(fileName -> {
+                        return new FileVo(fileName);
+                    }).collect(Collectors.toList());
+                    
                     if (CollectionUtil.isNotEmpty(files)) {
-                        files.sort((a, b) -> a.compareTo(b));
-                        files.sort((a, b) -> a.compareTo(b));
+                        for (FileVo fileVo:files) {
+                            String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName();
+                            fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath)); 
+                        }
+                        files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
                         String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
-                        Object cacheFileName = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME, key);
-                        boolean startDownload = cacheFileName == null;
+                        Object cacheFileTime = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key);
+                        Long startTime = cacheFileTime == null ? 0L : Long.valueOf(cacheFileTime.toString());
+                        if (startTime > 0) {
+                            log.info("redis 缓存最后处理时间：{}", DateUtil.formatByDefault(startTime));
+                        }
+                        List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime).collect(Collectors.toList());
                         List<BFileHistory> saveFile =  new ArrayList<>();
-                        for (String fileName : files) {
-                            if (!startDownload) {
-                                if (fileName.equals(cacheFileName.toString())) {
-                                    startDownload = true;
-                                }
-                                continue;
-                            }
-                            String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileName, fileTarPath = ftpConfig.getDownloadPath() + "/" + fileName;
+                        for (FileVo fileVo : saveFileList) {
+                            String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
                             File downFile = FileUtil.file(fileTarPath);
-                            log.info("{} 下载目标文件#{}，下载至#{}",ftpConfig.getName(),fileSrcPath,fileTarPath);
+                            log.info("{} 下载目标文件#{}，下载至#{},文件最后更新时间 {}",ftpConfig.getName(),fileSrcPath,fileTarPath,DateUtil.formatByDefault(fileVo.getUpdateTime()));
                             ftp.download(fileSrcPath, downFile);
-                            redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_NAME,key,fileName);
+                            redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME,key,fileVo.getUpdateTime());
                             BFileHistory ety = generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
                             //数传的立即处理下载
                             if(FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
-                                log.info("调用数传处理#{}",ety.getSrcFilePath());
                                 handleDataTransDownload(ety);
                             }
                             saveFile.add(ety);
@@ -148,13 +164,13 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         String redisKey = "SMC:CUST23:LOCK:HANDLEFILE:%s";
         FileTypeEnum[] fileEnums = {FileTypeEnum.LEO_DOWNLOAD,FileTypeEnum.DATA_TRANS_DOWNLOAD};
         for (FileTypeEnum fileEnum : fileEnums) {
+            String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase());
+            Object obj = redisService.get(redisLockKey);
+            if (obj != null) {
+                continue;
+            }
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase());
-                Object obj = redisService.get(redisLockKey);
-                if (obj != null) {
-                    return;
-                }
-                redisService.set(redisLockKey, 1, 60 * 2);
+                redisService.set(redisLockKey, 1, 60 * 30);
                 List<BFileHistory> fileList = fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
                         .eq(BFileHistory::getStatus, fileEnum.getHandleStatus())
                         .eq(BFileHistory::getType, fileEnum.getType()).list();
@@ -187,9 +203,13 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     
     private void handleDataTransDownload(BFileHistory fileHistory) {
         log.info("开始调用服务处理数传文件#{}",fileHistory.getFileName());
-        dataTransmissionController.handleDataTransmissionFile(8L, null, fileHistory.getSrcFilePath());
-        fileHistory.setStatus(fileHistory.getStatus() + 1);
-        fileHistory.setUpdateTime(LocalDateTime.now());
+        try {
+            dataTransmissionController.handleDataTransmissionFile(8L, null, fileHistory.getSrcFilePath());
+            fileHistory.setStatus(fileHistory.getStatus() + 1);
+            fileHistory.setUpdateTime(LocalDateTime.now());
+        }catch (Exception e) {
+           log.error("处理数传文件出错",e);
+        }
     }
 
     private void handleLeoDownload(List<BFileHistory> fileList) {
