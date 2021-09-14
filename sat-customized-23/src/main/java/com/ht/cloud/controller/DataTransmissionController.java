@@ -16,6 +16,7 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -35,6 +36,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 
 /**
  * @program: sat-manager-cloud
@@ -62,27 +64,33 @@ public class DataTransmissionController {
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
     public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) {
-        LocalDateTime now = LocalDateTime.now();
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
+        if (!matcher.find()) {
+            return CommonResponse.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
+        }
+        LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
+
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
         /* 获取对应的数传任务 */
         BDataTransmissionTask transmissionTask;
+        int threshold = Integer.parseInt(customizedEnumerate23Service.getValue("HandleDataTransmissionFileTaskTimeThreshold"));
         if (taskId == null) {
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
-                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(90), now.plusMinutes(30))
+                    .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
                     .list();
 
             if (CollectionUtil.isEmpty(transmissionTasks)) {
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
                 taskId = IdUtil.getSnowflake(1, 1).nextId();
                 dataTransmissionTask.setId(taskId);
-                dataTransmissionTask.setScheduledStartTime(now.minusMinutes(10));
-                dataTransmissionTask.setScheduledEndTime(now);
-                dataTransmissionTask.setScheduledDuration(600);
+                dataTransmissionTask.setScheduledStartTime(taskStartTime);
+                dataTransmissionTask.setScheduledEndTime(taskStartTime.plusMinutes(30));
+                dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");

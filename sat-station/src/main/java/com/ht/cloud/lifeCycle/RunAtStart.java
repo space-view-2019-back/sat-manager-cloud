@@ -1,9 +1,10 @@
 package com.ht.cloud.lifeCycle;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.RStationDetail;
 import com.ht.cloud.service.IBSatelliteService;
@@ -11,7 +12,6 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IRStationDetailService;
 import com.ht.cloud.utils.HttpClientUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -41,74 +41,82 @@ public class RunAtStart implements ApplicationRunner {
 
     private void updateStationRealTimeInfo() {
         for (; ; ) {
-            try {
-                List<BSatellite> satelliteList = satelliteService.list();
-                for (BSatellite satellite : satelliteList) {
-                    String satelliteCatlogNum = satellite.getCatalogNumber();
-//                    String satelliteCatlogNum= "4444";
-                    String url = "http://124.115.219.22:8070/DSI23/SQL/StationRTIs";
-                    String response = "";
-                    if (null != satelliteCatlogNum && !"".equals(satelliteCatlogNum)) {
-                        String url1 = url + "/" + satelliteCatlogNum;
-                        response = HttpClientUtil.doGet(url1);
-                        log.info(JacksonUtil.toJsonString(response));
-                    } else {
-                        response = HttpClientUtil.doGet(url);
-                        log.info("查询所有站点数据 : " + response);
-                    }
-                    ResponseInfoBO responseInfoBO = null;
-                    try {
-                        responseInfoBO = JacksonUtil.parseObject(response, ResponseInfoBO.class);
-                    } catch (Exception e) {
-                        log.info("..............................错误");
-                    }
-                    if (null != responseInfoBO) {
-                        List<ClientData> data = responseInfoBO.getData();
-                        for (ClientData clientData : data) {
-                            BStation station1 = stationService.getById(clientData.getStationId());
-                            if (null == station1) {
-                                return;
+            String url = "http://124.115.219.22:8070/DSI23/SQL/StationRTIs";
+            String satelliteCatlogNum = "46355";
+            String response = "";
+            if (null != satelliteCatlogNum && !"".equals(satelliteCatlogNum)) {
+                String url1 = url + "/" + satelliteCatlogNum;
+                response = HttpClientUtil.doGet(url1);
+            } else {
+                response = HttpClientUtil.doGet(url);
+            }
+            ResponseInfoBO responseInfoBO = JacksonUtil.parseObject(response, ResponseInfoBO.class);
+            if (null != responseInfoBO) {
+                List<ClientData> data = responseInfoBO.getData();
+                for (ClientData clientData : data) {
+                    String bitMakr = String.valueOf(Long.toHexString(clientData.getStationId())).toUpperCase();
+                    if (!"21550001".equals(bitMakr)) {
+                        BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, bitMakr).one();
+                        if (null == station) {
+                            station = new BStation();
+                            station.setBitMark(bitMakr);
+                        }
+                        station.setName(clientData.getStationName());
+                        if (null == station.getEnName()) {
+                            String pin = PinyinUtil.getPinyin(clientData.getStationName());
+                            String[] pings = pin.split(" ");
+                            StringBuilder sb = new StringBuilder();
+                            for (String s : pings) {
+                                sb.append(s.substring(0, 1).toUpperCase());
                             }
-                            station1.setId(clientData.getStationId());
-                            station1.setName(clientData.getStationName());
-                            station1.setProviderId(3L);
-                            station1.setLongitude(clientData.getLongitude());
-                            station1.setLatitude(clientData.getLatitude());
-                            station1.setAltitude(clientData.getAltitude());
-                            station1.setAntennaAperture(clientData.getAntennaAperture());
-                            station1.setManager(clientData.getManager());
-                            station1.setManagerMobile(clientData.getManagerMobile());
-                            station1.setStatus(clientData.getStatus());
-                            station1.setDescription(clientData.getDescription());
-                            station1.setIsPassing(clientData.getIsPassing());
-                            station1.setCurrentElevation(clientData.getCurrentElevation());
-                            stationService.saveOrUpdate(station1);
-                            List<Detail> details = clientData.getDetails();
+                            station.setEnName(sb.toString());
+                        }
+                        station.setProviderId(3L);
+                        station.setLongitude(clientData.getLongitude());
+                        station.setLatitude(clientData.getLatitude());
+                        station.setAltitude(clientData.getAltitude());
+                        station.setAntennaAperture(clientData.getAntennaAperture());
+                        station.setManager(clientData.getManager());
+                        station.setManagerMobile(clientData.getManagerMobile());
+                        station.setStatus(clientData.getStatus());
+                        station.setDescription(clientData.getDescription());
+                        station.setIsPassing(clientData.getIsPassing());
+                        station.setCurrentElevation(clientData.getCurrentElevation());
+                        stationService.saveOrUpdate(station);
+                        List<Detail> details = clientData.getDetails();
+                        if(CollectionUtil.isNotEmpty(details)){
                             for (Detail detail : details) {
                                 RStationDetail stationDetail = stationDetailService.lambdaQuery()
-                                        .eq(RStationDetail::getStationId, station1.getId())
-                                        .eq(RStationDetail::getFunction, detail.getFunction())
+                                        .eq(RStationDetail::getStationId, station.getId())
+                                        .eq(RStationDetail::getFunction, detail.getFunction().replaceAll("\\+","|"))
                                         .one();
                                 if (null == stationDetail) {
-                                    return;
+                                    stationDetail = new RStationDetail();
                                 }
-                                stationDetail.setFrequencyChannel(detail.getFrequencyChannel());
-                                stationDetail.setGPerT(detail.getGPerT());
+                                try {
+                                    stationDetail.setStationId(station.getId());
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                                stationDetail.setFrequencyChannel(detail.getFrequencyChannel().replaceAll("、","|"));
+                                stationDetail.setFunction(detail.getFunction().replaceAll("\\+","|"));
                                 stationDetail.setEirp(detail.getEirp());
+                                stationDetail.setGPerT(detail.getGPerT());
                                 stationDetail.setReceiverSensitivity(detail.getReceiverSensitivity());
                                 stationDetail.setAntennaGain(detail.getAntennaGain());
                                 stationDetail.setMinElevation(detail.getMinElevation());
                                 stationDetail.setMaxElevation(detail.getMaxElevation());
                                 stationDetailService.saveOrUpdate(stationDetail);
+
                             }
-                            log.info("同步地面站: {} 信息以及详情中............", station1.getName());
                         }
                     }
-                    ThreadUtil.safeSleep(5000);
                 }
-            } catch (Exception e) {
-                log.info("同步地面站详情失败!!", e);
+                log.info("站点实时信息更新成功");
+            } else {
+                log.info("无站点实时信息");
             }
         }
+
     }
 }

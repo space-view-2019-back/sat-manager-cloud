@@ -638,8 +638,7 @@ public class UserController {
                 .in(BParam::getId, authedParamIds).eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
                 .orderByAsc(BParam::getParaCode).list();
         /*获取用户已经订阅的参数*/
-        Set<Long> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId)
-                .eq(RUserSubscribe::getSatelliteId, satelliteId).list().stream().map(RUserSubscribe::getParamId).collect(Collectors.toSet());
+        Set<Long> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list().stream().map(RUserSubscribe::getParamId).collect(Collectors.toSet());
         for (BParam authedParam : authedParams) {
             Long id = authedParam.getId();
             if (userSubscribes.contains(id)) {
@@ -648,6 +647,9 @@ public class UserController {
                 authedParam.setIsSubscribed(false);
             }
         }
+        Comparator<BParam> bySub = Comparator.comparing(BParam::getIsSubscribed, Comparator.reverseOrder());
+        Comparator<BParam> byCode = Comparator.comparing(BParam::getParaCode);
+        Collections.sort(authedParams, bySub.thenComparing(byCode));
         Map<Long, List<BParam>> satelliteIdBParamsMap = authedParams.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         Map<Long, List<BPackage>> satIdBPkgsMap = this.packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
@@ -661,8 +663,10 @@ public class UserController {
                 String pkgCode = e.getParaCode().substring(0, 2);
                 BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
                 if (bPackage == null) {
+                    e.setPackageName(pkgCode + "_未知包");
                     return pkgCode + "_未知包";
                 }
+                e.setPackageName(pkgCode + bPackage.getPkgDesc());
                 return pkgCode + bPackage.getPkgDesc();
             }));
 

@@ -50,12 +50,17 @@ public class RedisGlobalConstant {
     /**
      * key-satelliteId field-code value-bSpecJson
      */
-    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
+    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
 
     /**
      * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
      */
     public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
+
+    /**
+     * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
+     */
+    public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
     /* ================== sat-information模块Redis Keys ======================= */
     public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
     /**
@@ -126,6 +131,7 @@ public class RedisGlobalConstant {
      * key-server name INFORMATION 服务日志标记
      */
     public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
+    public static final String HASH_SMC_LOG_LOGS_TYPEINFO = "SMC:LOG:LOGS:TYPEINFO";
 
     /**
      * key - robot id 钉钉机器人发送消息数量记录

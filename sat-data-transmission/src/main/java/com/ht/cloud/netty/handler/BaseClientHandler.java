@@ -224,7 +224,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 if (!outputFolder.exists()) {
                     outputFolder.mkdirs();
                 }
-                this.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMddHHmmss"));
+                this.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMdd_HHmmss"));
                 this.outputStream = new BufferedOutputStream(new FileOutputStream(this.outputFilePath, true));
             } catch (FileNotFoundException e) {
                 e.printStackTrace();

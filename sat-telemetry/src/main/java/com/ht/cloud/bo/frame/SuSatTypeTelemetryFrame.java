@@ -9,6 +9,7 @@ package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -124,6 +125,17 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void unpack() throws Exception {
         TimeInterval timer = DateUtil.timer();
+        /* 校验遥测帧是否重复 */
+        Object unpackedFlag = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame);
+        if (ObjectUtil.isNull(unpackedFlag)) {
+            /* 记录已解析帧 */
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 600);
+        } else {
+            /* 重新计时 */
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, this.satelliteId), this.frame, 1, 600);
+            log.info("{}遥测帧{}重复，已抛弃！", this.satellite.getCnName(), frame);
+            return;
+        }
         /* 提取数据 */
         this.extract();
         /* 数据解密及校验 */

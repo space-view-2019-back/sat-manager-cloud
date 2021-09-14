@@ -45,13 +45,13 @@ public class RunAtStart implements ApplicationRunner {
     private IBCurvePointService curvePointService;
 
     @Autowired
-    private IBSpecService specService;
-
-    @Autowired
     private IBFrameDataService frameDataService;
 
     @Autowired
     private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBTemperatureService temperatureService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -66,7 +66,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
-        this.cacheSpecCodeBSpecMap();
+        this.cacheTemperatureRules();
     }
 
     /**
@@ -161,14 +161,14 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
-     * key-specCode value-BSpec
+     * key-satelliteId_paramCode value-BTelemetry
      */
-    private void cacheSpecCodeBSpecMap() {
-        Map<Long, List<BSpec>> collect = specService.list().stream().collect(Collectors.groupingBy(BSpec::getSatelliteId));
-        collect.forEach((satelliteId, bSpecList) -> {
-            Map<String, String> specCodeBSpecMap = new HashMap<>();
-            bSpecList.forEach(e -> specCodeBSpecMap.put(e.getCode(), JacksonUtil.toJsonString(e)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC, satelliteId), specCodeBSpecMap);
+    private void cacheTemperatureRules() {
+        Map<Long, List<BTemperature>> satelliteIdTemperaturesMap = this.temperatureService.list().stream().collect(Collectors.groupingBy(BTemperature::getSatelliteId));
+        satelliteIdTemperaturesMap.forEach((satelliteId, rules) -> {
+            Map<String, String> paramCodeRuleMap = new HashMap<>();
+            rules.forEach(e -> paramCodeRuleMap.put(e.getParamCode(), JacksonUtil.toJsonString(e)));
+            this.redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paramCodeRuleMap);
         });
     }
 

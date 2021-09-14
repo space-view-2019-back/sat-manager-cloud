@@ -1,5 +1,6 @@
 package com.ht.cloud.bo.pkg;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -14,12 +15,14 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import javax.script.ScriptException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 import static com.ht.cloud.enums.RawValueTypeEnum.getEnumByType;
@@ -398,73 +401,57 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
      * 处理温度
      */
     private Double handleTemperature(BParam param, Double unhandledParamValue) {
-        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
-        Object bSpecJson = ServiceUtil.serviceUtil.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC, param.getSatelliteId()), procDesc);
+        Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
-        if (bSpecJson == null) {
-            log.error("{},参数{}温度类型{}解析异常，找不到对应温度号！", satelliteCnName, paraCode, procDesc);
+        Object bSpecJson = ServiceUtil.serviceUtil.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paraCode);
+        if (ObjectUtil.isNull(bSpecJson)) {
+            log.error("{},参数{}温度解析异常，找不到对应温度解析规则！", satelliteCnName, paraCode);
             return null;
         }
-        BSpec bSpec = JacksonUtil.parseObject(bSpecJson.toString(), BSpec.class);
-        Double valueA = bSpec.getValueA();
-        Double valueB = bSpec.getValueB();
-        Double valueC = bSpec.getValueC();
-        Double valueR = null;
-        switch (satelliteCnName) {
-            case "苏丹一号":
-                switch (paraCode) {
-                    case "US001":
-                        valueR = 10000 / (255 / unhandledParamValue - 1);
-                        break;
-                    default:
-                }
-                break;
-            case "京师一号":
-                switch (paraCode) {
-                    case "US001":
-                        valueR = 10000 / (255 / unhandledParamValue - 1);
-                        break;
-                    case "NH004":
-                    case "NH006":
-                        valueR = (10000 * unhandledParamValue) / (4096 - unhandledParamValue);
-                        break;
-                    case "NH007":
-                        valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
-                        break;
-                    case "WA021":
-                    case "WA022":
-                        valueR = (10 * unhandledParamValue) / (5 - unhandledParamValue) * 1000 / 50;
-                        break;
-                    default:
-                }
-                break;
-            case "开拓1A":
-                valueR = (10000 * unhandledParamValue) / (256 - unhandledParamValue);
-                break;
-            case "海丝二号":
-                switch (paraCode) {
-                    case "NH009":
-                    case "NH010":
-                    case "NH011":
-                    case "NH012":
-                    case "NH015":
-                        valueR = (12000 * unhandledParamValue) / (255 - unhandledParamValue);
-                        break;
-                    default:
-                        break;
-                }
-                break;
-            default:
-                break;
+        BTemperature temperature = JacksonUtil.parseObject(bSpecJson.toString(), BTemperature.class);
+        Double valueA = temperature.getValueA();
+        Double valueB = temperature.getValueB();
+        Double valueC = temperature.getValueC();
+        String rFormula = temperature.getRFormula();
+        String paramRegex = "[A-Z]{2}[0-9]{3}";
+
+        /* 将R算式中的x替换为unhandledParamValue */
+        rFormula = rFormula.replaceAll("x", unhandledParamValue.toString());
+
+        /* 将R算式中的参数代号替换成对应的参数值 */
+        Matcher matcher = RegexUtil.getMatcher(paramRegex, rFormula);
+        while (matcher.find()) {
+            String matchedParamCode = matcher.group();
+            /* 获取参数代号的对应参数 */
+            Object bParamJson = ServiceUtil.serviceUtil.redisService.hGet(
+                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), matchedParamCode);
+            if (ObjectUtil.isNull(bParamJson)) {
+                log.error("{},参数{}温度解析异常，算式{}中的参数{}不存在！", satelliteCnName, paraCode, rFormula, matchedParamCode);
+                return null;
+            }
+            BParam matchedParam = JacksonUtil.parseObject(bParamJson.toString(), BParam.class);
+            /* 获取参数历史值 */
+            Object paramDataJson = ServiceUtil.serviceUtil.redisService.hGet
+                    (RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
+            if (ObjectUtil.isNull(paramDataJson)) {
+                log.error("{},参数{}温度解析异常，算式{}中的参数{}无历史值！", satelliteCnName, paraCode, rFormula, matchedParamCode);
+                return null;
+            }
+            BParamData matchedParamData = JacksonUtil.parseObject(paramDataJson.toString(), BParamData.class);
+            /* 替换R算式中的参数代号为对应参数值 */
+            rFormula = rFormula.replaceAll(matchedParamCode, matchedParamData.getParamValue().toString());
         }
 
-        if (valueR == null) {
-            log.error("{},参数{}温度类型{}处理方式！", satelliteCnName, paraCode, procDesc);
+        double valueR;
+        try {
+            valueR = CalculateUtil.eval(rFormula);
+        } catch (ScriptException e) {
+            log.error("{},参数{}温度解析公式异常，算式为{}！", satelliteCnName, paraCode, rFormula);
             return null;
-        } else {
-            return (2 * valueC) / (-1 * valueB + Math.sqrt(Math.pow(valueB, 2) - 4 * valueC * (valueA - Math.log(valueR)))) - 273.15;
         }
+
+        return (2 * valueC) / (-1 * valueB + Math.sqrt(Math.pow(valueB, 2) - 4 * valueC * (valueA - Math.log(valueR)))) - 273.15;
     }
 
     /**

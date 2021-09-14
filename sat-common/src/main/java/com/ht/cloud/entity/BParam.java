@@ -136,6 +136,12 @@ public class BParam implements Serializable, Cloneable {
     private List<BParamRule> paramRules;
 
     /**
+     * 参数包名
+     */
+    @TableField(exist = false)
+    private String packageName;
+
+    /**
      * 是否已被用户订阅
      */
     @TableField(exist = false)

@@ -1,36 +1,21 @@
 package com.ht.cloud.lifecycle;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
+import com.alibaba.fastjson.JSON;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import com.alibaba.fastjson.JSON;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BCurve;
-import com.ht.cloud.entity.BCurvePoint;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSpec;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBCurvePointService;
-import com.ht.cloud.service.IBCurveService;
-import com.ht.cloud.service.IBFrameDataService;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSpecService;
-import com.ht.cloud.service.IBTelemetryFormatService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.TempFrameDataService;
-import com.ht.cloud.utils.JacksonUtil;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -61,14 +46,14 @@ public class RunAtStart implements ApplicationRunner {
     private IBCurvePointService curvePointService;
 
     @Autowired
-    private IBSpecService specService;
-
-    @Autowired
     private IBFrameDataService frameDataService;
 
     @Autowired
     private IBSatelliteService satelliteService;
-    
+
+    @Autowired
+    private IBTemperatureService temperatureService;
+
     @Autowired
     private TempFrameDataService tempFrameDataService;
 
@@ -83,9 +68,9 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
-        this.cacheSpecCodeBSpecMap();
-        
-        CachedThreadPoolSingleton.getInstance().execute(()->{
+        this.cacheTemperatureRules();
+
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
             /* 为pg库b_frame_data表创建分区 */
             this.partitionBFrameDataTable();
             tempFrameDataService.queryPgDataInsertToTD(0);
@@ -184,14 +169,14 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
-     * key-specCode value-BSpec
+     * key-satelliteId_paramCode value-BTelemetry
      */
-    private void cacheSpecCodeBSpecMap() {
-        Map<Long, List<BSpec>> collect = specService.list().stream().collect(Collectors.groupingBy(BSpec::getSatelliteId));
-        collect.forEach((satelliteId, bSpecList) -> {
-            Map<String, String> specCodeBSpecMap = new HashMap<>();
-            bSpecList.forEach(e -> specCodeBSpecMap.put(e.getCode(), JacksonUtil.toJsonString(e)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_BSPEC, satelliteId), specCodeBSpecMap);
+    private void cacheTemperatureRules() {
+        Map<Long, List<BTemperature>> satelliteIdTemperaturesMap = this.temperatureService.list().stream().collect(Collectors.groupingBy(BTemperature::getSatelliteId));
+        satelliteIdTemperaturesMap.forEach((satelliteId, rules) -> {
+            Map<String, String> paramCodeRuleMap = new HashMap<>();
+            rules.forEach(e -> paramCodeRuleMap.put(e.getParamCode(), JacksonUtil.toJsonString(e)));
+            this.redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paramCodeRuleMap);
         });
     }
 
