@@ -100,4 +100,15 @@ public class BParamData implements Serializable {
     @TableField(exist = false)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime frameDataInsertTime;
+    /**
+     * 参数名
+     */
+    @TableField(exist = false)
+    private String paraName;
+    /**
+     * 参数代号
+     */
+    @TableField(exist = false)
+    private String paraCode;
+
 }

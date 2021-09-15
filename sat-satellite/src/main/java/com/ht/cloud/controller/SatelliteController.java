@@ -306,11 +306,16 @@ public class SatelliteController {
         if (null == id) {
             bSatellite.setHealthDesc("健康");
             bSatellite.setStatus(true);
+            satelliteService.save(bSatellite);
+            //为新增卫星和参数创建新的数据库表
+            partitionBParamDataTable();
+            partitionBParamDataParamIdTable();
+        } else {
+            satelliteService.saveOrUpdate(bSatellite);
         }
-        satelliteService.saveOrUpdate(bSatellite);
         List<Long> stationIdList = bSatellite.getStationIdList();
         List<RSatelliteStation> satelliteStations = new ArrayList<>();
-        if (stationIdList.size() > 0) {
+        if (null != stationIdList && stationIdList.size() > 0) {
             stationIdList.forEach(stationId -> {
                 RSatelliteStation satelliteStation = new RSatelliteStation();
                 satelliteStation.setSatelliteId(bSatellite.getId());
@@ -320,9 +325,6 @@ public class SatelliteController {
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
             satelliteStationService.saveBatch(satelliteStations);
         }
-        //为新增卫星和参数创建新的数据库表
-        partitionBParamDataTable();
-        partitionBParamDataParamIdTable();
         //记录日志
         Long satelliteId = bSatellite.getId();
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(satelliteId, bSatellite.getCnName(), "卫星信息变更", LocalDateTime.now());

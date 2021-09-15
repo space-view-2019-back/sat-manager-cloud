@@ -6,15 +6,16 @@ import com.ht.cloud.entity.SMenu;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,12 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheUserParam();
         this.cacheUser();
         new Thread(this::cacheLog).start();
+//        this.cacheData();
     }
+
+//    private void cacheData() {
+//        CacheUtil.initParamRuleMap();
+//    }
 
     //缓存用户所拥有的菜单信息到Redis
     public void cacheUserMenu() {
@@ -85,8 +91,8 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     //缓存所有的参数判读错误信息的serverlog到redis
-    @Scheduled(fixedRate = 1000 * 3)
     public void cacheLog(){
+        for (;;){
             Map<String,String > logMap = new HashMap<>();
             this.serviceLogService.lambdaQuery().eq(SServiceLog::getType,801).list().stream().collect(Collectors.groupingBy(SServiceLog::getTypeInfo))
                     .forEach((typeInfo,logs)->{
@@ -94,6 +100,9 @@ public class RunAtStart implements ApplicationRunner {
                     });
             redisService.del(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO);
             redisService.hSetAll(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, logMap);
-            ThreadUtil.sleep(5000);
+            //每五分钟刷新一次
+            ThreadUtil.sleep(300000);
+            log.info("参数判读日志同步完成"+ DateUtil.toDate(LocalDateTime.now()));
+        }
     }
 }
