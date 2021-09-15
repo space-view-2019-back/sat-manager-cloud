@@ -227,8 +227,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                    .append("> 有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n\n")
                    .append("> 空帧：").append(NumberUtil.percentage(emptyCount, totoal)).append("\n\n")
                    .append("> 误码帧：").append(NumberUtil.percentage(wrongCount, totoal)).append("\n\n");
-                   
-                   List<RTelemetryPlanInstruction> insLIst =  ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId).orderByAsc(RTelemetryPlanInstruction::getSort).list();
+                   /*过滤已经移除的，按更新时间，插入时间升序*/
+                   List<RTelemetryPlanInstruction> insLIst =   ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                       .ne(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.REMOVE.getStatus()).orderByAsc(RTelemetryPlanInstruction::getUpdateTime).orderByAsc(RTelemetryPlanInstruction::getInsertTime).list();
                    if(CollectionUtil.isNotEmpty(insLIst)) {
                        content.append(MarkdownUtil.generateBoldContent("上注指令总数")+"  ").append(insLIst.size()).append("\n\n");
                        for (int index = 0; index < insLIst.size(); index++) {
