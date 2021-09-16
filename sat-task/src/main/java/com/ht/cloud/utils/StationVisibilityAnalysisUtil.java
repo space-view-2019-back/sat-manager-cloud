@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.VisibilityResult;
+import com.ht.cloud.bo.StationVisibilityResult;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTle;
@@ -38,11 +38,11 @@ import java.util.List;
  **/
 @NoArgsConstructor
 @Data
-public class VisibilityAnalysisUtil {
+public class StationVisibilityAnalysisUtil {
     private TopocentricFrame stationFrame;
     private Double preElevation;
     private Double minElevation;
-    private List<VisibilityResult> visibilityResults;
+    private List<StationVisibilityResult> stationVisibilityResults;
     private int count = 0;
 
     private LocalDateTime startTime;
@@ -53,11 +53,11 @@ public class VisibilityAnalysisUtil {
     /**
      * 根据卫星两行、地面站id和时间分析可见性
      */
-    public List<VisibilityResult> analysisStation(BTle bTle, BStation station, LocalDateTime startTime, LocalDateTime endTime) {
+    public List<StationVisibilityResult> analysisStation(BTle bTle, BStation station, LocalDateTime startTime, LocalDateTime endTime) {
         /* 初始化公共变量 */
         this.startTime = startTime;
         this.endTime = endTime;
-        this.visibilityResults = new ArrayList<>();
+        this.stationVisibilityResults = new ArrayList<>();
         this.minElevation = 0D;
 
         /* 1. 初始化时间范围 */
@@ -99,7 +99,7 @@ public class VisibilityAnalysisUtil {
                             String current = s.getDate().toString();
                             LocalDateTime currentTime = DateUtil.toLocalDateTime(current, "yyyy-MM-dd'T'HH:mm:ss.SSS");
                             if (increasing && count % 2 == 1) {
-                                VisibilityResult visiblePlan = new VisibilityResult();
+                                StationVisibilityResult visiblePlan = new StationVisibilityResult();
                                 visiblePlan.setTargetName(detector.getTopocentricFrame().getName());
                                 visiblePlan.setTargetType(1);
                                 visiblePlan.setTargetId(stationId);
@@ -107,12 +107,12 @@ public class VisibilityAnalysisUtil {
                                 visiblePlan.setStartTime(currentTime.plusHours(8));
                                 visiblePlan.setMaxElevation(this.minElevation);
                                 visiblePlan.setTaskType(taskType);
-                                visibilityResults.add(visiblePlan);
+                                stationVisibilityResults.add(visiblePlan);
                                 isPassing = true;
                                 // System.out.println("开始时间：" + current);
                             }
                             if (!increasing && count % 2 == 0) {
-                                VisibilityResult visiblePlan = visibilityResults.get(count / 2 - 1);
+                                StationVisibilityResult visiblePlan = stationVisibilityResults.get(count / 2 - 1);
                                 visiblePlan.setEndTime(currentTime.plusHours(8));
                                 long seconds = Duration.between(visiblePlan.getStartTime(), visiblePlan.getEndTime()).getSeconds();
                                 double minus = new BigDecimal(seconds / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue();
@@ -134,7 +134,7 @@ public class VisibilityAnalysisUtil {
         // final SpacecraftState state = tlePropagator.propagate(startDate.shiftedBy(1500));
         final SpacecraftState state = tlePropagator.propagate(startDate, endDate);
         // System.out.println(" Final state : " + state.getDate().durationFrom(startDate));
-        return visibilityResults;
+        return stationVisibilityResults;
     }
 
     /**
@@ -165,7 +165,7 @@ public class VisibilityAnalysisUtil {
                 if (!isPassedMaxElevation) {
                     isPassedMaxElevation = true;
                     double formattedElevation = Double.parseDouble(String.format("%.2f", elevation));
-                    visibilityResults.get(((count - 1) / 2)).setMaxElevation(formattedElevation);
+                    stationVisibilityResults.get(((count - 1) / 2)).setMaxElevation(formattedElevation);
                 }
             } else {
                 isPassedMaxElevation = false;

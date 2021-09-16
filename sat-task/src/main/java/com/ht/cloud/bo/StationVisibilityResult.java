@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  **/
 
 @Data
-public class VisibilityResult {
+public class StationVisibilityResult {
     /**
      * 目标名称
      */

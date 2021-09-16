@@ -45,7 +45,7 @@ public class BSatellite implements Serializable {
      * 美国航天部队分配给卫星的目录号
      */
     private String catalogNumber;
-    
+
     /**
      * 地面站分配给卫星的目录号
      */
@@ -122,6 +122,16 @@ public class BSatellite implements Serializable {
      */
     private Integer delayOffsetRange;
 
+    /**
+     * 视场横向角度
+     */
+    private Double horizontalAngle;
+
+    /**
+     * 视场纵向角度
+     */
+    private Double verticalAngle;
+
     /*====================自定义参数=========================*/
 
     /**
@@ -147,13 +157,13 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private String paramName;
-    
+
     /**
      * 卫星运行时间
      */
     @TableField(exist = false)
     private String runTime;
-    
+
     /**
      * 站点数目
      */
@@ -164,7 +174,7 @@ public class BSatellite implements Serializable {
      * 机器人数目
      */
     @TableField(exist = false)
-    private Long robotCount =0L;
+    private Long robotCount = 0L;
 
     /**
      * 卫星关联的地面站list
@@ -177,11 +187,13 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private List<BDingTalkRobot> robotList;
+
     /**
      * 是否订阅该卫星参数报警
      */
     @TableField(exist = false)
     private Boolean isParamErrorAlarm;
+
     /**
      * 是否订阅该卫星出入境提醒
      */

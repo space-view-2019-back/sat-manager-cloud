@@ -6,6 +6,7 @@ import org.orekit.data.DataProvidersManager;
 import org.orekit.data.DirectoryCrawler;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -22,12 +23,13 @@ import java.util.Locale;
 
 @Slf4j
 @Component
+@Profile("!EnableOrekit")
 public class OrekitUtil {
     /**
      * 初始化Orekit
      */
     @PostConstruct
-    public void configureOrekit() throws Exception {
+    public static void configureOrekit() throws Exception {
         String dataFolderPath = new File(OrekitUtil.class.getResource("/").toURI()).getAbsolutePath();
         final File orekitData = new File(dataFolderPath + "/orekit-data");
         if (!orekitData.exists()) {
@@ -41,6 +43,9 @@ public class OrekitUtil {
         manager.addProvider(new DirectoryCrawler(orekitData));
     }
 
+    /**
+     * LocalDateTime转AbsoluteDate
+     */
     public static AbsoluteDate getAbsoluteDate(LocalDateTime localDateTime) {
         int year = localDateTime.getYear();
         int month = localDateTime.getMonthValue();
@@ -51,7 +56,21 @@ public class OrekitUtil {
         return new AbsoluteDate(year, month, day, hour, minute, second, TimeScalesFactory.getUTC());
     }
 
+    /**
+     * AbsoluteDate转LocalDateTime
+     */
+    public static LocalDateTime toLocalDateTime(AbsoluteDate absoluteDate) {
+        String time = absoluteDate.toString().replaceAll("T", " ");
+        return DateUtil.toLocalDateTime(time, "yyyy-MM-dd HH:mm:ss.SSS");
+    }
+
     public static void main(String[] args) {
-        OrekitUtil.getAbsoluteDate(LocalDateTime.now());
+        try {
+            OrekitUtil.configureOrekit();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        AbsoluteDate absoluteDate = OrekitUtil.getAbsoluteDate(LocalDateTime.now());
+        LocalDateTime localDateTime = toLocalDateTime(absoluteDate);
     }
 }

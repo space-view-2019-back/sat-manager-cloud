@@ -1,0 +1,230 @@
+package com.ht.cloud.utils;
+
+import com.ht.cloud.bo.AreaVisibleDetail;
+import com.ht.cloud.bo.GeoJson;
+import com.ht.cloud.bo.GeoJsonFeature;
+import com.ht.cloud.entity.BTle;
+import com.ht.cloud.exceptions.InvalidEventException;
+import lombok.extern.slf4j.Slf4j;
+import org.hipparchus.geometry.euclidean.threed.RotationOrder;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.geometry.partitioning.Region;
+import org.hipparchus.geometry.partitioning.RegionFactory;
+import org.hipparchus.geometry.spherical.twod.S2Point;
+import org.hipparchus.geometry.spherical.twod.Sphere2D;
+import org.hipparchus.geometry.spherical.twod.SphericalPolygonsSet;
+import org.hipparchus.util.FastMath;
+import org.orekit.attitudes.LofOffset;
+import org.orekit.bodies.GeodeticPoint;
+import org.orekit.bodies.OneAxisEllipsoid;
+import org.orekit.frames.FramesFactory;
+import org.orekit.frames.LOFType;
+import org.orekit.frames.Transform;
+import org.orekit.geometry.fov.DoubleDihedraFieldOfView;
+import org.orekit.geometry.fov.FieldOfView;
+import org.orekit.orbits.Orbit;
+import org.orekit.propagation.Propagator;
+import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
+import org.orekit.propagation.analytical.tle.TLE;
+import org.orekit.propagation.analytical.tle.TLEPropagator;
+import org.orekit.propagation.events.EventsLogger;
+import org.orekit.propagation.events.FootprintOverlapDetector;
+import org.orekit.propagation.events.handlers.ContinueOnEvent;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.utils.Constants;
+import org.orekit.utils.IERSConventions;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: 成像区域可见性分析工具类
+ * @author: JiachengLai
+ * @create: 2021-09-14
+ **/
+
+@Slf4j
+public class AreaVisibilityAnalysisUtil {
+    /**
+     * @param yawAngle        侧摆角
+     * @param verticalAngle   视场横向角度
+     * @param horizontalAngle 视场纵向角度
+     * @param target          成像目标的GeoJson
+     * @param bTle            两行数
+     * @param startTime       预计开始时间
+     * @param endTime         预计结束时间
+     */
+    public static List<AreaVisibleDetail> analysis(Double yawAngle, Double verticalAngle, Double horizontalAngle
+            , GeoJson target, BTle bTle, LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
+        if (target.getFeatures().size() == 0) {
+            throw new RuntimeException("成像目标点为空！");
+        }
+
+        TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
+        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
+        Orbit initialOrbit = tlePropagator.propagate(OrekitUtil.getAbsoluteDate(startTime)).getOrbit();
+
+        Propagator propagator = new EcksteinHechlerPropagator(initialOrbit,
+                Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS,
+                Constants.EIGEN5C_EARTH_MU,
+                Constants.EIGEN5C_EARTH_C20,
+                Constants.EIGEN5C_EARTH_C30,
+                Constants.EIGEN5C_EARTH_C40,
+                Constants.EIGEN5C_EARTH_C50,
+                Constants.EIGEN5C_EARTH_C60);
+
+        OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING,
+                FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
+        /* 姿态与侧摆角设置 */
+        propagator.setAttitudeProvider(new LofOffset(initialOrbit.getFrame(),
+                LOFType.VVLH,
+                RotationOrder.XYZ,
+                FastMath.toRadians(yawAngle), // 飞行方向偏转，侧摆角
+                0.0,
+                0.0));
+
+        /* 设置可见性分析目标点 */
+        final SphericalPolygonsSet polygonsSet = buildTarget(target.getFeatures());
+
+        /* 设定成像视场 */
+        FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
+                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
+                0.0);
+
+        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 10000.0)
+                .withMaxCheck(1.0)
+                .withThreshold(1.0e-6)
+                .withHandler(new ContinueOnEvent<>());
+
+        /* 从初始日期推演到最终日期 */
+        final EventsLogger logger = new EventsLogger();
+        propagator.addEventDetector(logger.monitorDetector(detector));
+        propagator.propagate(OrekitUtil.getAbsoluteDate(startTime), OrekitUtil.getAbsoluteDate(endTime));
+
+        /* 获取目标点的可见性详情 */
+        List<EventsLogger.LoggedEvent> events = logger.getLoggedEvents();
+        /* 对Events进行校验 */
+        boolean isPassing = false;
+        Iterator<EventsLogger.LoggedEvent> iterator = events.iterator();
+        while (iterator.hasNext()) {
+            EventsLogger.LoggedEvent current = iterator.next();
+            if (!isPassing && !current.isIncreasing()) {
+                isPassing = true;
+                continue;
+            }
+            if (isPassing && current.isIncreasing()) {
+                isPassing = false;
+                continue;
+            }
+            /* 无进入成像目标区域事件，但却有出成像目标区域事件 */
+            if (!isPassing && current.isIncreasing()) {
+                /* 移除当前的event */
+                // iterator.remove();
+                throw new InvalidEventException("预计开始时间在成像目标可见范围内，建议预计开始时间向前推移30分钟，再进行分析！");
+            }
+            /*  无出成像目标区域事件，但却有进入成像目标区域事件  */
+            if (isPassing && !current.isIncreasing()) {
+                /* 移除当前的event */
+                // iterator.remove();
+                throw new InvalidEventException("预计结束时间在成像目标可见范围内，建议预计结束时间向后推移30分钟，再进行分析！");
+            }
+        }
+        /* 对Event进行处理 */
+        return getFootPrintsDetail(fov, earth, events);
+    }
+
+    private static List<AreaVisibleDetail> getFootPrintsDetail(FieldOfView fov, OneAxisEllipsoid earth, List<EventsLogger.LoggedEvent> events) {
+        List<AreaVisibleDetail> visibleDetails = new ArrayList<>();
+        AreaVisibleDetail currentVisibleDetail = null;
+        for (int i = 0; i < events.size(); i++) {
+            EventsLogger.LoggedEvent currentEvent = events.get(i);
+            /* 获取当前时间 */
+            AbsoluteDate currentDate = currentEvent.getState().getDate();
+
+            double[][] footPrints = getFootPrint(fov, currentEvent.getState(), earth);
+            if (i % 2 == 0) {
+                currentVisibleDetail = new AreaVisibleDetail();
+                currentVisibleDetail.setStartTime(OrekitUtil.toLocalDateTime(currentDate));
+                currentVisibleDetail.setStartArea(footPrints);
+                log.info("时间{}，对目标点开始“可见”，当前区域GeoJson为{}", currentDate, GeoJson.constructGeoJson(1, footPrints).getFeaturesJson());
+            } else {
+                LocalDateTime endTime = OrekitUtil.toLocalDateTime(currentDate);
+                LocalDateTime startTime = currentVisibleDetail.getStartTime();
+                currentVisibleDetail.setEndTime(endTime);
+                currentVisibleDetail.setDuration(Duration.between(startTime, endTime).getSeconds());
+                currentVisibleDetail.setEndArea(footPrints);
+                log.info("时间{}，对目标点开始“不可见”，当前区域GeoJson为{}", currentDate, GeoJson.constructGeoJson(1, footPrints).getFeaturesJson());
+                currentVisibleDetail.calcVisibleArea();
+                visibleDetails.add(currentVisibleDetail);
+            }
+        }
+        return visibleDetails;
+    }
+
+    /**
+     * 返回获取足迹边界回路,数组第二维 经度在前、纬度在后
+     */
+    private static double[][] getFootPrint(final FieldOfView fov, final SpacecraftState state, final OneAxisEllipsoid body) {
+        Transform inertToBody = state.getFrame().getTransformTo(body.getBodyFrame(), state.getDate());
+        Transform fovToBody = new Transform(state.getDate(), state.toTransform().getInverse(), inertToBody);
+        final List<List<GeodeticPoint>> boundaryLoops = fov.getFootprint(fovToBody, body, 10);
+        double[][] footPrintArr = null;
+        for (List<GeodeticPoint> boundaryLoop : boundaryLoops) {
+            footPrintArr = new double[boundaryLoop.size()][1];
+            for (int j = 0, size = boundaryLoop.size(); j < size; j++) {
+                GeodeticPoint current = boundaryLoop.get(j);
+                double lon = FastMath.toDegrees(current.getLongitude());
+                double lat = FastMath.toDegrees(current.getLatitude());
+                footPrintArr[j] = new double[]{lon, lat};
+                // System.out.printf(String.format("[%s,%s],", lat, lon));
+            }
+        }
+        return footPrintArr;
+    }
+
+    /**
+     * 根据GeoJsonFeature构建目标点
+     */
+    private static SphericalPolygonsSet buildTarget(List<GeoJsonFeature> features) {
+        int targetNum = features.size();
+        if (targetNum == 1) {
+            /* 如果只有一个目标点 */
+            double[][] coordinate = features.get(0).getGeometry().getCoordinates()[0];
+            final SphericalPolygonsSet polygonsSet0 = buildSimpleZone(coordinate);
+            return (SphericalPolygonsSet) new RegionFactory<Sphere2D>().union(polygonsSet0, polygonsSet0);
+        } else {
+            /* 如果有多个目标点 */
+            RegionFactory<Sphere2D> regionFactory = new RegionFactory<>();
+            double[][] coordinate1 = features.get(0).getGeometry().getCoordinates()[0];
+            double[][] coordinate2 = features.get(1).getGeometry().getCoordinates()[0];
+            Region<Sphere2D> union = regionFactory.union(buildSimpleZone(coordinate1), buildSimpleZone(coordinate2));
+            for (int i = 2; i < targetNum; i++) {
+                double[][] coordinates = features.get(i).getGeometry().getCoordinates()[0];
+                SphericalPolygonsSet polygonsSet = buildSimpleZone(coordinates);
+                union = regionFactory.union(union, polygonsSet);
+            }
+            return (SphericalPolygonsSet) union;
+        }
+    }
+
+    /**
+     * @param points 第二维为经度在前，纬度在后的二维数组
+     */
+    private static SphericalPolygonsSet buildSimpleZone(double[][] points) {
+        final S2Point[] vertices = new S2Point[points.length];
+        for (int i = 0; i < points.length; ++i) {
+            // points[i][0] is longitude points[i][1] is latitude
+            vertices[i] = new S2Point(FastMath.toRadians(points[i][0]),
+                    FastMath.toRadians(90.0 - points[i][1]));
+        }
+        return new SphericalPolygonsSet(1.0e-10, vertices);
+    }
+}
