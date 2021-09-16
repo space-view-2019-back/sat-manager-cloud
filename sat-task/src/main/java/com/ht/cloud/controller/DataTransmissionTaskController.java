@@ -214,8 +214,11 @@ public class DataTransmissionTaskController {
         List<BDataTransmissionTask> records = taskPage.getRecords();
         records.forEach(record -> {
             /* 设置地面站运营商 */
-            Long providerId = record.getStation().getProviderId();
-            record.setProvider(IdBProviderMap.get(providerId));
+            BStation station = record.getStation();
+            if (ObjectUtil.isNotNull(station)) {
+                Long providerId = station.getProviderId();
+                record.setProvider(IdBProviderMap.get(providerId));
+            }
 
             /* 设置测控圈次值班人员 */
             BTelemetryPlan telemetryPlan = record.getTelemetryPlan();
