@@ -191,6 +191,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                         .update();
 
                 this.receiveStartTime = null;
+                this.onReaderIdleCount = 0;
                 log.info("{}触发文件解析,数据接收结束时间{},数传文件路径{}", this.client.getProviderTcp().getTcpDesc(), endTime, this.outputFilePath);
                 if (this.client.getProviderTcp().getSatelliteId() == 8L) {
                     ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);

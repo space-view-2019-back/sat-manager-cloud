@@ -204,7 +204,7 @@ public class DataTransmissionController {
                 add(newTMxxFile);
             }
         };
-        this.generateDataMetaInfoFile(station, files);
+        this.generateDataMetaInfoFile(transmissionTask, station, files);
 
         /* 发送文件到达通知 */
         try {
@@ -243,7 +243,7 @@ public class DataTransmissionController {
     /**
      * 生成数传数据元数据信息文件
      */
-    private void generateDataMetaInfoFile(BStation station, List<File> dataFiles) {
+    private void generateDataMetaInfoFile(BDataTransmissionTask task, BStation station, List<File> dataFiles) {
         DataMetaInfoFile dataMetaInfoFile = new DataMetaInfoFile();
         dataMetaInfoFile.setSatelliteId(8L);
         dataMetaInfoFile.setCycleId(0L);
@@ -256,7 +256,7 @@ public class DataTransmissionController {
         dataMetaInfoFile.setIsUrgent(false);
 
         List<DataMetaInfoFileContent> fileContents = new ArrayList<>();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime scheduledStartTime = task.getScheduledStartTime();
         dataFiles.forEach(file -> {
             DataMetaInfoFileContent fileContent = new DataMetaInfoFileContent();
             fileContent.setName(file.getName());
@@ -267,17 +267,17 @@ public class DataTransmissionController {
             } catch (IOException e) {
                 e.printStackTrace();
             }
-            fileContent.setCreateTime(now);
+            fileContent.setCreateTime(scheduledStartTime);
             fileContents.add(fileContent);
         });
         dataMetaInfoFile.setDataInfo(fileContents);
 
-        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath") + DateUtil.format(scheduledStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(dataMetaInfoFilePath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-        String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
+        String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"));
         File dataMetaInfo = new File(dataMetaInfoFilePath + fileName);
         FileWriter fileWriter = new FileWriter(dataMetaInfo, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));
