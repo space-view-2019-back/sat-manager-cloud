@@ -201,7 +201,8 @@ public class DataTransmissionTaskController {
         LambdaQueryWrapper<BDataTransmissionTask> wrapper = Wrappers.lambdaQuery(BDataTransmissionTask.class);
         wrapper.eq(BDataTransmissionTask::getSatelliteId, satelliteId)
                 .ge(ObjectUtil.isNotEmpty(scheduledStartTime), BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
-                .le(ObjectUtil.isNotEmpty(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime);
+                .le(ObjectUtil.isNotEmpty(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
+                .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
 
         /* 分页查询 */
         IPage<BDataTransmissionTask> taskPage = this.dataTransmissionTaskService.listPaging(page, wrapper);
