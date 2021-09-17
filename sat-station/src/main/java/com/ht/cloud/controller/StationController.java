@@ -1,58 +1,31 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @RestController
@@ -316,15 +289,16 @@ public class StationController {
         return CommonResponse.success("");
     }
 
-    private void setStaVo(List<StationVo> staList,Long telStaId,String desc,Integer order) {
+    private void setStaVo(List<StationVo> staList, Long telStaId, String desc, Integer order) {
         String flagFmt = "-【%s】";
-        for(StationVo sta:staList) {
+        for (StationVo sta : staList) {
             /*计划圈次*/
             if (sta.getId().equals(telStaId)) {
                 sta.setName(sta.getName().concat(String.format(flagFmt, desc)));
                 sta.setSort(order);
             }
-        };
+        }
+        ;
     }
 
     @RequestMapping("/list")
@@ -338,7 +312,7 @@ public class StationController {
             setStaVo(staList, telStaId, "计划", 1);
             Long checkPlanId = stationService.getTelemetryPlanId(satelliteId);
             //与正在过境的为同一圈
-            if(telemetryPlanId.equals(checkPlanId)) {
+            if (telemetryPlanId.equals(checkPlanId)) {
                 //最新地面站标识
                 String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
                 Object ingStaId = redisService.get(statcionKey);
@@ -384,8 +358,11 @@ public class StationController {
             response = HttpClientUtil.doGet(url);
         }
         ResponseInfoBO responseInfoBO = JacksonUtil.parseObject(response, ResponseInfoBO.class);
+        List<BStation> stations = stationService.lambdaQuery().eq(BStation::getProviderId,3).list();
+        List<Long> updateIds = new ArrayList<>();
         if (null != responseInfoBO) {
             List<ClientData> data = responseInfoBO.getData();
+            List<String> names = new ArrayList<>();
             for (ClientData clientData : data) {
                 String bitMakr = String.valueOf(Long.toHexString(clientData.getStationId())).toUpperCase();
                 if (!"21550001".equals(bitMakr)) {
@@ -395,6 +372,7 @@ public class StationController {
                         station.setBitMark(bitMakr);
                     }
                     station.setName(clientData.getStationName());
+                    /*如果有英文名直接放入,如果没有则判断是否有同名,如有同名则在同名的基础上后缀数字+1 */
                     if (null == station.getEnName()) {
                         String pin = PinyinUtil.getPinyin(clientData.getStationName());
                         String[] pings = pin.split(" ");
@@ -402,7 +380,21 @@ public class StationController {
                         for (String s : pings) {
                             sb.append(s.substring(0, 1).toUpperCase());
                         }
-                        station.setEnName(sb.toString());
+                        BStation bStation = stationService.lambdaQuery().like(BStation::getEnName, sb).orderByDesc(BStation::getEnName).last("limit 1 offset 0").one();
+                        if (null == bStation) {
+                            station.setEnName(sb.toString());
+                        } else {
+                            //判断英文名中是否包含数字
+                            Boolean isContainNumber = true;
+                            String enName = bStation.getEnName();
+                            isContainNumber = NumberUtil.HasDigit(enName);
+                            if (isContainNumber) {
+                                Integer num = Integer.parseInt(NumberUtil.getNumbers(enName)) + 1;
+                                station.setEnName(sb + "_" + num);
+                            } else {
+                                station.setEnName(sb + "_01");
+                            }
+                        }
                     }
                     station.setProviderId(3L);
                     station.setLongitude(clientData.getLongitude());
@@ -415,37 +407,41 @@ public class StationController {
                     station.setDescription(clientData.getDescription());
                     station.setIsPassing(clientData.getIsPassing());
                     station.setCurrentElevation(clientData.getCurrentElevation());
+                    names.add(station.getName());
                     stationService.saveOrUpdate(station);
+                    updateIds.add(station.getId());
                     List<Detail> details = clientData.getDetails();
-                    if(CollectionUtil.isNotEmpty(details)){
+                    stationDetailService.lambdaUpdate().eq(RStationDetail::getStationId, station.getId()).remove();
+                    if (CollectionUtil.isNotEmpty(details)) {
                         for (Detail detail : details) {
-                            RStationDetail stationDetail = stationDetailService.lambdaQuery()
-                                    .eq(RStationDetail::getStationId, station.getId())
-                                    .eq(RStationDetail::getFunction, detail.getFunction().replaceAll("\\+","|"))
-                                    .one();
-                            if (null == stationDetail) {
-                                stationDetail = new RStationDetail();
-                            }
-                            try {
-                                stationDetail.setStationId(station.getId());
-                            } catch (Exception e) {
-                                e.printStackTrace();
-                            }
-                            stationDetail.setFrequencyChannel(detail.getFrequencyChannel().replaceAll("、","|"));
-                            stationDetail.setFunction(detail.getFunction().replaceAll("\\+","|"));
+                            RStationDetail stationDetail =new RStationDetail();
+                            stationDetail.setStationId(station.getId());
+                            stationDetail.setFrequencyChannel(detail.getFrequencyChannel().replaceAll("、", "|"));
+                            stationDetail.setFunction(detail.getFunction().replaceAll("\\+", "|"));
                             stationDetail.setEirp(detail.getEirp());
                             stationDetail.setGPerT(detail.getGPerT());
                             stationDetail.setReceiverSensitivity(detail.getReceiverSensitivity());
                             stationDetail.setAntennaGain(detail.getAntennaGain());
                             stationDetail.setMinElevation(detail.getMinElevation());
                             stationDetail.setMaxElevation(detail.getMaxElevation());
+                            stationDetail.setIsEnabled(station.getStatus());
                             stationDetailService.saveOrUpdate(stationDetail);
-
                         }
                     }
                 }
             }
-            return CommonResponse.success("站点实时信息更新成功");
+            //如果寰宇地面站减少,减少的地面站状态设置为false
+            List<Long> stationIds = new ArrayList<>();
+            for (BStation station : stations) {
+                stationIds.add(station.getId());
+            }
+            List<Long> intersection=stationIds.stream().filter(item -> updateIds.contains(item)).collect(Collectors.toList());
+            stationIds.removeAll(intersection);
+            if (stationIds.size()>0){
+                stationService.lambdaUpdate().in(BStation::getId,stationIds).set(BStation::getStatus,false).update();
+                stationDetailService.lambdaUpdate().in(RStationDetail::getStationId,stationIds).set(RStationDetail::getIsEnabled,false).update();
+            }
+            return CommonResponse.success("地面站: " + names.toString() + "实时信息更新成功");
         } else {
             return CommonResponse.error("无站点实时信息");
         }
