@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.decoder.BytesToHexDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
@@ -34,6 +35,19 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class NettyServer {
+    
+    private Channel channel;
+    
+    private BProviderTcp serverInfo;
+
+    private EventLoopGroup bossGroup;
+
+    private EventLoopGroup workerGroup;
+
+    public NettyServer(BProviderTcp serverInfo) {
+        super();
+        this.serverInfo = serverInfo;
+    }
 
     // 维护设备连接的map 用于推送消息
     private Map<String, Channel> channelMap = new HashMap<>();
@@ -67,10 +81,33 @@ public class NettyServer {
             }
         }
     }
-
-    public void initServer(BProviderTcp providerTcp) throws InterruptedException {
-        EventLoopGroup bossGroup = new NioEventLoopGroup();
-        EventLoopGroup workerGroup = new NioEventLoopGroup();
+    public void close() {
+        log.info("{} 服务关闭。。",serverInfo.getName());
+        this.channel.close();
+        this.bossGroup.shutdownGracefully();   
+        this.workerGroup.shutdownGracefully();
+        InstructionFactory.removeServer(serverInfo.getProviderId(),serverInfo.getSatelliteId(),serverInfo.getType());
+    }
+    
+    public void start() {
+        new Thread() {
+            @Override
+            public void run() {
+                ProviderTcpTypeEnum tcpTypeEnum = ProviderTcpTypeEnum.getEnum(serverInfo.getType());
+                log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(), tcpTypeEnum.getDesc(), serverInfo.getHost(), serverInfo.getPort());
+                try {
+                    startServer(tcpTypeEnum);
+                } catch (Exception e) {
+                     e.printStackTrace();
+                }
+            }
+        }.start();
+    }
+    
+    public void startServer(ProviderTcpTypeEnum tcpTypeEnum) throws InterruptedException {
+        InstructionFactory.putServer(serverInfo.getProviderId(),serverInfo.getSatelliteId(),serverInfo.getType(), this);
+        this.bossGroup = new NioEventLoopGroup();
+        this.workerGroup = new NioEventLoopGroup();
         ServerBootstrap bootstrap = new ServerBootstrap();
         NettyServer server = this;
         bootstrap.group(bossGroup, workerGroup).channel(NioServerSocketChannel.class)
@@ -80,10 +117,10 @@ public class NettyServer {
                 protected void initChannel(SocketChannel socketChannel) throws Exception {
                     BaseHandler handler = null;
                     if (ProviderTcpTypeEnum.SEND_INSTRUCTION
-                        .equals(ProviderTcpTypeEnum.getEnum(providerTcp.getType()))) {
-                        handler = new BaseInstructionHandler(providerTcp, server);
+                        .equals(tcpTypeEnum)) {
+                        handler = new BaseInstructionHandler(serverInfo, server);
                     } else {
-                        handler = new BaseReceiveHandler(providerTcp, server);
+                        handler = new BaseReceiveHandler(serverInfo, server);
                     }
                     ChannelPipeline pipeline = socketChannel.pipeline();
                     // 解码器，接收的数据进行解码
@@ -98,8 +135,9 @@ public class NettyServer {
                 }
             });
         try {
-            ChannelFuture f = bootstrap.bind(providerTcp.getPort()).sync();
-            f.channel().closeFuture().sync();
+            ChannelFuture f = bootstrap.bind(serverInfo.getPort()).sync();
+            channel = f.channel();
+            channel.closeFuture().sync();
         } catch (InterruptedException e) {
             e.printStackTrace();
         } finally {

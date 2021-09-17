@@ -1,12 +1,13 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
 
 /**
  * <p>
@@ -83,4 +84,7 @@ public class BProviderTcp implements Serializable {
 
     @TableField(exist = false)
     private BSatellite satellite;
+    
+    @TableField(exist = false)
+    private String typeDesc;
 }

@@ -14,7 +14,10 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ProviderTcpTypeEnum {
 
-    RECEIVE_TELEMETRY(1, "接收遥测帧"), SEND_INSTRUCTION(2, "发送指令");
+    RECEIVE_TELEMETRY(1, "接收遥测帧"), 
+    SEND_INSTRUCTION(2, "发送指令"),
+    RECEIVE_DATA(3, "实时数传接收"),
+    WEBSOCKET(4, "WebSocket");
 
     private Integer type;
     private String desc;

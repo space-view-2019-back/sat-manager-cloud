@@ -2,9 +2,12 @@
 
 import java.net.InetSocketAddress;
 
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.netty.WebSocketFactory;
 
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -16,25 +19,47 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class WebSocketServer {
     
-     public static void start(int port){
+     private BProviderTcp serverInfo;
+    
+     private Channel channel;
+     
+     private EventLoopGroup bossGroup;
+
+     private EventLoopGroup workerGroup;
+     
+     public WebSocketServer(BProviderTcp serverInfo) {
+         super();
+         this.serverInfo = serverInfo;
+     }
+
+    public void close() {
+         log.info("服务关闭。。");
+         this.channel.close();
+         this.bossGroup.shutdownGracefully();
+         this.workerGroup.shutdownGracefully();
+         WebSocketFactory.removeServer(serverInfo.getId());
+     }
+    
+     public void start(){
+         WebSocketFactory.putServer(serverInfo.getId(), this);
          CachedThreadPoolSingleton.getInstance().execute(()->{
-             log.info("WebSocketServer 启动，端口号{}",port);
-             EventLoopGroup bossGroup = new NioEventLoopGroup();
-             EventLoopGroup wokerGroup = new NioEventLoopGroup();
+             log.info("WebSocketServer 启动，端口号{}",serverInfo.getPort());
+             this.bossGroup = new NioEventLoopGroup();
+             this.workerGroup = new NioEventLoopGroup();
              try{
                  ServerBootstrap serverBootstrap = new ServerBootstrap();
-                 serverBootstrap.group(bossGroup,wokerGroup).channel(NioServerSocketChannel.class)
+                 serverBootstrap.group(bossGroup,workerGroup).channel(NioServerSocketChannel.class)
                          .handler(new LoggingHandler(LogLevel.ERROR))
                          .childHandler(new WebSocketChannelInitializer());
-                 ChannelFuture channelFuture = serverBootstrap.bind(new InetSocketAddress(port)).sync();
-                 channelFuture.channel().closeFuture().sync();
+                 ChannelFuture channelFuture = serverBootstrap.bind(new InetSocketAddress(serverInfo.getPort())).sync();
+                 channel = channelFuture.channel();
+                 channel.closeFuture().sync();
              }catch (Exception e) {
                log.error(e.getMessage(),e);
              } finally {
                  bossGroup.shutdownGracefully();
-                 wokerGroup.shutdownGracefully();
+                 workerGroup.shutdownGracefully();
              }
          });
      }
-     
 }

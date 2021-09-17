@@ -49,6 +49,7 @@ public class BaseClient {
     private Channel channel;
     private Bootstrap bootstrap;
     private ChannelHandler handler;
+    private EventLoopGroup workerGroup;
     private String clientDesc;
 
     private ProviderFactory providerFactory = null;
@@ -63,6 +64,7 @@ public class BaseClient {
     private int connectFailMaxTimes = 5 * 60 * 10;
 
     private boolean isInstructionSendServer = false;
+    
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
     private String serverHost;
@@ -82,7 +84,7 @@ public class BaseClient {
     }
 
     public void connect() {
-        EventLoopGroup workerGroup = new NioEventLoopGroup();
+        this.workerGroup = new NioEventLoopGroup();
         try {
             bootstrap = new Bootstrap();
             bootstrap.option(ChannelOption.SO_KEEPALIVE, true).group(workerGroup).channel(NioSocketChannel.class).handler(handler);
@@ -91,6 +93,18 @@ public class BaseClient {
             log.error(clientDesc + "msg", e);
         }
     }
+    
+    public void close() {
+        log.info("{} 服务关闭",clientDesc);
+        try {
+            channel.close();
+            channel.eventLoop().shutdownGracefully();
+            workerGroup.shutdownGracefully();
+        } catch (Exception e) {
+            log.info("{} 服务关闭 异常",clientDesc);
+        }
+    }
+
 
     /**
      * 先断线后重连
@@ -140,7 +154,7 @@ public class BaseClient {
             } else {
                 log.debug("{}【服务器】连接失败，100毫秒后自动重连", clientDesc);
                 this.onConnectFail();
-                futureListener.channel().eventLoop().schedule(this::doConnect, connectDelayTimes, TimeUnit.MILLISECONDS);
+                futureListener.channel().eventLoop().schedule(() -> this.doConnect(), connectDelayTimes, TimeUnit.MILLISECONDS);
             }
         });
     }

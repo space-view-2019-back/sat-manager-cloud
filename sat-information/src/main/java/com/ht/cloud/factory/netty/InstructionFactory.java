@@ -20,32 +20,37 @@ public class InstructionFactory {
     
 //    public static ConcurrentHashMap<String, Channel> testMap = new ConcurrentHashMap<>();
 
-    private static String getKey(Long providerId, Long satelliteId) {
-        String keyFormat = "%s@%s";
-        return String.format(keyFormat, providerId, satelliteId);
+    private static String getKey(Long providerId, Long satelliteId,Integer type) {
+        String keyFormat = "%s@%s@%s";
+        return String.format(keyFormat, providerId, satelliteId,type);
     }
     
     public static void putClient(Long providerId, Long satelliteId,BaseInstructionClient client) {
-        getClientInstance().put(getKey(providerId, satelliteId), client);
+        getClientInstance().put(getKey(providerId, satelliteId,2), client);
+    }
+    
+    public static void removeClient(Long providerId, Long satelliteId) {
+        getClientInstance().remove(getKey(providerId, satelliteId,2));
     }
     
     public static BaseInstructionClient getClient(Long providerId, Long satelliteId) {
-        return  getClientInstance().get(getKey(providerId, satelliteId));
+        return  getClientInstance().get(getKey(providerId, satelliteId,2));
     }
     
-    public static void putServer(Long providerId, Long satelliteId,NettyServer server) {
-        String key = getKey(providerId, satelliteId);
+    public static void putServer(Long providerId, Long satelliteId,Integer type,NettyServer server) {
+        String key = getKey(providerId, satelliteId,type);
         getServerInstance().put(key, server);
     }
     
-    public static NettyServer getServer(Long providerId, Long satelliteId) {
-       return  getServerInstance().get(getKey(providerId, satelliteId));
+    public static void removeServer(Long providerId, Long satelliteId,Integer type) {
+        String key = getKey(providerId, satelliteId,type);
+        getServerInstance().remove(key);
     }
     
-    public static void removeServer(Long providerId, Long satelliteId) {
-//        getServerInstance().remove(getKey(providerId, satelliteId));
+    public static NettyServer getServer(Long providerId, Long satelliteId,Integer type) {
+       return  getServerInstance().get(getKey(providerId, satelliteId,type));
     }
-
+    
     public static Map<String, BaseInstructionClient> getClientInstance() {
         return InstructionClient.INSTANCE.getInstance();
     }

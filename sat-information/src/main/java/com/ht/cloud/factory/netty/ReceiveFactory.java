@@ -28,6 +28,10 @@ public class ReceiveFactory {
         return  getClientInstance().get(getKey(providerId, satelliteId));
     }
     
+    public static BaseReceiveClient removeClient(Long providerId, Long satelliteId) {
+        return  getClientInstance().remove(getKey(providerId, satelliteId));
+    }
+    
     public static Map<String, BaseReceiveClient> getClientInstance() {
         return ReceiveClient.INSTANCE.getInstance();
     }

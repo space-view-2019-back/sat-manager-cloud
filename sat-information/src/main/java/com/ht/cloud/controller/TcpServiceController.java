@@ -1,19 +1,46 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.factory.netty.InstructionFactory;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.ServiceUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.NettyOperEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.ReceiveFactory;
+import com.ht.cloud.factory.netty.WebSocketFactory;
+import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
+import com.ht.cloud.netty.client.receive.BaseReceiveClient;
+import com.ht.cloud.netty.server.NettyServer;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.NumberUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.websocket.WebSocketServer;
+
+import cn.hutool.core.collection.CollectionUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
@@ -24,6 +51,157 @@ public class TcpServiceController {
 
     @Autowired
     public IBProviderService providerService;
+    
+    @Autowired
+    public IBProviderTcpService providerTcpService;
+    
+    @Autowired
+    public IBSatelliteService satelliteService;
+    
+    /**
+     * tcp 服务列表
+     * @param satelliteId
+     * @param providerId
+     * @return
+     */
+    @RequestMapping(value = "/list", method = RequestMethod.POST)
+    public CommonResponse<Object> list(Long satelliteId, Long providerId) {
+        boolean isTestMode = ServiceUtil.util.isTest();
+        List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
+            .eq(null != satelliteId, BProviderTcp::getSatelliteId, satelliteId)
+            .eq(null != providerId, BProviderTcp::getProviderId, providerId)
+            .ne(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_DATA.getType()).list();
+        tcpList.forEach(tcpInfo->{
+            ProviderTcpTypeEnum typeEnum = ProviderTcpTypeEnum.getEnum(tcpInfo.getType());
+            tcpInfo.setTypeDesc(typeEnum.getDesc());
+        });
+        return CommonResponse.success(tcpList);
+    }
+    
+    /**
+     * 操作netty 服务
+     * @param serviceId  服务ID
+     * @param function 1 启动,2 停止,3 重启
+     * @return
+     */
+    @RequestMapping(value = "/operation", method = RequestMethod.POST)
+    public CommonResponse<Object> operation(Long serviceId,Integer function) {
+        boolean isTestMode = ServiceUtil.util.isTest();
+        BProviderTcp tcpInfo = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
+            .eq( BProviderTcp::getId, serviceId).one();
+        if(tcpInfo == null) {
+           return CommonResponse.error("服务不存在");
+        }
+        NettyOperEnum operEnum = NettyOperEnum.getEnum(function);
+        
+        if(null == operEnum) {
+            return CommonResponse.error("操作错误,1 启动,2 停止,3 重启");
+        }
+        tcpInfo.setSatellite(satelliteService.getById(tcpInfo.getSatelliteId()));
+        tcpInfo.setProvider(providerService.getById(tcpInfo.getProviderId()));
+        ProviderTcpTypeEnum typeEnum = ProviderTcpTypeEnum.getEnum(tcpInfo.getType());
+        if(tcpInfo.getIsServer()) {
+            switch (typeEnum) {
+                case WEBSOCKET:
+                    WebSocketServer sockServer = WebSocketFactory.getServer(tcpInfo.getId());
+                    if(NettyOperEnum.START.equals(operEnum)) {
+                        if(null == sockServer) {
+                            new WebSocketServer(tcpInfo).start();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.STOP.equals(operEnum)) {
+                        if(null != sockServer) {
+                            sockServer.close();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.RETSART.equals(operEnum)) {
+                        if(null != sockServer) {
+                            sockServer.close();
+                        }
+                        new WebSocketServer(tcpInfo).start();
+                        return CommonResponse.success();
+                    }
+                    break;
+                default:
+                    NettyServer server = InstructionFactory.getServer(tcpInfo.getProviderId(), tcpInfo.getSatelliteId(), tcpInfo.getType());
+                    if(NettyOperEnum.START.equals(operEnum)) {
+                        if(null == server) {
+                            new NettyServer(tcpInfo).start();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.STOP.equals(operEnum)) {
+                        if(null != server) {
+                            server.close();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.RETSART.equals(operEnum)) {
+                        if(null != server) {
+                            server.close();
+                        }
+                        new NettyServer(tcpInfo).start();
+                        return CommonResponse.success();
+                    }
+                    break;
+            }
+        } else {
+            switch (typeEnum) {
+                case SEND_INSTRUCTION:
+                    BaseInstructionClient insInfo = InstructionFactory.getClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                    if(NettyOperEnum.START.equals(operEnum) ) {
+                        if(null == insInfo) {
+                            new BaseInstructionClient(tcpInfo).connect();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.STOP.equals(operEnum)) {
+                        if(null != insInfo) {
+                            insInfo.close();
+                            InstructionFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.RETSART.equals(operEnum)) {
+                        if(null != insInfo) {
+                            insInfo.close();
+                        }
+                        new BaseInstructionClient(tcpInfo).connect();
+                        return CommonResponse.success();
+                    }
+                    break;
+                default:
+                    BaseReceiveClient recInfo = ReceiveFactory.getClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                    if(NettyOperEnum.START.equals(operEnum)) {
+                        if(null == recInfo) {
+                            new BaseReceiveClient(tcpInfo).connect();
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.STOP.equals(operEnum)) {
+                        if(null != recInfo) {
+                            recInfo.close();
+                            ReceiveFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                        }
+                        return CommonResponse.success();
+                    }
+                    if(NettyOperEnum.RETSART.equals(operEnum)) {
+                        if(null != recInfo) {
+                            recInfo.close();
+                            ReceiveFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                        }
+                        new BaseReceiveClient(tcpInfo).connect();
+                        return CommonResponse.success();
+                    }
+                    break;
+            }
+        }
+        return CommonResponse.success();
+    }
+    
+    
 
     /**
      * 发送指令到地面站
@@ -61,4 +239,86 @@ public class TcpServiceController {
         clientInfo.reconnect();
         return CommonResponse.success();
     }
+    
+    /**
+     * TCP 断线重连
+     *
+     * @return 执行结果 CommonResponse
+     */
+    @RequestMapping(value = "/test",  method = {RequestMethod.POST,RequestMethod.GET})
+    public CommonResponse<Boolean> test() {
+        BSatellite satellite = new BSatellite();
+        satellite.setId(9L);
+        satellite.setCnName("海丝二号");
+        sendTelemetrySummary(satellite, 1437617346654740482L, LocalDateTime.now(), LocalDateTime.now());
+        return CommonResponse.success();
+    }
+    
+    private Long count(JSONArray json, Integer num) {
+        Long sum = 0L;
+        for (int index = 0; index < json.size(); index++) {
+            if (num.equals(json.get(index))) {
+                sum++;
+            }
+        }
+        return sum;
+    }
+    
+    
+    private void sendTelemetrySummary(BSatellite satellite, Long telemetryPlanId,LocalDateTime start,LocalDateTime end) {
+        try {
+            //获取遥测帧统计信息
+            CommonResponse<Object> retObj =  ServiceUtil.util.satTelemetryFeignService.queryFrameQualityData(satellite.getId(), telemetryPlanId);
+            if(!(retObj.getInfo() instanceof List)) {
+                JSONObject retJson = JSONObject.parseObject(JacksonUtil.toJsonString(retObj.getInfo()));
+                if(retJson.containsKey("emptyCountList")) {
+                   Long emptyCount = count(retJson.getJSONArray("emptyCountList"),1),
+                       rightCount = count(retJson.getJSONArray("rightCountList"),1),
+                       wrongCount = count(retJson.getJSONArray("wrongCountList"),1),
+                       totoal = emptyCount+rightCount+wrongCount;
+                   
+                   StringBuffer content = new StringBuffer();
+                   content.append("#### "+telemetryPlanId+"圈次统计").append("\n\n")
+                   .append(MarkdownUtil.generateBoldContent("开始时间")+"  ").append(DateUtil.formatByDefault(start)).append("\n\n")
+                   .append(MarkdownUtil.generateBoldContent("结束时间")+"  ").append(DateUtil.formatByDefault(end)).append("\n\n").append("|标题1|标题2|标题3|"
+                       + "|-|-|-|"
+                       + "|1|2|3|");
+                   
+//                   content.append("**遥测帧质量图：**：\n\n");
+//                   DefaultPieDataset pds = new DefaultPieDataset();
+//                   pds.setValue("有效帧", rightCount);
+//                   pds.setValue("空帧", emptyCount);
+//                   pds.setValue("误码帧", wrongCount);
+//                   String fileName = telemetryPlanId+".jpg";
+//                   String filePath = "d:/"+fileName;
+//                   JFreeChartUtil.createPieChart(pds,telemetryPlanId,filePath);
+//                   String url= HWOBSUtil.multipartUpload("qxsjcloud", "frame_img/"+fileName, filePath).getObjectUrl();
+//                   content.append("![screenshot]("+url+")");
+                   
+                   content.append(MarkdownUtil.generateBoldContent("总收到遥测帧")+"  ").append(totoal).append("\n\n")
+                   .append("> 有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n\n")
+                   .append("> 空帧：").append(NumberUtil.percentage(emptyCount, totoal)).append("\n\n")
+                   .append("> 误码帧：").append(NumberUtil.percentage(wrongCount, totoal)).append("\n\n");
+                   
+                   List<RTelemetryPlanInstruction> insLIst =  ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                       .ne(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.REMOVE.getStatus()).orderByAsc(RTelemetryPlanInstruction::getUpdateTime).orderByAsc(RTelemetryPlanInstruction::getInsertTime).list();
+                   if(CollectionUtil.isNotEmpty(insLIst)) {
+                       content.append(MarkdownUtil.generateBoldContent("上注指令总数")+"  ").append(insLIst.size()).append("\n\n");
+                       for (int index = 0; index < insLIst.size(); index++) {
+                           RTelemetryPlanInstruction insInfo = insLIst.get(index);
+                           content.append("> ").append(index+1).append(". ").append(insInfo.getDescription()).append("").append("  (").append(insInfo.getResendCount()).append(" 次 )\n");
+                       }
+                   }else {
+                       content.append(MarkdownUtil.generateBoldContent("当前圈次未发送指令"));
+                   }
+                   DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(),content.toString() ,
+                       DingTalkLogEnum.TELEMETRY_SUMMARY.getValue());
+                   ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+                }
+            }
+        } catch (Exception e) {
+            log.info(e.getMessage(), e);
+        }
+    }
+
 }

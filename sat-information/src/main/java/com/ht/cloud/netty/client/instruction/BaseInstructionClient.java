@@ -8,6 +8,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.netty.client.BaseClient;
@@ -33,6 +34,8 @@ public class BaseInstructionClient extends BaseClient {
     
     public BaseInstructionClient(BProviderTcp providerTcp) {
         super(providerTcp);
+        InstructionFactory.putClient(providerTcp.getProviderId(),
+            providerTcp.getSatelliteId(), this);
         ACK_REDIS_KE = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE, providerTcp.getProviderId(),providerTcp.getSatelliteId());
     }
 
@@ -89,7 +92,7 @@ public class BaseInstructionClient extends BaseClient {
             String sendData = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
             data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
-                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId()).writeMsg(sendData);
+                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION.getType()).writeMsg(sendData);
             } else {
                 this.sendData(sendData);
             }

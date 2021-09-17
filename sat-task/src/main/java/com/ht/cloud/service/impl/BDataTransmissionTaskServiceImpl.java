@@ -1,12 +1,17 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
+
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -27,5 +32,10 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
     @Override
     public IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, LambdaQueryWrapper<BDataTransmissionTask> wrapper) {
         return this.dataTransmissionTaskMapper.listPaging(page, wrapper);
+    }
+    
+    @Override
+    public List<BDataTransmissionTask> queryTelemetryPlan(Wrapper<BDataTransmissionTask> queryWrapper) {
+         return dataTransmissionTaskMapper.queryTelemetryPlan(queryWrapper);
     }
 }

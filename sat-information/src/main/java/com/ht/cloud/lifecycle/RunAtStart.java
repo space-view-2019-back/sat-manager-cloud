@@ -74,8 +74,7 @@ public class RunAtStart implements ApplicationRunner {
         boolean isTestMode = ServiceUtil.util.isTest();
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
-        String webSocketPort  = enumerateService.getOneByLabel("WebSocketPort").getValue();
-        WebSocketServer.start(Integer.valueOf(webSocketPort));
+        this.runWebSocketServerFactory(isTestMode);
     }
 
     /**
@@ -210,20 +209,16 @@ public class RunAtStart implements ApplicationRunner {
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
                         // 遥测接收对象实例化
-                        BaseReceiveClient receiveClient =
-                                new BaseReceiveClient(receiveClientInfo);
+                        BaseReceiveClient receiveClient =new BaseReceiveClient(receiveClientInfo);
                         /*
                          * 如果遥测接收对象包含指令发送，
                          * 则实例化指令发送对象，并与遥测接收相绑定
                          */
                         for (BProviderTcp instructionClientInfo : sendInstructionlist) {
                             if (instructionClientInfo.getSatelliteId().equals(receiveClientInfo.getSatelliteId())) {
-                                BaseInstructionClient instructionClient =
-                                        new BaseInstructionClient(instructionClientInfo);
+                                BaseInstructionClient instructionClient = new BaseInstructionClient(instructionClientInfo);
                                 log.info(instructionClientInfo.getName() + " ===>>>> " + redisKey);
                                 instructionClient.connect();
-                                InstructionFactory.putClient(instructionClientInfo.getProviderId(),
-                                        instructionClientInfo.getSatelliteId(), instructionClient);
                             }
                         }
                         receiveClient.connect();
@@ -307,30 +302,21 @@ public class RunAtStart implements ApplicationRunner {
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), isTestMode, true);
         initServer(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, receiveTelemetryList);
     }
+    
+    private void runWebSocketServerFactory(boolean isTestMode) {
+        List<BProviderTcp> serverList =
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.WEBSOCKET.getType(), isTestMode, true);
+        for (BProviderTcp serverInfo : serverList) {
+            new WebSocketServer(serverInfo).start();
+        }
+    }
 
     private void initServer(ProviderTcpTypeEnum tcpTypeEnum, List<BProviderTcp> rroviderTcpList) {
-
         for (BProviderTcp serverInfo : rroviderTcpList) {
             clearProviderTcpLog(serverInfo);
-            InstructionFactory.putClient(serverInfo.getProviderId(),
-                    serverInfo.getSatelliteId(), new BaseInstructionClient(serverInfo));
-            final NettyServer server = new NettyServer();
-            new Thread() {
-                @Override
-                public void run() {
-                    log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(), tcpTypeEnum.getDesc(), serverInfo.getHost(), serverInfo.getPort());
-                    try {
-                        server.initServer(serverInfo);
-                    } catch (InterruptedException e) {
-                        e.printStackTrace();
-                    }
-                }
-            }.start();
+            new NettyServer(serverInfo).start();
             if (ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(serverInfo.getType())) {
                 insTcpList.add(serverInfo);
-            } else {
-                InstructionFactory.putServer(serverInfo.getProviderId(),
-                        serverInfo.getSatelliteId(), server);
             }
         }
     }
