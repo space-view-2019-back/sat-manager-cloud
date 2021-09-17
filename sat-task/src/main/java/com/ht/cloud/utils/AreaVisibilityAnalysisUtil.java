@@ -198,8 +198,7 @@ public class AreaVisibilityAnalysisUtil {
         if (targetNum == 1) {
             /* 如果只有一个目标点 */
             double[][] coordinate = features.get(0).getGeometry().getCoordinates()[0];
-            final SphericalPolygonsSet polygonsSet0 = buildSimpleZone(coordinate);
-            return (SphericalPolygonsSet) new RegionFactory<Sphere2D>().union(polygonsSet0, polygonsSet0);
+            return buildSimpleZone(coordinate);
         } else {
             /* 如果有多个目标点 */
             RegionFactory<Sphere2D> regionFactory = new RegionFactory<>();

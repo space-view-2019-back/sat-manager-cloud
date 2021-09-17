@@ -5,10 +5,6 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -71,35 +67,29 @@ public class AreaVisibleDetail {
     private Long satelliteId;
 
     /**
+     * 升轨还是降轨
+     */
+    private Boolean isRising;
+
+    /**
      * 计算可见区域
      */
     public void calcVisibleArea() {
         if (ObjectUtil.isNull(startArea) || ObjectUtil.isNull(endArea)) {
             throw new RuntimeException("计算可见区域失败，startArea或endArea为空！");
         }
-        List<String> areas = new ArrayList<>();
-        for (double[] area : startArea) {
-            areas.add(area[0] + "_" + area[1]);
-        }
-        for (double[] area : endArea) {
-            areas.add(area[0] + "_" + area[1]);
-        }
-        /* 根据纬度进行排序 */
-        areas = areas.stream().sorted(Comparator.comparingDouble(e -> Double.parseDouble(e.split("_")[1])))
-                .collect(Collectors.toList());
+
+        /* 判断是升轨还是降轨 */
+        this.isRising = endArea[0][1] > startArea[0][1];
 
         /* 组成可见范围区域 */
-        int size = areas.size();
-        String[] firstPoints = areas.get(1).split("_");
-        String[] secondPoints = areas.get(0).split("_");
-        String[] thirdPoints = areas.get(size - 2).split("_");
-        String[] fourthPoints = areas.get(size - 1).split("_");
         this.visibleArea = new double[][]{
-                {Double.parseDouble(firstPoints[0]), Double.parseDouble(firstPoints[1])},
-                {Double.parseDouble(secondPoints[0]), Double.parseDouble(secondPoints[1])},
-                {Double.parseDouble(thirdPoints[0]), Double.parseDouble(thirdPoints[1])},
-                {Double.parseDouble(fourthPoints[0]), Double.parseDouble(fourthPoints[1])},
+                {startArea[0][0], startArea[0][1]},
+                {startArea[1][0], startArea[1][1]},
+                {endArea[2][0], endArea[2][1]},
+                {endArea[3][0], endArea[3][1]},
         };
+
         GeoJson geoJson = GeoJson.constructGeoJson(1, this.visibleArea);
         this.visibleAreaGeoJson = geoJson;
         log.info("对目标点分析完毕，当前区域可见范围GeoJson为{}", geoJson.getFeaturesJson());

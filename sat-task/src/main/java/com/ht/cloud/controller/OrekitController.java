@@ -197,6 +197,8 @@ public class OrekitController {
                     result.add(analysis);
                 } catch (InvalidEventException e) {
                     errorMessage[0] = e.getMessage();
+                } catch (Exception e) {
+                    e.printStackTrace();
                 } finally {
                     countDownLatch.countDown();
                 }
