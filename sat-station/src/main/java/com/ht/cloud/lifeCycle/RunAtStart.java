@@ -38,9 +38,9 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
 //        //开启新线程更新地面站信息
-        new Thread(() -> {
-            this.updateStationRealTimeInfo();
-        }).start();
+//        new Thread(() -> {
+//            this.updateStationRealTimeInfo();
+//        }).start();
     }
 
     private void updateStationRealTimeInfo() {
