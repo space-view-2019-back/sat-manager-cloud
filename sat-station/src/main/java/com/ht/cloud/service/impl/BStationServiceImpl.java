@@ -37,7 +37,7 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 
     @Override
     public Long getStationId(String bitMark) {
-        return stationMapper.getStationId(bitMark);
+        return stationMapper.getStationIdByMark(bitMark);
     }
 
     @Override
