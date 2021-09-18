@@ -80,7 +80,7 @@ public class SatelliteDingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/addRelation", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Object> addRelation(@RequestBody RSatelliteDingRobot [] data) {
+    public CommonResponse<Object> addRelation(@RequestBody RSatelliteDingRobot[] data) {
         // 校验参数
         Long firstSatelliteId = null;
         for (RSatelliteDingRobot info : data) {
@@ -91,7 +91,7 @@ public class SatelliteDingRobotController {
                 return CommonResponse.validateError("dingRobotId不能为空!");
             }
 //            Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, info.getSatelliteId().toString());
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId,info.getSatelliteId()).one();
+            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, info.getSatelliteId()).one();
             // 卫星不存在
             if (ObjectUtils.isEmpty(satellite)) {
                 return CommonResponse.validateError("satelliteId不存在!");
@@ -121,12 +121,17 @@ public class SatelliteDingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/remove", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Object> remove(@RequestBody RSatelliteDingRobot data) {
-        if (ObjectUtils.isEmpty(data.getId())) {
-            return CommonResponse.validateError("id不存在!");
+    public CommonResponse<Object> remove(String data) {
+        BSatellite satellite = JacksonUtil.parseObject(data, BSatellite.class);
+        List<Long> robotIds = satellite.getRobotIds();
+        if (null!= robotIds && robotIds.size() > 0) {
+            for (Long robotId : robotIds) {
+                satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, robotId)
+                        .eq(RSatelliteDingRobot::getSatelliteId, satellite.getId()).remove();
+            }
+        } else {
+            satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getSatelliteId, satellite.getId()).remove();
         }
-        satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getId, data.getId()).remove();
         return CommonResponse.success();
     }
-
 }

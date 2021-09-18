@@ -79,23 +79,30 @@ public class DataTransmissionController {
         BDataTransmissionTask transmissionTask;
         int threshold = Integer.parseInt(customizedEnumerate23Service.getValue("HandleDataTransmissionFileTaskTimeThreshold"));
         if (taskId == null) {
+            /* taskId为空的情况是解文件数传 */
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
                     .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
                     .list();
 
             if (CollectionUtil.isEmpty(transmissionTasks)) {
+                LocalDateTime taskEndTime = taskStartTime.plusMinutes(5);
+                LocalDateTime now = LocalDateTime.now();
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
                 taskId = IdUtil.getSnowflake(1, 1).nextId();
                 dataTransmissionTask.setId(taskId);
                 dataTransmissionTask.setScheduledStartTime(taskStartTime);
-                dataTransmissionTask.setScheduledEndTime(taskStartTime.plusMinutes(30));
-                dataTransmissionTask.setScheduledDuration(1800);
+                dataTransmissionTask.setScheduledEndTime(taskEndTime);
+                dataTransmissionTask.setScheduledDuration(300);
+                dataTransmissionTask.setActualStartTime(taskStartTime);
+                dataTransmissionTask.setActualEndTime(taskEndTime);
+                dataTransmissionTask.setActualDuration(300);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(satelliteId);
-                dataTransmissionTask.setUpdateTime(LocalDateTime.now());
+                dataTransmissionTask.setUpdateTime(now);
+                dataTransmissionTask.setCreateTime(now);
                 dataTransmissionTask.setDatFileParseFlag(0);
                 dataTransmissionTask.setDatFilePath(sourceFilePath);
                 this.dataTransmissionTaskService.save(dataTransmissionTask);
@@ -105,16 +112,26 @@ public class DataTransmissionController {
             } else {
                 transmissionTask = transmissionTasks.get(0);
                 taskId = transmissionTask.getId();
+                this.dataTransmissionTaskService.lambdaUpdate()
+                        .eq(BDataTransmissionTask::getId, taskId)
+                        .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
+                        .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(5))
+                        .set(BDataTransmissionTask::getActualDuration, 300)
+                        .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                        .update();
             }
         } else {
+            /* 这种情况是解实时数传帧 */
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
         }
 
         /* 将datFile状态置为解析中 */
         this.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFilePath, sourceFilePath)
                 .set(BDataTransmissionTask::getDatFileParseFlag, 1)
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
 
         FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);

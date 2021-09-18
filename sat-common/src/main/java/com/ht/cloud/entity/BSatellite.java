@@ -199,4 +199,10 @@ public class BSatellite implements Serializable {
      */
     @TableField(exist = false)
     private Boolean isSatelliteInfoReminder;
+
+    /**
+     * 卫星关联的机器人列表
+     */
+    @TableField(exist = false)
+    private List<Long> robotIds;
 }

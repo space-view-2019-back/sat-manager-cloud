@@ -99,6 +99,7 @@ public class DataTransmissionTaskController {
             task.setTelemetryPlanId(telemetryPlanId);
             task.setStationId(taskVo.getStationId());
             task.setSatelliteId(satelliteId);
+            task.setCreateTime(LocalDateTime.now());
             task.setUpdateTime(LocalDateTime.now());
             dataTransmissionTasks.add(task);
 

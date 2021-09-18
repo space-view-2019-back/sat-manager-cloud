@@ -78,6 +78,11 @@ public class BDataTransmissionTask implements Serializable {
     private String datFilePath;
 
     /**
+     * 数传文件dat大小
+     */
+    private Integer datFileSize;
+
+    /**
      * 数传整包数据dat开始帧地址，十六进制字符串
      */
     private String datFileFrameStartAddress;
@@ -143,6 +148,11 @@ public class BDataTransmissionTask implements Serializable {
      * 实际持续时间，单位 秒
      */
     private Integer actualDuration;
+
+    /**
+     * 数传任务创建时间
+     */
+    private LocalDateTime createTime;
 
     /**
      * 最近更新时间

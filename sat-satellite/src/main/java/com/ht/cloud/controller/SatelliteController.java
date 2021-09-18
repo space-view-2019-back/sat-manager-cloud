@@ -320,10 +320,13 @@ public class SatelliteController {
                 RSatelliteStation satelliteStation = new RSatelliteStation();
                 satelliteStation.setSatelliteId(bSatellite.getId());
                 satelliteStation.setStationId(stationId);
+                satelliteStation.setStatus(true);
                 satelliteStations.add(satelliteStation);
             });
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
             satelliteStationService.saveBatch(satelliteStations);
+        }else{
+            satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
         }
         //记录日志
         Long satelliteId = bSatellite.getId();

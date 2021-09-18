@@ -21,8 +21,5 @@ public class ReceiveInfos {
      * 未过境计划数
      */
     private Integer remainedCount;
-    /**
-     * 正在过境计划数
-     */
 
 }
