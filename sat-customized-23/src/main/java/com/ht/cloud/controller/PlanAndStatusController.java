@@ -353,7 +353,7 @@ public class PlanAndStatusController {
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setConnectionStatus(null == obj);
+                station.setConnectionStatus(null != obj);
                 stations.add(station);
             }
             List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
