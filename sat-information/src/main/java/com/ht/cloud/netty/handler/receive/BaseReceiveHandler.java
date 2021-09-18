@@ -27,6 +27,7 @@ import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
+import cn.hutool.core.thread.ThreadUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -89,7 +90,7 @@ public class BaseReceiveHandler extends BaseHandler {
         //存放最新地面站标识
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
-        if(!ServiceUtil.util.redisService.hasKey(receiveKey.concat("lock"))) {
+        if(!ServiceUtil.util.redisService.hasKey(statcionKey.concat("lock"))) {
             ServiceUtil.util.redisService.set(statcionKey.concat("send"),factory.getStationBitMark());
         }
 

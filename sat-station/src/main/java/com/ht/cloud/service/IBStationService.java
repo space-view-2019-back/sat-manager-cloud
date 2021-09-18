@@ -23,5 +23,7 @@ public interface IBStationService extends IService<BStation> {
     Long getStationId(String bitMark);
 
     Long getTelemetryPlanId(Long satelliteId);
+    
+    BStation getStationByCache(String bitMark);
 
 }

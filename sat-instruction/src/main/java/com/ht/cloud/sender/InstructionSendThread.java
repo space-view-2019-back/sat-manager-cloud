@@ -28,6 +28,7 @@ import com.ht.cloud.constant.RuleTypeConstant;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.STelemetryPlanQueueLog;
@@ -83,6 +84,9 @@ public class InstructionSendThread extends Thread {
      * 后判出现异常情况的休眠时间
      */
     private final Long errorSleepMillis = 300L;
+    
+    
+    private String stationName = "地面站";
     /**
      * 数据体
      */
@@ -258,6 +262,7 @@ public class InstructionSendThread extends Thread {
                     }
                 }
             }
+            messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
             setInstructionStatus(this.currInstruction, InstructionStatusEnum.SKIP_SEND, desc, false);
             instructionList.poll();
             // 推送信息，告诉前台，可以正常操作
@@ -343,6 +348,7 @@ public class InstructionSendThread extends Thread {
         if (ObjectUtils.isNotEmpty(instructionList)) {
             /* 获取当前指令 */
             currInstruction = instructionList.element();
+            messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(true);
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
             if (errorSize > errorMaxSize) {
                 /*超过重试次数，直接跳过当前指令*/
@@ -358,6 +364,7 @@ public class InstructionSendThread extends Thread {
                         isSuccess = manualSendIns();
                     } catch (InstructionLockException e) {
                         log.info(e.getMessage(), e);
+                        messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
                         isSuspend = true;
                         return;
                     }
@@ -368,6 +375,7 @@ public class InstructionSendThread extends Thread {
                         isSuccess = autoSendIns();
                     } catch (InstructionLockException e) {
                         log.info(e.getMessage(), e);
+                        messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
                         isSuspend = true;
                         return;
                     }
@@ -375,6 +383,7 @@ public class InstructionSendThread extends Thread {
             }
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
+                messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
                 pushCurrentQueueMessage();
                 errorSize = 0;
@@ -419,11 +428,11 @@ public class InstructionSendThread extends Thread {
         setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
         pushCurrentQueueMessage();
         // 通知 信息交互微服务， 尝试发送指令到地面站
-        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至"+stationName);
         isSuccess = notifyInformationSendInstruction();
         // 发送至地面站站失败,标记
         if (!isSuccess) {
-            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站站失败");
+            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
             pushCurrentQueueMessage();
             return false;
         }
@@ -440,13 +449,13 @@ public class InstructionSendThread extends Thread {
     private boolean manualSendIns() throws InstructionLockException {
         pushJudgeMsg(true);
         // 通知 信息交互微服务， 尝试发送指令到地面站
-        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至"+stationName);
         boolean isSuccess=  notifyInformationSendInstruction();
         if(isSuccess) {
             updateResendCount();
-            setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
+            setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至"+stationName+"成功");
         }else {
-            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站失败");
+            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
         }
         return isSuccess;
     }
@@ -462,7 +471,7 @@ public class InstructionSendThread extends Thread {
             insJudeLogMap.put(StringUtil.AFTER_JUDGE, new ArrayList<>());
         }
         List<InstructionMessageDetailVo> msgList = new ArrayList<>();
-        msgList.add(new InstructionMessageDetailVo(currInstruction.getId(), "指令发往地面站", InsJudgeStatusEnum.WAIT.getStatus()));
+        msgList.add(new InstructionMessageDetailVo(currInstruction.getId(), "指令发往"+stationName, InsJudgeStatusEnum.WAIT.getStatus()));
         insJudeLogMap.put(StringUtil.SEND_STATION, msgList);
         getCurrentInsMsgVo().setJudgeLog(insJudeLogMap);
         getCurrentInsMsgVo().setParamData(new ArrayList<>());
@@ -489,7 +498,7 @@ public class InstructionSendThread extends Thread {
             }
             // 实时遥测速览实体生成
             InstructionParamVo paramVo = new InstructionParamVo(bParam.getParaCode(), bParam.getParaName(), bParam.getId());
-            BeanUtils.copyProperties(paramData, paramVo);
+            BeanUtils.copyProperties(paramData, paramVo,"paraName","paraCode","id");
             pushParamData.add(paramVo);
         }
     }
@@ -686,6 +695,18 @@ public class InstructionSendThread extends Thread {
         sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
         // 获取对地面站发送信息失败的重发次数
         String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
+        
+        // 目标地址
+        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, instructionData.getSatelliteId());
+        Object obj = ServiceUtil.util.redisService.get(statcionKey.concat("send"));
+        stationName = "地面站";
+        if(null != obj) {
+            BStation curStation =  ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, String.valueOf(obj)).one();
+            if(null != curStation) {
+                stationName = "【"+curStation.getName()+"】";
+            }
+        }
+        
         for (int index = 0; index < Integer.valueOf(resendCount); index++) {
             if (isStop || isSuspend) {
                 String excStr = "队列暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
@@ -697,14 +718,14 @@ public class InstructionSendThread extends Thread {
                 log.info("返回结果为::: {}", JacksonUtil.toJsonString(ret));
                 /*成功，更改指令圈次状态，生成指令日志*/
                 if (ret.isStatus()) {
-                    setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至地面站成功");
-                    pushInstructionData(InsJudgeStatusEnum.SUCCESS, "指令发往地面站");
+                    setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至"+stationName+"成功");
+                    pushInstructionData(InsJudgeStatusEnum.SUCCESS, "指令发往"+stationName);
                     return true;
                 }
                 if (skipJudge) {
-                    log.info("发送至地面站失败,直接跳过");
-                    setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至地面站失败");
-                    pushInstructionData(InsJudgeStatusEnum.FAIL, "指令发往地面站");
+                    log.info("发送至{}地面站失败,直接跳过",stationName);
+                    setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
+                    pushInstructionData(InsJudgeStatusEnum.FAIL, "指令发往"+stationName);
                 }
             } catch (Exception e) {
                 log.error(e.getMessage(), e);
@@ -712,9 +733,9 @@ public class InstructionSendThread extends Thread {
             // 失败等待在发送
             ThreadUtil.safeSleep(resendToStationSleepMillis);
         }
-        pushInstructionData(InsJudgeStatusEnum.FAIL, "指令发往地面站");
-        DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往地面站异常",
-                "圈次【" + currInstruction.getId() + "】,指令发往地面站出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
+        pushInstructionData(InsJudgeStatusEnum.FAIL, "指令发往"+stationName);
+        DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往"+stationName+"异常",
+                "圈次【" + currInstruction.getId() + "】,指令发往"+stationName+"出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
         dingMsg.setLevel(1);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         suspendThread(dingMsg.getContent());
@@ -928,7 +949,7 @@ public class InstructionSendThread extends Thread {
         currInstruction.setUpdateTime(LocalDateTime.now());
         InstructionMessageDetailVo curMsgVo = insMsg.getJudgeLog().get(StringUtil.SEND_STATION).get(0);
         curMsgVo.setJudgeStatus(judgeStatus.getStatus());
-        curMsgVo.setDescription("发送至地面站");
+        curMsgVo.setDescription("发送至"+stationName);
         insMsg.setUpdateTime(currInstruction.getUpdateTime());
         insMsg.setSendStatus(currInstruction.getSendStatus());
         pushCurrentQueueMessage();
@@ -1148,10 +1169,13 @@ public class InstructionSendThread extends Thread {
         return curInsIndex;
     }
 
-    public void blindAddTelemetryPlanIns(RTelemetryPlanInstruction ins) {
+    public void blindAddTelemetryPlanIns(RTelemetryPlanInstruction ins,BStation curStation) {
         String lockKey = "blindAddTelemetryPlanIns" + ins.getTelemetryPlanId();
         ServiceUtil.util.redisService.set(lockKey, lockKey, 30);
-
+        stationName = "地面站";
+        if(null != curStation) {
+            stationName = "【"+curStation.getName()+"】";
+        }
         InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(ins.getId(), ins.getDescription(), ins.getSendStatus());
         insMsg.setInstructionSendType(ins.getInstructionSendType());
         insMsg.setResendCount(ins.getResendCount());
@@ -1161,16 +1185,16 @@ public class InstructionSendThread extends Thread {
         List<InstructionMessageDetailVo> msgList = new ArrayList<>();
         insMsg.setJudgeLog(insJudeLogMap);
         insMsg.setParamData(new ArrayList<>());
-        msgList.add(new InstructionMessageDetailVo(ins.getId(), "指令发往地面站", InsJudgeStatusEnum.WAIT.getStatus()));
+        msgList.add(new InstructionMessageDetailVo(ins.getId(), "指令发往"+stationName, InsJudgeStatusEnum.WAIT.getStatus()));
         insJudeLogMap.put(StringUtil.SEND_STATION, msgList);
         instructionData.setTelemetryPlanInstructionId(ins.getId());
         // 通知 信息交互微服务， 尝试发送指令到地面站
-        setInstructionStatus(ins, InstructionStatusEnum.SEND_WAITING, "待发送至地面站");
+        setInstructionStatus(ins, InstructionStatusEnum.SEND_WAITING, "待发送至"+stationName);
         insMsg.setUpdateTime(ins.getUpdateTime());
         insMsg.setSendStatus(ins.getSendStatus());
         blindMessageList.add(insMsg);
+        insMsg.setProcessing(true);
         pushCurrentQueueMessage();
-
         try {
             InstructionDataMessage sendData = new InstructionDataMessage();
             BeanUtils.copyProperties(ins, sendData);
@@ -1184,7 +1208,7 @@ public class InstructionSendThread extends Thread {
             log.info("blindAddTelemetryPlanIns 返回结果为::: {}", JacksonUtil.toJsonString(ret));
             /*成功，更改指令圈次状态，生成指令日志*/
             if (ret.isStatus()) {
-                setInstructionStatus(ins, InstructionStatusEnum.HANDLE_SUCCESS, "发送至地面站成功");
+                setInstructionStatus(ins, InstructionStatusEnum.HANDLE_SUCCESS, "发送至"+stationName+"成功");
                 int afterResendCount = 1;
                 boolean updateSuccess = ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
                     .eq(RTelemetryPlanInstruction::getId, ins.getId())
@@ -1194,15 +1218,18 @@ public class InstructionSendThread extends Thread {
                 }
                 pushBlindInstructionData(ins, lockKey, insMsg, InsJudgeStatusEnum.SUCCESS);
                 ServiceUtil.util.redisService.del(lockKey);
+                blindMessageList.get(geBlindIndex(ins)).setProcessing(false);
                 return;
             }
-            setInstructionStatus(ins, InstructionStatusEnum.SEND_ERROR, "发送至地面站失败");
+            blindMessageList.get(geBlindIndex(ins)).setProcessing(false);
+            setInstructionStatus(ins, InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
             pushBlindInstructionData(ins, lockKey, insMsg, InsJudgeStatusEnum.FAIL);
-            DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往地面站异常",
-                    "圈次【" + ins.getId() + "】,指令发往地面站出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
+            DingTalkMessage dingMsg = new DingTalkMessage(instructionData.getSatelliteId(), "指令发往"+stationName+"异常",
+                    "圈次【" + ins.getId() + "】,指令发往"+stationName+"出现异常，详情请查看日志", DingTalkLogEnum.SEND_TO_STATION.getValue());
             dingMsg.setLevel(1);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
         } catch (Exception e) {
+            blindMessageList.get(geBlindIndex(ins)).setProcessing(false);
             ServiceUtil.util.redisService.del(lockKey);
             log.error(e.getMessage(), e);
         }

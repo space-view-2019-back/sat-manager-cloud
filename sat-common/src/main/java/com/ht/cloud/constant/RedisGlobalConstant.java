@@ -78,7 +78,7 @@ public class RedisGlobalConstant {
     /**
      * key-b_satellite id value - b_satellite
      */
-    public static String HASH_SMC_INFORMATION_STATION = "SMC:INFORMATION:STATION";
+    public static String HASH_SMC_COMMON_STATION = "SMC:COMMON:STATION";
 
     /**
      * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息

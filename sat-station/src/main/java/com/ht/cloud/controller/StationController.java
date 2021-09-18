@@ -347,13 +347,11 @@ public class StationController {
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
             Object ingStaId = redisService.get(statcionKey);
             if (null != ingStaId) {
-                Long staId = stationService.getStationId(ingStaId.toString());
-                ret.setReceive(staId);
+                ret.setReceive(stationService.getStationByCache(ingStaId.toString()).getId());
             }
             ingStaId = redisService.get(statcionKey.concat("send"));
             if (null != ingStaId) {
-                Long staId = stationService.getStationId(ingStaId.toString());
-                ret.setSend(staId);
+                ret.setSend(stationService.getStationByCache(ingStaId.toString()).getId());
             }
         }
         return CommonResponse.success(ret);

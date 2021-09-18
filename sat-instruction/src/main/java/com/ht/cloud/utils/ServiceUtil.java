@@ -24,6 +24,9 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
+    
+    @Autowired
+    public IBStationService stationService;
 
     @Autowired
     public IRTelemetryPlanInstructionService telemetryPlanInstructionService;

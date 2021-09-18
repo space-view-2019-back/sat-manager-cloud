@@ -29,6 +29,9 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
      * 1 自动发送指令 2 听口令指令';
      */
     private Integer instructionSendType;
+    
+   
+    private boolean isProcessing = false;
 
     /**
      * 指令前后判日志
