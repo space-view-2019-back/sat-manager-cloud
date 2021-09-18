@@ -2,6 +2,7 @@ package com.ht.cloud.schedule;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -12,6 +13,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -26,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -59,29 +62,37 @@ public class TaskMetaInfoGenerator {
 
         TaskMetaInfoFile taskMetaInfoFile = new TaskMetaInfoFile();
         List<TaskMetaInfoFileContent> contents = new ArrayList<>();
-        transmissionTasks.forEach(transmissionTask -> {
+        Consumer<BDataTransmissionTask> bDataTransmissionTaskConsumer = transmissionTask -> {
             TaskMetaInfoFileContent taskMetaInfoFileContent = new TaskMetaInfoFileContent();
             taskMetaInfoFileContent.setSatelliteId(transmissionTask.getSatelliteId());
             taskMetaInfoFileContent.setCycleId(0L);
-            BStation bStation = idStationMap.get(transmissionTask.getStationId());
-            StationInfo stationInfo = new StationInfo();
-            stationInfo.setName(bStation.getName());
-            stationInfo.setLongitude(bStation.getLongitude());
-            stationInfo.setLatitude(bStation.getLatitude());
-            stationInfo.setAltitude(bStation.getAltitude());
-            taskMetaInfoFileContent.setStation(stationInfo);
+            Long stationId = transmissionTask.getStationId();
+            /* 设置地面站信息 */
+            if (ObjectUtil.isNotNull(stationId)) {
+                BStation bStation = idStationMap.get(stationId);
+                StationInfo stationInfo = new StationInfo();
+                stationInfo.setName(bStation.getName());
+                stationInfo.setLongitude(bStation.getLongitude());
+                stationInfo.setLatitude(bStation.getLatitude());
+                stationInfo.setAltitude(bStation.getAltitude());
+                taskMetaInfoFileContent.setStation(stationInfo);
+            }
             taskMetaInfoFileContent.setStartTime(transmissionTask.getScheduledStartTime());
             taskMetaInfoFileContent.setEndTime(transmissionTask.getScheduledEndTime());
             taskMetaInfoFileContent.setDuration(new BigDecimal(transmissionTask.getScheduledDuration() / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue());
             taskMetaInfoFileContent.setFrameStartAddr("");
             taskMetaInfoFileContent.setFrameEndAddr("");
+            /* 设置数传帧质量信息 */
             String datFileQualityDetailJson = transmissionTask.getDatFileQualityDetail();
-            Map<String, String> datFileQualityDetail = JacksonUtil.parseObject(datFileQualityDetailJson, Map.class);
-            taskMetaInfoFileContent.setFrameTotalCount(Long.valueOf(datFileQualityDetail.get("totalCount")));
-            taskMetaInfoFileContent.setFrameValidCount(Long.valueOf(datFileQualityDetail.get("rightCount")));
-            taskMetaInfoFileContent.setFrameInvalidCount(Long.valueOf(datFileQualityDetail.get("errorCount")));
+            if (StringUtils.isNotEmpty(datFileQualityDetailJson)) {
+                Map<String, String> datFileQualityDetail = JacksonUtil.parseObject(datFileQualityDetailJson, Map.class);
+                taskMetaInfoFileContent.setFrameTotalCount(Long.valueOf(datFileQualityDetail.get("totalCount")));
+                taskMetaInfoFileContent.setFrameValidCount(Long.valueOf(datFileQualityDetail.get("rightCount")));
+                taskMetaInfoFileContent.setFrameInvalidCount(Long.valueOf(datFileQualityDetail.get("errorCount")));
+            }
             contents.add(taskMetaInfoFileContent);
-        });
+        };
+        transmissionTasks.forEach(bDataTransmissionTaskConsumer);
 
         taskMetaInfoFile.setCreateTime(now);
         taskMetaInfoFile.setContents(contents);
