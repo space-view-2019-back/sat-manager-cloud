@@ -40,7 +40,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheUserMenu();
         this.cacheUserParam();
         this.cacheUser();
-        new Thread(this::cacheLog).start();
+//        new Thread(this::cacheLog).start();
 //        this.cacheData();
     }
 
