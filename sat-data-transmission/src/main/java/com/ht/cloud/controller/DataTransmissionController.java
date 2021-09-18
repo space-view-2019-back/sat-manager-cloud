@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.File;
 import java.time.LocalDateTime;
 
 /**
@@ -33,8 +34,10 @@ public class DataTransmissionController {
         /* 将datFile状态置为解析中 */
         this.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFilePath, sourceFilePath)
                 .set(BDataTransmissionTask::getDatFileParseFlag, 1)
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
 
         FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);

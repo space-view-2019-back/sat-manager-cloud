@@ -261,6 +261,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
                 dataTransmissionTask.setActualStartTime(this.receiveStartTime);
+                dataTransmissionTask.setCreateTime(LocalDateTime.now());
                 dataTransmissionTask.setUpdateTime(LocalDateTime.now());
                 dataTransmissionTask.setDatFileParseFlag(0);
                 dataTransmissionTask.setDatFilePath(this.outputFilePath);

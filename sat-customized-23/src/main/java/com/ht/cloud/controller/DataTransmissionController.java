@@ -96,6 +96,7 @@ public class DataTransmissionController {
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(satelliteId);
                 dataTransmissionTask.setUpdateTime(LocalDateTime.now());
+                dataTransmissionTask.setCreateTime(LocalDateTime.now());
                 dataTransmissionTask.setDatFileParseFlag(0);
                 dataTransmissionTask.setDatFilePath(sourceFilePath);
                 this.dataTransmissionTaskService.save(dataTransmissionTask);
@@ -113,8 +114,10 @@ public class DataTransmissionController {
         /* 将datFile状态置为解析中 */
         this.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFilePath, sourceFilePath)
                 .set(BDataTransmissionTask::getDatFileParseFlag, 1)
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
 
         FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
