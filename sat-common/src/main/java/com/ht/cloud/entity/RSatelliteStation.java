@@ -1,13 +1,11 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
 
 /**
  * <p>
@@ -38,6 +36,10 @@ public class RSatelliteStation implements Serializable {
      * 卫星对应的地面站id
      */
     private Long stationId;
+    /**
+     * 卫星地面站关联是否可用
+     */
+    private Boolean status;
 
 
 }

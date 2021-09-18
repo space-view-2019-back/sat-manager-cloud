@@ -1,5 +1,25 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.StationVo;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -9,52 +29,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.NumberUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
-import com.ht.cloud.vo.StationVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -83,6 +57,8 @@ public class StationController {
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
     private IRedisService redisService;
+    @Autowired
+    private IRSatelliteStationService satelliteStationService;
 
     /**
      * 获取satellite
@@ -189,7 +165,8 @@ public class StationController {
             update.set(BStation::getDescription, description);
         }
         update.in(BStation::getId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
-
+        LambdaUpdateChainWrapper<RSatelliteStation> update1 = satelliteStationService.lambdaUpdate().set(RSatelliteStation::getStatus, status);
+        update1.in(RSatelliteStation::getStationId, Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList())).update();
         return CommonResponse.success();
     }
 
@@ -230,9 +207,10 @@ public class StationController {
     @RequestMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */
-        stationService.lambdaUpdate().in(BStation::getId, id).remove();
+        stationService.lambdaUpdate().in(BStation::getId, id);
         /* 删除站点详情 */
         stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
+        satelliteStationService.lambdaUpdate().in(RSatelliteStation::getStationId,id).remove();
         return CommonResponse.success();
     }
 
@@ -332,11 +310,11 @@ public class StationController {
         }
         return CommonResponse.success("");
     }
-    
+
     @RequestMapping("/receiveInfo")
     public CommonResponse<StationVo> receiveInfo(Long satelliteId,Long telemetryPlanId) {
         StationVo ret = new StationVo();
-        if (null == satelliteId 
+        if (null == satelliteId
                 || null == telemetryPlanId) {
             return CommonResponse.success(ret);
         }
@@ -467,12 +445,12 @@ public class StationController {
             for (ClientData clientData : data) {
                 String bitMakr = String.valueOf(Long.toHexString(clientData.getStationId())).toUpperCase();
                 if (!"21550001".equals(bitMakr)) {
-                    BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, bitMakr).one();
+                    BStation station = stationService.lambdaQuery().eq(BStation::getName, clientData.getStationName()).one();
                     if (null == station) {
                         station = new BStation();
                         station.setBitMark(bitMakr);
+                        station.setName(clientData.getStationName());
                     }
-                    station.setName(clientData.getStationName());
                     /*如果有英文名直接放入,如果没有则判断是否有同名,如有同名则在同名的基础上后缀数字+1 */
                     if (null == station.getEnName()) {
                         String pin = PinyinUtil.getPinyin(clientData.getStationName());
@@ -509,6 +487,7 @@ public class StationController {
                     station.setDescription(clientData.getDescription());
                     station.setIsPassing(clientData.getIsPassing());
                     station.setCurrentElevation(clientData.getCurrentElevation());
+                    station.setBitMark(bitMakr);
                     names.add(station.getName());
                     stationService.saveOrUpdate(station);
                     updateIds.add(station.getId());
