@@ -171,12 +171,16 @@ public class PlanAndStatusController {
         if ("" == endTime) {
             return CommonResponse.validateError("请输入结束时间");
         }
+        Map<Long, List<BDataTransmissionTask>> map = new LinkedHashMap<>();
         //参数处理
-        List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
+        List<BDataTransmissionTask> dataTransmissionTasks = new LinkedList<>();
+        dataTransmissionTasks = transmissionTaskService.lambdaQuery()
                 .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
                 .in(null != stationIds && stationIds.length > 0, BDataTransmissionTask::getStationId, stationIds)
                 .le(!"".equals(endTime) && null != endTime, BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
-                .ge(!"".equals(startTime) && null != startTime, BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime)).list();
+                .ge(!"".equals(startTime) && null != startTime, BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime))
+                .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
+                .list();
         for (BDataTransmissionTask dataTransmissionTask : dataTransmissionTasks) {
             BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, dataTransmissionTask.getSatelliteId()).select(BSatellite::getId, BSatellite::getCnName).one();
             BStation station = stationService.lambdaQuery().eq(BStation::getId, dataTransmissionTask.getStationId())
@@ -195,7 +199,7 @@ public class PlanAndStatusController {
                 dataTransmissionTask.setStation(station);
             }
         }
-        Map<Long, List<BDataTransmissionTask>> map = dataTransmissionTasks.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getId));
+        map = dataTransmissionTasks.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getId));
         return CommonResponse.success(map);
     }
 
@@ -369,7 +373,7 @@ public class PlanAndStatusController {
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setConnectionStatus(null == obj);
+                station.setConnectionStatus(null != obj);
                 stations.add(station);
             }
             List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
