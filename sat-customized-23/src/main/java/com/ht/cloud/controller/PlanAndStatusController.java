@@ -334,13 +334,17 @@ public class PlanAndStatusController {
             for (RSatelliteStation satelliteStation : satelliteStations) {
                 BStation station = stationService.lambdaQuery()
                         .eq(BStation::getId, satelliteStation.getStationId())
+                        .eq(BStation::getStatus,true)
                         .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
                         .one();
-                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
-                station.setProvider(provider);
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setConnectionStatus(null == obj);
-                stations.add(station);
+                if (null != station){
+                    BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
+                    station.setProvider(provider);
+                    Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                    station.setConnectionStatus(null == obj);
+                    stations.add(station);
+                }
+
             }
             List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
             Map<Long, List<BStation>> map = stations1.stream().collect(Collectors.groupingBy(BStation::getProviderId));
@@ -349,14 +353,16 @@ public class PlanAndStatusController {
             List<BStation> stations = new ArrayList<>();
             for (Long stationId : stationIds) {
                 BStation station = stationService.lambdaQuery()
-                        .eq(BStation::getId, stationId)
+                        .eq(BStation::getId, stationId).eq(BStation::getStatus,true)
                         .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
                         .one();
-                BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
-                station.setProvider(provider);
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
-                station.setConnectionStatus(null == obj);
-                stations.add(station);
+                if (null != station){
+                    BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
+                    station.setProvider(provider);
+                    Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                    station.setConnectionStatus(null == obj);
+                    stations.add(station);
+                }
             }
             List<BStation> stations1 = stations.stream().distinct().collect(Collectors.toList());
             Map<Long, List<BStation>> map = stations1.stream().collect(Collectors.groupingBy(BStation::getProviderId));
