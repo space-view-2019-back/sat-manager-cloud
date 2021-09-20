@@ -9,12 +9,14 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BStationMapper;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTaskLog;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.StationVo;
 
 import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -24,6 +26,7 @@ import cn.hutool.core.util.ObjectUtil;
  * @author wh
  * @since 2021-03-26
  */
+@Slf4j
 @Service
 public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> implements IBStationService {
 
@@ -58,6 +61,10 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
         Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark);
         if (ObjectUtil.isEmpty(obj)) {
             BStation statcion = lambdaQuery().eq(BStation::getBitMark, bitMark).one();
+            if(ObjectUtil.isEmpty(statcion) ) {
+            	log.info("地面站标识未配置，请留意。。{}",bitMark);
+            	return new BStation();
+            }
             redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark,JacksonUtil.toJsonString(statcion));
             return statcion;
         }
