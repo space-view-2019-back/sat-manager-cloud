@@ -54,13 +54,11 @@ public class BTelemetryPlan implements Serializable {
     /**
      * 计划开始时间
      */
-    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledStartTime;
 
     /**
      * 计划结束时间
      */
-    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledEndTime;
 
     /**
@@ -122,7 +120,24 @@ public class BTelemetryPlan implements Serializable {
      * 圈次描述
      */
     private String description;
+
+    /**
+     * 遥测数据dat绝对路径
+     */
+    private String datFilePath;
+
+    /**
+     * 遥测数据文件dat大小
+     */
+    private Integer datFileSize;
+
+    /**
+     * 遥测数据dat解析标识，0-未解析 1-解析中 2-解析成功 3-解析失败
+     */
+    private Integer datFileParseFlag;
+
     /*========================以下为自定义参数========================*/
+
     /**
      * b_satellite表中satelliteId对应的实体
      */
@@ -143,6 +158,7 @@ public class BTelemetryPlan implements Serializable {
 
     @TableField(exist = false)
     private BStation stationInfo;
+
     /**
      * 测控圈次对应上注指令条数
      */
