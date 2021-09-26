@@ -860,9 +860,11 @@ public class UserSubscribeController {
                 paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, userSubscribe.getParamId()).orderByDesc(BParamData::getInsertTime)
                         .last("limit 1 offset 0").one();
             }
-            paramData.setParaCode(param.getParaCode());
-            paramData.setParaName(param.getParaName());
-            subscribeData.add(paramData);
+            if (null != param && null != paramData){
+                paramData.setParaCode(param.getParaCode());
+                paramData.setParaName(param.getParaName());
+                subscribeData.add(paramData);
+            }
         }
         for (int i = 0; i < 50; i++) {
             String[] keys = dataMap.keySet().toArray(new String[0]);
