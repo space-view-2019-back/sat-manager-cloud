@@ -107,7 +107,7 @@ public class SatProvider extends BaseProvider {
                 // 其他的先不处理
                 break;
         }
-//        log.info("Port:{}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
+        log.info("Port:{}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
     }
 
     @Override
