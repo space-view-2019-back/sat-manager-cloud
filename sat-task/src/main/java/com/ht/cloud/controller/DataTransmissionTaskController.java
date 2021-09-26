@@ -172,7 +172,7 @@ public class DataTransmissionTaskController {
         boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate().eq(RTelemetryPlanInstruction::getTaskId, taskId).remove();
 
         /* 先删除对应的数传任务 */
-        boolean isRemoveTask = this.dataTransmissionTaskService.lambdaUpdate().eq(BDataTransmissionTask::getId, taskId).remove();
+        boolean isRemoveTask = this.dataTransmissionTaskService.removeById(taskId);
 
         return CommonResponse.success();
     }
@@ -209,34 +209,47 @@ public class DataTransmissionTaskController {
         IPage<BDataTransmissionTask> taskPage = this.dataTransmissionTaskService.listPaging(page, wrapper);
 
         /* 设置地面站运营商 */
-        Map<Long, BProvider> IdBProviderMap = this.providerService.list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
-        Map<Long, String> idNicknameMap = this.userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
-        Map<Long, String> idTemplateNameMap = this.instructionTemplateService.list().stream().collect(Collectors.toMap(BInstructionTemplate::getId, BInstructionTemplate::getName));
         List<BDataTransmissionTask> records = taskPage.getRecords();
-        records.forEach(record -> {
-            /* 设置地面站运营商 */
-            BStation station = record.getStation();
-            if (ObjectUtil.isNotNull(station)) {
-                Long providerId = station.getProviderId();
-                record.setProvider(IdBProviderMap.get(providerId));
-            }
+        if (CollectionUtil.isNotEmpty(records)) {
+            Map<Long, BProvider> IdBProviderMap = this.providerService.list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
+            Map<Long, String> idNicknameMap = this.userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
+            Map<Long, String> idTemplateNameMap = this.instructionTemplateService.list().stream().collect(Collectors.toMap(BInstructionTemplate::getId, BInstructionTemplate::getName));
 
-            /* 设置测控圈次值班人员 */
-            BTelemetryPlan telemetryPlan = record.getTelemetryPlan();
-            if (ObjectUtil.isNotNull(telemetryPlan)) {
-                Long caretakerUserId = telemetryPlan.getCaretakerUserId();
-                if (ObjectUtil.isNotNull(caretakerUserId)) {
-                    String nickname = idNicknameMap.get(caretakerUserId);
-                    telemetryPlan.setCaretakerUserName(nickname);
+            List<Long> taskIds = records.stream().map(BDataTransmissionTask::getId).collect(Collectors.toList());
+            Map<Long, List<RTelemetryPlanInstruction>> idPlanInsListMap = this.telemetryPlanInstructionService.lambdaQuery()
+                    .eq(RTelemetryPlanInstruction::getTaskType, 1)
+                    .in(RTelemetryPlanInstruction::getTaskId, taskIds)
+                    .list()
+                    .stream().collect(Collectors.groupingBy(RTelemetryPlanInstruction::getTaskId));
+            records.forEach(record -> {
+                /* 设置数传任务指令 */
+                List<RTelemetryPlanInstruction> planInstructions = idPlanInsListMap.get(record.getId());
+                record.setPlanInstructions(planInstructions);
+
+                /* 设置地面站运营商 */
+                BStation station = record.getStation();
+                if (ObjectUtil.isNotNull(station)) {
+                    Long providerId = station.getProviderId();
+                    record.setProvider(IdBProviderMap.get(providerId));
                 }
-            }
 
-            /* 设置指令模板名称 */
-            Long instructionTemplateId = record.getInstructionTemplateId();
-            if (ObjectUtil.isNotNull(instructionTemplateId)) {
-                record.setInstructionTemplateName(idTemplateNameMap.get(instructionTemplateId));
-            }
-        });
+                /* 设置测控圈次值班人员 */
+                BTelemetryPlan telemetryPlan = record.getTelemetryPlan();
+                if (ObjectUtil.isNotNull(telemetryPlan)) {
+                    Long caretakerUserId = telemetryPlan.getCaretakerUserId();
+                    if (ObjectUtil.isNotNull(caretakerUserId)) {
+                        String nickname = idNicknameMap.get(caretakerUserId);
+                        telemetryPlan.setCaretakerUserName(nickname);
+                    }
+                }
+
+                /* 设置指令模板名称 */
+                Long instructionTemplateId = record.getInstructionTemplateId();
+                if (ObjectUtil.isNotNull(instructionTemplateId)) {
+                    record.setInstructionTemplateName(idTemplateNameMap.get(instructionTemplateId));
+                }
+            });
+        }
 
         return CommonResponse.success(taskPage);
     }

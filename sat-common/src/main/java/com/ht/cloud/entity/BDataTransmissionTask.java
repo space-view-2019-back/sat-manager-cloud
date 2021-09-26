@@ -9,6 +9,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -189,4 +190,10 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private String instructionTemplateName;
+
+    /**
+     * 数传任务对应的指令
+     */
+    @TableField(exist = false)
+    private List<RTelemetryPlanInstruction> planInstructions;
 }
