@@ -33,7 +33,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -53,7 +52,7 @@ public class TelemetryPlanController {
     @Autowired
     private ISUserService userService;
     @Autowired
-    private IBCaretakerPlanManaageService caretakerPlanManaageService;
+    private IBCaretakerPlanManaageService caretakerPlanManageService;
     @Autowired
     private IRedisService redisService;
     @Autowired
@@ -70,10 +69,12 @@ public class TelemetryPlanController {
     private IRTelemetryPlanInstructionService planInstructionService;
     @Autowired
     private ISRoleService roleService;
-    @Resource
+    @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
     @Autowired
     private IBSatelliteService satelliteService;
+    @Autowired
+    private IBFrameDataService frameDataService;
 
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
     public CommonResponse<Object> saveBatch(HttpServletRequest request, String task) {
@@ -180,7 +181,7 @@ public class TelemetryPlanController {
             addPlanMag.setPlanType(TaskTypeEnum.TELEMETRY_PLAN.getType());
             addPlanMag.setPlanId(ety.getId());
             addPlanMag.setSatelliteId(ety.getSatelliteId());
-            caretakerPlanManaageService.manuallyAssignToCaretakerUser(addPlanMag);
+            caretakerPlanManageService.manuallyAssignToCaretakerUser(addPlanMag);
         }
 
         if (!CollectionUtils.isEmpty(taskPlan.getDetailList())) {
@@ -445,7 +446,7 @@ public class TelemetryPlanController {
     }
 
     @RequestMapping(value = "/getTelemetryPlanIns", method = RequestMethod.POST)
-    public CommonResponse<Object> listPage(@RequestParam Long id) {
+    public CommonResponse<Object> getTelemetryPlanIns(@RequestParam Long id) {
         if (id == null) {
             return CommonResponse.validateError("传入的测控圈次id不能为空!");
         }
@@ -453,5 +454,31 @@ public class TelemetryPlanController {
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         return CommonResponse.success(dataList);
+    }
+
+    /**
+     * 获取对应测控圈次的遥测帧质量
+     *
+     * @param id 测控圈次id
+     */
+    @RequestMapping(value = "/getFrameQuality")
+    public CommonResponse<?> getFrameQuality(@RequestParam Long id) {
+        if (id == null) {
+            return CommonResponse.validateError("传入的测控圈次id不能为空!");
+        }
+        int totalCount = this.frameDataService.lambdaQuery()
+                .eq(BFrameData::getTelemetryPlanId, id)
+                .count();
+        int rightCount = this.frameDataService.lambdaQuery()
+                .eq(BFrameData::getTelemetryPlanId, id)
+                .eq(BFrameData::getIsValid, true)
+                .count();
+        int errorCount = totalCount - rightCount;
+        Map<String, Integer> quality = new HashMap<String, Integer>() {{
+            put("totalCount", totalCount);
+            put("rightCount", rightCount);
+            put("errorCount", errorCount);
+        }};
+        return CommonResponse.success(quality);
     }
 }

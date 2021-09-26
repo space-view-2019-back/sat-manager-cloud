@@ -92,18 +92,19 @@ public class TelemetryFrameController {
     /**
      * 查询遥测帧质量信息
      *
-     * @param telemetryPlanId 圈次id
+     * @param satelliteId 卫星id
+     * @param planId      圈次id
      */
     @ResponseBody
     @RequestMapping("/queryFrameQualityData")
-    public CommonResponse<?> query(Long satelliteId, Long telemetryPlanId) {
-        if (telemetryPlanId == null) {
+    public CommonResponse<?> query(Long satelliteId, Long planId) {
+        if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
         }
         /* 根据圈次id查询遥测帧数据 */
         List<BFrameData> frameDataList = frameDataService.lambdaQuery()
                 .eq(BFrameData::getSatelliteId, satelliteId)
-                .eq(BFrameData::getTelemetryPlanId, telemetryPlanId)
+                .eq(BFrameData::getTelemetryPlanId, planId)
                 .orderByAsc(BFrameData::getInsertTime)
                 .list();
         if (CollectionUtil.isEmpty(frameDataList)) {
