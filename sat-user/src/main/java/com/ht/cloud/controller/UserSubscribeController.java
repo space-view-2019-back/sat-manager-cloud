@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.alibaba.nacos.api.config.filter.IFilterConfig;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -547,7 +548,7 @@ public class UserSubscribeController {
     public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
-        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getParamId, paramIds).list();
+        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(paramIds.size()>0,RUserSubscribe::getParamId, paramIds).list();
         userParams.forEach(userParam -> {
             if (null != isPushPara) {
                 userParam.setIsParamErrorAlarm(isPushPara);
@@ -568,16 +569,16 @@ public class UserSubscribeController {
     public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> satIds = new ArrayList<>();
-        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
+        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, 5).list();
+        if (userSatellites.size() == 0){
+            return CommonResponse.success("当前用户未订阅卫星");
+        }
         for (RUserSatellite userSatellite : userSatellites) {
             satIds.add(userSatellite.getSatelliteId());
         }
         List<BSatellite> satellites = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list();
-        if (satellites.size() == 0) {
-            return CommonResponse.success("当前用户未订阅卫星");
-        }
         for (BSatellite satellite : satellites) {
-            RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
+            RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, 5).one();
             satellite.setIsSatelliteInfoReminder(userSatellite.getIsSatelliteInfoReminder());
             satellite.setIsParamErrorAlarm(userSatellite.getIsParamErrorAlarm());
         }
