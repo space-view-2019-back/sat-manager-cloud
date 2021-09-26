@@ -569,7 +569,7 @@ public class UserSubscribeController {
     public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> satIds = new ArrayList<>();
-        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, 5).list();
+        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
         if (userSatellites.size() == 0){
             return CommonResponse.success("当前用户未订阅卫星");
         }
@@ -578,7 +578,7 @@ public class UserSubscribeController {
         }
         List<BSatellite> satellites = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list();
         for (BSatellite satellite : satellites) {
-            RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, 5).one();
+            RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
             satellite.setIsSatelliteInfoReminder(userSatellite.getIsSatelliteInfoReminder());
             satellite.setIsParamErrorAlarm(userSatellite.getIsParamErrorAlarm());
         }
