@@ -37,6 +37,20 @@
         </collection>
     </resultMap>
 
+
+	<insert id="batchInsert">
+		insert into
+		b_telemetry_plan(id,scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,station,status,station_id,plan_type)
+		values
+		<foreach collection="list" item="item" separator=",">
+			(#{item.id},#{item.scheduledStartTime},#{item.scheduledEndTime},#{item.scheduledDuration},#{item.minElevation},#{item.maxElevation},#{item.satelliteId},#{item.actualStartTime},#{item.actualEndTime},#{item.description},#{item.updateTime},#{item.code},#{item.station},#{item.status},#{item.stationId},#{item.planType})
+		</foreach>
+		<!-- 有则更新 -->
+		ON conflict(id) DO UPDATE
+		set(scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,station,status,station_id,plan_type)
+		=(EXCLUDED.scheduled_start_time,EXCLUDED.scheduled_end_time,EXCLUDED.scheduled_duration,EXCLUDED.min_elevation,EXCLUDED.max_elevation,EXCLUDED.satellite_id,EXCLUDED.actual_start_time,EXCLUDED.actual_end_time,EXCLUDED.description,EXCLUDED.update_time,EXCLUDED.code,EXCLUDED.station,EXCLUDED.status,EXCLUDED.station_id,EXCLUDED.plan_type)
+	</insert>
+
     <select id="queryDataTelemetryPlanPaging" resultType="com.ht.cloud.entity.BTelemetryPlan">
         select * from (
         <if test="query.queryTaskType == 1 or query.queryTaskType ==9">

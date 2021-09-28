@@ -172,25 +172,18 @@ public class ParamRuleController {
      * @return
      */
     private CommonResponse<String> validateSatelliteStatus(Map<Long, Long> satMap) {
-        List<BProvider> providerList =
-                providerService.lambdaQuery().select(BProvider::getId).eq(BProvider::getIsDisable, false).list();
         /*检查供应商下的卫星是否过境*/
-        if (CollectionUtil.isNotEmpty(providerList)) {
-            for (BProvider bProvider : providerList) {
-                for (Long satId : satMap.keySet()) {
-                    String telemetryKey =
-                            String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
-                                    bProvider.getId(), satId);
-                    Object objData = redisService.get(telemetryKey);
-                    if (null != objData) {
-                        Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
-                        if (null != satObj) {
-                            BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
-                            return CommonResponse.error(sat.getCnName() + " 正在过境，请稍后修改");
-                        }
-                        return CommonResponse.error("卫星正在过境，请稍后修改");
-                    }
+        for (Long satId : satMap.keySet()) {
+            String telemetryKey =
+                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satId);
+            Object objData = redisService.get(telemetryKey);
+            if (null != objData) {
+                Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
+                if (null != satObj) {
+                    BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
+                    return CommonResponse.error(sat.getCnName() + " 正在过境，请稍后修改");
                 }
+                return CommonResponse.error("卫星正在过境，请稍后修改");
             }
         }
         return CommonResponse.success();

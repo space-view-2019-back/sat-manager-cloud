@@ -42,4 +42,6 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
             one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     List<BTelemetryPlan> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
+    
+    void batchInsert(List<BTelemetryPlan> planList);
 }

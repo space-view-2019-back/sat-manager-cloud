@@ -1,5 +1,6 @@
 package com.ht.cloud.factory.provider;
 
+import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
@@ -26,7 +27,7 @@ public class ProviderFactory {
         baseProvider.loadProviderConfig(provider);
     }
 
-    public String generateTelemetryInstructionData(String sendData) {
+    public InstructionData generateTelemetryInstructionData(String sendData) {
         return baseProvider.generateTelemetryInstructionData(sendData);
     }
 
@@ -79,5 +80,9 @@ public class ProviderFactory {
     
     public String getSatHex() {
         return baseProvider.getSatHex();
+    }
+    
+    public Long getServiceId() {
+       return baseProvider.getProviderTcp().getId();
     }
 }

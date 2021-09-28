@@ -38,4 +38,9 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
     public List<BDataTransmissionTask> queryTelemetryPlan(Wrapper<BDataTransmissionTask> queryWrapper) {
          return dataTransmissionTaskMapper.queryTelemetryPlan(queryWrapper);
     }
+
+    @Override
+    public void batchInsert(List<BDataTransmissionTask> dataList) {
+        dataTransmissionTaskMapper.batchInsert(dataList);
+    }
 }

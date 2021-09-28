@@ -20,4 +20,6 @@ public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, Wrapper<BTelemetryPlan> queryWrapper);
 
     List<BTelemetryPlan> queryTelemetryPlan(Wrapper<BTelemetryPlan> queryWrapper);
+
+    void batchInsert(List<BTelemetryPlan> planList);
 }

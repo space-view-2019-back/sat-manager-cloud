@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -23,10 +24,13 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
+import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.HttpMessage;
 import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BCaretakerPlanManaage;
 import com.ht.cloud.entity.BInstruction;
@@ -39,8 +43,10 @@ import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBCaretakerPlanManaageService;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
@@ -53,11 +59,13 @@ import com.ht.cloud.service.ISRoleService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
@@ -103,6 +111,10 @@ public class TelemetryPlanController {
     private IBProviderServiceNotifyService providerServiceNotifyService;
     @Autowired
     private IBSatelliteService  satelliteService;
+    @Autowired
+    private RocketMQService rocketMQService;
+    
+    private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
     
     @ResponseBody
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
@@ -111,6 +123,38 @@ public class TelemetryPlanController {
         if (CollectionUtils.isEmpty(taskPlanList)) {
             return CommonResponse.error("任务规划列表不能为空！！");
         }
+        
+        taskPlanList.sort((a,b)->{
+            return a.getScheduledStartTime().compareTo(b.getScheduledStartTime());
+        });
+        
+        TaskPlanVo firstVO = taskPlanList.get(0);
+        Long mergeId = orderlyIdGenerator.nextId(this);
+        Map<Long,Long> mergeIdMap = new HashMap<>();
+        for (int index = 1; index < taskPlanList.size(); index++) {
+            TaskPlanVo item = taskPlanList.get(index);
+            //手动合并，直接替换ID
+            if(ObjectUtils.isNotEmpty(item.getMergeId())) {
+                if(null == mergeIdMap.get(item.getMergeId())) {
+                    mergeIdMap.put(item.getMergeId(), mergeId);
+                    mergeId = orderlyIdGenerator.nextId(this);
+                }
+                item.setMergeId(mergeIdMap.get(item.getMergeId()));
+            }else {
+                //自动合并,包含时间，直接标记
+                if(firstVO.getScheduledStartTime().isBefore(item.getScheduledStartTime())
+                   && item.getScheduledStartTime().isBefore(firstVO.getScheduledEndTime())) {
+                    //标记为同一圈次接收计划
+                    item.setMergeId(mergeId);
+                    firstVO.setMergeId(mergeId);
+                }else {
+                    //生成新标记，为下次合并准备
+                    mergeId = orderlyIdGenerator.nextId(this);
+                }
+            }
+            firstVO = item;
+        }
+        
         // 从缓存中拿取所有的卫星缓存
         Map<Object, Object> satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
         StringBuffer info = new StringBuffer();
@@ -409,8 +453,8 @@ public class TelemetryPlanController {
         String desc = "申请使用应急设备";
         plan.setDescription(StringUtils.isEmpty(plan.getDescription())?desc:plan.getDescription().concat(desc));
         telemetryPlanService.updateById(plan);
-        
-        SatHttpUtil.execute(service, reqHeader, null);
+        Object result =  SatHttpUtil.execute(service, reqHeader, null);
+        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, reqHeader, result), 0L,plan.getSatelliteId()));
         return CommonResponse.success();
     }
 

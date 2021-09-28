@@ -1,5 +1,13 @@
 package com.ht.cloud.dao.mapper;
 
+import java.util.List;
+
+import org.apache.ibatis.annotations.One;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Result;
+import org.apache.ibatis.annotations.Results;
+import org.apache.ibatis.annotations.Select;
+
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -7,10 +15,6 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.entity.BDataTransmissionTask;
-
-import java.util.List;
-
-import org.apache.ibatis.annotations.*;
 
 /**
  * <p>
@@ -58,4 +62,6 @@ public interface BDataTransmissionTaskMapper extends BaseMapper<BDataTransmissio
             select = "com.ht.cloud.dao.mapper.BTelemetryPlanMapper.selectById"))})
     @Select("select * from b_data_transmission_task ${ew.customSqlSegment}")
     List<BDataTransmissionTask> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BDataTransmissionTask> queryWrapper);
+
+    void batchInsert(List<BDataTransmissionTask> dataList);
 }

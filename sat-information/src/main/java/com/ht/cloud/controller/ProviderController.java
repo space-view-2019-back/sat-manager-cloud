@@ -26,7 +26,6 @@ import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.SatCustomized23FeignService;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 
@@ -115,6 +114,7 @@ public class ProviderController {
         }
         CachedThreadPoolSingleton.getInstance().execute(()->{
             Map<String, BProviderServiceNotify> serviceMap = new HashMap<>();
+//            List<SServiceLog> logList = new ArrayList<>();
             for (ReqFilePush push:pushList) {
                String key = push.getFunCode().concat(push.getProviderId().toString());
                BProviderServiceNotify service = serviceMap.get(key);
@@ -127,7 +127,9 @@ public class ProviderController {
                }
               String resultInfo =  SatHttpUtil.execute(service, push, String.class);
               log.info(resultInfo);
+//              logList.add(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, push, resultInfo), 0L,0L));
             }
+//            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logList);
         });
        return CommonResponse.success();
     }

@@ -2,6 +2,8 @@ package com.ht.cloud.entity;
 
 import java.io.Serializable;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -58,6 +60,7 @@ public class BProviderTcp implements Serializable {
      * 卫星id，对应b_satellite表id
      */
     private Long satelliteId;
+    
 
     /**
      * 是否为测试tcp，true-测试 false-正式
@@ -73,6 +76,12 @@ public class BProviderTcp implements Serializable {
      * tcp描述
      */
     private String tcpDesc;
+    
+    
+    /**
+     * 两行编号，空则使用卫星的两行编号
+     */
+    private String catalogNumber;
 
     /**
      * tcp类型，true-服务端 false-客户端
@@ -87,4 +96,16 @@ public class BProviderTcp implements Serializable {
     
     @TableField(exist = false)
     private String typeDesc;
+    
+    @TableField(exist = false)
+    private boolean isConnect;
+    
+    /**
+     * 返回供应商是用的卫星两行
+     * @param satCatalogNumber  卫星资源配置的卫星两行
+     * @return
+     */
+    public String getCatalogNumber(String satCatalogNumber) {
+       return StringUtils.isEmpty(this.catalogNumber)?satCatalogNumber:this.catalogNumber;
+    }
 }

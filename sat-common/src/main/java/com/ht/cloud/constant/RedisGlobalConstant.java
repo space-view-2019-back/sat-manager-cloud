@@ -151,7 +151,18 @@ public class RedisGlobalConstant {
     /**
      * key-server name INFORMATION 卫星使用的地面站标识
      */
-    public static String STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION = "SMC:INFORMATION:RECEIVE:STATION:SATELLITE%s";
+    public static String STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION = "SMC:INFORMATION:RECEIVE:STATION:SATELLITE:%s";
+
+    /**
+     * 卫星接收标识,放serviceID
+     */
+    public static String STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK = "SMC:INFORMATION:RECEIVE:SATELLITE_MARK:%s";
+
+    
+    /**
+     * key-server name INFORMATION 地面站标识接收时长
+     */
+    public static String HASH_SMC_INFORMATION_RECEIVE_STATION = "SMC:INFORMATION:RECEIVE:STATION";
 
 
     /**
@@ -162,8 +173,14 @@ public class RedisGlobalConstant {
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
-    public static String STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:PROVIDER:%s:SATELLITEID:%sTELEMETRYPLAN";
+    public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%sTELEMETRYPLAN";
 
+    /**
+     * 标识供应商下的卫星过境，主要用于寰宇切换密钥时的判断
+     */
+    public static String STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID= "SMC:INFORMATION:ING::PRO_ID:%sSATID:%s";
+
+    
     /**
      * 缓存测控中心应答状态
      */
@@ -178,7 +195,7 @@ public class RedisGlobalConstant {
     /**
      * key Provider ID
      */
-    public static String HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID = "SMC:INFORMATION:LINKSTATUS:PROVIDER_ID";
+    public static String HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID = "SMC:INFORMATION:LINKSTATUS:PROVIDER_ID:%s";
 
     /**
      * key Provider ID

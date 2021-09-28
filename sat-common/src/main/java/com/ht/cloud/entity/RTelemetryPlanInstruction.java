@@ -118,6 +118,11 @@ public class RTelemetryPlanInstruction implements Serializable {
     private Integer resendCount = 0;
     
     /**
+     * 地面站标识
+     */
+    private String stationMark;
+    
+    /**
      * 指令插入人员
      */
     private Long insertUserId;

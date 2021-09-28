@@ -66,7 +66,7 @@ public class TleUtil {
         /* 校验TLE是否合规 有时候会出现爬取到错误数据现象 */
         String tempCatId = getCatIdByTle(split[1]);
         if (!tempCatId.equals(catId)) {
-            throw new RuntimeException("TLE数据catId错误！");
+            throw new RuntimeException("TLE数据catId错误！配置catId"+catId+"实际爬取到catId"+tempCatId);
         }
         return tle;
     }
@@ -141,6 +141,7 @@ public class TleUtil {
             Date date = new TLE(tleLine1, tleLine2).getDate().toDate(TimeScalesFactory.getUTC());
             tle.setTleTime(DateUtil.toLocalDateTime(date));
             tleList.add(tle);
+            log.info("卫星{}最新TLE数据爬取成功！",satellite.getCnName());
         }
 
         return tleList;
@@ -166,7 +167,7 @@ public class TleUtil {
                     JacksonUtil.toJsonString(tleList), null, null);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error(e.getMessage(),e);
             log.error("获取数据失败 采用备份方案");
             /* 获取数据失败 采用备份方案 */
             satelliteList.forEach(item -> {
@@ -186,7 +187,6 @@ public class TleUtil {
                 }
             });
         }
-        log.info("卫星最新TLE数据爬取成功！");
     }
 
     public static String getCatIdByTle(String tle) {

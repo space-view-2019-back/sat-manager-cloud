@@ -189,4 +189,7 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private String instructionTemplateName;
+    
+    @TableField(exist = false)
+    private int missiontype = 2;
 }

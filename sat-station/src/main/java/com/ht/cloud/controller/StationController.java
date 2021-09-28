@@ -1,25 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.StationVo;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -29,6 +9,55 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.ClientData;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.Detail;
+import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BFileHistory;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RSatelliteStation;
+import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IBProviderTcpService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRSatelliteStationService;
+import com.ht.cloud.service.IRStationDetailService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.FileUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.HttpClientUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.NumberUtil;
+import com.ht.cloud.utils.SecretkeyUtils;
+import com.ht.cloud.vo.StationVo;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -333,6 +362,43 @@ public class StationController {
             }
         }
         return CommonResponse.success(ret);
+    }
+    
+    @RequestMapping("/change")
+    public CommonResponse<Object> change(Long telemetryPlanId,Long stationId) {
+        if (null == telemetryPlanId
+            || null ==  stationId) {
+            return CommonResponse.error("参数错误！！");
+        }
+        BTelemetryPlan planInfo =  telemetryPlanService.getById(telemetryPlanId);
+        if(ObjectUtil.isEmpty(planInfo)) {
+          return CommonResponse.error("圈次ID错误！！");
+        }
+        if (ObjectUtil.isEmpty(planInfo.getActualEndTime())) {
+            return CommonResponse.error("圈次已结束，禁止切换..");
+        }
+        BStation staInfo =  stationService.getById(stationId);
+        if(ObjectUtil.isEmpty(staInfo)) {
+          return CommonResponse.error("站点ID错误！！");
+        }
+        /*查询当前圈次*/
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, planInfo.getSatelliteId());
+        Object telemetryInfo =  redisService.get(telemetryKey);
+        //当前圈次和过境圈次匹配
+        if (planInfo.getId().equals(telemetryInfo)) {
+            // 目标地址
+            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
+            redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
+            redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
+        }
+        String stationName=  staInfo.getName();
+        if(planInfo.getStation().indexOf("_") != -1) {
+            stationName =staInfo.getName()+planInfo.getStation().substring(planInfo.getStation().indexOf("_"));
+        }
+        planInfo.setStationId(staInfo.getId());
+        planInfo.setStation(stationName);
+        telemetryPlanService.saveOrUpdate(planInfo);
+        return CommonResponse.success();
     }
 
     /*@RequestMapping("/receiveInfo")

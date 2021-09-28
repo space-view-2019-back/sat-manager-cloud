@@ -35,4 +35,9 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     public List<BTelemetryPlan> queryTelemetryPlan(Wrapper<BTelemetryPlan> queryWrapper) {
          return telemetryPlanMapper.queryTelemetryPlan(queryWrapper);
     }
+
+    @Override
+    public void batchInsert(List<BTelemetryPlan> planList) {
+        telemetryPlanMapper.batchInsert(planList);
+    }
 }

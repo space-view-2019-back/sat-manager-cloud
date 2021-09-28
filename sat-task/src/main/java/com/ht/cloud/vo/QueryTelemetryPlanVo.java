@@ -54,5 +54,5 @@ public class QueryTelemetryPlanVo {
     /**
      * 分页信息
      */
-    private Page<BTelemetryPlan> page;
+    private Page<Object> page;
 }

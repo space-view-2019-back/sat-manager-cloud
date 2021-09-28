@@ -3,7 +3,6 @@ package com.ht.cloud.controller;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,24 +14,35 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.RSatelliteDingRobot;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BDingTalkRobot;
-import com.ht.cloud.service.IRSatelliteDingRobotService;
+import com.ht.cloud.entity.RSatelliteDingRobot;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
+import com.ht.cloud.service.IRSatelliteDingRobotService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 
-import lombok.extern.slf4j.Slf4j;
-
-@Slf4j
 @RestController
 @RequestMapping("dingRobot")
 public class DingRobotController {
 
 	@Autowired
 	private IBDingTalkRobotService dingTalkRobotService;
+	
+	@Autowired
+    private IRedisService redisService;
 
 	@Autowired
 	private IRSatelliteDingRobotService satelliteDingRobotService;
+	
+	@Autowired
+    private RocketMQService rocketMQService;
 
 	/**
 	 * 查询钉钉机器人
@@ -86,8 +96,21 @@ public class DingRobotController {
 		if (isAdd) {
 			data.setStatus(true);
 		}
+		
+		// 推送至日志MQ
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_MANAGE, data,
+            data.getId(), data.getSatelliteId());
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        
 		dingTalkRobotService.saveOrUpdate(data);
+		clearRobotCache(data);
 		return CommonResponse.success();
+	}
+	
+	private void  clearRobotCache(BDingTalkRobot robot) {
+	    String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
+	        robot.getSatelliteId(), robot.getLevel());
+	    redisService.del(redisKey);
 	}
 
 	/**
@@ -108,6 +131,11 @@ public class DingRobotController {
 		// 移除关联表数据
 		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, id).remove();
 		dingTalkRobotService.removeById(id);
+		clearRobotCache(dbEty);
+		// 推送至日志MQ
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_REMOVE, dbEty,
+            dbEty.getId(), dbEty.getSatelliteId());
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 		return CommonResponse.success();
 	}
 

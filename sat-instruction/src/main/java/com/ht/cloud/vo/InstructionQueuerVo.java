@@ -8,6 +8,8 @@ import java.io.Serializable;
 import java.util.LinkedList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
@@ -28,8 +30,13 @@ public class InstructionQueuerVo implements Serializable {
     private String queueStatusDesc;
 
     /**
-     * 遥测参数列表
+     * 指令详情列表
      */
     private List<InstructionMessageHeaderVo> messageList = new LinkedList<>();
+    
+    /**
+     * 遥测参数列表
+     */
+    private List<InstructionParamVo> paramData = new LinkedList<>();
 
 }

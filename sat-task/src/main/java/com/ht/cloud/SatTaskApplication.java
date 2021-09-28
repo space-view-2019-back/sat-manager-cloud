@@ -6,6 +6,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScans;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * @program: sat-manager-cloud
@@ -21,6 +22,7 @@ import org.springframework.context.annotation.ComponentScans;
     @ComponentScan("cn.hutool.extra.spring")}
 )
 @SpringBootApplication
+@EnableScheduling
 public class SatTaskApplication {
     public static void main(String[] args) {
         SpringApplication.run(SatTaskApplication.class, args);

@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import javax.annotation.Resource;
+
 import java.util.Map;
 
 /**
@@ -33,6 +35,9 @@ public class ServiceUtil {
 
     @Autowired
     public IBInstructionRuleService instructionRuleService;
+    
+    @Autowired
+    public IBProviderServiceNotifyService providerServiceNotifyService;
 
     @Autowired
     public InstructionValidateService instructionValidateService;

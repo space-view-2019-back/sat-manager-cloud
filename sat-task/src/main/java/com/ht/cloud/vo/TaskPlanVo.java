@@ -107,5 +107,10 @@ public class TaskPlanVo {
      * 值班人员b_user_id表id
      */
     private Long caretakerUserId;
+    
+    /**
+     * 合并ID
+     */
+    private Long mergeId;
 	
 }

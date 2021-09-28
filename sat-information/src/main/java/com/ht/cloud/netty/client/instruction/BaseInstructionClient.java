@@ -1,5 +1,6 @@
 package com.ht.cloud.netty.client.instruction;
 
+import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -73,6 +74,7 @@ public class BaseInstructionClient extends BaseClient {
         InstructionDataMessage sendData = new InstructionDataMessage();
         sendData.setSatelliteId(satellite.getId());
         sendData.setTelemetryPlanId(planId);
+        sendData.setProviderId(this.getProvider().getId());
         sendData.setQueueDesc("卫星未接收到测控中心的数据，指令队列暂停..");
         sendData.setSatelliteName(satellite.getCnName());
         sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
@@ -89,7 +91,8 @@ public class BaseInstructionClient extends BaseClient {
         try {
             // 指令发送
             /*格式包装*/
-            String sendData = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
+            InstructionData sendDataInfo = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
+            String sendData = sendDataInfo.getSendData();
             data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
                 InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION.getType()).writeMsg(sendData);
@@ -100,6 +103,7 @@ public class BaseInstructionClient extends BaseClient {
             /*更新发送到测控中心的内容*/
             ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
                 .set(RTelemetryPlanInstruction::getContentSend, sendData)
+                .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
                 .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
                 .update();
             

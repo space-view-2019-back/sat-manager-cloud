@@ -1,6 +1,8 @@
 package com.ht.cloud.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -39,11 +41,6 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
     private Map<String, List<InstructionMessageDetailVo>> judgeLog;
 
     /**
-     * 遥测参数列表
-     */
-    private List<InstructionParamVo> paramData;
-
-    /**
      * 0-等待处理
      * 12-前判中 13-前判通过
      * 21-等待发送 22-发送中 23-发送成功 24-发送失败
@@ -56,11 +53,6 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
      * 指令重新发送次数
      */
     private Integer resendCount;
-
-    public void clearMsg() {
-//        this.judgeLog = null;
-        this.paramData = new ArrayList<>();
-    }
 
     public InstructionMessageHeaderVo(Long id, String description, Integer sendStatus) {
         super(id, description);

@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
@@ -107,11 +108,11 @@ public class SatProvider extends BaseProvider {
                 // 其他的先不处理
                 break;
         }
-//        log.info("Port:{}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
+        log.info("Port:{}==>>>>>>>>>>{}",this.providerTcp.getPort(),logBuffer.toString());
     }
 
     @Override
-    public String generateTelemetryInstructionData(String sendData) {
+    public InstructionData generateTelemetryInstructionData(String sendData) {
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeMap.get(InformationTypeEnum.INSTRUCTION.getCode()));
         /* 遥控信息格式 */
         LocalDateTime now = LocalDateTime.now();
@@ -126,17 +127,18 @@ public class SatProvider extends BaseProvider {
         telemetryHexData.append(transBitValue(proInfo.getHandle().get(3).getHandleDetail()));
         // 遥控指令
         telemetryHexData.append(sendData);
-        String satHex = HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
-            satelliteConfig.getCodeLength());
+        String satHex = getCatalogNumber();
         
         // 目标地址,天链使用配置地址，其他使地面站来源地址
         String tarHex = provider.getTarMark();
         if(!provider.getIsUseTarMark()) {
             String statcionKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION.concat("send"),getSatellite().getId());
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,getSatellite().getId()).concat("send");
             tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
         }
-        return generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now,true);
+        InstructionData insData = new InstructionData(tarHex);
+        insData.setSendData(generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now,true));
+        return insData;
     }
 
     @Override
@@ -153,8 +155,7 @@ public class SatProvider extends BaseProvider {
         String satHex = provider.getHeartbeatMark();
         //如果为空，则用卫星两行作为标记
         if(StringUtils.isEmpty(satHex)) {
-            satHex = HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
-                satelliteConfig.getCodeLength());
+            satHex = getCatalogNumber();
         }
         return generateData(satHex,provider.getTarMark(),InformationTypeEnum.HEARTBEAT, telemetryHexData.toString(), now,false);
     }
@@ -194,8 +195,7 @@ public class SatProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())))
             .append(telemetryData);
-        String satHex = HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getStationCatalogNumber()),
-            satelliteConfig.getCodeLength());
+        String satHex = getCatalogNumber();
         return generateData(satHex,provider.getTarMark(),InformationTypeEnum.TELEMETRY, telemetryHexData.toString(), now,true);
     }
 
@@ -217,5 +217,12 @@ public class SatProvider extends BaseProvider {
             return getXorForHex(val,dataLength);
          }
         return val;
+    }
+    
+    public static void main(String[] args) {
+        SecretKey keyInfo  =  new SecretKey("474100AC");
+        String telemetryHexData = "F055000000FB1EFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB51369177C5450140F946C1C6F1E90EB90EB90EB90EB90EBC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC5BEC52A75787D";
+        String xorInfo = CalculateUtil.xorForHex(telemetryHexData, keyInfo.getKey());
+        log.info("\r\n加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}",telemetryHexData,keyInfo.getKey(),xorInfo);
     }
 }

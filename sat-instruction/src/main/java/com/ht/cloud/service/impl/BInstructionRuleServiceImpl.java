@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.apache.commons.lang3.ObjectUtils;
@@ -54,5 +55,26 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
         }
         return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {
         });
+    }
+
+    @Override
+    public List<BInstructionRule> getCommonEntityByCache(Long satelliteId) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
+            String.format(StringUtil.RULE_KEY_FMT, 100000 + InstructionStageTypeEnum.COMMON_BEFOR_JUDGE.getStageType(),
+                InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType()),
+            0);
+        Object redisObj = redisService.get(redisKey);
+        if (ObjectUtils.isEmpty(redisObj)) {
+            List<BInstructionRule> ety = lambdaQuery()
+                .in(BInstructionRule::getStageType,
+                    Arrays.asList(InstructionStageTypeEnum.COMMON_BEFOR_JUDGE.getStageType(),
+                        InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType()))
+                .eq(BInstructionRule::getSatelliteId, satelliteId).orderByAsc(BInstructionRule::getSort).list();
+            if (CollectionUtil.isNotEmpty(ety)) {
+                redisService.set(redisKey, JacksonUtil.toJsonString(ety));
+            }
+            return ety;
+        }
+        return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {});
     }
 }

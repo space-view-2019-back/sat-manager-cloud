@@ -200,4 +200,19 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private BProvider provider;
+    
+    @TableField(exist = false)
+    private int missiontype = 1;
+    
+    @TableField(exist = false)
+    private String datFilePath="";
+    
+    @TableField(exist = false)
+    private int datFileParseFlag;
+    
+    /**
+     * 合并ID
+     */
+    private Long mergeId;
+    
 }

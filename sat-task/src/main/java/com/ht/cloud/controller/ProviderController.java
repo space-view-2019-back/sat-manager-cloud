@@ -14,19 +14,25 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.HttpMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.vo.hy.ReqWorkPlanVo;
 import com.ht.cloud.vo.hy.RespEmergencyApplyDetailVo;
 import com.ht.cloud.vo.hy.RespEmergencyApplyHeaderVo;
@@ -42,14 +48,21 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/provider")
 public class ProviderController {
     
+
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
+    
+    @Autowired
+    private IBDataTransmissionTaskService dataTransmissionTaskService;
     
     @Autowired
     private IBStationService stationService;
     
     @Autowired
     private IBSatelliteService satelliteService;
+    
+    @Autowired
+    private RocketMQService rocketMQService;
     
     @Resource
     private IBProviderServiceNotifyService providerServiceNotifyService;
@@ -119,14 +132,14 @@ public class ProviderController {
     }
     
     @RequestMapping(value = "/workPlan/List", method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> sendInstruction(@RequestParam String query) {
-        ReqWorkPlanVo planVo = JacksonUtil.parseObject(query,ReqWorkPlanVo.class);
+    public CommonResponse<Object> workPlanList(@RequestBody ReqWorkPlanVo planVo ) {
         BSatellite sat = satelliteService.lambdaQuery().eq(BSatellite::getId, planVo.getSatelliteId()).one();
         planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
         BProviderServiceNotify service =
             providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, 3L)
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.WORK_PLAN.getFunCode()).one();
         ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);
+        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, planVo, result), 0L,planVo.getSatelliteId()));
         return  CommonResponse.success(result);
     }
     

@@ -3,7 +3,6 @@ package com.ht.cloud.dao.mapper;
 import java.util.List;
 
 import org.apache.ibatis.annotations.One;
-import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
@@ -27,7 +26,7 @@ public interface RSatelliteDingRobotMapper extends BaseMapper<RSatelliteDingRobo
                 one = @One(select = "com.ht.cloud.dao.mapper.BDingTalkRobotMapper.selectById"))
 	})
 	@Select({"<script>",
-	    "select * from r_satellite_ding_robot",
+	    "select * from  r_satellite_ding_robot ",
 	    "WHERE 1=1",
 	    "<when test='satelliteId !=null'>",
 	    "AND  satellite_id = #{satelliteId}",

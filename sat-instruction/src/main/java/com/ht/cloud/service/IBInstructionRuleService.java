@@ -17,4 +17,6 @@ import java.util.List;
 public interface IBInstructionRuleService extends IService<BInstructionRule> {
 
     public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId, Long instructionId, Integer instructionType);
+    
+    public List<BInstructionRule> getCommonEntityByCache(Long satelliteId);
 }

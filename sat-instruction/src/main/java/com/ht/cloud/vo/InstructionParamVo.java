@@ -61,4 +61,29 @@ public class InstructionParamVo implements Serializable {
         this.paramId = paramId;
     }
 
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        InstructionParamVo other = (InstructionParamVo)obj;
+        if (paramId == null) {
+            if (other.paramId != null)
+                return false;
+        } else if (!paramId.equals(other.paramId))
+            return false;
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((paramId == null) ? 0 : paramId.hashCode());
+        return result;
+    }
+    
 }

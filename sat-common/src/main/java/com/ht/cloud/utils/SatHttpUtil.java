@@ -1,6 +1,7 @@
  package com.ht.cloud.utils;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Map;
 
 import com.alibaba.fastjson.JSONObject;
@@ -41,11 +42,13 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
              default:
                  break;
          }
-         httpRequest.setConnectionTimeout(5000);
+         httpRequest.setConnectionTimeout(10000);
          httpRequest.addHeaders(JacksonUtil.parseObject(serviceInfo.getHeader(), new TypeReference<Map<String,String>>(){}) );
+         log.info("接口UTL#{}",httpRequest.getUrl());
          HttpResponse response =  httpRequest.execute();
          if(response.isOk()) {
            String ret = response.body();
+           log.info("接口返回#{}",ret);
            ReqResult<?> result = JacksonUtil.parseObject(ret, ReqResult.class);
            if(result.getStatus()) {
                if(classType == null) {
@@ -58,6 +61,34 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
          }
          return null;
      }
+    
+    
+    public static <T> T executeUrlJson( BProviderServiceNotify serviceInfo,List<String> urlParamObj,Object jsonParamObj, Class<T> classType) {
+        Method reqMethod = getHttpMethod(serviceInfo.getRequestMethod());
+        StringBuffer sb = new StringBuffer(serviceInfo.getCallUrl());
+        sb.append(appendUrl(urlParamObj));
+        HttpRequest httpRequest = SatHttpUtil.createRequest(reqMethod, sb.toString());
+        httpRequest.setUrl(sb.toString());
+        httpRequest.body(JacksonUtil.toJsonString(jsonParamObj),"application/json");
+        httpRequest.setConnectionTimeout(10000);
+        httpRequest.addHeaders(JacksonUtil.parseObject(serviceInfo.getHeader(), new TypeReference<Map<String,String>>(){}) );
+        log.info("接口UTL#{}",httpRequest.getUrl());
+        HttpResponse response =  httpRequest.execute();
+        if(response.isOk()) {
+          String ret = response.body();
+          log.info("接口返回#{}",ret);
+          ReqResult<?> result = JacksonUtil.parseObject(ret, ReqResult.class);
+          if(result.getStatus()) {
+              if(classType == null) {
+                  return null;
+              }
+              return  JacksonUtil.parseObject(JacksonUtil.toJsonString(result.getData()), classType);
+          }else{
+              log.error("接口返回失败#{}",ret);
+          }
+        }
+        return null;
+    }
      
      private static String appendUrl(Object paramObj) {
          StringBuffer paramUrl = new StringBuffer();
@@ -69,6 +100,14 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
             if(null != obj) {
                 paramUrl.append("/").append(String.valueOf(obj));
             }
+         }
+         return paramUrl.toString();
+      }
+     
+     private static String appendUrl(List<String> paramList) {
+         StringBuffer paramUrl = new StringBuffer();
+         for (String filed:paramList) {
+            paramUrl.append("/").append(String.valueOf(filed));
          }
          return paramUrl.toString();
       }

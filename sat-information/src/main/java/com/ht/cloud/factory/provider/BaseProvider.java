@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
@@ -91,7 +92,7 @@ public abstract class BaseProvider {
     /**
      * 生成遥测格式
      */
-    public abstract String generateTelemetryInstructionData(String sendData);
+    public abstract InstructionData generateTelemetryInstructionData(String sendData);
 
     /**
      * 生成心跳格式
@@ -156,10 +157,13 @@ public abstract class BaseProvider {
     public void setProviderTcp(BProviderTcp providerTcp) {
         this.providerTcp = providerTcp;
     }
+    public String getCatalogNumber() {
+        return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(providerTcp.getSatellite().getStationCatalogNumber())),
+            getSatelliteConfig().getCodeLength());
+    }
     
     public String getSatHex() {
-        return transBitValue(HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getSatellite().getStationCatalogNumber()),
-           getSatelliteConfig().getCodeLength()));
+        return transBitValue(getCatalogNumber());
     }
     
 }

@@ -1,4 +1,4 @@
-package com.ht.cloud.entity;
+package com.ht.cloud.bo;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -22,8 +22,6 @@ import lombok.EqualsAndHashCode;
 public class BWorkPlans implements Serializable {
 
     private static final long serialVersionUID = 1L;
-
-    private Long id;
 
     /**
      * 计划编号

@@ -181,7 +181,8 @@ public class BaseClient {
             tcpReceive.setEndTime(null);
             tcpReceive.setStartTime(null);
         }
-        ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId().toString(), "1"); 
+        String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
+        ServiceUtil.util.redisService.hSet(linkKey, providerTcp.getSatelliteId()+"@"+providerTcp.getType(), "1"); 
         this.isConnectInterrupted = false;
     }
 
@@ -196,7 +197,8 @@ public class BaseClient {
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
             log.info("{} {}:{} 尝试连接次数{}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
-            ServiceUtil.util.redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId().toString()); 
+            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
+            ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
         }
         this.isConnectInterrupted = true;
     }

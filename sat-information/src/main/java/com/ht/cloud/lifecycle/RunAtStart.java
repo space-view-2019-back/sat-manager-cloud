@@ -98,6 +98,12 @@ public class RunAtStart implements ApplicationRunner {
         /* 查询出所有五分钟后即将入境的圈次 */
         List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0, 10);
         for (BTelemetryPlan telemetryPlan : planList) {
+            //需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
+            String telemetryKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+            if(redisService.hasKey(telemetryKey)) {
+                continue;
+            }
             // 匹配对应的卫星指令发送服务
             BaseInstructionClient insClientInfo = InstructionFactory.getClient(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId());
             // 断线重连,避免重复重连
@@ -119,6 +125,12 @@ public class RunAtStart implements ApplicationRunner {
         /* 查询已过计划时间，未入境的圈次 */
         List<BTelemetryPlan> errorPlanList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(5, 0);
         for (BTelemetryPlan telemetryPlan : errorPlanList) {
+            //需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
+            String telemetryKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+            if(redisService.hasKey(telemetryKey)) {
+                continue;
+            }
             // 匹配对应的卫星遥测服务
             BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId());
             // 断线重连
@@ -240,7 +252,7 @@ public class RunAtStart implements ApplicationRunner {
         List<BSatellite> satList =  satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
         /*判断是否含有正在过境的圈次*/
         for (BSatellite bSatellite : satList) {
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,providerId,bSatellite.getId());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID,providerId,bSatellite.getId());
             Object planObj = redisService.get(redisKey);
             if(null != planObj) {
                 unComSatIdList.add(bSatellite.getId());
@@ -271,7 +283,7 @@ public class RunAtStart implements ApplicationRunner {
         redisService.del(timeKey);
         log.info("clear ==>>{} ", timeKey);
         String telemetryKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, tcpInfo.getSatelliteId());
         redisService.del(telemetryKey);
         log.info("clear ==>>{} ", telemetryKey);
         String satEndKey =
@@ -279,9 +291,10 @@ public class RunAtStart implements ApplicationRunner {
         redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
         log.info("clear ==>>{} ", satEndKey);
 
-        String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, tcpInfo.getSatellite().getEnName());
-        redisService.del(redDateKey);
-        log.info("clear ==>>{} ", redDateKey);
+        //清除连接状态
+        String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getId());
+        redisService.del(linkKey);
+        log.info("clear ==>>{} ", linkKey);
         
         initProviderSecretKey(tcpInfo);
     }

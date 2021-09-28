@@ -69,7 +69,7 @@ public class InstructionMessageConsumer {
                                         }
                                     } else if (thread.isSuspend() && !thread.isStop()) {
                                         try {
-                                            thread.resumeThread(message.getQueueDesc(), false);
+                                            thread.resumeThread(message.getQueueDesc());
                                         } catch (Exception e) {
                                             log.error(e.getMessage(), e);
                                         }

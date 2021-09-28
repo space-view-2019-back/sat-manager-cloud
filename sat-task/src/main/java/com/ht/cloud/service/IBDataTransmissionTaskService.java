@@ -28,4 +28,6 @@ public interface IBDataTransmissionTaskService extends IService<BDataTransmissio
     IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, LambdaQueryWrapper<BDataTransmissionTask> wrapper);
 
     List<BDataTransmissionTask> queryTelemetryPlan(Wrapper<BDataTransmissionTask> queryWrapper);
+
+    void batchInsert(List<BDataTransmissionTask> dataList);
 }

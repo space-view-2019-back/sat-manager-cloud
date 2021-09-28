@@ -9,6 +9,7 @@ import com.ht.cloud.factory.netty.WebSocketFactory;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
@@ -51,6 +52,10 @@ public class WebSocketServer {
                  serverBootstrap.group(bossGroup,workerGroup).channel(NioServerSocketChannel.class)
                          .handler(new LoggingHandler(LogLevel.ERROR))
                          .childHandler(new WebSocketChannelInitializer());
+                 //通过NoDelay禁用Nagle,使消息立即发出去，不用等待到一定的数据量才发出去
+                 serverBootstrap.option(ChannelOption.TCP_NODELAY, true);
+                 //保持长连接状态
+                 serverBootstrap.childOption(ChannelOption.SO_KEEPALIVE, true);
                  ChannelFuture channelFuture = serverBootstrap.bind(new InetSocketAddress(serverInfo.getPort())).sync();
                  channel = channelFuture.channel();
                  channel.closeFuture().sync();
