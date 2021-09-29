@@ -305,7 +305,6 @@ public class TelemetryPlanController {
         tempScheduleJob.setDeleteFlag(0);
         tempScheduleJob.setCreatedTime(LocalDateTime.now());
         tempScheduleJob.setCreatorId(curUserId);
-        ;
         tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
         scheduleJobService.add(tempScheduleJob);
     }
@@ -443,6 +442,9 @@ public class TelemetryPlanController {
         ety.setReceiveStationId(receiveStationId);
         ety.setSendStationId(sendStationId);
         ety.setPlanType(1);
+        planList.sort((item1,item2)->{
+            return item1.getScheduledStartTime().compareTo(item2.getScheduledStartTime());
+        });
         ety.setMergeDetail(JacksonUtil.toJsonString(planList));
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
         ety.setIsAutoAdd(false);
