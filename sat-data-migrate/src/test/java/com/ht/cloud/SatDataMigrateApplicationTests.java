@@ -55,12 +55,6 @@ public class SatDataMigrateApplicationTests {
     private IMSBPkgService msBPkgService;
 
     @Autowired
-    private IPGBSpecService pgBSpecService;
-
-    @Autowired
-    private IMSBSpecService msBSpecService;
-
-    @Autowired
     private IMSBCommandService msBCommandService;
 
     @Autowired
@@ -72,12 +66,21 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IPGBParamRuleService pgBParamRuleService;
 
+    @Test
+    public void migrateAll() {
+        this.migrateBParam();
+        this.migrateBCurve();
+        this.migrateBCurvePoint();
+        this.migrateBPackage();
+        this.migrateBCommand();
+    }
+
     /**
      * 迁移b_param表数据
      */
     @Test
     public void migrateBParam() {
-        final Long satelliteId = 9L;
+        final Long satelliteId = 8L;
         List<PGBParam> pgParams = pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
         List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
@@ -186,7 +189,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurve() {
-        final Long satelliteId = 11L;
+        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurve  */
@@ -210,7 +213,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurvePoint() {
-        final Long satelliteId = 11L;
+        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurvePoint  */
@@ -234,7 +237,7 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBPackage() {
-        final Long satelliteId = 11L;
+        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBPackageService.lambdaUpdate().eq(PGBPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
@@ -256,40 +259,11 @@ public class SatDataMigrateApplicationTests {
     }
 
     /**
-     * 迁移温度表
-     */
-    @Test
-    public void migrateBSpec() {
-        final Long satelliteId = 11L;
-        /* 移除pg原数据 */
-        pgBSpecService.lambdaUpdate().eq(PGBSpec::getSatelliteId, satelliteId).remove();
-        /* 读取MS中的BSpec  */
-        List<MSBSpec> msBSpecs = msBSpecService.list();
-        /* 将遥测包数据入库 */
-        List<PGBSpec> pgBSpecList = new ArrayList<>();
-        msBSpecs.forEach(msbSpec -> {
-            PGBSpec pgBSpec = new PGBSpec();
-            pgBSpec.setId(msbSpec.getGuId());
-            pgBSpec.setCode(msbSpec.getCode());
-            pgBSpec.setSpecDesc(msbSpec.getSpecDesc());
-            pgBSpec.setRefV(Double.valueOf(msbSpec.getRefV()));
-            pgBSpec.setRefC(Double.valueOf(msbSpec.getRefC()));
-            pgBSpec.setRefR(Double.valueOf(msbSpec.getRefR()));
-            pgBSpec.setValueA(Double.valueOf(msbSpec.getValueA()));
-            pgBSpec.setValueB(Double.valueOf(msbSpec.getValueB()));
-            pgBSpec.setValueC(Double.valueOf(msbSpec.getValueC()));
-            pgBSpec.setSatelliteId(satelliteId);
-            pgBSpecList.add(pgBSpec);
-        });
-        pgBSpecService.saveBatch(pgBSpecList);
-    }
-
-    /**
      * 迁移指令表
      */
     @Test
     public void migrateBCommand() {
-        final Long satelliteId = 11L;
+        final Long satelliteId = 8L;
         final String indirectInstructionSign = "20060001"; // 间接指令的标志
         /* 移除pg中原数据 */
         pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
