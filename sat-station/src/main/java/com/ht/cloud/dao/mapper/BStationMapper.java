@@ -27,7 +27,7 @@ public interface BStationMapper extends BaseMapper<BStation> {
     @Select("SELECT id from b_station  where  bit_mark = #{bitMark}")
     Long getStationIdByMark(@Param("bitMark") String bitMark);
     
-    @Select("SELECT station_id from b_telemetry_plan  where  id = #{telemetryPlanId}")
+    @Select("SELECT receive_station_id from b_telemetry_plan  where  id = #{telemetryPlanId}")
     Long getStationId(@Param("telemetryPlanId") Long telemetryPlanId);
 
 }

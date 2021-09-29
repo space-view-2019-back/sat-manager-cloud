@@ -162,7 +162,7 @@ public class RedisGlobalConstant {
     /**
      * key-server name INFORMATION 地面站标识接收时长
      */
-    public static String HASH_SMC_INFORMATION_RECEIVE_STATION = "SMC:INFORMATION:RECEIVE:STATION";
+    public static String HASH_SMC_INFORMATION_RECEIVE_STATION = "SMC:INFORMATION:RECEIVE:STATION:%s";
 
 
     /**

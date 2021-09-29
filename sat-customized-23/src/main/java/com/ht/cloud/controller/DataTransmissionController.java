@@ -104,6 +104,7 @@ public class DataTransmissionController {
                 dataTransmissionTask.setUpdateTime(now);
                 dataTransmissionTask.setCreateTime(now);
                 dataTransmissionTask.setDatFileParseFlag(0);
+                dataTransmissionTask.setInstructionSendFlag(0);
                 dataTransmissionTask.setDatFilePath(sourceFilePath);
                 this.dataTransmissionTaskService.save(dataTransmissionTask);
                 String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务，已自动创建对应任务";

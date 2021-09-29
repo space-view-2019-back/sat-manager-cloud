@@ -100,6 +100,8 @@ public class BaseClient {
             channel.close();
             channel.eventLoop().shutdownGracefully();
             workerGroup.shutdownGracefully();
+            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
+            ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
         } catch (Exception e) {
             log.info("{} 服务关闭 异常",clientDesc);
         }

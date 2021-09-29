@@ -264,6 +264,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setCreateTime(LocalDateTime.now());
                 dataTransmissionTask.setUpdateTime(LocalDateTime.now());
                 dataTransmissionTask.setDatFileParseFlag(0);
+                dataTransmissionTask.setInstructionSendFlag(0);
                 dataTransmissionTask.setDatFilePath(this.outputFilePath);
                 ServiceUtil.serviceUtil.dataTransmissionTaskService.save(dataTransmissionTask);
                 this.currentTask = dataTransmissionTask;

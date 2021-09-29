@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.alibaba.nacos.api.config.filter.IFilterConfig;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -547,7 +548,7 @@ public class UserSubscribeController {
     public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
-        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getParamId, paramIds).list();
+        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(paramIds.size()>0,RUserSubscribe::getParamId, paramIds).list();
         userParams.forEach(userParam -> {
             if (null != isPushPara) {
                 userParam.setIsParamErrorAlarm(isPushPara);
@@ -569,13 +570,13 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> satIds = new ArrayList<>();
         List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
+        if (userSatellites.size() == 0){
+            return CommonResponse.success("当前用户未订阅卫星");
+        }
         for (RUserSatellite userSatellite : userSatellites) {
             satIds.add(userSatellite.getSatelliteId());
         }
         List<BSatellite> satellites = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list();
-        if (satellites.size() == 0) {
-            return CommonResponse.success("当前用户未订阅卫星");
-        }
         for (BSatellite satellite : satellites) {
             RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
             satellite.setIsSatelliteInfoReminder(userSatellite.getIsSatelliteInfoReminder());
@@ -859,9 +860,11 @@ public class UserSubscribeController {
                 paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, userSubscribe.getParamId()).orderByDesc(BParamData::getInsertTime)
                         .last("limit 1 offset 0").one();
             }
-            paramData.setParaCode(param.getParaCode());
-            paramData.setParaName(param.getParaName());
-            subscribeData.add(paramData);
+            if (null != param && null != paramData){
+                paramData.setParaCode(param.getParaCode());
+                paramData.setParaName(param.getParaName());
+                subscribeData.add(paramData);
+            }
         }
         for (int i = 0; i < 50; i++) {
             String[] keys = dataMap.keySet().toArray(new String[0]);

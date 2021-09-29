@@ -1,15 +1,17 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * <p>
@@ -36,31 +38,25 @@ public class BTelemetryPlan implements Serializable {
      */
     private String code;
 
-    /**
-     * 站点
-     */
-    private String station;
 
     /**
-     * 站点ID
+     * 遥测接收站点ID
      */
-    private Long stationId;
+    private Long receiveStationId;
 
     /**
-     * 实际站点ID
+     * 指令发送站点ID
      */
-    private Long actualStationId;
+    private Long sendStationId;
 
     /**
      * 计划开始时间
      */
-    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledStartTime;
 
     /**
      * 计划结束时间
      */
-    // @JSONField(format = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime scheduledEndTime;
 
     /**
@@ -82,11 +78,6 @@ public class BTelemetryPlan implements Serializable {
      * 最低仰角
      */
     private String minElevation;
-
-    /**
-     * 预计过境时长
-     */
-    private String scheduledDuration;
 
     /**
      * 值班人员b_user_id表id
@@ -122,7 +113,24 @@ public class BTelemetryPlan implements Serializable {
      * 圈次描述
      */
     private String description;
+
+    /**
+     * 遥测数据dat绝对路径
+     */
+    private String datFilePath;
+
+    /**
+     * 遥测数据文件dat大小
+     */
+    private Integer datFileSize;
+
+    /**
+     * 遥测数据dat解析标识，0-未解析 1-解析中 2-解析成功 3-解析失败
+     */
+    private Integer datFileParseFlag;
+
     /*========================以下为自定义参数========================*/
+
     /**
      * b_satellite表中satelliteId对应的实体
      */
@@ -142,7 +150,11 @@ public class BTelemetryPlan implements Serializable {
     private String caretakerUserName;
 
     @TableField(exist = false)
-    private BStation stationInfo;
+    private BStation receiveStation;
+    
+    @TableField(exist = false)
+    private BStation sendStation;
+
     /**
      * 测控圈次对应上注指令条数
      */
@@ -201,18 +213,12 @@ public class BTelemetryPlan implements Serializable {
     @TableField(exist = false)
     private BProvider provider;
     
-    @TableField(exist = false)
-    private int missiontype = 1;
-    
-    @TableField(exist = false)
-    private String datFilePath="";
-    
-    @TableField(exist = false)
-    private int datFileParseFlag;
-    
     /**
-     * 合并ID
+     * 合并详情
      */
-    private Long mergeId;
+    private String mergeDetail;
+    
+    @TableField(exist = false)
+    private Long[] mergeIds;
     
 }

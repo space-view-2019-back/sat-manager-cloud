@@ -1,15 +1,14 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.bo.MenuBO;
-import com.ht.cloud.entity.SMenu;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.SMenu;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
  * @author JiachengLai
@@ -17,23 +16,23 @@ import java.util.List;
  */
 public interface SMenuMapper extends BaseMapper<SMenu> {
 
-    @Select("SELECT\n" +
-            "sm.*,\n" +
-            "su.\"id\" AS userId\n" +
-            "FROM\n" +
-            "s_menu sm,\n" +
-            "s_permission sp,\n" +
-            "r_role_permission rrp,\n" +
-            "s_role sr,\n" +
-            "r_user_role rur,\n" +
-            "s_user su\n" +
-            "WHERE\n" +
-            "sm.ID = sp.menu_id\n" +
-            "AND sp.\"id\" = rrp.permission_id\n" +
-            "AND sp.required_permission = TRUE\n" +
-            "AND rrp.role_id = sr.id\n" +
-            "AND sr.\"id\" = rur.role_id\n" +
-            "AND rur.user_id = su.ID\n" +
-            "AND su.ID = #{userId}")
+    @Select("SELECT DISTINCT ON" +
+            "  ( menu.ID ) menu.ID," +
+            "  menu.*," +
+            "  sUser.ID userId " +
+            "FROM" +
+            "  s_menu menu," +
+            "  s_permission permission," +
+            "  r_role_permission rolePermission," +
+            "  r_user_role userRole," +
+            "  s_user sUser " +
+            "WHERE" +
+            "  sUser.ID = #{userId} " +
+            "  AND userRole.user_id = sUser.ID " +
+            "  AND rolePermission.role_id = userRole.role_id " +
+            "  AND rolePermission.status = TRUE " +
+            "  AND rolePermission.permission_id = permission.ID " +
+            "  AND permission.required_permission = TRUE " +
+            "  AND permission.menu_id = menu.ID")
     List<SMenu> getMenuByUserId(Long userId);
 }

@@ -17,4 +17,6 @@ import com.ht.cloud.vo.StationDetailInfoVo;
 public interface IBStationService extends IService<BStation> {
 
 	List<StationDetailInfoVo> getStationDetailInfo(Long stationId);
+
+    BStation getStation(Long id);
 }

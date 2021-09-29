@@ -37,7 +37,9 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
                  httpRequest.setUrl(sb.toString());
                 break;
              case PARAM_JSON:
-                 httpRequest.body(JacksonUtil.toJsonString(paramObj),"application/json");
+                 String body = JacksonUtil.toJsonString(paramObj);
+                 httpRequest.body(body,"application/json");
+                 log.info("json 内容 {} ",body);
                  break;
              default:
                  break;
@@ -69,7 +71,9 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
         sb.append(appendUrl(urlParamObj));
         HttpRequest httpRequest = SatHttpUtil.createRequest(reqMethod, sb.toString());
         httpRequest.setUrl(sb.toString());
-        httpRequest.body(JacksonUtil.toJsonString(jsonParamObj),"application/json");
+        String body = JacksonUtil.toJsonString(jsonParamObj);
+        httpRequest.body(body,"application/json");
+        log.info("json 内容 {} ",body);
         httpRequest.setConnectionTimeout(10000);
         httpRequest.addHeaders(JacksonUtil.parseObject(serviceInfo.getHeader(), new TypeReference<Map<String,String>>(){}) );
         log.info("接口UTL#{}",httpRequest.getUrl());

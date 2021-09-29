@@ -36,7 +36,7 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
             one = @One(select = "com.ht.cloud.dao.mapper.SUserMapper.selectById")),
         })
     @Select("select b_telemetry_plan.*,b_station.provider_id from b_station inner join b_telemetry_plan  " + 
-    		"on b_station.id = b_telemetry_plan.station_id " + 
+    		"on b_station.id = b_telemetry_plan.receive_station_id " + 
     		"and b_telemetry_plan.actual_start_time is null " + 
     		"and b_telemetry_plan.scheduled_start_time BETWEEN #{startTime} and #{endTime} ")
 	List<BTelemetryPlan> queryStartTimeIsNullTelemetryPlan(@Param("startTime") LocalDateTime startTime,@Param("endTime") LocalDateTime endTime);

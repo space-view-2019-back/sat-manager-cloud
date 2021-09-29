@@ -1,14 +1,16 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -171,7 +173,7 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private BStation station;
-
+    
     /**
      * 数传任务对应指令上注的测控圈次
      */
@@ -191,5 +193,11 @@ public class BDataTransmissionTask implements Serializable {
     private String instructionTemplateName;
     
     @TableField(exist = false)
-    private int missiontype = 2;
+    private Integer taskType = 2;
+
+    /**
+     * 数传任务对应的指令
+     */
+    @TableField(exist = false)
+    private List<RTelemetryPlanInstruction> planInstructions;
 }

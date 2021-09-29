@@ -24,9 +24,14 @@ public class TaskPlanVo {
     private Long satelliteId;
     
     /**
-     * 站点Id
+     * 遥测接收站点ID
      */
-    private Long stationId;
+    private Long receiveStationId;
+
+    /**
+     * 指令发送站点ID
+     */
+    private Long sendStationId;
     
     /**
      * 最高仰角
@@ -62,11 +67,6 @@ public class TaskPlanVo {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime actualEndTime;
-    
-    /**
-     * 预计过境时长
-     */
-    private String scheduledDuration;
     
     /**
 	 * 任务类型

@@ -141,7 +141,7 @@ public class TleUtil {
             Date date = new TLE(tleLine1, tleLine2).getDate().toDate(TimeScalesFactory.getUTC());
             tle.setTleTime(DateUtil.toLocalDateTime(date));
             tleList.add(tle);
-            log.info("卫星{}最新TLE数据爬取成功！",satellite.getCnName());
+            log.info("【卫星{}】 最新TLE数据爬取成功！",satellite.getCnName());
         }
 
         return tleList;

@@ -1,5 +1,6 @@
 package com.ht.cloud.quartz.job;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,11 +19,13 @@ import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SScheduleJob;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.ISScheduleJobService;
 import com.ht.cloud.service.ISUserService;
@@ -30,6 +33,7 @@ import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.DateUtil;
 
+import cn.hutool.core.util.NumberUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -49,6 +53,8 @@ public class QuartzJob {
 
     @Autowired
     private ISScheduleJobService scheduleJobService;
+    @Autowired
+    private IBStationService stationService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
@@ -85,12 +91,16 @@ public class QuartzJob {
     private void sendDingTalkMsg(BTelemetryPlan telemetryPlan, BSatellite satellite) {
         log.info("圈次ID{} 即将入境【{}】,开始推送钉钉消息和用户消息", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
         List<String> mobileList = new ArrayList<>();
-
+        
+        Duration duration = Duration.between(telemetryPlan.getScheduledStartTime(), telemetryPlan.getScheduledEndTime());
+        String scheduledDuration = String.valueOf(NumberUtil.div(duration.getSeconds(),60,2));
+        
+        BStation station =  stationService.getById(telemetryPlan.getReceiveStationId());
         String warningTitle = satellite.getCnName() + " 预计" + SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE + "分钟后过境，请注意！";
-        String markdownMsg = "站点：" + telemetryPlan.getStation() + "\n\n"
+        String markdownMsg = "站点：" + station.getName() + "\n\n"
                 + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
                 + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
-                + "时长(min)：" + telemetryPlan.getScheduledDuration() + "\n\n"
+                + "时长(min)：" + scheduledDuration + "\n\n"
                 + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
         String markdownMsgDetail = markdownMsg;
         if (null != telemetryPlan.getCaretakerUserId()) {

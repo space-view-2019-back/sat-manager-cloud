@@ -110,7 +110,6 @@ public class InstructionSendThread extends Thread {
      */
     private volatile Boolean isStop = false;
     
-    private volatile Boolean isFirstStart = true;
     /**
      * 当前圈次指令
      */
@@ -197,12 +196,32 @@ public class InstructionSendThread extends Thread {
             suspendThread(getName() + "##上注指令列表为空！暂停线程继续运行");
         }
         ServiceUtil.util.instructionRuleService.getCommonEntityByCache(instructionData.getSatelliteId())
-            .forEach(item -> {
-                generateInsParamVo(item.getId());
+            .forEach(rule -> {
+                if (null != rule.getParamId()) {
+                    generateInsParamVo(rule.getParamId());
+                } else {
+                    String ruleDesc = rule.getRuleDesc();
+                    List<Long> paramIdList = new ArrayList<>();
+                    String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDesc);
+                    //表达式ID及运算符替换
+                    for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
+                        String parId = paramIdArr[parIndex];
+                        // 双数为ID
+                        if (parIndex % 2 == 0) {
+                            Long paramId = Long.valueOf(parId);
+                            if (!paramIdList.contains(paramId)) {
+                                paramIdList.add(paramId);
+                            }
+                        }
+
+                    }
+                    paramIdList.forEach(item -> {
+                        generateInsParamVo(item);
+                    });
+                }
             });
         return;
     }
-
     /**
      * 开始初始化队列，让线程准备就绪
      */
@@ -355,16 +374,13 @@ public class InstructionSendThread extends Thread {
     private void onRunning() {
         /* 队列里还有指令未发送 */
         if (ObjectUtils.isNotEmpty(instructionList)) {
-            if(isFirstStart) {
-                messageHeader.getParamData().clear();
-                isFirstStart = false;
-            }
             /* 获取当前指令 */
             currInstruction = instructionList.element();
             messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(true);
             this.instructionData.setTelemetryPlanInstructionId(currInstruction.getId());
-            if (errorSize > errorMaxSize) {
+            if (errorSize >= errorMaxSize) {
                 /*超过重试次数，直接跳过当前指令*/
+                log.info("{} ## {} 超过重试次数，直接跳过当前指令",currInstruction.getId(),currInstruction.getDescription());
                 skipIns("超过重试次数，直接跳过当前指令");
                 errorSize = 0;
                 return;
@@ -408,7 +424,7 @@ public class InstructionSendThread extends Thread {
             // 通知信息交互，断线重连
             ServiceUtil.util.informationFeignService.reconnectServer(instructionData);
             ThreadUtil.safeSleep(errorSleepMillis);
-            log.info("后判含有异常，已端口重连TCP，重新进行前判");
+            log.info("后判含有异常，已端口重连TCP，重新进行前判，当前累计错误次数{}",errorSize);
         } else {
             suspendThread("指令队列为空，暂停");
             log.info("{}已完成当前圈次{},队列暂停！", getName(), instructionData.getTelemetryPlanId());
@@ -586,7 +602,6 @@ public class InstructionSendThread extends Thread {
                         if (null != param) {
                             int idIndex = ruleDesc.indexOf(parId) + parId.length();
                             String apendIdStr = ruleDesc.substring(0, idIndex), parVal = paramIdArr[parIndex + 1];
-                            ;
                             //ID字符串
                             calcDesc.append(apendIdStr.replaceFirst(parId, param.getParaName()));
                             //截取ID之后的字符串
@@ -1277,7 +1292,11 @@ public class InstructionSendThread extends Thread {
                 ReqInsApplyDetailVo  insDtl  =  new ReqInsApplyDetailVo();
                 insDtl.setStart(LocalDateTime.now());
                 insDtl.setEnd(LocalDateTime.now());
-                insVo.setTtc(insDtl);
+//                if(Integer.valueOf(1).equals(planIns.getTaskType())) {
+//                    insVo.setTtc(insDtl);
+//                }else {
+//                    insVo.setHdt(insDtl);
+//                }
                 insVo.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
                 insVo.setToken(planIns.getId().toString());
                 insVo.getConstraints().put("args1", planIns.getContentBlock());

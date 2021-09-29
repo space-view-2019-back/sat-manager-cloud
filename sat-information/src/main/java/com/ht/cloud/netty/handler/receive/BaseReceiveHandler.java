@@ -29,7 +29,6 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
-import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
@@ -108,21 +107,26 @@ public class BaseReceiveHandler extends BaseHandler {
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
         //来自不是同一个serviceID的推送数据，或者是已经锁定推送地面站，都不能改变发送站点的信息
-        if((markObj != null && !factory.getServiceId().equals(markObj))
-            || !ServiceUtil.util.redisService.hasKey(statcionKey.concat("lock"))) {
+        if((markObj != null && factory.getServiceId().equals(Long.valueOf(markObj.toString())))
+            && !ServiceUtil.util.redisService.hasKey(statcionKey.concat("lock"))) {
             ServiceUtil.util.redisService.set(statcionKey.concat("send"),factory.getStationBitMark());
         }
-        Object satInfo = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, factory.getStationBitMark());
-        if(ObjectUtil.isEmpty(satInfo)) {
-            StationInfo info = new StationInfo(factory.getStationBitMark(),LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, factory.getStationBitMark(),JacksonUtil.toJsonString(info));
-        }else {
-            StationInfo info = JacksonUtil.parseObject(satInfo.toString(),StationInfo.class);
-            info.setEndTime(LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, factory.getStationBitMark(),JacksonUtil.toJsonString(info));
-        }
+        
         /*查询当前圈次*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
+        String telemetryId = ServiceUtil.util.redisService.get(telemetryKey).toString();
+        
+        String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
+        Object satInfo = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION,
+            factory.getStationBitMark());
+        if (ObjectUtil.isEmpty(satInfo)) {
+            StationInfo info = new StationInfo(factory.getStationBitMark(), LocalDateTime.now());
+            ServiceUtil.util.redisService.hSet(tStaKey, factory.getStationBitMark(), JacksonUtil.toJsonString(info));
+        } else {
+            StationInfo info = JacksonUtil.parseObject(satInfo.toString(), StationInfo.class);
+            info.setEndTime(LocalDateTime.now());
+            ServiceUtil.util.redisService.hSet(tStaKey, factory.getStationBitMark(), JacksonUtil.toJsonString(info));
+        }
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
                 , factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
@@ -182,14 +186,12 @@ public class BaseReceiveHandler extends BaseHandler {
                 plan.setScheduledStartTime(now);
                 plan.setScheduledEndTime(now.plusMinutes(30));
                 plan.setActualStartTime(now);
-                plan.setStationId(telemetryId);
                 plan.setIsAutoAdd(true);
                 plan.setSatelliteId(satellite.getId());
-                plan.setStation("未知");
                 BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
                 if (null != station) {
-                    plan.setStationId(station.getId());
-                    plan.setStation(station.getName().concat("_自动"));
+                    plan.setReceiveStationId(station.getId());
+                    plan.setSendStationId(station.getId());
                 }
                 String enName = satellite.getEnName().toUpperCase();
                 plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));

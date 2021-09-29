@@ -88,7 +88,7 @@ public class ProviderController {
             return CommonResponse.error("stationId 不存在");
         }
         //取消
-        List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, sat.getId()).eq(BTelemetryPlan::getStationId, station.getId())
+        List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, sat.getId()).eq(BTelemetryPlan::getReceiveStationId, station.getId())
             .eq(BTelemetryPlan::getScheduledStartTime,DateUtil.toLocalDateTime(startTime))
             .eq(BTelemetryPlan::getScheduledEndTime,DateUtil.toLocalDateTime(endTime)).list();
         if (CollectionUtil.isNotEmpty(planList)) {

@@ -11,7 +11,6 @@ import java.util.Map;
 import javax.annotation.Resource;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.util.ObjectUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -68,9 +67,6 @@ public class TaskPlanController {
     @Resource
     private IRedisService redisService;
     
-    private Map<Long,BStation> staMap =  Collections.synchronizedMap(new HashMap<>());
-    
-    private Map<Long,BSatellite> satMap =Collections.synchronizedMap(new HashMap<>());
 
     /**
      * 查询数传、测控、成像等任务列表
@@ -104,7 +100,7 @@ public class TaskPlanController {
             LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
             queryWrapper.ge(ObjectUtil.isNotNull(startTime), BTelemetryPlan::getScheduledStartTime, startTime)
                     .le(ObjectUtil.isNotNull(endTime), BTelemetryPlan::getScheduledEndTime, endTime)
-                    .eq(ObjectUtil.isNotNull(stationId), BTelemetryPlan::getStationId, stationId)
+                    .eq(ObjectUtil.isNotNull(stationId), BTelemetryPlan::getSendStationId, stationId)
                     .eq(ObjectUtil.isNotNull(satelliteId), BTelemetryPlan::getSatelliteId, satelliteId)
                     .in(CollectionUtil.isNotEmpty(satelliteIds), BTelemetryPlan::getSatelliteId, satelliteIds)
                     .orderByDesc(BTelemetryPlan::getScheduledStartTime);
@@ -120,9 +116,11 @@ public class TaskPlanController {
 
             /* 将计划加入返回结果中 */
             telemetryPlanService.queryTelemetryPlan(queryWrapper).forEach(item -> {
+                item.setReceiveStation(stationService.getStation(item.getReceiveStationId()));
+                item.setSendStation(stationService.getStation(item.getSendStationId()));
                 /* 有地面站的同时设置地面站运营商信息 */
-                if (null != item.getStationId()) {
-                    Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getStationId().toString());
+                if (null != item.getReceiveStationId()) {
+                    Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getReceiveStationId().toString());
                     try {
                         item.setProvider(JacksonUtil.parseObject(providerJson.toString(), BProvider.class));
                     } catch (Exception e) {
@@ -152,6 +150,7 @@ public class TaskPlanController {
             }
             /* 将计划加入返回结果中 */
             dataTransmissionTaskService.queryTelemetryPlan(queryWrapper).forEach(item -> {
+                item.setStation(stationService.getStation(item.getStationId()));
                 /* 有地面站的同时设置地面站运营商信息 */
                 if (null != item.getStationId()) {
                     Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getStationId().toString());
@@ -202,22 +201,14 @@ public class TaskPlanController {
         if (TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType()) || query.getMissionType() == 0) {
             List<BTelemetryPlan> retList =
                 telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId() ,BTelemetryPlan::getStationId, query.getStationId())
+                .eq(null != query.getStationId() ,BTelemetryPlan::getReceiveStationId, query.getStationId())
                     .between(BTelemetryPlan::getScheduledStartTime, query.getStartTime(), query.getEndTime())
                     .orderByDesc(BTelemetryPlan::getScheduledStartTime).list();
             if (CollectionUtil.isNotEmpty(retList)) {
-                //补全记录
-                BTelemetryPlan lastPlan = retList.get(retList.size()-1);
-                if(!ObjectUtils.isEmpty(retList.get(retList.size()-1).getMergeId())) {
-                    List<BTelemetryPlan> addList =
-                        telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getMergeId, lastPlan.getMergeId()).orderByDesc(BTelemetryPlan::getScheduledStartTime).list();
-                    if (CollectionUtil.isNotEmpty(addList)) {
-                        retList.addAll(addList);
-                    }
-                }
                 retList.forEach(item->{
-                    item.setStationInfo(getStation(item.getStationId()));
-                    item.setSatellite(getSatellite(item.getSatelliteId()));
+                    item.setReceiveStation(stationService.getStation(item.getReceiveStationId()));
+                    item.setSendStation(stationService.getStation(item.getSendStationId()));
+                    item.setSatellite(satelliteService.getSatellite(item.getSatelliteId()));
                 });
                 dataList.addAll(retList);
             }
@@ -230,8 +221,8 @@ public class TaskPlanController {
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime).list();
             if (CollectionUtil.isNotEmpty(retList)) {
                 retList.forEach(item->{
-                    item.setStation(getStation(item.getStationId()));
-                    item.setSatellite(getSatellite(item.getSatelliteId()));
+                    item.setStation(stationService.getStation(item.getStationId()));
+                    item.setSatellite(satelliteService.getSatellite(item.getSatelliteId()));
                 });
                 dataList.addAll(retList);
             }
@@ -266,25 +257,4 @@ public class TaskPlanController {
         }
     }
     
-    private BSatellite getSatellite(Long id) {
-        if(ObjectUtil.isEmpty(id)) 
-            return null;
-        BSatellite ety = satMap.get(id) ;
-        if(ObjectUtil.isEmpty(ety)) {
-            ety = satelliteService.getById(id);
-            satMap.put(id, ety);
-            return ety;
-        }
-        return ety;
-    }
-    
-    private BStation getStation(Long id) {
-        BStation ety = staMap.get(id) ;
-        if(ObjectUtil.isEmpty(ety)) {
-            ety = stationService.getById(id);
-            staMap.put(id, ety);
-            return ety;
-        }
-        return ety;
-    }
 }

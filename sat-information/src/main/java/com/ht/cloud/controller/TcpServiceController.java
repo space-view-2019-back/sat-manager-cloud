@@ -75,8 +75,9 @@ public class TcpServiceController {
         tcpList.forEach(tcpInfo->{
             ProviderTcpTypeEnum typeEnum = ProviderTcpTypeEnum.getEnum(tcpInfo.getType());
             tcpInfo.setTypeDesc(typeEnum.getDesc());
-            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getId());
-            tcpInfo.setConnect(null == ServiceUtil.util.redisService.hGet(linkKey, tcpInfo.getSatelliteId()+"@"+tcpInfo.getType()));
+            tcpInfo.setProvider(providerService.getById(tcpInfo.getProviderId()));
+            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getProviderId());
+            tcpInfo.setConnect(null != ServiceUtil.util.redisService.hGet(linkKey, tcpInfo.getSatelliteId()+"@"+tcpInfo.getType()));
         });
         return CommonResponse.success(tcpList);
     }

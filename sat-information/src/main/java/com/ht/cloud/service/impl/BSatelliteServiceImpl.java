@@ -1,9 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +14,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -149,26 +146,23 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     ServiceUtil.util.redisService.del(statcionKey.concat("lock"));
                     ServiceUtil.util.redisService.del(statcionKey.concat("send"));
                     BTelemetryPlan currentPlan = telemetryPlanService.getById(telemetryPlanId);
-                    if(ObjectUtil.isEmpty(currentPlan.getMergeId())) {
-                        Object stationBitObj = redisService.get(statcionKey);
-                        Long actSatId = null;
-                        if (null != stationBitObj) {
-                            BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
-                            if (null != station) {
-                                actSatId = station.getId();
-                            }
+                    String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getId());
+                    Object stationBitObj = redisService.get(statcionKey);
+                    Long actSatId = null;
+                    if (null != stationBitObj) {
+                        BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationBitObj.toString()).one();
+                        if (null != station) {
+                            actSatId = station.getId();
                         }
-                        Boolean isAutoAdd = currentPlan.getIsAutoAdd();
-                        telemetryPlanService.lambdaUpdate()
-                                .set(BTelemetryPlan::getActualEndTime, endTime)
-                                .set(null != actSatId, BTelemetryPlan::getActualStationId, actSatId)
-                                .set(ObjectUtil.isNotNull(isAutoAdd) && isAutoAdd, BTelemetryPlan::getScheduledEndTime, endTime)
-                                .eq(BTelemetryPlan::getId, telemetryPlanId).update();
-                    }else {
-                        updateMergeEndTime(currentPlan);
                     }
-                    redisService.del(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION);
+                    Boolean isAutoAdd = currentPlan.getIsAutoAdd();
+                    telemetryPlanService.lambdaUpdate()
+                            .set(BTelemetryPlan::getActualEndTime, endTime)
+                            .set(null != actSatId, BTelemetryPlan::getReceiveStationId, actSatId)
+                            .set(ObjectUtil.isNotNull(isAutoAdd) && isAutoAdd, BTelemetryPlan::getScheduledEndTime, endTime)
+                            .eq(BTelemetryPlan::getId, telemetryPlanId).update();
                     redisService.del(statcionKey);
+                    redisService.del(tStaKey);
                     try {
                         secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());
                     } catch (Exception e) {
@@ -328,21 +322,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         }
     }
     
-    private BTelemetryPlan getPlanByStaInfo(List<BTelemetryPlan> list,BStation station,StationInfo staInfo) {
-        for (BTelemetryPlan bTelemetryPlan : list) {
-            //ID 匹配，直接返回
-            if(bTelemetryPlan.getStationId().equals(station.getId())) {
-                return bTelemetryPlan;
-            }
-            if(staInfo.getStartTime().isBefore(bTelemetryPlan.getScheduledEndTime())) {
-                return bTelemetryPlan;
-            }
-        }
-        return null;
-    }
-    
-    private void updateMergeEndTime(BTelemetryPlan currentPlan) {
-        Map<Object,Object> staInfoMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION);
+    /*private void updateMergeEndTime(BTelemetryPlan currentPlan,String tStaKey,BSatellite satellite) {
+        Map<Object,Object> staInfoMap = redisService.hGetAll(tStaKey);
         if(CollectionUtil.isNotEmpty(staInfoMap)) {
             log.info("实际多站点接收信息集合 {}",JacksonUtil.toJsonString(staInfoMap));
             List<BTelemetryPlan> list =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getMergeId, currentPlan.getMergeId())
@@ -362,7 +343,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     for (StationInfo stationInfo : staList) {
                         BStation station = stationService.lambdaQuery().eq(BStation::getBitMark, stationInfo.getBitMark()).one();
                         if (null != station) {
-                            BTelemetryPlan dbPlan = getPlanByStaInfo(list, station, stationInfo);
+                            BTelemetryPlan dbPlan = getPlanByStaInfo(list, station, stationInfo,satellite);
                             if(dbPlan != null) {
                                 list.remove(dbPlan);
                                 dbPlan.setActualStartTime(stationInfo.getStartTime());
@@ -374,5 +355,5 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     }
                 } 
         }
-    }
+    }*/
 }

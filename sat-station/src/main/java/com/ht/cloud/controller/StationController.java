@@ -349,7 +349,7 @@ public class StationController {
         }
         BTelemetryPlan planInfo =  telemetryPlanService.getById(telemetryPlanId);
         if(null != planInfo) {
-            ret.setPlanned(planInfo.getStationId());
+            ret.setPlanned(planInfo.getReceiveStationId());
             //最新地面站标识
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
             Object ingStaId = redisService.get(statcionKey);
@@ -374,8 +374,8 @@ public class StationController {
         if(ObjectUtil.isEmpty(planInfo)) {
           return CommonResponse.error("圈次ID错误！！");
         }
-        if (ObjectUtil.isEmpty(planInfo.getActualEndTime())) {
-            return CommonResponse.error("圈次已结束，禁止切换..");
+        if (ObjectUtil.isNotEmpty(planInfo.getActualEndTime())) {
+            return CommonResponse.error("圈次已结束，切换失败..");
         }
         BStation staInfo =  stationService.getById(stationId);
         if(ObjectUtil.isEmpty(staInfo)) {
@@ -391,12 +391,7 @@ public class StationController {
             redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
             redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
         }
-        String stationName=  staInfo.getName();
-        if(planInfo.getStation().indexOf("_") != -1) {
-            stationName =staInfo.getName()+planInfo.getStation().substring(planInfo.getStation().indexOf("_"));
-        }
-        planInfo.setStationId(staInfo.getId());
-        planInfo.setStation(stationName);
+        planInfo.setSendStationId(staInfo.getId());
         telemetryPlanService.saveOrUpdate(planInfo);
         return CommonResponse.success();
     }

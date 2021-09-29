@@ -1,7 +1,7 @@
 package com.ht.cloud;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
+import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
@@ -30,11 +30,13 @@ public class SatCustomized23Tests {
     @Autowired
     private IRedisService redisService;
 
+    @Autowired
+    private DataTransmissionController dataTransmissionController;
+
     @Test
     public void test1() {
-        String source = "C:\\Users\\JiachengLai\\Desktop\\设计文档\\MD-1\\数传测试数据\\tr_2021-08-26_15-43-26-033相机补充测试单58_数传A机.dat";
-        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(11L, 1L, source, "E:\\QX数传测试\\output\\");
-        dataHandler.startHandle();
+        String source = "E:\\Download\\test20210918_203734.dat";
+        dataTransmissionController.handleDataTransmissionFile(8L, null, source);
     }
 
     @Test

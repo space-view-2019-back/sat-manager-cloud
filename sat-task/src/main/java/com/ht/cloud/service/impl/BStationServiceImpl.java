@@ -1,6 +1,9 @@
 package com.ht.cloud.service.impl;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -10,6 +13,8 @@ import com.ht.cloud.dao.mapper.BStationMapper;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.vo.StationDetailInfoVo;
+
+import cn.hutool.core.util.ObjectUtil;
 
 /**
  * <p>
@@ -25,6 +30,7 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 	@Autowired
 	private BStationMapper stationMapper;
 	
+	private Map<Long,BStation> staMap =  Collections.synchronizedMap(new HashMap<>());
 
 	/**
 	 * 获取地面站支持的功能
@@ -32,6 +38,16 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 	@Override
 	public List<StationDetailInfoVo> getStationDetailInfo(Long stationId) {
 		return stationMapper.getStationDetailInfo(stationId);
-		
 	}
+	
+    @Override
+	public BStation getStation(Long id) {
+        BStation ety = staMap.get(id) ;
+        if(ObjectUtil.isEmpty(ety)) {
+            ety = getById(id);
+            staMap.put(id, ety);
+            return ety;
+        }
+        return ety;
+    }
 }

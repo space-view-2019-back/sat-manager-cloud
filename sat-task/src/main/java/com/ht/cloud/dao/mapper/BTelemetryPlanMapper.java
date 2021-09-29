@@ -25,8 +25,8 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
         @Result(column = "satellite_id", property = "satelliteId"),
         @Result(column = "satellite_id", property = "satellite",
                 one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
-        @Result(column = "station_id", property = "stationId"),
-        @Result(column = "station_id", property = "stationInfo",
+        @Result(column = "receive_station_id", property = "receiveStationId"),
+        @Result(column = "receive_station_id", property = "receiveStation",
             one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     IPage<BTelemetryPlan> listWithSatellitePaging(Page<BTelemetryPlan> page, @Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
@@ -37,8 +37,8 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
         @Result(column = "satellite_id", property = "satelliteId"),
         @Result(column = "satellite_id", property = "satellite",
                 one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
-        @Result(column = "station_id", property = "stationId"),
-        @Result(column = "station_id", property = "stationInfo",
+        @Result(column = "receive_station_id", property = "receiveStationId"),
+        @Result(column = "receive_station_id", property = "receiveStation",
             one = @One(select = "com.ht.cloud.dao.mapper.BStationMapper.selectById"))})
     @Select("select * from b_telemetry_plan ${ew.customSqlSegment}")
     List<BTelemetryPlan> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);

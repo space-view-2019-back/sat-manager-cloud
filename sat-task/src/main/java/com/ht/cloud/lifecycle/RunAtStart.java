@@ -120,8 +120,8 @@ public class RunAtStart implements ApplicationRunner {
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.WORK_PLAN.getFunCode()).one();
         ReqWorkPlanVo planVo = new ReqWorkPlanVo();
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        planVo.setEndTime(LocalDateTime.now().plusDays(10));
-        planVo.setStartTime(planVo.getEndTime().minusDays(100));
+        planVo.setEndTime(LocalDateTime.now().plusDays(1));
+        planVo.setStartTime(planVo.getEndTime().minusDays(1));
         for (BSatellite sat : satList) {
             planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
             ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);
@@ -172,8 +172,8 @@ public class RunAtStart implements ApplicationRunner {
        if(null != staObj) {
            BStation sta = JacksonUtil.parseObject(String.valueOf(staObj), BStation.class);
            if(null != sta) {
-               plan.setStationId(sta.getId());
-               plan.setStation(sta.getName());
+               plan.setReceiveStationId(sta.getId());
+               plan.setSendStationId(sta.getId());
            }
        }
        return plan;

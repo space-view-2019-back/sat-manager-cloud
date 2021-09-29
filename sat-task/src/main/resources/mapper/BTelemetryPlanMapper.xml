@@ -40,15 +40,15 @@
 
 	<insert id="batchInsert">
 		insert into
-		b_telemetry_plan(id,scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,station,status,station_id,plan_type)
+		b_telemetry_plan(id,scheduled_start_time,scheduled_end_time,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,status,receive_station_id,send_station_id,plan_type)
 		values
 		<foreach collection="list" item="item" separator=",">
-			(#{item.id},#{item.scheduledStartTime},#{item.scheduledEndTime},#{item.scheduledDuration},#{item.minElevation},#{item.maxElevation},#{item.satelliteId},#{item.actualStartTime},#{item.actualEndTime},#{item.description},#{item.updateTime},#{item.code},#{item.station},#{item.status},#{item.stationId},#{item.planType})
+			(#{item.id},#{item.scheduledStartTime},#{item.scheduledEndTime},#{item.minElevation},#{item.maxElevation},#{item.satelliteId},#{item.actualStartTime},#{item.actualEndTime},#{item.description},#{item.updateTime},#{item.code},#{item.status},#{item.receiveStationId},#{item.sendStationId},#{item.planType})
 		</foreach>
 		<!-- 有则更新 -->
 		ON conflict(id) DO UPDATE
-		set(scheduled_start_time,scheduled_end_time,scheduled_duration,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,station,status,station_id,plan_type)
-		=(EXCLUDED.scheduled_start_time,EXCLUDED.scheduled_end_time,EXCLUDED.scheduled_duration,EXCLUDED.min_elevation,EXCLUDED.max_elevation,EXCLUDED.satellite_id,EXCLUDED.actual_start_time,EXCLUDED.actual_end_time,EXCLUDED.description,EXCLUDED.update_time,EXCLUDED.code,EXCLUDED.station,EXCLUDED.status,EXCLUDED.station_id,EXCLUDED.plan_type)
+		set(scheduled_start_time,scheduled_end_time,min_elevation,max_elevation,satellite_id,actual_start_time,actual_end_time,description,update_time,code,status,receive_station_id,send_station_id,plan_type)
+		=(EXCLUDED.scheduled_start_time,EXCLUDED.scheduled_end_time,EXCLUDED.min_elevation,EXCLUDED.max_elevation,EXCLUDED.satellite_id,EXCLUDED.actual_start_time,EXCLUDED.actual_end_time,EXCLUDED.description,EXCLUDED.update_time,EXCLUDED.code,EXCLUDED.status,EXCLUDED.receive_station_id,EXCLUDED.send_station_id,EXCLUDED.plan_type)
 	</insert>
 
     <select id="queryDataTelemetryPlanPaging" resultType="com.ht.cloud.entity.BTelemetryPlan">
@@ -57,13 +57,12 @@
             SELECT id ,
             code,
             1 as taskType,
-            station_id as stationId,
+            receive_station_id as stationId,
             station,
             scheduled_start_time as scheduledStartTime,
             scheduled_end_time as scheduledEndTime,
             min_elevation as minElevation,
             max_elevation as maxElevation,
-            scheduled_duration as scheduledDuration,
             status
             FROM
             b_data_transmission_task
@@ -75,7 +74,7 @@
                 and status = #{query.status}
             </if>
             <if test="null != query.stationId">
-                and station_id = #{query.stationId}
+                and receive_station_id = #{query.stationId}
             </if>
             <if test="null != query.startTime">
                 and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
@@ -90,13 +89,11 @@
             SELECT id ,
             code,
             2 as taskType,
-            station_id as stationId,
-            station,
+            receive_station_id as stationId,
             scheduled_start_time as scheduledStartTime,
             scheduled_end_time as scheduledEndTime,
             min_elevation as minElevation,
             max_elevation as maxElevation,
-            scheduled_duration as scheduledDuration,
             status
             FROM
             b_telemetry_plan
@@ -108,7 +105,7 @@
                 and status = #{query.status}
             </if>
             <if test="null != query.stationId">
-                and station_id = #{query.stationId}
+                and receive_station_id = #{query.stationId}
             </if>
             <if test="null != query.startTime">
                 and scheduled_start_time BETWEEN #{query.startTime} and #{query.endTime}
