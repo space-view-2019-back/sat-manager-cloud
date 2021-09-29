@@ -138,7 +138,7 @@ public class RunAtStart implements ApplicationRunner {
                         dataList.add(getTaskData(planInfo,sat.getId()));
                     }else {
                         BTelemetryPlan plan = getPlanData(planInfo,sat.getId());
-                        planList.add(plan);
+                        telemetryPlanService.save(plan);
                         BDataTransmissionTask task =  getTaskData(planInfo,sat.getId());
                         task.setTelemetryPlanId(plan.getId());
                         dataList.add(task);
@@ -158,7 +158,7 @@ public class RunAtStart implements ApplicationRunner {
    private BTelemetryPlan getPlanData(BWorkPlans planInfo,Long satId) {
        BTelemetryPlan plan = new BTelemetryPlan();
        plan.setId(planInfo.getTaskId());
-       plan.setCode(planInfo.getCodeName());
+       plan.setCode(planInfo.getCodeName()+"_"+planInfo.getTaskId());
        plan.setActualStartTime(planInfo.getStartTime());
        plan.setActualEndTime(planInfo.getEndTime());
        plan.setScheduledStartTime(planInfo.getStartTime());
@@ -166,7 +166,9 @@ public class RunAtStart implements ApplicationRunner {
        plan.setStatus(planInfo.getStatus());
        plan.setPlanType(planInfo.getTaskType());
        plan.setMaxElevation(planInfo.getMaxAngle());
+       plan.setMinElevation("0");
        plan.setSatelliteId(satId);
+       plan.setPlanType(1);
        plan.setUpdateTime(LocalDateTime.now());
        Object staObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION,planInfo.getDeviceName());
        if(null != staObj) {
