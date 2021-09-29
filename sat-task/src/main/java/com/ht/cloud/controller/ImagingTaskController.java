@@ -92,8 +92,8 @@ public class ImagingTaskController {
             task.setDemandId(taskVo.getDemandId());
             task.setScheduledStartTime(scheduledStartTime);
             task.setScheduledEndTime(scheduledEndTime);
-            task.setActualStartTime(task.getActualStartTime());
-            task.setActualEndTime(task.getActualEndTime());
+            task.setActualStartTime(taskVo.getActualStartTime());
+            task.setActualEndTime(taskVo.getActualEndTime());
             task.setDescription(taskVo.getDescription());
             task.setTemplateId(templateId);
             task.setTemplateConfig(templateOptionsJson);
