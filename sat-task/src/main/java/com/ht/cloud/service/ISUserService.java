@@ -23,5 +23,7 @@ public interface ISUserService extends IService<SUser> {
     Integer isExist(Wrapper<SUser> queryWrapper);
     
     List<SUser> getUserByRoleId(Long roleId);
+
+    SUser getUser(Long caretakerUserId);
     
 }

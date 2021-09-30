@@ -112,7 +112,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定时抓取设备工作计划接口
      */
-   @Scheduled(cron = "0 0/5 * * * ?")
+   @Scheduled(cron = "0 0/10 * * * ?")
     public void getWorkPlan() {
         BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
         BProviderServiceNotify service =
@@ -121,7 +121,7 @@ public class RunAtStart implements ApplicationRunner {
         ReqWorkPlanVo planVo = new ReqWorkPlanVo();
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
         planVo.setEndTime(LocalDateTime.now().plusDays(1));
-        planVo.setStartTime(planVo.getEndTime().minusDays(1));
+        planVo.setStartTime(planVo.getEndTime().minusDays(7));
         for (BSatellite sat : satList) {
             planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
             ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);

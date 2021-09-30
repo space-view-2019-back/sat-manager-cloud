@@ -35,6 +35,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
 
@@ -60,6 +61,9 @@ public class TaskPlanController {
     
     @Autowired
     private IBSatelliteService satelliteService;
+    
+    @Autowired
+    private ISUserService userService;
     
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
@@ -209,6 +213,7 @@ public class TaskPlanController {
                     item.setReceiveStation(stationService.getStation(item.getReceiveStationId()));
                     item.setSendStation(stationService.getStation(item.getSendStationId()));
                     item.setSatellite(satelliteService.getSatellite(item.getSatelliteId()));
+                    item.setCaretakerUser(userService.getUser(item.getCaretakerUserId()));
                 });
                 dataList.addAll(retList);
             }
