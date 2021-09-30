@@ -97,7 +97,11 @@ public class BaseReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.hSet(satEndKey, SatInfoGlobalConstant.START, true);
             ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END);
             ServiceUtil.util.redisService.set(redKey, redVal);
-            this.onReceiveBegin(factory);
+            try {
+                this.onReceiveBegin(factory);
+            }catch (Exception e) {
+                ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
+            }
         }
         
         String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,factory.getSatellite().getId());
@@ -188,6 +192,8 @@ public class BaseReceiveHandler extends BaseHandler {
                 plan.setActualStartTime(now);
                 plan.setIsAutoAdd(true);
                 plan.setSatelliteId(satellite.getId());
+                plan.setReceiveStationId(0L);
+                plan.setSendStationId(0L);
                 BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
                 if (null != station) {
                     plan.setReceiveStationId(station.getId());
