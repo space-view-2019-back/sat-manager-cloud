@@ -447,8 +447,8 @@ public class InstructionController {
                 String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
                 log.info("指定地面站：{}",station.getBitMark());
                 planInfo.setSendStationId(stationId);
-                redisService.set(statcionKey.concat("send"), station.getBitMark());
                 redisService.set(statcionKey.concat("lock"), station.getProviderId());
+                redisService.set(statcionKey.concat("send"), station.getBitMark());
                 telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId())
                     .set(BTelemetryPlan::getUpdateTime, LocalDateTime.now())
                     .eq(BTelemetryPlan::getId, planInfo.getId()).update();
@@ -698,7 +698,7 @@ public class InstructionController {
         /*1.没有遥测，没有指定地面站，使用圈次指定的站
          *2.没有/有遥测，指定地面站，使用指定的站
          *3.有遥测，没有指定地面站，使用供应商遥测来源的站点*/
-        if(needChangeSta & !isNew) {
+        if(needChangeSta) {
             //避免接收遥测,影响站点赋值
             redisService.set(statcionKey.concat("lock"), station.getProviderId());
             if(!isNew) {
