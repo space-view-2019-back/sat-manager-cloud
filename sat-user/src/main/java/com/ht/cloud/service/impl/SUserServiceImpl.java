@@ -84,7 +84,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }};
         Long userId = user.getId();
         this.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLoginTime, LocalDateTime.now()).update();
-        SUser user1 = this.lambdaQuery().eq(SUser::getId, userId).one();
         //记录用户登录日志
         UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);

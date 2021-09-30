@@ -269,9 +269,10 @@ public class PlanAndStatusController {
                 List<BDataTransmissionTask> remainedCount = new ArrayList<>();
                 List<BDataTransmissionTask> passedCount = new ArrayList<>();
                 for (BDataTransmissionTask task : totalCount) {
-                    if (2 == task.getDatFileParseFlag() || 3 == task.getDatFileParseFlag()) {
+                    Integer task1 = task.getDatFileParseFlag();
+                    if ("2".equals(String.valueOf(task1)) || "3".equals(String.valueOf(task1))) {
                         passedCount.add(task);
-                    } else if (0 == task.getDatFileParseFlag() || 1 == task.getDatFileParseFlag()) {
+                    } else if ("0".equals(String.valueOf(task1))  || "1".equals(String.valueOf(task1)) || "".equals(String.valueOf(task1)) || null == String.valueOf(task1)) {
                         remainedCount.add(task);
                     }
                 }
