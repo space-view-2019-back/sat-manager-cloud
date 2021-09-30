@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -30,8 +32,6 @@ public class PlanAndStatusController {
 
     @Autowired
     private IBParamService paramService;
-    @Autowired
-    private IBParamDataService paramDataService;
     @Autowired
     private IBStationService stationService;
     @Autowired
@@ -85,10 +85,23 @@ public class PlanAndStatusController {
                     switch (enumerate23.getLabel()) {
                         case "BatteryStatus":
                             for (Long id : ids) {
-                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                                Double paramValue = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
-                                Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
-                                map.put("蓄电池状态", deep);
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj){
+                                    param = JacksonUtil.parseObject(paramObj.toString(),BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                    Double paramValue = paramData.getParamValue();
+                                    if (null != paramValue) {
+                                        Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
+                                        map.put("蓄电池状态", deep);
+                                    } else {
+                                        map.put("蓄电池状态", null);
+                                    }
+                                }
                             }
                             break;
                         case "DataTransmissionStatus":
@@ -96,11 +109,20 @@ public class PlanAndStatusController {
                             Double playback = 0.0;
                             Double total = 65535.0;
                             for (Long id : ids) {
-                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                }
                                 if (param.getParaName().equals("固存回放地址")) {
-                                    playback = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+                                    playback = paramData.getParamValue();
                                 } else if (param.getParaName().equals("固存记录地址")) {
-                                    record = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValue();
+                                    playback = paramData.getParamValue();
                                 }
                             }
                             Double dataTransmissionStatus = 0.0;
@@ -121,23 +143,40 @@ public class PlanAndStatusController {
                             String latitude = "";
                             String longitude = "";
                             for (Long id : ids) {
-                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                }
+
                                 if ("星下点地理纬度".equals(param.getParaName())) {
-                                    latitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
+                                    latitude = paramData.getParamValueDetail();
                                 } else if ("星下点地理经度".equals(param.getParaName())) {
-                                    longitude = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one().getParamValueDetail();
+                                    longitude = paramData.getParamValueDetail();
                                 }
                             }
-                            arr[0] = latitude;
-                            arr[1] = longitude;
+                            if (null != latitude && !"".equals(latitude)) {
+                                arr[0] = latitude;
+                            }
+                            if (null != longitude && !"".equals(longitude)) {
+                                arr[1] = longitude;
+                            }
                             map.put("星下点位置", Arrays.toString(arr));
                             break;
                         case "SatelliteAttitude":
                         case "LightConditions":
                             for (Long id : ids) {
                                 BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
-                                BParamData paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, id).orderByDesc(BParamData::getInsertTime).last("limit 1 offset 0").one();
-                                map.put(param.getParaName(), paramData.getParamValueDetail());
+                                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != obj) {
+                                    BParamData paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
+                                    map.put(param.getParaName(), paramData.getParamValueDetail());
+                                }
                             }
                             break;
                     }
@@ -272,7 +311,7 @@ public class PlanAndStatusController {
                     Integer task1 = task.getDatFileParseFlag();
                     if ("2".equals(String.valueOf(task1)) || "3".equals(String.valueOf(task1))) {
                         passedCount.add(task);
-                    } else if ("0".equals(String.valueOf(task1))  || "1".equals(String.valueOf(task1)) || "".equals(String.valueOf(task1)) || null == String.valueOf(task1)) {
+                    } else if ("0".equals(String.valueOf(task1)) || "1".equals(String.valueOf(task1)) || "".equals(String.valueOf(task1)) || null == String.valueOf(task1)) {
                         remainedCount.add(task);
                     }
                 }
