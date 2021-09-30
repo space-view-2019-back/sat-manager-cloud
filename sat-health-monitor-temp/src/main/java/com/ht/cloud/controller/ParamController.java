@@ -102,13 +102,13 @@ public class ParamController {
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, idBParamMap);
     }
 
-//    /**
-//     * 统计星座总异常数
-//     */
-//    @RequestMapping("/constellationExceptions")
-//    public CommonResponse<Integer> constellationExceptions(Long constellationId) {
-//        List<BSatellite> satellites = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).list();
-//        Integer count = 0;
+    /**
+     * 统计星座总异常数
+     */
+    @RequestMapping("/constellationExceptions")
+    public CommonResponse<Integer> constellationExceptions(Long constellationId) {
+        List<BSatellite> satellites = satelliteService.lambdaQuery().eq(BSatellite::getConstellationId, constellationId).list();
+        Integer count = 0;
 //        for (BSatellite satellite : satellites) {
 //            Long satelliteId = satellite.getId();
 //            Integer exception = paramDataService.queryException(satelliteId);
@@ -116,7 +116,7 @@ public class ParamController {
 //                count += exception;
 //            }
 //        }
-//        return CommonResponse.success(count);
-//    }
+        return CommonResponse.success(count);
+    }
     
 }
