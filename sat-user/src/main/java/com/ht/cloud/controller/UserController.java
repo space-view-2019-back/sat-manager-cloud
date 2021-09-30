@@ -478,16 +478,16 @@ public class UserController {
         return CommonResponse.success();
     }
 
-    /**
-     * 获取用户登录信息
-     *
-     * @param id 用户id
-     */
-    @RequestMapping("/queryLoginRecord")
-    public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
-        List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
-        return CommonResponse.success(logList);
-    }
+//    /**
+//     * 获取用户登录信息
+//     *
+//     * @param id 用户id
+//     */
+//    @RequestMapping("/queryLoginRecord")
+//    public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
+//        List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
+//        return CommonResponse.success(logList);
+//    }
 
     /**
      * 用户自定义快速序列

@@ -611,18 +611,28 @@ public class UserSubscribeController {
         List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         List<BParam> params = new ArrayList<>();
         userSubscribes.forEach(userSubscribe -> {
-            BParam param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
-            param.setSatelliteName(satellite.getCnName());
-            List<SServiceLog> logs = serviceLogService.lambdaQuery().eq(SServiceLog::getType, 801).eq(SServiceLog::getTypeInfo, param.getId()).list();
-            param.setErrorCount(logs.size());
-            param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
-            param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
-            BParamRule paramRule = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, param.getId()).one();
-            if (null != paramRule) {
-                param.setParamRuleDesc(paramRule.getRuleDesc());
+            BParam param ;
+            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,String.valueOf(userSubscribe.getParamId()));
+            if (null != paramObj){
+                param = JacksonUtil.parseObject(paramObj.toString(),BParam.class);
+                param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
+                param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
+                Object satelliteObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE,param.getSatelliteId().toString());
+                if (null != satelliteObj){
+                    BSatellite satellite = JacksonUtil.parseObject(satelliteObj.toString(),BSatellite.class);
+                    if (null != satellite){
+                        param.setSatelliteName(satellite.getCnName());
+                    }
+                }
+                Object paramRuleObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID,param.getId().toString());
+                if (null != paramRuleObj) {
+                    BParamRule paramRule = JacksonUtil.parseObject(paramRuleObj.toString(),BParamRule.class);
+                    if (null != paramRule){
+                        param.setParamRuleDesc(paramRule.getRuleDesc());
+                    }
+                }
+                params.add(param);
             }
-            params.add(param);
         });
         return CommonResponse.success(params);
     }
