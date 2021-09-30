@@ -221,14 +221,14 @@ public class UserController {
         Set<Long> menuIdSet = permissionList.stream().map(SPermission::getMenuId).collect(Collectors.toSet());
         user.setMenuIdSet(menuIdSet);
 
-        /*获取用户最后一次登录时间*/
-        List<SServiceLog> logs = logService.lambdaQuery()
-                .eq(SServiceLog::getType, ServiceLogTypeEnum.USER_LOGIN.getType())
-                .eq(SServiceLog::getTypeInfo, userId)
-                .last("limit 1 offset 0").list();
-        if (CollectionUtil.isNotEmpty(logs)) {
-            user.setLoginTime(logs.get(0).getInsertTime());
-        }
+//        /*获取用户最后一次登录时间*/
+//        List<SServiceLog> logs = logService.lambdaQuery()
+//                .eq(SServiceLog::getType, ServiceLogTypeEnum.USER_LOGIN.getType())
+//                .eq(SServiceLog::getTypeInfo, userId)
+//                .last("limit 1 offset 0").list();
+//        if (CollectionUtil.isNotEmpty(logs)) {
+//            user.setLoginTime(logs.get(0).getInsertTime());
+//        }
 
         /* 将包含权限信息的user对象放入session */
         return CommonResponse.success(user);
