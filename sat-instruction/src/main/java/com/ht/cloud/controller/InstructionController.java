@@ -698,22 +698,17 @@ public class InstructionController {
         /*1.没有遥测，没有指定地面站，使用圈次指定的站
          *2.没有/有遥测，指定地面站，使用指定的站
          *3.有遥测，没有指定地面站，使用供应商遥测来源的站点*/
-        if(needChangeSta) {
+        if(needChangeSta & !isNew) {
             //避免接收遥测,影响站点赋值
-            log.info("指定地面站：{}",station.getBitMark());
             redisService.set(statcionKey.concat("lock"), station.getProviderId());
-            redisService.set(statcionKey.concat("send"), station.getBitMark());
             if(!isNew) {
                 telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId())
                 .set(BTelemetryPlan::getUpdateTime, LocalDateTime.now())
                 .eq(BTelemetryPlan::getId, telemetryPlan.getId()).update();
             }
-        }else if(!redisService.hasKey(statcionKey)) {
-            log.info("没有遥测，使用圈次指定的站：{}",station.getBitMark());
-            redisService.set(statcionKey.concat("send"), station.getBitMark());
         }
-        
-        log.info("插入盲发指令： {}",ety.getId());
+        redisService.set(statcionKey.concat("send"), station.getBitMark());
+        log.info("插入盲发指令： {},指定地面站：{}",ety.getId(),station.getBitMark());
         final  InstructionSendThread exThread = thread;
         final BStation exStation = station;
         CachedThreadPoolSingleton.getInstance().execute(() -> {

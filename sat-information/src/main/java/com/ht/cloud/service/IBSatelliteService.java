@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 
 /**
@@ -29,7 +30,7 @@ public interface IBSatelliteService extends IService<BSatellite> {
      */
     BSatellite getEntityByEnName(String enName);
 
-    void validateSatelliteExit(BProvider provider, BSatellite satellite);
+    void validateSatelliteExit(BProviderTcp bProviderTcp);
 
     void receiveFinish(BProvider provider, BSatellite satellite);
 

@@ -3,6 +3,7 @@ package com.ht.cloud.lifecycle;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -161,13 +162,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0/5 * * * * ?")
     public void validateSatelliteReceiveFinish() {
-        for (BProviderTcp bProviderTcp : insTcpList) {
-            String receiveKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
-            if (!redisService.hasKey(receiveKey)) {
-                satelliteService.receiveFinish(bProviderTcp.getProvider(), bProviderTcp.getSatellite());
-            }
-        }
+        validateSatelliteStatus(1);
     }
 
     /**
@@ -175,12 +170,23 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0/10 * * * * ?")
     public void validateSatelliteExit() {
+        validateSatelliteStatus(0);
+    }
+    
+    private void validateSatelliteStatus(int type) {
         for (BProviderTcp bProviderTcp : insTcpList) {
-            String receiveKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
+            String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
             if (!redisService.hasKey(receiveKey)) {
-                satelliteService.validateSatelliteExit(bProviderTcp.getProvider(),
-                        bProviderTcp.getSatellite());
+                //多供应商推一颗星，只能保证只有一个实体发送出入境信息
+                String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,bProviderTcp.getId());
+                Object markObj = redisService.get(markKey);
+                if(ObjectUtils.isNotEmpty(markObj) && bProviderTcp.getId().equals(Long.valueOf(markObj.toString()))) {
+                    if(type == 0) {
+                        satelliteService.validateSatelliteExit(bProviderTcp); 
+                    }else {
+                        satelliteService.receiveFinish(bProviderTcp.getProvider(), bProviderTcp.getSatellite());
+                    }
+                }
             }
         }
     }

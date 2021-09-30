@@ -375,7 +375,7 @@ public class StationController {
           return CommonResponse.error("圈次ID错误！！");
         }
         if (ObjectUtil.isNotEmpty(planInfo.getActualEndTime())) {
-            return CommonResponse.error("圈次已结束，切换失败..");
+            return CommonResponse.error("圈次已结束，禁止切换..");
         }
         BStation staInfo =  stationService.getById(stationId);
         if(ObjectUtil.isEmpty(staInfo)) {
@@ -384,15 +384,41 @@ public class StationController {
         /*查询当前圈次*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, planInfo.getSatelliteId());
         Object telemetryInfo =  redisService.get(telemetryKey);
+        planInfo.setSendStationId(staInfo.getId());
+        telemetryPlanService.saveOrUpdate(planInfo);
+        LocalDateTime checkTime = LocalDateTime.now().minusMinutes(20);
         //当前圈次和过境圈次匹配
-        if (planInfo.getId().equals(telemetryInfo)) {
+        if (null != telemetryInfo && planInfo.getId().equals(Long.valueOf(telemetryInfo.toString()))) {
             // 目标地址
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
             redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
             redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
+            log.info("圈次#{},更新Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+        }else {
+            //不配，找最近的未过境圈次
+            List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
+                .isNull(BTelemetryPlan::getActualStartTime)
+                .ge(BTelemetryPlan::getScheduledStartTime, checkTime).orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+            if(CollectionUtil.isNotEmpty(planList)) {
+                planInfo = planList.get(0);
+                staInfo =  stationService.getById(planInfo.getSendStationId());
+                if(ObjectUtil.isEmpty(staInfo)) {
+                    return CommonResponse.error("站点ID错误！！");
+                }
+                //打算过境的ID相匹配
+                if(planInfo.getId().equals(telemetryPlanId)) {
+                    String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
+                    redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
+                    redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
+                    log.info("圈次#{},更新即将过境Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+                }else {
+                    return CommonResponse.error("与即将过境圈次不一致，切换失败"); 
+                }
+            }else {
+                return CommonResponse.error("即将过境圈为空，切换失败"); 
+            }
         }
-        planInfo.setSendStationId(staInfo.getId());
-        telemetryPlanService.saveOrUpdate(planInfo);
+        log.info("圈次#{},切换至【{}】",telemetryPlanId,staInfo.getName());
         return CommonResponse.success();
     }
 

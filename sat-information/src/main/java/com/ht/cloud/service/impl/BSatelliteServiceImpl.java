@@ -20,6 +20,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
@@ -100,7 +101,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     @Override
-    public void validateSatelliteExit(BProvider provider, BSatellite satellite) {
+    public void validateSatelliteExit(BProviderTcp bProviderTcp) {
+        BProvider provider = bProviderTcp.getProvider();
+        BSatellite satellite = bProviderTcp.getSatellite();
         // 查询缓存未连接时间
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
         Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
@@ -163,6 +166,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                             .eq(BTelemetryPlan::getId, telemetryPlanId).update();
                     redisService.del(statcionKey);
                     redisService.del(tStaKey);
+                    String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,bProviderTcp.getId());
+                    redisService.del(markKey);
                     try {
                         secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());
                     } catch (Exception e) {
