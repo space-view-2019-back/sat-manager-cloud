@@ -166,7 +166,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                             .eq(BTelemetryPlan::getId, telemetryPlanId).update();
                     redisService.del(statcionKey);
                     redisService.del(tStaKey);
-                    String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,bProviderTcp.getId());
+                    String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,satellite.getId());
                     redisService.del(markKey);
                     try {
                         secretkeyService.validateChangeSecretKey(provider.getId(), satellite.getId());

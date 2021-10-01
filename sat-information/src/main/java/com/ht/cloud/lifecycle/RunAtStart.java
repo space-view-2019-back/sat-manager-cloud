@@ -178,7 +178,7 @@ public class RunAtStart implements ApplicationRunner {
             String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
             if (!redisService.hasKey(receiveKey)) {
                 //多供应商推一颗星，只能保证只有一个实体发送出入境信息
-                String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,bProviderTcp.getId());
+                String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,bProviderTcp.getSatelliteId());
                 Object markObj = redisService.get(markKey);
                 if(ObjectUtils.isNotEmpty(markObj) && bProviderTcp.getId().equals(Long.valueOf(markObj.toString()))) {
                     if(type == 0) {
