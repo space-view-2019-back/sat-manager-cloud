@@ -12,7 +12,7 @@ public class RedisGlobalConstant {
      */
     /**
      * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
-     * 星时 field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
+     * field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
      * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
@@ -61,6 +61,11 @@ public class RedisGlobalConstant {
      * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
      */
     public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
+
+    /**
+     * 去重所用遥测帧过期时间
+     */
+    public static final String STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME = "SMC:TELEMETRY:CACHE:FRAMEEXPIRETIME";
     /* ================== sat-information模块Redis Keys ======================= */
     public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
     /**
@@ -158,7 +163,6 @@ public class RedisGlobalConstant {
      */
     public static String STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK = "SMC:INFORMATION:RECEIVE:SATELLITE_MARK:%s";
 
-    
     /**
      * key-server name INFORMATION 地面站标识接收时长
      */
@@ -178,14 +182,12 @@ public class RedisGlobalConstant {
     /**
      * 标识供应商下的卫星过境，主要用于寰宇切换密钥时的判断
      */
-    public static String STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID= "SMC:INFORMATION:ING::PRO_ID:%sSATID:%s";
+    public static String STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID = "SMC:INFORMATION:ING::PRO_ID:%sSATID:%s";
 
-    
     /**
      * 缓存测控中心应答状态
      */
     public static String STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE = "SMC:INFORMATION:PROVIDERACK:%s:SATELLITE:%s";
-
 
     /**
      * key Provider enname  存放供应商的的包序号

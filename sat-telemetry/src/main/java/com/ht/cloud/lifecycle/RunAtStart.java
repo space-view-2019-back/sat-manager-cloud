@@ -1,10 +1,12 @@
 package com.ht.cloud.lifecycle;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -53,6 +55,9 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBTemperatureService temperatureService;
 
+    @Autowired
+    private IDEnumerateService enumerateService;
+
     @Override
     public void run(ApplicationArguments args) {
         /* 为pg库b_frame_data表创建分区 */
@@ -67,6 +72,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
         this.cacheTemperatureRules();
+        this.cacheFrameExpireTime();
     }
 
     /**
@@ -181,5 +187,20 @@ public class RunAtStart implements ApplicationRunner {
             satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
         });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteIdBSatelliteMap);
+    }
+
+    /**
+     * 缓存遥测解析帧去重时间到Redis
+     */
+    private void cacheFrameExpireTime() {
+        List<DEnumerate> enumerates = this.enumerateService.lambdaQuery()
+                .eq(DEnumerate::getLabel, "FrameExpireTime")
+                .eq(DEnumerate::getStatus, 1)
+                .list();
+        int frameExpireTime = 600;
+        if (CollectionUtil.isNotEmpty(enumerates)) {
+            frameExpireTime = Integer.parseInt(enumerates.get(0).getValue());
+        }
+        ServiceUtil.serviceUtil.redisService.set(RedisGlobalConstant.STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME, frameExpireTime);
     }
 }
