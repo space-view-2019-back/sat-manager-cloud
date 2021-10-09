@@ -28,6 +28,7 @@ import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
@@ -59,6 +60,9 @@ public class RunAtStart implements ApplicationRunner {
     private IBProviderTcpService providerTcpService;
     
     @Autowired
+    private IBProviderService providerService;
+    
+    @Autowired
     private IBSecretkeyService secretkeyService;
 
     @Autowired
@@ -73,9 +77,19 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         boolean isTestMode = ServiceUtil.util.isTest();
+        this.clearLinkStatus();
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
         this.runWebSocketServerFactory(isTestMode);
+    }
+    
+    
+    private void clearLinkStatus() {
+        providerService.list().forEach(provider->{
+            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
+            redisService.del(linkKey); 
+        });
+        log.info("清除所有连接状态信息！");
     }
 
     /**

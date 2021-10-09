@@ -182,6 +182,7 @@ public class BaseReceiveHandler extends BaseHandler {
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
                     .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
+                    .isNull(BTelemetryPlan::getActualEndTime)
                     .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
                     .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
             if (plans.size() == 0) {

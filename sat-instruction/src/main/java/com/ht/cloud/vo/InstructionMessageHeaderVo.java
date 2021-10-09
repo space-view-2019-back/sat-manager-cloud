@@ -32,6 +32,7 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
      */
     private Integer instructionSendType;
     
+    private Integer sort;
    
     private boolean isProcessing = false;
 

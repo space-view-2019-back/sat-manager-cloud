@@ -71,7 +71,7 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
                         InstructionStageTypeEnum.COMMON_AFTER_JUDGE.getStageType()))
                 .eq(BInstructionRule::getSatelliteId, satelliteId).orderByAsc(BInstructionRule::getSort).list();
             if (CollectionUtil.isNotEmpty(ety)) {
-                redisService.set(redisKey, JacksonUtil.toJsonString(ety));
+                redisService.set(redisKey, JacksonUtil.toJsonString(ety),60*60*6);
             }
             return ety;
         }

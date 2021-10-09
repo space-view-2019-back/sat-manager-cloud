@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
@@ -15,6 +16,7 @@ import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.BaseReceiveHandler;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ServiceUtil;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
@@ -87,6 +89,8 @@ public class NettyServer {
         this.bossGroup.shutdownGracefully();   
         this.workerGroup.shutdownGracefully();
         InstructionFactory.removeServer(serverInfo.getProviderId(),serverInfo.getSatelliteId(),serverInfo.getType());
+        String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
+        ServiceUtil.util.redisService.hDel(linkKey, serverInfo.getSatelliteId()+"@"+serverInfo.getType()); 
     }
     
     public void start() {
@@ -135,6 +139,8 @@ public class NettyServer {
                 }
             });
         try {
+            String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
+            ServiceUtil.util.redisService.hSet(linkKey, serverInfo.getSatelliteId()+"@"+serverInfo.getType(), "1"); 
             ChannelFuture f = bootstrap.bind(serverInfo.getPort()).sync();
             channel = f.channel();
             channel.closeFuture().sync();
