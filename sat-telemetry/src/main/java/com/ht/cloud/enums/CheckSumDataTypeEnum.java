@@ -6,8 +6,8 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum CheckSumDataTypeEnum {
-    DECRYPTED_DATA("加扰前数据"),
-    ENCRYPTED_DATA("加扰后数据");
+    DECRYPTED_DATA("原始数据"),
+    ENCRYPTED_DATA("加扰数据");
 
     private String type;
 

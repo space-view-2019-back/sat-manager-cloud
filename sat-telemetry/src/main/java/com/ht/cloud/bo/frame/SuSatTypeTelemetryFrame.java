@@ -202,7 +202,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.decrypt();
         /* 判断数据是否正确 */
         if (!this.verify()) {// 数据不正常，说明数据可能是未加扰数据
+            String temp = this.decryptedData;
             this.decryptedData = this.encryptedData;
+            this.encryptedData = temp;
             // 再次计算
             if (!this.verify()) {
                 this.isValid = false;
