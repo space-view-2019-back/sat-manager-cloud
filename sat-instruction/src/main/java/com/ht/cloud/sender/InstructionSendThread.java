@@ -242,7 +242,7 @@ public class InstructionSendThread extends Thread {
         messageHeader.setQueueStatus(!autoStart ? QueueStatusEnum.UN_TRANSIT.getStatus() : QueueStatusEnum.NORMAL.getStatus());
         /* 初始化指令队列 */
         this.initInstructionList();
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
         log.info("autoStart == {} ", autoStart);
         if (autoStart) {
             super.start();
