@@ -91,6 +91,8 @@ public class PlanAndStatusController {
                                 Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
                                 if (null != paramObj){
                                     param = JacksonUtil.parseObject(paramObj.toString(),BParam.class);
+                                }else {
+                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
                                 }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
@@ -99,7 +101,7 @@ public class PlanAndStatusController {
                                         Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
                                         map.put("蓄电池状态", deep);
                                     } else {
-                                        map.put("蓄电池状态", null);
+                                        map.put("蓄电池状态", "无数据");
                                     }
                                 }
                             }
@@ -115,6 +117,8 @@ public class PlanAndStatusController {
                                 BParamData paramData = new BParamData();
                                 if (null != paramObj) {
                                     param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }else {
+                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
                                 }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
@@ -149,6 +153,8 @@ public class PlanAndStatusController {
                                 Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
                                 if (null != paramObj) {
                                     param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }else {
+                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
                                 }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
