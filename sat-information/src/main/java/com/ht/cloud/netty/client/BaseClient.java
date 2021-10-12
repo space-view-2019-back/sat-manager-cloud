@@ -15,7 +15,11 @@ import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.factory.provider.ProviderFactory;
+import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
+import com.ht.cloud.netty.client.receive.BaseReceiveClient;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -51,6 +55,10 @@ public class BaseClient {
     private ChannelHandler handler;
     private EventLoopGroup workerGroup;
     private String clientDesc;
+    
+    private BaseReceiveClient receiveClient;
+    private boolean isReceiveClient = false;
+    private BaseInstructionClient instructionClient;
 
     private ProviderFactory providerFactory = null;
 
@@ -95,14 +103,20 @@ public class BaseClient {
     }
     
     public void close() {
-        log.info("{} 服务关闭",clientDesc);
+        log.info("#{} {} 服务关闭",providerTcp.getId(), clientDesc);
         try {
             channel.close();
+            channel.closeFuture();
             channel.eventLoop().shutdownGracefully();
             workerGroup.shutdownGracefully();
-            if(!providerTcp.getIsServer()) {
+            if(!providerTcp.getIsServer() && !channel.isActive()) {
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
                 ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
+                if(isReceiveClient) {
+                    ReceiveFactory.removeClient(providerTcp.getProviderId(),providerTcp.getSatelliteId());
+                }else {
+                    InstructionFactory.removeClient(providerTcp.getProviderId(), providerTcp.getSatelliteId());
+                }
             }
         } catch (Exception e) {
             log.info("{} 服务关闭 异常",clientDesc);
@@ -168,7 +182,7 @@ public class BaseClient {
         String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.clientDesc);
         Object checkVal = ServiceUtil.util.redisService.get(checkKey);
         if (null == checkVal || !Boolean.valueOf(checkVal.toString())) {
-            String info = clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
+            String info = this.providerTcp.getId() + clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
             log.info(info);
         }
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
@@ -188,7 +202,13 @@ public class BaseClient {
         if(!providerTcp.getIsServer()) {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
             ServiceUtil.util.redisService.hSet(linkKey, providerTcp.getSatelliteId()+"@"+providerTcp.getType(), "1"); 
+            if(isReceiveClient) {
+                ReceiveFactory.putClient(providerTcp.getProviderId(),providerTcp.getSatelliteId(), receiveClient);
+            }else {
+                InstructionFactory.putClient(providerTcp.getProviderId(),providerTcp.getSatelliteId(), instructionClient);
+            }
         }
+            //           
         this.isConnectInterrupted = false;
     }
 
@@ -202,7 +222,7 @@ public class BaseClient {
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(providerTcp.getSatelliteId())), msg);
             connectFailTimes = 0;
             tcpReceive.setStartTime(LocalDateTime.now());
-            log.info("{} {}:{} 尝试连接次数{}", clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
+            log.info("##{} {} {}:{} 尝试连接次数{}",this.providerTcp.getId(), clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
             ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
         }
@@ -213,7 +233,18 @@ public class BaseClient {
         this.handler = handler;
     }
 
+    public void setReceiveClient(BaseReceiveClient receiveClient) {
+        this.receiveClient = receiveClient;
+        isReceiveClient = true;
+    }
+
+    public void setInstructionClient(BaseInstructionClient instructionClient) {
+        this.instructionClient = instructionClient;
+    }
+
     public void setJobConnect(boolean isJobConnect) {
         this.isJobConnect = isJobConnect;
     }
+    
+    
 }

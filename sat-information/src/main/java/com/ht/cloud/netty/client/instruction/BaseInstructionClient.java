@@ -35,8 +35,7 @@ public class BaseInstructionClient extends BaseClient {
     
     public BaseInstructionClient(BProviderTcp providerTcp) {
         super(providerTcp);
-        InstructionFactory.putClient(providerTcp.getProviderId(),
-            providerTcp.getSatelliteId(), this);
+        this.setInstructionClient(this);
         ACK_REDIS_KE = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE, providerTcp.getProviderId(),providerTcp.getSatelliteId());
     }
 

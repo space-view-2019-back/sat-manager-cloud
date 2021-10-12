@@ -1,7 +1,6 @@
 package com.ht.cloud.netty.client.receive;
 
 import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.BaseClientInitialize;
 
@@ -14,8 +13,7 @@ public class BaseReceiveClient extends BaseClient {
 
     public BaseReceiveClient(BProviderTcp providerTcp) {
         super(providerTcp);
-        ReceiveFactory.putClient(providerTcp.getProviderId(),
-   			 providerTcp.getSatelliteId(), this);
+        setReceiveClient(this);
     }
 
     public void connect() {

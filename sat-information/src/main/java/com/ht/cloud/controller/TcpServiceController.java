@@ -164,7 +164,6 @@ public class TcpServiceController {
                     if(NettyOperEnum.STOP.equals(operEnum)) {
                         if(null != insInfo) {
                             insInfo.close();
-                            InstructionFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
                         }
                         return CommonResponse.success();
                     }
@@ -187,14 +186,12 @@ public class TcpServiceController {
                     if(NettyOperEnum.STOP.equals(operEnum)) {
                         if(null != recInfo) {
                             recInfo.close();
-                            ReceiveFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
                         }
                         return CommonResponse.success();
                     }
                     if(NettyOperEnum.RETSART.equals(operEnum)) {
                         if(null != recInfo) {
                             recInfo.close();
-                            ReceiveFactory.removeClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
                         }
                         new BaseReceiveClient(tcpInfo).connect();
                         return CommonResponse.success();
