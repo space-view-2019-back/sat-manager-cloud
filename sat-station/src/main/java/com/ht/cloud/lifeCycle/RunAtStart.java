@@ -33,10 +33,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBStationService stationService;
     @Autowired
     private IRStationDetailService stationDetailService;
-    @Autowired
-    private IRSystemResourceService resourceService;
-    @Autowired
-    WebApplicationContext applicationContext;
 
     @Override
     public void run(ApplicationArguments args) {
