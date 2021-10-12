@@ -3,26 +3,24 @@ package com.ht.cloud.lifeCycle;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.entity.RSystemResource;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.service.IRSystemResourceService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.HttpClientUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.NumberUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.WebApplicationContext;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
