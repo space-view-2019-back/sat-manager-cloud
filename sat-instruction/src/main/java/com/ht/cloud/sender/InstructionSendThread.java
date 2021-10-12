@@ -440,7 +440,7 @@ public class InstructionSendThread extends Thread {
             if (isSuccess) {
                 messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
                 setInstructionStatus(InstructionStatusEnum.HANDLE_SUCCESS, "指令上注成功");
-//                pushCurrentQueueMessage();
+                pushCurrentQueueMessage();
                 errorSize = 0;
                 instructionList.poll();
                 currInstruction = null;
@@ -481,14 +481,14 @@ public class InstructionSendThread extends Thread {
         boolean isSuccess = false;
         // 判断完成，没有异常，更改指令圈次状态，生成指令日志
         setInstructionStatus(InstructionStatusEnum.PREJUDGE_SUCCESS, "前判完成..");
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
         // 通知 信息交互微服务， 尝试发送指令到地面站
         setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至"+stationName);
         isSuccess = notifyInformationSendInstruction();
         // 发送至地面站站失败,标记
         if (!isSuccess) {
             setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
-//            pushCurrentQueueMessage();
+            pushCurrentQueueMessage();
             return false;
         }
         updateResendCount();
@@ -529,7 +529,7 @@ public class InstructionSendThread extends Thread {
         msgList.add(new InstructionMessageDetailVo(currInstruction.getId(), "指令发往"+stationName, InsJudgeStatusEnum.WAIT.getStatus()));
         insJudeLogMap.put(StringUtil.SEND_STATION, msgList);
         getCurrentInsMsgVo().setJudgeLog(insJudeLogMap);
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
     }
 
     private void generateInsParamVo(Long paramId) {
@@ -562,13 +562,6 @@ public class InstructionSendThread extends Thread {
                 });
             }
         });
-        if (!messageHeader.getMessageList().isEmpty()
-                && null != currInstruction
-                && !InsSendTypeEnum.BLIND_SEND.getInsertType().equals(currInstruction.getInstructionSendType())) {
-            InstructionMessageHeaderVo curInsMsg = getCurrentInsMsgVo();
-            curInsMsg.setUpdateTime(currInstruction.getUpdateTime());
-            curInsMsg.setSendStatus(currInstruction.getSendStatus());
-        }
         String insMsgListStr = null;
         InstructionQueuerVo copyMsgHeader = SerializationUtils.clone(messageHeader);
         for (int index = 0; index < copyMsgHeader.getMessageList().size(); index++) {
@@ -1010,7 +1003,7 @@ public class InstructionSendThread extends Thread {
         curMsgVo.setDescription("发送至"+stationName);
         insMsg.setUpdateTime(currInstruction.getUpdateTime());
         insMsg.setSendStatus(currInstruction.getSendStatus());
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
         ServiceUtil.util.redisService.del(lockKey);
         currInstruction = null;
     }
@@ -1110,6 +1103,13 @@ public class InstructionSendThread extends Thread {
             currInstruction.setUpdateTime(now);
         }
         currInstruction.setSendStatus(newStatus);
+        
+        if (!messageHeader.getMessageList().isEmpty()
+            && !InsSendTypeEnum.BLIND_SEND.getInsertType().equals(currInstruction.getInstructionSendType())) {
+            InstructionMessageHeaderVo curInsMsg = getCurrentInsMsgVo();
+            curInsMsg.setUpdateTime(currInstruction.getUpdateTime());
+            curInsMsg.setSendStatus(currInstruction.getSendStatus());
+        }
         /* 变更指令表中当前指令状态 */
         ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
                 .eq(RTelemetryPlanInstruction::getId, instructionId)
@@ -1139,7 +1139,7 @@ public class InstructionSendThread extends Thread {
         messageHeader.getMessageList().remove(curInsMsgIndex);
         /*从队列中移除指令*/
         instructionList.remove(curInsIndex);
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
     }
 
     /**
@@ -1169,7 +1169,7 @@ public class InstructionSendThread extends Thread {
         }
         messageHeader.getMessageList().addAll(getInsMsgList(data));
         this.instructionList.addAll(data);
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
     }
 
     /**
@@ -1198,7 +1198,7 @@ public class InstructionSendThread extends Thread {
         int curInsIndex = getMsgHeaderIndex() + 1;
         messageHeader.getMessageList().addAll(curInsIndex, getInsMsgList(data));
         this.instructionList.addAll(null == currInstruction ? 0 : 1, data);
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
     }
 
     private int geBlindIndex(RTelemetryPlanInstruction currIns) {
@@ -1252,7 +1252,7 @@ public class InstructionSendThread extends Thread {
         insMsg.setSendStatus(ins.getSendStatus());
         blindMessageList.add(insMsg);
         insMsg.setProcessing(true);
-//        pushCurrentQueueMessage();
+        pushCurrentQueueMessage();
         try {
             InstructionDataMessage sendData = new InstructionDataMessage();
             BeanUtils.copyProperties(ins, sendData);
