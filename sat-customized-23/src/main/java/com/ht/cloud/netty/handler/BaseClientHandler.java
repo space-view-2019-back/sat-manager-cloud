@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.netty.cache.NettyDataCacheUtil;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.*;
 import io.netty.buffer.ByteBuf;
@@ -43,33 +44,9 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      */
     private int timeCount;
     /**
-     * 数传接收是否开始
-     */
-    private boolean isReceiving = false;
-    /**
-     * 数传接收开始时间
-     */
-    private LocalDateTime receiveStartTime;
-    /**
-     * onReaderIdle函数触发次数，设置为10秒无数据触发一次，若onReaderIdleCount==60则代表10分钟未收到数传数据
-     */
-    private Integer onReaderIdleCount;
-    /**
-     * 当前数传圈次
-     */
-    private BDataTransmissionTask currentTask;
-    /**
      * 10分钟未收到数据判断为数据接收真正结束
      */
     private final Integer receiveEndJudgeTime = 60;
-    /**
-     * 输出流
-     */
-    private BufferedOutputStream outputStream;
-    /**
-     * 输出文件名称
-     */
-    private String outputFilePath;
 
     public BaseClientHandler(BaseClient client) {
         this.client = client;
@@ -93,13 +70,13 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         }
 
         /* 数传接收开始处理事件 */
-        if (!this.isReceiving) {
+        if (!NettyDataCacheUtil.isReceiving) {
             this.onReceiveBegin();
         }
 
         /* 处理数传帧 */
         frames.forEach(frame -> {
-            log.info("{}收到数传帧数据{}", this.client.getProviderTcp().getTcpDesc(), frame);
+            // log.info("{}收到数传帧数据{}", this.client.getProviderTcp().getTcpDesc(), frame);
 
             /* 判断是否遥测帧数据 */
             String telemetryRegex = "1ACFFC1D44C1(.*)";
@@ -107,12 +84,12 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             if (matcher.find()) {
                 /* 是遥测帧数据 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
-                TcpDataMessage tcpData = new TcpDataMessage(8L, frame, this.currentTask.getId(), LocalDateTime.now(), true);
+                TcpDataMessage tcpData = new TcpDataMessage(8L, frame, NettyDataCacheUtil.currentTask.getId(), LocalDateTime.now(), true);
                 ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
             }
 
             try {
-                outputStream.write(HexUtil.hexToBytes(frame));
+                NettyDataCacheUtil.outputStream.write(HexUtil.hexToBytes(frame));
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -161,47 +138,48 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     protected void onReaderIdle(ChannelHandlerContext ctx) {
         ++this.timeCount;
         /* 若一定时间未收到消息，发送遥测参数接收结束 */
-        if (this.isReceiving) {
+        if (NettyDataCacheUtil.isReceiving) {
             this.onReceiveFinish();
         }
-        /* 一定时间内没收到消息 直接断线重连 */
-        if (this.timeCount == 12) {
+        /* 30s内没收到消息 直接断线重连 */
+        if (this.timeCount == 3) {
             this.client.reconnect();
             this.timeCount = 0;
+            // log.info("{}30s未收到数据断线重连！", this.client.getProviderTcp().getTcpDesc());
         }
 
-        if (this.receiveStartTime != null) {
-            ++onReaderIdleCount;
+        if (NettyDataCacheUtil.receiveStartTime != null) {
+            ++NettyDataCacheUtil.onReaderIdleCount;
 
-            String formattedStartTime = DateUtil.formatByDefault(this.receiveStartTime);
-            if (onReaderIdleCount < this.receiveEndJudgeTime) {
-                log.info("{}接收完毕计时{}/{},开始时间为{}", this.client.getProviderTcp().getTcpDesc(), this.onReaderIdleCount, this.receiveEndJudgeTime, formattedStartTime);
+            String formattedStartTime = DateUtil.formatByDefault(NettyDataCacheUtil.receiveStartTime);
+            if (NettyDataCacheUtil.onReaderIdleCount < this.receiveEndJudgeTime) {
+                log.info("{}接收完毕计时{}/{},开始时间为{}", this.client.getProviderTcp().getTcpDesc(), NettyDataCacheUtil.onReaderIdleCount, this.receiveEndJudgeTime, formattedStartTime);
             }
-            if (onReaderIdleCount >= this.receiveEndJudgeTime) {
+            if (NettyDataCacheUtil.onReaderIdleCount >= this.receiveEndJudgeTime) {
                 this.closeOutputStream();
                 /* 数传文件接收结束，触发数传文件处理 */
                 LocalDateTime now = LocalDateTime.now();
                 LocalDateTime endTime = now.minusSeconds(this.receiveEndJudgeTime * 10);
                 /* 记录遥测结束时间 */
                 ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
-                        .eq(BDataTransmissionTask::getId, this.currentTask.getId())
+                        .eq(BDataTransmissionTask::getId, NettyDataCacheUtil.currentTask.getId())
                         .set(BDataTransmissionTask::getActualEndTime, endTime)
                         .set(BDataTransmissionTask::getUpdateTime, now)
-                        .set(BDataTransmissionTask::getActualDuration, Duration.between(receiveStartTime, endTime).getSeconds())
+                        .set(BDataTransmissionTask::getActualDuration, Duration.between(NettyDataCacheUtil.receiveStartTime, endTime).getSeconds())
                         .update();
 
-                this.receiveStartTime = null;
-                this.onReaderIdleCount = 0;
-                log.info("{}触发文件解析,数据接收结束时间{},数传文件路径{}", this.client.getProviderTcp().getTcpDesc(), endTime, this.outputFilePath);
+                NettyDataCacheUtil.receiveStartTime = null;
+                NettyDataCacheUtil.onReaderIdleCount = 0;
+                log.info("{}触发文件解析,数据接收结束时间{},数传文件路径{}", this.client.getProviderTcp().getTcpDesc(), endTime, NettyDataCacheUtil.outputFilePath);
                 if (this.client.getProviderTcp().getSatelliteId() == 8L) {
-                    ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(8L, this.currentTask.getId(), this.outputFilePath);
-                    File tempFile = new File(outputFilePath);
+                    ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(8L, NettyDataCacheUtil.currentTask.getId(), NettyDataCacheUtil.outputFilePath);
+                    File tempFile = new File(NettyDataCacheUtil.outputFilePath);
                     if (tempFile.exists()) {
                         tempFile.delete();
                     }
-                    this.outputStream = null;
-                    this.outputFilePath = null;
-                    this.currentTask = null;
+                    NettyDataCacheUtil.outputStream = null;
+                    NettyDataCacheUtil.outputFilePath = null;
+                    NettyDataCacheUtil.currentTask = null;
                 }
             }
         }
@@ -221,14 +199,14 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      * 数传接收开始
      */
     private void onReceiveBegin() {
-        this.isReceiving = true;
+        NettyDataCacheUtil.isReceiving = true;
         LocalDateTime now = LocalDateTime.now();
         log.info("{}数传接收开始！", this.client.getProviderTcp().getTcpDesc());
         /* 重置计数 */
-        onReaderIdleCount = 0;
-        if (receiveStartTime == null) {
+        NettyDataCacheUtil.onReaderIdleCount = 0;
+        if (NettyDataCacheUtil.receiveStartTime == null) {
             log.info("{}onReaderIdleCount重置！", this.client.getProviderTcp().getTcpDesc());
-            receiveStartTime = LocalDateTime.now();
+            NettyDataCacheUtil.receiveStartTime = LocalDateTime.now();
             try {
                 /* 创建创建对应输出流 */
                 String outputPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TcpDataTransmissionOutputPath") + DateUtil.format(now, "yyyyMMdd") + "/";
@@ -236,14 +214,14 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 if (!outputFolder.exists()) {
                     outputFolder.mkdirs();
                 }
-                this.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(receiveStartTime, "yyyyMMdd_HHmmss"));
-                this.outputStream = new BufferedOutputStream(new FileOutputStream(this.outputFilePath, true));
+                NettyDataCacheUtil.outputFilePath = outputPath + String.format("TcpDataTransmissionTempFile%s.dat", DateUtil.format(NettyDataCacheUtil.receiveStartTime, "yyyyMMdd_HHmmss"));
+                NettyDataCacheUtil.outputStream = new BufferedOutputStream(new FileOutputStream(NettyDataCacheUtil.outputFilePath, true));
             } catch (FileNotFoundException e) {
                 e.printStackTrace();
             }
         }
         /* 找到本圈次 */
-        if (this.currentTask == null) {
+        if (NettyDataCacheUtil.currentTask == null) {
             List<BDataTransmissionTask> tasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, this.client.getProviderTcp().getSatelliteId())
                     .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(10), now.plusMinutes(10))
@@ -253,29 +231,29 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             if (CollectionUtil.isEmpty(tasks)) {
                 /* 计划外的数传圈次 */
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
-                dataTransmissionTask.setScheduledStartTime(this.receiveStartTime);
-                dataTransmissionTask.setScheduledEndTime(this.receiveStartTime.plusMinutes(30));
+                dataTransmissionTask.setScheduledStartTime(NettyDataCacheUtil.receiveStartTime);
+                dataTransmissionTask.setScheduledEndTime(NettyDataCacheUtil.receiveStartTime.plusMinutes(30));
                 dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
                 dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
-                dataTransmissionTask.setActualStartTime(this.receiveStartTime);
+                dataTransmissionTask.setActualStartTime(NettyDataCacheUtil.receiveStartTime);
                 dataTransmissionTask.setCreateTime(LocalDateTime.now());
                 dataTransmissionTask.setUpdateTime(LocalDateTime.now());
                 dataTransmissionTask.setDatFileParseFlag(0);
                 dataTransmissionTask.setInstructionSendFlag(0);
-                dataTransmissionTask.setDatFilePath(this.outputFilePath);
+                dataTransmissionTask.setDatFilePath(NettyDataCacheUtil.outputFilePath);
                 ServiceUtil.serviceUtil.dataTransmissionTaskService.save(dataTransmissionTask);
-                this.currentTask = dataTransmissionTask;
+                NettyDataCacheUtil.currentTask = dataTransmissionTask;
             } else {
                 /* 计划中的数传圈次 */
-                this.currentTask = tasks.get(0);
+                NettyDataCacheUtil.currentTask = tasks.get(0);
                 ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
-                        .eq(BDataTransmissionTask::getId, this.currentTask.getId())
-                        .set(currentTask.getActualStartTime() == null, BDataTransmissionTask::getActualStartTime, now)
+                        .eq(BDataTransmissionTask::getId, NettyDataCacheUtil.currentTask.getId())
+                        .set(NettyDataCacheUtil.currentTask.getActualStartTime() == null, BDataTransmissionTask::getActualStartTime, now)
                         .set(BDataTransmissionTask::getDatFileParseFlag, 0)
-                        .set(BDataTransmissionTask::getDatFilePath, this.outputFilePath)
+                        .set(BDataTransmissionTask::getDatFilePath, NettyDataCacheUtil.outputFilePath)
                         .set(BDataTransmissionTask::getActualEndTime, null)
                         .set(BDataTransmissionTask::getUpdateTime, now)
                         .update();
@@ -284,7 +262,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     }
 
     private void onReceiveFinish() {
-        this.isReceiving = false;
+        NettyDataCacheUtil.isReceiving = false;
         log.info("{}数传接收结束！", this.client.getProviderTcp().getTcpDesc());
     }
 
@@ -306,10 +284,10 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      * 关闭文件输出流
      */
     private void closeOutputStream() {
-        if (this.outputStream != null) {
+        if (NettyDataCacheUtil.outputStream != null) {
             try {
-                this.outputStream.flush();
-                this.outputStream.close();
+                NettyDataCacheUtil.outputStream.flush();
+                NettyDataCacheUtil.outputStream.close();
             } catch (IOException e) {
                 e.printStackTrace();
             }
