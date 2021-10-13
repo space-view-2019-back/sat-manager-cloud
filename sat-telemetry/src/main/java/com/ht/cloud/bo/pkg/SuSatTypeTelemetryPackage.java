@@ -240,7 +240,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 if (ProcIdTypeEnum.TEMPERATURE == procId || ProcIdTypeEnum.CURVE == procId || ProcIdTypeEnum.COMPLEMENT_CURVE == procId) { // 温度/曲线
                     // 转为无符号整形
                     unhandledParamValue = (double) Long.parseLong(rawValueBin, 2);
-                } else if (ProcIdTypeEnum.FLOAT == procId) {
+                } else {
                     // 转为float
                     unhandledParamValue = Double.valueOf(HexUtil.radixStr2Float(rawValueBin, 2));
                 }
