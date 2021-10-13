@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.alibaba.nacos.api.config.filter.IFilterConfig;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -548,7 +547,7 @@ public class UserSubscribeController {
     public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
-        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(paramIds.size()>0,RUserSubscribe::getParamId, paramIds).list();
+        List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(paramIds.size() > 0, RUserSubscribe::getParamId, paramIds).list();
         userParams.forEach(userParam -> {
             if (null != isPushPara) {
                 userParam.setIsParamErrorAlarm(isPushPara);
@@ -570,7 +569,7 @@ public class UserSubscribeController {
         Long userId = AuthUtil.getUserInfo(request).getId();
         List<Long> satIds = new ArrayList<>();
         List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
-        if (userSatellites.size() == 0){
+        if (userSatellites.size() == 0) {
             return CommonResponse.success("当前用户未订阅卫星");
         }
         for (RUserSatellite userSatellite : userSatellites) {
@@ -611,23 +610,27 @@ public class UserSubscribeController {
         List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         List<BParam> params = new ArrayList<>();
         userSubscribes.forEach(userSubscribe -> {
-            BParam param ;
-            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,String.valueOf(userSubscribe.getParamId()));
-            if (null != paramObj){
-                param = JacksonUtil.parseObject(paramObj.toString(),BParam.class);
+            BParam param;
+            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(userSubscribe.getParamId()));
+            if (null != paramObj) {
+                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+            } else {
+                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+            }
+            if (null != param){
                 param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
                 param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
-                Object satelliteObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE,param.getSatelliteId().toString());
-                if (null != satelliteObj){
-                    BSatellite satellite = JacksonUtil.parseObject(satelliteObj.toString(),BSatellite.class);
-                    if (null != satellite){
+                Object satelliteObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, param.getSatelliteId().toString());
+                if (null != satelliteObj) {
+                    BSatellite satellite = JacksonUtil.parseObject(satelliteObj.toString(), BSatellite.class);
+                    if (null != satellite) {
                         param.setSatelliteName(satellite.getCnName());
                     }
                 }
-                Object paramRuleObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID,param.getId().toString());
+                Object paramRuleObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, param.getId().toString());
                 if (null != paramRuleObj) {
-                    BParamRule paramRule = JacksonUtil.parseObject(paramRuleObj.toString(),BParamRule.class);
-                    if (null != paramRule){
+                    BParamRule paramRule = JacksonUtil.parseObject(paramRuleObj.toString(), BParamRule.class);
+                    if (null != paramRule) {
                         param.setParamRuleDesc(paramRule.getRuleDesc());
                     }
                 }
@@ -765,35 +768,46 @@ public class UserSubscribeController {
     @RequestMapping("/queryAllGroup")
     public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryAllGroup(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        Map<Long,List<BPackage>> packageMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        Map<Long, List<BPackage>> packageMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
         List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).list();
         for (RUserSubscribeGroup userSubscribeGroup : userSubscribeGroups) {
             Long groupId = userSubscribeGroup.getId();
             List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getGroupId, groupId).list();
             List<BParam> params = new ArrayList<>();
             for (RUserSubscribe userSubscribe : userSubscribes) {
+                BParam param;
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, userSubscribe.getParamId().toString());
-                BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
-                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
-                param.setIsSubscribed(true);
-                param.setIsCompareWithPrevious(null);
-                Object logObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, userSubscribe.getParamId().toString());
-                if (null != logObj) {
-                    List<SServiceLog> paramDataList = JacksonUtil.parseObject(logObj.toString(), new TypeReference<List<SServiceLog>>() {
-                    });
-                    param.setErrorCount(paramDataList.size());
+                if (null != obj) {
+                    param = JacksonUtil.parseObject(obj.toString(), BParam.class);
                 } else {
-                    param.setErrorCount(0);
+                    param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
                 }
-                param.setSatelliteName(satellite.getCnName());
-                String paraCode = param.getParaCode().substring(0,2);
-                List<BPackage> packages = packageMap.get(param.getSatelliteId());
-                for (BPackage aPackage : packages) {
-                    if (paraCode.equals(aPackage.getPkgCode())){
-                        param.setPackageName(aPackage.getPkgCode()+aPackage.getPkgDesc());
+                if (null != param) {
+                    BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
+                    param.setIsSubscribed(true);
+                    param.setIsCompareWithPrevious(null);
+                    Object logObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, userSubscribe.getParamId().toString());
+                    if (null != logObj) {
+                        List<SServiceLog> paramDataList = JacksonUtil.parseObject(logObj.toString(), new TypeReference<List<SServiceLog>>() {
+                        });
+                        param.setErrorCount(paramDataList.size());
+                    } else {
+                        param.setErrorCount(0);
                     }
+                    param.setSatelliteName(satellite.getCnName());
+                    String paraCode = param.getParaCode().substring(0, 2);
+                    List<BPackage> packages = packageMap.get(param.getSatelliteId());
+                    for (BPackage aPackage : packages) {
+                        if (paraCode.equals(aPackage.getPkgCode())) {
+                            param.setPackageName(aPackage.getPkgCode() + aPackage.getPkgDesc());
+                        }
+                    }
+                    params.add(param);
+                } else {
+                    param = new BParam();
+                    param.setId(userSubscribe.getParamId());
+                    params.add(param);
                 }
-                params.add(param);
             }
             userSubscribeGroup.setParams(params);
         }
@@ -863,14 +877,11 @@ public class UserSubscribeController {
                 param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
             }
             Object obj = dataMap.get(userSubscribe.getParamId().toString());
-            BParamData paramData;
+            BParamData paramData = new BParamData();
             if (null != obj) {
                 paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
-            } else {
-                paramData = paramDataService.lambdaQuery().eq(BParamData::getParamId, userSubscribe.getParamId()).orderByDesc(BParamData::getInsertTime)
-                        .last("limit 1 offset 0").one();
             }
-            if (null != param && null != paramData){
+            if (null != param && null != paramData) {
                 paramData.setParaCode(param.getParaCode());
                 paramData.setParaName(param.getParaName());
                 subscribeData.add(paramData);
