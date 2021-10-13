@@ -716,6 +716,191 @@ public class InstructionController {
         });
         return CommonResponse.success(telemetryPlan);
     }
+    
+    /**
+     * 插入指令
+     */
+    @RequestMapping(value = "/insertBlindBlockIns")
+    public CommonResponse<Object> insertBlindBlockIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
+            , @RequestParam("insInfo") String insInfo, Long stationId, Long satelliteId) {
+        String redisKey = "blindAddTelemetryPlanIns" + telemetryPlanId;
+        if (redisService.hasKey(redisKey)) {
+            return CommonResponse.error(telemetryPlanId + "正在发送指令，请等待处理完成。。");
+        }
+        InsertInsCustomBlockVo dataBlock = JacksonUtil.parseObject(insInfo, InsertInsCustomBlockVo.class);
+        
+        boolean needChangeSta = false,isNew = false;
+        BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
+        if (null == telemetryPlan && null == stationId) {
+            return CommonResponse.error("圈次ID错误" + telemetryPlanId);
+        }
+        BStation station = null;
+//        List<BProvider> pList  =   providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
+        String telemetryKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);;
+        boolean isIng = ObjectUtils.isNotEmpty(redisService.get(telemetryKey));
+        if (!isIng) {
+            // 没有过境 ，查询前后30分钟的数据
+            LocalDateTime now = DateUtil.nowWithoutMillisecond();
+            List<BTelemetryPlan> planList =
+                telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satelliteId)
+                    .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
+                    .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(30), now.plusMinutes(30))
+                    .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+            if (CollectionUtils.isEmpty(planList)) {
+                if(null == stationId) {
+                    return CommonResponse.error("未有遥测信息，请选择地面站");
+                }
+                station =stationService.lambdaQuery().eq(BStation::getId, stationId).isNotNull(BStation::getBitMark).one();
+                if (null == station) {
+                    return CommonResponse.error("地面站不存在或标识配置错误，请检查");
+                }
+                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId)
+                    .isNotNull(BSatellite::getStationCatalogNumber).one();
+                if(null == satellite) {
+                    return CommonResponse.error("卫星ID错误，请检查");
+                }
+                //自主发送，创建圈次
+                telemetryPlan = new BTelemetryPlan();
+                telemetryPlan.setScheduledStartTime(now);
+                telemetryPlan.setScheduledEndTime(now.plusMinutes(30));
+                telemetryPlan.setActualStartTime(now);
+                telemetryPlan.setIsAutoAdd(true);
+                telemetryPlan.setSatelliteId(satelliteId);
+                telemetryPlan.setCode(satellite.getEnName().toUpperCase() + "_" + DateUtil.format(now, "yyMMddHHmm"));
+                telemetryPlan.setUpdateTime(now);
+                telemetryPlan.setStatus(TaskStatusEnum.NORMAL.getStatus());
+                telemetryPlan.setIsAutoAdd(true);
+                telemetryPlan.setReceiveStationId(stationId);
+                telemetryPlan.setSendStationId(stationId);
+                telemetryPlanService.save(telemetryPlan);
+                log.info("自动添加圈次", telemetryPlan.getId());
+                isNew = true;
+            } else {
+                telemetryPlan = planList.get(0);
+                if (null != stationId) {
+                    station = stationService.lambdaQuery().eq(BStation::getId, stationId)
+                        .isNotNull(BStation::getBitMark).one();
+                    if (null == station) {
+                        return CommonResponse.error("地面站不存在或标识配置错误，请检查");
+                    }
+                }
+            }
+            telemetryPlan.setSendStation(station);
+        }else {
+            if(null != stationId) {
+                station =stationService.lambdaQuery().eq(BStation::getId, stationId).isNotNull(BStation::getBitMark).one();
+                if (null == station) {
+                    return CommonResponse.error("地面站不存在或标识配置错误，请检查");
+                }
+            }
+            telemetryPlan.setSendStation(station);
+        }
+        needChangeSta = null != stationId && !telemetryPlan.getSendStationId().equals(stationId);
+        telemetryPlan.setSendStation(station);
+        
+        if(telemetryPlan.getSendStation() == null) {
+            station = stationService.lambdaQuery().eq(BStation::getId,telemetryPlan.getSendStationId()).one();
+            if (null == station) {
+                return CommonResponse.error("数据错误，请检查站点");
+            }
+            telemetryPlan.setSendStation(station);
+        }
+        telemetryPlanId =  telemetryPlan.getId();
+        station = telemetryPlan.getSendStation();
+        telemetryKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+        Object objData = redisService.get(telemetryKey);
+        int sort = 0;
+        if (ObjectUtils.isNotEmpty(objData)) {
+            InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+            if (null != thread) {
+                if(!thread.isCanBlindSend() && !thread.isSuspend()) {
+                    return CommonResponse.error("请先暂停队列再盲发指令。。");
+                }
+                RTelemetryPlanInstruction curIns =  thread.getNodeInstruction(InsInsertTypeEnum.FIRST_NODE);
+                sort = curIns == null ? 0: curIns.getSort();
+            }
+        }
+        Duration duration = Duration.between(LocalDateTime.now(), telemetryPlan.getScheduledStartTime());
+        if (duration.toMinutes() > 30) {
+            return CommonResponse.error("计划开始时间： " + DateUtil.formatLocalDateTime(telemetryPlan.getScheduledStartTime()) + " ， 30分钟内可盲发指令");
+        } else if (duration.toMinutes() < 0 && null != telemetryPlan.getScheduledEndTime()) {
+            Duration duration2 = Duration.between(telemetryPlan.getScheduledEndTime(), LocalDateTime.now());
+            if (duration2.toMinutes() > 30) {
+                return CommonResponse.error("计划结束时间： " + DateUtil.formatLocalDateTime(telemetryPlan.getScheduledEndTime()) + " ，30分钟内可盲发指令");
+            }
+        }
+        /* 实体生成 */
+        RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
+        if (sort == 0) {
+            RTelemetryPlanInstruction curIns = telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .ne(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                .orderByAsc(RTelemetryPlanInstruction::getSort).last("limit 1 offset 0").one();
+            sort = curIns == null ? 0: curIns.getSort();
+        }
+        log.info("{} 数据库圈次指令当前顺序为：{}",telemetryPlanId,sort);
+        ety.setInstructionType(dataBlock.getInsType());
+        ety.setContent(dataBlock.getContent());
+        ety.setInstructionId(null);
+        ety.setDescription(dataBlock.getDescription());
+        ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        ety.setInsertTime(LocalDateTime.now());
+        ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
+        ety.setInstructionSendType(InsSendTypeEnum.BLIND_SEND.getInsertType());
+        ety.setSort(sort + 1);
+        ety.setTelemetryPlanId(telemetryPlanId);
+        ety.setTaskType(telemetryPlan.getTaskType());
+        ety.setTaskId(telemetryPlanId);
+        ety.setSendType(2);
+        try {
+            CommonResponse<String> generateRet = generateInstruction(telemetryPlan.getSatelliteId(), dataBlock.getContent(), dataBlock.getInsType());
+            if (!generateRet.isStatus()) {
+                return CommonResponse.error(generateRet.getMsg());
+            }
+            ety.setContentBlock(generateRet.getInfo());
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+            return CommonResponse.error("指令包装错误，请检查");
+        }
+        /* 更新当前插入节点之后的指令排序 */
+        telemetryPlanInstructionService.updateTelemetryPlanInstruction(sort, 1, telemetryPlanId);
+        telemetryPlanInstructionService.save(ety);
+        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
+        if (null == thread) {
+            InstructionDataMessage data = new InstructionDataMessage();
+            data.setSatelliteName(telemetryPlanId.toString());
+            data.setTelemetryPlanId(telemetryPlanId);
+            data.setSatelliteId(telemetryPlan.getSatelliteId());
+            data.setProviderId(station.getProviderId());
+            data.setSatelliteName(telemetryPlan.getSatelliteId().toString());
+            thread = new InstructionSendThread(data);
+            thread.init(false);
+            InstructionSendCenter.satIdSendThreadMap.put(telemetryPlanId, thread);
+        }
+        thread.setProId(station.getProviderId());
+        // 目标地址
+        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, telemetryPlan.getSatelliteId());
+        /*1.没有遥测，没有指定地面站，使用圈次指定的站
+         *2.没有/有遥测，指定地面站，使用指定的站
+         *3.有遥测，没有指定地面站，使用供应商遥测来源的站点*/
+        if(needChangeSta) {
+            //避免接收遥测,影响站点赋值
+            redisService.set(statcionKey.concat("lock"), station.getProviderId());
+            if(!isNew) {
+                telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId())
+                .set(BTelemetryPlan::getUpdateTime, LocalDateTime.now())
+                .eq(BTelemetryPlan::getId, telemetryPlan.getId()).update();
+            }
+        }
+        redisService.set(statcionKey.concat("send"), station.getBitMark());
+        log.info("插入盲发指令块： {},指定地面站：{}",ety.getId(),station.getBitMark());
+        final  InstructionSendThread exThread = thread;
+        final BStation exStation = station;
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            exThread.blindAddTelemetryPlanIns(ety,exStation);  
+        });
+        return CommonResponse.success(telemetryPlan);
+    }
 
 
     @RequestMapping(value = "/test")

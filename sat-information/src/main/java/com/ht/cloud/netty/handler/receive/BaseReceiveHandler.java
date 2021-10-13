@@ -100,6 +100,7 @@ public class BaseReceiveHandler extends BaseHandler {
             try {
                 this.onReceiveBegin(factory);
             }catch (Exception e) {
+                log.error(e.getMessage(),e);
                 ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
             }
         }
@@ -165,17 +166,15 @@ public class BaseReceiveHandler extends BaseHandler {
         String warningMsg = MarkdownUtil.generateBoldContent(title);
         DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), warningMsg, DingTalkLogEnum.EXIT_ENTRY.getValue());
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(factory.getSatellite().getId())), msg);
-        log.info("{} 发送遥测参数接收开始消息到钉钉", satellite.getCnName());
-
+        log.info("{}#{} 发送遥测参数接收开始消息到钉钉",factory.getProvider().getName(),satellite.getCnName());
+        //标识当前卫星所属的接收serviceID
+        ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,satellite.getId()),factory.getServiceId());
         BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(), getClient().getProviderTcp().getSatelliteId());
         /*遥测圈次为空*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
         if (!ServiceUtil.util.redisService.hasKey(telemetryKey)) {
             //标识圈次开始信息
             ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID,factory.getProvider().getId(),satellite.getId()),"1");
-            
-            //标识当前卫星所属的接收service
-            ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,satellite.getId()),factory.getServiceId());
             
             Long telemetryId = null;
             /* 找到本圈次 */
