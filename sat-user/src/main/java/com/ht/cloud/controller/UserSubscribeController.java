@@ -635,6 +635,8 @@ public class UserSubscribeController {
                     }
                 }
                 params.add(param);
+            }else {
+                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
             }
         });
         return CommonResponse.success(params);
@@ -803,10 +805,8 @@ public class UserSubscribeController {
                         }
                     }
                     params.add(param);
-                } else {
-                    param = new BParam();
-                    param.setId(userSubscribe.getParamId());
-                    params.add(param);
+                }else {
+                    userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
                 }
             }
             userSubscribeGroup.setParams(params);
