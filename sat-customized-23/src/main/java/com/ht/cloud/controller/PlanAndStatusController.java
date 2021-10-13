@@ -18,8 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -159,7 +157,6 @@ public class PlanAndStatusController {
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
                                 }
-
                                 if ("星下点地理纬度".equals(param.getParaName())) {
                                     latitude = paramData.getParamValueDetail();
                                 } else if ("星下点地理经度".equals(param.getParaName())) {
@@ -172,7 +169,7 @@ public class PlanAndStatusController {
                             if (null != longitude && !"".equals(longitude)) {
                                 arr[1] = longitude;
                             }
-                            map.put("星下点位置", Arrays.toString(arr));
+                            map.put("星下点位置", arr);
                             break;
                         case "SatelliteAttitude":
                         case "LightConditions":
