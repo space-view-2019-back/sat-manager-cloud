@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -52,7 +51,7 @@ public class RunAtStart implements ApplicationRunner {
         for (SUser user : allUser) {
             Long userId = user.getId();
             List<SMenu> allMenu = isMenuService.getMenuByUserId(userId);
-            userIdMenuMap.put(userId.toString(),allMenu.toString());
+            userIdMenuMap.put(userId.toString(),JacksonUtil.toJsonString(allMenu));
         }
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_MENU,userIdMenuMap);
     }
@@ -68,7 +67,7 @@ public class RunAtStart implements ApplicationRunner {
             userId = user.getId();
             List<RUserSubscribe> allSubscribe = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
             if (allSubscribe.size() > 0) {
-                userSubScribeMap.put(userId.toString(),allSubscribe.toString());
+                userSubScribeMap.put(userId.toString(),JacksonUtil.toJsonString(allSubscribe));
             }
         }
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);

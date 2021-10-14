@@ -21,7 +21,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.lang.reflect.Type;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -618,7 +617,10 @@ public class UserSubscribeController {
     @RequestMapping("/subscribableParam")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
+        Map<Object,Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        Object obj = objMap.get(userId.toString());
+        List<RUserSubscribe> userSubscribes = JacksonUtil.parseObject(obj.toString(), new TypeReference<List<RUserSubscribe>>() {
+        });
         List<BParam> params = new ArrayList<>();
         userSubscribes.forEach(userSubscribe -> {
             BParam param = new BParam();
