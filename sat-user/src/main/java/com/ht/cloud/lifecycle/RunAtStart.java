@@ -46,17 +46,15 @@ public class RunAtStart implements ApplicationRunner {
     //缓存用户所拥有的菜单信息到Redis
     public void cacheUserMenu() {
         //获取所有userId
-        Long userId = null;
         List<SUser> allUser = userService.list();
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_MENU);
+        Map<String, String> userIdMenuMap = new HashMap<>();
         for (SUser user : allUser) {
-            userId = user.getId();
+            Long userId = user.getId();
             List<SMenu> allMenu = isMenuService.getMenuByUserId(userId);
-            Map<Long, List<SMenu>> userIdMenuMap = allMenu.stream().collect(Collectors.groupingBy(SMenu::getUserId));
-            userIdMenuMap.forEach((uId, menuList) -> {
-                redisService.del(RedisGlobalConstant.HASH_SMC_USER_MENU);
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU, uId.toString(), JacksonUtil.toJsonString(menuList));
-            });
+            userIdMenuMap.put(userId.toString(),allMenu.toString());
         }
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_MENU,userIdMenuMap);
     }
 
     //缓存用户订阅信息到Redis
@@ -64,17 +62,16 @@ public class RunAtStart implements ApplicationRunner {
         //获取所有userId
         Long userId = null;
         List<SUser> allUser = userService.list();
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        Map<String,String> userSubScribeMap  = new HashMap<>();
         for (SUser user : allUser) {
             userId = user.getId();
-            List<RUserSubscribe> allSubscribe = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId,userId).list();
-            if (allSubscribe.size()>0){
-                Map<Long, List<RUserSubscribe>> userParamMap = allSubscribe.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
-                userParamMap.forEach((uId, paramList) -> {
-                    redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
-                    redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
-                });
+            List<RUserSubscribe> allSubscribe = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
+            if (allSubscribe.size() > 0) {
+                userSubScribeMap.put(userId.toString(),allSubscribe.toString());
             }
         }
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
     }
 
     //缓存用户到Redis

@@ -85,13 +85,14 @@ public class PlanAndStatusController {
                             for (Long id : ids) {
                                 BParam param = new BParam();
                                 BParamData paramData = new BParamData();
-                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,String.valueOf(id));
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
                                 Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
-                                if (null != paramObj){
-                                    param = JacksonUtil.parseObject(paramObj.toString(),BParam.class);
-                                }else {
-                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
                                 }
+//                                else {
+//                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
+//                                }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
                                     Double paramValue = paramData.getParamValue();
@@ -115,16 +116,19 @@ public class PlanAndStatusController {
                                 BParamData paramData = new BParamData();
                                 if (null != paramObj) {
                                     param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-                                }else {
-                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
                                 }
+//                                else {
+//                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
+//                                }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
                                 }
-                                if (param.getParaName().equals("固存回放地址")) {
-                                    playback = paramData.getParamValue();
-                                } else if (param.getParaName().equals("固存记录地址")) {
-                                    playback = paramData.getParamValue();
+                                if (null != param.getParaName() && null != paramData.getParamValue()) {
+                                    if (param.getParaName().equals("固存回放地址")) {
+                                        playback = paramData.getParamValue();
+                                    } else if (param.getParaName().equals("固存记录地址")) {
+                                        playback = paramData.getParamValue();
+                                    }
                                 }
                             }
                             Double dataTransmissionStatus = 0.0;
@@ -151,9 +155,10 @@ public class PlanAndStatusController {
                                 Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
                                 if (null != paramObj) {
                                     param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-                                }else {
-                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
                                 }
+//                                else {
+//                                    param = paramService.lambdaQuery().eq(BParam::getId,id).one();
+//                                }
                                 if (null != paramDataObj) {
                                     paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
                                 }
@@ -174,10 +179,18 @@ public class PlanAndStatusController {
                         case "SatelliteAttitude":
                         case "LightConditions":
                             for (Long id : ids) {
-                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+//                                BParam param = paramService.lambdaQuery().eq(BParam::getId, id).one();
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
                                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
                                 if (null != obj) {
-                                    BParamData paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
+                                    paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
+                                }
+                                if (null != param && null != paramData) {
                                     map.put(param.getParaName(), paramData.getParamValueDetail());
                                 }
                             }
@@ -399,7 +412,8 @@ public class PlanAndStatusController {
                         .one();
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, station.getProviderId().toString());
+                Object obj = redisService.hGet(linkKey, 8 + "@" + 1);
                 station.setConnectionStatus(null != obj);
                 stations.add(station);
             }
@@ -415,7 +429,9 @@ public class PlanAndStatusController {
                         .one();
                 BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, station.getProviderId()).select(BProvider::getName).one();
                 station.setProvider(provider);
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, String.valueOf(station.getProviderId()));
+                String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, station.getProviderId().toString());
+                //获取气象卫星  遥测状态,不为空则链路状态为true
+                Object obj = redisService.hGet(linkKey, 8 + "@" + 1);
                 station.setConnectionStatus(null != obj);
                 stations.add(station);
             }

@@ -21,6 +21,7 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.lang.reflect.Type;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -98,10 +99,12 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allMenu = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
+        Map<String,String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+            userSubScribeMap.put(uId.toString(),paramList.toString());
         });
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
         return CommonResponse.success("订阅成功");
     }
 
@@ -161,11 +164,15 @@ public class UserSubscribeController {
         Long id = userSubScribe.getId();
         userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId, id).remove();
         //刷新用户订阅信息redis缓存
-        List<RUserSubscribe> allMenu = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userSubScribe.getUserId()).list();
-        Map<Long, List<RUserSubscribe>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
+        List<RUserSubscribe> allSubscribe = userSubscribeService.list();
+        Map<Long, List<RUserSubscribe>> userParamMap = allSubscribe.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
+        Map<String,String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+            userSubScribeMap.put(uId.toString(),paramList.toString());
+
         });
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
         /*获取用户信息以及订阅参数信息,方便生成日志*/
         SUser user = userService.lambdaQuery().eq(SUser::getId, userSubScribe.getUserId()).one();
         BParam param = JacksonUtil.parseObject(redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID,
@@ -195,10 +202,12 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allUserPara = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).eq(RUserSubscribe::getIsParamErrorAlarm, true).list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getParamId));
+        Map<String,String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID, uId.toString(), JacksonUtil.toJsonString(paramList));
+            userSubScribeMap.put(uId.toString(),paramList.toString());
         });
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
         //记录用户取消订阅日志
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "取消订阅参数: " + paramNames.toString());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USRE_SUBSCRIPTION, logInfo, userId, null, userId);
@@ -216,12 +225,14 @@ public class UserSubscribeController {
         userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satelliteIds).remove();
         userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getSatelliteId, satelliteIds).remove();
         //刷新用户订阅信息redis缓存
-        List<RUserSubscribe> allUserPara = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).eq(RUserSubscribe::getIsParamErrorAlarm, true).list();
+        List<RUserSubscribe> allUserPara = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
+        Map<String,String> userSubscribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
-            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, uId.toString(), JacksonUtil.toJsonString(paramList));
+            userSubscribeMap.put(uId.toString(),paramList.toString());
         });
+        redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubscribeMap);
         //记录用户取消订阅日志
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         List<String> satNames = new ArrayList<>();
@@ -610,13 +621,14 @@ public class UserSubscribeController {
         List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         List<BParam> params = new ArrayList<>();
         userSubscribes.forEach(userSubscribe -> {
-            BParam param;
+            BParam param = new BParam();
             Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(userSubscribe.getParamId()));
             if (null != paramObj) {
                 param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            } else {
-                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
             }
+//            else {
+//                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+//            }
             if (null != param){
                 param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
                 param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
@@ -629,14 +641,19 @@ public class UserSubscribeController {
                 }
                 Object paramRuleObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, param.getId().toString());
                 if (null != paramRuleObj) {
-                    BParamRule paramRule = JacksonUtil.parseObject(paramRuleObj.toString(), BParamRule.class);
-                    if (null != paramRule) {
-                        param.setParamRuleDesc(paramRule.getRuleDesc());
+                    List<BParamRule> paramRules = JacksonUtil.parseObject(paramRuleObj.toString(), new TypeReference<List<BParamRule>>() {
+                    });
+                    if (paramRules.size()>0){
+                        List<String> paramRuleDescs = new ArrayList<>();
+                        for (BParamRule paramRule : paramRules) {
+                            paramRuleDescs.add(paramRule.getRuleDesc());
+                        }
+                        param.setParamRuleDesc(paramRuleDescs.toString());
                     }
                 }
                 params.add(param);
             }else {
-                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
+//                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
             }
         });
         return CommonResponse.success(params);
@@ -777,13 +794,14 @@ public class UserSubscribeController {
             List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getGroupId, groupId).list();
             List<BParam> params = new ArrayList<>();
             for (RUserSubscribe userSubscribe : userSubscribes) {
-                BParam param;
+                BParam param = new BParam();
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, userSubscribe.getParamId().toString());
                 if (null != obj) {
                     param = JacksonUtil.parseObject(obj.toString(), BParam.class);
-                } else {
-                    param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
                 }
+//                else {
+//                    param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+//                }
                 if (null != param) {
                     BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
                     param.setIsSubscribed(true);
@@ -806,7 +824,7 @@ public class UserSubscribeController {
                     }
                     params.add(param);
                 }else {
-                    userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
+//                    userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
                 }
             }
             userSubscribeGroup.setParams(params);
