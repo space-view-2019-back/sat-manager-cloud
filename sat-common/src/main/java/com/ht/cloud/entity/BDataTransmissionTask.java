@@ -1,16 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -82,7 +81,7 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * 数传文件dat大小
      */
-    private Integer datFileSize;
+    private Long datFileSize;
 
     /**
      * 数传整包数据dat开始帧地址，十六进制字符串
