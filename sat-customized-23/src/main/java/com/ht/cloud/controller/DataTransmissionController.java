@@ -157,12 +157,26 @@ public class DataTransmissionController {
             return CommonResponse.error(e.getMessage());
         }
 
-        /* 获取基础信息 */
-        Long stationId = transmissionTask.getStationId();
-        BStation station = this.stationService.getById(stationId);
-        LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
-        int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
+        /* 获取站点信息 */
+        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        BStation station = null;
+        if (matcher.find()) {
+            /* 若文件名中存在站点标识 */
+            String bitMark = matcher.group(1);
+            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
+            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
+            if (CollectionUtil.isNotEmpty(stations)) {
+                station = stations.get(0);
+                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+            } else {
+                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+            }
+        } else {
+            /* 若文件名中无站点标识 */
+            log.info("检测到数传文件名中不存在地面站标识！");
+            Long stationId = transmissionTask.getStationId();
+            station = this.stationService.getById(stationId);
+        }
 
         if (ObjectUtil.isNull(station)) {
             station = new BStation();
@@ -171,6 +185,11 @@ public class DataTransmissionController {
             station.setLongitude(0.0D);
             station.setLatitude(0.0D);
         }
+
+        /* 获取过境时间信息 */
+        LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
+        int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
 
         /* 生成定位数据 */
         String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
@@ -222,7 +241,12 @@ public class DataTransmissionController {
                 add(newTMxxFile);
             }
         };
-        this.generateDataMetaInfoFile(transmissionTask, station, files);
+
+        try {
+            this.generateDataMetaInfoFile(transmissionTask, station, files);
+        } catch (Exception e) {
+            log.error("发送DataMetaInfo文件到达通知失败");
+        }
 
         /* 发送文件到达通知 */
         try {
