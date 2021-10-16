@@ -14,6 +14,8 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -59,14 +61,14 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
     private Map<String, DataTransmissionFrame> virtualChannelFrameMap;
 
     /**
-     * 异常帧记录日志
-     */
-    private List<BDataTransmissionErrorFrameLog> dataTransmissionErrorFrameLogs;
-
-    /**
-     * 各虚拟信道帧质量信息
+     * 数传数据帧质量信息（仅校验CRC和固定位）
      */
     private FrameQualityInfo frameQualityInfo = new FrameQualityInfo();
+
+    /**
+     * 各虚拟信道帧质量信息（校验帧连续性）
+     */
+    private Map<String, VirtualChannelQualityInfo> virtualChannelQualityInfoMap;
 
     public FileDataTransmissionDataHandler(Long satelliteId, Long taskId, String sourceFilePath, String outputFileFolderPath) {
         super(satelliteId, taskId);
@@ -81,6 +83,7 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         this.loadDataTransmissionFile();
         this.initOutputEnvironment();
         this.initVirtualChannelFrameMap();
+        this.initVirtualChannelQualityInfoMap();
         try {
             this.handleFile();
         } catch (Exception e) {
@@ -131,6 +134,14 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         });
     }
 
+    public void initVirtualChannelQualityInfoMap() {
+        this.virtualChannelQualityInfoMap = new HashMap<>();
+        Map<String, String> handleDetailMap = JacksonUtil.parseObject(super.virtualChannelConfig.getHandleDetail(), HashMap.class);
+        handleDetailMap.forEach((virtualChannel, fileName) -> {
+            this.virtualChannelQualityInfoMap.put(virtualChannel, new VirtualChannelQualityInfo());
+        });
+    }
+
     /**
      * 开始数传文件处理
      */
@@ -148,6 +159,7 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         int dataByteStart = super.effectiveDataConfig.getBitOffset() >> 3;
         int dataByteLen = super.effectiveDataConfig.getBitLength() >> 3;
         int dataByteEnd = dataByteStart + dataByteLen;
+        long logCount = 0;
         while (true) {
             ++frameCount;
             frameQualityInfo.increaseTotalCount();
@@ -174,7 +186,9 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
             frameQualityInfo.increaseRightCount();
             /* 获取虚拟信道标识与当前虚拟信道帧计数 */
             String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
-            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()), 2);
+            Integer frameCountConfigBitLength = super.virtualChannelFrameCountConfig.getBitLength();
+            long frameCountMaxValue = (long) (Math.pow(2, frameCountConfigBitLength) - 1);
+            long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), frameCountConfigBitLength), 2);
             int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()), 2);
             Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
             Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
@@ -192,21 +206,44 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
             /* 判断连续性 */
             DataTransmissionFrame preFrame = this.virtualChannelFrameMap.get(virtualChannel);
             if (preFrame == null) {
-                this.virtualChannelFrameMap.put(virtualChannel, currentFrame);
+                this.virtualChannelQualityInfoMap.get(virtualChannel).increaseRightCount();
             } else {
                 Long preFrameCount = preFrame.getFrameCount();
                 Long currentFrameCount = currentFrame.getFrameCount();
                 if (currentFrameCount != CalculateUtil.circleAdd(preFrameCount, 1, maxFrameCount)) {
-                    /* 判断当前模式，判断是否为回放模式，是否有回放帧地址 */
-                    if (playbackSign == 0) {
-                        /* 回放模式，有回放地址 */
+                    /* 突然归0，可能是做过数据擦除忽略由此导致的帧不连续问题 */
+                    if (currentFrameCount == 0) {
 
                     } else {
-                        /* 直传模式，无回放地址 */
-
+                        /* 虚拟信道帧计数不连续 */
+                        BDataTransmissionErrorFrameLog frameLog = new BDataTransmissionErrorFrameLog();
+                        frameLog.setVirtualChannelCode(virtualChannel);
+                        frameLog.setPreFrameCount(preFrameCount);
+                        frameLog.setNextFrameCount(currentFrameCount);
+                        frameLog.setPreFrameAddress(preFrame.getPlayBackAddress());
+                        frameLog.setNextFrameAddress(playbackAddress);
+                        frameLog.setInsertTime(LocalDateTime.now());
+                        frameLog.setRetransmitFlag(false);
+                        frameLog.setSort(++logCount);
+                        frameLog.setDataTransmissionTaskId(super.dataTransmissionTaskId);
+                        // 计算前后两问题帧之间的序号差
+                        long dValue;
+                        if (currentFrameCount > preFrameCount) {
+                            dValue = currentFrameCount - preFrameCount - 1;
+                        } else {
+                            dValue = currentFrameCount + frameCountMaxValue - preFrameCount - 1;
+                        }
+                        frameLog.setFrameCountDifferentValue(dValue);
+                        this.virtualChannelQualityInfoMap.get(virtualChannel).increaseErrorCount(dValue);
+                        errorFrameLogs.add(frameLog);
+                        log.info("虚拟信道{},帧计数 {}->{} ，不连续...", virtualChannel, preFrameCount, currentFrameCount);
                     }
+                } else {
+                    // log.info("虚拟信道{},帧计数 {}->{} ，连续...", virtualChannel, preFrameCount, currentFrameCount);
+                    this.virtualChannelQualityInfoMap.get(virtualChannel).increaseRightCount();
                 }
             }
+            this.virtualChannelFrameMap.put(virtualChannel, currentFrame);
 
             /* 数据分组 */
             byte[] dataByte = Arrays.copyOfRange(buf, dataByteStart, dataByteEnd);
@@ -227,12 +264,15 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         bufferedInputStream.close();
 
         /* 保存帧质量数据 */
-        double datFileQuality = new BigDecimal(this.frameQualityInfo.getRightCount() / this.frameQualityInfo.getTotalCount()).setScale(4, BigDecimal.ROUND_HALF_DOWN).doubleValue() * 100;
+        double datFileQuality = BigDecimal.valueOf((this.frameQualityInfo.getRightCount() * 100.0) / this.frameQualityInfo.getTotalCount()).setScale(4, RoundingMode.HALF_DOWN).doubleValue();
         ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, super.dataTransmissionTask.getId())
                 .set(BDataTransmissionTask::getDatFileQualityDetail, JacksonUtil.toJsonString(this.frameQualityInfo))
                 .set(BDataTransmissionTask::getDatFileQuality, datFileQuality)
+                .set(BDataTransmissionTask::getVirtualChannelQualityDetail, JacksonUtil.toJsonString(this.virtualChannelQualityInfoMap))
                 .update();
+        /* 保存各虚拟信道不连续帧日志 */
+        ServiceUtil.serviceUtil.dataTransmissionErrorFrameLogService.saveBatch(errorFrameLogs);
         System.out.println("数传数据处理完毕： " + timer.intervalMs());
     }
 
@@ -318,6 +358,23 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
 
         public void increaseErrorCount() {
             ++this.errorCount;
+        }
+    }
+
+    @Data
+    public class VirtualChannelQualityInfo {
+        private Long totalCount = 0L;
+        private Long rightCount = 0L;
+        private Long errorCount = 0L;
+
+        public void increaseRightCount() {
+            ++this.rightCount;
+            ++this.totalCount;
+        }
+
+        public void increaseErrorCount(Long errorNum) {
+            this.errorCount += errorNum;
+            this.totalCount += errorNum;
         }
     }
 }

@@ -160,6 +160,10 @@ public class BDataTransmissionTask implements Serializable {
      */
     private LocalDateTime updateTime;
 
+    /**
+     * 各虚拟信道连续性质量详情（总帧数、连续帧数、不连续帧数）
+     */
+    private String virtualChannelQualityDetail;
     /*==================自定义字段=================*/
     /**
      * 卫星对象

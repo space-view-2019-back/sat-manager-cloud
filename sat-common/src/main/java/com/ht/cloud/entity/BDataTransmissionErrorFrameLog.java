@@ -36,12 +36,12 @@ public class BDataTransmissionErrorFrameLog implements Serializable {
     /**
      * 问题帧前一有效帧序号
      */
-    private Integer preFrameCount;
+    private Long preFrameCount;
 
     /**
      * 问题帧后一有效帧序号
      */
-    private Integer nextFrameCount;
+    private Long nextFrameCount;
 
     /**
      * 问题帧前一有效帧地址
@@ -68,5 +68,18 @@ public class BDataTransmissionErrorFrameLog implements Serializable {
      */
     private LocalDateTime retransmitTime;
 
+    /**
+     * 两问题帧之间的序号差
+     */
+    private Long frameCountDifferentValue;
 
+    /**
+     * 排序
+     */
+    private Long sort;
+
+    /**
+     * 数传任务id
+     */
+    private Long dataTransmissionTaskId;
 }
