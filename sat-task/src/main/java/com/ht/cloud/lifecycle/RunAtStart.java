@@ -35,6 +35,7 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IQuartzService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
 import com.ht.cloud.vo.hy.ReqWorkPlanVo;
@@ -112,7 +113,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定时抓取设备工作计划接口
      */
-   @Scheduled(cron = "0 0/10 * * * ?")
+   @Scheduled(cron = "0 0/30 * * * ?")
     public void getWorkPlan() {
         BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
         BProviderServiceNotify service =
@@ -133,15 +134,15 @@ public class RunAtStart implements ApplicationRunner {
                     String bitMakr = Long.toHexString(Long.valueOf(planInfo.getDeviceName())).toUpperCase();
                     planInfo.setDeviceName(bitMakr);
                     if("TTC".equals(planInfo.getWorkType())) {
-                        planList.add(getPlanData(planInfo,sat.getId()));
+                        getPlanData(planList ,planInfo,sat.getId(),false);
                     }else if("HDT".equals(planInfo.getWorkType())) {
-                        dataList.add(getTaskData(planInfo,sat.getId()));
+                        getTaskData(dataList,planInfo,sat.getId());
                     }else {
-                        BTelemetryPlan plan = getPlanData(planInfo,sat.getId());
-                        telemetryPlanService.save(plan);
-                        BDataTransmissionTask task =  getTaskData(planInfo,sat.getId());
-                        task.setTelemetryPlanId(plan.getId());
-                        dataList.add(task);
+                        BTelemetryPlan plan = getPlanData(planList,planInfo,sat.getId(),true);
+                        if(null != plan) {
+                            BDataTransmissionTask task =  getTaskData(dataList,planInfo,sat.getId());
+                            task.setTelemetryPlanId(plan.getId());
+                        }
                     }
                 }
                 if(CollectionUtil.isNotEmpty(planList)) {
@@ -155,7 +156,7 @@ public class RunAtStart implements ApplicationRunner {
     }
    
    
-   private BTelemetryPlan getPlanData(BWorkPlans planInfo,Long satId) {
+   private BTelemetryPlan getPlanData(List<BTelemetryPlan> planList,BWorkPlans planInfo,Long satId,boolean isSave) {
        BTelemetryPlan plan = new BTelemetryPlan();
        plan.setId(planInfo.getTaskId());
        plan.setCode(planInfo.getCodeName()+"_"+planInfo.getTaskId());
@@ -178,10 +179,31 @@ public class RunAtStart implements ApplicationRunner {
                plan.setSendStationId(sta.getId());
            }
        }
+       String dateKeyFmt = "SMC:TASK:CHECK:PLAN_TASK:%s_%s@%s";
+       String dateKey = String.format(dateKeyFmt,satId,DateUtil.format(plan.getScheduledStartTime(),"yyyy-MM-dd HH-mm-ss"),DateUtil.format(plan.getScheduledEndTime(),"yyyy-MM-dd HH-mm-ss"));
+       if(null != redisService.get(dateKey)) {
+           log.info("redis 存在 {},跳过数据",dateKey);
+           //时间重复，直接跳过
+           return null;
+       }
+       List<BTelemetryPlan> planCheckList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getScheduledStartTime, plan.getScheduledStartTime())
+           .eq(BTelemetryPlan::getScheduledEndTime, plan.getScheduledEndTime()).list();
+       if(CollectionUtil.isNotEmpty(planCheckList)) {
+           //时间重复，放入缓存，直接跳过
+           log.info("数据库存在 存在 {},跳过数据",dateKey);
+           redisService.set(dateKey, "1", 60*60*24*7);
+           return null;
+       }
+       if(isSave) {
+           telemetryPlanService.save(plan);
+       }
+       //避免重复写库
+       redisService.set(dateKey, "1", 60*60*24*7);
+       planList.add(plan);
        return plan;
    }
    
-   private BDataTransmissionTask getTaskData(BWorkPlans planInfo,Long satId) {
+   private BDataTransmissionTask getTaskData(List<BDataTransmissionTask> dataList,BWorkPlans planInfo,Long satId) {
        BDataTransmissionTask plan = new BDataTransmissionTask();
        plan.setId(planInfo.getTaskId());
        plan.setActualStartTime(planInfo.getStartTime());
@@ -202,6 +224,24 @@ public class RunAtStart implements ApplicationRunner {
                plan.setStationId(sta.getId());
            }
        }
+       String dateKeyFmt = "SMC:TASK:CHECK:DATA_TASK:%s_%s@%s";
+       String dateKey = String.format(dateKeyFmt,satId,DateUtil.format(plan.getScheduledStartTime(),"yyyy-MM-dd HH-mm-ss"),DateUtil.format(plan.getScheduledEndTime(),"yyyy-MM-dd HH-mm-ss"));
+       if(null != redisService.get(dateKey)) {
+           log.info("redis 存在 {},跳过数据",dateKey);
+           //时间重复，直接跳过
+           return null;
+       }
+       List<BDataTransmissionTask> planCheckList =  dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getScheduledStartTime, plan.getScheduledStartTime())
+           .eq(BDataTransmissionTask::getScheduledEndTime, plan.getScheduledEndTime()).list();
+       if(CollectionUtil.isNotEmpty(planCheckList)) {
+           //时间重复，放入缓存，直接跳过
+           log.info("数据库存在 存在 {},跳过数据",dateKey);
+           redisService.set(dateKey, "1", 60*60*24*7);
+           return null;
+       }
+       //避免重复写库
+       redisService.set(dateKey, "1", 60*60*24*7);
+       dataList.add(plan);
        return plan;
    }
    
