@@ -120,8 +120,8 @@ public class RunAtStart implements ApplicationRunner {
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.WORK_PLAN.getFunCode()).one();
         ReqWorkPlanVo planVo = new ReqWorkPlanVo();
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        planVo.setEndTime(LocalDateTime.now().plusDays(1));
-        planVo.setStartTime(planVo.getEndTime().minusDays(7));
+        planVo.setEndTime(LocalDateTime.now().plusDays(7));
+        planVo.setStartTime(LocalDateTime.now());
         for (BSatellite sat : satList) {
             planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
             ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);
