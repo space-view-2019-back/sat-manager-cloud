@@ -11,10 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -66,6 +63,8 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IPGBParamRuleService pgBParamRuleService;
 
+    final Long satelliteId = 8L;
+
     @Test
     public void migrateAll() {
         this.migrateBParam();
@@ -80,7 +79,6 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBParam() {
-        final Long satelliteId = 8L;
         List<PGBParam> pgParams = pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
         List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
@@ -189,7 +187,6 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurve() {
-        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurve  */
@@ -213,7 +210,6 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCurvePoint() {
-        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurvePoint  */
@@ -237,7 +233,6 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBPackage() {
-        final Long satelliteId = 8L;
         /* 移除pg原数据 */
         pgBPackageService.lambdaUpdate().eq(PGBPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
@@ -246,7 +241,7 @@ public class SatDataMigrateApplicationTests {
         List<PGBPackage> pgBPackageList = new ArrayList<>();
         msBPkgs.forEach(msBPkg -> {
             PGBPackage tempPGBPackage = new PGBPackage();
-            tempPGBPackage.setId(msBPkg.getGuId());
+            tempPGBPackage.setId(UUID.randomUUID().toString());
             tempPGBPackage.setPkgFlag(msBPkg.getPkgFlag());
             tempPGBPackage.setPkgLen(msBPkg.getPkgLen());
             tempPGBPackage.setPkgDesc(msBPkg.getPkgDesc());
@@ -263,7 +258,6 @@ public class SatDataMigrateApplicationTests {
      */
     @Test
     public void migrateBCommand() {
-        final Long satelliteId = 8L;
         final String indirectInstructionSign = "20060001"; // 间接指令的标志
         /* 移除pg中原数据 */
         pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
@@ -283,19 +277,19 @@ public class SatDataMigrateApplicationTests {
             if (cmdLeng == 0 && StrUtil.isEmpty(cmdContent)) { /* 直接指令 */
                 pgBInstruction.setType(1);
                 pgBInstruction.setContent("");
-                pgBInstruction.setIsDisable(true);
+                pgBInstruction.setIsDisable(msBCommand.getSendFlag() == 1);
                 pgBInstruction.setCategory(cmdCodeHeader);
             } else {
                 /* 间接指令或数据块 */
                 if (cmdLeng == 16 && cmdContent.contains(indirectInstructionSign)) {
                     pgBInstruction.setType(2);
                     pgBInstruction.setContent(cmdContent.substring(18, 26));
-                    pgBInstruction.setIsDisable(false);
+                    pgBInstruction.setIsDisable(msBCommand.getSendFlag() == 1);
                     pgBInstruction.setCategory(cmdCodeHeader);
                 } else {
                     pgBInstruction.setType(3);
                     pgBInstruction.setContent(cmdContent);
-                    pgBInstruction.setIsDisable(false);
+                    pgBInstruction.setIsDisable(msBCommand.getSendFlag() == 1);
                     pgBInstruction.setCategory(cmdCodeHeader);
                 }
             }
@@ -365,10 +359,5 @@ public class SatDataMigrateApplicationTests {
         });
         this.pgBParamRuleService.lambdaUpdate().eq(PGBParamRule::getSatelliteId, satelliteId).remove();
         this.pgBParamRuleService.saveBatch(pgBParamRules);
-    }
-
-    public static void main(String[] args) {
-        String substring = "03E0400F00200600015610AAAAAAFE99".substring(18, 26);
-        System.out.println();
     }
 }
