@@ -447,12 +447,10 @@ public class StationController {
         userMsg.setLabel("站点切换");
         userMsg.setMessage(msg);
         userMsg.setTitle(userMsg.getLabel());
-        
-        // 推送给所有用户
+        //推送给发令权限相关人员
         WebSocketMessage msgInfo =
-            new WebSocketMessage(WebSocketPushEnum.USER, "", JacksonUtil.toJsonString(userMsg));
+            new WebSocketMessage(WebSocketPushEnum.USER, stationService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
-        
     }
 
     /*@RequestMapping("/receiveInfo")

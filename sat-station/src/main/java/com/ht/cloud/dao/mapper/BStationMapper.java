@@ -30,4 +30,13 @@ public interface BStationMapper extends BaseMapper<BStation> {
     @Select("SELECT receive_station_id from b_telemetry_plan  where  id = #{telemetryPlanId}")
     Long getStationId(@Param("telemetryPlanId") Long telemetryPlanId);
 
+    @Select("select array_to_string(array_agg(ur.id),',')"
+        + " from r_user_role ur where "
+        + " ur.role_id in( select "
+            + "distinct(rp.role_id) from "
+        + " r_role_permission rp ,s_permission sp where "
+        + " sp.permission_code in('sendDirectly','manage')"
+        + "and rp.permission_id = sp.id)")
+    String getSendDirectlyUser();
+
 }

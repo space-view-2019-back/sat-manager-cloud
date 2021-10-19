@@ -46,6 +46,7 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TleUtil;
@@ -88,6 +89,9 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     private IBStationService stationService;
+    
+    @Autowired
+    private ISUserService userService;
     
     private List<BSatellite> satelliteList;
     
@@ -274,9 +278,9 @@ public class RunAtStart implements ApplicationRunner {
                             paramMap.put("telemetryPlanId", plan.getId());
                             paramMap.put("stationId", lastStation.getId());
                             userMsg.setParam(JacksonUtil.toJsonString(paramMap));
-                            // 推送给所有用户
+                            // 推送给发令权限相关人员
                             WebSocketMessage msgInfo =
-                                new WebSocketMessage(WebSocketPushEnum.USER, "", JacksonUtil.toJsonString(userMsg));
+                                new WebSocketMessage(WebSocketPushEnum.USER, userService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
                             ServiceUtil.util.rocketMQService
                                 .asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
                             /*标记已经推送提示,避免重复提示 */
