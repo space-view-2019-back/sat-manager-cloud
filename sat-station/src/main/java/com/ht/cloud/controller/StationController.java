@@ -21,7 +21,9 @@ import com.ht.cloud.bo.ClientData;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.Detail;
 import com.ht.cloud.bo.ResponseInfoBO;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BProvider;
@@ -32,6 +34,8 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RSatelliteStation;
 import com.ht.cloud.entity.RStationDetail;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBProviderService;
@@ -44,6 +48,7 @@ import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRSatelliteStationService;
 import com.ht.cloud.service.IRStationDetailService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.HexUtil;
@@ -88,6 +93,9 @@ public class StationController {
     private IRedisService redisService;
     @Autowired
     private IRSatelliteStationService satelliteStationService;
+    
+    @Autowired
+    private RocketMQService rocketMQService;
 
     /**
      * 获取satellite
@@ -369,7 +377,12 @@ public class StationController {
         if (null == telemetryPlanId
             || null ==  stationId) {
             return CommonResponse.error("参数错误！！");
+        }else {
+            
         }
+//        if(telemetryPlanId >1L) {
+//            return CommonResponse.error("参数错误！！");
+//        }
         BTelemetryPlan planInfo =  telemetryPlanService.getById(telemetryPlanId);
         if(ObjectUtil.isEmpty(planInfo)) {
           return CommonResponse.error("圈次ID错误！！");
@@ -394,6 +407,7 @@ public class StationController {
             redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
             redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
             log.info("圈次#{},更新Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+            pushStationMsg(planInfo, staInfo);
         }else {
             //不配，找最近的未过境圈次
             List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
@@ -411,6 +425,7 @@ public class StationController {
                     redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
                     redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
                     log.info("圈次#{},更新即将过境Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+                    pushStationMsg(planInfo, staInfo);
                 }else {
                     return CommonResponse.error("与即将过境圈次不一致，切换失败"); 
                 }
@@ -420,6 +435,24 @@ public class StationController {
         }
         log.info("圈次#{},切换至【{}】",telemetryPlanId,staInfo.getName());
         return CommonResponse.success();
+    }
+    
+    private String  STATION_PORP_MSG="圈次：%s, 遥控站点已切站至【%s】";
+    private void pushStationMsg(BTelemetryPlan planInfo,BStation staInfo) {
+        String msg = String.format(STATION_PORP_MSG, planInfo.getCode(), staInfo.getName());
+        log.info("提示信息==== >>>>>>>>>>>>>>" + msg);
+        RUserMessage userMsg = new RUserMessage();
+        userMsg.setId(1L);
+        userMsg.setMsgType(1);
+        userMsg.setLabel("站点切换");
+        userMsg.setMessage(msg);
+        userMsg.setTitle(userMsg.getLabel());
+        
+        // 推送给所有用户
+        WebSocketMessage msgInfo =
+            new WebSocketMessage(WebSocketPushEnum.USER, "", JacksonUtil.toJsonString(userMsg));
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+        
     }
 
     /*@RequestMapping("/receiveInfo")

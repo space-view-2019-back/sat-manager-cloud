@@ -475,7 +475,8 @@ public class UserSubscribeController {
         userMessage.setTitle(title);
         userMessage.setType(1);
         userMessage.setMessage(content);
-        userMessage.setLable(satellite.getCnName() + " " + "出入境提醒");
+        userMessage.setMsgType(1);
+        userMessage.setLabel(satellite.getCnName() + " " + "出入境提醒");
         WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
         userMessageService.save(userMessage);

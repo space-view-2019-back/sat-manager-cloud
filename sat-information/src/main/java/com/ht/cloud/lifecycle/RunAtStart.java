@@ -1,7 +1,11 @@
 package com.ht.cloud.lifecycle;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -13,14 +17,20 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.SecretKey;
+import com.ht.cloud.bo.StationInfo;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.entity.RUserMessage;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.SecretKeyStatusEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.InstructionFactory;
 import com.ht.cloud.factory.netty.ReceiveFactory;
@@ -32,6 +42,7 @@ import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
@@ -42,6 +53,7 @@ import com.ht.cloud.websocket.WebSocketServer;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.system.HostInfo;
 import lombok.extern.slf4j.Slf4j;
 
@@ -74,6 +86,11 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBFileHistoryService fileHistoryService;
     
+    @Autowired
+    private IBStationService stationService;
+    
+    private List<BSatellite> satelliteList;
+    
     @Override
     public void run(ApplicationArguments args) {
         boolean isTestMode = ServiceUtil.util.isTest();
@@ -81,6 +98,18 @@ public class RunAtStart implements ApplicationRunner {
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
         this.runWebSocketServerFactory(isTestMode);
+        
+        satelliteList = satelliteService.lambdaQuery().list();
+        
+        /*定时每秒扫描地面站状态*/
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            while (true) {
+                for (BSatellite satellite : satelliteList) {
+                    validateStation(satellite);
+                }
+                ThreadUtil.safeSleep(1000);
+            }
+        });
     }
     
     
@@ -185,6 +214,85 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0/10 * * * * ?")
     public void validateSatelliteExit() {
         validateSatelliteStatus(0);
+    }
+    
+    private String STATION_PORP_MSG="圈次：%s, 遥控站点【%s】已经超过(%s 秒),未接收到遥测信息,建议切站至【%s】 !!!";
+    public void validateStation(BSatellite satellite) {
+        /*查询当前圈次*/
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,satellite.getId().toString());
+        Object telemetryIdObj  = redisService.get(telemetryKey);
+        if(ObjectUtil.isNotEmpty(telemetryIdObj)) {
+            //遥测中断，不进行切站提示判断
+            String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
+            if(null == redisService.hGet(satEndKey, SatInfoGlobalConstant.START)) {
+                return;
+            }
+            /*拿到当前圈次接收遥测的站点*/
+            String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryIdObj.toString());
+            Map<Object, Object> satInfoMap = ServiceUtil.util.redisService.hGetAll(tStaKey);
+            /*遥测站点接收数大于1*/
+            if (ObjectUtil.isNotEmpty(satInfoMap) && satInfoMap.keySet().size() > 1) {
+                /* 拿到指令发送站点 */
+                String statcionKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,satellite.getId().toString()).concat("send");
+                String sendStation =  redisService.get(statcionKey).toString();
+                Object satInfoObj =  satInfoMap.get(sendStation);
+                LocalDateTime now = LocalDateTime.now();
+                if(ObjectUtil.isNotEmpty(satInfoObj)) {
+                    StationInfo satInfo = JacksonUtil.parseObject(satInfoObj.toString(),StationInfo.class);
+                    if(ObjectUtil.isNotEmpty(satInfo)) {
+                        /*已经提示，仍未切站，不重复提示*/
+                        if(satInfo.isAlreadyPushMsg()){
+                            return;
+                        }
+                        Duration duration = Duration.between(satInfo.getEndTime(), now);
+                        Long calcSec = Long.valueOf(enumerateService.getEntityByCache("PromptInterval").getValue());
+                        /*最后遥测站点的接收时间，超过指定间隔，通过MQ提示用户*/
+                        if (duration.getSeconds() > calcSec) {
+                            List<StationInfo> satInfoList = new ArrayList<>();
+                            for (Object satKey : satInfoMap.keySet()) {
+                                satInfoList .add(JacksonUtil.parseObject(satInfoMap.get(satKey).toString(), StationInfo.class));
+                            }
+                            satInfoList.sort((a, b) -> b.getEndTime().compareTo(a.getEndTime()));
+                            /*指令发送站点和最近接站点一致，直接返回*/
+                            if(satInfoList.get(0).getBitMark().equals(statcionKey)) {
+                                log.info("指令发送站点和最近接站点一致，直接返回");
+                                return;
+                            }
+                            BTelemetryPlan plan = telemetryPlanService.getById(Long.valueOf(telemetryIdObj.toString()));
+                            BStation insStation = stationService.lambdaQuery().eq(BStation::getBitMark, satInfo.getBitMark()).one();
+                            BStation lastStation = stationService.lambdaQuery().eq(BStation::getBitMark, satInfoList.get(0).getBitMark()).one();
+                            String msg = String.format(STATION_PORP_MSG, plan.getCode(), insStation.getName(), calcSec,
+                                lastStation.getName());
+                            log.info("站点切换提示信息====>>>>>>>>>>>>>>" + msg);
+                            RUserMessage userMsg = new RUserMessage();
+                            userMsg.setId(1L);
+                            userMsg.setLabel("站点切换");
+                            userMsg.setMessage(msg);
+                            userMsg.setMsgType(2);
+                            userMsg.setTitle(userMsg.getLabel());
+                            Map<String,Object> paramMap = new HashMap<>();
+                            paramMap.put("telemetryPlanId", plan.getId());
+                            paramMap.put("stationId", lastStation.getId());
+                            userMsg.setParam(JacksonUtil.toJsonString(paramMap));
+                            // 推送给所有用户
+                            WebSocketMessage msgInfo =
+                                new WebSocketMessage(WebSocketPushEnum.USER, "", JacksonUtil.toJsonString(userMsg));
+                            ServiceUtil.util.rocketMQService
+                                .asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+                            /*标记已经推送提示,避免重复提示 */
+                            satInfo.setAlreadyPushMsg(true);
+                            redisService.hSet(tStaKey, satInfo.getBitMark(), JacksonUtil.toJsonString(satInfo));
+                        }
+                    }
+                
+                }else {
+                    //指令站点，没有收到遥测,写入最近的时间
+                    StationInfo satInfo = new StationInfo(sendStation,now);
+                    satInfo.setEndTime(now);
+                    redisService.hSet(tStaKey, satInfo.getBitMark(), JacksonUtil.toJsonString(satInfo));
+                }
+            }
+        }
     }
     
     private void validateSatelliteStatus(int type) {

@@ -26,6 +26,7 @@ import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBProviderService;
@@ -33,6 +34,7 @@ import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IQuartzService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
@@ -65,6 +67,9 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     private IBProviderService providerService;
+    
+    @Autowired
+    private IDEnumerateService enumerateService;
     
     @Autowired
     private IBStationService stationService;
@@ -115,6 +120,16 @@ public class RunAtStart implements ApplicationRunner {
      */
    @Scheduled(cron = "0 0/30 * * * ?")
     public void getWorkPlan() {
+        DEnumerate  enumConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "AutoGetWorkPlan").one();
+        boolean autoGetWorkPlan = false;
+        if(null != enumConfig) {
+            autoGetWorkPlan = Boolean.valueOf(enumConfig.getValue());
+        }
+        if(!autoGetWorkPlan) {
+            log.info("时抓取设备工作计划接口【关闭】");
+            return;
+        }
+        log.info("时抓取设备工作计划接口【正常】，开始爬取数据");
         BProvider provider = providerService.lambdaQuery().eq(BProvider::getEnName, "HuanYu").one();
         BProviderServiceNotify service =
             providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, provider.getId())
@@ -160,8 +175,6 @@ public class RunAtStart implements ApplicationRunner {
        BTelemetryPlan plan = new BTelemetryPlan();
        plan.setId(planInfo.getTaskId());
        plan.setCode(planInfo.getCodeName()+"_"+planInfo.getTaskId());
-       plan.setActualStartTime(planInfo.getStartTime());
-       plan.setActualEndTime(planInfo.getEndTime());
        plan.setScheduledStartTime(planInfo.getStartTime());
        plan.setScheduledEndTime(planInfo.getEndTime());
        plan.setStatus(planInfo.getStatus());
@@ -206,8 +219,6 @@ public class RunAtStart implements ApplicationRunner {
    private BDataTransmissionTask getTaskData(List<BDataTransmissionTask> dataList,BWorkPlans planInfo,Long satId) {
        BDataTransmissionTask plan = new BDataTransmissionTask();
        plan.setId(planInfo.getTaskId());
-       plan.setActualStartTime(planInfo.getStartTime());
-       plan.setActualEndTime(planInfo.getEndTime());
        plan.setScheduledStartTime(planInfo.getStartTime());
        plan.setScheduledEndTime(planInfo.getEndTime());
        plan.setMaxElevation(Float.valueOf(planInfo.getMaxAngle()));

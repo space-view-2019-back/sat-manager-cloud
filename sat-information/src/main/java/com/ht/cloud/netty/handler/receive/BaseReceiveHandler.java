@@ -104,34 +104,25 @@ public class BaseReceiveHandler extends BaseHandler {
                 ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
             }
         }
-        
-        String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,factory.getSatellite().getId());
-        Object markObj = ServiceUtil.util.redisService.get(markKey);
-        
         //存放最新地面站标识
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey,factory.getStationBitMark());
-        //来自不是同一个serviceID的推送数据，或者是已经锁定推送地面站，都不能改变发送站点的信息
-        if((markObj != null && factory.getServiceId().equals(Long.valueOf(markObj.toString())))
-            && !ServiceUtil.util.redisService.hasKey(statcionKey.concat("lock"))) {
-            ServiceUtil.util.redisService.set(statcionKey.concat("send"),factory.getStationBitMark());
-        }
-        
         /*查询当前圈次*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
         String telemetryId = ServiceUtil.util.redisService.get(telemetryKey).toString();
         
         String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
-        Object satInfo = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION,
-            factory.getStationBitMark());
+        Object satInfo = ServiceUtil.util.redisService.hGet(tStaKey,factory.getStationBitMark());
+        StationInfo info = null;
         if (ObjectUtil.isEmpty(satInfo)) {
-            StationInfo info = new StationInfo(factory.getStationBitMark(), LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(tStaKey, factory.getStationBitMark(), JacksonUtil.toJsonString(info));
+            info = new StationInfo(factory.getStationBitMark(), LocalDateTime.now());
         } else {
-            StationInfo info = JacksonUtil.parseObject(satInfo.toString(), StationInfo.class);
-            info.setEndTime(LocalDateTime.now());
-            ServiceUtil.util.redisService.hSet(tStaKey, factory.getStationBitMark(), JacksonUtil.toJsonString(info));
+            info = JacksonUtil.parseObject(satInfo.toString(), StationInfo.class);
         }
+        info.setEndTime(LocalDateTime.now());
+        info.setAlreadyPushMsg(false);
+        ServiceUtil.util.redisService.hSet(tStaKey, factory.getStationBitMark(), JacksonUtil.toJsonString(info));
+        
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
                 , factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
@@ -175,7 +166,7 @@ public class BaseReceiveHandler extends BaseHandler {
         if (!ServiceUtil.util.redisService.hasKey(telemetryKey)) {
             //标识圈次开始信息
             ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID,factory.getProvider().getId(),satellite.getId()),"1");
-            
+            BTelemetryPlan currentPlan = null;
             Long telemetryId = null;
             /* 找到本圈次 */
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
@@ -186,34 +177,41 @@ public class BaseReceiveHandler extends BaseHandler {
                     .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
             if (plans.size() == 0) {
                 // 该圈次不是计划中圈次
-                BTelemetryPlan plan = new BTelemetryPlan();
-                plan.setScheduledStartTime(now);
-                plan.setScheduledEndTime(now.plusMinutes(30));
-                plan.setActualStartTime(now);
-                plan.setIsAutoAdd(true);
-                plan.setSatelliteId(satellite.getId());
-                plan.setReceiveStationId(0L);
-                plan.setSendStationId(0L);
+                currentPlan = new BTelemetryPlan();
+                currentPlan.setScheduledStartTime(now);
+                currentPlan.setScheduledEndTime(now.plusMinutes(30));
+                currentPlan.setActualStartTime(now);
+                currentPlan.setIsAutoAdd(true);
+                currentPlan.setSatelliteId(satellite.getId());
+                currentPlan.setReceiveStationId(0L);
+                currentPlan.setSendStationId(0L);
                 BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
                 if (null != station) {
-                    plan.setReceiveStationId(station.getId());
-                    plan.setSendStationId(station.getId());
+                    currentPlan.setReceiveStationId(station.getId());
+                    currentPlan.setSendStationId(station.getId());
                 }
                 String enName = satellite.getEnName().toUpperCase();
-                plan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
-                plan.setUpdateTime(now);
-                plan.setIsAutoAdd(true);
-                ServiceUtil.util.telemetryPlanService.save(plan);
-                log.info("{} ,{}该圈次不是计划中圈次，已自动添加", satellite.getCnName(), plan.getId());
-                telemetryId = plan.getId();
+                currentPlan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
+                currentPlan.setUpdateTime(now);
+                currentPlan.setIsAutoAdd(true);
+                ServiceUtil.util.telemetryPlanService.save(currentPlan);
+                log.info("{} ,{}该圈次不是计划中圈次，已自动添加", satellite.getCnName(), currentPlan.getId());
+                telemetryId = currentPlan.getId();
             } else {
-                BTelemetryPlan currentPlan = plans.get(0);
+                currentPlan = plans.get(0);
                 // 该圈次是计划中圈次，记录遥测开始时间
                 telemetryId = currentPlan.getId();
                 ServiceUtil.util.telemetryPlanService.lambdaUpdate().eq(BTelemetryPlan::getId, currentPlan.getId())
                         .set(currentPlan.getActualStartTime() == null, BTelemetryPlan::getActualStartTime, now)
                         .set(BTelemetryPlan::getActualEndTime, null).set(BTelemetryPlan::getUpdateTime, now).update();
                 log.info("{} ,{}是计划中圈次，记录遥测开始时间", satellite.getCnName(), currentPlan.getId());
+            }
+            /* 锁定指定遥控站点,避免自动指令发送出现异常 */
+            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, currentPlan.getSatelliteId());
+            BStation station =  ServiceUtil.util.stationService.getById(currentPlan.getSendStationId());
+            if(null != currentPlan.getSendStationId()) {
+                ServiceUtil.util.redisService.set(statcionKey.concat("lock"), station.getProviderId());
+                ServiceUtil.util.redisService.set(statcionKey.concat("send"), station.getBitMark());
             }
             ServiceUtil.util.redisService.set(telemetryKey, telemetryId);
             /* 唤醒指令发送程序 */

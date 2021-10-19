@@ -29,7 +29,7 @@ public class RUserMessage implements Serializable {
     private Long id;
 
     /**
-     * 消息类型
+     * 提示类型
      * 1 - 正常信息
      * 2 - 警告信息
      * 3 - 错误信息
@@ -48,26 +48,41 @@ public class RUserMessage implements Serializable {
     /**
      * 消息标签
      */
-    private String lable;
+    private String label;
 
     @TableField(exist = false)
     private Long paramId;
+    
+    /**
+     * 消息类型
+     * 1 - 文本信息
+     * 2 - 地面站信息
+     */
+    @TableField(exist = false)
+    private Integer msgType;
 
     @TableField(exist = false)
     private BSatellite satellite;
 
     @TableField(exist = false)
     private BParamData paramData;
+    
+    /**
+     * 数据参数
+     */
+    @TableField(exist = false)
+    private String param;
 
     public RUserMessage() {
     }
 
-    public RUserMessage(Integer type, String title, String message, Long paramId, BSatellite satellite,String lable) {
+    public RUserMessage(Integer type, String title, String message, Long paramId, BSatellite satellite,String label) {
         this.type = type;
         this.title = title;
         this.message = message;
         this.paramId = paramId;
         this.satellite = satellite;
-        this.lable = lable;
+        this.label = label;
+        this.msgType = 1;
     }
 }
