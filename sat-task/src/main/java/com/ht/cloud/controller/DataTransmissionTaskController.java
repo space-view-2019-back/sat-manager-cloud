@@ -77,11 +77,6 @@ public class DataTransmissionTaskController {
             Map<String, String> templateOptions = taskVo.getTemplateOptions();
             String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : null;
 
-            /* 若为已存在的数传任务则删除历史数据 */
-            if (ObjectUtil.isNotNull(id)) {
-                this.delete(id);
-            }
-
             /* 构建数传任务对象 */
             BDataTransmissionTask task = new BDataTransmissionTask();
             long taskId = IdUtil.getSnowflake(1, 1).nextId();
@@ -104,6 +99,9 @@ public class DataTransmissionTaskController {
             dataTransmissionTasks.add(task);
 
             /* 校验对应测控圈次是否存在 */
+            if (ObjectUtil.isNull(telemetryPlanId)) {
+                continue;
+            }
             BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
             if (ObjectUtil.isEmpty(telemetryPlan)) {
                 continue;
@@ -159,6 +157,119 @@ public class DataTransmissionTaskController {
         this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
         return CommonResponse.success();
     }
+
+    /**
+     * 更新数传任务
+     *
+     * @param taskVo 数传任务
+     */
+    @ResponseBody
+    @PostMapping("/update")
+    public CommonResponse<?> update(@RequestBody DataTransmissionTaskVo taskVo) {
+        List<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
+        Long taskId = taskVo.getId();
+        if (ObjectUtil.isEmpty(taskId)) {
+            return CommonResponse.error("未传入数传任务id！");
+        }
+
+        LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
+        LocalDateTime actualStartTime = taskVo.getActualStartTime();
+        LocalDateTime actualEndTime = taskVo.getActualEndTime();
+        Float maxElevation = taskVo.getMaxElevation();
+        Float minElevation = taskVo.getMinElevation();
+        String description = taskVo.getDescription();
+        Long satelliteId = taskVo.getSatelliteId();
+        Long telemetryPlanId = taskVo.getTelemetryPlanId();
+        Long stationId = taskVo.getStationId();
+        Boolean isNeedInstruction = taskVo.getIsNeedInstruction();
+        Long templateId = taskVo.getTemplateId();
+        Map<String, String> templateOptions = taskVo.getTemplateOptions();
+        String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : null;
+
+        /* 更新数传任务对象 */
+        this.dataTransmissionTaskService.lambdaUpdate()
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(ObjectUtil.isNotNull(scheduledStartTime), BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
+                .set(ObjectUtil.isNotNull(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
+                .set(ObjectUtil.isNotNull(scheduledStartTime) && ObjectUtil.isNotNull(scheduledEndTime), BDataTransmissionTask::getScheduledDuration, (int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds())
+                .set(ObjectUtil.isNotNull(actualStartTime), BDataTransmissionTask::getActualStartTime, actualStartTime)
+                .set(ObjectUtil.isNotNull(actualEndTime), BDataTransmissionTask::getActualEndTime, actualEndTime)
+                .set(ObjectUtil.isNotNull(maxElevation), BDataTransmissionTask::getMaxElevation, maxElevation)
+                .set(ObjectUtil.isNotNull(minElevation), BDataTransmissionTask::getMinElevation, minElevation)
+                .set(ObjectUtil.isNotEmpty(templateOptionsJson), BDataTransmissionTask::getInstructionConfig, templateOptionsJson)
+                .set(ObjectUtil.isNotNull(templateId), BDataTransmissionTask::getInstructionTemplateId, templateId)
+                .set(ObjectUtil.isNotEmpty(description), BDataTransmissionTask::getDescription, description)
+                .set(ObjectUtil.isNotNull(telemetryPlanId), BDataTransmissionTask::getTelemetryPlanId, telemetryPlanId)
+                .set(ObjectUtil.isNotNull(stationId), BDataTransmissionTask::getStationId, stationId)
+                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .update();
+
+        /* 删除原数传指令 */
+        this.telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, 1)
+                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
+                .remove();
+
+        /* 校验对应测控圈次是否存在 */
+        if (ObjectUtil.isNull(telemetryPlanId)) {
+            return CommonResponse.success();
+        }
+
+        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isEmpty(telemetryPlan)) {
+            return CommonResponse.error(String.format("测控圈次%s不存在", telemetryPlanId));
+        }
+
+        /* 生成数传指令 */
+        if (!isNeedInstruction) {
+            return CommonResponse.success();
+        }
+        CommonResponse<Object> response = this.satInstructionFeignService.generateTemplateInstruction(
+                satelliteId, templateId
+                , DateUtil.formatByDefault(scheduledStartTime), DateUtil.formatByDefault(scheduledEndTime)
+                , templateOptionsJson);
+        if (!response.isStatus()) {
+            return CommonResponse.error("数传任务指令生成失败，原因为：" + response.getMsg());
+        }
+
+        /* 添加指令到测控圈次指令表中 */
+        List<String> instructionList = (List<String>) response.getInfo();
+        List<LinkedHashMap<String, Object>> instructionTemplates = (List<LinkedHashMap<String, Object>>) this.satInstructionFeignService.getInstructionTemplateDetails(satelliteId, 1).getInfo();
+        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("taskId").equals(templateId.toString())).findFirst().get();
+        List<LinkedHashMap<String, Object>> blockCategoryList = (List<LinkedHashMap<String, Object>>) instructionTemplate.get("blockCategoryList");
+        for (int i = 0, size = instructionList.size(); i < size; i++) {
+            LinkedHashMap<String, Object> blockCategory = blockCategoryList.get(i);
+            /* 获取指令类型 */
+            Integer type = (Integer) blockCategory.get("type");
+            Integer insType = null;
+            if (type == 1) {
+                insType = 4;
+            } else if (type == 2) {
+                insType = 3;
+            }
+            /* 构建圈次指令对象 */
+            RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
+            planInstruction.setInstructionType(insType);
+            planInstruction.setContent(instructionList.get(i));
+            planInstruction.setSort(i + 1);
+            planInstruction.setDescription((String) blockCategory.get("name"));
+            planInstruction.setSendStatus(0);
+            planInstruction.setInsertTime(LocalDateTime.now());
+            planInstruction.setUpdateTime(LocalDateTime.now());
+            planInstruction.setTelemetryPlanId(telemetryPlanId);
+            planInstruction.setTaskType(1);
+            planInstruction.setTaskId(taskId);
+            planInstruction.setSendType(1);
+            planInstruction.setInstructionSendType(1);
+            telemetryPlanInstructions.add(planInstruction);
+        }
+
+        /* 数传任务及数传任务指令入库 */
+        this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
+        return CommonResponse.success();
+    }
+
 
     /**
      * 删除数传任务圈次

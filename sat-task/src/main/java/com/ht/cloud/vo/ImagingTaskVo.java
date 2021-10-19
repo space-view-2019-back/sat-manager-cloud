@@ -3,7 +3,6 @@ package com.ht.cloud.vo;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.BImagingTask;
-import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -94,23 +93,4 @@ public class ImagingTaskVo {
      * 分页条件
      */
     private Page<BImagingTask> page;
-
-    public static void main(String[] args) {
-        ImagingTaskVo imagingTaskVo = new ImagingTaskVo();
-        imagingTaskVo.setType("1,2");
-        imagingTaskVo.setDemandId(1L);
-        imagingTaskVo.setScheduledStartTime(LocalDateTime.now());
-        imagingTaskVo.setScheduledEndTime(LocalDateTime.now().plusMinutes(10));
-        imagingTaskVo.setActualStartTime(LocalDateTime.now());
-        imagingTaskVo.setActualEndTime(LocalDateTime.now().plusMinutes(10));
-        imagingTaskVo.setSatelliteId(9L);
-        imagingTaskVo.setTelemetryPlanId(1439208059340247041L);
-        imagingTaskVo.setIsNeedInstruction(true);
-        imagingTaskVo.setTemplateId(1412652287121297413L);
-        Map<String, String> options = JacksonUtil.parseObject("{\"1412652287121297412\":\"不侧摆\",\"1412652287121297413\":\"1\",\"1412489422196314134\":\"+y侧相机用户选择默认\",\"1412489422196314135\":\"-y侧相机用户选择默认\"}", Map.class);
-        imagingTaskVo.setDescription("我是任务的描述");
-        imagingTaskVo.setTemplateOptions(options);
-        String s = JacksonUtil.toJsonString(imagingTaskVo);
-        System.out.println(s);
-    }
 }
