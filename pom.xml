@@ -17,9 +17,7 @@
         <module>sat-user</module>
         <module>sat-information</module>
         <module>sat-telemetry</module>
-        <module>sat-telemetry-temp</module>
         <module>sat-health-monitor</module>
-        <module>sat-health-monitor-temp</module>
         <module>sat-station</module>
         <module>sat-satellite</module>
         <module>sat-data-transmission</module>
