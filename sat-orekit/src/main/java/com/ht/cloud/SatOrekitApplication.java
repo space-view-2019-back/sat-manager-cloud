@@ -4,7 +4,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * @program: sat-manager-cloud
@@ -16,9 +15,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication
-@EnableScheduling
-public class SatHealthMonitorApplication {
+public class SatOrekitApplication {
     public static void main(String[] args) {
-        SpringApplication.run(SatHealthMonitorApplication.class, args);
+        SpringApplication.run(SatOrekitApplication.class, args);
     }
 }

@@ -2,6 +2,7 @@ package com.ht.cloud.config;
 
 import org.springframework.context.annotation.Configuration;
 
+
 @Configuration
-public class RedisConfig extends BaseRedisConfig {
+public class MybatisPlusConfig extends BaseMybatisPlusConfig {
 }

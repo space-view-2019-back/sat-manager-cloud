@@ -1,18 +1,16 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BSatellite;
-import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BSatellite;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
- * @author JiachengLai
- * @since 2021-03-22
+ * @author LJH
+ * @since 2021-04-30
  */
-@DS("pgtest")
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
 
 }

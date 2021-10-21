@@ -1,16 +1,16 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BSatellite;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BSatellite;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
- * @author JiachengLai
- * @since 2021-03-22
+ * @author LJH
+ * @since 2021-04-30
  */
 public interface IBSatelliteService extends IService<BSatellite> {
-
+    BSatellite getSatellite(Long id);
 }

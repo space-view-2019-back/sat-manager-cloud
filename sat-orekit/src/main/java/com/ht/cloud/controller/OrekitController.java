@@ -160,6 +160,10 @@ public class OrekitController {
             return CommonResponse.error("成像可见性分析目标点为空！");
         }
 
+        /* 北京时间转UTC */
+        scheduledStartTime = scheduledStartTime.minusHours(8);
+        scheduledEndTime = scheduledEndTime.minusHours(8);
+
         /* 卫星数据校验 */
         Map<Long, BSatellite> idSatelliteMap = this.satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         for (Long satelliteId : satelliteIds) {
@@ -185,6 +189,8 @@ public class OrekitController {
         List<List<AreaVisibleDetail>> result = new ArrayList<>();
         final String[] errorMessage = {""};
         for (Long satelliteId : satelliteIds) {
+            LocalDateTime finalScheduledStartTime = scheduledStartTime;
+            LocalDateTime finalScheduledEndTime = scheduledEndTime;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
@@ -192,7 +198,7 @@ public class OrekitController {
                     BSatellite satellite = idSatelliteMap.get(satelliteId);
                     Double verticalAngle = satellite.getVerticalAngle();
                     Double horizontalAngle = satellite.getHorizontalAngle();
-                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysis(yawAngle, verticalAngle, horizontalAngle, target, tle, scheduledStartTime, scheduledEndTime);
+                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysis(yawAngle, verticalAngle, horizontalAngle, target, tle, finalScheduledStartTime, finalScheduledEndTime);
                     analysis.stream().forEach(e -> e.setSatelliteId(satelliteId));
                     result.add(analysis);
                 } catch (InvalidEventException e) {
