@@ -192,7 +192,7 @@ public class OrekitController {
                     BSatellite satellite = idSatelliteMap.get(satelliteId);
                     Double verticalAngle = satellite.getVerticalAngle();
                     Double horizontalAngle = satellite.getHorizontalAngle();
-                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.analysis(yawAngle, verticalAngle, horizontalAngle, target, tle, scheduledStartTime, scheduledEndTime);
+                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysis(yawAngle, verticalAngle, horizontalAngle, target, tle, scheduledStartTime, scheduledEndTime);
                     analysis.stream().forEach(e -> e.setSatelliteId(satelliteId));
                     result.add(analysis);
                 } catch (InvalidEventException e) {
