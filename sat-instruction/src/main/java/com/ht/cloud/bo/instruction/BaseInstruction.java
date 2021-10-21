@@ -91,12 +91,12 @@ public abstract class BaseInstruction {
     /**
      * 根据指令模板和指令配置生成程控指令块（遥控注入数据）
      *
-     * @param templateId          b_instruction_template表id
+     * @param categoryId          块种类表id
      * @param startTime           任务开始时间
      * @param endTime             任务结束时间
      * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
      */
-    public abstract String generateInstructionBlock(Long templateId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
+    public abstract String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
 
     /**
      * 生成程控数据块（遥控注入数据）
