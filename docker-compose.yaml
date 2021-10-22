@@ -117,3 +117,12 @@ services:
       options:
         max-size: "300m"
 
+  sat-orekit:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-orekit:latest
+    build:
+      context: ./sat-orekit
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
