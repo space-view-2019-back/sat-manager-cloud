@@ -119,7 +119,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定时抓取设备工作计划接口
      */
-   @Scheduled(cron = "0 0/1 * * * ?")
+   @Scheduled(cron = "0 0/30 * * * ?")
     public void getWorkPlan() {
         DEnumerate  enumConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "AutoGetWorkPlanInfo").one();
         boolean autoGetWorkPlan = false;
