@@ -285,13 +285,12 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void doIfContinuous() {
         /* 如果遥测帧连续 */
-        if (this.isContinuous() && StrUtil.isNotEmpty(remainingData)) {
-            if (!remainingData.startsWith("10101010") ||
-                    !remainingData.endsWith("10101010") ||
-                    !StrUtil.isEmpty(remainingData.replaceAll("10101010", ""))) {
+        if (this.isContinuous()) {
+            String preFrameRemainingData = this.preFrame.getRemainingData();
+            if (StrUtil.isNotEmpty(preFrameRemainingData)
+                    && StrUtil.isNotEmpty(preFrameRemainingData.replaceAll("10101010", ""))) {
                 // 与上一遥测帧剩余数据拼接
-                String remainingData = this.preFrame.getRemainingData();
-                this.allPackageData = (remainingData == null ? "" : remainingData) + this.decryptedData;
+                this.allPackageData = (preFrameRemainingData == null ? "" : preFrameRemainingData) + this.decryptedData;
                 return;
             }
         }
@@ -409,7 +408,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 .map(e -> (e.isDelayed() ? "延时" : "实时") + e.getBPackage().getPkgDesc())
                 .collect(Collectors.toList());
 
-        String logInfo = String.format("%s帧%s拆包成功，共拆出%s个包：%s", this.satellite.getCnName(), this.frame, pkgDescList.size(), pkgDescList.toString());
+        String logInfo = String.format("%s帧%s拆包成功，共拆出%s个包：%s", this.satellite.getCnName(), this.frame, pkgDescList.size(), pkgDescList);
         log.info(logInfo);
         SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
     }
