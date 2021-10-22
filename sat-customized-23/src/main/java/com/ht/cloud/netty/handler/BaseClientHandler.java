@@ -221,10 +221,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             }
         }
         /* 找到本圈次 */
+        int threshold = Integer.parseInt(ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("HandleDataTransmissionFileTaskTimeThreshold"));
         if (NettyDataCacheUtil.currentTask == null) {
             List<BDataTransmissionTask> tasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, this.client.getProviderTcp().getSatelliteId())
-                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(10), now.plusMinutes(10))
+                    .between(BDataTransmissionTask::getScheduledStartTime, now.minusMinutes(threshold), now.plusMinutes(threshold))
                     .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                     .list();
 
@@ -236,7 +237,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
-                dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
+                dataTransmissionTask.setDescription("实时数传解析自动创建的圈次");
                 dataTransmissionTask.setSatelliteId(this.client.getProviderTcp().getSatelliteId());
                 dataTransmissionTask.setActualStartTime(NettyDataCacheUtil.receiveStartTime);
                 dataTransmissionTask.setCreateTime(LocalDateTime.now());

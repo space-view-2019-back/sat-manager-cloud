@@ -70,11 +70,29 @@ public class DataTransmissionController {
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
 
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissio" +
+                "`nOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
+
+        /* 获取站点信息 */
+        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        BStation station = null;
+        if (matcher.find()) {
+            /* 若文件名中存在站点标识 */
+            String bitMark = matcher.group(1);
+            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
+            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
+            if (CollectionUtil.isNotEmpty(stations)) {
+                station = stations.get(0);
+                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+            } else {
+                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+            }
+        }
+
         /* 获取对应的数传任务 */
         BDataTransmissionTask transmissionTask;
         int threshold = Integer.parseInt(customizedEnumerate23Service.getValue("HandleDataTransmissionFileTaskTimeThreshold"));
@@ -82,30 +100,34 @@ public class DataTransmissionController {
             /* taskId为空的情况是解文件数传 */
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                    .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station.getId())
                     .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
                     .list();
 
             if (CollectionUtil.isEmpty(transmissionTasks)) {
-                LocalDateTime taskEndTime = taskStartTime.plusMinutes(5);
+                LocalDateTime taskEndTime = taskStartTime.plusMinutes(30);
                 LocalDateTime now = LocalDateTime.now();
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
                 taskId = IdUtil.getSnowflake(1, 1).nextId();
                 dataTransmissionTask.setId(taskId);
                 dataTransmissionTask.setScheduledStartTime(taskStartTime);
                 dataTransmissionTask.setScheduledEndTime(taskEndTime);
-                dataTransmissionTask.setScheduledDuration(300);
+                dataTransmissionTask.setScheduledDuration(1800);
                 dataTransmissionTask.setActualStartTime(taskStartTime);
                 dataTransmissionTask.setActualEndTime(taskEndTime);
-                dataTransmissionTask.setActualDuration(300);
+                dataTransmissionTask.setActualDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
-                dataTransmissionTask.setDescription("系统自动创建的非计划内数传圈次");
+                dataTransmissionTask.setDescription("数传文件解析自动创建的圈次");
                 dataTransmissionTask.setSatelliteId(satelliteId);
                 dataTransmissionTask.setUpdateTime(now);
                 dataTransmissionTask.setCreateTime(now);
                 dataTransmissionTask.setDatFileParseFlag(0);
                 dataTransmissionTask.setInstructionSendFlag(0);
                 dataTransmissionTask.setDatFilePath(sourceFilePath);
+                if (ObjectUtil.isNotNull(station)) {
+                    dataTransmissionTask.setStationId(station.getId());
+                }
                 this.dataTransmissionTaskService.save(dataTransmissionTask);
                 String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务，已自动创建对应任务";
                 log.info(errorInfo);
@@ -116,8 +138,8 @@ public class DataTransmissionController {
                 this.dataTransmissionTaskService.lambdaUpdate()
                         .eq(BDataTransmissionTask::getId, taskId)
                         .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
-                        .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(5))
-                        .set(BDataTransmissionTask::getActualDuration, 300)
+                        .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(30))
+                        .set(BDataTransmissionTask::getActualDuration, 1800)
                         .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                         .update();
             }
@@ -157,27 +179,15 @@ public class DataTransmissionController {
             return CommonResponse.error(e.getMessage());
         }
 
-        /* 获取站点信息 */
-        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
-        BStation station = null;
-        if (matcher.find()) {
-            /* 若文件名中存在站点标识 */
-            String bitMark = matcher.group(1);
-            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
-            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
-            if (CollectionUtil.isNotEmpty(stations)) {
-                station = stations.get(0);
-                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
-            } else {
-                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
-            }
-        } else {
+        /* 文件名中获取不到地面站，尝试从任务中获取地面站 */
+        if (ObjectUtil.isNull(station)) {
             /* 若文件名中无站点标识 */
             log.info("检测到数传文件名中不存在地面站标识！");
             Long stationId = transmissionTask.getStationId();
             station = this.stationService.getById(stationId);
         }
 
+        /* 文件名与任务中均无地面站，设地面站为未知 */
         if (ObjectUtil.isNull(station)) {
             station = new BStation();
             station.setName("未知");
