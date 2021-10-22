@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.BWorkPlans;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -118,12 +119,19 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定时抓取设备工作计划接口
      */
-   @Scheduled(cron = "0 0/30 * * * ?")
+   @Scheduled(cron = "0 0/1 * * * ?")
     public void getWorkPlan() {
-        DEnumerate  enumConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "AutoGetWorkPlan").one();
+        DEnumerate  enumConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "AutoGetWorkPlanInfo").one();
         boolean autoGetWorkPlan = false;
+        int interval = 30;
         if(null != enumConfig) {
-            autoGetWorkPlan = Boolean.valueOf(enumConfig.getValue());
+            try {
+                Map<String,String> configInfo = JacksonUtil.parseObject(enumConfig.getValue(), new TypeReference<Map<String,String>>(){});
+                autoGetWorkPlan = Boolean.valueOf(configInfo.get("auto"));
+                interval = Integer.valueOf(configInfo.get("interval"));
+            }catch (Exception e) {
+              log.info("AutoGetWorkPlanInfo 配置错误！！！！");
+            }
         }
         if(!autoGetWorkPlan) {
             log.info("时抓取设备工作计划接口【关闭】");
@@ -137,7 +145,7 @@ public class RunAtStart implements ApplicationRunner {
         ReqWorkPlanVo planVo = new ReqWorkPlanVo();
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
         planVo.setEndTime(LocalDateTime.now().plusDays(7));
-        planVo.setStartTime(LocalDateTime.now());
+        planVo.setStartTime(LocalDateTime.now().minusDays(7));
         for (BSatellite sat : satList) {
             planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
             ResultWorkPlanVo result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVo.class);
@@ -149,14 +157,16 @@ public class RunAtStart implements ApplicationRunner {
                     String bitMakr = Long.toHexString(Long.valueOf(planInfo.getDeviceName())).toUpperCase();
                     planInfo.setDeviceName(bitMakr);
                     if("TTC".equals(planInfo.getWorkType())) {
-                        getPlanData(planList ,planInfo,sat.getId(),false);
+                        getPlanData(planList ,planInfo,sat.getId(),false,interval);
                     }else if("HDT".equals(planInfo.getWorkType())) {
-                        getTaskData(dataList,planInfo,sat.getId());
+                        getTaskData(dataList,planInfo,sat.getId(),interval);
                     }else {
-                        BTelemetryPlan plan = getPlanData(planList,planInfo,sat.getId(),true);
+                        BTelemetryPlan plan = getPlanData(planList,planInfo,sat.getId(),true,interval);
                         if(null != plan) {
-                            BDataTransmissionTask task =  getTaskData(dataList,planInfo,sat.getId());
-                            task.setTelemetryPlanId(plan.getId());
+                            BDataTransmissionTask task =  getTaskData(dataList,planInfo,sat.getId(),interval);
+                            if(null != task) {
+                                task.setTelemetryPlanId(plan.getId());
+                            }
                         }
                     }
                 }
@@ -171,7 +181,7 @@ public class RunAtStart implements ApplicationRunner {
     }
    
    
-   private BTelemetryPlan getPlanData(List<BTelemetryPlan> planList,BWorkPlans planInfo,Long satId,boolean isSave) {
+   private BTelemetryPlan getPlanData(List<BTelemetryPlan> planList,BWorkPlans planInfo,Long satId,boolean isSave,int interval) {
        BTelemetryPlan plan = new BTelemetryPlan();
        plan.setId(planInfo.getTaskId());
        plan.setCode(planInfo.getCodeName()+"_"+planInfo.getTaskId());
@@ -185,38 +195,39 @@ public class RunAtStart implements ApplicationRunner {
        plan.setPlanType(1);
        plan.setUpdateTime(LocalDateTime.now());
        Object staObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION,planInfo.getDeviceName());
-       if(null != staObj) {
-           BStation sta = JacksonUtil.parseObject(String.valueOf(staObj), BStation.class);
-           if(null != sta) {
-               plan.setReceiveStationId(sta.getId());
-               plan.setSendStationId(sta.getId());
-           }
-       }
-       String dateKeyFmt = "SMC:TASK:CHECK:PLAN_TASK:%s_%s@%s";
-       String dateKey = String.format(dateKeyFmt,satId,DateUtil.format(plan.getScheduledStartTime(),"yyyy-MM-dd HH-mm-ss"),DateUtil.format(plan.getScheduledEndTime(),"yyyy-MM-dd HH-mm-ss"));
-       if(null != redisService.get(dateKey)) {
-           log.info("redis 存在 {},跳过数据",dateKey);
-           //时间重复，直接跳过
+       if(null == staObj) {
+           log.info("从Redis获取地面站信息错误");
            return null;
        }
-       List<BTelemetryPlan> planCheckList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getScheduledStartTime, plan.getScheduledStartTime())
-           .eq(BTelemetryPlan::getScheduledEndTime, plan.getScheduledEndTime()).list();
+       BStation sta = JacksonUtil.parseObject(String.valueOf(staObj), BStation.class);
+       if(null == sta) {
+           log.info("地面站信息解析错误");
+           return null;
+       }
+       plan.setReceiveStationId(sta.getId());
+       plan.setSendStationId(sta.getId());
+       //卫星ID+地面站ID+时间mm
+       String dateKeyFmt = "SMC:TASK:CHECK:PLAN_TASK:%s@%s@%s@%s";
+       if(!checkData(satId, dateKeyFmt, planInfo, interval)) {
+           return null;
+       }
+       List<BTelemetryPlan> planCheckList =  telemetryPlanService.lambdaQuery()
+           .eq(BTelemetryPlan::getReceiveStationId, plan.getReceiveStationId())
+           .between(BTelemetryPlan::getScheduledStartTime, plan.getScheduledStartTime().minusSeconds(interval), plan.getScheduledStartTime().plusSeconds(interval))
+           .or().between(BTelemetryPlan::getScheduledEndTime, plan.getScheduledEndTime().minusSeconds(interval), plan.getScheduledEndTime().plusSeconds(interval)).list();
        if(CollectionUtil.isNotEmpty(planCheckList)) {
            //时间重复，放入缓存，直接跳过
-           log.info("数据库存在 存在 {},跳过数据",dateKey);
-           redisService.set(dateKey, "1", 60*60*24*7);
+           log.info("数据库在时间重复数据,跳过 {}",planInfo.getTaskId());
            return null;
        }
        if(isSave) {
            telemetryPlanService.save(plan);
        }
-       //避免重复写库
-       redisService.set(dateKey, "1", 60*60*24*7);
        planList.add(plan);
        return plan;
    }
    
-   private BDataTransmissionTask getTaskData(List<BDataTransmissionTask> dataList,BWorkPlans planInfo,Long satId) {
+   private BDataTransmissionTask getTaskData(List<BDataTransmissionTask> dataList,BWorkPlans planInfo,Long satId,int interval) {
        BDataTransmissionTask plan = new BDataTransmissionTask();
        plan.setId(planInfo.getTaskId());
        plan.setScheduledStartTime(planInfo.getStartTime());
@@ -229,32 +240,101 @@ public class RunAtStart implements ApplicationRunner {
        plan.setScheduledDuration(toSecond(planInfo.getStartTime(), planInfo.getEndTime()).intValue());
        plan.setCreateTime(LocalDateTime.now());
        Object staObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION,planInfo.getDeviceName());
-       if(null != staObj) {
-           BStation sta = JacksonUtil.parseObject(String.valueOf(staObj), BStation.class);
-           if(null != sta) {
-               plan.setStationId(sta.getId());
-           }
-       }
-       String dateKeyFmt = "SMC:TASK:CHECK:DATA_TASK:%s_%s@%s";
-       String dateKey = String.format(dateKeyFmt,satId,DateUtil.format(plan.getScheduledStartTime(),"yyyy-MM-dd HH-mm-ss"),DateUtil.format(plan.getScheduledEndTime(),"yyyy-MM-dd HH-mm-ss"));
-       if(null != redisService.get(dateKey)) {
-           log.info("redis 存在 {},跳过数据",dateKey);
-           //时间重复，直接跳过
+       if(null == staObj) {
+           log.info("从Redis获取地面站信息错误");
            return null;
        }
-       List<BDataTransmissionTask> planCheckList =  dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getScheduledStartTime, plan.getScheduledStartTime())
-           .eq(BDataTransmissionTask::getScheduledEndTime, plan.getScheduledEndTime()).list();
+       BStation sta = JacksonUtil.parseObject(String.valueOf(staObj), BStation.class);
+       if(null == sta) {
+           log.info("地面站信息解析错误");
+           return null;
+       }
+       plan.setStationId(sta.getId());
+       //卫星ID+地面站ID+时间mm
+       String dateKeyFmt = "SMC:TASK:CHECK:DATA_TASK:%s@%s@%s@%s";
+       if(!checkData(satId, dateKeyFmt, planInfo, interval)) {
+           return null;
+       }
+       List<BDataTransmissionTask> planCheckList =  dataTransmissionTaskService.lambdaQuery()
+           .eq(BDataTransmissionTask::getStationId, plan.getStationId())
+           .between(BDataTransmissionTask::getScheduledStartTime, plan.getScheduledStartTime().minusSeconds(interval), plan.getScheduledStartTime().plusSeconds(interval))
+           .or().between(BDataTransmissionTask::getScheduledEndTime, plan.getScheduledEndTime().minusSeconds(interval), plan.getScheduledEndTime().plusSeconds(interval)).list();
        if(CollectionUtil.isNotEmpty(planCheckList)) {
            //时间重复，放入缓存，直接跳过
-           log.info("数据库存在 存在 {},跳过数据",dateKey);
-           redisService.set(dateKey, "1", 60*60*24*7);
            return null;
        }
-       //避免重复写库
-       redisService.set(dateKey, "1", 60*60*24*7);
        dataList.add(plan);
        return plan;
    }
+  
+  private boolean checkData(Long satId, String dateKeyFmt, BWorkPlans planInfo, int interval) {
+      String[] dateKeys = getQueryKey(satId, dateKeyFmt, planInfo, interval);
+      for (int index = 0; index < dateKeys.length; index++) {
+         //key
+         if(index % 2 ==0 ) {
+             Object dateVal = redisService.get(dateKeys[index]);
+             if(ObjectUtil.isNotEmpty(dateVal)) {
+                 String lastVal = getLastVal(dateVal.toString(), dateKeys[index+1]);
+                 if(StringUtils.isEmpty(lastVal)) {
+                     log.info("redis 存在 {}#{},跳过数据",dateKeys[index],dateKeys[index+1]);
+                     //时间重复，直接跳过
+                     return false;
+                 }else {
+                     redisService.set(dateKeys[index], lastVal, 60*60*24*7);
+                 }
+             }else {
+                 redisService.set(dateKeys[index], dateKeys[index+1], 60*60*24*7);
+             }
+         }
+      }
+      return true;
+  }
+   
+  private String DATE_RANGE_FMT="%s,%s";
+   
+  private String[] getQueryKey(Long satId, String dateKeyFmt, BWorkPlans planInfo, int interval) {
+      String[] keys = new String[8];
+      int startSec = planInfo.getStartTime().getSecond(), endSec = planInfo.getEndTime().getSecond();
+      keys[0] = String.format(dateKeyFmt, satId, planInfo.getDeviceName(), "START",DateUtil.format(planInfo.getStartTime().plusSeconds(interval), "yyyyMMdd_HHmm"));
+      keys[2] = String.format(dateKeyFmt, satId, planInfo.getDeviceName(), "START", DateUtil.format(planInfo.getStartTime().minusSeconds(interval), "yyyyMMdd_HHmm"));
+      if(startSec > interval) {
+          keys[1] = String.format(DATE_RANGE_FMT, 0, startSec-interval);
+          keys[3] =  String.format(DATE_RANGE_FMT, startSec-interval, (59));
+      }else {
+          keys[1] = String.format(DATE_RANGE_FMT, 0,(startSec + interval));
+          keys[3] = String.format(DATE_RANGE_FMT, (startSec + interval), (59));
+      }
+      keys[4] = String.format(dateKeyFmt, satId, planInfo.getDeviceName(), "END",DateUtil.format(planInfo.getEndTime().plusSeconds(interval), "yyyyMMdd_HHmm"));
+      keys[6] = String.format(dateKeyFmt, satId, planInfo.getDeviceName(), "END",DateUtil.format(planInfo.getEndTime().minusSeconds(interval), "yyyyMMdd_HHmm"));
+      if(endSec > interval) {
+          keys[5] = String.format(DATE_RANGE_FMT, 0, endSec-interval);
+          keys[7] =  String.format(DATE_RANGE_FMT, endSec-interval, (59));
+      }else {
+          keys[5] = String.format(DATE_RANGE_FMT, 0,(endSec + interval));
+          keys[7] = String.format(DATE_RANGE_FMT, (endSec + interval), (59));
+      }
+      return keys;
+  }
+  
+  /**
+   * 
+   * @param lastVal 30,35
+   * @param curVal  12,40
+   * @return
+   */
+  private String getLastVal(String lastVal,String curVal) {
+      if(lastVal.equals(curVal)) {
+          return null;
+      }
+      String[] lastValArry = lastVal.split(","),curValArry = curVal.split(",");
+      String first = Integer.valueOf(lastValArry[0]) < Integer.valueOf(curValArry[0])?lastValArry[0]:curValArry[0];
+      String last =  Integer.valueOf(lastValArry[1]) > Integer.valueOf(curValArry[1])?lastValArry[1]:curValArry[1];
+      String ret =  String.format(DATE_RANGE_FMT, first,last);
+      if(ret.equals(lastVal)) {
+          return null;
+      }
+      return ret;
+  }
    
     /**
      * 启动定时任务
