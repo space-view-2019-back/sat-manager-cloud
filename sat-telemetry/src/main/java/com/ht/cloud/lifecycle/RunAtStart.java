@@ -53,6 +53,9 @@ public class RunAtStart implements ApplicationRunner {
     private IBSatelliteService satelliteService;
 
     @Autowired
+    private IBThermistorService thermistorService;
+
+    @Autowired
     private IBTemperatureService temperatureService;
 
     @Autowired
@@ -71,6 +74,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
+        this.cacheThermistor();
         this.cacheTemperatureRules();
         this.cacheFrameExpireTime();
     }
@@ -164,6 +168,19 @@ public class RunAtStart implements ApplicationRunner {
                     .forEach((curveId, curvePointList) -> curveIdBCurvePointsMap.put(curveId, JacksonUtil.toJsonString(curvePointList)));
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), curveIdBCurvePointsMap);
         });
+    }
+
+    /**
+     * key-thermistorId value-BThermistor
+     */
+    private void cacheThermistor() {
+        List<BThermistor> thermistorList = this.thermistorService.list();
+        Map<String, String> idBThermistorMap = new HashMap<>();
+
+        for (BThermistor thermistor : thermistorList) {
+            idBThermistorMap.put(String.valueOf(thermistor.getId()), JacksonUtil.toJsonString(thermistor));
+        }
+        this.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR, idBThermistorMap);
     }
 
     /**

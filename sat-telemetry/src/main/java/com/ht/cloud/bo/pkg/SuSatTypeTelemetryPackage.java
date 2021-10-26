@@ -400,9 +400,11 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 处理温度
      */
-    private Double handleTemperature(BParam param, Double unhandledParamValue) {
+    public Double handleTemperature(BParam param, Double unhandledParamValue) {
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
+
+        /* 获取温度解析配置 */
         Object bSpecJson = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paraCode);
         if (ObjectUtil.isNull(bSpecJson)) {
@@ -410,48 +412,85 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             return null;
         }
         BTemperature temperature = JacksonUtil.parseObject(bSpecJson.toString(), BTemperature.class);
-        Double valueA = temperature.getValueA();
-        Double valueB = temperature.getValueB();
-        Double valueC = temperature.getValueC();
-        String rFormula = temperature.getRFormula();
-        String paramRegex = "[A-Z]{2}[0-9]{3}";
 
-        /* 将R算式中的x替换为unhandledParamValue */
-        rFormula = rFormula.replaceAll("x", unhandledParamValue.toString());
-
-        /* 将R算式中的参数代号替换成对应的参数值 */
-        Matcher matcher = RegexUtil.getMatcher(paramRegex, rFormula);
-        while (matcher.find()) {
-            String matchedParamCode = matcher.group();
-            /* 获取参数代号的对应参数 */
-            Object bParamJson = ServiceUtil.serviceUtil.redisService.hGet(
-                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), matchedParamCode);
-            if (ObjectUtil.isNull(bParamJson)) {
-                log.error("{},参数{}温度解析异常，算式{}中的参数{}不存在！", satelliteCnName, paraCode, rFormula, matchedParamCode);
-                return null;
-            }
-            BParam matchedParam = JacksonUtil.parseObject(bParamJson.toString(), BParam.class);
-            /* 获取参数历史值 */
-            Object paramDataJson = ServiceUtil.serviceUtil.redisService.hGet
-                    (RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
-            if (ObjectUtil.isNull(paramDataJson)) {
-                log.error("{},参数{}温度解析异常，算式{}中的参数{}无历史值！", satelliteCnName, paraCode, rFormula, matchedParamCode);
-                return null;
-            }
-            BParamData matchedParamData = JacksonUtil.parseObject(paramDataJson.toString(), BParamData.class);
-            /* 替换R算式中的参数代号为对应参数值 */
-            rFormula = rFormula.replaceAll(matchedParamCode, matchedParamData.getParamValue().toString());
+        /* 获取热敏电阻配置 */
+        Long thermistorId = temperature.getThermistorId();
+        Object bThermistorJson = ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR, String.valueOf(thermistorId));
+        if (ObjectUtil.isNull(bThermistorJson)) {
+            log.error("{},参数{}温度解析异常，找不到对应热敏电阻类型！", satelliteCnName, paraCode);
+            return null;
         }
+        BThermistor thermistor = JacksonUtil.parseObject(bThermistorJson.toString(), BThermistor.class);
 
-        double valueR;
+        /* 获取热敏电阻电压 */
+        String thermistorValueK = temperature.getThermistorValueK();
+        String thermistorValueB = temperature.getThermistorValueB();
+        String voltageFormula = String.format("%s*%s+%s", thermistorValueK, unhandledParamValue, thermistorValueB);
+        Double thermistorVoltage;
         try {
-            valueR = CalculateUtil.eval(rFormula);
+            thermistorVoltage = CalculateUtil.eval(voltageFormula);
         } catch (ScriptException e) {
-            log.error("{},参数{}温度解析公式异常，算式为{}！", satelliteCnName, paraCode, rFormula);
+            log.error("{},参数{}热敏电阻电压计算异常，算式为{}！", satelliteCnName, paraCode, voltageFormula);
             return null;
         }
 
-        return (2 * valueC) / (-1 * valueB + Math.sqrt(Math.pow(valueB, 2) - 4 * valueC * (valueA - Math.log(valueR)))) - 273.15;
+        /* 判断基准电压类型 */
+        String referenceVoltage = temperature.getReferenceVoltage();
+        Double referenceVoltageValue;
+        Matcher matcher = RegexUtil.getMatcher("[A-Za-z]+", referenceVoltage);
+        if (matcher.find()) {
+            /* 若存在字母，则是基准电压是其他参数的值 */
+            // 获取参数代号的对应参数
+            Object bParamJson = ServiceUtil.serviceUtil.redisService.hGet(
+                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), referenceVoltage);
+            if (ObjectUtil.isNull(bParamJson)) {
+                log.error("{},参数{}温度解析异常，基准电压参数{}不存在！", satelliteCnName, paraCode, referenceVoltage);
+                return null;
+            }
+            BParam matchedParam = JacksonUtil.parseObject(bParamJson.toString(), BParam.class);
+            // 获取参数历史值
+            Object paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
+                    RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
+            if (ObjectUtil.isNull(paramDataJson)) {
+                log.error("{},参数{}温度解析异常，基准电压参数{}无历史值！", satelliteCnName, paraCode, referenceVoltage);
+                return null;
+            }
+            BParamData matchedParamData = JacksonUtil.parseObject(paramDataJson.toString(), BParamData.class);
+            referenceVoltageValue = Double.parseDouble(matchedParamData.getParamValue().toString());
+        } else {
+            referenceVoltageValue = Double.parseDouble(referenceVoltage);
+        }
+
+        /* 计算热敏电阻阻值 */
+        Integer resistanceType = temperature.getResistanceType();
+        Double fixedResistance = temperature.getFixedResistance();
+        Double thermistorValue;
+        if (resistanceType == 1) {
+            thermistorValue = (thermistorVoltage * fixedResistance) / (referenceVoltageValue - thermistorVoltage);
+        } else if (resistanceType == 2) {
+            thermistorValue = ((referenceVoltageValue - thermistorVoltage) * fixedResistance) / thermistorVoltage;
+        } else {
+            log.error("{},参数{}上拉电阻类型{}异常！", satelliteCnName, paraCode, resistanceType);
+            return null;
+        }
+
+        /* 计算热敏电阻温度 */
+        String trFormula = thermistor.getTRFormula();
+        Double valueA = temperature.getValueA();
+        Double valueB = temperature.getValueB();
+        Double valueC = temperature.getValueC();
+        trFormula = trFormula.replaceAll("A", String.valueOf(valueA))
+                .replaceAll("B", String.valueOf(valueB))
+                .replaceAll("C", String.valueOf(valueC))
+                .replaceAll("R", String.valueOf(thermistorValue));
+        Double thermistorTemperature;
+        try {
+            thermistorTemperature = CalculateUtil.eval(trFormula);
+        } catch (ScriptException e) {
+            log.error("{},参数{}热敏电阻温度计算异常，算式为{}！", satelliteCnName, paraCode, trFormula);
+            return null;
+        }
+        return thermistorTemperature;
     }
 
     /**
@@ -469,7 +508,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 处理描述值
      */
-    public String handleDescriptionType(BParam bParam, Long paramValue) {
+    private String handleDescriptionType(BParam bParam, Long paramValue) {
         String procDesc = StrUtil.deleteWhitespace(bParam.getProcDesc());
         /* 处理描述的proc_desc */
         String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开

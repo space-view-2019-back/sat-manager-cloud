@@ -11,7 +11,7 @@ import java.io.Serializable;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-09-10
+ * @since 2021-10-25
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -25,14 +25,39 @@ public class BTemperature implements Serializable {
     private Long id;
 
     /**
+     * 电阻类型，1-上拉电阻 2-下拉电阻
+     */
+    private Integer resistanceType;
+
+    /**
      * 参数代号
      */
     private String paramCode;
 
     /**
-     * 电阻R的计算公式
+     * 基准电压
      */
-    private String rFormula;
+    private String referenceVoltage;
+
+    /**
+     * 固定电阻阻值
+     */
+    private Double fixedResistance;
+
+    /**
+     * 热敏型号
+     */
+    private Long thermistorId;
+
+    /**
+     * 热敏电阻计算公式y=kx+b中的k
+     */
+    private String thermistorValueK;
+
+    /**
+     * 热敏电阻计算公式y=kx+b中的b
+     */
+    private String thermistorValueB;
 
     /**
      * 固定值a

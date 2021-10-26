@@ -9,7 +9,7 @@ import com.ht.cloud.entity.BTemperature;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-09-10
+ * @since 2021-10-25
  */
 public interface BTemperatureMapper extends BaseMapper<BTemperature> {
 
