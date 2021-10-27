@@ -179,9 +179,9 @@ public class ParamDataController {
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
         paramDataList.stream().collect(Collectors.groupingBy(item -> {
-            LocalDateTime satelliteTime = item.getSatelliteTime();
-            return DateUtil.formatByDefault(satelliteTime);
-        })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    LocalDateTime satelliteTime = item.getSatelliteTime();
+                    return DateUtil.formatByDefault(satelliteTime);
+                })).entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
 
         return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
@@ -215,7 +215,7 @@ public class ParamDataController {
         List<Map<String, Object>> result = new ArrayList<>();
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
         lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValueDetail, BParamData::getErrorFlag
-                , BParamData::getSatelliteTime, BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
+                        , BParamData::getSatelliteTime, BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
                 .eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
                 .eq(paramType != 1, BParamData::getDelayFlag, paramType == 3)
@@ -380,8 +380,8 @@ public class ParamDataController {
         List<Map<String, Object>> result = new ArrayList<>();
         LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
         lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue
-                , BParamData::getParamValueDetail, BParamData::getErrorFlag, BParamData::getSatelliteTime
-                , BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
+                        , BParamData::getParamValueDetail, BParamData::getErrorFlag, BParamData::getSatelliteTime
+                        , BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
                 .eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
                 .eq(paramType != 1, BParamData::getDelayFlag, paramType == 3)
@@ -568,6 +568,7 @@ public class ParamDataController {
                     String paramValueDetail = paramData.getParamValueDetail();
                     paramValueDetail = paramValueDetail.replaceAll("<br/>", String.valueOf((char) 10));
                     paramData.setParamValueDetail(paramValueDetail);
+                    row.add(paramData.getParamValueDetail());
                 } else {
                     if (paramData == null) {
                         row.add("");
@@ -697,9 +698,9 @@ public class ParamDataController {
         /* 指令根据星时分组 */
         Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
         paramDataList.stream().collect(Collectors.groupingBy(item -> {
-            LocalDateTime satelliteTime = item.getSatelliteTime();
-            return DateUtil.formatByDefault(satelliteTime);
-        })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    LocalDateTime satelliteTime = item.getSatelliteTime();
+                    return DateUtil.formatByDefault(satelliteTime);
+                })).entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
         /* 处理为前端Table显示专用格式
