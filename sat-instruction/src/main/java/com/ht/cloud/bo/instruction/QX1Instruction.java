@@ -1,6 +1,7 @@
 package com.ht.cloud.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataBlockType;
 import com.ht.cloud.entity.BDataBlockTypeDetail;
 import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
@@ -76,16 +77,18 @@ public class QX1Instruction extends BaseInstruction {
     @Override
     public String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
         /* 转UTC时间，星上时间是UTC */
-        if (startTime != null) {
+        if (ObjectUtil.isNotNull(startTime)) {
             startTime = startTime.minusHours(8);
         }
-        if (endTime != null) {
+        if (ObjectUtil.isNotNull(endTime)) {
             endTime = endTime.minusHours(8);
         }
 
-        List<BInstructionBlockCategoryDetail> categoryDetailList = ServiceUtil.util.instructionBlockCategoryDetailService.lambdaQuery().eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
-                .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
-                .list();
+        List<BInstructionBlockCategoryDetail> categoryDetailList =
+                ServiceUtil.util.instructionBlockCategoryDetailService.lambdaQuery()
+                        .eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
+                        .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
+                        .list();
 
         List<InstructionBlockContent> instructionBlockContents = new ArrayList<>();
         for (BInstructionBlockCategoryDetail categoryDetail : categoryDetailList) {/* 获取指令内容 */
@@ -96,17 +99,33 @@ public class QX1Instruction extends BaseInstruction {
                     instructionCode = instructionOption;
                     break;
                 case 2: // 可选指令:
+                {
                     String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
-                    if (selectedOption == null) {
+                    if (StrUtil.isEmpty(selectedOption)) {
                         String instructionDefault = categoryDetail.getInstructionDefault();
-                        if (instructionDefault == null) {
+                        if (StrUtil.isEmpty(instructionDefault)) {
                             throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
                         }
                         instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(instructionDefault).toString();
                     } else {
                         instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
                     }
-                    break;
+                }
+                break;
+                case 3: // 用户输入指令:
+                {
+                    String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
+                    if (StrUtil.isEmpty(selectedOption)) {
+                        String instructionDefault = categoryDetail.getInstructionDefault();
+                        if (StrUtil.isEmpty(instructionDefault)) {
+                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                        }
+                        instructionCode = instructionDefault;
+                    } else {
+                        instructionCode = selectedOption;
+                    }
+                }
+                break;
                 default:
                     throw new RuntimeException("指令块生成异常，不存在的instructionType！");
             }
