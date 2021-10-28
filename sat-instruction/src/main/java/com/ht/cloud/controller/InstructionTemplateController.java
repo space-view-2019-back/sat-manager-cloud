@@ -8,6 +8,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -122,9 +123,11 @@ public class InstructionTemplateController {
             , String startTime, String endTime, @RequestParam("idSelectedOptionMap") String idSelectedOptionMapJson) {
         try {
             Map<Long, String> idSelectedOptionMap = new HashMap<>();
-            JacksonUtil.parseObject(idSelectedOptionMapJson, HashMap.class).forEach((key, value) -> {
-                idSelectedOptionMap.put(Long.parseLong(key.toString()), value.toString());
-            });
+            if (StringUtil.isNotEmpty(idSelectedOptionMapJson)) {
+                JacksonUtil.parseObject(idSelectedOptionMapJson, HashMap.class).forEach((key, value) -> {
+                    idSelectedOptionMap.put(Long.parseLong(key.toString()), value.toString());
+                });
+            }
             List<String> instructions = new InstructionFactory(satelliteId).generateTemplateInstruction(templateId,
                     startTime, endTime, idSelectedOptionMap);
             return CommonResponse.success(instructions);

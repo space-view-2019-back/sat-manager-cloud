@@ -75,7 +75,7 @@ public class DataTransmissionTaskController {
             Boolean isNeedInstruction = taskVo.getIsNeedInstruction();
             Long templateId = taskVo.getTemplateId();
             Map<String, String> templateOptions = taskVo.getTemplateOptions();
-            String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : null;
+            String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
 
             /* 构建数传任务对象 */
             BDataTransmissionTask task = new BDataTransmissionTask();
