@@ -14,23 +14,33 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.bo.hy.ReqFilePush;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.SatCustomized23FeignService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -43,6 +53,9 @@ public class ProviderController {
     
     @Autowired
     private IBProviderService providerService;
+    
+    @Autowired
+    private IBStationService stationService;
     
     @Autowired
     private SatCustomized23FeignService satCustomized23FeignService;
@@ -99,6 +112,51 @@ public class ProviderController {
         }catch (Exception e) {
             return CommonResponse.error("日期格式错误！！");
         }
+        return CommonResponse.success();
+    }
+    
+    @RequestMapping(value = "/notify/telemetryPlan/start", method = {RequestMethod.POST,RequestMethod.GET})
+    public CommonResponse<Object> notifyTelemetryPlanStart(Long satelliteId) {
+        log.info("接收通知，查找圈次开始，卫星ID#{}",satelliteId);
+        if (ObjectUtil.isEmpty(satelliteId)) {
+            log.error("卫星ID不能为空");
+            return CommonResponse.error("卫星ID不能为空");
+        }
+        LocalDateTime now = DateUtil.nowWithoutMillisecond();
+        /* 找圈次 */
+        List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
+                .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+                .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
+                .isNull(BTelemetryPlan::getActualEndTime)
+                .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
+                .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+        if(CollectionUtil.isEmpty(plans)) {
+            log.error("未匹配到圈次需要发送的指令....");
+            return CommonResponse.error("未匹配到圈次需要发送的指令"); 
+        }
+        BTelemetryPlan sendPlan = plans.get(0);
+        BStation staInfo =  stationService.lambdaQuery().eq(BStation::getId, sendPlan.getSendStationId()).one();
+        if(ObjectUtil.isEmpty(staInfo)) {
+            log.error("圈次#{},未配置指令发送站",sendPlan.getId());
+            return CommonResponse.error("圈次未配置指令发送站"); 
+        }
+        if(ObjectUtil.isEmpty(staInfo.getProviderId())) {
+            log.error("站点#{}信息配置错误",staInfo.getId());
+            return CommonResponse.error("站点信息配置错误"); 
+        } 
+        InstructionDataMessage sendData = new InstructionDataMessage();
+        sendData.setProviderId(staInfo.getProviderId());
+        sendData.setSatelliteId(satelliteId);
+        sendData.setTelemetryPlanId(sendPlan.getId());
+        sendData.setSatelliteName(satelliteId.toString());
+        sendData.setDescription(DateUtil.currentSeconds()+"  PREJUDGE_GOING");
+        sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+        String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, sendData.getSatelliteId());
+        redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
+        redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
+        /* 通知指令微服务，开始执行指令队列 */
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+        log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(),staInfo.getProviderId(), sendData.getTelemetryPlanId());
         return CommonResponse.success();
     }
     
