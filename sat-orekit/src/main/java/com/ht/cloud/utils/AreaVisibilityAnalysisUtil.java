@@ -290,7 +290,7 @@ public class AreaVisibilityAnalysisUtil {
             double[][] footPrints = getFootPrint(fov, currentEvent.getState(), earth);
             if (i % 2 == 0) {
                 currentVisibleDetail = new AreaVisibleDetail();
-                currentVisibleDetail.setStartTime(OrekitUtil.toLocalDateTime(currentDate));
+                currentVisibleDetail.setStartTime(OrekitUtil.toLocalDateTime(currentDate).plusHours(8)); // 转北京时间
                 currentVisibleDetail.setStartArea(footPrints);
                 if (needPrint) {
                     log.info("时间{}，对目标点开始“可见”，当前区域GeoJson为{}", currentDate, GeoJson.constructGeoJson(1, footPrints).getFeaturesJson());
@@ -298,7 +298,7 @@ public class AreaVisibilityAnalysisUtil {
             } else {
                 LocalDateTime endTime = OrekitUtil.toLocalDateTime(currentDate);
                 LocalDateTime startTime = currentVisibleDetail.getStartTime();
-                currentVisibleDetail.setEndTime(endTime);
+                currentVisibleDetail.setEndTime(endTime.plusHours(8)); // 转北京时间
                 currentVisibleDetail.setDuration(Duration.between(startTime, endTime).getSeconds());
                 currentVisibleDetail.setEndArea(footPrints);
                 if (needPrint) {
@@ -366,7 +366,7 @@ public class AreaVisibilityAnalysisUtil {
             vertices[i] = new S2Point(FastMath.toRadians(points[i][0]),
                     FastMath.toRadians(90.0 - points[i][1]));
         }
-        return new SphericalPolygonsSet(1.0e-10, vertices);
+        return new SphericalPolygonsSet(FastMath.ulp(4 * FastMath.PI), vertices);
     }
 
     /**
@@ -486,7 +486,7 @@ public class AreaVisibilityAnalysisUtil {
         };
         GeoJson target = GeoJson.constructGeoJson(1, area);
 
-        List<AreaVisibleDetail> analysis = null;
+        List<AreaVisibleDetail> analysis;
         try {
             TimeInterval timer = DateUtil.timer();
             // analysis = AreaVisibilityAnalysisUtil.roughAnalysis(target, tle, DateUtil.toLocalDateTime("2021-09-08 00:00:00"), DateUtil.toLocalDateTime("2021-09-18 00:00:00"));

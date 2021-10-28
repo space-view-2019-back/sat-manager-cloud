@@ -108,6 +108,21 @@ public class BImagingTask implements Serializable {
     private LocalDateTime createTime;
 
     /**
+     * 侧摆角
+     */
+    private Double rollAngle;
+
+    /**
+     * 偏航角
+     */
+    private Double headingAngle;
+
+    /**
+     * 俯仰角
+     */
+    private Double pitchAngle;
+
+    /**
      * 对应上注指令测控圈次
      */
     @TableField(exist = false)

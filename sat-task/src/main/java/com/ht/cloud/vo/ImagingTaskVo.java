@@ -90,6 +90,21 @@ public class ImagingTaskVo {
     private String description;
 
     /**
+     * 侧摆角
+     */
+    private Double rollAngle;
+
+    /**
+     * 偏航角
+     */
+    private Double headingAngle;
+
+    /**
+     * 俯仰角
+     */
+    private Double pitchAngle;
+
+    /**
      * 分页条件
      */
     private Page<BImagingTask> page;

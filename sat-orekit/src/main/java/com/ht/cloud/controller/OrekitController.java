@@ -198,6 +198,94 @@ public class OrekitController {
                     BSatellite satellite = idSatelliteMap.get(satelliteId);
                     Double verticalAngle = satellite.getVerticalAngle();
                     Double horizontalAngle = satellite.getHorizontalAngle();
+                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.analysis(yawAngle, verticalAngle, horizontalAngle, target, tle, finalScheduledStartTime, finalScheduledEndTime);
+                    analysis.stream().forEach(e -> e.setSatelliteId(satelliteId));
+                    result.add(analysis);
+                } catch (InvalidEventException e) {
+                    errorMessage[0] = e.getMessage();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    countDownLatch.countDown();
+                }
+            });
+        }
+
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        if (StrUtil.isNotEmpty(errorMessage[0])) {
+            return CommonResponse.error(errorMessage[0]);
+        }
+
+        return CommonResponse.success(result);
+    }
+
+    /**
+     * 成像区域可见性分析
+     */
+    @PostMapping("/analyseAreaVisibilityWidely")
+    public CommonResponse<?> analyseAreaVisibilityWidely(@RequestBody AnalyseAreaVisibilityCondition condition) {
+        List<Long> satelliteIds = condition.getSatelliteIds();
+        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+        GeoJson target = condition.getTarget();
+        Map<Long, BTle> satelliteIdTleMap = condition.getSatelliteIdTleMap();
+        Map<Long, Double> satelliteIdYawAngleMap = condition.getSatelliteIdYawAngleMap();
+
+        if (CollectionUtil.isEmpty(satelliteIds)) {
+            return CommonResponse.error("传入的卫星id为空！");
+        }
+
+        if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
+            return CommonResponse.error("预计开始时间或预计结束时间为空！");
+        }
+
+        if (target.getFeatures().size() == 0) {
+            return CommonResponse.error("成像可见性分析目标点为空！");
+        }
+
+        /* 北京时间转UTC */
+        scheduledStartTime = scheduledStartTime.minusHours(8);
+        scheduledEndTime = scheduledEndTime.minusHours(8);
+
+        /* 卫星数据校验 */
+        Map<Long, BSatellite> idSatelliteMap = this.satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        for (Long satelliteId : satelliteIds) {
+            BSatellite satellite = idSatelliteMap.get(satelliteId);
+            String satelliteCnName = satellite.getCnName();
+            Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
+            BTle tle = satelliteIdTleMap.get(satelliteId);
+            if (ObjectUtil.isNull(yawAngle)) {
+                return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
+            }
+            if (ObjectUtil.isNull(tle)) {
+                return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
+            }
+            Double verticalAngle = satellite.getVerticalAngle();
+            Double horizontalAngle = satellite.getHorizontalAngle();
+            if (ObjectUtil.isNull(horizontalAngle) || ObjectUtil.isNull(verticalAngle)) {
+                return CommonResponse.error(String.format("%s卫星视场横向角或视场纵向角为空！", satelliteCnName));
+            }
+        }
+
+        /* 成像可见性分析 */
+        CountDownLatch countDownLatch = new CountDownLatch(satelliteIds.size());
+        List<List<AreaVisibleDetail>> result = new ArrayList<>();
+        final String[] errorMessage = {""};
+        for (Long satelliteId : satelliteIds) {
+            LocalDateTime finalScheduledStartTime = scheduledStartTime;
+            LocalDateTime finalScheduledEndTime = scheduledEndTime;
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
+                    BTle tle = satelliteIdTleMap.get(satelliteId);
+                    BSatellite satellite = idSatelliteMap.get(satelliteId);
+                    Double verticalAngle = satellite.getVerticalAngle() + yawAngle * 2;
+                    Double horizontalAngle = satellite.getHorizontalAngle();
                     List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysis(yawAngle, verticalAngle, horizontalAngle, target, tle, finalScheduledStartTime, finalScheduledEndTime);
                     analysis.stream().forEach(e -> e.setSatelliteId(satelliteId));
                     result.add(analysis);

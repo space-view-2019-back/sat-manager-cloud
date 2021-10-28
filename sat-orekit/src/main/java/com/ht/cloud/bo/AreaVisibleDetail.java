@@ -92,8 +92,8 @@ public class AreaVisibleDetail {
 
         GeoJson geoJson = GeoJson.constructGeoJson(1, this.visibleArea);
         this.visibleAreaGeoJson = geoJson;
-        log.info("对目标点分析完毕，当前区域可见范围GeoJson为{}", geoJson.getFeaturesJson());
-        log.info("=========================================================================");
+        // log.info("对目标点分析完毕，当前区域可见范围GeoJson为{}", geoJson.getFeaturesJson());
+        // log.info("=========================================================================");
     }
 
     public void setStartArea(double[][] startArea) {
