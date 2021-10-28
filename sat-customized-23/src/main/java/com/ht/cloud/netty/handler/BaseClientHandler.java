@@ -46,7 +46,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 10分钟未收到数据判断为数据接收真正结束
      */
-    private final Integer receiveEndJudgeTime = 60;
+    private final Integer receiveEndJudgeTime = 6;
 
     public BaseClientHandler(BaseClient client) {
         this.client = client;
