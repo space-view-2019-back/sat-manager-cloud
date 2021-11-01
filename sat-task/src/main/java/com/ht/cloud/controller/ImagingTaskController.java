@@ -231,7 +231,7 @@ public class ImagingTaskController {
         /* 添加指令到测控圈次指令表中 */
         List<String> instructionList = (List<String>) response.getInfo();
         List<LinkedHashMap<String, Object>> instructionTemplates = (List<LinkedHashMap<String, Object>>) this.satInstructionFeignService.getInstructionTemplateDetails(satelliteId, 2).getInfo();
-        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("taskId").equals(templateId.toString())).findFirst().get();
+        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("id").equals(templateId.toString())).findFirst().get();
         List<LinkedHashMap<String, Object>> blockCategoryList = (List<LinkedHashMap<String, Object>>) instructionTemplate.get("blockCategoryList");
         for (int i = 0, size = instructionList.size(); i < size; i++) {
             LinkedHashMap<String, Object> blockCategory = blockCategoryList.get(i);

@@ -172,6 +172,7 @@ public class DataTransmissionTaskController {
             return CommonResponse.error("未传入数传任务id！");
         }
 
+        BDataTransmissionTask taskById = this.dataTransmissionTaskService.getById(taskId);
         LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
         LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
         LocalDateTime actualStartTime = taskVo.getActualStartTime();
@@ -205,12 +206,6 @@ public class DataTransmissionTaskController {
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                 .update();
 
-        /* 删除原数传指令 */
-        this.telemetryPlanInstructionService.lambdaUpdate()
-                .eq(RTelemetryPlanInstruction::getTaskType, 1)
-                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
-                .remove();
-
         /* 校验对应测控圈次是否存在 */
         if (ObjectUtil.isNull(telemetryPlanId)) {
             return CommonResponse.success();
@@ -225,6 +220,20 @@ public class DataTransmissionTaskController {
         if (!isNeedInstruction) {
             return CommonResponse.success();
         }
+
+        /* 若更换了测控圈次||指令模板变更||指令模板选项变更才继续下面的步骤 */
+        if (taskById.getTelemetryPlanId().equals(telemetryPlanId)
+                && taskById.getInstructionTemplateId().equals(templateId)
+                && taskById.getInstructionConfig().equals(templateOptionsJson)) {
+            return CommonResponse.success();
+        }
+
+        /* 删除原数传指令 */
+        this.telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, 1)
+                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
+                .remove();
+
         CommonResponse<Object> response = this.satInstructionFeignService.generateTemplateInstruction(
                 satelliteId, templateId
                 , DateUtil.formatByDefault(scheduledStartTime), DateUtil.formatByDefault(scheduledEndTime)
@@ -236,7 +245,7 @@ public class DataTransmissionTaskController {
         /* 添加指令到测控圈次指令表中 */
         List<String> instructionList = (List<String>) response.getInfo();
         List<LinkedHashMap<String, Object>> instructionTemplates = (List<LinkedHashMap<String, Object>>) this.satInstructionFeignService.getInstructionTemplateDetails(satelliteId, 1).getInfo();
-        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("taskId").equals(templateId.toString())).findFirst().get();
+        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("id").equals(templateId.toString())).findFirst().get();
         List<LinkedHashMap<String, Object>> blockCategoryList = (List<LinkedHashMap<String, Object>>) instructionTemplate.get("blockCategoryList");
         for (int i = 0, size = instructionList.size(); i < size; i++) {
             LinkedHashMap<String, Object> blockCategory = blockCategoryList.get(i);
