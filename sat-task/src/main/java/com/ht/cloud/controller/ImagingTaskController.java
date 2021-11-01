@@ -74,7 +74,7 @@ public class ImagingTaskController {
             Boolean isNeedInstruction = taskVo.getIsNeedInstruction();
             Long templateId = taskVo.getTemplateId();
             Map<String, String> templateOptions = taskVo.getTemplateOptions();
-            String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : null;
+            String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
             Double rollAngle = taskVo.getRollAngle();
             Double headingAngle = taskVo.getHeadingAngle();
             Double pitchAngle = taskVo.getPitchAngle();
@@ -183,7 +183,7 @@ public class ImagingTaskController {
         LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
         Long templateId = taskVo.getTemplateId();
         Map<String, String> templateOptions = taskVo.getTemplateOptions();
-        String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : null;
+        String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
         originTask.setType(taskVo.getType());
         originTask.setScheduledEndTime(scheduledStartTime);
         originTask.setScheduledEndTime(scheduledEndTime);

@@ -70,8 +70,7 @@ public class DataTransmissionController {
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
 
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissio" +
-                "`nOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -100,7 +99,7 @@ public class DataTransmissionController {
             /* taskId为空的情况是解文件数传 */
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                     .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
-                    .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station.getId())
+                    .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
                     .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
                     .list();
 
