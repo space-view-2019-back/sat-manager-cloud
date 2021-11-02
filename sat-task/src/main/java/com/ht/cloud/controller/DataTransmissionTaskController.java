@@ -138,6 +138,7 @@ public class DataTransmissionTaskController {
                 RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
                 planInstruction.setInstructionType(insType);
                 planInstruction.setContent(instructionList.get(i));
+                planInstruction.setContentBlock(instructionList.get(i));
                 planInstruction.setSort(i + 1);
                 planInstruction.setDescription((String) blockCategory.get("name"));
                 planInstruction.setSendStatus(0);
@@ -261,6 +262,7 @@ public class DataTransmissionTaskController {
             RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
             planInstruction.setInstructionType(insType);
             planInstruction.setContent(instructionList.get(i));
+            planInstruction.setContentBlock(instructionList.get(i));
             planInstruction.setSort(i + 1);
             planInstruction.setDescription((String) blockCategory.get("name"));
             planInstruction.setSendStatus(0);
