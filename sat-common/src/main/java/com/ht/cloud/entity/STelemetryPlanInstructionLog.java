@@ -74,6 +74,6 @@ public class STelemetryPlanInstructionLog implements Serializable {
      * s_telemetry_plan_instruction_log表中instruction_id对应的实体
      */
     @TableField(exist = false)
-    private RTelemetryPlanInstruction instruction;
+    private RTelemetryPlanInstruction planInstruction;
 
 }

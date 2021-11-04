@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ZipUtil;
 import cn.hutool.poi.excel.BigExcelWriter;
 import cn.hutool.poi.excel.ExcelUtil;
@@ -14,6 +15,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamService;
@@ -245,18 +247,22 @@ public class ParamDataController {
                         .forEachOrdered(e -> satelliteTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : satelliteTimeInstructionsMap.entrySet()) {
-                    List<STelemetryPlanInstructionLog> list = entry.getValue();
+                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
                     BParamData bParamData = new BParamData();
                     bParamData.setParamValueDetail("");
-                    list.forEach(log -> {
+                    for (STelemetryPlanInstructionLog insLog : insLogList) {
+                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
                         bParamData.setSatelliteId(satelliteId);
                         bParamData.setParamId(-1L);
-                        bParamData.setRawValue(log.getInstructionId().toString());
-                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + log.getInstruction().getDescription() + "," + log.getNewDesc() + "<br/>");
+                        bParamData.setRawValue(insLog.getInstructionId().toString());
                         bParamData.setDelayFlag(false);
-                        bParamData.setSatelliteTime(log.getSatelliteTime());
-                        bParamData.setInsertTime(log.getInsertTime());
-                    });
+                        bParamData.setSatelliteTime(insLog.getSatelliteTime());
+                        bParamData.setInsertTime(insLog.getInsertTime());
+                        if (ObjectUtil.isNull(planInstruction)) {
+                            continue;
+                        }
+                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
+                    }
                     paramDataList.add(bParamData);
                 }
             }
@@ -308,18 +314,22 @@ public class ParamDataController {
                         .forEachOrdered(e -> insertTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : insertTimeInstructionsMap.entrySet()) {
-                    List<STelemetryPlanInstructionLog> list = entry.getValue();
+                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
                     BParamData bParamData = new BParamData();
                     bParamData.setParamValueDetail("");
-                    list.forEach(log -> {
+                    for (STelemetryPlanInstructionLog insLog : insLogList) {
+                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
                         bParamData.setSatelliteId(satelliteId);
                         bParamData.setParamId(-1L);
-                        bParamData.setRawValue(log.getInstructionId().toString());
-                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + log.getInstruction().getDescription() + "," + log.getNewDesc() + "<br/>");
+                        bParamData.setRawValue(insLog.getInstructionId().toString());
                         bParamData.setDelayFlag(false);
-                        bParamData.setSatelliteTime(log.getSatelliteTime());
-                        bParamData.setInsertTime(log.getInsertTime());
-                    });
+                        bParamData.setSatelliteTime(insLog.getSatelliteTime());
+                        bParamData.setInsertTime(insLog.getInsertTime());
+                        if (ObjectUtil.isNull(planInstruction)) {
+                            continue;
+                        }
+                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
+                    }
                     paramDataList.add(bParamData);
                 }
             }
@@ -411,18 +421,22 @@ public class ParamDataController {
                         .forEachOrdered(e -> satelliteTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : satelliteTimeInstructionsMap.entrySet()) {
-                    List<STelemetryPlanInstructionLog> list = entry.getValue();
+                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
                     BParamData bParamData = new BParamData();
                     bParamData.setParamValueDetail("");
-                    list.forEach(log -> {
+                    for (STelemetryPlanInstructionLog insLog : insLogList) {
+                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
                         bParamData.setSatelliteId(satelliteId);
                         bParamData.setParamId(-1L);
-                        bParamData.setRawValue(log.getInstructionId().toString());
-                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + log.getInstruction().getDescription() + "," + log.getNewDesc() + "<br/>");
+                        bParamData.setRawValue(insLog.getInstructionId().toString());
                         bParamData.setDelayFlag(false);
-                        bParamData.setSatelliteTime(log.getSatelliteTime());
-                        bParamData.setInsertTime(log.getInsertTime());
-                    });
+                        bParamData.setSatelliteTime(insLog.getSatelliteTime());
+                        bParamData.setInsertTime(insLog.getInsertTime());
+                        if (ObjectUtil.isNull(planInstruction)) {
+                            continue;
+                        }
+                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
+                    }
                     paramDataList.add(bParamData);
                 }
             }
@@ -474,18 +488,22 @@ public class ParamDataController {
                         .forEachOrdered(e -> insertTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : insertTimeInstructionsMap.entrySet()) {
-                    List<STelemetryPlanInstructionLog> list = entry.getValue();
+                    List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
                     BParamData bParamData = new BParamData();
                     bParamData.setParamValueDetail("");
-                    list.forEach(log -> {
+                    for (STelemetryPlanInstructionLog insLog : insLogList) {
+                        RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
                         bParamData.setSatelliteId(satelliteId);
                         bParamData.setParamId(-1L);
-                        bParamData.setRawValue(log.getInstructionId().toString());
-                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + log.getInstruction().getDescription() + "," + log.getNewDesc() + "<br/>");
+                        bParamData.setRawValue(insLog.getInstructionId().toString());
                         bParamData.setDelayFlag(false);
-                        bParamData.setSatelliteTime(log.getSatelliteTime());
-                        bParamData.setInsertTime(log.getInsertTime());
-                    });
+                        bParamData.setSatelliteTime(insLog.getSatelliteTime());
+                        bParamData.setInsertTime(insLog.getInsertTime());
+                        if (ObjectUtil.isNull(planInstruction)) {
+                            continue;
+                        }
+                        bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
+                    }
                     paramDataList.add(bParamData);
                 }
             }
