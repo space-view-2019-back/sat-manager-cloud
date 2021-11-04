@@ -63,8 +63,9 @@ public class BaseReceiveHandler extends BaseHandler {
             return;
         }
         switch (factory.getInformationType()) {
-            /*【心跳】和【小环比对】不需要处理*/
+            /*【心跳】和【小环比对】,【应答】不需要处理*/
             case HEARTBEAT:
+            case ACK:
             case SMALL_COMPARE:
                 return;
             default:
