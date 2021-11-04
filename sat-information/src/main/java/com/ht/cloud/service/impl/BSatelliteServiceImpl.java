@@ -277,7 +277,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     @Override
-    public void receiveFinish(BProvider provider, BSatellite satellite) {
+    public void receiveFinish(BProviderTcp providerTcp) {
+        BProvider provider = providerTcp.getProvider();
+        BSatellite satellite = providerTcp.getSatellite();
         String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
         if (null != ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.END)) {
             return;
@@ -296,7 +298,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     DingTalkLogEnum.EXIT_ENTRY.getValue());
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
             log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
-            BaseInstructionClient instructionClient = InstructionFactory.getClient(provider.getId(), satellite.getId());
+            BProviderTcp insTcp = ServiceUtil.util.providerTcpService.getProviderTcp(provider.getId(), satellite.getId(), 2, ServiceUtil.util.isTest());
+            BaseInstructionClient instructionClient = InstructionFactory.getClient(insTcp.getId());
             /* 暂停指令发送程序 */
             if (null != instructionClient) {
                 Long planId = Long.valueOf(planObj.toString());

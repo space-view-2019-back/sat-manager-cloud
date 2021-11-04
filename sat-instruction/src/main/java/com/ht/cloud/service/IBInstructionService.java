@@ -12,5 +12,7 @@ import com.ht.cloud.entity.BInstruction;
  * @since 2021-04-26
  */
 public interface IBInstructionService extends IService<BInstruction> {
+    
+    String generateInstruction(Long satelliteId, String content, Integer insType);
 
 }

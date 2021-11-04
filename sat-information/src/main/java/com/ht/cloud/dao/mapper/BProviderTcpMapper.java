@@ -31,5 +31,8 @@ public interface BProviderTcpMapper extends BaseMapper<BProviderTcp> {
     @Select("select * from b_provider_tcp where  is_disable = false and is_test = #{isTest} and is_server = #{isServer} and type = #{type} ")
     List<BProviderTcp> queryProviderTcp(@Param("type") Integer type, @Param("isTest") Boolean isTest,
         @Param("isServer") Boolean isServer);
+    
+    @Select("select * from b_provider_tcp where provider_id = #{providerId} and satellite_id = #{satelliteId} and is_disable = false and is_test = #{isTest} and type = #{type} order by id desc ")
+    List<BProviderTcp> getProviderTcp(@Param("providerId") Long providerId, @Param("satelliteId") Long satelliteId, @Param("type") Integer type, @Param("isTest") Boolean isTest);
 
 }

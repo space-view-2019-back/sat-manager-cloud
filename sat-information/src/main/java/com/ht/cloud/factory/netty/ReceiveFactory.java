@@ -15,24 +15,20 @@ import com.ht.cloud.netty.client.receive.BaseReceiveClient;
  */
 public class ReceiveFactory {
     
-    private static String getKey(Long providerId, Long satelliteId) {
-        String keyFormat = "%s@%s";
-        return String.format(keyFormat, providerId, satelliteId);
+    
+    public static void putClient(Long tcpId,BaseReceiveClient client) {
+        getClientInstance().put(tcpId, client);
     }
     
-    public static void putClient(Long providerId, Long satelliteId,BaseReceiveClient client) {
-        getClientInstance().put(getKey(providerId, satelliteId), client);
+    public static BaseReceiveClient getClient(Long tcpId) {
+        return  getClientInstance().get(tcpId);
     }
     
-    public static BaseReceiveClient getClient(Long providerId, Long satelliteId) {
-        return  getClientInstance().get(getKey(providerId, satelliteId));
+    public static BaseReceiveClient removeClient(Long tcpId) {
+        return  getClientInstance().remove(tcpId);
     }
     
-    public static BaseReceiveClient removeClient(Long providerId, Long satelliteId) {
-        return  getClientInstance().remove(getKey(providerId, satelliteId));
-    }
-    
-    public static Map<String, BaseReceiveClient> getClientInstance() {
+    public static Map<Long, BaseReceiveClient> getClientInstance() {
         return ReceiveClient.INSTANCE.getInstance();
     }
 
@@ -42,13 +38,13 @@ public class ReceiveFactory {
          */
         INSTANCE;
 
-        private ConcurrentHashMap<String, BaseReceiveClient> singleton;
+        private ConcurrentHashMap<Long, BaseReceiveClient> singleton;
 
         ReceiveClient() {
-            singleton = new ConcurrentHashMap<String, BaseReceiveClient>();
+            singleton = new ConcurrentHashMap<Long, BaseReceiveClient>();
         }
 
-        private ConcurrentHashMap<String, BaseReceiveClient> getInstance() {
+        private ConcurrentHashMap<Long, BaseReceiveClient> getInstance() {
             return singleton;
         }
     }

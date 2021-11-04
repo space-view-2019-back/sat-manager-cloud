@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import java.io.Serializable;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -37,6 +38,6 @@ public class InstructionQueuerVo implements Serializable {
     /**
      * 遥测参数列表
      */
-    private List<InstructionParamVo> paramData = new LinkedList<>();
+    private CopyOnWriteArrayList<InstructionParamVo> paramData = new CopyOnWriteArrayList<>();
 
 }

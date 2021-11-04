@@ -113,9 +113,9 @@ public class BaseClient {
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
                 ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
                 if(isReceiveClient) {
-                    ReceiveFactory.removeClient(providerTcp.getProviderId(),providerTcp.getSatelliteId());
+                    ReceiveFactory.removeClient(providerTcp.getId());
                 }else {
-                    InstructionFactory.removeClient(providerTcp.getProviderId(), providerTcp.getSatelliteId());
+                    InstructionFactory.removeClient(providerTcp.getId());
                 }
             }
         } catch (Exception e) {
@@ -168,6 +168,7 @@ public class BaseClient {
         channelFuture.addListener((ChannelFutureListener) futureListener -> {
             if (channelFuture.isSuccess()) {
                 this.channel = futureListener.channel();
+                log.debug("{} 脚本链接==>>>", clientDesc);
                 this.onConnectSuccess();
             } else {
                 log.debug("{}【服务器】连接失败，100毫秒后自动重连", clientDesc);
@@ -203,9 +204,9 @@ public class BaseClient {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
             ServiceUtil.util.redisService.hSet(linkKey, providerTcp.getSatelliteId()+"@"+providerTcp.getType(), "1"); 
             if(isReceiveClient) {
-                ReceiveFactory.putClient(providerTcp.getProviderId(),providerTcp.getSatelliteId(), receiveClient);
+                ReceiveFactory.putClient(providerTcp.getId(), receiveClient);
             }else {
-                InstructionFactory.putClient(providerTcp.getProviderId(),providerTcp.getSatelliteId(), instructionClient);
+                InstructionFactory.putClient(providerTcp.getId(), instructionClient);
             }
         }
             //           

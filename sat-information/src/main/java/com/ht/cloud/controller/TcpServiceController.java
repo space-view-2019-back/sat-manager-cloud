@@ -24,6 +24,7 @@ import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.NettyOperEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.factory.netty.ReceiveFactory;
 import com.ht.cloud.factory.netty.WebSocketFactory;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
@@ -129,7 +130,7 @@ public class TcpServiceController {
                     }
                     break;
                 default:
-                    NettyServer server = InstructionFactory.getServer(tcpInfo.getProviderId(), tcpInfo.getSatelliteId(), tcpInfo.getType());
+                    NettyServer server = NettyServerFactory.getServer(tcpInfo.getId());
                     if(NettyOperEnum.START.equals(operEnum)) {
                         if(null == server) {
                             new NettyServer(tcpInfo).start();
@@ -154,7 +155,7 @@ public class TcpServiceController {
         } else {
             switch (typeEnum) {
                 case SEND_INSTRUCTION:
-                    BaseInstructionClient insInfo = InstructionFactory.getClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                    BaseInstructionClient insInfo = InstructionFactory.getClient(tcpInfo.getId());
                     if(NettyOperEnum.START.equals(operEnum) ) {
                         if(null == insInfo) {
                             new BaseInstructionClient(tcpInfo).connect();
@@ -176,7 +177,7 @@ public class TcpServiceController {
                     }
                     break;
                 default:
-                    BaseReceiveClient recInfo = ReceiveFactory.getClient(tcpInfo.getProviderId(), tcpInfo.getSatelliteId());
+                    BaseReceiveClient recInfo = ReceiveFactory.getClient(tcpInfo.getId());
                     if(NettyOperEnum.START.equals(operEnum)) {
                         if(null == recInfo) {
                             new BaseReceiveClient(tcpInfo).connect();
@@ -212,8 +213,14 @@ public class TcpServiceController {
      */
     @RequestMapping(value = "/sendInstruction", method = RequestMethod.POST)
     public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionDataMessage data) {
+        BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),2,ServiceUtil.util.isTest());
+        // 匹配失败，
+        if (null == tcpInfo) {
+            log.info("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
+            return CommonResponse.error("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
+        }
         // 匹配对应的卫星指令发送服务
-        BaseInstructionClient clientInfo = InstructionFactory.getClient(data.getProviderId(), data.getSatelliteId());
+        BaseInstructionClient clientInfo = InstructionFactory.getClient(tcpInfo.getId());
         // 匹配失败，
         if (null == clientInfo) {
             return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
@@ -230,8 +237,14 @@ public class TcpServiceController {
      */
     @RequestMapping(value = "/reconnectServer", method = RequestMethod.POST)
     public CommonResponse<Boolean> reconnectServer(@RequestBody InstructionDataMessage data) {
+        BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),2,ServiceUtil.util.isTest());
+        // 匹配失败，
+        if (null == tcpInfo) {
+            log.info("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
+            return CommonResponse.error("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
+        }
         // 匹配对应的卫星指令发送服务
-        BaseInstructionClient clientInfo = InstructionFactory.getClient(data.getProviderId(), data.getSatelliteId());
+        BaseInstructionClient clientInfo = InstructionFactory.getClient(tcpInfo.getId());
         // 匹配失败，
         if (null == clientInfo) {
             return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());

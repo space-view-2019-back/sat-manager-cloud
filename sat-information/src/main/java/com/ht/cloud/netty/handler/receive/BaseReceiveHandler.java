@@ -63,14 +63,6 @@ public class BaseReceiveHandler extends BaseHandler {
             return;
         }
         switch (factory.getInformationType()) {
-            /*指令应答处理*/
-            case ACK:
-                BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(),
-                        getClient().getProviderTcp().getSatelliteId());
-                if (null != instructionClient) {
-                    instructionClient.stationAck(factory.isSuccessAck());
-                }
-                return;
             /*【心跳】和【小环比对】不需要处理*/
             case HEARTBEAT:
             case SMALL_COMPARE:
@@ -160,7 +152,10 @@ public class BaseReceiveHandler extends BaseHandler {
         log.info("{}#{} 发送遥测参数接收开始消息到钉钉",factory.getProvider().getName(),satellite.getCnName());
         //标识当前卫星所属的接收serviceID
         ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,satellite.getId()),factory.getServiceId());
-        BaseInstructionClient instructionClient = InstructionFactory.getClient(getClient().getProvider().getId(), getClient().getProviderTcp().getSatelliteId());
+        
+        BProviderTcp recInfo =   getClient().getProviderTcp();
+        BProviderTcp insInfo = ServiceUtil.util.providerTcpService.getProviderTcp(recInfo.getProviderId(), recInfo.getSatelliteId(), 2, recInfo.getIsTest());
+        BaseInstructionClient instructionClient = InstructionFactory.getClient(insInfo.getId());
         /*遥测圈次为空*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
         if (!ServiceUtil.util.redisService.hasKey(telemetryKey)) {

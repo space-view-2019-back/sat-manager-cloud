@@ -16,5 +16,7 @@ import com.ht.cloud.entity.BProviderTcp;
 public interface IBProviderTcpService extends IService<BProviderTcp> {
 
     List<BProviderTcp> queryProviderTcp(Integer type, Boolean isTest, Boolean isServer);
+    
+    BProviderTcp getProviderTcp(Long providerId, Long satelliteId,Integer type,Boolean isTest);
 
 }

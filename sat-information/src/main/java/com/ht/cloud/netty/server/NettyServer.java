@@ -10,7 +10,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.netty.decoder.BytesToHexDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
@@ -88,7 +88,7 @@ public class NettyServer {
         this.channel.close();
         this.bossGroup.shutdownGracefully();   
         this.workerGroup.shutdownGracefully();
-        InstructionFactory.removeServer(serverInfo.getProviderId(),serverInfo.getSatelliteId(),serverInfo.getType());
+        NettyServerFactory.removeServer(serverInfo.getId());
         String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
         ServiceUtil.util.redisService.hDel(linkKey, serverInfo.getSatelliteId()+"@"+serverInfo.getType()); 
     }
@@ -109,7 +109,7 @@ public class NettyServer {
     }
     
     public void startServer(ProviderTcpTypeEnum tcpTypeEnum) throws InterruptedException {
-        InstructionFactory.putServer(serverInfo.getProviderId(),serverInfo.getSatelliteId(),serverInfo.getType(), this);
+        NettyServerFactory.putServer(serverInfo.getId(),this);
         this.bossGroup = new NioEventLoopGroup();
         this.workerGroup = new NioEventLoopGroup();
         ServerBootstrap bootstrap = new ServerBootstrap();

@@ -53,12 +53,18 @@ public class InstructionParamVo implements Serializable {
      * b_param表id
      */
     private Long paramId;
+    
+    /**
+     * 排序
+     */
+    private Integer sort;
 
-    public InstructionParamVo(String paraCode, String paraName, Long paramId) {
+    public InstructionParamVo(String paraCode, String paraName, Long paramId,Integer sort) {
         super();
         this.paraCode = paraCode;
         this.paraName = paraName;
         this.paramId = paramId;
+        this.sort = sort;
     }
 
     @Override

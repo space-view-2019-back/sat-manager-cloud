@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBProviderFrameConfigService;
+import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
@@ -49,6 +50,9 @@ public class ServiceUtil {
 
     @Autowired
     public IBProviderFrameConfigService providerFrameConfigService;
+    
+    @Autowired
+    public IBProviderTcpService providerTcpService;
     
     @Autowired
     public IRTelemetryPlanInstructionService telemetryPlanInstructionService;

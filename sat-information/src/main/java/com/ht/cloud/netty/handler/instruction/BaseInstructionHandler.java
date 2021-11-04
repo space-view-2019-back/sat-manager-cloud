@@ -28,8 +28,7 @@ public class BaseInstructionHandler extends BaseHandler {
     public BaseInstructionHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
         this.server = server;
-        InstructionFactory.putClient(getClient().getProvider().getId(),
-            getClient().getProviderTcp().getSatelliteId(),  new BaseInstructionClient(providerTcp));
+        InstructionFactory.putClient(providerTcp.getId(), new BaseInstructionClient(providerTcp));
     }
 
     @Override
@@ -44,10 +43,10 @@ public class BaseInstructionHandler extends BaseHandler {
             log.error(e.getMessage(), e);
             return;
         }
+//        log.info("@@@@  {}",factory.getInformationType().getCode());
         /*只处理指令应答*/
         if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
-            BaseInstructionClient instructionClient= InstructionFactory.getClient(getClient().getProvider().getId(),
-                getClient().getProviderTcp().getSatelliteId());
+            BaseInstructionClient instructionClient= InstructionFactory.getClient(client.getProviderTcp().getId());
             if (null != instructionClient) {
                 instructionClient.stationAck(factory.isSuccessAck());
             }
@@ -61,6 +60,7 @@ public class BaseInstructionHandler extends BaseHandler {
         ++this.timeCount;
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {
+            log.info("{}  断线重连",this.handlerDesc);
             // 从redis 里获取对于的值
             String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
             ServiceUtil.util.redisService.set(checkKey, true);

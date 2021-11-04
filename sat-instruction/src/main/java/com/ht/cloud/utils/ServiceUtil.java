@@ -1,15 +1,34 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.InformationFeignService;
+import java.util.Map;
+
+import javax.annotation.PostConstruct;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
-import javax.annotation.Resource;
-
-import java.util.Map;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.service.IBBlockCategoryService;
+import com.ht.cloud.service.IBDataBlockTypeDetailService;
+import com.ht.cloud.service.IBDataBlockTypeService;
+import com.ht.cloud.service.IBInstructionBlockCategoryDetailService;
+import com.ht.cloud.service.IBInstructionRuleService;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBProviderServiceNotifyService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRDataBlockInstructionCategoryTypeService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRTemplateBlockCategoryService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
+import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
+import com.ht.cloud.service.InstructionValidateService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.feign.InformationFeignService;
 
 /**
  * @author WangHuan
@@ -44,6 +63,9 @@ public class ServiceUtil {
 
     @Autowired
     public ISTelemetryPlanInstructionLogService instructionLogService;
+    
+    @Autowired
+    public IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
     public IBParamService paramService;
@@ -85,7 +107,7 @@ public class ServiceUtil {
      * 参数MAP
      */
     private volatile Map<Object, Object> paramMap = null;
-
+    
     @PostConstruct
     public void init() {
         util = this;

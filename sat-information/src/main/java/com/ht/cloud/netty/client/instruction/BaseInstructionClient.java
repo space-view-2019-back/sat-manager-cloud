@@ -1,5 +1,7 @@
 package com.ht.cloud.netty.client.instruction;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -9,9 +11,8 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.factory.netty.InstructionFactory;
+import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.BaseClientInitialize;
 import com.ht.cloud.utils.DateUtil;
@@ -85,6 +86,10 @@ public class BaseInstructionClient extends BaseClient {
     public boolean sendInstructions(InstructionDataMessage data, BSatellite satellite) {
         log.info("接收到需要发送指令:\r\n 卫星ID: {} 指令类型:{} 指令描述:{} 发送内容：{}", data.getSatelliteId(), data.getSendType(),
             data.getDescription(), data.getRawContent());
+        if(StringUtils.isEmpty(data.getRawContent())) {
+            log.error("发送指令为空");
+            return false;
+        }
         ServiceUtil.util.redisService.del(ACK_REDIS_KE);
         Object ackObj =  null;
         try {
@@ -92,16 +97,16 @@ public class BaseInstructionClient extends BaseClient {
             /*格式包装*/
             InstructionData sendDataInfo = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
             String sendData = sendDataInfo.getSendData();
-            data.setRawContent(sendData);
             if (this.getProviderTcp().getIsServer()) {
-                InstructionFactory.getServer(getProvider().getId(), getProviderTcp().getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION.getType()).writeMsg(sendData);
+                NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);
             } else {
                 this.sendData(sendData);
             }
-            log.info("指令发送内容{}",sendData);
+            log.info("指令发送至地面站内容{}",sendData);
             /*更新发送到测控中心的内容*/
             ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
                 .set(RTelemetryPlanInstruction::getContentSend, sendData)
+                .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
                 .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
                 .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
                 .update();

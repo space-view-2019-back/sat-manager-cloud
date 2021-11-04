@@ -32,6 +32,6 @@ public interface IBSatelliteService extends IService<BSatellite> {
 
     void validateSatelliteExit(BProviderTcp bProviderTcp);
 
-    void receiveFinish(BProvider provider, BSatellite satellite);
+    void receiveFinish(BProviderTcp providerTcp);
 
 }

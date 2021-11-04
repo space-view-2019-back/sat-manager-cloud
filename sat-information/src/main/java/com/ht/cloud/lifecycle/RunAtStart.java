@@ -152,8 +152,9 @@ public class RunAtStart implements ApplicationRunner {
             if(redisService.hasKey(telemetryKey)) {
                 continue;
             }
+            BProviderTcp insTcpInfo =  providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(),2,ServiceUtil.util.isTest());
             // 匹配对应的卫星指令发送服务
-            BaseInstructionClient insClientInfo = InstructionFactory.getClient(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId());
+            BaseInstructionClient insClientInfo = InstructionFactory.getClient(insTcpInfo.getId());
             // 断线重连,避免重复重连
             if (null != insClientInfo && !insClientInfo.isJobConnect()) {
                 //发送卫星即将入境消息
@@ -161,8 +162,9 @@ public class RunAtStart implements ApplicationRunner {
                 log.info("圈次ID{} 即将入境【{}】，【@遥控@】重新链接", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
                 insClientInfo.jobConnect();
             }
+            BProviderTcp recTcpInfo =  providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(),1,ServiceUtil.util.isTest());
             // 匹配对应的卫星遥测服务
-            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId());
+            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(recTcpInfo.getId());
             //断线重连,避免重复重连
             if (null != recClientInfo && !recClientInfo.isJobConnect()) {
                 log.info("圈次ID{} 即将入境，【@遥测@】重新链接", telemetryPlan.getId());
@@ -179,8 +181,9 @@ public class RunAtStart implements ApplicationRunner {
             if(redisService.hasKey(telemetryKey)) {
                 continue;
             }
+            BProviderTcp recTcpInfo =  providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(),1,ServiceUtil.util.isTest());
             // 匹配对应的卫星遥测服务
-            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId());
+            BaseReceiveClient recClientInfo = ReceiveFactory.getClient(recTcpInfo.getId());
             // 断线重连
             if (null != recClientInfo) {
                 log.info("圈次ID{} 过时{} 未入境，【@遥测@】重新链接", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
@@ -310,7 +313,7 @@ public class RunAtStart implements ApplicationRunner {
                     if(type == 0) {
                         satelliteService.validateSatelliteExit(bProviderTcp); 
                     }else {
-                        satelliteService.receiveFinish(bProviderTcp.getProvider(), bProviderTcp.getSatellite());
+                        satelliteService.receiveFinish(bProviderTcp);
                     }
                 }
             }
