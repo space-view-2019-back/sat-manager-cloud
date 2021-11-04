@@ -18,7 +18,7 @@ import java.util.List;
  */
 public interface STelemetryPlanInstructionLogMapper extends BaseMapper<STelemetryPlanInstructionLog> {
     @Results({@Result(column = "instruction_id", property = "instructionId"),
-            @Result(column = "instruction_id", property = "instruction", one = @One(select = "com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper.selectById"))})
+            @Result(column = "instruction_id", property = "planInstruction", one = @One(select = "com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper.selectById"))})
     @Select("select * from s_telemetry_plan_instruction_log ${ew.customSqlSegment}")
     List<STelemetryPlanInstructionLog> listWithInstruction(
             @Param(Constants.WRAPPER) Wrapper<STelemetryPlanInstructionLog> wrapper);
