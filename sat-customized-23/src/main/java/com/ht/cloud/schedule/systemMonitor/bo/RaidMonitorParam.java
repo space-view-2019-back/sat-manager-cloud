@@ -46,4 +46,8 @@ public class RaidMonitorParam {
     //磁盘设备全球唯一编号
     private String WWN;
 
+    // 磁盘读速度
+    private Double diskioreadrate;
+    // 磁盘写速度
+    private Double diskiowriterate;
 }
