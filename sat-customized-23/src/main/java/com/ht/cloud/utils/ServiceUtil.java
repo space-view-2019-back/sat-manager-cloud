@@ -30,7 +30,7 @@ public class ServiceUtil {
     public IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
-    public IBDataTransmissionErrorFrameLogService dataTransmissionErrorFrameLogService;
+    public IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
 
     @Autowired
     public IBStationService stationService;
