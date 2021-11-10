@@ -1,7 +1,9 @@
 package com.ht.cloud.schedule.systemMonitor.util;
 
 
+import cn.hutool.core.io.FileUtil;
 import com.ht.cloud.schedule.systemMonitor.bo.RaidMonitorParam;
+import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
@@ -11,6 +13,7 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.sql.Timestamp;
 import java.util.*;
+import java.util.regex.Matcher;
 
 /**
  * @ClassName ListenerMemory
@@ -21,12 +24,22 @@ import java.util.*;
  */
 @Slf4j
 public class ListenerRaid {
-
     public static List<RaidMonitorParam> get() {
         //本地
         String raidInfoPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorRaidInfoFilePath");
         ListenerRaid LR = new ListenerRaid();
         List<RaidMonitorParam> result = LR.listenerRaid(raidInfoPath, "123", "GK01");
+
+        String raidRateInfoPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorRaidRateInfoFilePath");
+        String rateInfo = FileUtil.readUtf8String(raidRateInfoPath);
+        Matcher matcher = RegexUtil.getMatcher("sda\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+",
+                rateInfo);
+        if (matcher.find()) {
+            String readRate = matcher.group(5);
+            String writeRate = matcher.group(6);
+            result.get(0).setDiskioreadrate(Double.valueOf(readRate));
+            result.get(0).setDiskiowriterate(Double.valueOf(writeRate));
+        }
         return result;
     }
 

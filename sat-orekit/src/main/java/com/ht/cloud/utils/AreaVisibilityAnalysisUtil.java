@@ -72,8 +72,8 @@ public class AreaVisibilityAnalysisUtil {
         CountDownLatch countDownLatch = new CountDownLatch(roughDetails.size());
         roughDetails.forEach(roughDetail -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                LocalDateTime roughStartTime = roughDetail.getStartTime().minusMinutes(10);
-                LocalDateTime roughEndTime = roughDetail.getEndTime().plusMinutes(10);
+                LocalDateTime roughStartTime = roughDetail.getStartTime().minusHours(8).minusMinutes(10);
+                LocalDateTime roughEndTime = roughDetail.getEndTime().minusHours(8).plusMinutes(10);
                 List<AreaVisibleDetail> analysis = new ArrayList<>();
                 try {
                     analysis = analysis(yawAngle, verticalAngle, horizontalAngle, target, bTle, roughStartTime, roughEndTime);

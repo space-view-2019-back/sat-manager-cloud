@@ -2,8 +2,8 @@ package com.ht.cloud.dataHandler;
 
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import com.ht.cloud.entity.BDataTransmissionErrorFrameLog;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
@@ -139,7 +139,7 @@ public class FileDataTransmissionDataHandler extends BaseDataTransmissionDataHan
         BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.sourceFile));
         byte[] buf = new byte[frameLen];
         int frameCount = -1;
-        List<BDataTransmissionErrorFrameLog> errorFrameLogs = new ArrayList<>();
+        List<BDataTransmissionFrameLog> errorFrameLogs = new ArrayList<>();
         int maxFrameCount = 2 << (super.virtualChannelFrameCountConfig.getBitLength() - 1) - 1;
         int dataByteStart = super.effectiveDataConfig.getBitOffset() >> 3;
         int dataByteLen = super.effectiveDataConfig.getBitLength() >> 3;

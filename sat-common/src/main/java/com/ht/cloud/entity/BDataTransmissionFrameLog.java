@@ -14,11 +14,11 @@ import java.time.LocalDateTime;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-07-16
+ * @since 2021-10-28
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class BDataTransmissionErrorFrameLog implements Serializable {
+public class BDataTransmissionFrameLog implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -34,22 +34,27 @@ public class BDataTransmissionErrorFrameLog implements Serializable {
     private String virtualChannelCode;
 
     /**
-     * 问题帧前一有效帧序号
+     * 虚拟信道标识名称
+     */
+    private String virtualChannelName;
+
+    /**
+     * 前一有效帧序号
      */
     private Long preFrameCount;
 
     /**
-     * 问题帧后一有效帧序号
+     * 后一有效帧序号
      */
     private Long nextFrameCount;
 
     /**
-     * 问题帧前一有效帧地址
+     * 前一有效帧地址
      */
     private String preFrameAddress;
 
     /**
-     * 问题帧后一有效帧地址
+     * 后一有效帧地址
      */
     private String nextFrameAddress;
 
@@ -82,4 +87,14 @@ public class BDataTransmissionErrorFrameLog implements Serializable {
      * 数传任务id
      */
     private Long dataTransmissionTaskId;
+
+    /**
+     * 1-正确段 2-缺失段
+     */
+    private Integer type;
+
+    /**
+     * 数传文件名称
+     */
+    private String datFileName;
 }
