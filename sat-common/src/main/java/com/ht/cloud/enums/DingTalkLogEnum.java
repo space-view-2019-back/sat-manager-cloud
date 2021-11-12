@@ -14,7 +14,8 @@ public enum DingTalkLogEnum {
     AFTER_JUDGE_ERROR(6, "后判异常"),
     SEND_TO_STATION(7, "指令发往地面站异常"),
     TASK_REMIND(8, "排布任务提醒"),
-    TELEMETRY_SUMMARY(9, "圈次汇总"),;
+    TELEMETRY_SUMMARY(9, "圈次汇总"),
+    DATA_TRANS_SUMMARY(11, "数传圈次汇总"),;
 
     private final Integer value;
     private final String desc;
