@@ -393,7 +393,7 @@ public class DataTransmissionTaskController {
 
         /* 分文件名聚合帧日志 */
         Map<String, List<BDataTransmissionFrameLog>> fileNameFrameLogs = logList.stream()
-                .collect(Collectors.groupingBy(BDataTransmissionFrameLog::getDatFileName));
+                .collect(Collectors.groupingBy(BDataTransmissionFrameLog::getDatFilePath));
 
         /* 遍历各数传文件数据 */
         Map<String, Map<String, Object>> fileChannelDetailMap = new HashMap<>();

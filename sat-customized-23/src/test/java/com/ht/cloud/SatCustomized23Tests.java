@@ -40,9 +40,13 @@ public class SatCustomized23Tests {
     private DataTransmissionController dataTransmissionController;
 
     @Test
-    public void test1() {
-        String source = "E:\\Download\\QX0101_2155181B_SC_20211105_060903_00000_0001.dat";
-        dataTransmissionController.handleDataTransmissionFile(8L, null, source);
+    public void test1() throws Exception {
+        String source = "E:\\Download\\QX0101_21551818_SC_20211101_202922_00000_0001.dat";
+        String output = "D:\\home\\land\\qxData\\QX01\\";
+        // dataTransmissionController.handleDataTransmissionFile(8L, null, source);
+        // new FileDataTransmissionDataHandler(8L, 9999999L, source, output).startHandle();
+        dataTransmissionController.handleDataTransmissionFile(8L, 9999999L, source);
+
     }
 
     @Test

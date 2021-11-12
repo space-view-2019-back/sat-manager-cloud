@@ -94,7 +94,7 @@ public class BDataTransmissionFrameLog implements Serializable {
     private Integer type;
 
     /**
-     * 数传文件名称
+     * 数传文件路径
      */
-    private String datFileName;
+    private String datFilePath;
 }

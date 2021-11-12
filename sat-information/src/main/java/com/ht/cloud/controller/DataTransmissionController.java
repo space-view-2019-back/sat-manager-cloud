@@ -1,14 +1,7 @@
 package com.ht.cloud.controller;
 
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -22,17 +15,18 @@ import com.ht.cloud.service.IBDataTransmissionFrameLogService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.NumberUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DataTransFrameLog;
 import com.ht.cloud.vo.DataTransSummary;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @Slf4j
@@ -52,14 +46,14 @@ public class DataTransmissionController {
     private IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
     
     private String LINE_CHANGE = "\n\n";
-    
-    @RequestMapping(value = "/end/notify", method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Object> notifyTelemetryPlanStart(Long dataTransmissionId) {
-        BDataTransmissionTask dbData =  dataTransmissionTaskService.getById(dataTransmissionId);
-        if(null == dbData) {
-            return  CommonResponse.error("dataTransmissionId 错误");
+
+    @RequestMapping(value = "/end/notify", method = {RequestMethod.POST, RequestMethod.GET})
+    public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId) {
+        BDataTransmissionTask dbData = dataTransmissionTaskService.getById(dataTransmissionId);
+        if (null == dbData) {
+            return CommonResponse.error("dataTransmissionId 错误");
         }
-        log.info("接收通知，数传#{}结束，开始生成钉钉推送信息...",dataTransmissionId);
+        log.info("接收通知，数传#{}结束，开始生成钉钉推送信息...", dataTransmissionId);
         String staName = "未知";
         BStation sta = stationService.getById(dbData.getStationId());
         if (null != sta) {

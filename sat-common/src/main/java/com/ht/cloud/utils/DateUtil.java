@@ -1,18 +1,14 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.date.DateTime;
+
 import java.sql.Timestamp;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
+import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
-
-import cn.hutool.core.date.DateTime;
 
 /**
  * @program: sat_manager
@@ -28,22 +24,21 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     public static String formatByDefault(Date date) {
         return format(date, "yyyy-MM-dd HH:mm:ss");
     }
-    
-    
+
     /**
      * 根据时间戳，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
-    public static String formatByDefault(long timestamp,String format) {
-        return format(toLocalDateTime(timestamp),format);
+    public static String formatByDefault(long timestamp, String format) {
+        return format(toLocalDateTime(timestamp), format);
     }
-    
+
     /**
      * 根据时间戳，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
     public static String formatByDefault(long timestamp) {
-        return format(toLocalDateTime(timestamp),"yyyy-MM-dd HH:mm:ss");
+        return format(toLocalDateTime(timestamp), "yyyy-MM-dd HH:mm:ss");
     }
-    
+
     /**
      * 时间戳转LocalDateTime
      */
@@ -58,8 +53,7 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     public static String formatByDefault(LocalDateTime localDateTime) {
         return format(localDateTime, "yyyy-MM-dd HH:mm:ss");
     }
-    
-    
+
     /**
      * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
@@ -108,7 +102,7 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         DateTimeFormatter df = DateTimeFormatter.ofPattern(format);
         return LocalDateTime.parse(dateStr, df);
     }
-    
+
     /**
      * 字符串按指定格式转LocalDateTime(yyyy-MM-dd HH:mm:ss)
      */
@@ -189,8 +183,8 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         LocalDateTime now = LocalDateTime.now();
         return emptyMillisecond(now);
     }
-    
-    public static LocalDateTime timestamToDatetime(long timestamp){
+
+    public static LocalDateTime timestamToDatetime(long timestamp) {
         Instant instant = Instant.ofEpochMilli(timestamp);
         return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
     }
@@ -208,6 +202,14 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
 
         return time.toEpochSecond(ZoneOffset.of("+8")) >= start.toEpochSecond(ZoneOffset.of("+8"))
                 && time.toEpochSecond(ZoneOffset.of("+8")) <= end.toEpochSecond(ZoneOffset.of("+8"));
+    }
+
+    /**
+     * 根据GPS周、GPS秒获取当前时间
+     */
+    public static LocalDateTime getByGPSTime(int week, long second) {
+        LocalDateTime init = toLocalDateTime("1980-01-06 00:00:00");
+        return init.plusWeeks(week).plusSeconds(second);
     }
 
     public static void main(String[] args) {

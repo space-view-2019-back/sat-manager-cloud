@@ -22,7 +22,8 @@ public class NettyClientFactory {
                 .eq(BProviderTcp::getType, 3)
                 .eq(BProviderTcp::getIsServer, false)
                 .eq(BProviderTcp::getIsDisable, false)
-                .eq(BProviderTcp::getIsTest, isTestMode.equals("1"))
+                .eq(BProviderTcp::getIsTest, "1".equals(isTestMode))
+                .isNotNull(BProviderTcp::getSatelliteId)
                 .list();
 
         tcpList.forEach(tcp -> {

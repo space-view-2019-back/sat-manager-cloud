@@ -45,6 +45,12 @@ public class ServiceUtil {
     public IDEnumerateService enumerateService;
 
     @Autowired
+    public IBSatelliteService satelliteService;
+
+    @Autowired
+    public InformationFeignService informationFeignService;
+
+    @Autowired
     public DataTransmissionController dataTransmissionController;
 
     @PostConstruct

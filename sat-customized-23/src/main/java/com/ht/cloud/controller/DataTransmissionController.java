@@ -2,19 +2,21 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 import lombok.Data;
@@ -35,6 +37,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.regex.Matcher;
 
@@ -156,10 +160,11 @@ public class DataTransmissionController {
                 .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
 
-        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
+        DataTransmissionDataHandler dataHandler = new DataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
         /* 数传文件解析 */
         try {
-            dataHandler.startHandle();
+            dataHandler.handleFile();
+
             /* 将datFile状态置为解析成功 */
             this.dataTransmissionTaskService.lambdaUpdate()
                     .eq(BDataTransmissionTask::getId, taskId)
@@ -198,12 +203,32 @@ public class DataTransmissionController {
         /* 获取过境时间信息 */
         LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
         LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
-        int scheduledSecond = (int) Math.floor(Duration.between(scheduledStartTime, scheduledEndTime).toMillis() / 1000.0);
+
+        /* 获取各虚拟信道质量 */
+        String virtualChannelQualityDetailJson = this.dataTransmissionTaskService.getById(taskId).getVirtualChannelQualityDetail();
+        HashMap<String, LinkedHashMap> virtualChannelQualityDetail = JacksonUtil.parseObject(virtualChannelQualityDetailJson, HashMap.class);
 
         /* 生成定位数据 */
-        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
+        LocalDateTime podStartTime = scheduledStartTime;
+        LocalDateTime podEndTime = scheduledEndTime;
+        int podQQ = 0;
         File posFile = new File(outputFolderPath + "定位数据.dat");
+        String podData = HexUtil.bytesToHex(FileUtil.readBytes(posFile));
+        Matcher podMatcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", podData);
+        List<LocalDateTime> podTime = new ArrayList<>();
+        while (podMatcher.find()) {
+            podTime.add(DateUtil.getByGPSTime(Integer.parseInt(podMatcher.group(1), 16), Long.parseLong(podMatcher.group(2), 16)));
+        }
+        if (CollectionUtil.isNotEmpty(podTime)) {
+            int size = podTime.size();
+            podStartTime = podTime.get(0);
+            podEndTime = podTime.get(size - 1);
+            podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
+                    / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
+        }
+        long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
+        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat",
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ);
         File newPosFile = new File(outputFolderPath + newPosName);
         try {
             FileUtils.copyFile(posFile, newPosFile);
@@ -215,9 +240,26 @@ public class DataTransmissionController {
         }
 
         /* 生成载荷原始探测数据 */
-        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
+        LocalDateTime occStartTime = scheduledStartTime;
+        LocalDateTime occEndTime = scheduledEndTime;
+        int occQQ = 0;
         File occFile = new File(outputFolderPath + "科学数据.dat");
+        String occData = HexUtil.bytesToHex(FileUtil.readBytes(occFile));
+        Matcher occMatcher = RegexUtil.getMatcher("0802C0(4401F0){0,1}(3302A0){0,1}.{4}(.{4}).{4}(.{8})", occData);
+        List<LocalDateTime> occTime = new ArrayList<>();
+        while (occMatcher.find()) {
+            occTime.add(DateUtil.getByGPSTime(Integer.parseInt(occMatcher.group(3), 16), Long.parseLong(occMatcher.group(4), 16)));
+        }
+        if (CollectionUtil.isNotEmpty(occTime)) {
+            int size = occTime.size();
+            occStartTime = occTime.get(0);
+            occEndTime = occTime.get(size - 1);
+            occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
+                    / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
+        }
+        long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
+        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat",
+                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ);
         File newOccFile = new File(outputFolderPath + newOccName);
         try {
             FileUtils.copyFile(occFile, newOccFile);
@@ -229,8 +271,14 @@ public class DataTransmissionController {
         }
 
         /* 生成掩星探测仪工程参数 */
-        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat", DateUtil.format(scheduledStartTime
-                , "yyyyMMddHHmmss"), scheduledSecond, station.getEnName(), "QQ");
+        int tMxxQQ = 0;
+        int rightCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("rightCount").toString());
+        int totalCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("totalCount").toString());
+        if (totalCount != 0) {
+            tMxxQQ = rightCount * 100 / totalCount;
+        }
+        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
         try {

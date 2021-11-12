@@ -177,27 +177,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         }
         return intArray;
     }
-    
-    /**
-     * hex To byte array byte[].
-     */
-    public static byte[] hexToBytes2(String hexString) {
-        hexString = hexString.toLowerCase();
-        final byte[] byteArray = new byte[hexString.length()];
-        int index = 0;
-        for (int i = 0; i < hexString.length(); i++) {
-            if (index > hexString.length() - 1) {
-                return byteArray;
-            }
-            byteArray[2*i] = 0;
-            byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
-            byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
-            byteArray[2*i+1] = (byte) (highDit << 4 | lowDit);
-            index += 2;
-        }
-        return byteArray;
-    }
-      
 
     /**
      * 获取补码

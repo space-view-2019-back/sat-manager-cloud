@@ -1,16 +1,14 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
-import org.apache.commons.lang3.StringUtils;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.apache.commons.lang3.StringUtils;
+
+import java.io.Serializable;
 
 /**
  * <p>
@@ -61,7 +59,6 @@ public class BProviderTcp implements Serializable {
      * 卫星id，对应b_satellite表id
      */
     private Long satelliteId;
-    
 
     /**
      * 是否为测试tcp，true-测试 false-正式
