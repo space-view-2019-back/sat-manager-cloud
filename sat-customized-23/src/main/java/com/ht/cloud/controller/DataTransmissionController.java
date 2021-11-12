@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -30,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -67,7 +67,7 @@ public class DataTransmissionController {
      * 处理数传数据
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
-    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) {
+    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) throws Exception {
         Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
         if (!matcher.find()) {
             return CommonResponse.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
@@ -213,16 +213,10 @@ public class DataTransmissionController {
         LocalDateTime podEndTime = scheduledEndTime;
         int podQQ = 0;
         File posFile = new File(outputFolderPath + "定位数据.dat");
-        String podData = HexUtil.bytesToHex(FileUtil.readBytes(posFile));
-        Matcher podMatcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", podData);
-        List<LocalDateTime> podTime = new ArrayList<>();
-        while (podMatcher.find()) {
-            podTime.add(DateUtil.getByGPSTime(Integer.parseInt(podMatcher.group(1), 16), Long.parseLong(podMatcher.group(2), 16)));
-        }
-        if (CollectionUtil.isNotEmpty(podTime)) {
-            int size = podTime.size();
-            podStartTime = podTime.get(0);
-            podEndTime = podTime.get(size - 1);
+        LocalDateTime[] podTimes = this.getPodTimes(posFile);
+        if (podTimes[0] != null) {
+            podStartTime = podTimes[0];
+            podEndTime = podTimes[1];
             podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
                     / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
         }
@@ -244,16 +238,10 @@ public class DataTransmissionController {
         LocalDateTime occEndTime = scheduledEndTime;
         int occQQ = 0;
         File occFile = new File(outputFolderPath + "科学数据.dat");
-        String occData = HexUtil.bytesToHex(FileUtil.readBytes(occFile));
-        Matcher occMatcher = RegexUtil.getMatcher("0802C0(4401F0){0,1}(3302A0){0,1}.{4}(.{4}).{4}(.{8})", occData);
-        List<LocalDateTime> occTime = new ArrayList<>();
-        while (occMatcher.find()) {
-            occTime.add(DateUtil.getByGPSTime(Integer.parseInt(occMatcher.group(3), 16), Long.parseLong(occMatcher.group(4), 16)));
-        }
-        if (CollectionUtil.isNotEmpty(occTime)) {
-            int size = occTime.size();
-            occStartTime = occTime.get(0);
-            occEndTime = occTime.get(size - 1);
+        LocalDateTime[] occTimes = this.getOccTimes(occFile);
+        if (occTimes[0] != null) {
+            occStartTime = occTimes[0];
+            occEndTime = occTimes[1];
             occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
                     / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
         }
@@ -502,5 +490,57 @@ public class DataTransmissionController {
         private Double longitude;
         private Double latitude;
         private Double altitude;
+    }
+
+    private LocalDateTime[] getPodTimes(File podFile) throws Exception {
+        LocalDateTime[] podTimes = new LocalDateTime[2];
+        String cache = "";
+        BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(podFile));
+        byte[] buf = new byte[400];
+        while (posBIS.read(buf) != -1) {
+            String temp = HexUtil.bytesToHex(buf);
+            cache += temp;
+            Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", cache);
+            if (matcher.find()) {
+                LocalDateTime gpsTime = DateUtil.getByGPSTime(Integer.parseInt(matcher.group(1), 16), Long.parseLong(matcher.group(2), 16));
+                if (podTimes[0] == null) {
+                    podTimes[0] = gpsTime;
+                } else {
+                    podTimes[1] = gpsTime;
+                }
+                cache = "";
+            }
+        }
+
+        if (podTimes[1] == null) {
+            podTimes[1] = podTimes[0];
+        }
+        return podTimes;
+    }
+
+    private LocalDateTime[] getOccTimes(File occFile) throws Exception {
+        LocalDateTime[] podTimes = new LocalDateTime[2];
+        String cache = "";
+        BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(occFile));
+        byte[] buf = new byte[400];
+        while (posBIS.read(buf) != -1) {
+            String temp = HexUtil.bytesToHex(buf);
+            cache += temp;
+            Matcher matcher = RegexUtil.getMatcher("0802C0(4401F0){0,1}(3302A0){0,1}.{4}(.{4}).{4}(.{8})", cache);
+            if (matcher.find()) {
+                LocalDateTime gpsTime = DateUtil.getByGPSTime(Integer.parseInt(matcher.group(3), 16), Long.parseLong(matcher.group(4), 16));
+                if (podTimes[0] == null) {
+                    podTimes[0] = gpsTime;
+                } else {
+                    podTimes[1] = gpsTime;
+                }
+                cache = "";
+            }
+        }
+
+        if (podTimes[1] == null) {
+            podTimes[1] = podTimes[0];
+        }
+        return podTimes;
     }
 }

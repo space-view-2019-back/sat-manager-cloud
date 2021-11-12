@@ -290,7 +290,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
         log.info("{}触发文件解析,数据接收结束时间{}", this.client.getProviderTcp().getTcpDesc(), endTime);
 
-        ServiceUtil.serviceUtil.informationFeignService.notifyDataTransmissionTaskEnd(taskId);
+        // ServiceUtil.serviceUtil.informationFeignService.notifyDataTransmissionTaskEnd(taskId);
     }
 
     /**

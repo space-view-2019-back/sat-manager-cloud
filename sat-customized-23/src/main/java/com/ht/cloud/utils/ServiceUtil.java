@@ -2,6 +2,7 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InformationFeignService;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
