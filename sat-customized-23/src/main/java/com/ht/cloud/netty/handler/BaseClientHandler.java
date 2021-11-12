@@ -282,6 +282,8 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         // 解析结束
         NettyCacheUtil.getHandler(satelliteId).finish();
 
+        ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(taskId);
+
         // 重置状态
         NettyCacheUtil.setReceiveStartTime(satelliteId, null);
         NettyCacheUtil.setReaderIdleCount(satelliteId, 0);

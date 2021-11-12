@@ -67,7 +67,7 @@ public class DataTransmissionController {
      * 处理数传数据
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
-    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) throws Exception {
+    public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath) {
         Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
         if (!matcher.find()) {
             return CommonResponse.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
@@ -213,7 +213,12 @@ public class DataTransmissionController {
         LocalDateTime podEndTime = scheduledEndTime;
         int podQQ = 0;
         File posFile = new File(outputFolderPath + "定位数据.dat");
-        LocalDateTime[] podTimes = this.getPodTimes(posFile);
+        LocalDateTime[] podTimes = new LocalDateTime[0];
+        try {
+            podTimes = this.getPodTimes(posFile);
+        } catch (Exception e) {
+            log.error("定位数据时间获取失败", e);
+        }
         if (podTimes[0] != null) {
             podStartTime = podTimes[0];
             podEndTime = podTimes[1];
@@ -238,7 +243,182 @@ public class DataTransmissionController {
         LocalDateTime occEndTime = scheduledEndTime;
         int occQQ = 0;
         File occFile = new File(outputFolderPath + "科学数据.dat");
-        LocalDateTime[] occTimes = this.getOccTimes(occFile);
+        LocalDateTime[] occTimes = new LocalDateTime[0];
+        try {
+            occTimes = this.getOccTimes(occFile);
+        } catch (Exception e) {
+            log.error("科学数据时间获取失败", e);
+        }
+        if (occTimes[0] != null) {
+            occStartTime = occTimes[0];
+            occEndTime = occTimes[1];
+            occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
+                    / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
+        }
+        long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
+        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat",
+                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ);
+        File newOccFile = new File(outputFolderPath + newOccName);
+        try {
+            FileUtils.copyFile(occFile, newOccFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (occFile.exists()) {
+            occFile.delete();
+        }
+
+        /* 生成掩星探测仪工程参数 */
+        int tMxxQQ = 0;
+        int rightCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("rightCount").toString());
+        int totalCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("totalCount").toString());
+        if (totalCount != 0) {
+            tMxxQQ = rightCount * 100 / totalCount;
+        }
+        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
+        File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
+        File newTMxxFile = new File(outputFolderPath + newTMxxName);
+        try {
+            FileUtils.copyFile(tMxxFile, newTMxxFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (tMxxFile.exists()) {
+            tMxxFile.delete();
+        }
+
+        /* 生成数传数据元数据文件 */
+        List<File> files = new ArrayList<File>() {
+            {
+                add(newPosFile);
+                add(newOccFile);
+                add(newTMxxFile);
+            }
+        };
+
+        try {
+            this.generateDataMetaInfoFile(transmissionTask, station, files);
+        } catch (Exception e) {
+            log.error("发送DataMetaInfo文件到达通知失败");
+        }
+
+        /* 发送文件到达通知 */
+        try {
+            this.sendOccArriveMsg(newOccFile);
+        } catch (Exception e) {
+            log.error("发送Occ文件到达通知失败");
+        }
+        try {
+            this.sendPosArriveMsg(newPosFile);
+        } catch (Exception e) {
+            log.error("发送Pos文件到达通知失败");
+        }
+        try {
+            this.sendTMxxArriveMsg(newTMxxFile);
+        } catch (Exception e) {
+            log.error("发送TMxx文件到达通知失败");
+        }
+
+        /* 删除DCS数据、空帧、实时遥测数据 */
+        File dcsFile = new File(outputFolderPath + "DCS数据.dat");
+        if (dcsFile.exists()) {
+            dcsFile.delete();
+        }
+        File emptyFile = new File(outputFolderPath + "空帧.dat");
+        if (emptyFile.exists()) {
+            emptyFile.delete();
+        }
+        File telemetryFile = new File(outputFolderPath + "实时遥测数据.dat");
+        if (telemetryFile.exists()) {
+            telemetryFile.delete();
+        }
+
+        return CommonResponse.success();
+    }
+
+    /**
+     * 处理数传数据
+     */
+    @RequestMapping(value = "/changeNameAndNotify")
+    public CommonResponse<Object> changeNameAndNotify(Long taskId) {
+        BStation station;
+        BDataTransmissionTask transmissionTask = this.dataTransmissionTaskService.getById(taskId);
+
+        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") + "/";
+        File outputFolder = new File(outputFolderPath);
+        if (!outputFolder.exists()) {
+            outputFolder.mkdirs();
+        }
+
+        /* 将datFile状态置为解析成功 */
+        this.dataTransmissionTaskService.lambdaUpdate()
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFileParseFlag, 2)
+                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .update();
+
+        Long stationId = transmissionTask.getStationId();
+        station = this.stationService.getById(stationId);
+
+        /* 文件名与任务中均无地面站，设地面站为未知 */
+        if (ObjectUtil.isNull(station)) {
+            station = new BStation();
+            station.setName("未知");
+            station.setEnName("unknown");
+            station.setLongitude(0.0D);
+            station.setLatitude(0.0D);
+        }
+
+        /* 获取过境时间信息 */
+        LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
+
+        /* 获取各虚拟信道质量 */
+        String virtualChannelQualityDetailJson = this.dataTransmissionTaskService.getById(taskId).getVirtualChannelQualityDetail();
+        HashMap<String, LinkedHashMap> virtualChannelQualityDetail = JacksonUtil.parseObject(virtualChannelQualityDetailJson, HashMap.class);
+
+        /* 生成定位数据 */
+        LocalDateTime podStartTime = scheduledStartTime;
+        LocalDateTime podEndTime = scheduledEndTime;
+        int podQQ = 0;
+        File posFile = new File(outputFolderPath + "定位数据.dat");
+        LocalDateTime[] podTimes = new LocalDateTime[0];
+        try {
+            podTimes = this.getPodTimes(posFile);
+        } catch (Exception e) {
+            log.error("定位数据时间获取失败", e);
+        }
+        if (podTimes[0] != null) {
+            podStartTime = podTimes[0];
+            podEndTime = podTimes[1];
+            podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
+                    / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
+        }
+        long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
+        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat",
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ);
+        File newPosFile = new File(outputFolderPath + newPosName);
+        try {
+            FileUtils.copyFile(posFile, newPosFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if (posFile.exists()) {
+            posFile.delete();
+        }
+
+        /* 生成载荷原始探测数据 */
+        LocalDateTime occStartTime = scheduledStartTime;
+        LocalDateTime occEndTime = scheduledEndTime;
+        int occQQ = 0;
+        File occFile = new File(outputFolderPath + "科学数据.dat");
+        LocalDateTime[] occTimes = new LocalDateTime[0];
+        try {
+            occTimes = this.getOccTimes(occFile);
+        } catch (Exception e) {
+            log.error("科学数据时间获取失败", e);
+        }
         if (occTimes[0] != null) {
             occStartTime = occTimes[0];
             occEndTime = occTimes[1];
