@@ -747,6 +747,7 @@ public class InstructionSendThread extends Thread {
                     setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至"+stationName+"成功");
                     pushInstructionData(InsJudgeStatusEnum.SUCCESS, "指令发往"+stationName);
                     try {
+                        currInstruction.setContentBlock(contentBlock);
                         notifyHy(currInstruction, satellite);
                     } catch (Exception e) {
                         log.error(e.getMessage(),e);
@@ -1257,6 +1258,7 @@ public class InstructionSendThread extends Thread {
                 if (updateSuccess) {
                     blindMessageList.get(geBlindIndex(ins)).setResendCount(afterResendCount);
                 }
+                ins.setContentBlock(contentBlock);
                 pushBlindInstructionData(ins, lockKey, insMsg, InsJudgeStatusEnum.SUCCESS);
                 ServiceUtil.util.redisService.del(lockKey);
                 blindMessageList.get(geBlindIndex(ins)).setProcessing(false);
@@ -1294,26 +1296,24 @@ public class InstructionSendThread extends Thread {
                 Duration dur= Duration.between(DateUtil.toLocalDateTime("2000-01-01 00:00:00"), planIns.getInsertTime() );
                 //发令日期，相对于2000年1月1日的积日，量化单位1天
                 urlParam.add(String.valueOf(dur.toDays()+1));
-                
                 LocalDateTime satrt = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(planIns.getInsertTime(), "yyyy-MM-dd"), "yyyy-MM-dd");
                 Duration duration = Duration.between(satrt, planIns.getInsertTime());
                 //相应与当日零时的积秒，单位s
                 urlParam.add(String.valueOf(duration.getSeconds()));
                 //指令类型
-                urlParam.add(String.valueOf(planIns.getInstructionType()));
+                int type = planIns.getInstructionType();
+                //寰宇要求指令块和数据块都给0
+                if(type > 2) {
+                    type = 0;
+                }
+                urlParam.add(String.valueOf(type));
                 //状态
                 urlParam.add(String.valueOf("1"));
-                
                 ReqInsApplyHeaderVo hdr = new ReqInsApplyHeaderVo();
                 ReqInsApplyVo insVo = new ReqInsApplyVo();
                 ReqInsApplyDetailVo  insDtl  =  new ReqInsApplyDetailVo();
                 insDtl.setStart(LocalDateTime.now());
                 insDtl.setEnd(LocalDateTime.now());
-//                if(Integer.valueOf(1).equals(planIns.getTaskType())) {
-//                    insVo.setTtc(insDtl);
-//                }else {
-//                    insVo.setHdt(insDtl);
-//                }
                 insVo.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
                 insVo.setToken(planIns.getId().toString());
                 insVo.getConstraints().put("args1", planIns.getContentBlock());
