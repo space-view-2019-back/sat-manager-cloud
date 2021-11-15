@@ -17,5 +17,10 @@ public class TelemetryUtil {
         }
         return telemetryFrameList;
     }
+    
+    public static boolean isSuccessFrame(String frame, String signCode) {
+        Matcher matcher = RegexUtil.getMatcher("1ACFFC1D("+signCode+").{1012}", frame);
+        return  matcher.find();
+    }
 
 }

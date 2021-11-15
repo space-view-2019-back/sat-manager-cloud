@@ -132,6 +132,11 @@ public class BSatellite implements Serializable {
      */
     private Double verticalAngle;
 
+    /**
+     * 卫星识别码
+     */
+    private String signCode;
+    
     /*====================自定义参数=========================*/
 
     /**

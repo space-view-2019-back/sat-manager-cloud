@@ -28,6 +28,7 @@ import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 
 import cn.hutool.core.util.ObjectUtil;
 import io.netty.channel.ChannelHandlerContext;
@@ -143,6 +144,10 @@ public class BaseReceiveHandler extends BaseHandler {
     }
 
     private void onReceiveBegin(ProviderFactory factory) {
+        if(!TelemetryUtil.isSuccessFrame(factory.getTelemetryData(), factory.getSatellite().getSignCode())) {
+            log.error("疑似测试数据 #{}》》》》",factory.getTelemetryData());
+            return;
+        }
         BSatellite satellite = factory.getSatellite();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
