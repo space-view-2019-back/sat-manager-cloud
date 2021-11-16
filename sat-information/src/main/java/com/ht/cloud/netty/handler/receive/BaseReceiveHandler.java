@@ -91,8 +91,11 @@ public class BaseReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.hSet(satEndKey, SatInfoGlobalConstant.START, true);
             ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END);
             ServiceUtil.util.redisService.set(redKey, redVal);
-            if(!TelemetryUtil.isSuccessFrame(factory.getTelemetryData(), factory.getSatellite().getSignCode())) {
-                log.error("疑似测试数据 #{}》》》》{}",factory.getTelemetryData(), factory.getSatellite().getSignCode());
+            boolean isSuccessFrame = TelemetryUtil.isSuccessFrame(factory.getTelemetryData(), factory.getSatellite().getSignCode());
+            log.info("校验数据 #{},code#{}》》》》结果为#{}",factory.getTelemetryData(), factory.getSatellite().getSignCode(),isSuccessFrame);
+            if(!isSuccessFrame) {
+                log.info("校验失败,疑似测试数据");
+                ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
                 return;
             }
             try {
