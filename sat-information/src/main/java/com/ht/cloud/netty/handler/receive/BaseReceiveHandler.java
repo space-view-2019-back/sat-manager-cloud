@@ -91,6 +91,10 @@ public class BaseReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.hSet(satEndKey, SatInfoGlobalConstant.START, true);
             ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END);
             ServiceUtil.util.redisService.set(redKey, redVal);
+            if(!TelemetryUtil.isSuccessFrame(factory.getTelemetryData(), factory.getSatellite().getSignCode())) {
+                log.error("疑似测试数据 #{}》》》》{}",factory.getTelemetryData(), factory.getSatellite().getSignCode());
+                return;
+            }
             try {
                 this.onReceiveBegin(factory);
             }catch (Exception e) {
@@ -144,10 +148,6 @@ public class BaseReceiveHandler extends BaseHandler {
     }
 
     private void onReceiveBegin(ProviderFactory factory) {
-        if(!TelemetryUtil.isSuccessFrame(factory.getTelemetryData(), factory.getSatellite().getSignCode())) {
-            log.error("疑似测试数据 #{}》》》》",factory.getTelemetryData());
-            return;
-        }
         BSatellite satellite = factory.getSatellite();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 发送遥测参数接收开始消息到钉钉 */
@@ -177,6 +177,13 @@ public class BaseReceiveHandler extends BaseHandler {
                     .isNull(BTelemetryPlan::getActualEndTime)
                     .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
                     .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+            BStation bitMarkStation = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
+            if(bitMarkStation == null) {
+                String staMsgFmt = " %s【%s】出现未知地面站标识【%s】";
+                String staWarningMsg = String.format(staMsgFmt,factory.getProvider().getName(),factory.getSatellite().getCnName(), factory.getStationBitMark()) ;
+                DingTalkMessage staMsg = new DingTalkMessage(satellite.getId(), "检测到未知地面站", staWarningMsg, DingTalkLogEnum.STATION_EXCEPTION.getValue());
+                ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(factory.getSatellite().getId())), staMsg);
+            }
             if (plans.size() == 0) {
                 // 该圈次不是计划中圈次
                 currentPlan = new BTelemetryPlan();
@@ -187,10 +194,9 @@ public class BaseReceiveHandler extends BaseHandler {
                 currentPlan.setSatelliteId(satellite.getId());
                 currentPlan.setReceiveStationId(0L);
                 currentPlan.setSendStationId(0L);
-                BStation station = ServiceUtil.util.stationService.lambdaQuery().eq(BStation::getBitMark, factory.getStationBitMark()).one();
-                if (null != station) {
-                    currentPlan.setReceiveStationId(station.getId());
-                    currentPlan.setSendStationId(station.getId());
+                if (null != bitMarkStation) {
+                    currentPlan.setReceiveStationId(bitMarkStation.getId());
+                    currentPlan.setSendStationId(bitMarkStation.getId());
                 }
                 String enName = satellite.getEnName().toUpperCase();
                 currentPlan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
