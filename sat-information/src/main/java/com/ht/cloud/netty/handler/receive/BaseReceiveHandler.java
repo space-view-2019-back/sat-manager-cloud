@@ -211,7 +211,7 @@ public class BaseReceiveHandler extends BaseHandler {
             /* 锁定指定遥控站点,避免自动指令发送出现异常 */
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, currentPlan.getSatelliteId());
             BStation station =  ServiceUtil.util.stationService.getById(currentPlan.getSendStationId());
-            if(null != currentPlan.getSendStationId()) {
+            if(null != station) {
                 ServiceUtil.util.redisService.set(statcionKey.concat("lock"), station.getProviderId());
                 ServiceUtil.util.redisService.set(statcionKey.concat("send"), station.getBitMark());
             }
