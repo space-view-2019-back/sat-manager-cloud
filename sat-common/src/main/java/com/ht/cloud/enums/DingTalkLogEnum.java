@@ -15,7 +15,8 @@ public enum DingTalkLogEnum {
     SEND_TO_STATION(7, "指令发往地面站异常"),
     TASK_REMIND(8, "排布任务提醒"),
     TELEMETRY_SUMMARY(9, "圈次汇总"),
-    DATA_TRANS_SUMMARY(11, "数传圈次汇总"),;
+    DATA_TRANS_SUMMARY(11, "数传圈次汇总"),
+    STATION_EXCEPTION(12, "地面站标识异常"),;
 
     private final Integer value;
     private final String desc;
