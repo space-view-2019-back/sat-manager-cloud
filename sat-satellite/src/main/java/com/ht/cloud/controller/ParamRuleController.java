@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 
-import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
@@ -9,10 +8,14 @@ import com.ht.cloud.bo.ParamRuleMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -233,5 +236,75 @@ public class ParamRuleController {
             WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.PARAM_RULE, userSubscribe.getUserId().toString(), message);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, JacksonUtil.toJsonString(webSocketMessage));
         }
+    }
+
+    /**
+     * 用户查询指定参数的判读规则信息
+     *
+     * @param paramIds 用户选择的参数id数组
+     * @param request  request
+     * @return paramRules
+     */
+    @RequestMapping("/subscribedParamRule")
+    public CommonResponse<?> subscribedParamRule(Long[] paramIds, HttpServletRequest request) {
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        //获取用户想要查询的id集合
+        List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));
+        List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
+        List<RUserSubscribe> subscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
+        //放入是否被用户订阅,参数名 code等信息
+        List<Long> ruleParamIds = new ArrayList<>();
+        List<Long> subscribeParamIds = new ArrayList<>();
+        for (BParamRule rule : rules) {
+            ruleParamIds.add(rule.getParamId());
+        }
+        for (RUserSubscribe subscribe : subscribes) {
+            subscribeParamIds.add(subscribe.getParamId());
+        }
+        /*查询出来的和已订阅的取交集,放入参数信息,其余的放入未订阅标识*/
+        List<Long> intersection = new ArrayList<>();
+        for (Long ruleParamId : ruleParamIds) {
+            if (subscribeParamIds.contains(ruleParamId)) {
+                intersection.add(ruleParamId);
+            }
+        }
+        for (BParamRule rule : rules) {
+            Object obj = paramMap.get(rule.getParamId().toString());
+            if (null != obj) {
+                BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
+                rule.setParaCode(param.getParaCode());
+                rule.setParaName(param.getParaName());
+            }
+            if (intersection.contains(rule.getParamId())) {
+                rule.setIsParamSubscribed(true);
+            } else {
+                rule.setIsParamSubscribed(false);
+            }
+        }
+        // 用户要查的和查询出来的取差集,放入参数信息和订阅信息
+        List<Long> difference = new ArrayList<>();
+        for (Long id : ids) {
+            if (!ruleParamIds.contains(id)) {
+                difference.add(id);
+            }
+        }
+        for (Long diff : difference) {
+            BParamRule rule = new BParamRule();
+            Object obj = paramMap.get(diff.toString());
+            if (null != obj) {
+                BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
+                rule.setParaCode(param.getParaCode());
+                rule.setParaName(param.getParaName());
+            }
+            rule.setParamId(diff);
+            if (subscribeParamIds.contains(diff)) {
+                rule.setIsParamSubscribed(true);
+            } else {
+                rule.setIsParamSubscribed(false);
+            }
+            rules.add(rule);
+        }
+        return CommonResponse.success(rules);
     }
 }
