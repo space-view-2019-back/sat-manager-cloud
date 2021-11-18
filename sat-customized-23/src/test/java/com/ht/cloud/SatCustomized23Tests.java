@@ -2,6 +2,7 @@ package com.ht.cloud;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HexUtil;
@@ -41,11 +42,10 @@ public class SatCustomized23Tests {
 
     @Test
     public void test1() throws Exception {
-        String source = "E:\\Download\\QX0101_21551818_SC_20211101_202922_00000_0001.dat";
+        String source = "E:\\Download\\QX0101_21551830_SC_20211114_231642_00000_0001.dat";
         String output = "D:\\home\\land\\qxData\\QX01\\";
-        // dataTransmissionController.handleDataTransmissionFile(8L, null, source);
-        // new FileDataTransmissionDataHandler(8L, 9999999L, source, output).startHandle();
-        dataTransmissionController.handleDataTransmissionFile(8L, 9999999L, source);
+        new DataTransmissionDataHandler(8L, 9999999L, source, output).handleFile();
+        // dataTransmissionController.handleDataTransmissionFile(8L, 9999999L, source);
 
     }
 
@@ -67,7 +67,7 @@ public class SatCustomized23Tests {
     @Test
     public void dataExtract() throws Exception {
         String[] fileNameList = new String[]{
-                "03_QX0101_9982108_OP_DTZN_1_B20211030_084343_116_0001.dat",
+                "03_QX0101_9982108_OP_DTZN_1_B20211115_205118_488_0001.dat",
         };
 
         for (String fileName : fileNameList) {

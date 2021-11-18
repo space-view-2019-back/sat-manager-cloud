@@ -202,6 +202,14 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         ++frameCount;
         frameQualityInfo.increaseTotalCount();
 
+        /* 获取虚拟信道标识 */
+        String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
+
+        /* 判断这个虚拟信道是否存在 */
+        if (ObjectUtil.isNull(this.virtualChannelCodeNameMap.get(virtualChannel))) {
+            return;
+        }
+
         /* 校验固定位 */
         Boolean isValid = this.checkFixedValue(buf);
         if (!isValid) {
@@ -211,22 +219,17 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         }
 
         /* 校验CRC */
-        isValid = this.validateErrorControlCode(buf);
-        if (!isValid) {
-            log.info("数传任务{},第{}帧差错控制域校验失败！", super.dataTransmissionTaskId, frameCount);
-            frameQualityInfo.increaseErrorCount();
-            return;
+        if (!"000001".equals(virtualChannel)) {
+            isValid = this.validateErrorControlCode(buf);
+            if (!isValid) {
+                log.info("数传任务{},第{}帧差错控制域校验失败！", super.dataTransmissionTaskId, frameCount);
+                frameQualityInfo.increaseErrorCount();
+                return;
+            }
         }
 
+        /* 增加正确帧计数 */
         frameQualityInfo.increaseRightCount();
-
-        /* 获取虚拟信道标识 */
-        String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
-
-        /* 判断这个虚拟信道是否存在 */
-        if (ObjectUtil.isNull(this.virtualChannelCodeNameMap.get(virtualChannel))) {
-            return;
-        }
 
         /* 虚拟信道计数 */
         long virtualChannelFrameCount = Long.parseLong(ByteUtil.getBits(buf, super.virtualChannelFrameCountConfig.getBitOffset(), super.virtualChannelFrameCountConfig.getBitLength()), 2);
@@ -260,9 +263,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         if (preFrame == null) {
             this.virtualChannelQualityInfoMap.get(virtualChannel).increaseRightCount();
         } else {
-            Long preFrameCount = preFrame.getFrameCount();
-            Long currentFrameCount = currentFrame.getFrameCount();
-            if (currentFrameCount == CalculateUtil.circleAdd(preFrameCount, 1, virtualChannelCountMaxValue)) {
+            if (currentFrame.getFrameCount() == CalculateUtil.circleAdd(preFrame.getFrameCount(), 1, virtualChannelCountMaxValue)) {
                 /* 帧连续 */
                 // 记录当前连续帧
                 continuousFrameArr[1] = currentFrame;
@@ -306,36 +307,15 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     continuousFrameArr[1] = null;
                 }
 
-                if (currentFrameCount == 0) {
-                    /* 突然归0，可能是做过数据擦除忽略由此导致的帧不连续问题 */
-                } else {
-                    /* 虚拟信道帧计数不连续 */
-                    BDataTransmissionFrameLog frameLog = new BDataTransmissionFrameLog();
-                    frameLog.setVirtualChannelCode(virtualChannel);
-                    frameLog.setVirtualChannelName(this.virtualChannelCodeNameMap.get(virtualChannel));
-                    frameLog.setPreFrameCount(preFrameCount);
-                    frameLog.setNextFrameCount(currentFrameCount);
-                    frameLog.setPreFrameAddress(preFrame.getPlayBackAddress());
-                    frameLog.setNextFrameAddress(playbackAddress);
-                    frameLog.setInsertTime(LocalDateTime.now());
-                    frameLog.setRetransmitFlag(false);
-                    frameLog.setSort(++logCount);
-                    frameLog.setDataTransmissionTaskId(super.dataTransmissionTaskId);
-                    frameLog.setType(2);
-                    frameLog.setDatFilePath(this.datFilePath);
-                    // 计算前后两问题帧之间的序号差
-                    long dValue;
-                    if (currentFrameCount >= preFrameCount) {
-                        dValue = currentFrameCount - preFrameCount - 1;
-                    } else {
-                        dValue = currentFrameCount + virtualChannelCountMaxValue - preFrameCount - 1;
-                    }
-                    frameLog.setFrameCountDifferentValue(dValue);
-                    this.virtualChannelQualityInfoMap.get(virtualChannel).increaseErrorCount(dValue);
+                /* 获取帧不连续的日志对象 */
+                BDataTransmissionFrameLog frameLog = this.getDiscontinuousFrameLog(preFrame, currentFrame);
+                if (ObjectUtil.isNotNull(frameLog)) {
+                    this.virtualChannelQualityInfoMap.get(virtualChannel).increaseErrorCount(frameLog.getFrameCountDifferentValue());
                     frameLogs.add(frameLog);
-                    log.info("虚拟信道{},帧计数 {}->{} ，不连续...", virtualChannel, preFrameCount, currentFrameCount);
+                    log.info("虚拟信道{},帧计数 {}->{} ，不连续...", virtualChannel, frameLog.getPreFrameCount(), frameLog.getNextFrameCount());
                 }
             }
+
             /* 突然不连续，将当前帧作为连续帧的第一帧 */
             if (ObjectUtil.isNull(continuousFrameArr[0])) {
                 continuousFrameArr[0] = currentFrame;
@@ -350,11 +330,73 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         this.classifyFrame(virtualChannel, dataByte);
     }
 
+    /**
+     * 获取不连续帧的 BDataTransmissionFrameLog
+     */
+    private BDataTransmissionFrameLog getDiscontinuousFrameLog(DataTransmissionFrame preFrame, DataTransmissionFrame currentFrame) {
+        long dValue;
+        String virtualChannel = currentFrame.getVirtualChannel();
+        String preAddress = preFrame.getPlayBackAddress();
+        String currentAddress = currentFrame.getPlayBackAddress();
+        Long preFrameCount = preFrame.getFrameCount();
+        Long currentFrameCount = currentFrame.getFrameCount();
+
+        BDataTransmissionFrameLog frameLog = new BDataTransmissionFrameLog();
+        frameLog.setVirtualChannelCode(virtualChannel);
+        frameLog.setVirtualChannelName(this.virtualChannelCodeNameMap.get(virtualChannel));
+        frameLog.setPreFrameCount(preFrameCount);
+        frameLog.setNextFrameCount(currentFrameCount);
+        frameLog.setPreFrameAddress(preAddress);
+        frameLog.setNextFrameAddress(currentAddress);
+        frameLog.setInsertTime(LocalDateTime.now());
+        frameLog.setRetransmitFlag(false);
+        frameLog.setSort(++logCount);
+        frameLog.setDataTransmissionTaskId(super.dataTransmissionTaskId);
+        frameLog.setType(2);
+        frameLog.setDatFilePath(this.datFilePath);
+
+        /* 计算前后两问题帧之间的序号差 */
+        if (currentFrameCount >= preFrameCount) {
+            dValue = currentFrameCount - preFrameCount - 1;
+            // 如果 current>previous 跳帧
+            if ("空帧".equals(this.virtualChannelCodeNameMap.get(virtualChannel))) {
+                if (dValue > 100000) {
+                    // 空帧 且 帧序号差值大于10万，直接忽略掉
+                    return null;
+                }
+            } else {
+                // 一个帧地址可以存64帧
+                long maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+
+                if (dValue > maxDValue) {
+                    // 如果帧计数差值>理论最大差值，直接忽略
+                    return null;
+                }
+            }
+            frameLog.setNextFrameCount(currentFrameCount);
+            frameLog.setFrameCountDifferentValue(dValue);
+        } else {
+            dValue = Math.abs(currentFrameCount - preFrameCount - 1);
+            long maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+
+            if (dValue > maxDValue) {
+                // 如果帧计数差值>理论最大差值，考虑是复位
+                preFrameCount = 0L;
+                frameLog.setPreFrameCount(preFrameCount);
+                dValue = Math.abs(currentFrameCount - preFrameCount - 1);
+            } else {
+                // 如果帧计数差值>理论最大差值，考虑为正常缺帧
+            }
+            frameLog.setFrameCountDifferentValue(dValue);
+        }
+
+        return frameLog;
+    }
+
     public void handleFile() throws Exception {
         BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.datFilePath));
         byte[] buf = new byte[this.frameLength];
         while (bufferedInputStream.read(buf) != -1) {
-            HexUtil.bytesToHex(buf);
             this.handleFrame(buf);
         }
         bufferedInputStream.close();

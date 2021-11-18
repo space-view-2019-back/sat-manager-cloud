@@ -209,7 +209,7 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      */
     public static LocalDateTime getByGPSTime(int week, long second) {
         LocalDateTime init = toLocalDateTime("1980-01-06 00:00:00");
-        return init.plusWeeks(week).plusSeconds(second);
+        return init.plusWeeks(week).plusSeconds(second).plusHours(8);
     }
 
     public static void main(String[] args) {
