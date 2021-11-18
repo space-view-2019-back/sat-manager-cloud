@@ -21,7 +21,7 @@ import org.springframework.web.client.RestTemplate;
 public class GatewayServiceImplI implements IGateWayService {
 
     private final String token = "qxsjAdmin@2021";
-    private final String gateWayUrl = "http://127.0.0.1:7000";
+    private final String gateWayUrl = "https://backend.satmanager.qxsjcloud.com";
 
     @Override
     public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId) {
