@@ -285,8 +285,6 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     private void onReceiveFinish() {
         Long satelliteId = this.client.getProviderTcp().getSatelliteId();
         Long taskId = NettyCacheUtil.getCurrentTask(satelliteId).getId();
-        /* 通知数传任务结束 */
-        ServiceUtil.serviceUtil.gateWayService.notifyDataTransmissionTaskEnd(taskId);
 
         // 记录遥测结束时间
         LocalDateTime now = LocalDateTime.now();
@@ -311,7 +309,8 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
         log.info("{}触发文件解析,数据接收结束时间{}", this.client.getProviderTcp().getTcpDesc(), endTime);
 
-        // ServiceUtil.serviceUtil.informationFeignService.notifyDataTransmissionTaskEnd(taskId);
+        /* 通知数传任务结束 */
+        ServiceUtil.serviceUtil.gateWayService.notifyDataTransmissionTaskEnd(taskId);
     }
 
     /**

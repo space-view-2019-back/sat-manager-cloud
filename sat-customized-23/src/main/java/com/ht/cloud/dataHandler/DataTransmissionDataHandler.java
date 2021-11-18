@@ -17,6 +17,7 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -104,11 +105,12 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     /**
      * 解析数传文件此字段才有值
      */
-    private String datFilePath = null;
+    private String datFilePath;
 
     public DataTransmissionDataHandler(Long satelliteId, Long taskId, String outputPath) {
         super(satelliteId, taskId);
         this.outputPath = outputPath;
+        this.datFilePath = String.format("实时数传_%s", DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
         this.init();
     }
 
@@ -361,16 +363,16 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             // 如果 current>previous 跳帧
             if ("空帧".equals(this.virtualChannelCodeNameMap.get(virtualChannel))) {
                 if (dValue > 100000) {
-                    // 空帧 且 帧序号差值大于10万，直接忽略掉
-                    return null;
+                    // 空帧 且 帧序号差值大于10万，设为错误帧
+                    frameLog.setType(3);
                 }
             } else {
                 // 一个帧地址可以存64帧
                 long maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
 
                 if (dValue > maxDValue) {
-                    // 如果帧计数差值>理论最大差值，直接忽略
-                    return null;
+                    // 如果帧计数差值>理论最大差值，设为错误帧
+                    frameLog.setType(3);
                 }
             }
             frameLog.setNextFrameCount(currentFrameCount);
@@ -381,9 +383,17 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
             if (dValue > maxDValue) {
                 // 如果帧计数差值>理论最大差值，考虑是复位
-                preFrameCount = 0L;
-                frameLog.setPreFrameCount(preFrameCount);
-                dValue = Math.abs(currentFrameCount - preFrameCount - 1);
+                long resetDValue = Math.abs(currentFrameCount - 1);
+
+                if (resetDValue > maxDValue) {
+                    // 如果当成复位处理，依旧 帧计数差值>理论最大差值
+                    frameLog.setType(3);
+                } else {
+                    // 如果当成复位处理，符合条件
+                    preFrameCount = 0L;
+                    dValue = resetDValue;
+                    frameLog.setPreFrameCount(preFrameCount);
+                }
             } else {
                 // 如果帧计数差值>理论最大差值，考虑为正常缺帧
             }
@@ -470,6 +480,11 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 .update();
 
         /* 保存各虚拟信道连续性帧日志 */
+        // 去掉空帧连续性日志
+        frameLogs = frameLogs.stream()
+                .filter(e -> !"空帧".equals(e.getVirtualChannelName()))
+                .collect(Collectors.toList());
+        // 连续性日志入库
         ServiceUtil.serviceUtil.dataTransmissionFrameLogService.saveBatch(frameLogs);
     }
 

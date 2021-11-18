@@ -388,6 +388,7 @@ public class DataTransmissionTaskController {
     public CommonResponse<?> getVirtualChannelQuality(Long taskId) {
         List<BDataTransmissionFrameLog> logList = this.dataTransmissionFrameLogService.lambdaQuery()
                 .eq(BDataTransmissionFrameLog::getDataTransmissionTaskId, taskId)
+                .ne(BDataTransmissionFrameLog::getType, 3)
                 .orderByAsc(BDataTransmissionFrameLog::getSort)
                 .list();
 
