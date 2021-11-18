@@ -1,9 +1,12 @@
 package com.ht.cloud.netty.client;
 
+import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.netty.decoder.BytesToHexDecoder;
 import com.ht.cloud.netty.handler.BaseClientHandler;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -29,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Data
 public class BaseClient {
+    protected BProvider provider;
+    protected BSatellite satellite;
     protected BProviderTcp providerTcp;
 
     protected Channel channel;
@@ -43,6 +48,12 @@ public class BaseClient {
     public BaseClient(BProviderTcp providerTcp) {
         this.providerTcp = providerTcp;
         this.channelHandler = new SimpleClientInitializer(this);
+        /* 获取运营商信息 */
+        Long providerId = providerTcp.getProviderId();
+        this.provider = ServiceUtil.serviceUtil.providerService.getById(providerId);
+        /* 获取卫星信息 */
+        Long satelliteId = providerTcp.getSatelliteId();
+        this.satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
     }
 
     /**

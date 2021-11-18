@@ -23,6 +23,12 @@ public class NettyCacheUtil {
     public static Map<Long, Boolean> satelliteIdReceivingStatusMap = new HashMap<>();
 
     /**
+     * 数传随路遥测接收状态Map
+     * key-卫星id value-接受状态
+     */
+    public static Map<Long, Boolean> satelliteIdTelemetryReceivingStatusMap = new HashMap<>();
+
+    /**
      * 数传接收开始时间Map
      * key-卫星id value-接收开始时间
      */
@@ -57,6 +63,19 @@ public class NettyCacheUtil {
 
     public static void setReceivingStatus(Long satelliteId, Boolean receivingStatus) {
         satelliteIdReceivingStatusMap.put(satelliteId, receivingStatus);
+    }
+
+    public static Boolean getTelemetryReceivingStatus(Long satelliteId) {
+        Boolean receivingStatus = satelliteIdTelemetryReceivingStatusMap.get(satelliteId);
+        if (ObjectUtil.isNull(receivingStatus)) {
+            setTelemetryReceivingStatus(satelliteId, false);
+            return false;
+        }
+        return receivingStatus;
+    }
+
+    public static void setTelemetryReceivingStatus(Long satelliteId, Boolean receivingStatus) {
+        satelliteIdTelemetryReceivingStatusMap.put(satelliteId, receivingStatus);
     }
 
     public static LocalDateTime getReceiveStartTime(Long satelliteId) {

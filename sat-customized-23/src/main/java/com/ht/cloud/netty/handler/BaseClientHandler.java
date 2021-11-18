@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -87,6 +88,17 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             String telemetryRegex = "1ACFFC1D44C1(.*)";
             Matcher matcher = RegexUtil.getMatcher(telemetryRegex, frame);
             if (matcher.find()) {
+                if (!NettyCacheUtil.getTelemetryReceivingStatus(satelliteId)) {
+                    /* 设置随路遥测接收状态为正在接收 */
+                    NettyCacheUtil.setTelemetryReceivingStatus(satelliteId, true);
+                    /* 通知遥测接收开始 */
+                    ServiceUtil.serviceUtil.gateWayService.notifyTelemetryPlanStart(satelliteId);
+                }
+
+                /* 更新Redis中的遥测接收时间 */
+                String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
+                ServiceUtil.getRedisService().set(receiveKey, "1", 10);
+
                 /* 是遥测帧数据 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
                 TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true);
@@ -259,7 +271,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
      * 实时数传暂停（未收到数据10秒）
      */
     private void onReceiveSuspended() {
-        NettyCacheUtil.setReceivingStatus(this.client.getProviderTcp().getSatelliteId(), false);
+        Long satelliteId = this.client.getProviderTcp().getSatelliteId();
+        /* 设置随路遥测接收结束 */
+        NettyCacheUtil.setTelemetryReceivingStatus(satelliteId, false);
+        /* 设置数传接收结束 */
+        NettyCacheUtil.setReceivingStatus(satelliteId, false);
         log.info("{}数传接收结束！", this.client.getProviderTcp().getTcpDesc());
     }
 
@@ -269,6 +285,9 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     private void onReceiveFinish() {
         Long satelliteId = this.client.getProviderTcp().getSatelliteId();
         Long taskId = NettyCacheUtil.getCurrentTask(satelliteId).getId();
+        /* 通知数传任务结束 */
+        ServiceUtil.serviceUtil.gateWayService.notifyDataTransmissionTaskEnd(taskId);
+
         // 记录遥测结束时间
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime endTime = now.minusSeconds(this.receiveEndJudgeTime * 10);

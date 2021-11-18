@@ -544,7 +544,7 @@ public class DataTransmissionController {
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-        String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"));
+        String fileName = String.format("dataMetaInfo_%s.json", DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
         File dataMetaInfo = new File(dataMetaInfoFilePath + fileName);
         FileWriter fileWriter = new FileWriter(dataMetaInfo, StandardCharsets.UTF_8);
         fileWriter.write(JacksonUtil.toJsonString(dataMetaInfoFile));

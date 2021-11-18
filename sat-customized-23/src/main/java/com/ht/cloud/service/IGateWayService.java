@@ -1,0 +1,22 @@
+package com.ht.cloud.service;
+
+import com.ht.cloud.bo.CommonResponse;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: 走网关进行远程调用
+ * @author: JiachengLai
+ * @create: 2021-04-19
+ **/
+public interface IGateWayService {
+
+    /**
+     * 通知信息交互微服务，数传任务已结束
+     */
+    CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId);
+
+    /**
+     * 通知信息交互微服务，数传随路遥测已开始
+     */
+    CommonResponse<Object> notifyTelemetryPlanStart(Long satelliteId);
+}
