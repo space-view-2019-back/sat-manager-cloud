@@ -89,4 +89,10 @@ public class BParamRule implements Serializable {
      */
     @TableField(exist = false)
     private String paraName;
+
+    /**
+     * 规则对应的参数是否被用户订阅
+     */
+    @TableField(exist = false)
+    private Boolean isParamSubscribed;
 }
