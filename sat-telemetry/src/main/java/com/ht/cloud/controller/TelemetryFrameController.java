@@ -9,10 +9,11 @@ import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBFrameDataService;
-import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.*;
@@ -44,7 +45,7 @@ public class TelemetryFrameController {
     private IBFrameDataService frameDataService;
 
     @Autowired
-    private IBParamDataService paramDataService;
+    private IBSatelliteService satelliteService;
 
     @Autowired
     private IDEnumerateService enumerateService;
@@ -167,7 +168,9 @@ public class TelemetryFrameController {
     @ResponseBody
     @RequestMapping("/playBackByString")
     public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, Integer interval) {
-        String regex = "1ACFFC1D\\w{1016}";
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+
+        String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(frameData.toUpperCase()));
 
         List<String> telemetryFrameList = new ArrayList<>();

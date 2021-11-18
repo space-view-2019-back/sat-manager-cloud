@@ -16,6 +16,7 @@ import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -29,6 +30,7 @@ import javax.annotation.PostConstruct;
 
 @Slf4j
 @Component
+@Profile("!testMode")
 public class TcpDataMsgConsumer {
     @Autowired
     private RocketMQProperties properties;

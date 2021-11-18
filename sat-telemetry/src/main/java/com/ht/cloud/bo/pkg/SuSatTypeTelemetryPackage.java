@@ -230,14 +230,14 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     char sign = rawValueBin.charAt(0);// 符号位
                     String numStr = rawValueBin.substring(1);// 数值
                     unhandledParamValue = (double) (Integer.parseInt(numStr, 2) * (sign == '0' ? 1 : -1));
-                } else {    // 双精度
+                } else { // 双精度
                     // 转为double
                     unhandledParamValue = HexUtil.radixStr2Double(rawValueBin, 2);
                 }
                 break;
             case FLOAT:// 浮点数
                 /* 浮点数可能用于的处理方法为 浮点、曲线、温度 */
-                if (ProcIdTypeEnum.TEMPERATURE == procId || ProcIdTypeEnum.CURVE == procId || ProcIdTypeEnum.COMPLEMENT_CURVE == procId) { // 温度/曲线
+                if (ProcIdTypeEnum.TEMPERATURE == procId || ProcIdTypeEnum.COMPLEMENT_CURVE == procId) { // 温度/曲线
                     // 转为无符号整形
                     unhandledParamValue = (double) Long.parseLong(rawValueBin, 2);
                 } else {
@@ -256,6 +256,11 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 unhandledParamValue = (double) (Integer.parseInt(numBinStr, 2) * (sign == '0' ? 1 : -1));// 转Integer
                 break;
             default:
+        }
+
+        /* 如果解析类型是曲线，不管工程值类型基础库中配的是什么，都直接转10进制 */
+        if (ProcIdTypeEnum.CURVE == procId) {
+            unhandledParamValue = (double) Long.parseLong(rawValueBin, 2);
         }
         return unhandledParamValue;
     }
