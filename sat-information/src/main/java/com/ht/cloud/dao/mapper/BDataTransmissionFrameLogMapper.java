@@ -39,7 +39,7 @@ public interface BDataTransmissionFrameLogMapper extends BaseMapper<BDataTransmi
         + " next_frame_count as nextFrameCount,"
         + " frame_count_different_value as frameCountDifferentValue"
         + " from b_data_transmission_frame_log where data_transmission_task_id = #{id}"
-        + " and  virtual_channel_code = #{code} and type = 2 "
+        + " and  virtual_channel_code = #{code} and type = 3 "
         + " and  dat_file_path = #{filePath} "
         + " order by sort asc limit #{size}  offset 0")
     List<BDataTransmissionFrameLog> queryErrorLogs(@Param("id") Long dataTransmissionId,@Param("code") String code,@Param("filePath") String filePath, @Param("size") int size);

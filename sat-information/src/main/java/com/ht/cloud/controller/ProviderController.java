@@ -117,7 +117,6 @@ public class ProviderController {
                 .ge(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15))
                 .le(BTelemetryPlan::getScheduledEndTime, now.plusMinutes(15))
                 .isNull(BTelemetryPlan::getActualEndTime)
-                .isNotNull(BTelemetryPlan::getActualStartTime)
                 .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
                 .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
         if (CollectionUtil.isEmpty(plans)) {

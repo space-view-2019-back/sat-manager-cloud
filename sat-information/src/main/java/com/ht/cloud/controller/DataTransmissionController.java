@@ -1,7 +1,14 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -15,18 +22,17 @@ import com.ht.cloud.service.IBDataTransmissionFrameLogService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.NumberUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.DataTransFrameLog;
 import com.ht.cloud.vo.DataTransSummary;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
@@ -66,9 +72,11 @@ public class DataTransmissionController {
         msgContent.append("圈次：  ").append(dataTransmissionId).append(LINE_CHANGE)
                 .append("开始时间:  ").append(DateUtil.formatByDefault(dbData.getActualStartTime())).append(LINE_CHANGE)
                 .append("结束时间:  ").append(DateUtil.formatByDefault(dbData.getActualStartTime())).append(LINE_CHANGE)
-                .append("接收地面站:  ").append(staName).append(LINE_CHANGE)
-                .append("数据大小：  ").append(dbData.getDatFileSize() / 1024 / 1024).append("M").append(LINE_CHANGE)
-                .append("处理情况:  ").append(FileParseFlagEnum.getEnum(dbData.getDatFileParseFlag()).getDesc()).append(LINE_CHANGE);
+                .append("接收地面站:  ").append(staName).append(LINE_CHANGE);
+        if(ObjectUtil.isNotEmpty(dbData.getDatFileSize())) {
+            msgContent.append("数据大小：  ").append(dbData.getDatFileSize() / 1024 / 1024).append("M").append(LINE_CHANGE);
+        }
+        msgContent.append("处理情况:  ").append(FileParseFlagEnum.getEnum(dbData.getDatFileParseFlag()).getDesc()).append(LINE_CHANGE);
         if (summary.getTotalCount() > 0) {
             msgContent.append("总帧数量:  ").append(summary.getTotalCount()).append(LINE_CHANGE)
                     .append("正确帧数量:  ").append(summary.getRightCount()).append(LINE_CHANGE)
