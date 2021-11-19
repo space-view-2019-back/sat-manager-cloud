@@ -237,7 +237,7 @@ public class DataTransmissionTaskController {
 
         /* 删除原数传指令 */
         this.telemetryPlanInstructionService.lambdaUpdate()
-                .eq(RTelemetryPlanInstruction::getTaskType, 1)
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
                 .eq(RTelemetryPlanInstruction::getTaskId, taskId)
                 .remove();
 

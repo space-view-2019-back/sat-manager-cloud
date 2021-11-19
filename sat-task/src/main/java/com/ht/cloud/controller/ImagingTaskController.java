@@ -1,45 +1,29 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatInstructionFeignService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.ImagingTaskVo;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.BImagingTask;
-import com.ht.cloud.entity.BInstructionTemplate;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.service.IBImagingTaskService;
-import com.ht.cloud.service.IBInstructionTemplateService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.ImagingTaskVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
 
 /**
  * @program: sat-manager-cloud
@@ -231,7 +215,7 @@ public class ImagingTaskController {
         if (!isNeedInstruction) {
             /* 移除原来的成像指令 */
             this.telemetryPlanInstructionService.lambdaUpdate()
-                    .eq(RTelemetryPlanInstruction::getTaskType, 2)
+                    .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.IMAGING_TASK.getType())
                     .eq(RTelemetryPlanInstruction::getTaskId, taskId)
                     .remove();
             CommonResponse.success();
