@@ -1,15 +1,12 @@
 package com.ht.cloud.service.impl;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.ssh.JschUtil;
+import cn.hutool.extra.ssh.Sftp;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
@@ -28,15 +25,16 @@ import com.ht.cloud.vo.FileVo;
 import com.jcraft.jsch.Session;
 import com.jcraft.jsch.SftpATTRS;
 import com.jcraft.jsch.SftpException;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.core.util.CharsetUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.ssh.JschUtil;
-import cn.hutool.extra.ssh.Sftp;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -225,8 +223,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     leoEvent.setLeoCatalogNumber(dataArr[0]);
                     leoEvent.setGnssCatalogNumber(dataArr[1]);
                     leoEvent.setType(Integer.valueOf(dataArr[2]));
-                    leoEvent.setStartTime(DateUtil.timestamToDatetime(Long.valueOf(dataArr[3] + "000")));
-                    leoEvent.setEndTime(DateUtil.timestamToDatetime(Long.valueOf(dataArr[4] + "000")));
+                    leoEvent.setStartTime(DateUtil.toLocalDateTime(Long.valueOf(dataArr[3] + "000")));
+                    leoEvent.setEndTime(DateUtil.toLocalDateTime(Long.valueOf(dataArr[4] + "000")));
                     leoEvent.setStartHeight(dataArr[5]);
                     leoEvent.setEndHeight(dataArr[6]);
                     leoEvent.setStartLatitude(dataArr[7]);

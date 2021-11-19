@@ -682,7 +682,7 @@ public class DataTransmissionController {
             cache += temp;
             Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", cache);
             if (matcher.find()) {
-                LocalDateTime gpsTime = DateUtil.getByGPSTime(Integer.parseInt(matcher.group(1), 16), Long.parseLong(matcher.group(2), 16));
+                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(matcher.group(1), 16), Long.parseLong(matcher.group(2), 16));
                 if (podTimes[0] == null) {
                     podTimes[0] = gpsTime;
                 } else {
@@ -708,7 +708,7 @@ public class DataTransmissionController {
             cache += temp;
             Matcher matcher = RegexUtil.getMatcher("0802C0(4401F0){0,1}(3302A0){0,1}.{4}(.{4}).{4}(.{8})", cache);
             if (matcher.find()) {
-                LocalDateTime gpsTime = DateUtil.getByGPSTime(Integer.parseInt(matcher.group(3), 16), Long.parseLong(matcher.group(4), 16));
+                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(matcher.group(3), 16), Long.parseLong(matcher.group(4), 16));
                 if (podTimes[0] == null) {
                     podTimes[0] = gpsTime;
                 } else {

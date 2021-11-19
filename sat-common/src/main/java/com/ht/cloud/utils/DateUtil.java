@@ -7,8 +7,10 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 
 /**
  * @program: sat_manager
@@ -128,15 +130,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
-     * 两日期相等返回0，否则返回1
-     */
-    public static int compareByPattern(Date d1, Date d2, String pattern) {
-        d1 = toDate(format(d1, pattern), pattern);
-        d2 = toDate(format(d2, pattern), pattern);
-        return compare(d1, d2);
-    }
-
-    /**
      * 获得一天的开始时间
      */
     public static LocalDateTime beginOfDay(LocalDateTime localDateTime) {
@@ -184,11 +177,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return emptyMillisecond(now);
     }
 
-    public static LocalDateTime timestamToDatetime(long timestamp) {
-        Instant instant = Instant.ofEpochMilli(timestamp);
-        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
-    }
-
     /**
      * 判断一个时间是否在一个时间段内（支持start、end时间顺序互换）
      */
@@ -207,16 +195,45 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     /**
      * 根据GPS周、GPS秒获取当前时间
      */
-    public static LocalDateTime getByGPSTime(int week, long second) {
+    public static LocalDateTime getGPSTime(int week, long second) {
         LocalDateTime init = toLocalDateTime("1980-01-06 00:00:00");
         return init.plusWeeks(week).plusSeconds(second).plusHours(8);
     }
 
-    public static void main(String[] args) {
-        LocalDateTime time = DateUtil.toLocalDateTime("2020-12-05 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime start = DateUtil.toLocalDateTime("2020-12-03 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2020-12-05 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        boolean in = DateUtil.isIn(time, start, end);
-        System.out.println(in);
+    /**
+     * 比较两个LocalDateTime
+     * date1 <  date2 -1
+     * date1 == date2  0
+     * date1 >  date2  1
+     */
+    public static int compare(LocalDateTime date1, LocalDateTime date2) {
+        if (date1.isBefore(date2)) {
+            return -1;
+        } else if (date1.isAfter(date2)) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+
+    /**
+     * 分割一段时间，每n天分割一次
+     */
+    public static List<LocalDateTime[]> splitByDay(LocalDateTime startTime, LocalDateTime endTime, int dayInterval) {
+        List<LocalDateTime[]> result = new ArrayList<>();
+        LocalDateTime tempTime = startTime;
+        while (true) {
+            tempTime = tempTime.plusDays(dayInterval);
+            if (tempTime.isAfter(endTime)) {
+                result.add(new LocalDateTime[]{tempTime.minusDays(dayInterval), endTime});
+                break;
+            } else {
+                result.add(new LocalDateTime[]{tempTime.minusDays(dayInterval), tempTime});
+                if (DateUtil.compare(tempTime, endTime) == 0) {
+                    break;
+                }
+            }
+        }
+        return result;
     }
 }
