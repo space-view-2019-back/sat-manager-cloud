@@ -682,10 +682,12 @@ public class DataTransmissionController {
             cache += temp;
             Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", cache);
             if (matcher.find()) {
-                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(matcher.group(1), 16), Long.parseLong(matcher.group(2), 16));
-                if (podTimes[0] == null) {
+                String gpsWeek = matcher.group(1);
+                String gpsSecond = matcher.group(2);
+                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(gpsWeek, 16), Long.parseLong(gpsSecond, 16));
+                if (podTimes[0] == null && !"FFFF".equals(gpsWeek)) {
                     podTimes[0] = gpsTime;
-                } else {
+                } else if (podTimes[0] != null && !"FFFF".equals(gpsWeek)) {
                     podTimes[1] = gpsTime;
                 }
                 cache = "";
