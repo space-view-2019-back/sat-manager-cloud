@@ -6,6 +6,7 @@ import com.obs.services.exception.ObsException;
 import com.obs.services.model.*;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import java.io.File;
@@ -21,6 +22,7 @@ import java.io.IOException;
  **/
 
 @Slf4j
+@Component
 public class HWOBSUtil {
     private static ObsClient obsClient;
     private static final String REALM_NAME = "obs.cn-south-1.myhuaweicloud.com";
@@ -70,7 +72,7 @@ public class HWOBSUtil {
      * @param filePath       需上传的文件路径,含文件名
      * @return 上传结果
      */
-    public static ObsResult breakpointResumeUpload(String bucketName, String bucketFilePath, String filePath) {
+    public static OBSResult breakpointResumeUpload(String bucketName, String bucketFilePath, String filePath) {
         UploadFileRequest request = new UploadFileRequest(bucketName, bucketFilePath);
         // 设置待上传的本地文件，localfile为待上传的本地文件路径，需要指定到具体的文件名
         request.setUploadFile(filePath);
@@ -85,10 +87,10 @@ public class HWOBSUtil {
         try {
             // 进行断点续传上传
             CompleteMultipartUploadResult result = obsClient.uploadFile(request);
-            return ObsResult.success(bucketName, bucketFilePath, result.getObjectUrl());
+            return OBSResult.success(bucketName, bucketFilePath, result.getObjectUrl());
         } catch (ObsException e) {
             // 发生异常时可再次调用断点续传上传接口进行重新上传(这里直接返回失败结果 不做重试)
-            return ObsResult.error(bucketName, bucketFilePath, e);
+            return OBSResult.error(bucketName, bucketFilePath, e);
         }
     }
 
@@ -99,7 +101,7 @@ public class HWOBSUtil {
      * @return 上传结果
      * 分段上传文件（根据文件路径）
      */
-    public static ObsResult multipartUpload(String bucketName, String bucketFilePath, String filePath) {
+    public static OBSResult multipartUpload(String bucketName, String bucketFilePath, String filePath) {
         return HWOBSUtil.multipartUpload(bucketName, bucketFilePath, new File(filePath));
     }
 
@@ -110,7 +112,7 @@ public class HWOBSUtil {
      * @return 上传结果
      * 分段上传文件
      */
-    public static ObsResult multipartUpload(String bucketName, String bucketFilePath, File file) {
+    public static OBSResult multipartUpload(String bucketName, String bucketFilePath, File file) {
         try {
             /* 初始化分段上传任务 */
             InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest();
@@ -134,12 +136,35 @@ public class HWOBSUtil {
             obsClient.completeMultipartUpload(completeMultipartUploadRequest);
 
             String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
-            return ObsResult.success(bucketName, bucketFilePath, objectUrl);
+            return OBSResult.success(bucketName, bucketFilePath, objectUrl);
         } catch (ObsException e) {
-            return ObsResult.error(bucketName, bucketFilePath, e);
+            return OBSResult.error(bucketName, bucketFilePath, e);
         } catch (FileNotFoundException e) {
-            return ObsResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
+            return OBSResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
         }
+    }
+
+    /**
+     * 断点续传下载
+     */
+    public static OBSResult multipartDownload(String bucketName, String bucketFilePath, String downloadFilePath) {
+        DownloadFileRequest request = new DownloadFileRequest(bucketName, bucketFilePath);
+        // 设置下载对象的本地文件路径
+        request.setDownloadFile(downloadFilePath);
+        // 设置分段下载时的最大并发数
+        request.setTaskNum(5);
+        // 设置分段大小为10MB
+        request.setPartSize(10 * 1024 * 1024);
+        // 开启断点续传模式
+        request.setEnableCheckpoint(true);
+        try {
+            // 进行断点续传下载
+            DownloadFileResult result = obsClient.downloadFile(request);
+        } catch (ObsException e) {
+            // 发生异常时可再次调用断点续传下载接口进行重新下载
+            log.error("OBS中文件" + bucketFilePath + "下载失败！！", bucketFilePath);
+        }
+        return OBSResult.success(bucketName, bucketFilePath);
     }
 
     /**
@@ -163,7 +188,7 @@ public class HWOBSUtil {
     }
 
     @Data
-    private static class ObsResult {
+    public static class OBSResult {
         /**
          * 操作文件的桶名称
          */
@@ -224,7 +249,7 @@ public class HWOBSUtil {
          */
         private String errorHostId = null;
 
-        public ObsResult(String bucketName, String objectKey) {
+        public OBSResult(String bucketName, String objectKey) {
             this.bucketName = bucketName;
             this.objectKey = objectKey;
         }
@@ -235,8 +260,8 @@ public class HWOBSUtil {
          * @param bucketName 桶名称
          * @param objectKey  文件上传到bucket中的路径,含文件名
          */
-        public static ObsResult success(String bucketName, String objectKey) {
-            ObsResult obsResult = new ObsResult(bucketName, objectKey);
+        public static OBSResult success(String bucketName, String objectKey) {
+            OBSResult obsResult = new OBSResult(bucketName, objectKey);
             obsResult.setStatus(true);
             log.info("OBS操作成功，桶:{}，桶路径:{}", bucketName, objectKey);
             return obsResult;
@@ -249,8 +274,8 @@ public class HWOBSUtil {
          * @param objectKey  文件上传到bucket中的路径,含文件名
          * @param objectUrl  上传文件成功后，文件的ObsUrl
          */
-        public static ObsResult success(String bucketName, String objectKey, String objectUrl) {
-            ObsResult obsResult = new ObsResult(bucketName, objectKey);
+        public static OBSResult success(String bucketName, String objectKey, String objectUrl) {
+            OBSResult obsResult = new OBSResult(bucketName, objectKey);
             obsResult.setStatus(true);
             obsResult.setObjectUrl(objectUrl);
             log.info("OBS操作成功，桶:{}，桶路径:{},ObjectURL:{}", bucketName, objectKey, objectUrl);
@@ -264,8 +289,8 @@ public class HWOBSUtil {
          * @param objectKey    文件上传到bucket中的路径,含文件名
          * @param obsException OBS异常
          */
-        public static ObsResult error(String bucketName, String objectKey, ObsException obsException) {
-            ObsResult obsResult = new ObsResult(bucketName, objectKey);
+        public static OBSResult error(String bucketName, String objectKey, ObsException obsException) {
+            OBSResult obsResult = new OBSResult(bucketName, objectKey);
             obsResult.setStatus(false);
             obsResult.setMsg("OBS错误！");
             obsResult.setObsException(obsException);
@@ -291,8 +316,8 @@ public class HWOBSUtil {
          * @param objectKey  文件上传到bucket中的路径,含文件名
          * @param errorMsg   错误信息
          */
-        public static ObsResult error(String bucketName, String objectKey, String errorMsg) {
-            ObsResult obsResult = new ObsResult(bucketName, objectKey);
+        public static OBSResult error(String bucketName, String objectKey, String errorMsg) {
+            OBSResult obsResult = new OBSResult(bucketName, objectKey);
             obsResult.setStatus(false);
             obsResult.setMsg(errorMsg);
             log.error("OBS工具类方法错误，桶:{}，桶路径:{},错误消息:{}",

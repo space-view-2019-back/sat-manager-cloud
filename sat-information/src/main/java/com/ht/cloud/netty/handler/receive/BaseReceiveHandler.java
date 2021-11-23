@@ -1,10 +1,6 @@
 package com.ht.cloud.netty.handler.receive;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.apache.commons.lang3.StringUtils;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.TcpDataMessage;
@@ -23,17 +19,14 @@ import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryUtil;
-
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.*;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -127,7 +120,7 @@ public class BaseReceiveHandler extends BaseHandler {
         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
                 , factory.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
-                , LocalDateTime.now(), true);
+                , LocalDateTime.now(), true, true, true);
         ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 释放资源 */
         ReferenceCountUtil.release(msg);

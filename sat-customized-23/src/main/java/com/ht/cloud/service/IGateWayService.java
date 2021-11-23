@@ -19,4 +19,9 @@ public interface IGateWayService {
      * 通知信息交互微服务，数传随路遥测已开始
      */
     CommonResponse<Object> notifyTelemetryPlanStart(Long satelliteId);
+
+    /**
+     * 遥测帧回放
+     */
+    CommonResponse<Object> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval);
 }

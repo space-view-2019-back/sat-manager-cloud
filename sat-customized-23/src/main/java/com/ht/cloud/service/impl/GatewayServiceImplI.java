@@ -50,4 +50,22 @@ public class GatewayServiceImplI implements IGateWayService {
         RestTemplate restTemplate = new RestTemplate();
         return restTemplate.postForObject(url, request, CommonResponse.class);
     }
+
+    @Override
+    public CommonResponse<Object> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval) {
+        String url = String.format("%s/sat-telemetry/telemetryFrame/playBackObsDat", this.gateWayUrl);
+
+        MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
+        map.add("satelliteId", String.valueOf(satelliteId));
+        map.add("obsFilePath", obsFilePath);
+        map.add("telemetryPlanId", String.valueOf(telemetryPlanId));
+        map.add("interval", String.valueOf(interval));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Authorization", token);
+        HttpEntity<Object> request = new HttpEntity<>(map, headers);
+
+        RestTemplate restTemplate = new RestTemplate();
+        return restTemplate.postForObject(url, request, CommonResponse.class);
+    }
 }

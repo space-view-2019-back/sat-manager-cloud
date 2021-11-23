@@ -10,14 +10,12 @@ import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -29,10 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestTemplate;
 
-import java.io.BufferedInputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -279,6 +274,18 @@ public class DataTransmissionController {
                 DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
+        /* 从CAN数据中获取遥测帧数据 */
+        try {
+            List<String> frames = this.getTelemetryFramesFromCanData(satelliteId, tMxxFile);
+            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, taskId);
+            String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
+            String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
+            HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
+            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 50);
+            tmxxFrameDatFile.delete();
+        } catch (Exception e) {
+            log.info("获取CAN数据文件中的遥测帧失败！", e);
+        }
         try {
             FileUtils.copyFile(tMxxFile, newTMxxFile);
         } catch (IOException e) {
@@ -338,10 +345,60 @@ public class DataTransmissionController {
     }
 
     /**
+     * 生成TMxx中的遥测帧dat
+     */
+    private File generateTMxxTelemetryDatFile(List<String> frames, Long taskId) {
+        String tmxxFrameDatFileName = String.format("tmxxFrameData_%s_%s.dat", taskId, DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
+        File tmxxFrameDataFile = new File(System.getProperty("java.io.tmpdir") + File.separator + tmxxFrameDatFileName);
+        try {
+            tmxxFrameDataFile.createNewFile();
+            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(tmxxFrameDataFile, true));
+            for (String frame : frames) {
+                outputStream.write(HexUtil.hexToBytes(frame));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return tmxxFrameDataFile;
+    }
+
+    /**
+     * 从Can数据中获取遥测帧
+     */
+    private List<String> getTelemetryFramesFromCanData(Long satelliteId, File canDataFile) throws Exception {
+        BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(canDataFile));
+        byte[] buf = new byte[16];
+        List<String> frames = new ArrayList<>();
+        StringBuilder frameData = new StringBuilder();
+
+        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
+        String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
+
+        while (posBIS.read(buf) != -1) {
+            String temp = HexUtil.bytesToHex(buf);
+
+            if (temp.startsWith("03C0000000")) {
+                frameData = new StringBuilder();
+            }
+
+            frameData.append(StrUtil.subWithLength(temp, 10, 14));
+
+            if (temp.startsWith("03C0000049")) {
+                Matcher matcher = RegexUtil.getMatcher(regex, frameData.toString());
+                if (matcher.find()) {
+                    frames.add(matcher.group());
+                }
+            }
+        }
+
+        return frames;
+    }
+
+    /**
      * 处理数传数据
      */
     @RequestMapping(value = "/changeNameAndNotify")
-    public CommonResponse<Object> changeNameAndNotify(Long taskId) {
+    public CommonResponse<Object> changeNameAndNotify(Long satelliteId, Long taskId) {
         BStation station;
         BDataTransmissionTask transmissionTask = this.dataTransmissionTaskService.getById(taskId);
 
@@ -449,6 +506,18 @@ public class DataTransmissionController {
                 DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
         File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
         File newTMxxFile = new File(outputFolderPath + newTMxxName);
+        /* 从CAN数据中获取遥测帧数据 */
+        try {
+            List<String> frames = this.getTelemetryFramesFromCanData(satelliteId, tMxxFile);
+            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, taskId);
+            String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
+            String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
+            HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
+            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 50);
+            tmxxFrameDatFile.delete();
+        } catch (Exception e) {
+            log.info("获取CAN数据文件中的遥测帧失败！", e);
+        }
         try {
             FileUtils.copyFile(tMxxFile, newTMxxFile);
         } catch (IOException e) {

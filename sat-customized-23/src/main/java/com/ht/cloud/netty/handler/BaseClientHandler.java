@@ -101,7 +101,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
                 /* 是遥测帧数据 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true);
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true, true, true);
                 ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
             }
 
@@ -299,7 +299,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         // 解析结束
         NettyCacheUtil.getHandler(satelliteId).finish();
 
-        ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(taskId);
+        ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
 
         // 重置状态
         NettyCacheUtil.setReceiveStartTime(satelliteId, null);

@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import javax.script.ScriptException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -159,7 +160,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setSatelliteId(bParam.getSatelliteId());
                     paramData.setTelemetryPlanId(this.frame.getTelemetryPlanId());
                     paramData.setFrameDataInsertTime(this.frame.getFrameInsertTime());
-                    paramData.setNeedPushMessage(this.frame.getNeedPushMessage());
+                    paramData.setNeedHealthCheck(this.frame.getNeedHealthCheck());
+                    paramData.setNeedCorrectTime(this.frame.getNeedCorrectTime());
+                    paramData.setNeedPushByWebSocket(this.frame.getNeedPushByWebSocket());
 
                     /* MQ发送给健康判断微服务 */
                     paramDataList.add(paramData);
@@ -309,7 +312,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         } else {
             /* 若值中有科学计数e */
             BigDecimal bigDecimal = new BigDecimal(paramValue);
-            String paramValueStr = bigDecimal.setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+            String paramValueStr = bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
 
             /* 若值无小数，则去掉.0  */
             if (paramValueStr.endsWith(".0000")) {

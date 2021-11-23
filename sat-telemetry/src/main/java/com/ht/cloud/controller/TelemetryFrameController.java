@@ -1,17 +1,17 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -189,17 +190,32 @@ public class TelemetryFrameController {
         }
 
         try {
-            DEnumerate enumerate = enumerateService.lambdaQuery()
-                    .eq(DEnumerate::getLabel, "TelemetryPlaybackPushMessage")
+            DEnumerate needCorrectTimeEnum = enumerateService.lambdaQuery()
+                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedCorrectTime")
                     .eq(DEnumerate::getStatus, 1).one();
-            Boolean needPushMessage = false;
-            if (null != enumerate) {
-                needPushMessage = Boolean.valueOf(enumerate.getValue());
+            Boolean needCorrectTime = false;
+            if (null != needCorrectTimeEnum) {
+                needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
             }
+            DEnumerate needHealthCheckEnum = enumerateService.lambdaQuery()
+                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedHealthCheck")
+                    .eq(DEnumerate::getStatus, 1).one();
+            Boolean needHealthCheck = false;
+            if (null != needHealthCheckEnum) {
+                needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
+            }
+            DEnumerate needPushByWebSocketEnum = enumerateService.lambdaQuery()
+                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedPushByWebSocket")
+                    .eq(DEnumerate::getStatus, 1).one();
+            Boolean needPushByWebSocket = false;
+            if (null != needPushByWebSocketEnum) {
+                needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
+            }
+
             for (String telemetryFrame : telemetryFrameList) {
                 insertTime = insertTime == null ? LocalDateTime.now() : insertTime;
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needPushMessage);
-                ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
+                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needCorrectTime, needHealthCheck, needPushByWebSocket);
+                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                 ThreadUtil.safeSleep(interval);
             }
         } catch (Exception e) {
@@ -221,5 +237,20 @@ public class TelemetryFrameController {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
         }
+    }
+
+    @ResponseBody
+    @RequestMapping("/playBackObsDat")
+    public CommonResponse<?> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval) {
+        String tempName = UUID.randomUUID() + ".dat";
+        String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
+        HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload("qxsjcloud", obsFilePath, tempPath);
+        if (!result.getStatus()) {
+            return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
+        }
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            telemetryFrameController.playBackByDat(satelliteId, tempPath, telemetryPlanId, interval);
+        });
+        return CommonResponse.success();
     }
 }

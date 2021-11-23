@@ -85,15 +85,28 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private int packageHeaderLength;                                // 遥测包主导头Bin长度
 
     private Long telemetryPlanId;                                   // 遥测帧对应的遥测圈次id
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime frameInsertTime;                          // 遥测帧插入时间
-    private Boolean needPushMessage;                                // 此遥测帧的参数是否需要钉钉报警
+    private Boolean needCorrectTime = true;                         // 是否需要进行星时校准
+    private Boolean needHealthCheck = true;                         // 是否需要健康判读
+    private Boolean needPushByWebSocket = true;                     // 是否需要WebSocket推送
 
-    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, LocalDateTime frameInsertTime, Boolean needPushMessage, Long telemetryPlanId) {
+    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, LocalDateTime frameInsertTime,
+                                   Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket,
+                                   Long telemetryPlanId) {
         this.satelliteId = satelliteId;
         this.telemetryPlanId = telemetryPlanId;
         this.frameInsertTime = frameInsertTime == null ? LocalDateTime.now() : frameInsertTime;
-        this.needPushMessage = needPushMessage == null || needPushMessage;
+        if (ObjectUtil.isNotNull(needCorrectTime)) {
+            this.needCorrectTime = needCorrectTime;
+        }
+        if (ObjectUtil.isNotNull(needHealthCheck)) {
+            this.needHealthCheck = needHealthCheck;
+        }
+        if (ObjectUtil.isNotNull(needPushByWebSocket)) {
+            this.needPushByWebSocket = needPushByWebSocket;
+        }
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),

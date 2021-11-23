@@ -83,10 +83,22 @@ public class BParamData implements Serializable {
     private Long telemetryPlanId;
 
     /**
-     * 是否需要推送钉钉和用户消息
+     * 是否需要进行星时校准
      */
     @TableField(exist = false)
-    private Boolean needPushMessage = true;
+    private Boolean needCorrectTime = true;
+
+    /**
+     * 是否需要健康判读
+     */
+    @TableField(exist = false)
+    private Boolean needHealthCheck = true;
+
+    /**
+     * 是否需要WebSocket推送
+     */
+    @TableField(exist = false)
+    private Boolean needPushByWebSocket = true;
 
     /**
      * 数据对应的遥测参数

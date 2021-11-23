@@ -40,7 +40,17 @@ public class TcpDataMessage {
     private LocalDateTime insertTime;
 
     /**
-     * 是否需要推送钉钉和用户消息
+     * 是否需要进行星时校准
      */
-    private Boolean needPushMessage = true;
+    private Boolean needCorrectTime = true;
+
+    /**
+     * 是否需要健康判读
+     */
+    private Boolean needHealthCheck = true;
+
+    /**
+     * 是否需要WebSocket推送
+     */
+    private Boolean needPushByWebSocket = true;
 }
