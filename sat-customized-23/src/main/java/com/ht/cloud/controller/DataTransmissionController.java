@@ -754,9 +754,13 @@ public class DataTransmissionController {
                 String gpsWeek = matcher.group(1);
                 String gpsSecond = matcher.group(2);
                 LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(gpsWeek, 16), Long.parseLong(gpsSecond, 16));
-                if (podTimes[0] == null && !"FFFF".equals(gpsWeek)) {
+                List<String> errorGpsWeeks = new ArrayList<String>() {{
+                    add("0000");
+                    add("FFFF");
+                }};
+                if (podTimes[0] == null && !errorGpsWeeks.contains(gpsWeek)) {
                     podTimes[0] = gpsTime;
-                } else if (podTimes[0] != null && !"FFFF".equals(gpsWeek)) {
+                } else if (podTimes[0] != null && !errorGpsWeeks.contains(gpsWeek)) {
                     podTimes[1] = gpsTime;
                 }
                 cache = "";
