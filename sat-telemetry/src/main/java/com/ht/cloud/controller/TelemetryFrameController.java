@@ -168,7 +168,7 @@ public class TelemetryFrameController {
 
     @ResponseBody
     @RequestMapping("/playBackByString")
-    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, Integer interval) {
+    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
         BSatellite satellite = this.satelliteService.getById(satelliteId);
 
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
@@ -183,10 +183,11 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
 
-        LocalDateTime insertTime = null;
-        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
-        if (ObjectUtil.isNotEmpty(telemetryPlan)) {
-            insertTime = telemetryPlan.getScheduledStartTime();
+        if (insertTime == null) {
+            BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+            if (ObjectUtil.isNotEmpty(telemetryPlan)) {
+                insertTime = telemetryPlan.getScheduledStartTime();
+            }
         }
 
         try {
@@ -226,13 +227,13 @@ public class TelemetryFrameController {
 
     @ResponseBody
     @RequestMapping("/playBackByDat")
-    public CommonResponse<?> playBackByDat(Long satelliteId, String filePath, Long telemetryPlanId, Integer interval) {
+    public CommonResponse<?> playBackByDat(Long satelliteId, String filePath, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
         try {
             FileInputStream fileInputStream = new FileInputStream(filePath);
             int available = fileInputStream.available();
             byte[] bytes = new byte[available];
             fileInputStream.read(bytes);
-            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, interval);
+            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, insertTime, interval);
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
@@ -249,7 +250,7 @@ public class TelemetryFrameController {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            telemetryFrameController.playBackByDat(satelliteId, tempPath, telemetryPlanId, interval);
+            telemetryFrameController.playBackByDat(satelliteId, tempPath, telemetryPlanId, null, interval);
         });
         return CommonResponse.success();
     }

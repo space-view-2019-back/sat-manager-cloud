@@ -4,9 +4,15 @@ import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.service.IBFrameDataService;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -19,7 +25,13 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Scanner;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -38,6 +50,15 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private TelemetryFrameController telemetryFrameController;
+
+    @Autowired
+    private IBParamService paramService;
+
+    @Autowired
+    private IBParamDataService paramDataService;
+
+    @Autowired
+    private IBFrameDataService frameDataService;
 
     @Test
     public void test() {
@@ -66,7 +87,7 @@ public class SatTelemetryApplicationTests {
         int count = 0;
         while ((s = br.readLine()) != null) {//使用readLine方法，一次读一行
             log.info("=======当前解析遥测帧计数：" + (++count) + "=========");
-            telemetryFrameController.playBackByString(9L, s, 1427990783569518594L, 0);
+            telemetryFrameController.playBackByString(9L, s, 1427990783569518594L, null, 0);
 
             System.out.println("遥测帧解析入库耗时：" + timer.intervalSecond() + "s");
         }
@@ -74,9 +95,61 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void playBackDat() {
-        long satelliteId = 9L;
-        String path = "E:\\Download\\20210913_100000.dat";
-        telemetryFrameController.playBackByDat(satelliteId, path, 233L, 1);
+        String frameDataFolderPath = "E:\\Download\\allSCFrameData\\right";
+        File frameDataFolder = new File(frameDataFolderPath);
+        String regex = "tmxxFrameData_(.*?)_(.*?)_.*";
+        List<String> frameDataFileNames = Arrays.asList(frameDataFolder.list())
+                .stream()
+                .sorted(Comparator.comparing(e -> {
+                    Matcher matcher = RegexUtil.getMatcher(regex, e);
+                    matcher.find();
+                    return DateUtil.toLocalDateTime(matcher.group(2), "yyyyMMddHHmmss");
+                }))
+                .collect(Collectors.toList());
+        for (int i = 0, len = frameDataFileNames.size(); i < len; i++) {
+            String frameDataFileName = frameDataFileNames.get(i);
+            Matcher matcher = RegexUtil.getMatcher(regex, frameDataFileName);
+            if (!matcher.find()) {
+                continue;
+            }
+            Long taskId = Long.valueOf(matcher.group(1));
+            String startTime = matcher.group(2);
+            LocalDateTime taskStartTime = DateUtil.toLocalDateTime(startTime, "yyyyMMddHHmmss");
+            telemetryFrameController.playBackByDat(8L, frameDataFolderPath + "\\" + frameDataFileName, taskId, taskStartTime, 50);
+            log.info("第{}个文件解析完毕，文件名:{}", (i + 1), frameDataFileName);
+        }
+    }
+
+
+    @Test
+    public void cleanUp() {
+        File frameDataFolder = new File("E:\\Download\\allSCFrameData");
+        String[] frameDataFileNames = frameDataFolder.list();
+        String regex = "tmxxFrameData_(.*?)_(.*?)_.*";
+        List<Long> paramIds = this.paramService.lambdaQuery().eq(BParam::getSatelliteId, 8L).list()
+                .stream().map(BParam::getId).collect(Collectors.toList());
+        for (int i = 0, frameDataFileNamesLength = frameDataFileNames.length; i < frameDataFileNamesLength; i++) {
+            String frameDataFileName = frameDataFileNames[i];
+            Matcher matcher = RegexUtil.getMatcher(regex, frameDataFileName);
+            if (!matcher.find()) {
+                continue;
+            }
+            Long taskId = Long.valueOf(matcher.group(1));
+
+            frameDataService.lambdaUpdate().eq(BFrameData::getSatelliteId, 8L)
+                    .eq(BFrameData::getTelemetryPlanId, taskId)
+                    .remove();
+            // log.info("第{}个文件,清理完成", (i + 1));
+            int finalI = i;
+            paramIds.forEach((paramId) -> {
+                paramDataService.lambdaUpdate()
+                        .eq(BParamData::getSatelliteId, 8L)
+                        .eq(BParamData::getParamId, paramId)
+                        .eq(BParamData::getTelemetryPlanId, taskId)
+                        .remove();
+                log.info("第{}个文件,{}清理完成", (finalI + 1), paramId);
+            });
+        }
     }
 
     @Test
