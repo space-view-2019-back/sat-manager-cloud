@@ -1,6 +1,7 @@
 package com.ht.cloud.config.rocketmq;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.annotation.PostConstruct;
@@ -21,7 +22,9 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.WebSocketSession;
+import com.ht.cloud.websocket.push.InfoWebSocket;
 
+import cn.hutool.core.collection.CollectionUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -59,19 +62,20 @@ public class WebSocketMsgConsumer {
                     String msgBody = new String(msg.getBody());
                     List<WebSocketMessage> messageList = new ArrayList<>();
                     try {
-                     // 截取第一个字符串，判读是否为数组
+                        // 截取第一个字符串，判读是否为数组
                         if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
                             messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {});
                         } else {
                             WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
-                            messageList.add(message);
+                            if(null != message) {
+                                messageList.add(message);
+                            }
                         }
                     }catch (Exception e) {
-                       log.error("存在推送错误的数据，跳过》》》",e);
-                    }
-                    if(!messageList.isEmpty()) {
+                        log.error("存在推送错误的数据，跳过》》》",e);
+                     }
+                    if(CollectionUtil.isNotEmpty(messageList)) {
                         WebSocketSession.sendMessage(messageList);
-//                        InfoWebSocket.onMessage(messageList);
                     }
                 }
                 return ConsumeOrderlyStatus.SUCCESS;
