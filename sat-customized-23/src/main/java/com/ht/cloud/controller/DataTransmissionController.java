@@ -5,6 +5,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
@@ -277,7 +278,7 @@ public class DataTransmissionController {
         /* 从CAN数据中获取遥测帧数据 */
         try {
             List<String> frames = this.getTelemetryFramesFromCanData(satelliteId, tMxxFile);
-            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, taskId);
+            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, transmissionTask);
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
             String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
             HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
@@ -347,8 +348,10 @@ public class DataTransmissionController {
     /**
      * 生成TMxx中的遥测帧dat
      */
-    private File generateTMxxTelemetryDatFile(List<String> frames, Long taskId) {
-        String tmxxFrameDatFileName = String.format("tmxxFrameData_%s_%s.dat", taskId, DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
+    private File generateTMxxTelemetryDatFile(List<String> frames, BDataTransmissionTask task) {
+        Long taskId = task.getId();
+        LocalDateTime scheduledStartTime = task.getScheduledStartTime();
+        String tmxxFrameDatFileName = String.format("tmxxFrameData_%s_%s_%s.dat", taskId, DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), RandomUtil.randomInt(10000));
         File tmxxFrameDataFile = new File(System.getProperty("java.io.tmpdir") + File.separator + tmxxFrameDatFileName);
         try {
             tmxxFrameDataFile.createNewFile();
@@ -509,7 +512,7 @@ public class DataTransmissionController {
         /* 从CAN数据中获取遥测帧数据 */
         try {
             List<String> frames = this.getTelemetryFramesFromCanData(satelliteId, tMxxFile);
-            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, taskId);
+            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(frames, transmissionTask);
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
             String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
             HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
