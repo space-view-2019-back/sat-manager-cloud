@@ -101,6 +101,10 @@ public class BaseInstructionClient extends BaseClient {
                 NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);
             } else {
                 this.sendData(sendData);
+                if(getProviderFactory().isSourceData()) {
+                    log.info("供应商直连，直接默认发送成功 >>>>>");
+                    stationAck(true);
+                }
             }
             log.info("指令发送至地面站内容{}",sendData);
             /*更新发送到测控中心的内容*/

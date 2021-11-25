@@ -36,8 +36,7 @@ public class BaseInstructionHandler extends BaseHandler {
         ProviderFactory factory = client.getProviderFactory();
          try {
              /*补全卫星标识占位*/
-             factory.parseHexData(HexUtil
-                 .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+             factory.parseHexData(client.getProviderFactory().getSatelliteConfig().getHandleDetail().concat(msg));
          } catch (Exception e) {
             log.info("{}##{} 指令发送解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
             log.error(e.getMessage(), e);

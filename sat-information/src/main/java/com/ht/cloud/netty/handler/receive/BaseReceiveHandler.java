@@ -49,8 +49,7 @@ public class BaseReceiveHandler extends BaseHandler {
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         ProviderFactory factory = client.getProviderFactory();
         try {
-            factory.parseHexData(HexUtil
-                    .toFixedLengthHexString(0L, client.getProviderFactory().getSatelliteConfig().getCodeLength()).concat(msg));
+            factory.parseHexData(client.getProviderFactory().getSatelliteConfig().getHandleDetail().concat(msg));
         } catch (Exception e) {
             log.info("{}##{} 遥测接收解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
             log.error(e.getMessage(), e);

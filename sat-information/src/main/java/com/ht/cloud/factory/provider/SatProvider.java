@@ -29,6 +29,14 @@ public class SatProvider extends BaseProvider {
     @Override
     public void parseHexData(String hexData) {
         super.hexData = hexData;
+        if(getIsSourceData()) {
+            //直连遥测
+            super.telemetryData = hexData;
+            typeEnum = InformationTypeEnum.TELEMETRY;
+            stationBitMark = provider.getSrcMark();
+            log.info("Port:{}==>>>>>>>>>>直连遥测",this.providerTcp.getPort());
+            return;
+        }
         StringBuffer logBuffer = new StringBuffer();
         String infoTypeHex =transBitValue(
             StrUtil.subWithLength(hexData, infoTypeConfig.getCodeOffset(), infoTypeConfig.getCodeLength()));
@@ -113,6 +121,19 @@ public class SatProvider extends BaseProvider {
 
     @Override
     public InstructionData generateTelemetryInstructionData(String sendData) {
+     // 目标地址,天链使用配置地址，其他使地面站来源地址
+        String tarHex = provider.getTarMark();
+        if(!provider.getIsUseTarMark()) {
+            String statcionKey =
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,getSatellite().getId()).concat("send");
+            tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
+        }
+        InstructionData insData = new InstructionData(tarHex);
+        if(getIsSourceData()) {
+            //直连遥测不需要包装，直接发送
+            insData.setSendData(sendData);
+            return insData;
+        }
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeMap.get(InformationTypeEnum.INSTRUCTION.getCode()));
         /* 遥控信息格式 */
         LocalDateTime now = LocalDateTime.now();
@@ -128,15 +149,7 @@ public class SatProvider extends BaseProvider {
         // 遥控指令
         telemetryHexData.append(sendData);
         String satHex = getCatalogNumber();
-        
-        // 目标地址,天链使用配置地址，其他使地面站来源地址
-        String tarHex = provider.getTarMark();
-        if(!provider.getIsUseTarMark()) {
-            String statcionKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,getSatellite().getId()).concat("send");
-            tarHex  =  ServiceUtil.util.redisService.get(statcionKey).toString();
-        }
-        InstructionData insData = new InstructionData(tarHex);
+        //指令包装生成
         insData.setSendData(generateData(satHex,tarHex,InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now,true));
         return insData;
     }
@@ -148,6 +161,9 @@ public class SatProvider extends BaseProvider {
 
     @Override
     public String generateHeartBeatData() {
+        if(getIsSourceData()) {
+            return "11";
+        }
         /* 心跳信息格式 */
         LocalDateTime now = LocalDateTime.now();
         StringBuffer telemetryHexData = new StringBuffer(); // 小环结果1字节

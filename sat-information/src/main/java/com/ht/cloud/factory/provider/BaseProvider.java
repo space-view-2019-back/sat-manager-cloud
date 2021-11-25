@@ -23,6 +23,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.ProviderInfoType;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.Getter;
 
@@ -37,7 +38,7 @@ public abstract class BaseProvider {
 
     protected String telemetryData;
 
-    protected Boolean isSuccessAck = false;
+    protected Boolean isSuccessAck = false,isSourceData = false;
 
     protected String LOG_FORMFAT = " %s = %s[%s] || ";
 
@@ -62,11 +63,16 @@ public abstract class BaseProvider {
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
         isSuccessAck = false;
-        Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap =
-            ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
+        
+        Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
                 .sorted(Comparator.comparing(BProviderFrameConfig::getSort)).filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BProviderFrameConfig::getHandleType));
         satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
+        //无需地面站封装，源数据格式
+        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()))) {
+            isSourceData = true;
+            return;
+        }
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
         dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
         sendSrcConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SRC_MARK.getType()).get(0);
@@ -144,7 +150,7 @@ public abstract class BaseProvider {
      * @return
      */
     protected String transBitValue(String val) {
-        if(provider.getIsHighBit()) {
+        if(provider.getIsHighBit()  && !isSourceData) {
            return HexUtil.reverseHex(val);
         }
         return val;
@@ -158,6 +164,9 @@ public abstract class BaseProvider {
         this.providerTcp = providerTcp;
     }
     public String getCatalogNumber() {
+        if(isSourceData) {
+            return getSatelliteConfig().getHandleDetail();
+        }
         return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(providerTcp.getSatellite().getStationCatalogNumber())),
             getSatelliteConfig().getCodeLength());
     }

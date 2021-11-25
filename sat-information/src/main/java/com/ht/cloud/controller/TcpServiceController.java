@@ -70,6 +70,7 @@ public class TcpServiceController {
     public CommonResponse<Object> list(Long satelliteId, Long providerId) {
         boolean isTestMode = ServiceUtil.util.isTest();
         List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
+            .eq(BProviderTcp::getIsDisable, false)
             .eq(null != satelliteId, BProviderTcp::getSatelliteId, satelliteId)
             .eq(null != providerId, BProviderTcp::getProviderId, providerId)
             .ne(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_DATA.getType()).list();

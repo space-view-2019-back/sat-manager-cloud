@@ -82,6 +82,10 @@ public class ProviderFactory {
         return baseProvider.getSatHex();
     }
     
+    public Boolean isSourceData() {
+        return baseProvider.getIsSourceData();
+    }
+    
     public Long getServiceId() {
        return baseProvider.getProviderTcp().getId();
     }
