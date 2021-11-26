@@ -193,7 +193,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                         /* 健康判读后数据加入 待持久化队列 与 待缓存Map */
                         paramDataListToSave.add(paramDataJson);
-                        paramDataMapToRedis.put(paramIdStr, paramDataJson);
+                        if (paramData.getNeedHealthCheck()) {
+                            paramDataMapToRedis.put(paramIdStr, paramDataJson);
+                        }
                         return;
                     }
 
@@ -216,7 +218,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     /* 健康判读后数据加入 待持久化队列 与  待缓存Map */
                     paramDataListToSave.add(JacksonUtil.toJsonString(checkedParamData));
-                    paramDataMapToRedis.put(paramIdStr, checkedParamDataJson);
+                    if (paramData.getNeedHealthCheck()) {
+                        paramDataMapToRedis.put(paramIdStr, checkedParamDataJson);
+                    }
 
                     /* 参数无异常直接返回 */
                     if (checkResult.getCheckDtlList().isEmpty()) {
