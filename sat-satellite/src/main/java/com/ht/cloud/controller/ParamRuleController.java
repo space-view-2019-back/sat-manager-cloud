@@ -53,6 +53,11 @@ public class ParamRuleController {
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
         BParamRule bParamRule = JacksonUtil.parseObject(paramRule, BParamRule.class);
+        if (null != bParamRule.getAssociateParamId() || null != bParamRule.getAssociateRuleId()){
+            bParamRule.setIsAssociated(true);
+        }else {
+            bParamRule.setIsAssociated(false);
+        }
         BParam param = paramService.lambdaQuery().eq(BParam::getId, bParamRule.getParamId()).one();
         Map<Long, Long> satMap = new HashMap<>();
         satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
@@ -275,6 +280,7 @@ public class ParamRuleController {
                 BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
+                rule.setParamProcDesc(param.getProcDesc());
             }
             if (intersection.contains(rule.getParamId())) {
                 rule.setIsParamSubscribed(true);
@@ -296,6 +302,7 @@ public class ParamRuleController {
                 BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
+                rule.setParamProcDesc(param.getProcDesc());
             }
             rule.setParamId(diff);
             if (subscribeParamIds.contains(diff)) {
@@ -307,4 +314,9 @@ public class ParamRuleController {
         }
         return CommonResponse.success(rules);
     }
+
+//    /**
+//     * 新增关联判断规则
+//     */
+//    @RequestMapping("/save")
 }
