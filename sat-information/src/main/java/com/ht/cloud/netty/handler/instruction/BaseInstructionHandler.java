@@ -56,15 +56,18 @@ public class BaseInstructionHandler extends BaseHandler {
 
     @Override
     protected void onReaderIdle(ChannelHandlerContext ctx) {
-        ++this.timeCount;
-        /* 一定时间内没收到消息 直接断线重连 */
-        if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {
-            log.info("{}  断线重连",this.handlerDesc);
-            // 从redis 里获取对于的值
-            String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
-            ServiceUtil.util.redisService.set(checkKey, true);
-            this.client.reconnect();
-            this.timeCount = 0;
+        //TCP直连，指令发送无响应，无心跳，不需要断线重连
+        if(!getClient().getProviderFactory().isSourceData()) {
+            ++ this.timeCount;
+            /* 一定时间内没收到消息 直接断线重连 */
+            if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {
+                log.info("{}  断线重连",this.handlerDesc);
+                // 从redis 里获取对于的值
+                String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
+                ServiceUtil.util.redisService.set(checkKey, true);
+                this.client.reconnect();
+                this.timeCount = 0;
+            }
         }
     }
 
