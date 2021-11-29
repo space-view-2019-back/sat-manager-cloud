@@ -95,4 +95,11 @@ public class BParamRule implements Serializable {
      */
     @TableField(exist = false)
     private Boolean isParamSubscribed;
+
+    /**
+     * 参数处理描述
+     */
+    @TableField(exist = false)
+    private String paramProcDesc;
+
 }
