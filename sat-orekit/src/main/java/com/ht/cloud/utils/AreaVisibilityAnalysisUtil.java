@@ -296,9 +296,9 @@ public class AreaVisibilityAnalysisUtil {
                     log.info("时间{}，对目标点开始“可见”，当前区域GeoJson为{}", currentDate, GeoJson.constructGeoJson(1, footPrints).getFeaturesJson());
                 }
             } else {
-                LocalDateTime endTime = OrekitUtil.toLocalDateTime(currentDate);
+                LocalDateTime endTime = OrekitUtil.toLocalDateTime(currentDate).plusHours(8);
                 LocalDateTime startTime = currentVisibleDetail.getStartTime();
-                currentVisibleDetail.setEndTime(endTime.plusHours(8)); // 转北京时间
+                currentVisibleDetail.setEndTime(endTime); // 转北京时间
                 currentVisibleDetail.setDuration(Duration.between(startTime, endTime).getSeconds());
                 currentVisibleDetail.setEndArea(footPrints);
                 if (needPrint) {
