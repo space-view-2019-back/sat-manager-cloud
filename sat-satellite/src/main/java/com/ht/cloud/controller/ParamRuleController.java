@@ -266,7 +266,7 @@ public class ParamRuleController {
         }
         List<BParamRule> paramRules = paramRuleService.lambdaQuery()
                 .eq(BParamRule::getSatelliteId, satelliteId)
-                .in(BParamRule::getParamId, paramIds).list();
+                .in(CollectionUtil.isNotEmpty(paramIds),BParamRule::getParamId, paramIds).list();
         paramRules.forEach(item -> {
             item.setFakeId(item.getId() + 1);
             item.setIsParamSubscribed(subscribeParaIds.contains(item.getParamId()));
