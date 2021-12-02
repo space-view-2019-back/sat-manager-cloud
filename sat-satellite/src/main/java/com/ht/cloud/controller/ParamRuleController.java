@@ -72,6 +72,10 @@ public class ParamRuleController {
         if (null != paramObj) {
             param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
         }
+        String associateids = bParamRule.getAssociateRuleId();
+        if (null == associateids || "" .equals(associateids)){
+            bParamRule.setIsAssociated(false);
+        }
         List<BParamRule> associateRules = bParamRule.getAssociateRules();
         if (CollectionUtil.isNotEmpty(associateRules)) {
             List<Long> associateIds = new ArrayList<>();
