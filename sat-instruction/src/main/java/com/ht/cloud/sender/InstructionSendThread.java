@@ -282,11 +282,7 @@ public class InstructionSendThread extends Thread {
         if (!autoStart && State.NEW.equals(this.getState())) {
             this.instructionData = instructionData;
             // 推送信息，告诉前台，可以正常操作
-            if (!instructionList.isEmpty()) {
-                notifyInstructionTopic(QueueStatusEnum.NORMAL, "接收到遥测，指令队列开始处理");
-            } else {
-                notifyInstructionTopic(QueueStatusEnum.SUSPEND, "接收到遥测，指令队列为空，暂停。。");
-            }
+            notifyInstructionTopic(QueueStatusEnum.NORMAL, "接收到遥测，指令队列开始处理");
             log.info("存在盲发指令...开始启动线程运行...");
             super.start();
         }
@@ -354,9 +350,23 @@ public class InstructionSendThread extends Thread {
         notifyInstructionTopic(QueueStatusEnum.NORMAL, desc);
         this.isSuspend = false;
     }
+    
+    /**
+     * 线程继续--MQ
+     */
+    public void resumeThreadForMq(String desc) {
+        Object suspendMark =  ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_SUSPEND,instructionData.getTelemetryPlanId().toString());
+        if(ObjectUtils.isEmpty(suspendMark)) {
+            notifyInstructionTopic(QueueStatusEnum.NORMAL, desc);
+            this.isSuspend = false;
+        }else {
+            notifyInstructionTopic(QueueStatusEnum.SUSPEND, "接收到遥测，未过境#指定队列暂停,需手动继续");
+        }
+    }
 
     private void setStop() {
         this.isStop = true;
+        ServiceUtil.util.redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_SUSPEND,instructionData.getTelemetryPlanId().toString());
         STelemetryPlanQueueLog queueLog = new STelemetryPlanQueueLog();
         queueLog.setTelemetryPlanId(instructionData.getTelemetryPlanId());
         queueLog.setInsertTime(LocalDateTime.now());
@@ -559,7 +569,7 @@ public class InstructionSendThread extends Thread {
             paramData = ServiceUtil.util.instructionValidateService.getNewParamData(paramId);
         } catch (Exception e) {
             paramData = new BParamData();
-            log.error(e.getMessage(), e);
+            log.error(e.getMessage());
         }
         BParam bParam = ServiceUtil.util.instructionValidateService.getParamByCache(paramId);
         if (null == bParam) {

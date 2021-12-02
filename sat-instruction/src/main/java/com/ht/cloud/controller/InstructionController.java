@@ -34,6 +34,7 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanQueueLog;
+import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.InsInsertTypeEnum;
 import com.ht.cloud.enums.InsSendTypeEnum;
 import com.ht.cloud.enums.InstructionStageTypeEnum;
@@ -163,10 +164,16 @@ public class InstructionController {
      */
     @RequestMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
+        SUser user = AuthUtil.getUserInfo(request);
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
-            return valRet;
+            if("圈次未过境".equals(valRet.getMsg())) {
+                log.info("用户{} 手动暂停 , 圈次 {} 没有过境，禁止响应遥测，自动发送队列",user.getUsername(),telemetryPlanId);
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_SUSPEND, telemetryPlanId.toString(),telemetryPlanId);
+            }else {
+                return valRet;
+            }
         }
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
         /* 指令发送线程存在，且是正常状态 */
@@ -177,7 +184,7 @@ public class InstructionController {
                 log.info("当前队列已经暂停，不需再次暂停！");
                 return CommonResponse.success();
             }
-            thread.suspendThread("用户【" + AuthUtil.getUserInfo(request).getUsername() + "】手动暂停");
+            thread.suspendThread("用户【" + user.getUsername() + "】手动暂停");
             return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
@@ -212,8 +219,13 @@ public class InstructionController {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
-            return valRet;
+            if("圈次未过境".equals(valRet.getMsg())) {
+                log.info("{} 圈次没有过境，运行圈次自动发送指令",telemetryPlanId);
+            }else {
+                return valRet;
+            }
         }
+        redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_SUSPEND,telemetryPlanId.toString());
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
         /* 指令发送线程存在，且没有被暂停发送 */
         if (ObjectUtils.isNotEmpty(thread)) {
