@@ -55,6 +55,10 @@ public class ParamRuleController {
         String paramRule1 = paramRule.replaceAll("\\\\", "");
         BParamRule bParamRule = JacksonUtil.parseObject(paramRule1, BParamRule.class);
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        String associateids = bParamRule.getAssociateRuleId();
+        if (null == associateids || "" .equals(associateids)){
+            bParamRule.setIsAssociated(false);
+        }
         //校验入参正确性
         if (null == bParamRule.getParamId()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少参数id");
@@ -72,10 +76,7 @@ public class ParamRuleController {
         if (null != paramObj) {
             param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
         }
-        String associateids = bParamRule.getAssociateRuleId();
-        if (null == associateids || "" .equals(associateids)){
-            bParamRule.setIsAssociated(false);
-        }
+
         List<BParamRule> associateRules = bParamRule.getAssociateRules();
         if (CollectionUtil.isNotEmpty(associateRules)) {
             List<Long> associateIds = new ArrayList<>();
