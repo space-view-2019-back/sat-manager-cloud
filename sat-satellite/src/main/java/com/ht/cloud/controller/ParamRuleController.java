@@ -171,7 +171,7 @@ public class ParamRuleController {
         Map<Object, Object> paramRuleMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
         List<BParamRule> paramRules = paramRuleService.lambdaQuery().eq(BParamRule::getSatelliteId, satelliteId).list();
         for (BParamRule paramRule : paramRules) {
-            paramRule.setFakeId(paramRule.getParamId() + 1);
+            paramRule.setFakeId(paramRule.getId() + 1);
             String associateRuleId = paramRule.getAssociateRuleId();
             List<BParamRule> rules = new ArrayList<>();
             if (null != associateRuleId && !"".equals(associateRuleId)) {
@@ -190,7 +190,7 @@ public class ParamRuleController {
                     rule.setParaName(param.getParaName());
                     rule.setParaCode(param.getParaCode());
                     rule.setParamProcDesc(param.getProcDesc());
-                    rule.setFakeId(rule.getParamId() + 1);
+                    rule.setFakeId(rule.getId() + 1);
                 }
             }
             paramRule.setAssociateRules(rules);
@@ -396,7 +396,7 @@ public class ParamRuleController {
         List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));
         List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
         for (BParamRule rule : rules) {
-            rule.setFakeId(rule.getParamId() + 1);
+            rule.setFakeId(rule.getId() + 1);
         }
         List<RUserSubscribe> subscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         //放入是否被用户订阅,参数名 code等信息
@@ -454,7 +454,7 @@ public class ParamRuleController {
             rules.add(rule);
         }
         for (BParamRule rule : rules) {
-            rule.setFakeId(rule.getParamId() + 1);
+            rule.setFakeId(rule.getId() + 1);
             String associateRuleId = rule.getAssociateRuleId();
             if (null != associateRuleId && !"".equals(associateRuleId)) {
                 String assIds = associateRuleId.replace(" ", "");
@@ -470,7 +470,7 @@ public class ParamRuleController {
                     } else {
                         paramRule.setIsParamSubscribed(false);
                     }
-                    paramRule.setFakeId(paramRule.getParamId() + 1);
+                    paramRule.setFakeId(paramRule.getId() + 1);
                     Object paraObj = paramMap.get(paramRule.getParamId().toString());
                     if (null != paraObj) {
                         BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
