@@ -66,8 +66,6 @@ public class ParamRuleController {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读类型");
         } else if (null == bParamRule.getSatelliteId()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少卫星id");
-        } else if (null == bParamRule.getIsAssociated()) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少是否关联");
         } else if (null == bParamRule.getStatus()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少状态");
         }
@@ -82,9 +80,11 @@ public class ParamRuleController {
             List<Long> associateIds = new ArrayList<>();
             List<Long> associateParamIds = new ArrayList<>();
             for (BParamRule associateRule : associateRules) {
-                associateRule.setIsAssociated(null != associateRule.getAssociateParamId()  || null != associateRule.getAssociateRuleId());
+                boolean isAssociateParamId = null != associateRule.getAssociateParamId() && !"".equals(associateRule.getAssociateParamId());
+                boolean isAssociateRuleId = null != associateRule.getAssociateRuleId() && !"".equals(associateRule.getAssociateRuleId());
+                associateRule.setIsAssociated(isAssociateParamId || isAssociateRuleId);
                 if (null == associateRule.getStatus()) {
-                    associateRule.setStatus(true);
+                    associateRule.setStatus(false);
                 }
                 associateRule.setSatelliteId(bParamRule.getSatelliteId());
                 if (null == associateRule.getParamId()) {
@@ -93,10 +93,6 @@ public class ParamRuleController {
                     return CommonResponse.validateError("被关联规则{" + associateRule.getParaName() + "} 缺少判读类型");
                 } else if (null == associateRule.getSatelliteId()) {
                     return CommonResponse.validateError("被关联规则{" + associateRule.getParaName() + "} 缺少卫星id");
-                } else if (null == associateRule.getIsAssociated()) {
-                    return CommonResponse.validateError("被关联规则{" + associateRule.getParaName() + "} 缺少是否关联");
-                } else if (null == associateRule.getStatus()) {
-                    return CommonResponse.validateError("被关联规则{" + associateRule.getParaName() + "} 缺少状态");
                 }
                 String associateId = associateRule.getAssociateRuleId();
                 if (null != associateId && !"".equals(associateId)) {
