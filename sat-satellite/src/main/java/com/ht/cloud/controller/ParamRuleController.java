@@ -48,7 +48,6 @@ public class ParamRuleController {
      * 新增或修改参数判读规则
      *
      * @param paramRule
-     * @return
      */
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
@@ -112,8 +111,8 @@ public class ParamRuleController {
             bParamRule.setAssociateRuleId(StringUtils.strip(associateIds.toString(), "[]"));
             bParamRule.setAssociateParamId(StringUtils.strip(associateParamIds.toString(), "[]"));
         } else {
-            bParamRule.setAssociateRuleId(null);
-            bParamRule.setAssociateParamId(null);
+            bParamRule.setAssociateRuleId("");
+            bParamRule.setAssociateParamId("");
         }
         bParamRule.setIsAssociated(null != bParamRule.getAssociateParamId() || null != bParamRule.getAssociateRuleId());
         Map<Long, Long> satMap = new HashMap<>();
@@ -414,11 +413,7 @@ public class ParamRuleController {
                 rule.setParaName(param.getParaName());
                 rule.setParamProcDesc(param.getProcDesc());
             }
-            if (intersection.contains(rule.getParamId())) {
-                rule.setIsParamSubscribed(true);
-            } else {
-                rule.setIsParamSubscribed(false);
-            }
+            rule.setIsParamSubscribed(intersection.contains(rule.getParamId()));
         }
         // 用户要查的和查询出来的取差集,放入参数信息和订阅信息
         List<Long> difference = new ArrayList<>();
@@ -437,11 +432,7 @@ public class ParamRuleController {
                 rule.setParamProcDesc(param.getProcDesc());
             }
             rule.setParamId(diff);
-            if (subscribeParamIds.contains(diff)) {
-                rule.setIsParamSubscribed(true);
-            } else {
-                rule.setIsParamSubscribed(false);
-            }
+            rule.setIsParamSubscribed(subscribeParamIds.contains(diff));
             rules.add(rule);
         }
         for (BParamRule rule : rules) {
@@ -456,11 +447,7 @@ public class ParamRuleController {
                 }
                 List<BParamRule> rules1 = paramRuleService.lambdaQuery().in(BParamRule::getId, ruleIds).list();
                 for (BParamRule paramRule : rules1) {
-                    if (subscribeParamIds.contains(paramRule.getParamId())) {
-                        paramRule.setIsParamSubscribed(true);
-                    } else {
-                        paramRule.setIsParamSubscribed(false);
-                    }
+                    paramRule.setIsParamSubscribed(subscribeParamIds.contains(paramRule.getParamId()));
                     paramRule.setFakeId(paramRule.getId() + 1);
                     Object paraObj = paramMap.get(paramRule.getParamId().toString());
                     if (null != paraObj) {
