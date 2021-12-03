@@ -114,7 +114,7 @@ public class ParamRuleController {
             bParamRule.setAssociateRuleId("");
             bParamRule.setAssociateParamId("");
         }
-        bParamRule.setIsAssociated(null != bParamRule.getAssociateParamId() || null != bParamRule.getAssociateRuleId());
+        bParamRule.setIsAssociated(StringUtils.isNotBlank(bParamRule.getAssociateParamId()) || StringUtils.isNotBlank(bParamRule.getAssociateRuleId()));
         Map<Long, Long> satMap = new HashMap<>();
         satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
         CommonResponse<String> result = validateSatelliteStatus(satMap);
