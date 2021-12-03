@@ -84,7 +84,7 @@ public class ParamRuleController {
             for (BParamRule associateRule : associateRules) {
                 associateRule.setIsAssociated(null != associateRule.getAssociateParamId()  || null != associateRule.getAssociateRuleId());
                 if (null == associateRule.getStatus()) {
-                    associateRule.setStatus(false);
+                    associateRule.setStatus(true);
                 }
                 associateRule.setSatelliteId(bParamRule.getSatelliteId());
                 if (null == associateRule.getParamId()) {
@@ -125,11 +125,6 @@ public class ParamRuleController {
         CommonResponse<String> result = validateSatelliteStatus(satMap);
         if (!result.isStatus()) {
             return result;
-        }
-        if (bParamRule.getRuleType() == 1 || bParamRule.getRuleType() == 4 || bParamRule.getRuleType() == 5 || bParamRule.getRuleType() == 6) {
-            bParamRule.setAssociateParamId("");
-            bParamRule.setAssociateRuleId("");
-            bParamRule.setIsAssociated(false);
         }
         if (null == bParamRule.getId()) {
             bParamRule.setStatus(true);
