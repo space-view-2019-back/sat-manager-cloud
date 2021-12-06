@@ -57,9 +57,10 @@ import lombok.extern.slf4j.Slf4j;
          }
          byte[] data = new byte[dataLength];
          in.readBytes(data);
-         satProvider.parseDataContent(msg, HexUtil.bytesToHex(data));
+         //心跳不打印日志，无需逻辑处理
          if(!InformationTypeEnum.HEARTBEAT.equals(msg.getTypeEnum())) {
              log.info("解析信息：{}" ,msg.getLogBuffer().toString());
+             satProvider.parseDataContent(msg, HexUtil.bytesToHex(data));
          }
          return msg;
      }
