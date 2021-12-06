@@ -4,28 +4,32 @@ import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.InstructionData;
+import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.factory.netty.InstructionFactory;
-import com.ht.cloud.factory.netty.ReceiveFactory;
-import com.ht.cloud.factory.provider.ProviderFactory;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-import com.ht.cloud.netty.client.receive.BaseReceiveClient;
+import com.ht.cloud.factory.netty.NettyClientFactory;
+import com.ht.cloud.factory.netty.NettyServerFactory;
+import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.ThreadUtil;
 
-import cn.hutool.system.HostInfo;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -56,11 +60,7 @@ public class BaseClient {
     private EventLoopGroup workerGroup;
     private String clientDesc;
     
-    private BaseReceiveClient receiveClient;
-    private boolean isReceiveClient = false;
-    private BaseInstructionClient instructionClient;
-
-    private ProviderFactory providerFactory = null;
+    private SatProvider providerFactory = null;
 
     private BProvider provider;
     private BProviderTcp providerTcp;
@@ -75,7 +75,6 @@ public class BaseClient {
     
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
-    private String serverHost;
     private boolean isJobConnect = false;
 
     public BaseClient(BProviderTcp providerTcp) {
@@ -84,14 +83,12 @@ public class BaseClient {
         this.clientDesc =
                 provider.getName().concat("==>>").concat(providerTcp.getSatellite().getCnName()).concat("#").concat(ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
-        providerFactory = new ProviderFactory(provider);
-        providerFactory.setProviderTcp(providerTcp);
-        providerFactory.setSatellite(providerTcp.getSatellite());
+        providerFactory = new SatProvider(providerTcp);
         isInstructionSendServer = ProviderTcpTypeEnum.SEND_INSTRUCTION.getType().equals(providerTcp.getType());
-        serverHost = new HostInfo().getAddress();
     }
 
     public void connect() {
+        setHandler(new BaseClientInitialize(this));
         this.workerGroup = new NioEventLoopGroup();
         try {
             bootstrap = new Bootstrap();
@@ -112,11 +109,7 @@ public class BaseClient {
             if(!providerTcp.getIsServer() && !channel.isActive()) {
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
                 ServiceUtil.util.redisService.hDel(linkKey,providerTcp.getSatelliteId()+"@"+providerTcp.getType()); 
-                if(isReceiveClient) {
-                    ReceiveFactory.removeClient(providerTcp.getId());
-                }else {
-                    InstructionFactory.removeClient(providerTcp.getId());
-                }
+                NettyClientFactory.removeClient(providerTcp.getId());
             }
         } catch (Exception e) {
             log.info("{} 服务关闭 异常",clientDesc);
@@ -188,7 +181,7 @@ public class BaseClient {
         }
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
         // 避免实际启动服务的数量和数据库配置的数量不一致
-        ServiceUtil.util.redisService.set(redisKey, serverHost, 30);
+        ServiceUtil.util.redisService.set(redisKey, "run", 30);
         ServiceUtil.util.redisService.set(checkKey, false);
         // 连接失败后，再次重新连接成功，需要记录日志
         if (ObjectUtils.isNotEmpty(tcpReceive.getStartTime())) {
@@ -203,11 +196,7 @@ public class BaseClient {
         if(!providerTcp.getIsServer()) {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
             ServiceUtil.util.redisService.hSet(linkKey, providerTcp.getSatelliteId()+"@"+providerTcp.getType(), "1"); 
-            if(isReceiveClient) {
-                ReceiveFactory.putClient(providerTcp.getId(), receiveClient);
-            }else {
-                InstructionFactory.putClient(providerTcp.getId(), instructionClient);
-            }
+            NettyClientFactory.putClient(providerTcp.getId(), this);
         }
             //           
         this.isConnectInterrupted = false;
@@ -234,18 +223,80 @@ public class BaseClient {
         this.handler = handler;
     }
 
-    public void setReceiveClient(BaseReceiveClient receiveClient) {
-        this.receiveClient = receiveClient;
-        isReceiveClient = true;
-    }
-
-    public void setInstructionClient(BaseInstructionClient instructionClient) {
-        this.instructionClient = instructionClient;
-    }
-
     public void setJobConnect(boolean isJobConnect) {
         this.isJobConnect = isJobConnect;
     }
     
+    public String getAckKey() {
+        return String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK,this.providerTcp.getProviderId(),this.providerTcp.getSatelliteId());
+    }
+    
+    public void stationAck(Boolean success) {
+        String ackKey = getAckKey();
+        log.info("{} ==> {}", getAckKey(), success);
+        ServiceUtil.util.redisService.set(ackKey,success.toString());
+    }
+    
+    
+    public boolean sendInstructions(InstructionDataMessage data, BSatellite satellite) {
+        log.info("接收到需要发送指令:\r\n 卫星ID: {} 指令类型:{} 指令描述:{} 发送内容：{}", data.getSatelliteId(), data.getSendType(),
+            data.getDescription(), data.getRawContent());
+        if(StringUtils.isEmpty(data.getRawContent())) {
+            log.error("发送指令为空");
+            return false;
+        }
+        ServiceUtil.util.redisService.del(getAckKey());
+        Object ackObj =  null;
+        try {
+            // 指令发送
+            /*格式包装*/
+            InstructionData sendDataInfo = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
+            String sendData = sendDataInfo.getSendData();
+            if (this.getProviderTcp().getIsServer()) {
+                NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);
+            } else {
+                this.sendData(sendData);
+                if(getProviderFactory().getIsSourceData()) {
+                    log.info("供应商直连，直接默认发送成功 >>>>>");
+                    stationAck(true);
+                }
+            }
+            log.info("指令发送至地面站内容{}",sendData);
+            /*更新发送到测控中心的内容*/
+            ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
+                .set(RTelemetryPlanInstruction::getContentSend, sendData)
+                .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
+                .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
+                .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
+                .update();
+            
+            /*3秒内没有拿到应答值，直接认为失败*/
+            for (int index = 0; index < 60; index++) {
+                ThreadUtil.safeSleep(50);
+                ackObj = ServiceUtil.util.redisService.get(getAckKey());
+                if (null != ackObj) {
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            log.error("指令发送失败！");
+            log.error(e.getMessage(), e);
+        }
+        boolean isSuccess = false;
+        if(null != ackObj) {
+            isSuccess =   Boolean.valueOf(ackObj.toString());
+        }else {
+            log.error("未接收到地面站正确响应。。");
+        }
+        data.setSendStatus(
+            isSuccess ? InstructionStatusEnum.SEND_SUCCESS.getStatus() : InstructionStatusEnum.SEND_ERROR.getStatus());
+        log.info("指令校验结果====》》》》》！{}",isSuccess);
+        // 推送至日志MQ
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
+            data.getTelemetryPlanInstructionId(), data.getSatelliteId());
+        log.setTelemetryPlanId(data.getTelemetryPlanId());
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        return isSuccess;
+    }
     
 }

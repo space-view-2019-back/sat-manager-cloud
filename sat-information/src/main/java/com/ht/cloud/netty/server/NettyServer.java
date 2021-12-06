@@ -11,7 +11,7 @@ import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyServerFactory;
-import com.ht.cloud.netty.decoder.BytesToHexDecoder;
+import com.ht.cloud.netty.decoder.MessageDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.BaseReceiveHandler;
@@ -30,7 +30,6 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
-import io.netty.handler.codec.DelimiterBasedFrameDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 import io.netty.handler.timeout.IdleStateHandler;
 import lombok.extern.slf4j.Slf4j;
@@ -128,11 +127,11 @@ public class NettyServer {
                     }
                     ChannelPipeline pipeline = socketChannel.pipeline();
                     // 解码器，接收的数据进行解码
-                    String satHex = handler.getClient().getProviderFactory().getSatHex();
-                    ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
-                    pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
+//                    String satHex = handler.getClient().getProviderFactory().getSatHex();
+//                    ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
+//                    pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
                     pipeline.addLast("encoder", new StringEncoder());
-                    pipeline.addLast("decoder", new BytesToHexDecoder());
+                    pipeline.addLast("decoder", new MessageDecoder(serverInfo));
                     pipeline.addLast(
                         new IdleStateHandler(SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME, 5, 0, TimeUnit.SECONDS));
                     pipeline.addLast("handler", handler);

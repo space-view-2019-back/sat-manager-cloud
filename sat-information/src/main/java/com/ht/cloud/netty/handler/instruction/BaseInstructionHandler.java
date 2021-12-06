@@ -3,14 +3,13 @@ package com.ht.cloud.netty.handler.instruction;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.InformationTypeEnum;
-import com.ht.cloud.factory.netty.InstructionFactory;
-import com.ht.cloud.factory.provider.ProviderFactory;
+import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.NettyMessage;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
@@ -28,27 +27,14 @@ public class BaseInstructionHandler extends BaseHandler {
     public BaseInstructionHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
         this.server = server;
-        InstructionFactory.putClient(providerTcp.getId(), new BaseInstructionClient(providerTcp));
+        NettyClientFactory.putClient(providerTcp.getId(), new BaseInstructionClient(providerTcp));
     }
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, String msg) {
-        ProviderFactory factory = client.getProviderFactory();
-         try {
-             /*补全卫星标识占位*/
-             factory.parseHexData(client.getProviderFactory().getSatelliteConfig().getHandleDetail().concat(msg));
-         } catch (Exception e) {
-            log.info("{}##{} 指令发送解析出错  ==》》》　{}", client.getProvider().getName(), client.getProviderTcp().getSatellite().getCnName(), msg);
-            log.error(e.getMessage(), e);
-            return;
-        }
-//        log.info("@@@@  {}",factory.getInformationType().getCode());
+    protected void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
         /*只处理指令应答*/
-        if (InformationTypeEnum.ACK.equals(factory.getInformationType())) {
-            BaseInstructionClient instructionClient= InstructionFactory.getClient(client.getProviderTcp().getId());
-            if (null != instructionClient) {
-                instructionClient.stationAck(factory.isSuccessAck());
-            }
+        if (InformationTypeEnum.ACK.equals(msg.getTypeEnum())) {
+            client.stationAck(msg.isSuccessAck());
         }
         /* 防内存泄露 手动释放 */
         ReferenceCountUtil.release(msg);
@@ -57,7 +43,7 @@ public class BaseInstructionHandler extends BaseHandler {
     @Override
     protected void onReaderIdle(ChannelHandlerContext ctx) {
         //TCP直连，指令发送无响应，无心跳，不需要断线重连
-        if(!getClient().getProviderFactory().isSourceData()) {
+        if(!getClient().getProviderFactory().getIsSourceData()) {
             ++ this.timeCount;
             /* 一定时间内没收到消息 直接断线重连 */
             if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {

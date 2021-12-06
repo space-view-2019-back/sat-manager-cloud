@@ -192,7 +192,7 @@ public class RedisGlobalConstant {
     /**
      * 缓存测控中心应答状态
      */
-    public static String STRING_SMC_INFORMATION_PROVIDER_ACK_SATELLITE = "SMC:INFORMATION:PROVIDERACK:%s:SATELLITE:%s";
+    public static String STRING_SMC_INFORMATION_PROVIDER_ACK = "SMC:INFORMATION:PROVIDER_ACK:%s@%s";
 
     /**
      * key Provider enname  存放供应商的的包序号

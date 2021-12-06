@@ -2,11 +2,18 @@ package com.ht.cloud.netty.handler;
 
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.client.BaseClient;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.NettyMessage;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -24,7 +31,7 @@ import lombok.extern.slf4j.Slf4j;
  * @create: 2020-01-14
  **/
 @Slf4j
-public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
+public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessage> {
 
     protected BaseClient client;
     protected String handlerDesc;
@@ -40,19 +47,19 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     }
 
     @Override
-    protected abstract void channelRead0(ChannelHandlerContext ctx, String msg);
+    protected abstract void channelRead0(ChannelHandlerContext ctx, NettyMessage msg);
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         try {
-        	log.error("{} {} ####{}  ==>>>  Client,exceptionCaught #{}, ",client.getProvider().getName()
-             		,client.getProviderTcp().getSatellite().getCnName(),ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(),cause.getMessage());
+            log.error("{} {} ####{}  ==>>>  Client,exceptionCaught #{}, ",client.getProvider().getName()
+                    ,client.getProviderTcp().getSatellite().getCnName(),ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(),cause.getMessage());
             log.info("Throwable  ==>>>　　{}",JacksonUtil.toJsonString(cause));
             if(!client.getProviderTcp().getIsServer()) {
                 ctx.disconnect();
             }
         }catch (Exception e) {
-        	log.error("disconnect error",e);
+            log.error("disconnect error",e);
         }
     }
 
@@ -101,5 +108,22 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<String> {
     public BaseClient getClient() {
         return client;
     }
-
+    
+    /**
+     * 获取本圈次指令
+     */
+    public void getInstructions(Long telemetryId) {
+        BSatellite satellite = client.getProviderFactory().getSatellite();
+        log.info("{} 开始获取圈次指令", satellite.getCnName());
+        InstructionDataMessage sendData = new InstructionDataMessage();
+        sendData.setProviderId(client.getProvider().getId());
+        sendData.setSatelliteId(satellite.getId());
+        sendData.setTelemetryPlanId(telemetryId);
+        sendData.setSatelliteName(satellite.getCnName());
+        sendData.setDescription(DateUtil.currentSeconds()+"  PREJUDGE_GOING");
+        sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+        /* 通知指令微服务，开始执行指令队列 */
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+        log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),client.getProvider().getId(), sendData.getTelemetryPlanId());
+    }
 }

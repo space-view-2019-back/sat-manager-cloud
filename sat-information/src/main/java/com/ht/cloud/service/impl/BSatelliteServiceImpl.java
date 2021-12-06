@@ -30,8 +30,6 @@ import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.factory.netty.InstructionFactory;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBStationService;
@@ -299,14 +297,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
             log.info("{} 发送遥测参数接收结束消息到钉钉", satellite.getCnName());
             BProviderTcp insTcp = ServiceUtil.util.providerTcpService.getProviderTcp(provider.getId(), satellite.getId(), 2, ServiceUtil.util.isTest());
-            BaseInstructionClient instructionClient = InstructionFactory.getClient(insTcp.getId());
             /* 暂停指令发送程序 */
-            if (null != instructionClient) {
+            if(ObjectUtil.isNotEmpty(insTcp)){
                 Long planId = Long.valueOf(planObj.toString());
-                instructionClient.suspendSendInstructions(satellite, planId);
+                telemetryPlanService.suspendSendInstructions(planId, provider.getId(), satellite);
                 // 查询缓存中的入境时间
-                String redDateKey =
-                        String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
+                String redDateKey =  String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
                 Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
                 if (null != dataInfo) {
                     LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());

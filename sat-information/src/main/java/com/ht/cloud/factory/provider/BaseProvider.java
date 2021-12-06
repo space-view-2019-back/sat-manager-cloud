@@ -16,11 +16,11 @@ import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
-import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -34,17 +34,11 @@ public abstract class BaseProvider {
     
     protected BProviderTcp providerTcp;
 
-    protected String hexData;
-
-    protected String telemetryData;
-
-    protected Boolean isSuccessAck = false,isSourceData = false;
+    protected Boolean isSourceData = false;
 
     protected String LOG_FORMFAT = " %s = %s[%s] || ";
 
     protected BSatellite satellite;
-    
-    protected String stationBitMark;
 
     /* 供应商数据解析基本配置 */
     protected BProviderFrameConfig satelliteConfig;     // 卫星标识配置
@@ -62,19 +56,17 @@ public abstract class BaseProvider {
 
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
-        isSuccessAck = false;
-        
         Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
                 .sorted(Comparator.comparing(BProviderFrameConfig::getSort)).filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BProviderFrameConfig::getHandleType));
-        satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
+        dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
         //无需地面站封装，源数据格式
-        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()))) {
+        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()))) {
             isSourceData = true;
             return;
         }
+        satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
-        dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
         sendSrcConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SRC_MARK.getType()).get(0);
         sendTarConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TAR_MARK.getType()).get(0);
         timeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TIME_LENGTH.getType()).get(0);
@@ -91,11 +83,6 @@ public abstract class BaseProvider {
     }
 
     /**
-     * 解析数据
-     */
-    public abstract void parseHexData(String hexData);
-
-    /**
      * 生成遥测格式
      */
     public abstract InstructionData generateTelemetryInstructionData(String sendData);
@@ -104,15 +91,19 @@ public abstract class BaseProvider {
      * 生成心跳格式
      */
     public abstract String generateHeartBeatData();
-
-    public abstract InformationTypeEnum getInformationType();
+    
+    /**
+     * 解析数据
+     */
+    public abstract  NettyMessage parseHexDataMessage(String hexData);
+    
+    /**
+     * 生成应答格式
+     */
+    public abstract String generateAckData();
 
     public BProviderFrameConfig getSatelliteConfig() {
         return this.satelliteConfig;
-    }
-
-    public void setSatellite(BSatellite satellite) {
-        this.satellite = satellite;
     }
 
     public BSatellite getSatellite(BSatellite satellite) {
@@ -160,13 +151,7 @@ public abstract class BaseProvider {
     
     public abstract String getPramaValHex(String pramaVal);
 
-    public void setProviderTcp(BProviderTcp providerTcp) {
-        this.providerTcp = providerTcp;
-    }
     public String getCatalogNumber() {
-        if(isSourceData) {
-            return getSatelliteConfig().getHandleDetail();
-        }
         return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(providerTcp.getSatellite().getStationCatalogNumber())),
             getSatelliteConfig().getCodeLength());
     }
@@ -175,4 +160,6 @@ public abstract class BaseProvider {
         return transBitValue(getCatalogNumber());
     }
     
+    public abstract  void parseDataContent(NettyMessage msg,String hexData);
+
 }
