@@ -42,6 +42,9 @@ import java.util.stream.Collectors;
 @RequestMapping("/dataTransmissionTask")
 public class DataTransmissionTaskController {
     @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
     private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
@@ -75,7 +78,6 @@ public class DataTransmissionTaskController {
         List<BDataTransmissionTask> dataTransmissionTasks = new ArrayList<>();
         List<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
         for (DataTransmissionTaskVo taskVo : transmissionTaskVoList) {
-            Long id = taskVo.getId();
             LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
             LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
             Long satelliteId = taskVo.getSatelliteId();
@@ -86,9 +88,12 @@ public class DataTransmissionTaskController {
             String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
 
             /* 构建数传任务对象 */
+            BSatellite satellite = satelliteService.getById(satelliteId);
+            String taskCode = String.format("%s_%s", satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyMMddHHmm"));
             BDataTransmissionTask task = new BDataTransmissionTask();
             long taskId = IdUtil.getSnowflake(1, 1).nextId();
             task.setId(taskId);
+            task.setCode(taskCode);
             task.setScheduledStartTime(scheduledStartTime);
             task.setScheduledEndTime(scheduledEndTime);
             task.setScheduledDuration((int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds());
@@ -147,7 +152,7 @@ public class DataTransmissionTaskController {
                 planInstruction.setInstructionType(insType);
                 planInstruction.setContent(instructionList.get(i));
                 planInstruction.setSort(i + 1);
-                planInstruction.setDescription((String) blockCategory.get("name"));
+                planInstruction.setDescription(String.format("%s数传任务_%s", taskCode, blockCategory.get("name")));
                 planInstruction.setSendStatus(0);
                 planInstruction.setInsertTime(LocalDateTime.now());
                 planInstruction.setUpdateTime(LocalDateTime.now());
@@ -195,21 +200,29 @@ public class DataTransmissionTaskController {
         Map<String, String> templateOptions = taskVo.getTemplateOptions();
         String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
 
+        if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
+            return CommonResponse.error("未传入数传任务预计开始时间或数传任务预计结束时间！");
+        }
+
         /* 更新数传任务对象 */
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        String taskCode = String.format("%s_%s", satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyMMddHHmm"));
+
         this.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, taskId)
-                .set(ObjectUtil.isNotNull(scheduledStartTime), BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
-                .set(ObjectUtil.isNotNull(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
-                .set(ObjectUtil.isNotNull(scheduledStartTime) && ObjectUtil.isNotNull(scheduledEndTime), BDataTransmissionTask::getScheduledDuration, (int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds())
-                .set(ObjectUtil.isNotNull(actualStartTime), BDataTransmissionTask::getActualStartTime, actualStartTime)
-                .set(ObjectUtil.isNotNull(actualEndTime), BDataTransmissionTask::getActualEndTime, actualEndTime)
-                .set(ObjectUtil.isNotNull(maxElevation), BDataTransmissionTask::getMaxElevation, maxElevation)
-                .set(ObjectUtil.isNotNull(minElevation), BDataTransmissionTask::getMinElevation, minElevation)
-                .set(ObjectUtil.isNotEmpty(templateOptionsJson), BDataTransmissionTask::getInstructionConfig, templateOptionsJson)
-                .set(ObjectUtil.isNotNull(templateId), BDataTransmissionTask::getInstructionTemplateId, templateId)
-                .set(ObjectUtil.isNotEmpty(description), BDataTransmissionTask::getDescription, description)
-                .set(ObjectUtil.isNotNull(telemetryPlanId), BDataTransmissionTask::getTelemetryPlanId, telemetryPlanId)
-                .set(ObjectUtil.isNotNull(stationId), BDataTransmissionTask::getStationId, stationId)
+                .set(BDataTransmissionTask::getCode, taskCode)
+                .set(BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
+                .set(BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
+                .set(BDataTransmissionTask::getScheduledDuration, (int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds())
+                .set(BDataTransmissionTask::getActualStartTime, actualStartTime)
+                .set(BDataTransmissionTask::getActualEndTime, actualEndTime)
+                .set(BDataTransmissionTask::getMaxElevation, maxElevation)
+                .set(BDataTransmissionTask::getMinElevation, minElevation)
+                .set(BDataTransmissionTask::getInstructionConfig, templateOptionsJson)
+                .set(BDataTransmissionTask::getInstructionTemplateId, templateId)
+                .set(BDataTransmissionTask::getDescription, description)
+                .set(BDataTransmissionTask::getTelemetryPlanId, telemetryPlanId)
+                .set(BDataTransmissionTask::getStationId, stationId)
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                 .update();
 
@@ -223,13 +236,28 @@ public class DataTransmissionTaskController {
             return CommonResponse.error(String.format("测控圈次%s不存在", telemetryPlanId));
         }
 
-        /* 生成数传指令 */
-        if (!isNeedInstruction) {
+        /* 若数传任务已结束，不再去重新生成数传指令 */
+        if (ObjectUtil.isNotNull(taskById.getActualStartTime())
+                && ObjectUtil.isNotNull(taskById.getActualEndTime())) {
             return CommonResponse.success();
         }
 
-        /* 若更换了测控圈次||指令模板变更||指令模板选项变更才继续下面的步骤 */
-        if (taskById.getTelemetryPlanId().equals(telemetryPlanId)
+        /* 生成数传指令 */
+        if (!isNeedInstruction) {
+            this.telemetryPlanInstructionService.lambdaUpdate()
+                    .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
+                    .eq(RTelemetryPlanInstruction::getTaskId, taskId)
+                    .remove();
+            return CommonResponse.success();
+        }
+
+        /* 若更换了数传预计开始时间变更||数传预计结束时间变更||测控圈次||指令模板变更||指令模板选项变更才继续下面的步骤 */
+        if (taskById.getScheduledStartTime().isEqual(scheduledStartTime)
+                && taskById.getScheduledEndTime().isEqual(scheduledEndTime)
+                && ObjectUtil.isNotNull(taskById.getTelemetryPlanId())
+                && ObjectUtil.isNotNull(taskById.getInstructionTemplateId())
+                && ObjectUtil.isNotNull(taskById.getInstructionConfig())
+                && taskById.getTelemetryPlanId().equals(telemetryPlanId)
                 && taskById.getInstructionTemplateId().equals(templateId)
                 && taskById.getInstructionConfig().equals(templateOptionsJson)) {
             return CommonResponse.success();
@@ -269,7 +297,7 @@ public class DataTransmissionTaskController {
             planInstruction.setInstructionType(insType);
             planInstruction.setContent(instructionList.get(i));
             planInstruction.setSort(i + 1);
-            planInstruction.setDescription((String) blockCategory.get("name"));
+            planInstruction.setDescription(String.format("%s数传任务_%s", taskCode, blockCategory.get("name")));
             planInstruction.setSendStatus(0);
             planInstruction.setInsertTime(LocalDateTime.now());
             planInstruction.setUpdateTime(LocalDateTime.now());

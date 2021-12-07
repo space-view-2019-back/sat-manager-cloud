@@ -32,6 +32,11 @@ public class BDataTransmissionTask implements Serializable {
     private Long id;
 
     /**
+     * 任务代号，卫星英文名_yyMMddHHmm
+     */
+    private String code;
+
+    /**
      * 预计开始时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -176,7 +181,7 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private BStation station;
-    
+
     /**
      * 数传任务对应指令上注的测控圈次
      */
@@ -194,7 +199,7 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private String instructionTemplateName;
-    
+
     @TableField(exist = false)
     private Integer taskType = 2;
 
