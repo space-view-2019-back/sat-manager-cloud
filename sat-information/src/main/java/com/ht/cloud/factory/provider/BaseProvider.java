@@ -60,12 +60,12 @@ public abstract class BaseProvider {
                 .sorted(Comparator.comparing(BProviderFrameConfig::getSort)).filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BProviderFrameConfig::getHandleType));
         dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
+        satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
         //无需地面站封装，源数据格式
-        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()))) {
+        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()))) {
             isSourceData = true;
             return;
         }
-        satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
         sendSrcConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SRC_MARK.getType()).get(0);
         sendTarConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TAR_MARK.getType()).get(0);
@@ -160,6 +160,6 @@ public abstract class BaseProvider {
         return transBitValue(getCatalogNumber());
     }
     
-    public abstract  void parseDataContent(NettyMessage msg,String hexData);
+    public abstract  void parseDataContent(String headData, NettyMessage msg,String hexData);
 
 }

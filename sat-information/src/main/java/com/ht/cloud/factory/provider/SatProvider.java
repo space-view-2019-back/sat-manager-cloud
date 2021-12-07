@@ -36,9 +36,12 @@ public class SatProvider extends BaseProvider {
         }
         //直连遥测
         if(getIsSourceData()) {
+            if(!hexData.equals(satelliteConfig.getHandleDetail())) {
+                return null;
+            }
             msg.setTypeEnum(InformationTypeEnum.TELEMETRY);
             msg.setSendSrc(provider.getSrcMark());
-            msg.setTelemetryData(hexData);
+            msg.setDataLength(Integer.valueOf(dataLenthConfig.getHandleDetail()));
             return msg;
         }
         String infoTypeHex =transBitValue(
@@ -228,7 +231,12 @@ public class SatProvider extends BaseProvider {
     }
 
     @Override
-    public void parseDataContent(NettyMessage msg, String hexData) {
+    public void parseDataContent(String headData, NettyMessage msg, String hexData) {
+        if(getIsSourceData()) {
+            log.info(" 直连　TCP　{} ",msg.toString() );
+            msg.setTelemetryData(headData+hexData);
+            return;
+        }
         hexData = transData(hexData);
         ProviderInfoType proInfo = hexInfoTypeMap.get(msg.getInfoType());
         List<BProviderFrameConfig> infoTypeConfig = proInfo.getHandle();
