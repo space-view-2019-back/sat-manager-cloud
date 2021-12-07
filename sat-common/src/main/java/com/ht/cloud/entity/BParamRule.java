@@ -103,15 +103,22 @@ public class BParamRule implements Serializable {
     @TableField(exist = false)
     private String paramProcDesc;
 
-    /**
-     * 关联判读规则列表
-     */
-    @TableField(exist = false)
-    private List<BParamRule> associateRules;
 
     /**
      * 新增时供前端使用的伪id
      */
     @TableField(exist = false)
     private Long fakeId;
+
+    /**
+     *  proc_id  处理方法
+     */
+    @TableField(exist = false)
+    private Integer procId;
+
+    /**
+     * 关联判读规则列表
+     */
+    @TableField(exist = false)
+    private List<BParamRule> associateRules;
 }

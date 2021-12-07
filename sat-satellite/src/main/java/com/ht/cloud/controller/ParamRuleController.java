@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.ParamRuleMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -181,6 +182,7 @@ public class ParamRuleController {
                     rule.setParaCode(param.getParaCode());
                     rule.setParamProcDesc(param.getProcDesc());
                     rule.setFakeId(rule.getId() + 1);
+                    rule.setProcId(param.getProcId());
                 }
             }
             paramRule.setAssociateRules(rules);
@@ -191,6 +193,7 @@ public class ParamRuleController {
                 paramRule.setParaName(param.getParaName());
                 paramRule.setParaCode(param.getParaCode());
                 paramRule.setParamProcDesc(param.getProcDesc());
+                paramRule.setProcId(param.getProcId());
             }
         }
         return CommonResponse.success(paramRules);
@@ -270,6 +273,7 @@ public class ParamRuleController {
                 BParam param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
                 item.setParaCode(param.getParaCode());
                 item.setParaName(param.getParaName());
+                item.setProcId(param.getProcId());
                 String proc = param.getProcDesc();
                 if (!StringUtils.isAllBlank(proc)) {
                     item.setParamProcDesc(proc);
@@ -291,6 +295,7 @@ public class ParamRuleController {
                         BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
                         rule.setParaCode(param.getParaCode());
                         rule.setParaName(param.getParaName());
+                        rule.setProcId(param.getProcId());
                         String proc = param.getProcDesc();
                         if (!StringUtils.isAllBlank(proc)) {
                             rule.setParamProcDesc(proc);
@@ -412,6 +417,7 @@ public class ParamRuleController {
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
                 rule.setParamProcDesc(param.getProcDesc());
+                rule.setProcId(param.getProcId());
             }
             rule.setIsParamSubscribed(intersection.contains(rule.getParamId()));
         }
@@ -430,12 +436,17 @@ public class ParamRuleController {
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
                 rule.setParamProcDesc(param.getProcDesc());
+                rule.setProcId(param.getProcId());
             }
             rule.setParamId(diff);
             rule.setIsParamSubscribed(subscribeParamIds.contains(diff));
             rules.add(rule);
         }
+        //规则集合处理参数方便前端回显
         for (BParamRule rule : rules) {
+            if (null == rule.getId()){
+                rule.setId(IdUtil.getSnowflake(0,0).nextId());
+            }
             rule.setFakeId(rule.getId() + 1);
             String associateRuleId = rule.getAssociateRuleId();
             if (null != associateRuleId && !"".equals(associateRuleId)) {
@@ -455,6 +466,7 @@ public class ParamRuleController {
                         paramRule.setParaCode(param.getParaCode());
                         paramRule.setParaName(param.getParaName());
                         paramRule.setParamProcDesc(param.getProcDesc());
+                        paramRule.setProcId(param.getProcId());
                     }
                 }
                 rule.setAssociateRules(rules1);
