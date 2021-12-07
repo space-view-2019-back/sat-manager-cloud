@@ -1,6 +1,7 @@
 package com.ht.cloud.bo.pkg;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -63,6 +64,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     private boolean isDelayed;                  // 是否是延遥,true-延时 false-实时
     private BPackage bPackage;                  // 对应的遥测包
     private String satelliteCnName;             // 卫星中文名
+    @JsonIgnore
     private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
     List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
 
@@ -110,17 +112,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         /* 获取当时星时 */
         Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
         if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
-            log.info("{},当前暂无delayedSatelliteTime，已将遥测包放入缓存中", satelliteCnName);
-            Object packages = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages");
-            List<SuSatTypeTelemetryPackage> packageList;
-            if (packages == null) {
-                packageList = new ArrayList<>();
-            } else {
-                packageList = JacksonUtil.parseObject(packages.toString(), new TypeReference<List<SuSatTypeTelemetryPackage>>() {
-                });
-            }
-            packageList.add(this);
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryPackages", JacksonUtil.toJsonString(packageList));
+            log.info("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包已被丢弃！", satelliteCnName);
             return new ArrayList<>();
         }
         LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss");

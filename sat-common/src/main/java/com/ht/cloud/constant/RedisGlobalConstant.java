@@ -13,7 +13,6 @@ public class RedisGlobalConstant {
     /**
      * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
      * field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
-     * field-telemetryPackages 因项目刚启动无延时遥测星时而暂时缓存在redis中的遥测包
      */
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
