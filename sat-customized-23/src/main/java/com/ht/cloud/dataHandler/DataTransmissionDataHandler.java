@@ -383,7 +383,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
             if (dValue > maxDValue) {
                 // 如果帧计数差值>理论最大差值，考虑是复位
-                long resetDValue = Math.abs(currentFrameCount - 1);
+                long resetDValue = currentFrameCount;
 
                 if (resetDValue > maxDValue) {
                     // 如果当成复位处理，依旧 帧计数差值>理论最大差值
