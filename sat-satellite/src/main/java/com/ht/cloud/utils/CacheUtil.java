@@ -3,6 +3,7 @@ package com.ht.cloud.utils;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamRule;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,16 +15,29 @@ public class CacheUtil {
      * 缓存所有参数的rule，key-paramId value-bParamRuleJsons
      */
     public static void initParamIdRuleJsonsMap() {
-        Map<Long, List<BParamRule>> paramIdRulesMap = ServiceUtil.serviceUtil.paramRuleService.lambdaQuery()
-                .eq(BParamRule::getStatus, true).list()
-                .stream().collect(Collectors.groupingBy(BParamRule::getParamId));
+        List<BParamRule> paramRules = ServiceUtil.serviceUtil.paramRuleService.lambdaQuery().eq(BParamRule::getStatus, true).list();
+        List<Long> associatedIds = new ArrayList<>();
+        for (BParamRule paramRule : paramRules) {
+            String associateIds = paramRule.getAssociateRuleId();
+            if (null != associateIds && !"".equals(associateIds)){
+                String [] associateId = associateIds.replaceAll(" ","").split(",");
+                for (String s : associateId) {
+                    associatedIds.add(Long.valueOf(s));
+                }
+            }
+        }
+        //获取已被其他规则关联的规则,并去除
+        List<BParamRule> associatedRules = ServiceUtil.serviceUtil.paramRuleService.lambdaQuery().in(BParamRule::getId, associatedIds).list();
+        paramRules.removeAll(associatedRules);
         Map<String, String> paramIdRulesJsonMap = new HashMap<>();
+        Map<Long, List<BParamRule>> paramIdRulesMap = paramRules.stream().collect(Collectors.groupingBy(BParamRule::getParamId));
         paramIdRulesMap.forEach((key, value) -> {
             paramIdRulesJsonMap.put(String.valueOf(key), JacksonUtil.toJsonString(value));
         });
         ServiceUtil.serviceUtil.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
         ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramIdRulesJsonMap);
     }
+
 
 
     /**
