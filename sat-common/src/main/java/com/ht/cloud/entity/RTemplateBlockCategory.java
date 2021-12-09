@@ -40,7 +40,6 @@ public class RTemplateBlockCategory implements Serializable {
     /**
      * 块种类排序
      */
-    private String blockCategorySort;
-
+    private Integer sort;
 
 }

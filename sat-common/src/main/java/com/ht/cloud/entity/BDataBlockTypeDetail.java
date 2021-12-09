@@ -79,5 +79,4 @@ public class BDataBlockTypeDetail implements Serializable {
      */
     private Long dataBlockTypeId;
 
-
 }

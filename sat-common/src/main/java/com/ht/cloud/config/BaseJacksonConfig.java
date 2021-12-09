@@ -1,6 +1,7 @@
 package com.ht.cloud.config;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
@@ -79,6 +80,9 @@ public class BaseJacksonConfig {
 
         // 设置null值字段不进行序列化
         objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+
+        // 反序列化时忽略不存在的属性
+        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
         converter.setObjectMapper(objectMapper);
         return converter;

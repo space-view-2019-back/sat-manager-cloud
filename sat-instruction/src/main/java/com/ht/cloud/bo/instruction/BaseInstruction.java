@@ -57,8 +57,9 @@ public abstract class BaseInstruction {
      */
     public List<String> generateTemplateInstruction(Long templateId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
         /* 获取块类型id */
-        List<Long> blockCategoryIdList = ServiceUtil.util.templateBlockCategoryService.lambdaQuery().eq(RTemplateBlockCategory::getInstructionTemplateId, templateId)
-                .orderByAsc(RTemplateBlockCategory::getBlockCategorySort).list()
+        List<Long> blockCategoryIdList = ServiceUtil.util.templateBlockCategoryService.lambdaQuery()
+                .eq(RTemplateBlockCategory::getInstructionTemplateId, templateId)
+                .orderByAsc(RTemplateBlockCategory::getSort).list()
                 .stream().map(RTemplateBlockCategory::getBlockCategoryId).collect(Collectors.toList());
         /* 获取对应的块类型，确保数组顺序与blockCategorySort一致 */
         List<BBlockCategory> blockCategoryList = new ArrayList<>();

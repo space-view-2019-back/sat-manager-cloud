@@ -50,6 +50,11 @@ public class BBlockCategory implements Serializable {
     private Long satelliteId;
 
     /**
+     * 块种类显示顺序
+     */
+    private Integer sort;
+
+    /**
      * 某一数据块类型中的指令详情
      */
     @TableField(exist = false)

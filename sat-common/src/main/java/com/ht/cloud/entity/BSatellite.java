@@ -136,7 +136,12 @@ public class BSatellite implements Serializable {
      * 卫星识别码
      */
     private String signCode;
-    
+
+    /**
+     * 指令虚拟信道识别字
+     */
+    private String instructionVirtualChannel;
+
     /*====================自定义参数=========================*/
 
     /**

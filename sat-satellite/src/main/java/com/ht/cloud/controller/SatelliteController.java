@@ -154,7 +154,7 @@ public class SatelliteController {
             /* Map根据遥测包名排序 */
             Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
             pkgNameBParamsMap.entrySet().stream().sorted(
-                    Map.Entry.comparingByKey())
+                            Map.Entry.comparingByKey())
                     .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
 
             result.put(satId, sortedPkgNameBParamsMap);
@@ -195,7 +195,7 @@ public class SatelliteController {
             /* Map根据遥测包名排序 */
             Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
             pkgNameBParamsMap.entrySet().stream().sorted(
-                    Map.Entry.comparingByKey())
+                            Map.Entry.comparingByKey())
                     .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
 
             BSatellite currentSat = idBSatelliteMap.get(satId);
@@ -259,10 +259,10 @@ public class SatelliteController {
     @RequestMapping(value = "/telemetryPlan", method = {RequestMethod.POST})
     public CommonResponse<Object> telemetryPlan(@RequestParam Long satelliteId) {
         List<BTelemetryPlan> telemetryPlan = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getId,
-                BTelemetryPlan::getScheduledStartTime,
-                BTelemetryPlan::getScheduledEndTime,
-                BTelemetryPlan::getActualStartTime,
-                BTelemetryPlan::getActualEndTime)
+                        BTelemetryPlan::getScheduledStartTime,
+                        BTelemetryPlan::getScheduledEndTime,
+                        BTelemetryPlan::getActualStartTime,
+                        BTelemetryPlan::getActualEndTime)
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
                 .isNotNull(BTelemetryPlan::getActualStartTime)
                 .isNull(BTelemetryPlan::getActualEndTime)
@@ -325,7 +325,7 @@ public class SatelliteController {
             });
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
             satelliteStationService.saveBatch(satelliteStations);
-        }else{
+        } else {
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
         }
         //记录日志
@@ -368,6 +368,17 @@ public class SatelliteController {
         Duration duration = Duration.between(satellite.getLaunchTime(), LocalDateTime.now());
         satellite.setRunTime(String.valueOf(duration.toMillis() / 1000));
         return CommonResponse.success(satellite);
+    }
+
+    /**
+     * 获取卫星指令发送虚拟信道识别字
+     */
+    @RequestMapping("/getInstructionVirtualChannel")
+    public CommonResponse<Object> getInstructionVirtualChannel(Long satelliteId) {
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+        String instructionVirtualChannel = satellite.getInstructionVirtualChannel();
+        Map<String, String> channelMap = JacksonUtil.parseObject(instructionVirtualChannel, Map.class);
+        return CommonResponse.success(channelMap);
     }
 
     /**

@@ -71,8 +71,25 @@ public class BInstructionTemplate implements Serializable {
     private Integer type;
 
     /**
+     * 模板显示顺序
+     */
+    private Integer sort;
+
+    /**
      * 任务模板中含有的块种类数据
      */
     @TableField(exist = false)
     private List<BBlockCategory> blockCategoryList;
+
+    /**
+     * 模板创建人
+     */
+    @TableField(exist = false)
+    private SUser createUser;
+
+    /**
+     * 模板更新人
+     */
+    @TableField(exist = false)
+    private SUser updateUser;
 }
