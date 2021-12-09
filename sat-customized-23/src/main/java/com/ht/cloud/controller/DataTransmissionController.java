@@ -752,7 +752,7 @@ public class DataTransmissionController {
         while (posBIS.read(buf) != -1) {
             String temp = HexUtil.bytesToHex(buf);
             cache += temp;
-            Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})", cache);
+            Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})(.*?)FAFAFAFA1111", cache);
             if (matcher.find()) {
                 String gpsWeek = matcher.group(1);
                 String gpsSecond = matcher.group(2);
@@ -768,6 +768,7 @@ public class DataTransmissionController {
                 }
                 cache = "";
             }
+            buf = new byte[400];
         }
 
         if (podTimes[1] == null) {
@@ -784,9 +785,11 @@ public class DataTransmissionController {
         while (posBIS.read(buf) != -1) {
             String temp = HexUtil.bytesToHex(buf);
             cache += temp;
-            Matcher matcher = RegexUtil.getMatcher("0802C0(4401F0){0,1}(3302A0){0,1}.{4}(.{4}).{4}(.{8})", cache);
+            Matcher matcher = RegexUtil.getMatcher("0802C0(4401F0|3302A0){1}.{4}(.{4}).{4}(.{8})(.*?)FAFAFAFA(3333|4444){1}", cache);
             if (matcher.find()) {
-                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(matcher.group(3), 16), Long.parseLong(matcher.group(4), 16));
+                String gpsWeek = matcher.group(2);
+                String gpsSecond = matcher.group(3);
+                LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(gpsWeek, 16), Long.parseLong(gpsSecond, 16));
                 if (podTimes[0] == null) {
                     podTimes[0] = gpsTime;
                 } else {
@@ -794,6 +797,7 @@ public class DataTransmissionController {
                 }
                 cache = "";
             }
+            buf = new byte[400];
         }
 
         if (podTimes[1] == null) {
