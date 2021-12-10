@@ -51,11 +51,6 @@ public class BParamRule implements Serializable {
     private String ruleDesc;
 
     /**
-     * 关联参数id
-     */
-    private String associateParamId;
-
-    /**
      * 关键规则id
      */
     private String associateRuleId;

@@ -7,7 +7,6 @@
         <result property="paramId" column="param_id"/>
         <result property="ruleType" column="rule_type"/>
         <result property="ruleDesc" column="rule_desc"/>
-        <result property="associateParamId" column="associate_param_id"/>
         <result property="associateRuleId" column="associate_rule_id"/>
         <result property="errorRange" column="error_range"/>
         <result property="satelliteId" column="satellite_id"/>

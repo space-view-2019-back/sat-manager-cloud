@@ -39,8 +39,6 @@ public class ParamRuleController {
     @Autowired
     private IRedisService redisService;
     @Autowired
-    private IBProviderService providerService;
-    @Autowired
     private IRUserSubscribeService subscribeService;
     @Autowired
     private RocketMQService rocketMQService;
@@ -49,6 +47,7 @@ public class ParamRuleController {
      * 新增或修改参数判读规则
      *
      * @param paramRule
+     * @return
      */
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
@@ -74,15 +73,11 @@ public class ParamRuleController {
         if (null != paramObj) {
             param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
         }
-
         List<BParamRule> associateRules = bParamRule.getAssociateRules();
         if (CollectionUtil.isNotEmpty(associateRules)) {
             List<Long> associateIds = new ArrayList<>();
-            List<Long> associateParamIds = new ArrayList<>();
             for (BParamRule associateRule : associateRules) {
-                boolean isAssociateParamId = null != associateRule.getAssociateParamId() && !"".equals(associateRule.getAssociateParamId());
-                boolean isAssociateRuleId = null != associateRule.getAssociateRuleId() && !"".equals(associateRule.getAssociateRuleId());
-                associateRule.setIsAssociated(isAssociateParamId || isAssociateRuleId);
+                associateRule.setIsAssociated(null != associateRule.getAssociateRuleId());
                 if (null == associateRule.getStatus()) {
                     associateRule.setStatus(false);
                 }
@@ -107,15 +102,12 @@ public class ParamRuleController {
                 }
                 paramRuleService.saveOrUpdate(associateRule);
                 associateIds.add(associateRule.getId());
-                associateParamIds.add(associateRule.getParamId());
             }
             bParamRule.setAssociateRuleId(StringUtils.strip(associateIds.toString(), "[]"));
-            bParamRule.setAssociateParamId(StringUtils.strip(associateParamIds.toString(), "[]"));
         } else {
             bParamRule.setAssociateRuleId("");
-            bParamRule.setAssociateParamId("");
         }
-        bParamRule.setIsAssociated(StringUtils.isNotBlank(bParamRule.getAssociateParamId()) || StringUtils.isNotBlank(bParamRule.getAssociateRuleId()));
+        bParamRule.setIsAssociated(null != bParamRule.getAssociateRuleId());
         Map<Long, Long> satMap = new HashMap<>();
         satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
         CommonResponse<String> result = validateSatelliteStatus(satMap);
