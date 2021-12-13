@@ -581,6 +581,7 @@ public class UserController {
 
         /* 根据卫星ID对param进行分组 */
         List<BParam> authedParams = this.paramService.lambdaQuery()
+                .select(BParam::getId,BParam::getParaName,BParam::getParaCode,BParam::getProcId,BParam::getProcDesc,BParam::getSatelliteId)
                 .in(BParam::getId, authedParamIds).eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
                 .orderByAsc(BParam::getParaCode).list();
         /*获取用户已经订阅的参数*/
