@@ -282,7 +282,7 @@ public class DataTransmissionController {
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
             String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
             HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
-            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 50);
+            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 100);
             tmxxFrameDatFile.delete();
         } catch (Exception e) {
             log.info("获取CAN数据文件中的遥测帧失败！", e);
@@ -516,7 +516,7 @@ public class DataTransmissionController {
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
             String bucketFilePath = "tmxx_frame_dat/" + tmxxFrameDatFileName;
             HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tmxxFrameDatFile);
-            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 50);
+            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(satelliteId, bucketFilePath, taskId, 100);
             tmxxFrameDatFile.delete();
         } catch (Exception e) {
             log.info("获取CAN数据文件中的遥测帧失败！", e);

@@ -96,8 +96,12 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 }
 
                 /* 更新Redis中的遥测接收时间 */
-                String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
-                ServiceUtil.getRedisService().set(receiveKey, "1", 10);
+                try {
+                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
+                    ServiceUtil.getRedisService().set(receiveKey, "1", 10);
+                } catch (Exception e) {
+                    log.error("Redis异常，更新信息交互遥测接收时间失败！");
+                }
 
                 /* 是遥测帧数据 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
