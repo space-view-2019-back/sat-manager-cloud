@@ -161,7 +161,6 @@ public class ParamRuleController {
         Map<Object, Object> paramRuleMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
         List<BParamRule> paramRules = paramRuleService.lambdaQuery().eq(BParamRule::getSatelliteId, satelliteId).list();
         for (BParamRule paramRule : paramRules) {
-//            paramRule.setFakeId(paramRule.getId() + 1);
             paramRule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
             String associateRuleId = paramRule.getAssociateRuleId();
             List<BParamRule> rules = new ArrayList<>();
@@ -177,11 +176,9 @@ public class ParamRuleController {
                 Object paraObj = paramMap.get(rule.getParamId().toString());
                 if (null != paraObj) {
                     BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
-//                    BParam param = paramService.lambdaQuery().eq(BParam::getId, rule.getParamId()).one();
                     rule.setParaName(param.getParaName());
                     rule.setParaCode(param.getParaCode());
                     rule.setParamProcDesc(param.getProcDesc());
-//                    rule.setFakeId(rule.getId() + 1);
                     rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
                     rule.setProcId(param.getProcId());
                 }
@@ -190,7 +187,6 @@ public class ParamRuleController {
             Object paraObj = paramMap.get(paramRule.getParamId().toString());
             if (null != paraObj) {
                 BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
-//                BParam param = paramService.lambdaQuery().eq(BParam::getId, paramRule.getParamId()).one();
                 paramRule.setParaName(param.getParaName());
                 paramRule.setParaCode(param.getParaCode());
                 paramRule.setParamProcDesc(param.getProcDesc());
@@ -267,7 +263,6 @@ public class ParamRuleController {
                 .eq(BParamRule::getSatelliteId, satelliteId)
                 .in(CollectionUtil.isNotEmpty(paramIds), BParamRule::getParamId, paramIds).list();
         paramRules.forEach(item -> {
-//            item.setFakeId(item.getId() + 1);
             item.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
             item.setIsParamSubscribed(subscribeParaIds.contains(item.getParamId()));
             Object paramObj = paramMap.get(item.getParamId().toString());
@@ -290,8 +285,7 @@ public class ParamRuleController {
                 }
                 List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
                 rules.forEach(rule -> {
-//                    rule.setFakeId(rule.getId() + 1);
-                    rule.setFakeId(IdUtil.getWorkerId(0,0));
+                    rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
                     rule.setIsParamSubscribed(subscribeParaIds.contains(rule.getParamId()));
                     Object obj = paramMap.get(rule.getParamId().toString());
                     if (null != obj) {
@@ -394,7 +388,6 @@ public class ParamRuleController {
         List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));
         List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
         for (BParamRule rule : rules) {
-//            rule.setFakeId(rule.getId() + 1);
             rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
         }
         List<RUserSubscribe> subscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
@@ -451,7 +444,6 @@ public class ParamRuleController {
             if (null == rule.getId()) {
                 rule.setId(IdUtil.getSnowflake(0, 0).nextId());
             }
-//            rule.setFakeId(rule.getId() + 1);
             rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
             String associateRuleId = rule.getAssociateRuleId();
             if (null != associateRuleId && !"".equals(associateRuleId)) {
@@ -464,7 +456,6 @@ public class ParamRuleController {
                 List<BParamRule> rules1 = paramRuleService.lambdaQuery().in(BParamRule::getId, ruleIds).list();
                 for (BParamRule paramRule : rules1) {
                     paramRule.setIsParamSubscribed(subscribeParamIds.contains(paramRule.getParamId()));
-//                    paramRule.setFakeId(paramRule.getId() + 1);
                     paramRule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
                     Object paraObj = paramMap.get(paramRule.getParamId().toString());
                     if (null != paraObj) {
