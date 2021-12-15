@@ -1,6 +1,7 @@
 package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -132,6 +133,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<String> paramDataListToSave = Collections.synchronizedList(new LinkedList<>());// 需入库的遥测参数
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         Map<String, String> paramDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的历史数据
+        Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
@@ -149,8 +151,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     BParam bParam = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
 
                     /* 星时校时 */
+                    Boolean delayFlag = paramData.getDelayFlag();
                     if (paramData.getNeedCorrectTime()) {
-                        if (paramData.getDelayFlag()) {
+                        if (delayFlag) {
                             /* 延时遥测，延遥星时与插入时间对比>设定的时间最大偏差值 则说明星时错乱 */
                             LocalDateTime satelliteTime = paramData.getSatelliteTime();
                             // String testBackupTime = DateUtil.formatByDefault(paramData.getSatelliteTime());
@@ -166,8 +169,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                 paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
                                 // log.info("延时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
                             }
-                            paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
-                            return;
                         } else {
                             /* 实时遥测 */
                             LocalDateTime satelliteTime = paramData.getSatelliteTime();
@@ -180,9 +181,16 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         }
                     }
 
+                    /* 若是延遥直接入库与缓存历史值 */
+                    if (delayFlag) {
+                        paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
+                        delayedParamDataMapToRedis.put(paramIdStr, JacksonUtil.toJsonString(paramData));
+                        return;
+                    }
+
                     /* 无判读规则直接推送至页面、持久化与缓存历史值 */
                     Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
-                    if (!paramData.getNeedHealthCheck() || paramRulesJson == null) {
+                    if (!paramData.getNeedHealthCheck() || ObjectUtil.isNotNull(paramRulesJson)) {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
 
                         /* 记录推送到websocket的信息 */
@@ -268,6 +276,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
         this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
+        this.cacheDelayedParamDataList(paramDataMapToRedis);// 缓存延时历史参数值到Redis
         this.cacheParamDataListToSave(paramDataListToSave); // 缓存待持久化数据到Redis
     }
 
@@ -289,6 +298,16 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             return;
         }
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLogListToPush);
+    }
+
+    /**
+     * 缓存延时历史遥测参数值
+     */
+    public void cacheDelayedParamDataList(Map<String, String> delayedParamDataMapToRedis) {
+        if (CollectionUtil.isEmpty(delayedParamDataMapToRedis)) {
+            return;
+        }
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, delayedParamDataMapToRedis);
     }
 
     /**

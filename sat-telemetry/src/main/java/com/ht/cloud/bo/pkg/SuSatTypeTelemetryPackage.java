@@ -337,7 +337,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 处理曲线
      */
-    private Double handleCurveType(BParam bParam, Double unhandledParamValue) {
+    public Double handleCurveType(BParam bParam, Double unhandledParamValue) {
         String procDesc = StrUtil.deleteWhitespace(bParam.getProcDesc());
         String paraCode = bParam.getParaCode();
         long satelliteId = this.frame.getSatelliteId();
@@ -449,8 +449,14 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             }
             BParam matchedParam = JacksonUtil.parseObject(bParamJson.toString(), BParam.class);
             // 获取参数历史值
-            Object paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
-                    RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
+            Object paramDataJson;
+            if (this.isDelayed) {
+                paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
+                        RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, String.valueOf(matchedParam.getId()));
+            } else {
+                paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
+                        RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
+            }
             if (ObjectUtil.isNull(paramDataJson)) {
                 log.error("{},参数{}温度解析异常，基准电压参数{}无历史值！", satelliteCnName, paraCode, referenceVoltage);
                 return null;
