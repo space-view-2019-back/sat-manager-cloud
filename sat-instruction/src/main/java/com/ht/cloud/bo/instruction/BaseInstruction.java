@@ -1,6 +1,9 @@
 package com.ht.cloud.bo.instruction;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BBlockCategory;
+import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
+import com.ht.cloud.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.entity.RTemplateBlockCategory;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.AllArgsConstructor;
@@ -51,6 +54,38 @@ public abstract class BaseInstruction {
     /**
      * 根据指令模板生成模板指令
      *
+     * @param blockCategories 指令模板对应的指令/数据块
+     * @param startTime       任务开始时间
+     * @param endTime         任务结束时间
+     */
+    public List<String> generateTemplateInstruction(List<BBlockCategory> blockCategories, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 根据块类型组装指令块或数据块 */
+        List<String> templateInstructionList = new ArrayList<>();
+        blockCategories.forEach(blockCategory -> {
+            Integer type = blockCategory.getType();
+            String instruction;
+            switch (type) {
+                case 1: { // 程控指令块:
+                    List<BInstructionBlockCategoryDetail> categoryDetails = blockCategory.getInstructionBlockCategoryDetailList();
+                    instruction = this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap);
+                }
+                break;
+                case 2: { // 程控数据块:
+                    List<RDataBlockInstructionCategoryType> categoryTypes = blockCategory.getDataBlockInstructionCategoryTypeList();
+                    instruction = this.generateDataBlock(categoryTypes, startTime, endTime, idSelectedOptionMap);
+                }
+                break;
+                default:
+                    throw new RuntimeException("不存在的指令类型！");
+            }
+            templateInstructionList.add(instruction);
+        });
+        return templateInstructionList;
+    }
+
+    /**
+     * 根据指令模板生成模板指令
+     *
      * @param templateId 指令模板id
      * @param startTime  任务开始时间
      * @param endTime    任务结束时间
@@ -60,17 +95,19 @@ public abstract class BaseInstruction {
         List<Long> blockCategoryIdList = ServiceUtil.util.templateBlockCategoryService.lambdaQuery()
                 .eq(RTemplateBlockCategory::getInstructionTemplateId, templateId)
                 .orderByAsc(RTemplateBlockCategory::getSort).list()
-                .stream().map(RTemplateBlockCategory::getBlockCategoryId).collect(Collectors.toList());
+                .stream()
+                .map(RTemplateBlockCategory::getBlockCategoryId)
+                .collect(Collectors.toList());
         /* 获取对应的块类型，确保数组顺序与blockCategorySort一致 */
-        List<BBlockCategory> blockCategoryList = new ArrayList<>();
+        List<BBlockCategory> blockCategories = new ArrayList<>();
         Map<Long, BBlockCategory> idBlockCategoryMap = ServiceUtil.util.blockCategoryService.lambdaQuery().in(BBlockCategory::getId, blockCategoryIdList).list()
                 .stream().collect(Collectors.toMap(BBlockCategory::getId, e -> e));
         blockCategoryIdList.forEach(blockCategoryId -> {
-            blockCategoryList.add(idBlockCategoryMap.get(blockCategoryId));
+            blockCategories.add(idBlockCategoryMap.get(blockCategoryId));
         });
         /* 根据块类型组装指令块或数据块 */
         List<String> templateInstructionList = new ArrayList<>();
-        blockCategoryList.forEach(blockCategory -> {
+        blockCategories.forEach(blockCategory -> {
             Long categoryId = blockCategory.getId();
             Integer type = blockCategory.getType();
             String instruction;
@@ -97,7 +134,35 @@ public abstract class BaseInstruction {
      * @param endTime             任务结束时间
      * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
      */
-    public abstract String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
+    public String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (ObjectUtil.isNotNull(startTime)) {
+            startTime = startTime.minusHours(8);
+        }
+        if (ObjectUtil.isNotNull(endTime)) {
+            endTime = endTime.minusHours(8);
+        }
+
+        List<BInstructionBlockCategoryDetail> categoryDetails =
+                ServiceUtil.util.instructionBlockCategoryDetailService
+                        .lambdaQuery()
+                        .eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
+                        .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
+                        .list();
+
+        return this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap);
+    }
+
+    /**
+     * 根据指令模板和指令配置生成程控指令块（遥控注入数据）
+     *
+     * @param categoryDetails     指令块列表
+     * @param startTime           任务开始时间
+     * @param endTime             任务结束时间
+     * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
+     */
+    public abstract String generateInstructionBlock(List<BInstructionBlockCategoryDetail> categoryDetails
+            , LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
 
     /**
      * 生成程控数据块（遥控注入数据）
@@ -114,7 +179,27 @@ public abstract class BaseInstruction {
      * @param endTime             任务结束时间
      * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
      */
-    public abstract String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
+    public String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (startTime != null) {
+            startTime = startTime.minusHours(8);
+        }
+        if (endTime != null) {
+            endTime = endTime.minusHours(8);
+        }
+
+        /* 获取数据块类型序列表内容 */
+        List<RDataBlockInstructionCategoryType> categoryTypes =
+                ServiceUtil.util.dataBlockInstructionCategoryTypeService
+                        .lambdaQuery()
+                        .eq(RDataBlockInstructionCategoryType::getCategoryId, categoryId)
+                        .orderByAsc(RDataBlockInstructionCategoryType::getSort)
+                        .list();
+
+        return this.generateDataBlock(categoryTypes, startTime, endTime, idSelectedOptionMap);
+    }
+
+    public abstract String generateDataBlock(List<RDataBlockInstructionCategoryType> categoryTypes, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap);
 
     /**
      * 生成程控数据块（遥控注入数据）
@@ -128,7 +213,7 @@ public abstract class BaseInstruction {
      */
     @Data
     @AllArgsConstructor
-    class InstructionBlockContent {
+    static class InstructionBlockContent {
         /**
          * 时间偏移量
          */
@@ -145,7 +230,7 @@ public abstract class BaseInstruction {
      */
     @Data
     @AllArgsConstructor
-    class DataBlockContent {
+    static class DataBlockContent {
         /**
          * 虚拟信道识别字
          */

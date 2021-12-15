@@ -1,8 +1,10 @@
 package com.ht.cloud.bo.instruction;
 
+import com.ht.cloud.entity.BBlockCategory;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -37,14 +39,10 @@ public class InstructionFactory {
         if (satellite == null) {
             throw new RuntimeException(String.format("构造指令生成类时，传入的卫星id(%s)不存在", satelliteId));
         }
-        String pkg = "com.ht.cloud.bo.instruction.";
-        String className = satellite.getEnName() + "Instruction";
-        String classPath = pkg + className;
-        try {
-            baseInstruction = (BaseInstruction) Class.forName(classPath).newInstance();
-        } catch (Exception e) {
-            throw new RuntimeException(String.format("构造指令生成类时，构造的卫星指令生成类(%s)不存在", classPath));
-        }
+        String methodCodeMapJson = satellite.getInstructionMethodCodeMap();
+        Map<String, String> methodCodeMap = JacksonUtil.parseObject(methodCodeMapJson, Map.class);
+        baseInstruction = new NormalInstruction(satellite.getSignCode(), satellite.getInstructionSatelliteCode(),
+                satellite.getInstructionXorKey(), methodCodeMap, satellite.getBaseTime());
     }
 
     /**
@@ -134,6 +132,20 @@ public class InstructionFactory {
         LocalDateTime end = DateUtil.parseLocalDateTime(endTime, "yyyy-MM-dd HH:mm:ss");
         return baseInstruction.generateTemplateInstruction(templateId, start, end, idSelectedOptionMap);
     }
+
+    /**
+     * 根据指令模板生成模板指令（遥控注入数据）
+     *
+     * @param blockCategories 指令模板内容
+     * @param startTime       任务开始时间
+     * @param endTime         任务结束时间
+     */
+    public List<String> generateTemplateInstruction(List<BBlockCategory> blockCategories, String startTime, String endTime, Map<Long, String> idSelectedOptionMap) {
+        LocalDateTime start = DateUtil.parseLocalDateTime(startTime, "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime end = DateUtil.parseLocalDateTime(endTime, "yyyy-MM-dd HH:mm:ss");
+        return baseInstruction.generateTemplateInstruction(blockCategories, start, end, idSelectedOptionMap);
+    }
+
 
     /**
      * 根据指令模板生成模板指令（注入数据遥控帧格式）

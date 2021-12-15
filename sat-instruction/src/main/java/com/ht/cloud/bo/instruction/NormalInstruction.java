@@ -1,7 +1,6 @@
 package com.ht.cloud.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataBlockType;
 import com.ht.cloud.entity.BDataBlockTypeDetail;
 import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
@@ -14,23 +13,25 @@ import java.util.*;
 
 /**
  * @program: sat-manager-cloud
- * @description: MD-1指令生成
+ * @description: 通用指令生成
  * @author: JiachengLai
- * @create: 2021-07-30
+ * @create: 2021-05-09
  **/
 
-public class MD1Instruction extends BaseInstruction {
-    private final String addressCode = "B571"; // 地址同步字
-    private final String satCode = "371"; // 航天器标识字
-    private final String xorKey = "146F"; // 异或字
-    private final LocalDateTime baseTime = DateUtil.toLocalDateTime("2017-01-01 00:00:00", "yyyy-MM-dd HH:mm:ss"); // 基准时间
+public class NormalInstruction extends BaseInstruction {
+    private String addressCode; // 地址同步字
+    private String satCode; // 航天器标识字
+    private String xorKey; // 异或字
+    private LocalDateTime baseTime; // 基准时间
+    private Map<String, String> methodCodeMap; // 不对指令长度对应的方式字
 
-    private final Map<Integer, String> methodCodeMap = new HashMap<Integer, String>() {{
-        put(16, "5A");
-        put(64, "69");
-        put(128, "59");
-        put(256, "A5");
-    }};
+    public NormalInstruction(String addressCode, String satCode, String xorKey, Map<String, String> methodCodeMap, LocalDateTime baseTime) {
+        this.addressCode = addressCode;
+        this.satCode = satCode;
+        this.xorKey = xorKey;
+        this.methodCodeMap = methodCodeMap;
+        this.baseTime = baseTime;
+    }
 
     /**
      * 生成直接指令
@@ -75,23 +76,12 @@ public class MD1Instruction extends BaseInstruction {
     }
 
     @Override
-    public String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
-        /* 转UTC时间，星上时间是UTC */
-        if (ObjectUtil.isNotNull(startTime)) {
-            startTime = startTime.minusHours(8);
-        }
-        if (ObjectUtil.isNotNull(endTime)) {
-            endTime = endTime.minusHours(8);
-        }
+    public String generateInstructionBlock(List<BInstructionBlockCategoryDetail> categoryDetails
+            , LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
 
-        List<BInstructionBlockCategoryDetail> categoryDetailList =
-                ServiceUtil.util.instructionBlockCategoryDetailService.lambdaQuery()
-                        .eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
-                        .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
-                        .list();
 
         List<InstructionBlockContent> instructionBlockContents = new ArrayList<>();
-        for (BInstructionBlockCategoryDetail categoryDetail : categoryDetailList) {/* 获取指令内容 */
+        for (BInstructionBlockCategoryDetail categoryDetail : categoryDetails) {/* 获取指令内容 */
             String instructionCode;
             String instructionOption = categoryDetail.getInstructionOption();
             switch (categoryDetail.getInstructionType()) {
@@ -172,22 +162,10 @@ public class MD1Instruction extends BaseInstruction {
     }
 
     @Override
-    public String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
-        /* 转UTC时间，星上时间是UTC */
-        if (startTime != null) {
-            startTime = startTime.minusHours(8);
-        }
-        if (endTime != null) {
-            endTime = endTime.minusHours(8);
-        }
-
-        /* 获取数据块类型序列表内容 */
-        List<RDataBlockInstructionCategoryType> categoryTypeList = ServiceUtil.util.dataBlockInstructionCategoryTypeService.lambdaQuery()
-                .eq(RDataBlockInstructionCategoryType::getCategoryId, categoryId)
-                .orderByAsc(RDataBlockInstructionCategoryType::getSort).list();
+    public String generateDataBlock(List<RDataBlockInstructionCategoryType> categoryTypes, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
         /* 获取数据块内容List */
         Map<Long, List<DataBlockContent>> typeIdContentMap = new HashMap<>();
-        for (RDataBlockInstructionCategoryType categoryType : categoryTypeList) {/* 获取任务时间 */
+        for (RDataBlockInstructionCategoryType categoryType : categoryTypes) {/* 获取任务时间 */
             Integer offsetTime = categoryType.getOffsetTime();
             long insBaseTime;
             switch (categoryType.getOffsetTimeType()) {
@@ -317,7 +295,7 @@ public class MD1Instruction extends BaseInstruction {
             throw new RuntimeException("计算方式字的指令长度不为16的倍数");
         }
 
-        String methodCode = this.methodCodeMap.get(byteLen);
+        String methodCode = this.methodCodeMap.get(String.valueOf(byteLen));
         if (StrUtil.isEmpty(methodCode)) {
             throw new RuntimeException("计算方式字的指令长度不合规");
         } else {

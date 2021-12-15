@@ -142,6 +142,26 @@ public class BSatellite implements Serializable {
      */
     private String instructionVirtualChannel;
 
+    /**
+     * 指令地址同步字
+     */
+    private String instructionSatelliteCode;
+
+    /**
+     * 指令异或字
+     */
+    private String instructionXorKey;
+
+    /**
+     * 指令方式字
+     */
+    private String instructionMethodCodeMap;
+
+    /**
+     * 基准时间
+     */
+    private LocalDateTime baseTime;
+
     /*====================自定义参数=========================*/
 
     /**

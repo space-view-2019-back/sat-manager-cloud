@@ -10,6 +10,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StringUtil;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -384,8 +385,31 @@ public class InstructionTemplateController {
                     idSelectedOptionMap.put(Long.parseLong(key.toString()), value.toString());
                 });
             }
-            List<String> instructions = new InstructionFactory(satelliteId).generateTemplateInstruction(templateId,
-                    startTime, endTime, idSelectedOptionMap);
+            List<String> instructions = new InstructionFactory(satelliteId)
+                    .generateTemplateInstruction(templateId, startTime, endTime, idSelectedOptionMap);
+            return CommonResponse.success(instructions);
+        } catch (Exception e) {
+            log.error("模板指令生成错误！", e);
+            return CommonResponse.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 根据指令模板生成模板指令
+     *
+     * @param templateParam 指令模板生成所用入参对象
+     */
+    @RequestMapping("/generateCustomTemplateInstruction")
+    public CommonResponse<?> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParam templateParam) {
+        try {
+            Map<Long, String> idSelectedOptionMap = new HashMap<>();
+            Long satelliteId = templateParam.getSatelliteId();
+            BInstructionTemplate instructionTemplate = templateParam.getInstructionTemplate();
+            List<BBlockCategory> blockCategories = instructionTemplate.getBlockCategoryList();
+            String startTime = templateParam.getStartTime();
+            String endTime = templateParam.getEndTime();
+            List<String> instructions = new InstructionFactory(satelliteId)
+                    .generateTemplateInstruction(blockCategories, startTime, endTime, idSelectedOptionMap);
             return CommonResponse.success(instructions);
         } catch (Exception e) {
             log.error("模板指令生成错误！", e);
@@ -479,5 +503,41 @@ public class InstructionTemplateController {
             default:
                 return CommonResponse.error("传入type错误!");
         }
+    }
+
+    /**
+     * 指令模板生成所用入参对象
+     */
+    @Data
+    static class InstructionTemplateParam {
+        /**
+         * 卫星ID
+         */
+        private Long satelliteId;
+
+        /**
+         * 指令模板id（与指令模板内容二选一）
+         */
+        private Long templateId;
+
+        /**
+         * 指令模板对象（与指令模板id二选一）
+         */
+        private BInstructionTemplate instructionTemplate;
+
+        /**
+         * 开始时间
+         */
+        private String startTime;
+
+        /**
+         * 结束时间
+         */
+        private String endTime;
+
+        /**
+         * 用户输入/选择项
+         */
+        private Map<Long, String> idSelectedOptionMap;
     }
 }
