@@ -402,12 +402,12 @@ public class InstructionTemplateController {
     @RequestMapping("/generateCustomTemplateInstruction")
     public CommonResponse<?> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParam templateParam) {
         try {
-            Map<Long, String> idSelectedOptionMap = new HashMap<>();
             Long satelliteId = templateParam.getSatelliteId();
             BInstructionTemplate instructionTemplate = templateParam.getInstructionTemplate();
             List<BBlockCategory> blockCategories = instructionTemplate.getBlockCategoryList();
             String startTime = templateParam.getStartTime();
             String endTime = templateParam.getEndTime();
+            Map<Long, String> idSelectedOptionMap = templateParam.getIdSelectedOptionMap();
             List<String> instructions = new InstructionFactory(satelliteId)
                     .generateTemplateInstruction(blockCategories, startTime, endTime, idSelectedOptionMap);
             return CommonResponse.success(instructions);
