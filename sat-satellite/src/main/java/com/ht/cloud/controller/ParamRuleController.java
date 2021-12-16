@@ -61,9 +61,9 @@ public class ParamRuleController {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读类型");
         } else if (null == bParamRule.getRuleDesc()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读描述");
-        }else if (null == bParamRule.getSatelliteId()) {
+        } else if (null == bParamRule.getSatelliteId()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少卫星id");
-        }else if (null == bParamRule.getIsAssociated()){
+        } else if (null == bParamRule.getIsAssociated()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少是否关联");
         }
         BParam param = null;
@@ -87,9 +87,9 @@ public class ParamRuleController {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读类型");
                     } else if (null == associateRule.getRuleDesc()) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读描述");
-                    }else if (null == associateRule.getSatelliteId()) {
+                    } else if (null == associateRule.getSatelliteId()) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少卫星id");
-                    }else if (null == associateRule.getIsAssociated()){
+                    } else if (null == associateRule.getIsAssociated()) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少是否关联");
                     }
                     String associateId = associateRule.getAssociateRuleId();
@@ -183,7 +183,7 @@ public class ParamRuleController {
                     rule.setProcId(param.getProcId());
                 }
             }
-            paramRule.setAssociateRules(rules);
+            paramRule.setAssociateRules(sort(rules));
             Object paraObj = paramMap.get(paramRule.getParamId().toString());
             if (null != paraObj) {
                 BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
@@ -193,7 +193,7 @@ public class ParamRuleController {
                 paramRule.setProcId(param.getProcId());
             }
         }
-        return CommonResponse.success(paramRules);
+        return CommonResponse.success(sort(paramRules));
     }
 
     /**
@@ -299,10 +299,10 @@ public class ParamRuleController {
                         }
                     }
                 });
-                item.setAssociateRules(rules);
+                item.setAssociateRules(sort(rules));
             }
         });
-        return CommonResponse.success(paramRules);
+        return CommonResponse.success(sort(paramRules));
     }
 
     /**
@@ -470,5 +470,19 @@ public class ParamRuleController {
             }
         }
         return CommonResponse.success(rules);
+    }
+
+    //为规则list排序
+    public List<BParamRule> sort(List<BParamRule> rules) {
+        rules.sort((o1, o2) -> {
+            int diff = o1.getParaCode().compareTo(o2.getParaCode());
+            if (diff > 0) {
+                return 1;
+            } else if (diff < 0) {
+                return -1;
+            }
+            return 0;
+        });
+        return rules;
     }
 }
