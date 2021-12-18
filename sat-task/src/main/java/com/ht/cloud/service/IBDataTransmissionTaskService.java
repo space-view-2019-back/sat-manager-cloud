@@ -1,13 +1,13 @@
 package com.ht.cloud.service;
 
-import java.util.List;
-
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BDataTransmissionTask;
+
+import java.util.List;
 
 /**
  * <p>
@@ -28,6 +28,11 @@ public interface IBDataTransmissionTaskService extends IService<BDataTransmissio
     IPage<BDataTransmissionTask> listPaging(Page<BDataTransmissionTask> page, LambdaQueryWrapper<BDataTransmissionTask> wrapper);
 
     List<BDataTransmissionTask> queryTelemetryPlan(Wrapper<BDataTransmissionTask> queryWrapper);
+
+    /**
+     * 解决Mybatis-Plus 默认不更新字段中null字段问题
+     */
+    Boolean updateCompletely(BDataTransmissionTask task);
 
     void batchInsert(List<BDataTransmissionTask> dataList);
 }

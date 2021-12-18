@@ -22,4 +22,10 @@ public interface IBImagingTaskService extends IService<BImagingTask> {
      * @param wrapper 查询条件
      */
     IPage<BImagingTask> listPaging(Page<BImagingTask> page, LambdaQueryWrapper<BImagingTask> wrapper);
+
+
+    /**
+     * 解决Mybatis-Plus 默认不更新字段中null字段问题
+     */
+    Boolean updateCompletely(BImagingTask task);
 }

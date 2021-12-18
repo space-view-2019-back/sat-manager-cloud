@@ -15,7 +15,8 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.vo.DataTransmissionTaskVo;
+import com.ht.cloud.vo.DataTransmissionTaskEditVO;
+import com.ht.cloud.vo.InstructionTemplateParamVO;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,249 +72,165 @@ public class DataTransmissionTaskController {
     /**
      * 批量保存数传任务
      *
-     * @param transmissionTaskVoList 数传任务List
+     * @param taskEditVOList 数传任务List
      */
     @PostMapping("/saveBatch")
-    public CommonResponse<?> saveBatch(@RequestBody List<DataTransmissionTaskVo> transmissionTaskVoList) {
-        List<BDataTransmissionTask> dataTransmissionTasks = new ArrayList<>();
-        List<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
-        for (DataTransmissionTaskVo taskVo : transmissionTaskVoList) {
-            LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
-            LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
-            Long satelliteId = taskVo.getSatelliteId();
-            Long telemetryPlanId = taskVo.getTelemetryPlanId();
-            Boolean isNeedInstruction = taskVo.getIsNeedInstruction();
-            Long templateId = taskVo.getTemplateId();
-            Map<String, String> templateOptions = taskVo.getTemplateOptions();
-            String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
-
-            /* 构建数传任务对象 */
-            BSatellite satellite = satelliteService.getById(satelliteId);
-            String taskCode = String.format("%s_%s", satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyMMddHHmm"));
-            BDataTransmissionTask task = new BDataTransmissionTask();
-            long taskId = IdUtil.getSnowflake(1, 1).nextId();
-            task.setId(taskId);
-            task.setCode(taskCode);
-            task.setScheduledStartTime(scheduledStartTime);
-            task.setScheduledEndTime(scheduledEndTime);
-            task.setScheduledDuration((int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds());
-            task.setMaxElevation(taskVo.getMaxElevation());
-            task.setMinElevation(taskVo.getMinElevation());
-            task.setInstructionConfig(templateOptionsJson);
-            task.setInstructionTemplateId(templateId);
-            task.setDescription(taskVo.getDescription());
-            task.setInstructionSendFlag(0);
-            task.setDatFileParseFlag(0);
-            task.setTelemetryPlanId(telemetryPlanId);
-            task.setStationId(taskVo.getStationId());
-            task.setSatelliteId(satelliteId);
-            task.setCreateTime(LocalDateTime.now());
-            task.setUpdateTime(LocalDateTime.now());
-            dataTransmissionTasks.add(task);
-
-            /* 校验对应测控圈次是否存在 */
-            if (ObjectUtil.isNull(telemetryPlanId)) {
-                continue;
-            }
-            BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
-            if (ObjectUtil.isEmpty(telemetryPlan)) {
-                continue;
-            }
-
-            /* 生成数传指令 */
-            if (!isNeedInstruction) {
-                continue;
-            }
-            CommonResponse<Object> response = this.satInstructionFeignService.generateTemplateInstruction(
-                    satelliteId, templateId
-                    , DateUtil.formatByDefault(scheduledStartTime), DateUtil.formatByDefault(scheduledEndTime)
-                    , templateOptionsJson);
+    public CommonResponse<?> saveBatch(@RequestBody List<DataTransmissionTaskEditVO> taskEditVOList) {
+        taskEditVOList.forEach(taskEditVO -> {
+            CommonResponse<?> response = this.update(taskEditVO);
             if (!response.isStatus()) {
-                return CommonResponse.error("数传任务指令生成失败，原因为：" + response.getMsg());
+                CommonResponse.error("数传任务保存出错！");
             }
-
-            /* 添加指令到测控圈次指令表中 */
-            List<String> instructionList = (List<String>) response.getInfo();
-            List<LinkedHashMap<String, Object>> instructionTemplates = (List<LinkedHashMap<String, Object>>) this.satInstructionFeignService.getInstructionTemplateDetails(satelliteId, 1).getInfo();
-            LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("id").equals(templateId.toString())).findFirst().get();
-            List<LinkedHashMap<String, Object>> blockCategoryList = (List<LinkedHashMap<String, Object>>) instructionTemplate.get("blockCategoryList");
-            for (int i = 0, size = instructionList.size(); i < size; i++) {
-                LinkedHashMap<String, Object> blockCategory = blockCategoryList.get(i);
-                /* 获取指令类型 */
-                Integer type = (Integer) blockCategory.get("type");
-                Integer insType = null;
-                if (type == 1) {
-                    insType = 4;
-                } else if (type == 2) {
-                    insType = 3;
-                }
-                /* 构建圈次指令对象 */
-                RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
-                planInstruction.setInstructionType(insType);
-                planInstruction.setContent(instructionList.get(i));
-                planInstruction.setSort(i + 1);
-                planInstruction.setDescription(String.format("%s数传任务_%s", taskCode, blockCategory.get("name")));
-                planInstruction.setSendStatus(0);
-                planInstruction.setInsertTime(LocalDateTime.now());
-                planInstruction.setUpdateTime(LocalDateTime.now());
-                planInstruction.setTelemetryPlanId(telemetryPlanId);
-                planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
-                planInstruction.setTaskId(taskId);
-                planInstruction.setSendType(1);
-                planInstruction.setInstructionSendType(1);
-                telemetryPlanInstructions.add(planInstruction);
-            }
-        }
-
-        /* 数传任务及数传任务指令入库 */
-        this.dataTransmissionTaskService.saveBatch(dataTransmissionTasks);
-        this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
+        });
         return CommonResponse.success();
     }
 
     /**
      * 更新数传任务
      *
-     * @param taskVo 数传任务
+     * @param taskEditVO 数传任务
      */
     @PostMapping("/update")
-    public CommonResponse<?> update(@RequestBody DataTransmissionTaskVo taskVo) {
-        List<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
-        Long taskId = taskVo.getId();
-        if (ObjectUtil.isEmpty(taskId)) {
-            return CommonResponse.error("未传入数传任务id！");
-        }
-
-        BDataTransmissionTask taskById = this.dataTransmissionTaskService.getById(taskId);
-        LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
-        LocalDateTime actualStartTime = taskVo.getActualStartTime();
-        LocalDateTime actualEndTime = taskVo.getActualEndTime();
-        Float maxElevation = taskVo.getMaxElevation();
-        Float minElevation = taskVo.getMinElevation();
-        String description = taskVo.getDescription();
-        Long satelliteId = taskVo.getSatelliteId();
-        Long telemetryPlanId = taskVo.getTelemetryPlanId();
-        Long stationId = taskVo.getStationId();
-        Boolean isNeedInstruction = taskVo.getIsNeedInstruction();
-        Long templateId = taskVo.getTemplateId();
-        Map<String, String> templateOptions = taskVo.getTemplateOptions();
-        String templateOptionsJson = CollectionUtil.isNotEmpty(templateOptions) ? JacksonUtil.toJsonString(templateOptions) : "";
+    public CommonResponse<?> update(@RequestBody DataTransmissionTaskEditVO taskEditVO) {
+        BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
+        LocalDateTime scheduledStartTime = task.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = task.getScheduledEndTime();
 
         if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
-            return CommonResponse.error("未传入数传任务预计开始时间或数传任务预计结束时间！");
+            return CommonResponse.error("未传入任务预计开始时间或数传任务预计结束时间！");
         }
 
-        /* 更新数传任务对象 */
+        /* 更新任务对象 */
+        Long taskId = task.getId();
+        Long satelliteId = task.getSatelliteId();
+        LocalDateTime now = LocalDateTime.now();
         BSatellite satellite = satelliteService.getById(satelliteId);
-        String taskCode = String.format("%s_%s", satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyMMddHHmm"));
+        Map<Long, String> templateOptions = taskEditVO.getTemplateOptions();
+        Long telemetryPlanId = task.getTelemetryPlanId();
 
-        this.dataTransmissionTaskService.lambdaUpdate()
-                .eq(BDataTransmissionTask::getId, taskId)
-                .set(BDataTransmissionTask::getCode, taskCode)
-                .set(BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
-                .set(BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
-                .set(BDataTransmissionTask::getScheduledDuration, (int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds())
-                .set(BDataTransmissionTask::getActualStartTime, actualStartTime)
-                .set(BDataTransmissionTask::getActualEndTime, actualEndTime)
-                .set(BDataTransmissionTask::getMaxElevation, maxElevation)
-                .set(BDataTransmissionTask::getMinElevation, minElevation)
-                .set(BDataTransmissionTask::getInstructionConfig, templateOptionsJson)
-                .set(BDataTransmissionTask::getInstructionTemplateId, templateId)
-                .set(BDataTransmissionTask::getDescription, description)
-                .set(BDataTransmissionTask::getTelemetryPlanId, telemetryPlanId)
-                .set(BDataTransmissionTask::getStationId, stationId)
-                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
-                .update();
+        task.setCode(String.format("%s_%s", satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyMMddHHmm")));
+        if (ObjectUtil.isNull(taskId)) {
+            // 若为创建任务
+            task.setCreateTime(now);
+            task.setInstructionSendFlag(0);
+            task.setDatFileParseFlag(0);
+        }
+        task.setScheduledDuration((int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds());
+        task.setUpdateTime(now);
+        task.setInstructionConfig(JacksonUtil.toJsonString(templateOptions));
 
-        /* 校验对应测控圈次是否存在 */
+        // 判断是否有测控圈次，无则清空任务指令数据
+        BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
         if (ObjectUtil.isNull(telemetryPlanId)) {
-            return CommonResponse.success();
-        }
-
-        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
-        if (ObjectUtil.isEmpty(telemetryPlan)) {
-            return CommonResponse.error(String.format("测控圈次%s不存在", telemetryPlanId));
-        }
-
-        /* 若数传任务已结束，不再去重新生成数传指令 */
-        if (ObjectUtil.isNotNull(taskById.getActualStartTime())
-                && ObjectUtil.isNotNull(taskById.getActualEndTime())) {
-            return CommonResponse.success();
-        }
-
-        /* 生成数传指令 */
-        if (!isNeedInstruction) {
-            this.telemetryPlanInstructionService.lambdaUpdate()
-                    .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
-                    .eq(RTelemetryPlanInstruction::getTaskId, taskId)
-                    .remove();
-            return CommonResponse.success();
-        }
-
-        /* 若更换了数传预计开始时间变更||数传预计结束时间变更||测控圈次||指令模板变更||指令模板选项变更才继续下面的步骤 */
-        if (taskById.getScheduledStartTime().isEqual(scheduledStartTime)
-                && taskById.getScheduledEndTime().isEqual(scheduledEndTime)
-                && ObjectUtil.isNotNull(taskById.getTelemetryPlanId())
-                && ObjectUtil.isNotNull(taskById.getInstructionTemplateId())
-                && ObjectUtil.isNotNull(taskById.getInstructionConfig())
-                && taskById.getTelemetryPlanId().equals(telemetryPlanId)
-                && taskById.getInstructionTemplateId().equals(templateId)
-                && taskById.getInstructionConfig().equals(templateOptionsJson)) {
-            return CommonResponse.success();
-        }
-
-        /* 删除原数传指令 */
-        this.telemetryPlanInstructionService.lambdaUpdate()
-                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
-                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
-                .remove();
-
-        CommonResponse<Object> response = this.satInstructionFeignService.generateTemplateInstruction(
-                satelliteId, templateId
-                , DateUtil.formatByDefault(scheduledStartTime), DateUtil.formatByDefault(scheduledEndTime)
-                , templateOptionsJson);
-        if (!response.isStatus()) {
-            return CommonResponse.error("数传任务指令生成失败，原因为：" + response.getMsg());
-        }
-
-        /* 添加指令到测控圈次指令表中 */
-        List<String> instructionList = (List<String>) response.getInfo();
-        List<LinkedHashMap<String, Object>> instructionTemplates = (List<LinkedHashMap<String, Object>>) this.satInstructionFeignService.getInstructionTemplateDetails(satelliteId, 1).getInfo();
-        LinkedHashMap<String, Object> instructionTemplate = instructionTemplates.stream().filter(e -> e.get("id").equals(templateId.toString())).findFirst().get();
-        List<LinkedHashMap<String, Object>> blockCategoryList = (List<LinkedHashMap<String, Object>>) instructionTemplate.get("blockCategoryList");
-        for (int i = 0, size = instructionList.size(); i < size; i++) {
-            LinkedHashMap<String, Object> blockCategory = blockCategoryList.get(i);
-            /* 获取指令类型 */
-            Integer type = (Integer) blockCategory.get("type");
-            Integer insType = null;
-            if (type == 1) {
-                insType = 4;
-            } else if (type == 2) {
-                insType = 3;
+            task.setInstructionTemplateId(null);
+            task.setInstructionConfig(null);
+        } else {
+            if (ObjectUtil.isNotNull(instructionTemplate)) {
+                task.setInstructionTemplateId(instructionTemplate.getId());
             }
-            /* 构建圈次指令对象 */
-            RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
-            planInstruction.setInstructionType(insType);
-            planInstruction.setContent(instructionList.get(i));
-            planInstruction.setSort(i + 1);
-            planInstruction.setDescription(String.format("%s数传任务_%s", taskCode, blockCategory.get("name")));
-            planInstruction.setSendStatus(0);
-            planInstruction.setInsertTime(LocalDateTime.now());
-            planInstruction.setUpdateTime(LocalDateTime.now());
-            planInstruction.setTelemetryPlanId(telemetryPlanId);
-            planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
-            planInstruction.setTaskId(taskId);
-            planInstruction.setSendType(1);
-            planInstruction.setInstructionSendType(1);
-            telemetryPlanInstructions.add(planInstruction);
         }
 
-        /* 数传任务及数传任务指令入库 */
-        this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
-        return CommonResponse.success();
-    }
+        // 若无需生成指令清空指令信息
+        if (!taskEditVO.getIsNeedInstruction()) {
+            taskEditVO.setInstructionTemplate(null);
+            taskEditVO.setTemplateOptions(null);
+            task.setInstructionTemplateId(null);
+            task.setInstructionConfig(null);
+            instructionTemplate = null;
+            templateOptions = null;
+        }
 
+        /* 如果是创建任务 */
+        Long instructionTemplateId = task.getInstructionTemplateId();
+        if (ObjectUtil.isNull(taskId)) {
+            // 为任务赋予一个id
+            task.setId(IdUtil.getSnowflake(0, 0).nextId());
+            // 判断是否需要生成指令
+            if (ObjectUtil.isNotNull(instructionTemplateId)) {
+                this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+            }
+            this.dataTransmissionTaskService.save(task);
+            return CommonResponse.success();
+        }
+
+        /* 如果是更新任务 */
+        BDataTransmissionTask originTask = this.dataTransmissionTaskService.getById(taskId);
+        Long originTelemetryId = originTask.getTelemetryPlanId();
+
+        // 若之前已有测控圈次，且现在无需生成指令
+        if (ObjectUtil.isNotNull(originTelemetryId) && ObjectUtil.isNull(instructionTemplate)) {
+            // 判断之前的测控圈次是否已经过境了
+            BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
+            if (ObjectUtil.isNull(oldPlan.getActualStartTime())) {
+                // 未过境，删除原有任务指令，直接更新任务
+                this.removeTaskInstructions(taskId);
+                this.dataTransmissionTaskService.updateCompletely(task);
+                return CommonResponse.success();
+            } else {
+                // 已过境
+                if (originTelemetryId.equals(telemetryPlanId)) {
+                    // 若新旧测控圈次相同，不报错
+                    this.dataTransmissionTaskService.updateCompletely(task);
+                    return CommonResponse.success();
+                }
+                // 新旧测控圈次不相同，报错
+                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+            }
+        }
+
+        /* 需要将测控圈次置空（将测控圈次置空不会生成指令） */
+        if (ObjectUtil.isNull(telemetryPlanId)) {
+            if (ObjectUtil.isNull(originTelemetryId) && ObjectUtil.isNull(instructionTemplate)) {
+                // 之前无测控圈次，直接更新任务
+                this.dataTransmissionTaskService.updateCompletely(task);
+                return CommonResponse.success();
+            }
+        }
+
+        /* 需要更新测控圈次，且之前无测控圈次 */
+        if (ObjectUtil.isNull(originTelemetryId)) {
+            if (ObjectUtil.isNotNull(instructionTemplateId)) {
+                this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+            }
+            this.dataTransmissionTaskService.updateCompletely(task);
+            return CommonResponse.success();
+        }
+
+        /* 需要更新测控圈次，且之前有测控圈次 */
+        BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
+        /* 需要生成指令 */
+        // 指令模板及配置有变化
+        if (!instructionTemplate.getId().equals(originTask.getInstructionTemplateId())
+                || !JacksonUtil.toJsonString(templateOptions).equals(originTask.getInstructionConfig())) {
+            // 判断之前的测控圈次是否已经过境了
+            if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
+                // 旧圈次已过境，报警
+                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+            }
+            // 旧圈次未过境，更新任务圈次信息及原有指令，生成新指令
+            this.removeTaskInstructions(taskId);
+            this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+            this.dataTransmissionTaskService.updateCompletely(task);
+            return CommonResponse.success();
+        }
+        // 指令模板及配置无变化
+        if (originTelemetryId.equals(telemetryPlanId)) {
+            // 新旧圈次是同一圈，不生成新指令直接返回
+            this.dataTransmissionTaskService.updateCompletely(task);
+            return CommonResponse.success();
+        } else {
+            // 新旧圈次是不同圈，更新任务圈次信息及原有指令，生成新指令
+            // 判断之前的测控圈次是否已经过境了
+            if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
+                // 旧圈次已过境，报警
+                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+            }
+            this.removeTaskInstructions(taskId);
+            this.generateTaskInstructions(task, instructionTemplate, templateOptions);
+            this.dataTransmissionTaskService.updateCompletely(task);
+            return CommonResponse.success();
+        }
+    }
 
     /**
      * 删除数传任务圈次
@@ -323,7 +240,10 @@ public class DataTransmissionTaskController {
     @PostMapping("/delete")
     public CommonResponse<?> delete(Long taskId) {
         /* 再删除对应的任务指令 */
-        boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate().eq(RTelemetryPlanInstruction::getTaskId, taskId).remove();
+        boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
+                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
+                .remove();
 
         /* 先删除对应的数传任务 */
         boolean isRemoveTask = this.dataTransmissionTaskService.removeById(taskId);
@@ -337,9 +257,10 @@ public class DataTransmissionTaskController {
      * @param taskVo 查询条件
      */
     @PostMapping("/listPaging")
-    public CommonResponse<?> listPaging(@RequestBody DataTransmissionTaskVo taskVo) {
+    public CommonResponse<?> listPaging(@RequestBody DataTransmissionTaskEditVO taskVo) {
         /* 参数校验 */
-        Long satelliteId = taskVo.getSatelliteId();
+        BDataTransmissionTask task = taskVo.getDataTransmissionTask();
+        Long satelliteId = task.getSatelliteId();
         Page<BDataTransmissionTask> page = taskVo.getPage();
         if (ObjectUtil.isEmpty(satelliteId)) {
             return CommonResponse.error("传入的卫星ID为空！");
@@ -349,8 +270,8 @@ public class DataTransmissionTaskController {
         }
 
         /* 构建条件构造器 */
-        LocalDateTime scheduledStartTime = taskVo.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = taskVo.getScheduledEndTime();
+        LocalDateTime scheduledStartTime = task.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = task.getScheduledEndTime();
 
         LambdaQueryWrapper<BDataTransmissionTask> wrapper = Wrappers.lambdaQuery(BDataTransmissionTask.class);
         wrapper.eq(BDataTransmissionTask::getSatelliteId, satelliteId)
@@ -405,6 +326,72 @@ public class DataTransmissionTaskController {
         }
 
         return CommonResponse.success(taskPage);
+    }
+
+    /**
+     * 清空数传任务指令
+     */
+    private void removeTaskInstructions(Long taskId) {
+        this.telemetryPlanInstructionService.lambdaUpdate()
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
+                .eq(RTelemetryPlanInstruction::getTaskId, taskId)
+                .remove();
+    }
+
+    /**
+     * 生成任务指令
+     */
+    private void generateTaskInstructions(BDataTransmissionTask task, BInstructionTemplate instructionTemplate, Map<Long, String> templateOptions) {
+        Long satelliteId = task.getSatelliteId();
+
+        Long templateId = instructionTemplate.getId();
+        InstructionTemplateParamVO templateParam = new InstructionTemplateParamVO();
+        templateParam.setSatelliteId(satelliteId);
+        templateParam.setTemplateId(templateId);
+        templateParam.setInstructionTemplate(instructionTemplate);
+        templateParam.setStartTime(DateUtil.formatByDefault(task.getScheduledStartTime()));
+        templateParam.setEndTime(DateUtil.formatByDefault(task.getScheduledEndTime()));
+        templateParam.setIdSelectedOptionMap(templateOptions);
+        CommonResponse<Object> response = this.satInstructionFeignService.generateCustomTemplateInstruction(templateParam);
+        if (!response.isStatus()) {
+            throw new RuntimeException(String.format("数传任务指令生成失败，原因为：%s", response.getMsg()));
+        }
+
+        /* 添加指令到测控圈次指令表中 */
+        ArrayList<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
+        List<String> instructionList = (List<String>) response.getInfo();
+        List<BBlockCategory> blockCategoryList = instructionTemplate.getBlockCategoryList();
+        for (int i = 0, size = instructionList.size(); i < size; i++) {
+            BBlockCategory blockCategory = blockCategoryList.get(i);
+            /* 获取指令类型 */
+            Integer type = blockCategory.getType();
+            Integer insType = null;
+            if (type == 1) {
+                insType = 4;
+            } else if (type == 2) {
+                insType = 3;
+            }
+
+            /* 构建圈次指令对象 */
+            LocalDateTime now = LocalDateTime.now();
+            RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
+            planInstruction.setInstructionType(insType);
+            planInstruction.setContent(instructionList.get(i));
+            planInstruction.setSort(i + 1);
+            planInstruction.setDescription(String.format("%s数传任务_%s", task.getCode(), blockCategory.getName()));
+            planInstruction.setSendStatus(0);
+            planInstruction.setInsertTime(now);
+            planInstruction.setUpdateTime(now);
+            planInstruction.setTelemetryPlanId(task.getTelemetryPlanId());
+            planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
+            planInstruction.setTaskId(task.getId());
+            planInstruction.setSendType(1);
+            planInstruction.setInstructionSendType(1);
+            telemetryPlanInstructions.add(planInstruction);
+        }
+
+        /* 数传任务及数传任务指令入库 */
+        this.telemetryPlanInstructionService.saveBatch(telemetryPlanInstructions);
     }
 
     /**

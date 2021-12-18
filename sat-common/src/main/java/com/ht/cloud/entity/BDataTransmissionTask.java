@@ -101,7 +101,7 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * 数传帧数据质量
      */
-    private String datFileQuality;
+    private Float datFileQuality;
 
     /**
      * 数传帧数据质量详情（含接收总帧数、正确帧数、错误帧数），JSON格式存储

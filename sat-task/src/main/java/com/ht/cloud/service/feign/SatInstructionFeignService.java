@@ -1,6 +1,7 @@
 package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.vo.InstructionTemplateParamVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,14 +44,10 @@ public interface SatInstructionFeignService {
     /**
      * 根据指令模板生成模板指令
      *
-     * @param satelliteId             卫星id
-     * @param templateId              指令模板id
-     * @param startTime               任务开始时间
-     * @param endTime                 任务结束时间
-     * @param idSelectedOptionMapJson key-b_instruction_block_category_detail或b_data_block_type_detail表id value-用户的选项或输入值
+     * @param templateParam 指令模板生成所用入参对象
      */
-    @PostMapping(value = "instructionTemplate/generateTemplateInstruction")
-    CommonResponse<Object> generateTemplateInstruction(@RequestParam("satelliteId") Long satelliteId, @RequestParam("templateId") Long templateId, @RequestParam("startTime") String startTime, @RequestParam("endTime") String endTime, @RequestParam("idSelectedOptionMap") String idSelectedOptionMapJson);
+    @PostMapping(value = "instructionTemplate/generateCustomTemplateInstruction")
+    CommonResponse<Object> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParamVO templateParam);
 
     /**
      * 根据卫星ID获取指令模板及模板详情

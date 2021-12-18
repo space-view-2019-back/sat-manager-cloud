@@ -28,4 +28,10 @@ public class BImagingTaskServiceImpl extends ServiceImpl<BImagingTaskMapper, BIm
     public IPage<BImagingTask> listPaging(Page<BImagingTask> page, LambdaQueryWrapper<BImagingTask> wrapper) {
         return this.imagingTaskMapper.listPaging(page, wrapper);
     }
+
+    @Override
+    public Boolean updateCompletely(BImagingTask task) {
+        this.removeById(task.getId());
+        return this.save(task);
+    }
 }
