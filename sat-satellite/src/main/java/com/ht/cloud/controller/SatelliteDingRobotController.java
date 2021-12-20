@@ -1,18 +1,30 @@
 package com.ht.cloud.controller;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RSatelliteDingRobot;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBConstellationService;
+import com.ht.cloud.service.IBDingTalkRobotService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRSatelliteDingRobotService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
 
 @RestController
 @RequestMapping("satelliteDingRobot")
@@ -40,37 +52,12 @@ public class SatelliteDingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/listRelation", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<List<BDingTalkRobot>> list(@RequestParam(name = "satelliteId", required = false) Long satelliteId) {
-        //无卫星id仅显示所有可用机器人
-        //有卫星id显示所有可用机器人以及与卫星绑定的机器人
-        List<BDingTalkRobot> robotList = new ArrayList<>();
-            if (null != satelliteId){
-                List<BDingTalkRobot> robots = dingTalkRobotService.list();
-                for (BDingTalkRobot dingTalkRobot : robots) {
-                    Long robotId = dingTalkRobot.getId();
-                    //先添加与卫星绑定的机器人
-                    List<RSatelliteDingRobot> satIds = satelliteDingRobotService.listSatelliteDingRobot(satelliteId,robotId);
-                    if (satIds.size() > 0) {
-                        dingTalkRobot.setIsBindSatellite(true);
-                        robotList.add(dingTalkRobot);
-                    }
-                    //再添加未绑定卫星的机器人
-                    List<RSatelliteDingRobot> satelliteDingRobots = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getDingRobotId,dingTalkRobot.getId()).list();
-                    if (satelliteDingRobots.size() == 0){
-                        robotList.add(dingTalkRobot);
-                    }
-                }
-            } else {
-                //无卫星id,显示所有未被绑定卫星的机器人列表
-                List<BDingTalkRobot> robots = dingTalkRobotService.list();
-                for (BDingTalkRobot bDingTalkRobot : robots){
-                    List<RSatelliteDingRobot> satelliteDingRobots = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getDingRobotId,bDingTalkRobot.getId()).list();
-                    if (satelliteDingRobots.size() == 0){
-                        robotList.add(bDingTalkRobot);
-                    }
-                }
-            }
-        return CommonResponse.success(robotList);
+    public CommonResponse<Object> list(@RequestParam Long satelliteId) {
+        List<RSatelliteDingRobot> satelliteDingRobots = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getSatelliteId,satelliteId).list();
+        satelliteDingRobots.forEach(item->{
+            item.setRobotInfo(dingTalkRobotService.getById(item.getDingRobotId()));
+        });
+        return CommonResponse.success(satelliteDingRobots);
     }
 
     /**
@@ -79,59 +66,31 @@ public class SatelliteDingRobotController {
      * @return
      */
     @ResponseBody
-    @RequestMapping(value = "/addRelation", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Object> addRelation(@RequestBody RSatelliteDingRobot[] data) {
-        // 校验参数
-        Long firstSatelliteId = null;
-        for (RSatelliteDingRobot info : data) {
-            if (ObjectUtils.isEmpty(info.getSatelliteId())) {
-                return CommonResponse.validateError("satelliteId不能为空!");
-            }
-            if (ObjectUtils.isEmpty(info.getDingRobotId())) {
-                return CommonResponse.validateError("dingRobotId不能为空!");
-            }
-//            Object satellite = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, info.getSatelliteId().toString());
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, info.getSatelliteId()).one();
-            // 卫星不存在
-            if (ObjectUtils.isEmpty(satellite)) {
-                return CommonResponse.validateError("satelliteId不存在!");
-            }
-            // 检查机器人ID
-            Integer count = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, info.getDingRobotId()).count();
-            if (count < 1) {
-                return CommonResponse.validateError("dingRobotId不存在!");
-            }
-            firstSatelliteId = info.getSatelliteId();
-            // 移除关联
-            if (ObjectUtils.isNotEmpty(firstSatelliteId)) {
-                satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getSatelliteId, firstSatelliteId).remove();
-            }
+    @RequestMapping(value = "/remove", method = {RequestMethod.POST, RequestMethod.GET})
+    public CommonResponse<Object> addRelation(Long rRobotId) {
+        if (ObjectUtils.isEmpty(rRobotId)) {
+            return CommonResponse.validateError("dingRobotId 必须输入!");
         }
-        List<RSatelliteDingRobot> satelliteDingRobotList = Arrays.asList(data);
-        for (RSatelliteDingRobot rSatelliteDingRobot : satelliteDingRobotList) {
-            satelliteDingRobotService.saveOrUpdate(rSatelliteDingRobot);
+        RSatelliteDingRobot rBot = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getId, rRobotId).one();
+        if (ObjectUtils.isEmpty(rBot)) {
+            return CommonResponse.validateError("dingRobotId不存在!");
+        }
+        // 移除关联
+        satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getId, rRobotId).remove();
+        BDingTalkRobot robot = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, rBot.getDingRobotId()).one();
+        if (ObjectUtils.isNotEmpty(robot)) {
+            int count =  satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getDingRobotId, rBot.getDingRobotId()).count();
+            if(count < 1) {
+                dingTalkRobotService.lambdaUpdate().eq(BDingTalkRobot::getId, rBot.getDingRobotId()).remove();
+            }
+            clearRobotCache(rBot.getSatelliteId(),robot.getLevel());
         }
         return CommonResponse.success();
     }
-
-    /**
-     * 移除某个一机器人与卫星的关联
-     *
-     * @return
-     */
-    @ResponseBody
-    @RequestMapping(value = "/remove", method = {RequestMethod.POST, RequestMethod.GET})
-    public CommonResponse<Object> remove(String data) {
-        BSatellite satellite = JacksonUtil.parseObject(data, BSatellite.class);
-        List<Long> robotIds = satellite.getRobotIds();
-        if (null!= robotIds && robotIds.size() > 0) {
-            for (Long robotId : robotIds) {
-                satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, robotId)
-                        .eq(RSatelliteDingRobot::getSatelliteId, satellite.getId()).remove();
-            }
-        } else {
-            satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getSatelliteId, satellite.getId()).remove();
-        }
-        return CommonResponse.success();
+    
+    private void  clearRobotCache(Long satelliteId ,Integer level) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
+            satelliteId, level);
+        redisService.del(redisKey);
     }
 }

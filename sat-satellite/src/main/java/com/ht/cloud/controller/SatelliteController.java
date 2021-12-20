@@ -67,7 +67,7 @@ public class SatelliteController {
             //记录日志
             SatelliteLogInfoBO satelliteLogInfoBO = new SatelliteLogInfoBO(id, "删除卫星: " + satellite.getCnName() + "信息");
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, satelliteLogInfoBO, id, id, userId);
-            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         }
         return CommonResponse.success("");
     }
@@ -232,7 +232,7 @@ public class SatelliteController {
         //记录日志
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(id, "修改可用状态");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, logInfo, id, id);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success("");
     }
 
@@ -332,7 +332,7 @@ public class SatelliteController {
         Long satelliteId = bSatellite.getId();
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(satelliteId, bSatellite.getCnName(), "卫星信息变更", LocalDateTime.now());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, logInfo, satelliteId, satelliteId);
-        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SATELLITE_MANAGE_MSG, log);
+        ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success(bSatellite.getId());
     }
 

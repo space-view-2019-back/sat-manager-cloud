@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import java.util.List;
+
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +19,19 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RSatelliteDingRobot;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRSatelliteDingRobotService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
 
 @RestController
 @RequestMapping("dingRobot")
@@ -43,6 +48,9 @@ public class DingRobotController {
 	
 	@Autowired
     private RocketMQService rocketMQService;
+	
+	@Autowired
+	private IBSatelliteService satelliteService;
 
 	/**
 	 * 查询钉钉机器人
@@ -77,6 +85,14 @@ public class DingRobotController {
 	@RequestMapping(value = "/saveOrUpdate", method = { RequestMethod.POST, RequestMethod.GET })
 	public CommonResponse<Object> saveOrUpdate(@RequestParam String condition) {
 	    BDingTalkRobot data = JacksonUtil.parseObject(condition, BDingTalkRobot.class);
+	    if (ObjectUtils.isEmpty(data.getSatelliteId())) {
+            return CommonResponse.validateError("请选择卫星ID");
+        }
+	    BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, data.getSatelliteId()).one();
+	    // 卫星不存在
+        if (ObjectUtils.isEmpty(satellite)) {
+            return CommonResponse.validateError("satelliteId不存在!");
+        }
 		if (StringUtils.isEmpty(data.getSignKey())) {
 			return CommonResponse.validateError("signKey不能为空!");
 		}
@@ -96,20 +112,29 @@ public class DingRobotController {
 		if (isAdd) {
 			data.setStatus(true);
 		}
-		
 		// 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_MANAGE, data,
             data.getId(), data.getSatelliteId());
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
-        
 		dingTalkRobotService.saveOrUpdate(data);
-		clearRobotCache(data);
+		if (isAdd) {
+		    RSatelliteDingRobot rRobot = new RSatelliteDingRobot();
+            rRobot.setDingRobotId(data.getId());
+            rRobot.setSatelliteId(data.getSatelliteId());
+            satelliteDingRobotService.save(rRobot);
+        }
+		List<RSatelliteDingRobot> rLIst =  satelliteDingRobotService.lambdaQuery().select(RSatelliteDingRobot::getSatelliteId).eq(RSatelliteDingRobot::getDingRobotId,data.getId()).list();
+		if(CollectionUtil.isNotEmpty(rLIst)) {
+		    rLIst.forEach(item->{
+	            clearRobotCache(item.getSatelliteId(),data.getLevel());
+	        }); 
+		}
 		return CommonResponse.success();
 	}
 	
-	private void  clearRobotCache(BDingTalkRobot robot) {
+	private void  clearRobotCache(Long satelliteId ,Integer level) {
 	    String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
-	        robot.getSatelliteId(), robot.getLevel());
+	        satelliteId, level);
 	    redisService.del(redisKey);
 	}
 
@@ -120,18 +145,18 @@ public class DingRobotController {
 	 */
 	@ResponseBody
 	@RequestMapping(value = "/remove", method = { RequestMethod.POST, RequestMethod.GET })
-	public CommonResponse<Object> remove(@RequestParam Long id) {
-		if (ObjectUtils.isEmpty(id)) {
+	public CommonResponse<Object> remove(@RequestParam Long rRobotId ) {
+		if (ObjectUtils.isEmpty(rRobotId )) {
 			return CommonResponse.validateError("id不能为空!");
 		}
-		BDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, id).one();
+		BDingTalkRobot dbEty = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, rRobotId ).one();
 		if (ObjectUtils.isEmpty(dbEty)) {
-			CommonResponse.validateError("id 不存在!");
+			return CommonResponse.validateError("id 不存在!");
 		}
 		// 移除关联表数据
-		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, id).remove();
-		dingTalkRobotService.removeById(id);
-		clearRobotCache(dbEty);
+		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, rRobotId ).remove();
+		dingTalkRobotService.removeById(rRobotId);
+		clearRobotCache(dbEty.getSatelliteId(),dbEty.getLevel());
 		// 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_REMOVE, dbEty,
             dbEty.getId(), dbEty.getSatelliteId());
