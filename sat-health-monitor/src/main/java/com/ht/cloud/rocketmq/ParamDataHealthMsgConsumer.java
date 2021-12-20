@@ -103,7 +103,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             try {
                 this.handleParamDataList(paramDataList);
             } catch (Exception e) {
-                e.printStackTrace();
+                log.error("健康判读异常!", e);
                 return ConsumeOrderlyStatus.SUCCESS;
             }
 
@@ -256,7 +256,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         }
                     }
                 } catch (Exception e) {
-                    log.error(e.getMessage(), e);
+                    log.error("健康判读异常!", e);
                 } finally {
                     countDownLatch.countDown();
                 }
@@ -267,7 +267,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         try {
             countDownLatch.await();
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("健康判读异常!", e);
         }
         /* 数据统一处理 */
         CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -378,7 +378,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             /* 钉钉消息推送 */
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
         } catch (Exception e) {
-            log.error(e.getMessage(), e);
+            log.error("健康判读钉钉消息推送异常!", e);
         }
 
         /* 用户消息持久化与推送 */
