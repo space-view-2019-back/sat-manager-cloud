@@ -190,7 +190,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     /* 无判读规则直接推送至页面、持久化与缓存历史值 */
                     Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
-                    if (!paramData.getNeedHealthCheck() || ObjectUtil.isNotNull(paramRulesJson)) {
+                    if (!paramData.getNeedHealthCheck() || ObjectUtil.isNull(paramRulesJson)) {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
 
                         /* 记录推送到websocket的信息 */
