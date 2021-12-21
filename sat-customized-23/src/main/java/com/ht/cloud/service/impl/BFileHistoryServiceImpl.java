@@ -1,12 +1,15 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.core.util.CharsetUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.ssh.JschUtil;
-import cn.hutool.extra.ssh.Sftp;
+import java.io.File;
+import java.io.FileInputStream;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
@@ -25,16 +28,16 @@ import com.ht.cloud.vo.FileVo;
 import com.jcraft.jsch.Session;
 import com.jcraft.jsch.SftpATTRS;
 import com.jcraft.jsch.SftpException;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.ssh.JschUtil;
+import cn.hutool.extra.ssh.Sftp;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -242,5 +245,61 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             fileHis.setUpdateTime(LocalDateTime.now());
         }
         leoEventService.saveBatch(saveLeoList);
+    }
+    @Override
+    public void scanFtpFile(FileTypeEnum fileType, String fileName) {
+        String redisKey = "SMC:CUST23:LOCK:SCAN_FILE_ONE:%s";
+        String redisLockKey = String.format(redisKey, fileName);
+        Object obj = redisService.get(redisLockKey);
+        if (ObjectUtil.isNotEmpty(obj)) {
+            log.error("正在下载文件 {}",fileName);
+            return;
+        }
+        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, fileType.getType()).one();
+        if(ObjectUtil.isEmpty(fileType)) {
+            log.error("DB缺失配置 {}",fileType.getType());
+            return ;
+        }
+        redisService.set(redisLockKey, 1, 60 * 30);
+        Sftp ftp = null;
+        try {
+            Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
+            ftp = JschUtil.createSftp(session);
+            List<String> checkFileList = ftp.lsFiles(ftpConfig.getUploadPath());
+            List<FileVo> files = checkFileList.stream()
+                .filter(fName -> fName.equals(fileName))
+                .map(ftpFileName -> {
+                return new FileVo(ftpFileName);
+            }).collect(Collectors.toList());
+            
+            if (CollectionUtil.isNotEmpty(files)) {
+                for (FileVo fileVo:files) {
+                    String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName();
+                    fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath)); 
+                }
+                files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
+                //拿最新的一个
+                FileVo fileVo = files.get(files.size()-1);
+                String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
+                File downFile = FileUtil.file(fileTarPath);
+                log.info("{} 下载目标文件#{}，下载至#{},文件最后更新时间 {}",ftpConfig.getName(),fileSrcPath,fileTarPath,DateUtil.formatByDefault(fileVo.getUpdateTime()));
+                ftp.download(fileSrcPath, downFile);
+                BFileHistory ety = generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
+                //数传的立即处理下载
+                if(FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
+                    handleDataTransDownload(ety);
+                }
+                log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),1);
+                ThreadUtil.safeSleep(Math.random() * 1000);
+                fileHistoryService.save(ety);
+            }
+        }catch (Exception e) {
+            log.error("下载文件异常："+ftpConfig.getName(),e);
+        } finally {
+            redisService.del(redisLockKey);
+            if(null != ftp) {
+                ftp.close();
+            }
+        }
     }
 }
