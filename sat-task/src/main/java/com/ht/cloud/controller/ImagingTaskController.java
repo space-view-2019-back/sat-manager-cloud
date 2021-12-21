@@ -107,12 +107,13 @@ public class ImagingTaskController {
 
         // 判断是否有测控圈次，无则清空任务指令数据
         BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
+        Long instructionTemplateId = instructionTemplate.getId();
         if (ObjectUtil.isNull(telemetryPlanId)) {
             task.setTemplateId(null);
             task.setTemplateConfig(null);
         } else {
             if (ObjectUtil.isNotNull(instructionTemplate)) {
-                task.setTemplateId(instructionTemplate.getId());
+                task.setTemplateId(instructionTemplateId);
             }
         }
 
@@ -127,7 +128,6 @@ public class ImagingTaskController {
         }
 
         /* 如果是创建任务 */
-        Long instructionTemplateId = task.getTemplateId();
         if (ObjectUtil.isNull(taskId)) {
             // 为任务赋予一个id
             task.setId(IdUtil.getSnowflake(0, 0).nextId());
@@ -186,7 +186,7 @@ public class ImagingTaskController {
         BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
         /* 需要生成指令 */
         // 指令模板及配置有变化
-        if (!instructionTemplate.getId().equals(originTask.getTemplateId())
+        if (!instructionTemplateId.equals(originTask.getTemplateId())
                 || !JacksonUtil.toJsonString(templateOptions).equals(originTask.getTemplateConfig())) {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {

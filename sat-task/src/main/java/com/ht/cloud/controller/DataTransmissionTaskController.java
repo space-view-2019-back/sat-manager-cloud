@@ -121,12 +121,13 @@ public class DataTransmissionTaskController {
 
         // 判断是否有测控圈次，无则清空任务指令数据
         BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
+        Long instructionTemplateId = instructionTemplate.getId();
         if (ObjectUtil.isNull(telemetryPlanId)) {
             task.setInstructionTemplateId(null);
             task.setInstructionConfig(null);
         } else {
             if (ObjectUtil.isNotNull(instructionTemplate)) {
-                task.setInstructionTemplateId(instructionTemplate.getId());
+                task.setInstructionTemplateId(instructionTemplateId);
             }
         }
 
@@ -141,7 +142,6 @@ public class DataTransmissionTaskController {
         }
 
         /* 如果是创建任务 */
-        Long instructionTemplateId = task.getInstructionTemplateId();
         if (ObjectUtil.isNull(taskId)) {
             // 为任务赋予一个id
             task.setId(IdUtil.getSnowflake(0, 0).nextId());
@@ -200,7 +200,7 @@ public class DataTransmissionTaskController {
         BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
         /* 需要生成指令 */
         // 指令模板及配置有变化
-        if (!instructionTemplate.getId().equals(originTask.getInstructionTemplateId())
+        if (!instructionTemplateId.equals(originTask.getInstructionTemplateId())
                 || !JacksonUtil.toJsonString(templateOptions).equals(originTask.getInstructionConfig())) {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
