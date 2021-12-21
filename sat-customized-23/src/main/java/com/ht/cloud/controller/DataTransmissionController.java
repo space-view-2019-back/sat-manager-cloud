@@ -745,7 +745,7 @@ public class DataTransmissionController {
     }
 
     private LocalDateTime[] getPodTimes(File podFile) throws Exception {
-        LocalDateTime[] podTimes = new LocalDateTime[2];
+        LocalDateTime[] gpsTimeArr = new LocalDateTime[2];
         String cache = "";
         BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(podFile));
         byte[] buf = new byte[400];
@@ -761,24 +761,24 @@ public class DataTransmissionController {
                     add("0000");
                     add("FFFF");
                 }};
-                if (podTimes[0] == null && !errorGpsWeeks.contains(gpsWeek)) {
-                    podTimes[0] = gpsTime;
-                } else if (podTimes[0] != null && !errorGpsWeeks.contains(gpsWeek)) {
-                    podTimes[1] = gpsTime;
+                if (gpsTimeArr[0] == null && !errorGpsWeeks.contains(gpsWeek)) {
+                    gpsTimeArr[0] = gpsTime;
+                } else if (gpsTimeArr[0] != null && !errorGpsWeeks.contains(gpsWeek)) {
+                    gpsTimeArr[1] = gpsTime;
                 }
                 cache = "";
             }
             buf = new byte[400];
         }
 
-        if (podTimes[1] == null) {
-            podTimes[1] = podTimes[0];
+        if (gpsTimeArr[1] == null) {
+            gpsTimeArr[1] = gpsTimeArr[0];
         }
-        return podTimes;
+        return gpsTimeArr;
     }
 
     private LocalDateTime[] getOccTimes(File occFile) throws Exception {
-        LocalDateTime[] podTimes = new LocalDateTime[2];
+        LocalDateTime[] gpsTimeArr = new LocalDateTime[2];
         String cache = "";
         BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(occFile));
         byte[] buf = new byte[400];
@@ -790,19 +790,23 @@ public class DataTransmissionController {
                 String gpsWeek = matcher.group(2);
                 String gpsSecond = matcher.group(3);
                 LocalDateTime gpsTime = DateUtil.getGPSTime(Integer.parseInt(gpsWeek, 16), Long.parseLong(gpsSecond, 16));
-                if (podTimes[0] == null) {
-                    podTimes[0] = gpsTime;
-                } else {
-                    podTimes[1] = gpsTime;
+                List<String> errorGpsWeeks = new ArrayList<String>() {{
+                    add("0000");
+                    add("FFFF");
+                }};
+                if (gpsTimeArr[0] == null && !errorGpsWeeks.contains(gpsWeek)) {
+                    gpsTimeArr[0] = gpsTime;
+                } else if (gpsTimeArr[0] != null && !errorGpsWeeks.contains(gpsWeek)) {
+                    gpsTimeArr[1] = gpsTime;
                 }
                 cache = "";
             }
             buf = new byte[400];
         }
 
-        if (podTimes[1] == null) {
-            podTimes[1] = podTimes[0];
+        if (gpsTimeArr[1] == null) {
+            gpsTimeArr[1] = gpsTimeArr[0];
         }
-        return podTimes;
+        return gpsTimeArr;
     }
 }
