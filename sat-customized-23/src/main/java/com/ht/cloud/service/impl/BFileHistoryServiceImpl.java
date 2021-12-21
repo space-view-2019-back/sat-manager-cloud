@@ -97,7 +97,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         return new FileVo(fileName);
                     }).collect(Collectors.toList());
                     
-                    if (CollectionUtil.isNotEmpty(files)) {
+                    if (CollectionUtil.isNotEmpty(files)) 
+                    {
                         for (FileVo fileVo:files) {
                             String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName();
                             fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath)); 
@@ -109,7 +110,18 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         if (startTime > 0) {
                             log.info("redis 缓存最后处理时间：{}", DateUtil.formatByDefault(startTime));
                         }
-                        List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime).collect(Collectors.toList());
+                        List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime)
+                            .filter(fileVo->{
+                                String timeCacheKey  = String.format(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME_CACHE, fileVo.getFileName());
+                                Object timeCache = redisService.get(timeCacheKey);
+                                if(ObjectUtil.isEmpty(timeCache)) {
+                                    //缓存五分钟
+                                    redisService.set(timeCacheKey, fileVo.getUpdateTime().toString(), 30*60);
+                                    return false;
+                                }
+                               return fileVo.getUpdateTime().equals(Long.valueOf(timeCache.toString()));
+                            }).collect(Collectors.toList());
+                        
                         List<BFileHistory> saveFile =  new ArrayList<>();
                         for (FileVo fileVo : saveFileList) {
                             String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
@@ -271,7 +283,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 .map(ftpFileName -> {
                 return new FileVo(ftpFileName);
             }).collect(Collectors.toList());
-            
             if (CollectionUtil.isNotEmpty(files)) {
                 for (FileVo fileVo:files) {
                     String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName();
@@ -292,6 +303,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),1);
                 ThreadUtil.safeSleep(Math.random() * 1000);
                 fileHistoryService.save(ety);
+            }else {
+               log.info("未找到下载文件");
             }
         }catch (Exception e) {
             log.error("下载文件异常："+ftpConfig.getName(),e);

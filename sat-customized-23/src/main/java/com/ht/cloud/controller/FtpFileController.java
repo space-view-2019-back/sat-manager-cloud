@@ -43,7 +43,7 @@ public class FtpFileController {
      */
     @RequestMapping(value = "/download")
     public CommonResponse<Object> download(String type,String fileName) {
-        log.info("收到下载文件 {}");
+        log.info("收到下载文件 {}",fileName);
         FileTypeEnum typeEnum =  FileTypeEnum.getEnum(type);
         if(ObjectUtil.isEmpty(typeEnum)) {
             log.error("下载类型错误 {}",type);
