@@ -1,6 +1,5 @@
 package com.ht.cloud.bo.instruction;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BBlockCategory;
 import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.entity.RDataBlockInstructionCategoryType;
@@ -135,14 +134,6 @@ public abstract class BaseInstruction {
      * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
      */
     public String generateInstructionBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
-        /* 转UTC时间，星上时间是UTC */
-        if (ObjectUtil.isNotNull(startTime)) {
-            startTime = startTime.minusHours(8);
-        }
-        if (ObjectUtil.isNotNull(endTime)) {
-            endTime = endTime.minusHours(8);
-        }
-
         List<BInstructionBlockCategoryDetail> categoryDetails =
                 ServiceUtil.util.instructionBlockCategoryDetailService
                         .lambdaQuery()
@@ -180,14 +171,6 @@ public abstract class BaseInstruction {
      * @param idSelectedOptionMap key-b_instruction_block_category_detail表id value-用户的选项或输入值
      */
     public String generateDataBlock(Long categoryId, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
-        /* 转UTC时间，星上时间是UTC */
-        if (startTime != null) {
-            startTime = startTime.minusHours(8);
-        }
-        if (endTime != null) {
-            endTime = endTime.minusHours(8);
-        }
-
         /* 获取数据块类型序列表内容 */
         List<RDataBlockInstructionCategoryType> categoryTypes =
                 ServiceUtil.util.dataBlockInstructionCategoryTypeService

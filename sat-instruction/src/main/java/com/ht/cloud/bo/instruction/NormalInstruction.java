@@ -1,6 +1,7 @@
 package com.ht.cloud.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataBlockType;
 import com.ht.cloud.entity.BDataBlockTypeDetail;
 import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
@@ -78,7 +79,13 @@ public class NormalInstruction extends BaseInstruction {
     @Override
     public String generateInstructionBlock(List<BInstructionBlockCategoryDetail> categoryDetails
             , LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
-
+        /* 转UTC时间，星上时间是UTC */
+        if (ObjectUtil.isNotNull(startTime)) {
+            startTime = startTime.minusHours(8);
+        }
+        if (ObjectUtil.isNotNull(endTime)) {
+            endTime = endTime.minusHours(8);
+        }
 
         List<InstructionBlockContent> instructionBlockContents = new ArrayList<>();
         for (BInstructionBlockCategoryDetail categoryDetail : categoryDetails) {/* 获取指令内容 */
@@ -163,6 +170,14 @@ public class NormalInstruction extends BaseInstruction {
 
     @Override
     public String generateDataBlock(List<RDataBlockInstructionCategoryType> categoryTypes, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (ObjectUtil.isNotNull(startTime)) {
+            startTime = startTime.minusHours(8);
+        }
+        if (ObjectUtil.isNotNull(endTime)) {
+            endTime = endTime.minusHours(8);
+        }
+
         /* 获取数据块内容List */
         Map<Long, List<DataBlockContent>> typeIdContentMap = new HashMap<>();
         for (RDataBlockInstructionCategoryType categoryType : categoryTypes) {/* 获取任务时间 */
