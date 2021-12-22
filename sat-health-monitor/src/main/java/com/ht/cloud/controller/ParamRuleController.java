@@ -100,7 +100,16 @@ public class ParamRuleController {
         }
         return CommonResponse.success("删除成功");
     }
-
+    
+    
+    @RequestMapping(value = "/resetCache")
+    public CommonResponse<Object> resetCache() {
+        /* 刷新相关参数规则缓存 */
+        ServiceUtil.util.resetParamRuleEtyCache();
+        ServiceUtil.util.resetParamRulesCache();
+        return CommonResponse.success();
+    }
+    
     
     /**
      * 修改参数规则状态
