@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.ParamRuleMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -15,6 +16,7 @@ import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import java.lang.reflect.Type;
 import java.util.*;
 
 @Slf4j
@@ -42,6 +45,8 @@ public class ParamRuleController {
     private IRUserSubscribeService subscribeService;
     @Autowired
     private RocketMQService rocketMQService;
+    @Autowired
+    private SatHealthMonitorFeignService healthMonitorFeignService;
 
     /**
      * 新增或修改参数判读规则
@@ -149,6 +154,7 @@ public class ParamRuleController {
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
+        healthMonitorFeignService.resetHealthMonitorCache();
         return CommonResponse.success("");
     }
 
@@ -216,6 +222,7 @@ public class ParamRuleController {
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
+        healthMonitorFeignService.resetHealthMonitorCache();
         //通知用户判读规则被删除
         for (BParamRule paramRule : paramRules) {
             BParam param = paramService.lambdaQuery().eq(BParam::getId, paramRule.getParamId()).one();
@@ -347,6 +354,7 @@ public class ParamRuleController {
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
+        healthMonitorFeignService.resetHealthMonitorCache();
         return CommonResponse.success();
     }
 
