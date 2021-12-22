@@ -13,6 +13,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ImagingTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,7 +108,7 @@ public class ImagingTaskController {
 
         // 判断是否有测控圈次，无则清空任务指令数据
         BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
-        Long instructionTemplateId = instructionTemplate.getId();
+        Long instructionTemplateId = ObjectUtil.isNull(instructionTemplate) ? null : instructionTemplate.getId();
         if (ObjectUtil.isNull(telemetryPlanId)) {
             task.setTemplateId(null);
             task.setTemplateConfig(null);
@@ -160,7 +161,7 @@ public class ImagingTaskController {
                     return CommonResponse.success();
                 }
                 // 新旧测控圈次不相同，报错
-                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+                return CommonResponse.error(String.format("成像任务%s对应的原有测控圈次已过境，无法变更成像任务!", taskId));
             }
         }
 
@@ -186,12 +187,13 @@ public class ImagingTaskController {
         BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
         /* 需要生成指令 */
         // 指令模板及配置有变化
+        String originInsConfig = StrUtil.isEmpty(originTask.getTemplateConfig()) ? "{}" : originTask.getTemplateConfig();
         if (!instructionTemplateId.equals(originTask.getTemplateId())
-                || !JacksonUtil.toJsonString(templateOptions).equals(originTask.getTemplateConfig())) {
+                || !JacksonUtil.toJsonString(templateOptions).equals(originInsConfig)) {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
                 // 旧圈次已过境，报警
-                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+                return CommonResponse.error(String.format("成像任务%s对应的原有测控圈次已过境，无法变更成像任务!", taskId));
             }
             // 旧圈次未过境，更新任务圈次信息及原有指令，生成新指令
             this.removeTaskInstructions(taskId);
@@ -209,7 +211,7 @@ public class ImagingTaskController {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
                 // 旧圈次已过境，报警
-                return CommonResponse.error(String.format("数传任务%s对应的原有测控圈次已过境，无法变更数传任务!", taskId));
+                return CommonResponse.error(String.format("成像任务%s对应的原有测控圈次已过境，无法变更成像任务!", taskId));
             }
             this.removeTaskInstructions(taskId);
             this.generateTaskInstructions(task, instructionTemplate, templateOptions);

@@ -15,6 +15,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
 import lombok.Data;
@@ -121,7 +122,7 @@ public class DataTransmissionTaskController {
 
         // 判断是否有测控圈次，无则清空任务指令数据
         BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
-        Long instructionTemplateId = instructionTemplate.getId();
+        Long instructionTemplateId = ObjectUtil.isNull(instructionTemplate) ? null : instructionTemplate.getId();
         if (ObjectUtil.isNull(telemetryPlanId)) {
             task.setInstructionTemplateId(null);
             task.setInstructionConfig(null);
@@ -200,8 +201,9 @@ public class DataTransmissionTaskController {
         BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
         /* 需要生成指令 */
         // 指令模板及配置有变化
+        String originInsConfig = StrUtil.isEmpty(originTask.getInstructionConfig()) ? "{}" : originTask.getInstructionConfig();
         if (!instructionTemplateId.equals(originTask.getInstructionTemplateId())
-                || !JacksonUtil.toJsonString(templateOptions).equals(originTask.getInstructionConfig())) {
+                || !JacksonUtil.toJsonString(templateOptions).equals(originInsConfig)) {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
                 // 旧圈次已过境，报警
