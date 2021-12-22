@@ -115,11 +115,20 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                 String timeCacheKey  = String.format(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME_CACHE, fileVo.getFileName());
                                 Object timeCache = redisService.get(timeCacheKey);
                                 if(ObjectUtil.isEmpty(timeCache)) {
-                                    //缓存五分钟
+                                    //缓存更新时间
                                     redisService.set(timeCacheKey, fileVo.getUpdateTime().toString(), 30*60);
                                     return false;
                                 }
-                               return fileVo.getUpdateTime().equals(Long.valueOf(timeCache.toString()));
+                               log.info("当前文件时间 {} ###### 缓存时间 {} ",fileVo.getUpdateTime(),timeCache);
+                               //当前文件时间和缓存时间不一致,文件有更新
+                               if(!fileVo.getUpdateTime().equals(Long.valueOf(timeCache.toString()))) {
+                            	  log.info("文件{}更新，最近时间{},等待更新完成",fileVo.getFileName(),fileVo.getUpdateTime()); 
+                            	  //缓存更新时间,跳过文件
+                            	  redisService.set(timeCacheKey, fileVo.getUpdateTime().toString(), 30*60);
+                            	  return false;
+                               }
+                               log.info("文件{}更新完成，等待下载",fileVo.getFileName());
+                               return true;
                             }).collect(Collectors.toList());
                         
                         List<BFileHistory> saveFile =  new ArrayList<>();
