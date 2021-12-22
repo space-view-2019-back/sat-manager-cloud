@@ -58,6 +58,12 @@ public class ParamRuleController {
     public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
         String paramRule1 = paramRule.replaceAll("\\\\", "");
         BParamRule bParamRule = JacksonUtil.parseObject(paramRule1, BParamRule.class);
+        Map<Long, Long> satMap = new HashMap<>();
+        satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
+        CommonResponse<String> result = validateSatelliteStatus(satMap);
+        if (!result.isStatus()) {
+            return result;
+        }
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         //校验入参正确性
         if (null == bParamRule.getParamId()) {
@@ -114,12 +120,7 @@ public class ParamRuleController {
                 bParamRule.setAssociateRuleId(StringUtils.strip(associateIds.toString(), "[]"));
             }
         }
-        Map<Long, Long> satMap = new HashMap<>();
-        satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
-        CommonResponse<String> result = validateSatelliteStatus(satMap);
-        if (!result.isStatus()) {
-            return result;
-        }
+
         if (null == bParamRule.getId()) {
             bParamRule.setStatus(true);
             if (!bParamRule.getIsAssociated()) {
@@ -492,5 +493,32 @@ public class ParamRuleController {
             return 0;
         });
         return rules;
+    }
+
+    @RequestMapping("/getRedisParamRuleParamId")
+    public void getRedisParamRuleParamId(){
+        List<BParam>params = paramService.list();
+        List<Long> paramIds = new ArrayList<>();
+        for (BParam param : params) {
+            paramIds.add(param.getId());
+        }
+        int a = 1;
+        int b = 1;
+        Map<Object,Object> paramIdRules = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
+        for (Long paramId : paramIds) {
+            Object ruleObj = paramIdRules.get(paramId.toString());
+            if (null != ruleObj){
+                List<BParamRule> rules = JacksonUtil.parseObject(ruleObj.toString(), new TypeReference<List<BParamRule>>() {
+
+                });
+                if (rules.size()>1){
+                    System.out.println("大于一条的数据:    "+ paramId + ":::  size   :::   " + rules.size()+" 第 "+a+" 条数据");
+                    a++;
+                }else if (rules.size() < 1){
+                    System.out.println("没有规则的数据:    "+ paramId + ":::  size   :::   " + rules.size()+" 第 "+b+" 条数据");
+                    b++;
+                }
+            }
+        }
     }
 }
