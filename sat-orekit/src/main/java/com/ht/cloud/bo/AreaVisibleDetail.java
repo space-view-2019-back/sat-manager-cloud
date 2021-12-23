@@ -1,6 +1,7 @@
 package com.ht.cloud.bo;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.OpenWeatherUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -70,6 +71,11 @@ public class AreaVisibleDetail {
      * 升轨还是降轨
      */
     private Boolean isRising;
+
+    /**
+     * 云量数据
+     */
+    private OpenWeatherUtil.CloudData cloudData;
 
     /**
      * 计算可见区域

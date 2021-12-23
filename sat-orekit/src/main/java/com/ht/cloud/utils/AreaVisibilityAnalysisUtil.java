@@ -305,6 +305,12 @@ public class AreaVisibilityAnalysisUtil {
                     log.info("时间{}，对目标点开始“不可见”，当前区域GeoJson为{}", currentDate, GeoJson.constructGeoJson(1, footPrints).getFeaturesJson());
                 }
                 currentVisibleDetail.calcVisibleArea();
+
+                /* 获取区域中心点 */
+                Double[] centerPoint = getCenterPoint(currentVisibleDetail.getStartArea(), currentVisibleDetail.getEndArea());
+                OpenWeatherUtil.CloudData cloudData = OpenWeatherUtil.getCloudData(startTime, centerPoint[1], centerPoint[0]);
+                currentVisibleDetail.setCloudData(cloudData);
+
                 visibleDetails.add(currentVisibleDetail);
             }
         }
@@ -377,6 +383,18 @@ public class AreaVisibilityAnalysisUtil {
             AreaVisibleDetail areaVisibleDetail = areaVisibleDetails.get(i);
             log.info("{}\t{}\t{}\t{}", i + 1, areaVisibleDetail.getStartTime(), areaVisibleDetail.getEndTime(), areaVisibleDetail.getDuration());
         }
+    }
+
+    /**
+     * 获取成像可见区域中心点的经纬度（经度在前，纬度在后）
+     *
+     * @param startArea 开始可见区域
+     * @param endArea   结束可见区域
+     */
+    private static Double[] getCenterPoint(double[][] startArea, double[][] endArea) {
+        double averLon = (startArea[0][0] + startArea[1][0] + endArea[0][0] + endArea[1][0]) / 4.0;
+        double averLat = (startArea[0][1] + startArea[1][1] + endArea[0][1] + endArea[1][1]) / 4.0;
+        return new Double[]{averLon, averLat};
     }
 
     public static void main(String[] args) {
