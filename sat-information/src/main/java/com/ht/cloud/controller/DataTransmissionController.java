@@ -82,106 +82,28 @@ public class DataTransmissionController {
                     .append("正确帧数量:  ").append(summary.getRightCount()).append(LINE_CHANGE)
                     .append("错误帧数量:  ").append(summary.getErrorCount()).append(LINE_CHANGE)
                     .append("正确占比:  ").append(NumberUtil.percentage(summary.getRightCount(), summary.getTotalCount())).append(LINE_CHANGE);
-
-
             List<DataTransFrameLog> frameSummaryFileList = dataTransmissionFrameLogService.queryFrameLogSummary(dataTransmissionId);
-
             Map<String, List<DataTransFrameLog>> frameSummaryFileGroup = frameSummaryFileList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getFilePath));
-
             for (String filePath : frameSummaryFileGroup.keySet()) {
                 int index = filePath.lastIndexOf("\\");
                 if (index == -1) {
                     index = filePath.lastIndexOf("/");
                 }
+                String podCodeMsg = "##### 定位包（POD）: ", occCodeMsg = "##### 科学包（OCC）: ", tmCodeMsg = "##### 平台包（TM）: ";
                 String fileName = filePath.substring(index + 1);
                 msgContent.append("_________________________").append(LINE_CHANGE).append("###### ").append(fileName).append("  ").append("连续性情况:").append(LINE_CHANGE);
-
                 List<DataTransFrameLog> frameSummaryList = frameSummaryFileGroup.get(filePath);
                 if (CollectionUtil.isEmpty(frameSummaryList)) {
-                    msgContent.append("##### 定位包（POD）: 当圈未包含").append(LINE_CHANGE)
-                            .append("##### 科学包（OCC）: 当圈未包含").append(LINE_CHANGE)
-                            .append("##### 平台包（TM）: 当圈未包含").append(LINE_CHANGE);
+                    msgContent.append(podCodeMsg).append("当圈未包含").append(LINE_CHANGE)
+                            .append(occCodeMsg).append("当圈未包含").append(LINE_CHANGE)
+                            .append(tmCodeMsg).append("当圈未包含").append(LINE_CHANGE);
                 } else {
-                    String podCode = "000010", occCode = "000100", tmCode = "001000";
-                    int errorType = 2, limitSzie = 10;
                     Map<String, List<DataTransFrameLog>> frameSummaryGroup = frameSummaryList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getCode));
-                    List<DataTransFrameLog> podList = frameSummaryGroup.get(podCode);
-                    if (CollectionUtil.isEmpty(podList)) {
-                        msgContent.append("##### 定位包（POD）: 当圈未包含").append(LINE_CHANGE);
-                    } else {
-                        Map<Integer, Long> countMap = podList.stream().collect(Collectors.toMap(DataTransFrameLog::getType, DataTransFrameLog::getCount, (key1, key2) -> key2));
-                        //有错误的情况
-                        Long errorSize = countMap.get(errorType);
-                        if (ObjectUtil.isNotEmpty(errorSize)) {
-                            msgContent.append("##### 定位包（POD）:").append(LINE_CHANGE);
-                            List<BDataTransmissionFrameLog> farmeLogList = dataTransmissionFrameLogService.queryErrorLogs(dataTransmissionId, podCode, filePath, limitSzie);
-                            farmeLogList.forEach(farmeLog -> {
-                                msgContent.append("> ###### ").append(farmeLog.getPreFrameCount())
-                                        .append("[").append(farmeLog.getPreFrameAddress()).append("]")
-                                        .append(" --> ").append(farmeLog.getNextFrameCount())
-                                        .append("[").append(farmeLog.getNextFrameAddress()).append("]")
-                                        .append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
-                            });
-                            if (limitSzie == farmeLogList.size()) {
-                                msgContent.append("[查看更多](https://satmanager.qxsjcloud.com/) ").append(LINE_CHANGE);
-
-                            }
-                        } else {
-                            msgContent.append("##### 定位包（POD）: 帧连续正常").append(LINE_CHANGE);
-                        }
-                    }
-
-                    List<DataTransFrameLog> occList = frameSummaryGroup.get(occCode);
-                    if (CollectionUtil.isEmpty(occList)) {
-                        msgContent.append("##### 科学包（OCC）: 当圈未包含").append(LINE_CHANGE);
-                    } else {
-                        Map<Integer, Long> countMap = occList.stream().collect(Collectors.toMap(DataTransFrameLog::getType, DataTransFrameLog::getCount, (key1, key2) -> key2));
-                        //有错误的情况
-                        Long errorSize = countMap.get(errorType);
-                        if (ObjectUtil.isNotEmpty(errorSize)) {
-                            msgContent.append("##### 科学包（OCC）:").append(LINE_CHANGE);
-                            List<BDataTransmissionFrameLog> farmeLogList = dataTransmissionFrameLogService.queryErrorLogs(dataTransmissionId, occCode, filePath, limitSzie);
-                            farmeLogList.forEach(farmeLog -> {
-                                msgContent.append("> ###### ").append(farmeLog.getPreFrameCount())
-                                        .append("[").append(farmeLog.getPreFrameAddress()).append("]")
-                                        .append(" --> ").append(farmeLog.getNextFrameCount())
-                                        .append("[").append(farmeLog.getNextFrameAddress()).append("]")
-                                        .append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
-                            });
-                            if (limitSzie == farmeLogList.size()) {
-                                msgContent.append("[查看更多](https://satmanager.qxsjcloud.com/) ").append(LINE_CHANGE);
-                            }
-                        } else {
-                            msgContent.append("##### 科学包（OCC）: 帧连续正常").append(LINE_CHANGE);
-                        }
-                    }
-
-                    List<DataTransFrameLog> tmList = frameSummaryGroup.get(tmCode);
-                    if (CollectionUtil.isEmpty(tmList)) {
-                        msgContent.append("##### 平台包（TM）: 当圈未包含").append(LINE_CHANGE);
-                    } else {
-                        Map<Integer, Long> countMap = tmList.stream().collect(Collectors.toMap(DataTransFrameLog::getType, DataTransFrameLog::getCount, (key1, key2) -> key2));
-                        //有错误的情况
-                        Long errorSize = countMap.get(errorType);
-                        if (ObjectUtil.isNotEmpty(errorSize)) {
-                            msgContent.append("##### 平台包（TM）:");
-                            List<BDataTransmissionFrameLog> farmeLogList = dataTransmissionFrameLogService.queryErrorLogs(dataTransmissionId, tmCode, filePath, limitSzie);
-                            farmeLogList.forEach(farmeLog -> {
-                                msgContent.append("> ###### ").append(farmeLog.getPreFrameCount())
-                                        .append("[").append(farmeLog.getPreFrameAddress()).append("]")
-                                        .append(" --> ").append(farmeLog.getNextFrameCount())
-                                        .append("[").append(farmeLog.getNextFrameAddress()).append("]")
-                                        .append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
-                            });
-                            if (limitSzie == farmeLogList.size()) {
-                                msgContent.append("[查看更多](https://satmanager.qxsjcloud.com/)").append(LINE_CHANGE);
-                            }
-                        } else {
-                            msgContent.append("##### 平台包（TM）: 帧连续正常").append(LINE_CHANGE);
-                        }
-                    }
+                    String podCode = "000010", occCode = "000100", tmCode = "001000";
+                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, podCode, podCodeMsg);
+                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, occCode, occCodeMsg);
+                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, tmCode, tmCodeMsg);
                 }
-
             }
         } else {
             msgContent.append("##### 当圈未含数传帧").append(LINE_CHANGE);
@@ -193,5 +115,35 @@ public class DataTransmissionController {
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
         log.info("数传#{}，钉钉信息已生成...并推送至MQ", dataTransmissionId);
         return CommonResponse.success();
+    }
+    
+    
+    private void appendMessage(Long dataTransmissionId, Map<String, List<DataTransFrameLog>> frameSummaryGroup ,String filePath, StringBuffer msgContent, String typeCode,String msgCode) {
+        int errorType = 2, limitSzie = 10;
+        List<DataTransFrameLog> podList = frameSummaryGroup.get(typeCode);
+        if (CollectionUtil.isEmpty(podList)) {
+            msgContent.append(msgCode).append("当圈未包含").append(LINE_CHANGE);
+        } else {
+            Map<Integer, Long> countMap = podList.stream().collect(Collectors.toMap(DataTransFrameLog::getType, DataTransFrameLog::getCount, (key1, key2) -> key2));
+            //有错误的情况
+            Long errorSize = countMap.get(errorType);
+            if (ObjectUtil.isNotEmpty(errorSize)) {
+                List<BDataTransmissionFrameLog> farmeLogList = dataTransmissionFrameLogService.queryErrorLogs(dataTransmissionId, typeCode, filePath, limitSzie);
+                msgContent.append(msgCode).append(LINE_CHANGE);
+                farmeLogList.forEach(farmeLog -> {
+                    msgContent.append("> ###### ").append(farmeLog.getPreFrameCount())
+                            .append("[").append(farmeLog.getPreFrameAddress()).append("]")
+                            .append(" --> ").append(farmeLog.getNextFrameCount())
+                            .append("[").append(farmeLog.getNextFrameAddress()).append("]")
+                            .append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
+                });
+                if (limitSzie == farmeLogList.size()) {
+                    msgContent.append("[查看更多](https://satmanager.qxsjcloud.com/) ").append(LINE_CHANGE);
+                }
+            } else {
+                msgContent.append(msgCode).append("帧连续正常").append(LINE_CHANGE);
+            }
+        }
+        
     }
 }
