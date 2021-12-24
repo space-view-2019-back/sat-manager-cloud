@@ -2,12 +2,12 @@ package com.ht.cloud;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,6 +21,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
 
 /**
  * @program: sat-manager-cloud
@@ -28,7 +30,6 @@ import java.util.List;
  * @author: JiachengLai
  * @create: 2021-07-14
  **/
-
 
 @Slf4j
 @RunWith(SpringRunner.class)
@@ -40,17 +41,28 @@ public class SatCustomized23Tests {
     @Autowired
     private DataTransmissionController dataTransmissionController;
 
+    /**
+     * 数传文件处理
+     */
     @Test
-    public void test1() throws Exception {
-        String source = "E:\\Download\\QX0101_21551830_SC_20211114_231642_00000_0001.dat";
-        String output = "D:\\home\\land\\qxData\\QX01\\";
-        new DataTransmissionDataHandler(8L, 9999999L, source, output).handleFile();
-        // dataTransmissionController.handleDataTransmissionFile(8L, 9999999L, source);
-
+    public void handleDataTransmissionFile() throws Exception {
+        // File scFolder = new File("E:\\Download\\allSCData");
+        // String[] scFileNames = scFolder.list();
+        // int count = 1;
+        // for (String scFileName : scFileNames) {
+        //     log.info("当前第{}个文件", count++);
+        String source = "E:\\Download\\QX0101_21551830_SC_20211220_230817_00000_0001.dat";
+        String output = "D:\\home\\land\\qxData\\QX01\\新建文件夹";
+        // new DataTransmissionDataHandler(8L, 1468051014488821760L, source, output).handleFile();
+        dataTransmissionController.handleDataTransmissionFile(8L, 1471321871562706944L, source);
+        // }
     }
 
+    /**
+     * 23所，系统错误状态上报测试
+     */
     @Test
-    public void test2() {
+    public void errorPushTest() {
         List<ProcessStatus> processStatuses = new ArrayList<>();
         ProcessStatus processStatus = new ProcessStatus();
         processStatus.setWorkFlow("数传解析服务");
@@ -58,54 +70,51 @@ public class SatCustomized23Tests {
         processStatus.setDesc("sftp连接异常！");
         processStatuses.add(processStatus);
 
-        this.redisService.lPush(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, JacksonUtil.toJsonString(processStatus));
+        this.redisService.lPush(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, JacksonUtil.toJsonString(processStatuses));
     }
 
     /**
-     * 利用正则表达式进行数传帧数据提取
+     * 从地面站实时数传帧文件中进行数传帧数据提取
      */
     @Test
-    public void dataExtract() throws Exception {
+    public void dataExtract() {
         String[] fileNameList = new String[]{
-                "03_QX0101_9982108_OP_DTZN_1_B20211115_205118_488_0001.dat",
+                "03_QX0101_9982108_OP_DTZN_1_B20211220_212646_1019_0001.dat",
         };
 
+        CountDownLatch countDownLatch = new CountDownLatch(fileNameList.length);
         for (String fileName : fileNameList) {
-            // String fileName = "03_QX0101_9982108_OP_DTZN_1_B20211028_210517_116_0001.dat";
-            String inputPath = "E:\\Download\\" + fileName;
-            String outputPath = "E:\\Download\\" + fileName + "S";
-            BufferedInputStream bis = new BufferedInputStream(new FileInputStream(inputPath));
-            BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(outputPath));
-            int len;
-            byte[] bytes = new byte[4096];
-            String leftFrame = "";
-            int count = 0;
-            while ((len = bis.read(bytes)) != -1) {
-                String bin = leftFrame + HexUtil.bytesToBin(bytes);
-                leftFrame = "";
-                bin = bin.replaceAll("000110101100111111111100000111010100010011", ",000110101100111111111100000111010100010011");
-                String[] splits = bin.split(",");
-                for (String split : splits) {
-                    if (!split.startsWith("000110101100111111111100000111010100010011")) {
-                        /* 若不是数传帧直接跳过 */
-                        continue;
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    // String fileName = "03_QX0101_9982108_OP_DTZN_1_B20211028_210517_116_0001.dat";
+                    String inputPath = "E:\\Download\\" + fileName;
+                    String outputPath = "E:\\Download\\" + fileName + "S";
+                    BufferedInputStream bis = new BufferedInputStream(new FileInputStream(inputPath));
+                    BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(outputPath, true));
+                    int len;
+                    byte[] bytes = new byte[20698];
+                    while ((len = bis.read(bytes)) != -1) {
+                        String readHex = HexUtil.bytesToHex(bytes);
+                        Matcher matcher = RegexUtil.getMatcher("1ACFFC1D44(.{2038})", readHex);
+                        while (matcher.find()) {
+                            String group = matcher.group();
+                            bos.write(HexUtil.hexToBytes(group));
+                        }
                     }
-                    int length = split.length();
-                    if (length < 8192) {
-                        /* 残缺帧 留给下一包 */
-                        leftFrame = split;
-                    } else {
-                        /* 完整帧 截取多余部分 */
-                        String frame = StrUtil.subWithLength(split, 0, 8192);
-                        log.info("第{}帧", ++count);
-                        bos.write(HexUtil.binToBytes(frame), 0, 1024);
-                        bos.flush();
-                        // log.info(HexUtil.bin2Hex(frame));
-                    }
+                    bos.flush();
+                    bis.close();
+                    bos.close();
+                } catch (Exception e) {
+                    log.error("文件" + fileName + "数据提取失败！", e);
+                } finally {
+                    countDownLatch.countDown();
                 }
-            }
-            bis.close();
-            bos.close();
+            });
+        }
+
+        try {
+            countDownLatch.await();
+        } catch (Exception e) {
         }
     }
 }

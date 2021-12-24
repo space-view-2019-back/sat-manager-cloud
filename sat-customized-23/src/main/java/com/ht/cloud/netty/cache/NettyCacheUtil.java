@@ -4,6 +4,8 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -45,6 +47,16 @@ public class NettyCacheUtil {
      * key-卫星id value-对应的数传任务
      */
     public static Map<Long, BDataTransmissionTask> satelliteIdCurrentTaskMap = new HashMap<>();
+
+    /**
+     * 当前数传实时遥测输出文件
+     */
+    public static Map<Long, File> satelliteIdTelemetryDatFileMap = new HashMap<>();
+
+    /**
+     * 当前数传实时遥测输出流
+     */
+    public static Map<Long, FileOutputStream> satelliteIdTelemetryDatOutputStreamMap = new HashMap<>();
 
     /**
      * 数传数据处理器记录
@@ -110,6 +122,22 @@ public class NettyCacheUtil {
 
     public static void setCurrentTask(Long satelliteId, BDataTransmissionTask currentTask) {
         satelliteIdCurrentTaskMap.put(satelliteId, currentTask);
+    }
+
+    public static File getTelemetryDatFile(Long satelliteId) {
+        return satelliteIdTelemetryDatFileMap.get(satelliteId);
+    }
+
+    public static void setTelemetryDatFile(Long satelliteId, File datFile) {
+        satelliteIdTelemetryDatFileMap.put(satelliteId, datFile);
+    }
+
+    public static FileOutputStream getTelemetryDatOutputStream(Long satelliteId) {
+        return satelliteIdTelemetryDatOutputStreamMap.get(satelliteId);
+    }
+
+    public static void setTelemetryDatOutputStream(Long satelliteId, FileOutputStream fileOutputStream) {
+        satelliteIdTelemetryDatOutputStreamMap.put(satelliteId, fileOutputStream);
     }
 
     public static DataTransmissionDataHandler getHandler(Long satelliteId) {

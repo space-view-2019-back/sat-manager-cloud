@@ -3,6 +3,7 @@ package com.ht.cloud.netty.handler;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -23,6 +24,8 @@ import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -87,6 +90,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             /* 判断是否遥测帧数据 */
             String telemetryRegex = "1ACFFC1D44C1(.*)";
             Matcher matcher = RegexUtil.getMatcher(telemetryRegex, frame);
+            byte[] frameByte = HexUtil.hexToBytes(frame);
             if (matcher.find()) {
                 if (!NettyCacheUtil.getTelemetryReceivingStatus(satelliteId)) {
                     /* 设置随路遥测接收状态为正在接收 */
@@ -103,7 +107,38 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                     log.error("Redis异常，更新信息交互遥测接收时间失败！");
                 }
 
-                /* 是遥测帧数据 */
+                /* 将实时遥测记录到文件 */
+                if (ObjectUtil.isNull(NettyCacheUtil.getTelemetryDatFile(satelliteId))
+                        || ObjectUtil.isNull(NettyCacheUtil.getTelemetryDatOutputStream(satelliteId))) {
+                    /* 若dat文件或输出流为空，则新创建 */
+                    BDataTransmissionTask task = NettyCacheUtil.getCurrentTask(satelliteId);
+                    String datFileName = String.format(
+                            "realtimeFrameData_%s_%s_%s.dat"
+                            , task.getId()
+                            , DateUtil.format(task.getScheduledStartTime(), "yyyyMMddHHmmss")
+                            , RandomUtil.randomInt(10000));
+                    File datFile = new File(System.getProperty("java.io.tmpdir") + File.separator + datFileName);
+                    FileOutputStream outputStream = null;
+                    // 创建文件
+                    try {
+                        datFile.createNewFile();
+                        outputStream = new FileOutputStream(datFile, true);
+                    } catch (Exception e) {
+                        log.error("实时数传中遥测帧dat文件或输出流创建失败！");
+                    }
+                    // 记录到cache
+                    NettyCacheUtil.setTelemetryDatFile(satelliteId, datFile);
+                    NettyCacheUtil.setTelemetryDatOutputStream(satelliteId, outputStream);
+                } else {
+                    /* dat文件与输出流都不为空，记录遥测帧数据到文件中 */
+                    try {
+                        NettyCacheUtil.getTelemetryDatOutputStream(satelliteId).write(frameByte);
+                    } catch (IOException e) {
+                        log.error("实时数传中遥测帧dat输出流写入失败！");
+                    }
+                }
+
+                /* 实时遥测帧数据发送到遥测微服务解析 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
                 TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true, true, true);
                 ServiceUtil.serviceUtil.rocketMQTemplate.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData), String.valueOf(IdUtil.getSnowflake(1, 1).nextId()));
@@ -111,7 +146,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
             /* 数传帧解析 */
             try {
-                NettyCacheUtil.getHandler(satelliteId).handleFrame(HexUtil.hexToBytes(frame));
+                NettyCacheUtil.getHandler(satelliteId).handleFrame(frameByte);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -290,7 +325,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         Long satelliteId = this.client.getProviderTcp().getSatelliteId();
         Long taskId = NettyCacheUtil.getCurrentTask(satelliteId).getId();
 
-        // 记录遥测结束时间
+        /* 记录遥测结束时间 */
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime endTime = now.minusSeconds(this.receiveEndJudgeTime * 10);
         ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
@@ -303,13 +338,33 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         // 解析结束
         NettyCacheUtil.getHandler(satelliteId).finish();
 
+        /* 数传解析结束后更改文件名为指定格式，并发送到达通知 */
         ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
 
-        // 重置状态
+        /* 结束实时数传遥测帧的记录并上传到OBS上 */
+        FileOutputStream outputStream = NettyCacheUtil.getTelemetryDatOutputStream(satelliteId);
+        if (ObjectUtil.isNotNull(outputStream)) {
+            try {
+                outputStream.close();
+            } catch (IOException e) {
+                log.error("实时数传中遥测帧dat输出流关闭失败！");
+            }
+        }
+        File datFile = NettyCacheUtil.getTelemetryDatFile(satelliteId);
+        if (ObjectUtil.isNotNull(datFile)) {
+            String datFileName = datFile.getName();
+            String bucketFilePath = "realtime_frame_dat/" + datFileName;
+            HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, datFile);
+            log.info("实时数传中遥测帧dat文件已上传到OBS，文件名{}", datFileName);
+        }
+
+        /* 重置状态 */
         NettyCacheUtil.setReceiveStartTime(satelliteId, null);
         NettyCacheUtil.setReaderIdleCount(satelliteId, 0);
         NettyCacheUtil.setCurrentTask(satelliteId, null);
         NettyCacheUtil.setHandler(satelliteId, null);
+        NettyCacheUtil.setTelemetryDatFile(satelliteId, null);
+        NettyCacheUtil.setTelemetryDatOutputStream(satelliteId, null);
 
         log.info("{}触发文件解析,数据接收结束时间{}", this.client.getProviderTcp().getTcpDesc(), endTime);
 
