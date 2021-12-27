@@ -16,7 +16,7 @@
 			b_ding_talk_robot sdt
 		inner join r_satellite_ding_robot rdt 
 		on rdt.satellite_id = #{satelliteId}
-		and sdt.level = #{level}
+		and sdt.msg_types ~  #{type}
 		and sdt.status = true
 		and sdt.id = rdt.ding_robot_id 
 		and sdt.is_test = #{isTest}

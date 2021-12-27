@@ -38,7 +38,7 @@ public class RobotHelperUtil {
      * 消息类型
      */
     private static final String MSG_TYPE_MARKDOWN = "markdown";
-
+    
     /**
      * 调用钉钉SDK发送钉钉消息
      * 
@@ -73,12 +73,12 @@ public class RobotHelperUtil {
                 }
             }
         }
-        if (msg.getIsAtAll() || robot.getLevel().equals(1)) {
+        /* if (AT_ALL.equals(robot.getLevel())) {
             // @all
             OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
             at.setIsAtAll(true);
             request.setAt(at);
-        }
+        }*/
         OapiRobotSendRequest.Markdown markdown = new OapiRobotSendRequest.Markdown();
         markdown.setTitle(msg.getTitle());
         markdown.setText(markdownText.toString());

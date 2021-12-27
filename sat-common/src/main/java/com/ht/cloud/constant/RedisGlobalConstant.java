@@ -95,10 +95,17 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INFORMATION_BPARAM_SATELLITE_ID_PARA_CODE = "SMC:INFORMATION:BPARAM:SATELLITEID:%s:PARACODE:%s";
 
     /**
-     * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人级别
+     * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人信息类型
      */
-    public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:LEVEL:%s";
+    public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:MSG_TYPE:%s";
 
+    
+    /**
+     * 钉钉机器人TOKEN缓存信息 卫星ID
+     */
+    public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN = "SMC:INFORMATION:DINGTALKROBOT:TOKEN:%s";
+
+    
     /**
      * key - Provider Id ,供应商接口格式配置
      */

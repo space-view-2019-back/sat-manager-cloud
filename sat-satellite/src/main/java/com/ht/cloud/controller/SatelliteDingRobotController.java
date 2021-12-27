@@ -1,11 +1,10 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,17 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BDingTalkRobot;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RSatelliteDingRobot;
 import com.ht.cloud.service.IBConstellationService;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRSatelliteDingRobotService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
 
 @RestController
 @RequestMapping("satelliteDingRobot")
@@ -42,7 +38,6 @@ public class SatelliteDingRobotController {
     private IBSatelliteService satelliteService;
     @Autowired
     private IBConstellationService constellationService;
-
 
     /**
      * 查询与卫星ID关联的钉钉机器列表
@@ -83,14 +78,20 @@ public class SatelliteDingRobotController {
             if(count < 1) {
                 dingTalkRobotService.lambdaUpdate().eq(BDingTalkRobot::getId, rBot.getDingRobotId()).remove();
             }
-            clearRobotCache(rBot.getSatelliteId(),robot.getLevel());
+            clearRobotCache(rBot.getSatelliteId(),robot.getMsgTypes());
         }
         return CommonResponse.success();
     }
     
-    private void  clearRobotCache(Long satelliteId ,Integer level) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
-            satelliteId, level);
-        redisService.del(redisKey);
+    
+    private void  clearRobotCache(Long satelliteId ,String msgTypes) {
+        String[] typeArray =  msgTypes.split(SystemGlobalConstant.COMMA);
+        for (String type : typeArray) {
+            if(StringUtils.isNotBlank(type)) {
+                String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE,
+                    satelliteId, type);
+                redisService.del(redisKey);
+            }
+        }
     }
 }

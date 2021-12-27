@@ -15,6 +15,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dao.mapper.BDingTalkRobotMapper;
 import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.service.IBDingTalkRobotService;
@@ -82,7 +83,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
      * @return
      */
     private synchronized BDingTalkRobot getSDingTalkRobot(DingTalkMessage msg) {
-        List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getLevel());
+        List<BDingTalkRobot> robotList = getDingTalkRobot(msg.getSatelliteId(), msg.getType());
         if(CollectionUtil.isEmpty(robotList)) {
             return new BDingTalkRobot();
         }
@@ -103,13 +104,14 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
         return null;
     }
 
-    private List<BDingTalkRobot> getDingTalkRobot(Long satelliteId, Integer level) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
-            satelliteId, level);
+    private List<BDingTalkRobot> getDingTalkRobot(Long satelliteId, Integer type) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE,
+            satelliteId, type);
         Object robotObj = redisTemplate.opsForValue().get(redisKey);
         if (ObjectUtils.isEmpty(robotObj)) {
             boolean isTestMode = ServiceUtil.util.isTest();
-            List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, level,isTestMode);
+            String queryType = String.format(SystemGlobalConstant.COMMA_FMT, type);
+            List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, queryType,isTestMode);
             long timeout = 60 * 24; //存放1天
             if(CollectionUtil.isEmpty(robotList)) {
                 timeout = 2;

@@ -62,6 +62,12 @@ public class BDingTalkRobot implements Serializable {
     private Boolean isTest;
     
     /**
+     * 支持的信息类型
+     * DingTalkLogEnum
+     */
+    private String msgTypes;
+    
+    /**
      * 卫星ID
      */
     @TableField(exist = false)

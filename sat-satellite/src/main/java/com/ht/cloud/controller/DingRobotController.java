@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.ObjectUtils;
@@ -18,10 +19,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RSatelliteDingRobot;
 import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -30,6 +33,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.vo.DingTalkMessageType;
 
 import cn.hutool.core.collection.CollectionUtil;
 
@@ -75,6 +79,16 @@ public class DingRobotController {
 		IPage<BDingTalkRobot> queryList = dingTalkRobotService.listWithDetailPaging(pageInfo, queryWrapper);
 		return CommonResponse.success(queryList);
 	}
+	
+	@ResponseBody
+    @RequestMapping(value = "/msgTypeList", method = { RequestMethod.POST, RequestMethod.GET })
+    public CommonResponse<Object> msgTypeList() {
+	    List<DingTalkMessageType> list = new ArrayList<>();
+	    for(DingTalkLogEnum  enums:DingTalkLogEnum.values() ) {
+	        list.add(new DingTalkMessageType(enums.getValue(), enums.getDesc()));
+	    }
+        return CommonResponse.success(list);
+    }
 
 	/**
 	 * 添加或者修改钉钉机器人
@@ -102,8 +116,8 @@ public class DingRobotController {
 		if (StringUtils.isEmpty(data.getRemark())) {
 			return CommonResponse.validateError("remark不能为空!");
 		}
-		if (ObjectUtils.isEmpty(data.getLevel())) {
-			return CommonResponse.validateError("level不能为空!");
+		if (StringUtils.isEmpty(data.getMsgTypes())) {
+			return CommonResponse.validateError("msgTypes不能为空!");
 		}
 		boolean isAdd = ObjectUtils.isEmpty(data.getId());
 		if (!isAdd && ObjectUtils.isEmpty(data.getStatus())) {
@@ -111,6 +125,17 @@ public class DingRobotController {
 		}
 		if (isAdd) {
 			data.setStatus(true);
+		}
+        String[] typeArray = data.getMsgTypes().split(SystemGlobalConstant.COMMA);
+        for (String type : typeArray) {
+            if (StringUtils.isNotBlank(type) && null == DingTalkLogEnum.getEntityByCode(Integer.valueOf(type))) {
+                return CommonResponse.validateError("msgTypes错误! "+type);
+            }
+        }
+		String end = data.getMsgTypes().substring(data.getMsgTypes().length()-1);
+		if(!SystemGlobalConstant.COMMA.equals(end)) {
+		    String queryType = String.format(SystemGlobalConstant.COMMA_FMT, data.getMsgTypes());
+		    data.setMsgTypes(queryType);
 		}
 		// 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_MANAGE, data,
@@ -126,16 +151,21 @@ public class DingRobotController {
 		List<RSatelliteDingRobot> rLIst =  satelliteDingRobotService.lambdaQuery().select(RSatelliteDingRobot::getSatelliteId).eq(RSatelliteDingRobot::getDingRobotId,data.getId()).list();
 		if(CollectionUtil.isNotEmpty(rLIst)) {
 		    rLIst.forEach(item->{
-	            clearRobotCache(item.getSatelliteId(),data.getLevel());
+	            clearRobotCache(item.getSatelliteId(),data.getMsgTypes());
 	        }); 
 		}
 		return CommonResponse.success();
 	}
 	
-	private void  clearRobotCache(Long satelliteId ,Integer level) {
-	    String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_LEVEL,
-	        satelliteId, level);
-	    redisService.del(redisKey);
+	private void  clearRobotCache(Long satelliteId ,String msgTypes) {
+	    String[] typeArray =  msgTypes.split(SystemGlobalConstant.COMMA);
+	    for (String type : typeArray) {
+	        if(StringUtils.isNotBlank(type)) {
+	            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE,
+	                satelliteId, type);
+	            redisService.del(redisKey);
+	        }
+        }
 	}
 
 	/**
@@ -156,7 +186,7 @@ public class DingRobotController {
 		// 移除关联表数据
 		satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, rRobotId ).remove();
 		dingTalkRobotService.removeById(rRobotId);
-		clearRobotCache(dbEty.getSatelliteId(),dbEty.getLevel());
+		clearRobotCache(dbEty.getSatelliteId(),dbEty.getMsgTypes());
 		// 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_REMOVE, dbEty,
             dbEty.getId(), dbEty.getSatelliteId());

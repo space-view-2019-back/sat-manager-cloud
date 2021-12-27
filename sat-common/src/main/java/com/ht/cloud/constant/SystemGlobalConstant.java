@@ -8,6 +8,8 @@ public class SystemGlobalConstant {
     
     public static final String COMMA = ",";
     
+    public static final String COMMA_FMT = ",%s,";
+    
     /* 卫星入境提前多久提示(min) */
     public static final Integer MIN_AHEAD_OF_SCHEDULE = 10;
     
