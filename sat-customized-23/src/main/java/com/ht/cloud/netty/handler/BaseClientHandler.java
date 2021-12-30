@@ -80,7 +80,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
         /* 数传接收开始处理事件 */
         if (!NettyCacheUtil.getReceivingStatus(satelliteId)) {
-            this.onReceiveBegin();
+            try {
+                this.onReceiveBegin();
+            } catch (Exception e) {
+                log.error(this.client.getProviderTcp().getTcpDesc() + "数传数据接收开始失败", e);
+            }
         }
 
         /* 处理数传帧 */
@@ -158,8 +162,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.info("{}netty异常，{}", this.client.getProviderTcp().getTcpDesc(), cause.getMessage());
-        cause.printStackTrace();
+        log.error("{}netty异常，{}", this.client.getProviderTcp().getTcpDesc(), cause);
     }
 
     @Override
@@ -216,7 +219,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 log.info("{}接收完毕计时{}/{},开始时间为{}", this.client.getProviderTcp().getTcpDesc(), readerIdleCount, this.receiveEndJudgeTime, formattedStartTime);
             } else {
                 /* 数传数据接收结束 */
-                this.onReceiveFinish();
+                try {
+                    this.onReceiveFinish();
+                } catch (Exception e) {
+                    log.error(this.client.getProviderTcp().getTcpDesc() + "数传数据接收结束失败", e);
+                }
             }
         }
     }
@@ -231,7 +238,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 数传接收开始
      */
-    private void onReceiveBegin() {
+    private void onReceiveBegin() throws Exception {
         Long satelliteId = this.client.getProviderTcp().getSatelliteId();
         /* 设置数传状态为接收开始 && 重置接收空闲计数 */
         NettyCacheUtil.setReceivingStatus(satelliteId, true);
@@ -321,7 +328,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
     /**
      * 实时数传结束（未收到数据一段时间）
      */
-    private void onReceiveFinish() {
+    private void onReceiveFinish() throws Exception {
         Long satelliteId = this.client.getProviderTcp().getSatelliteId();
         Long taskId = NettyCacheUtil.getCurrentTask(satelliteId).getId();
 

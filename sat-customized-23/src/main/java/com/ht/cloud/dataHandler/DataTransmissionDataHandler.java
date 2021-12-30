@@ -550,6 +550,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         try {
             outputStream.write(bytes);
         } catch (Exception e) {
+            this.initOutputEnvironment();
             log.error("数传任务" + super.dataTransmissionTaskId + "分类数据写入失败！", e);
         }
     }

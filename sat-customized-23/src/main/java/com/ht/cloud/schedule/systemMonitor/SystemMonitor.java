@@ -1,7 +1,6 @@
 package com.ht.cloud.schedule.systemMonitor;
 
 import cn.hutool.core.date.DateUtil;
-import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.schedule.systemMonitor.bo.*;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerDisk;
@@ -61,9 +60,9 @@ public class SystemMonitor {
         MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
         headers.setContentType(type);
         headers.add("Accept", MediaType.APPLICATION_JSON.toString());
-        log.info("最终上报数据：{}", JSON.toJSONString(systemStatus));
+        // log.info("最终上报数据：{}", JSON.toJSONString(systemStatus));
         String result = restTemplate.postForObject("http://172.16.13.1:8083/monitor/receive-sysinfo", systemStatus, String.class);
-        log.info("调用系统状态上报接口，返回值{}", result);
+        // log.info("调用系统状态上报接口，返回值{}", result);
     }
 
     private Performance getPerformance() {
@@ -86,7 +85,7 @@ public class SystemMonitor {
         long totalCpu = user + nice + cSys + idle + iowait + irq + softirq + steal;
         double cpuUsage = (user * 100.0) / totalCpu;
         performance.setCpuUsage(cpuUsage);
-        log.info("当前CPU使用率：{}%", cpuUsage);
+        // log.info("当前CPU使用率：{}%", cpuUsage);
 
         /* 内存使用率 */
         GlobalMemory globalMemory = hal.getMemory();
@@ -94,7 +93,7 @@ public class SystemMonitor {
         long available = globalMemory.getAvailable();
         double memUsage = ((total - available) * 100.0) / total;
         performance.setMemoryUsage(memUsage);
-        log.info("当前内存使用率：{}%", memUsage);
+        // log.info("当前内存使用率：{}%", memUsage);
 
         // /* 执行获取系统信息脚本 */
         // List<String> monitorRaidSh = new ArrayList<String>() {{
@@ -136,24 +135,24 @@ public class SystemMonitor {
         /* Raid监视数据 */
         List<RaidMonitorParam> raidMonitorParams = ListenerRaid.get();
         performance.setRaidMonitorParams(raidMonitorParams);
-        log.info("RaidMonitorParams状况：{}", JSON.toJSONString(raidMonitorParams));
+        // log.info("RaidMonitorParams状况：{}", JSON.toJSONString(raidMonitorParams));
 
         /* Disk监视数据 */
         List<DiskMonitorParam> diskMonitorParams = ListenerDisk.get();
         performance.setDiskMonitorParams(diskMonitorParams);
-        log.info("RaidMonitorParams状况：{}", JSON.toJSONString(diskMonitorParams));
+        // log.info("RaidMonitorParams状况：{}", JSON.toJSONString(diskMonitorParams));
 
         /* Net监视数据 */
         List<NetMonitorParam> netMonitorParams = ListenerNet.get();
         performance.setNetMonitorParams(netMonitorParams);
-        log.info("NetMonitorParams状况：{}", JSON.toJSONString(netMonitorParams));
+        // log.info("NetMonitorParams状况：{}", JSON.toJSONString(netMonitorParams));
 
         /* threadNum监视数据 */
         Integer threadNum = ListenerThreadNum.get();
         performance.setThreadNum(threadNum);
-        log.info("ThreadNum状况：{}", threadNum);
+        // log.info("ThreadNum状况：{}", threadNum);
 
-        log.info("最终上报performance->{}", JSON.toJSONString(performance));
+        // log.info("最终上报performance->{}", JSON.toJSONString(performance));
         return performance;
     }
 
