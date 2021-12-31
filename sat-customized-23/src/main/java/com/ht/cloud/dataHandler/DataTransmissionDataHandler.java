@@ -240,9 +240,12 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         int playbackSign = Integer.parseInt(ByteUtil.getBits(buf, super.playbackFlagConfig.getBitOffset(), super.playbackFlagConfig.getBitLength()), 2);
 
         /* 获取回放地址 */
-        Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
-        Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
-        String playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
+        String playbackAddress = null;
+        if (ObjectUtil.isNotNull(super.playbackAddressConfig)) {
+            Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
+            Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
+            playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
+        }
 
         /* 生成当前帧对象 */
         DataTransmissionFrame currentFrame = new DataTransmissionFrame();

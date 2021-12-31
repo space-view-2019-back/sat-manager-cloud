@@ -27,7 +27,6 @@ public class ListenerDisk {
         String diskPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorDiskFilePath");
         ListenerDisk LD = new ListenerDisk();
         List<DiskMonitorParam> list = LD.listenerDisk(diskPath, "123456", "GK01");
-        System.out.println(list.toString());
         return list;
     }
 
