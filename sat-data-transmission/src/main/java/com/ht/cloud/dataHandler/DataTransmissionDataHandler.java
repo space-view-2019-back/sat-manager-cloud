@@ -371,8 +371,11 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     frameLog.setType(3);
                 }
             } else {
-                // 一个帧地址可以存64帧
-                long maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+                long maxDValue = Long.MAX_VALUE;
+                if (ObjectUtil.isNotNull(preAddress) && ObjectUtil.isNotNull(currentAddress)) {
+                    // 一个帧地址可以存64帧
+                    maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+                }
 
                 if (dValue > maxDValue) {
                     // 如果帧计数差值>理论最大差值，设为错误帧
@@ -383,7 +386,11 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             frameLog.setFrameCountDifferentValue(dValue);
         } else {
             dValue = Math.abs(currentFrameCount - preFrameCount - 1);
-            long maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+
+            long maxDValue = Long.MAX_VALUE;
+            if (ObjectUtil.isNotNull(preAddress) && ObjectUtil.isNotNull(currentAddress)) {
+                maxDValue = (Math.abs(Long.parseLong(preAddress, 16) - Long.parseLong(currentAddress, 16)) + 1) << 6;
+            }
 
             if (dValue > maxDValue) {
                 // 如果帧计数差值>理论最大差值，考虑是复位
