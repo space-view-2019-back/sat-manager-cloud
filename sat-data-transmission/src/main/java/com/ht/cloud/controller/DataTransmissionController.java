@@ -1,9 +1,16 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dataHandler.FileDataTransmissionDataHandler;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.regex.Matcher;
 
 /**
  * @program: sat-manager-cloud
@@ -26,11 +35,96 @@ public class DataTransmissionController {
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
+    @Autowired
+    private IBStationService stationService;
+
     /**
      * 处理数传数据
      */
     @RequestMapping(value = "/handleDataTransmissionFile")
     public CommonResponse<Object> handleDataTransmissionFile(Long satelliteId, Long taskId, String sourceFilePath, String outputFolderPath) {
+        Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
+        if (!matcher.find()) {
+            return CommonResponse.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
+        }
+        LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
+
+        File outputFolder = new File(outputFolderPath);
+        if (!outputFolder.exists()) {
+            outputFolder.mkdirs();
+        }
+
+        /* 获取站点信息 */
+        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        BStation station = null;
+        if (matcher.find()) {
+            /* 若文件名中存在站点标识 */
+            String bitMark = matcher.group(1);
+            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
+            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
+            if (CollectionUtil.isNotEmpty(stations)) {
+                station = stations.get(0);
+                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+            } else {
+                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+            }
+        }
+
+        /* 获取对应的数传任务 */
+        BDataTransmissionTask transmissionTask;
+        int threshold = 30;
+        if (taskId == null) {
+            /* taskId为空的情况是解文件数传 */
+            List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
+                    .eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                    .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
+                    .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
+                    .list();
+
+            if (CollectionUtil.isEmpty(transmissionTasks)) {
+                LocalDateTime taskEndTime = taskStartTime.plusMinutes(30);
+                LocalDateTime now = LocalDateTime.now();
+                BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
+                taskId = IdUtil.getSnowflake(1, 1).nextId();
+                dataTransmissionTask.setId(taskId);
+                dataTransmissionTask.setScheduledStartTime(taskStartTime);
+                dataTransmissionTask.setScheduledEndTime(taskEndTime);
+                dataTransmissionTask.setScheduledDuration(1800);
+                dataTransmissionTask.setActualStartTime(taskStartTime);
+                dataTransmissionTask.setActualEndTime(taskEndTime);
+                dataTransmissionTask.setActualDuration(1800);
+                dataTransmissionTask.setMaxElevation(0.0F);
+                dataTransmissionTask.setMinElevation(0.0F);
+                dataTransmissionTask.setDescription("数传文件解析自动创建的圈次");
+                dataTransmissionTask.setSatelliteId(satelliteId);
+                dataTransmissionTask.setUpdateTime(now);
+                dataTransmissionTask.setCreateTime(now);
+                dataTransmissionTask.setDatFileParseFlag(0);
+                dataTransmissionTask.setInstructionSendFlag(0);
+                dataTransmissionTask.setDatFilePath(sourceFilePath);
+                if (ObjectUtil.isNotNull(station)) {
+                    dataTransmissionTask.setStationId(station.getId());
+                }
+                this.dataTransmissionTaskService.save(dataTransmissionTask);
+                String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务，已自动创建对应任务";
+                log.info(errorInfo);
+                transmissionTask = dataTransmissionTask;
+            } else {
+                transmissionTask = transmissionTasks.get(0);
+                taskId = transmissionTask.getId();
+                this.dataTransmissionTaskService.lambdaUpdate()
+                        .eq(BDataTransmissionTask::getId, taskId)
+                        .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
+                        .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(30))
+                        .set(BDataTransmissionTask::getActualDuration, 1800)
+                        .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                        .update();
+            }
+        } else {
+            /* 这种情况是解实时数传帧 */
+            transmissionTask = this.dataTransmissionTaskService.getById(taskId);
+        }
+
         /* 将datFile状态置为解析中 */
         this.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, taskId)
@@ -40,10 +134,11 @@ public class DataTransmissionController {
                 .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
 
-        FileDataTransmissionDataHandler dataHandler = new FileDataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
+        DataTransmissionDataHandler dataHandler = new DataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
         /* 数传文件解析 */
         try {
-            dataHandler.startHandle();
+            dataHandler.handleFile();
+
             /* 将datFile状态置为解析成功 */
             this.dataTransmissionTaskService.lambdaUpdate()
                     .eq(BDataTransmissionTask::getId, taskId)
@@ -58,8 +153,27 @@ public class DataTransmissionController {
                     .set(BDataTransmissionTask::getDatFileParseFlag, 3)
                     .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                     .update();
+            log.error("数传文件{}解析失败", sourceFilePath);
             return CommonResponse.error(e.getMessage());
         }
+
+        /* 文件名中获取不到地面站，尝试从任务中获取地面站 */
+        if (ObjectUtil.isNull(station)) {
+            /* 若文件名中无站点标识 */
+            log.info("检测到数传文件名中不存在地面站标识！");
+            Long stationId = transmissionTask.getStationId();
+            station = this.stationService.getById(stationId);
+        }
+
+        /* 文件名与任务中均无地面站，设地面站为未知 */
+        if (ObjectUtil.isNull(station)) {
+            station = new BStation();
+            station.setName("未知");
+            station.setEnName("unknown");
+            station.setLongitude(0.0D);
+            station.setLatitude(0.0D);
+        }
+
         return CommonResponse.success();
     }
 }

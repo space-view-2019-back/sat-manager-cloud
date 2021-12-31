@@ -33,6 +33,9 @@ public class ServiceUtil {
     @Autowired
     public IDEnumerateService enumerateService;
 
+    @Autowired
+    public IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;

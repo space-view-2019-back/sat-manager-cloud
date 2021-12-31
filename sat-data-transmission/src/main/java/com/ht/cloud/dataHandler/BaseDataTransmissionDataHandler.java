@@ -102,7 +102,7 @@ public class BaseDataTransmissionDataHandler {
     }
 
     /**
-     * 获取遥测数据解析规则
+     * 获取数传数据解析规则
      */
     private void loadDataTransmissionFrameConfigs() {
         /* 从缓存中获取对应卫星的所有数传帧配置 */
