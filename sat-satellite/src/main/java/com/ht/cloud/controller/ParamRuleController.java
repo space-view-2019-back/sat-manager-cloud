@@ -70,7 +70,7 @@ public class ParamRuleController {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少参数id");
         } else if (null == bParamRule.getRuleType()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读类型");
-        } else if (null == bParamRule.getRuleDesc()) {
+        } else if (StringUtils.isAllBlank(bParamRule.getRuleDesc())) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读描述");
         } else if (null == bParamRule.getSatelliteId()) {
             return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少卫星id");
@@ -96,7 +96,7 @@ public class ParamRuleController {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少参数id");
                     } else if (null == associateRule.getRuleType()) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读类型");
-                    } else if (null == associateRule.getRuleDesc()) {
+                    } else if (StringUtils.isAllBlank(associateRule.getRuleDesc())) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读描述");
                     } else if (null == associateRule.getSatelliteId()) {
                         return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少卫星id");
