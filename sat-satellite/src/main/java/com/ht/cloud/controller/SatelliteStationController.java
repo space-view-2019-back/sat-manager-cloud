@@ -76,7 +76,7 @@ public class SatelliteStationController {
      */
     @RequestMapping(value = "/deleteSatelliteStation")
     public CommonResponse<String> deleteSatelliteStation(String satelliteStation, HttpServletRequest request) {
-        RSatelliteStation satelliteStation1 = JacksonUtil.parseObject(satelliteStation,RSatelliteStation.class);
+        RSatelliteStation satelliteStation1 = JacksonUtil.parseObject(satelliteStation, RSatelliteStation.class);
         try {
             Long userId = AuthUtil.getUserInfo(request).getId();
             SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
@@ -84,12 +84,12 @@ public class SatelliteStationController {
             Long stationId = satelliteStation1.getStationId();
             //查询数据库中是否有对应的卫星和地面站,若无则返回错误信息,有则新增或修改
             BSatellite bSatellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
-            if (null == bSatellite){
+            if (null == bSatellite) {
                 return CommonResponse.error("卫星id错误");
             }
             BStation station = stationService.lambdaQuery().eq(BStation::getId, stationId).one();
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId())
-                    .eq(RSatelliteStation::getStationId,station.getId())
+                    .eq(RSatelliteStation::getStationId, station.getId())
                     .remove();
             //记录日志
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_SATTION_DISCONNECT, user.getUsername() + "解除卫星:" + bSatellite.getCnName() + " 和地面站:" + station.getName() + " 的关联", satelliteId, satelliteId);
@@ -127,11 +127,19 @@ public class SatelliteStationController {
         /* 获取卫星有权限的地面站id */
         Set<Long> satelliteStationId = satelliteStationService.lambdaQuery().eq(RSatelliteStation::getSatelliteId, satelliteId).list()
                 .stream().map(RSatelliteStation::getStationId).collect(Collectors.toSet());
+
         /* 获取当前已启用的地面站 */
         List<BStation> stations = stationService.lambdaQuery().eq(BStation::getStatus, true).list();
         List<Long> enabledStationIds = stations.stream().map(BStation::getId).collect(Collectors.toList());
+
         /* 取交集 */
         satelliteStationId.retainAll(enabledStationIds);
+
+        /* 判断卫星是否有可用地面站 */
+        if (CollectionUtil.isEmpty(satelliteStationId)) {
+            return CommonResponse.error(String.format("卫星不存在可用%s地面站！", functions));
+        }
+
         /* 获取符合任务条件的地面站频段详情 */
         List<RStationDetail> allStationDetails = new ArrayList<>();
         Arrays.asList(functions.split("\\|")).forEach(function -> {

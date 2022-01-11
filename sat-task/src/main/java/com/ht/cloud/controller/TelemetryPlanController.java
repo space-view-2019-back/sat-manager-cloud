@@ -1,26 +1,7 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.Streams.ArrayCollector;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
@@ -31,41 +12,14 @@ import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BCaretakerPlanManaage;
-import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.BProviderServiceNotify;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.SScheduleJob;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
-import com.ht.cloud.service.IBCaretakerPlanManaageService;
-import com.ht.cloud.service.IBFrameDataService;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBProviderServiceNotifyService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISRoleService;
-import com.ht.cloud.service.ISScheduleJobService;
-import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
@@ -73,8 +27,16 @@ import com.ht.cloud.vo.TaskPlanVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyDetailVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyVo;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.Streams.ArrayCollector;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
 
-import cn.hutool.core.collection.CollectionUtil;
+import javax.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 测控计划Controller
@@ -110,12 +72,12 @@ public class TelemetryPlanController {
     @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
     @Autowired
-    private IBSatelliteService  satelliteService;
+    private IBSatelliteService satelliteService;
     @Autowired
     private RocketMQService rocketMQService;
-    
+
     private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
-    
+
     @Autowired
     private IBFrameDataService frameDataService;
 
@@ -126,25 +88,23 @@ public class TelemetryPlanController {
         if (CollectionUtils.isEmpty(taskPlanList)) {
             return CommonResponse.error("任务规划列表不能为空！！");
         }
-        
-        taskPlanList.sort((a,b)->{
-            return a.getScheduledStartTime().compareTo(b.getScheduledStartTime());
-        });
-        
+
+        taskPlanList.sort(Comparator.comparing(TaskPlanVo::getScheduledStartTime));
+
         Long mergeId = orderlyIdGenerator.nextId(this);
-        Map<Long,Long> mergeIdMap = new HashMap<>();
+        Map<Long, Long> mergeIdMap = new HashMap<>();
         for (int index = 0; index < taskPlanList.size(); index++) {
             TaskPlanVo item = taskPlanList.get(index);
             //手动合并，直接替换ID
-            if(ObjectUtils.isNotEmpty(item.getMergeId())) {
-                if(null == mergeIdMap.get(item.getMergeId())) {
+            if (ObjectUtils.isNotEmpty(item.getMergeId())) {
+                if (null == mergeIdMap.get(item.getMergeId())) {
                     mergeIdMap.put(item.getMergeId(), mergeId);
                     mergeId = orderlyIdGenerator.nextId(this);
                 }
                 item.setMergeId(mergeIdMap.get(item.getMergeId()));
             }
         }
-        
+
         // 从缓存中拿取所有的卫星缓存
         Map<Object, Object> satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
         StringBuffer info = new StringBuffer();
@@ -390,49 +350,45 @@ public class TelemetryPlanController {
         saveTelemetryPlan(taskPlan, satellite, stationDetailList.get(0), curUserId);
         return CommonResponse.success();
     }
-    
-    
+
+
     /**
      * 合并圈次
      */
     @RequestMapping("/merge")
-    public CommonResponse<Object> merge(HttpServletRequest request, @RequestParam Long receiveStationId, @RequestParam Long sendStationId,Long[] mergeIds) {
-        if (null == receiveStationId 
-            || null == sendStationId) {
+    public CommonResponse<Object> merge(HttpServletRequest request, @RequestParam Long receiveStationId, @RequestParam Long sendStationId, Long[] mergeIds) {
+        if (null == receiveStationId
+                || null == sendStationId) {
             return CommonResponse.error("测控接收/指令发送 地面站必须填写！！");
         }
-        
+
         if (null == mergeIds
-            || mergeIds.length <= 1) {
+                || mergeIds.length <= 1) {
             return CommonResponse.error("合并圈次最低为2圈！！");
         }
         List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, mergeIds)
-            .isNull(BTelemetryPlan::getMergeDetail)
-            .isNull(BTelemetryPlan::getActualStartTime)
-            .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
-        if(planList.size() != mergeIds.length) {
+                .isNull(BTelemetryPlan::getMergeDetail)
+                .isNull(BTelemetryPlan::getActualStartTime)
+                .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+        if (planList.size() != mergeIds.length) {
             return CommonResponse.error("合并圈次ID错误！！");
         }
-        BTelemetryPlan firstEty =  planList.get(0);
+        BTelemetryPlan firstEty = planList.get(0);
         BTelemetryPlan ety = new BTelemetryPlan();
-        planList.forEach(item->{
+        planList.forEach(item -> {
             item.setReceiveStation(stationService.getById(item.getReceiveStationId()));
             item.setSendStation(stationService.getById(item.getSendStationId()));
             item.setSatellite(satelliteService.getById(item.getSatelliteId()));
         });
-        
-        planList.sort((item1,item2)->{
-            return Double.valueOf(item2.getMaxElevation()).compareTo(Double.valueOf(item1.getMaxElevation()));
-        });
+
+        planList.sort((item1, item2) -> Double.valueOf(item2.getMaxElevation()).compareTo(Double.valueOf(item1.getMaxElevation())));
         //最大
         ety.setMaxElevation(planList.get(0).getMaxElevation());
-        
-        planList.sort((item1,item2)->{
-            return Double.valueOf(item1.getMinElevation()).compareTo(Double.valueOf(item2.getMinElevation()));
-        });
+
+        planList.sort(Comparator.comparing(item -> Double.valueOf(item.getMinElevation())));
         ety.setMinElevation(planList.get(0).getMinElevation());
-        
-        planList.sort((item1,item2)->{
+
+        planList.sort((item1, item2) -> {
             return item2.getScheduledEndTime().compareTo(item1.getScheduledEndTime());
         });
         ety.setScheduledEndTime(planList.get(0).getScheduledEndTime());
@@ -442,33 +398,31 @@ public class TelemetryPlanController {
         ety.setReceiveStationId(receiveStationId);
         ety.setSendStationId(sendStationId);
         ety.setPlanType(1);
-        planList.sort((item1,item2)->{
-            return item1.getScheduledStartTime().compareTo(item2.getScheduledStartTime());
-        });
+        planList.sort(Comparator.comparing(BTelemetryPlan::getScheduledStartTime));
         ety.setMergeDetail(JacksonUtil.toJsonString(planList));
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
         ety.setIsAutoAdd(false);
         ety.setCode(firstEty.getCode());
         ety.setCaretakerUserId(firstEty.getCaretakerUserId());
         telemetryPlanService.saveOrUpdate(ety);
-        
-        Long[] planIds =  planList.stream().map(BTelemetryPlan::getId).collect(new ArrayCollector<Long>(Long.class));
+
+        Long[] planIds = planList.stream().map(BTelemetryPlan::getId).collect(new ArrayCollector<Long>(Long.class));
         //移除旧过境通报任务
         removeScheduleJobByPlanId(planIds);
         Long curUserId = AuthUtil.getUserInfo(request).getId();
         BSatellite satellite = satelliteService.getById(ety.getSatelliteId());
         saveScheduleJob(ety, satellite, curUserId);
-       
+
         List<RTelemetryPlanInstruction> planIns = telemetryPlanInstructionService.lambdaQuery()
-            .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
-            .in(RTelemetryPlanInstruction::getTelemetryPlanId, planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
-        if(CollectionUtil.isNotEmpty(planIns)) {
+                .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
+                .in(RTelemetryPlanInstruction::getTelemetryPlanId, planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
+        if (CollectionUtil.isNotEmpty(planIns)) {
             for (int index = 0; index < planIns.size(); index++) {
                 RTelemetryPlanInstruction ins = planIns.get(index);
                 ins.setTelemetryPlanId(ety.getId());
-                ins.setSort(index+1);
+                ins.setSort(index + 1);
             }
-            Long[] insIds =  planIns.stream().map(RTelemetryPlanInstruction::getId).collect(new ArrayCollector<Long>(Long.class));
+            Long[] insIds = planIns.stream().map(RTelemetryPlanInstruction::getId).collect(new ArrayCollector<Long>(Long.class));
             telemetryPlanInstructionService.lambdaUpdate().in(RTelemetryPlanInstruction::getId, insIds).remove();
             telemetryPlanInstructionService.saveBatch(planIns);
         }
@@ -488,8 +442,8 @@ public class TelemetryPlanController {
             return CommonResponse.validateError("传入的测控圈次id不能为空!");
         }
 
-        BStation statcion = stationService.lambdaQuery().eq(BStation::getId, plan.getReceiveStationId()).one();
-        BProviderServiceNotify service = providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, statcion.getProviderId())
+        BStation station = stationService.lambdaQuery().eq(BStation::getId, plan.getReceiveStationId()).one();
+        BProviderServiceNotify service = providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, station.getProviderId())
                 .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.EMERGENCY_APPLY.getFunCode()).one();
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, plan.getSatelliteId()).one();
 
@@ -509,8 +463,8 @@ public class TelemetryPlanController {
         String desc = "申请使用应急设备";
         plan.setDescription(StringUtils.isEmpty(plan.getDescription()) ? desc : plan.getDescription().concat(desc));
         telemetryPlanService.updateById(plan);
-        Object result =  SatHttpUtil.execute(service, reqHeader, null);
-        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, reqHeader, result), 0L,plan.getSatelliteId()));
+        Object result = SatHttpUtil.execute(service, reqHeader, null);
+        rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, reqHeader, result), 0L, plan.getSatelliteId()));
         return CommonResponse.success();
     }
 
@@ -625,5 +579,84 @@ public class TelemetryPlanController {
             put("errorCount", errorCount);
         }};
         return CommonResponse.success(quality);
+    }
+
+    /**
+     * 添加/编辑圈次指令
+     *
+     * @param planInstruction 圈次指令对象
+     */
+    @RequestMapping("/saveOrUpdatePlanIns")
+    public CommonResponse<?> saveOrUpdatePlanIns(HttpServletRequest request, @RequestBody RTelemetryPlanInstruction planInstruction) {
+        Long planInsId = planInstruction.getId();
+        /* 是否为创建圈次指令 */
+        boolean isCreate = ObjectUtil.isNull(planInsId);
+
+        /* 设置指令操作人 */
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        planInstruction.setInsertUserId(userId);
+
+        if (isCreate) {
+            /* 创建圈次指令case */
+            // 自动添加指令到末尾
+            List<RTelemetryPlanInstruction> planInstructions = this.planInstructionService.lambdaQuery()
+                    .select(RTelemetryPlanInstruction::getSort)
+                    .orderByDesc(RTelemetryPlanInstruction::getSort)
+                    .list();
+
+            int lastSort = 0;
+            if (CollectionUtil.isNotEmpty(planInstructions)) {
+                lastSort = planInstructions.get(0).getSort();
+            }
+            planInstruction.setSort(++lastSort);
+            planInstruction.setInsertTime(LocalDateTime.now());
+        } else {
+            /* 编辑圈次指令case */
+            /* 获取原圈次指令 */
+            RTelemetryPlanInstruction originPlanIns = this.planInstructionService.getById(planInsId);
+            boolean isHandled = !InstructionStatusEnum.HANDLE_WAITING.getStatus().equals(originPlanIns.getSendStatus());
+
+            /* 判断指令是否可被删除 */
+            if (isHandled) {
+                return CommonResponse.error("对应圈次指令已处理，无法编辑！");
+            }
+
+            /* 删除原圈次指令 */
+            this.planInstructionService.removeById(planInsId);
+            planInstruction.setSort(originPlanIns.getSort());
+            planInstruction.setUpdateTime(LocalDateTime.now());
+        }
+
+        /* 创建圈次指令 */
+        planInstruction.setSendType(1); // 自动上注
+        planInstruction.setInstructionSendType(1); // 自动发送
+        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        planInstruction.setResendCount(0);
+        this.planInstructionService.save(planInstruction);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 删除圈次指令
+     *
+     * @param planInsId 圈次指令id
+     */
+    @RequestMapping("/removePlanIns")
+    public CommonResponse<?> removePlanIns(Long planInsId) {
+        /* 获取原指令信息 */
+        RTelemetryPlanInstruction planInstruction = this.planInstructionService.getById(planInsId);
+        Integer sendStatus = planInstruction.getSendStatus();
+        boolean isHandled = !InstructionStatusEnum.HANDLE_WAITING.getStatus().equals(sendStatus);
+
+        /* 判断指令是否可被删除 */
+        if (isHandled) {
+            return CommonResponse.error("对应圈次指令已处理，无法删除！");
+        }
+
+        boolean isRemoved = this.planInstructionService.removeById(planInsId);
+        if (!isRemoved) {
+            return CommonResponse.error("圈次指令删除失败！");
+        }
+        return CommonResponse.success();
     }
 }

@@ -1,17 +1,16 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -37,12 +36,12 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令内容
      */
     private String content;
-    
+
     /**
      * 指令包装后内容
      */
     private String contentBlock;
-    
+
     /**
      * 指令发送到地面站内容
      */
@@ -64,14 +63,14 @@ public class RTelemetryPlanInstruction implements Serializable {
     private String description;
 
     /**
-     * 0-等待处理 
-12-前判中 13-前判通过
-21-等待发送 22-发送中 23-发送成功 24-发送失败
-31-等待后判 32-后判中 33-后判成功 34-后判失败
-41-上注成功
+     * 0-等待处理
+     * 12-前判中 13-前判通过
+     * 21-等待发送 22-发送中 23-发送成功 24-发送失败
+     * 31-等待后判 32-后判中 33-后判成功 34-后判失败
+     * 41-上注成功
      */
     private Integer sendStatus;
-    
+
     /**
      * 发送描述
      */
@@ -101,58 +100,60 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令对应的任务id
      */
     private Long taskId;
-    
+
     /**
      * 1-自动上注 2-手动上注
      */
     private Integer sendType;
-    
+
     /**
      * 1 自动发送指令 2 听口令指令';
      */
     private Integer instructionSendType;
-    
+
     /**
      * 指令重新发送次数
      */
     private Integer resendCount = 0;
-    
+
     /**
      * 地面站标识
      */
     private String stationMark;
-    
+
     /**
      * 指令插入人员
      */
     private Long insertUserId;
-    
+
     @TableField(exist = false)
     private Boolean isPass = false;
 
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		RTelemetryPlanInstruction other = (RTelemetryPlanInstruction) obj;
-		if (id == null) {
-			if (other.id != null)
-				return false;
-		} else if (!id.equals(other.id))
-			return false;
-		return true;
-	}
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null) {
+            return false;
+        }
+        if (getClass() != obj.getClass()) {
+            return false;
+        }
+        RTelemetryPlanInstruction other = (RTelemetryPlanInstruction) obj;
+        if (id == null) {
+            return other.id == null;
+        } else {
+            return id.equals(other.id);
+        }
+    }
 
-	@Override
-	public int hashCode() {
-		final int prime = 31;
-		int result = 1;
-		result = prime * result + ((id == null) ? 0 : id.hashCode());
-		return result;
-	}
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((id == null) ? 0 : id.hashCode());
+        return result;
+    }
 
 }
