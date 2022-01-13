@@ -89,24 +89,36 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             /* 获取星时配置 */
             ObjectNode packageConfig = this.frame.getPackageConfig();
             JsonNode satelliteTimeCode = packageConfig.get("星时参数代号");
+            JsonNode satelliteTimeMillisecondCode = packageConfig.get("星时毫秒值参数代号");
             JsonNode baseTime = packageConfig.get("星时基准时间");
             if (satelliteTimeCode.isNull()) {
                 throw new RuntimeException("packageConfig中未配置星时参数代号");
+            }
+            if (satelliteTimeMillisecondCode.isNull()) {
+                throw new RuntimeException("packageConfig中未配置星时毫秒值参数代号");
             }
             if (baseTime.isNull()) {
                 throw new RuntimeException("packageConfig中未配置星时基准时间");
             }
             /* 获取星时参数解析规则 */
-            String paramJson = ServiceUtil.serviceUtil.redisService.hGet(
+            String secondParamJson = ServiceUtil.serviceUtil.redisService.hGet(
                     String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
                     , satelliteTimeCode.asText()).toString();
-            String rawValue = this.getRawValue(JacksonUtil.parseObject(paramJson, BParam.class));
+            String second = this.getRawValue(JacksonUtil.parseObject(secondParamJson, BParam.class));
+            String millisecondParamJson = ServiceUtil.serviceUtil.redisService.hGet(
+                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
+                    , satelliteTimeCode.asText()).toString();
+            String millisecond = this.getRawValue(JacksonUtil.parseObject(millisecondParamJson, BParam.class));
             /* 获取当前星时 */
             LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
-            LocalDateTime satelliteTime = baseLocalDateTime.plusSeconds(Long.parseLong(rawValue, 16));
+            LocalDateTime satelliteTime = baseLocalDateTime
+                    .plusSeconds(Long.parseLong(second, 16))
+                    .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
             /* 将星时放入缓存 */
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
-                    , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime", DateUtil.formatByDefault(satelliteTime), 600);
+            ServiceUtil.serviceUtil.redisService.hSet(
+                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId)
+                    , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime"
+                    , DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"), 600);
         }
 
         /* 获取当时星时 */
@@ -115,7 +127,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             log.info("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包已被丢弃！", satelliteCnName);
             return new ArrayList<>();
         }
-        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
 
         /* 遥测包各参数解析 */
         int bParamListLength = params.size();

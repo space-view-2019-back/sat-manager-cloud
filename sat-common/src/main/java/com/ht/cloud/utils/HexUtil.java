@@ -15,25 +15,25 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 16进制字符串转2进制字符串
      */
     public static String hex2Bin(String hex) {
-        String[] x = {
+        String[] dictionary = {
                 "0000", "0001", "0010", "0011",
                 "0100", "0101", "0110", "0111",
                 "1000", "1001", "1010", "1011",
                 "1100", "1101", "1110", "1111",
         };
-        StringBuilder stringBuffer = new StringBuilder();
+        StringBuilder stringBuilder = new StringBuilder();
         for (char c : hex.toCharArray()) {
-            int n = 16;
+            int index = 16;
             if (c >= 'A' && c <= 'F') {
-                n = c - 'A' + 10;
-            } else if (c >= 'a' && c <= 'f') {
-                n = c - 'a' + 10;
+                index = c - 'A' + 10;
             } else if (c >= '0' && c <= '9') {
-                n = c - '0';
+                index = c - '0';
+            } else if (c >= 'a' && c <= 'f') {
+                index = c - 'a' + 10;
             }
-            stringBuffer.append(x[n]);
+            stringBuilder.append(dictionary[index]);
         }
-        return stringBuffer.toString();
+        return stringBuilder.toString();
     }
 
     /**
@@ -116,7 +116,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * byte[] to hex string
      */
-    public static String bytesToHex(byte ... bytes) {
+    public static String bytesToHex(byte... bytes) {
         final char[] hexDigits = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
         int bytesLen = bytes.length;
         char[] chars = new char[bytesLen << 1];
@@ -176,7 +176,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         }
         return byteArray;
     }
-    
+
     /**
      * hex To byte array byte[].
      */
@@ -184,9 +184,9 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         hexString = hexString.toLowerCase();
         final int[] intArray = new int[hexString.length() / 4];
         int index = 0;
-        for (int i = 0; i < hexString.length(); i = i+4) {
-            intArray[index] = hexToInt(hexString.substring(i,i+4));
-            index ++;
+        for (int i = 0; i < hexString.length(); i = i + 4) {
+            intArray[index] = hexToInt(hexString.substring(i, i + 4));
+            index++;
         }
         return intArray;
     }

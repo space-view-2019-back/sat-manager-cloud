@@ -58,13 +58,13 @@ public class BParamData implements Serializable {
     /**
      * 星上时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime satelliteTime;
 
     /**
      * 入库时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime insertTime;
 
     /**
@@ -110,13 +110,15 @@ public class BParamData implements Serializable {
      * 数据对应的遥测帧的插入时间
      */
     @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime frameDataInsertTime;
+
     /**
      * 参数名
      */
     @TableField(exist = false)
     private String paraName;
+
     /**
      * 参数代号
      */

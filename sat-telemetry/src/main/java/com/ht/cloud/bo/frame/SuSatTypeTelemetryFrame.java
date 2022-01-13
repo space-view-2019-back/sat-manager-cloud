@@ -180,7 +180,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         paramDataList.addAll(this.unpackDelayedFixedPackages());
         /* 存储遥测帧 */
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
-        frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss"));
+        frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
         this.saveTelemetryFrame(frameData);
         /* 发送解析后数据到MQ中 */
         this.sendParamDataToMQ(paramDataList);
