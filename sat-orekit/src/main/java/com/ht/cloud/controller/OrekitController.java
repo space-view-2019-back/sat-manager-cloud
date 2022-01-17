@@ -284,9 +284,9 @@ public class OrekitController {
                     Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
                     BTle tle = satelliteIdTleMap.get(satelliteId);
                     BSatellite satellite = idSatelliteMap.get(satelliteId);
-                    Double verticalAngle = satellite.getVerticalAngle() + yawAngle * 2;
+                    Double verticalAngle = satellite.getVerticalAngle();
                     Double horizontalAngle = satellite.getHorizontalAngle();
-                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysis(yawAngle, verticalAngle, horizontalAngle, target, tle, finalScheduledStartTime, finalScheduledEndTime);
+                    List<AreaVisibleDetail> analysis = AreaVisibilityAnalysisUtil.smartAnalysisWidely(yawAngle, verticalAngle, horizontalAngle, target, tle, finalScheduledStartTime, finalScheduledEndTime);
                     analysis.stream().forEach(e -> e.setSatelliteId(satelliteId));
                     result.add(analysis);
                 } catch (InvalidEventException e) {
@@ -313,7 +313,7 @@ public class OrekitController {
     }
 
     @Data
-    static class AnalyseAreaVisibilityCondition {
+    public static class AnalyseAreaVisibilityCondition {
         private List<Long> satelliteIds;
 
         private Map<Long, BTle> satelliteIdTleMap;

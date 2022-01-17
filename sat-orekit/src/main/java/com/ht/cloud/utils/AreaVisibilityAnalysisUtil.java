@@ -102,6 +102,47 @@ public class AreaVisibilityAnalysisUtil {
      * @param startTime 预计开始时间
      * @param endTime   预计结束时间
      */
+    public static List<AreaVisibleDetail> smartAnalysisWidely(Double yawAngle
+            , Double verticalAngle, Double horizontalAngle, GeoJson target, BTle bTle
+            , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
+        List<AreaVisibleDetail> roughDetails = roughAnalysis(target, bTle, startTime, endTime);
+        List<AreaVisibleDetail> results = new ArrayList<>();
+        CountDownLatch countDownLatch = new CountDownLatch(roughDetails.size());
+        verticalAngle = verticalAngle + yawAngle * 2;
+        Double finalVerticalAngle = verticalAngle;
+        roughDetails.forEach(roughDetail -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                LocalDateTime roughStartTime = roughDetail.getStartTime().minusHours(8).minusMinutes(10);
+                LocalDateTime roughEndTime = roughDetail.getEndTime().minusHours(8).plusMinutes(10);
+                List<AreaVisibleDetail> analysis = new ArrayList<>();
+                try {
+                    analysis = analysis(0.0, finalVerticalAngle, horizontalAngle, target, bTle, roughStartTime, roughEndTime);
+                } catch (InvalidEventException e) {
+                    log.error("", e);
+                }
+                results.addAll(analysis);
+                countDownLatch.countDown();
+            });
+        });
+
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        return results.stream().sorted(Comparator.comparing(AreaVisibleDetail::getStartTime)).collect(Collectors.toList());
+    }
+
+
+    /**
+     * 区域目标分析（粗分析）
+     *
+     * @param target    成像目标的GeoJson
+     * @param bTle      两行数
+     * @param startTime 预计开始时间
+     * @param endTime   预计结束时间
+     */
     public static List<AreaVisibleDetail> roughAnalysis(GeoJson target, BTle bTle
             , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
         TimeInterval timer = DateUtil.timer();

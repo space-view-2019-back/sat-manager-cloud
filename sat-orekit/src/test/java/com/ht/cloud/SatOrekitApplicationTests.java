@@ -1,22 +1,20 @@
 package com.ht.cloud;
 
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.GeoJson;
+import com.ht.cloud.controller.OrekitController;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -28,69 +26,59 @@ import java.util.Map;
 
 @Slf4j
 @RunWith(SpringRunner.class)
-@ActiveProfiles("EnableOrekit")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatOrekitApplicationTests {
 
+    @Autowired
+    private OrekitController orekitController;
+
     @Test
     public void test() {
-        AnalyseAreaVisibilityCondition condition = new AnalyseAreaVisibilityCondition();
+        OrekitController.AnalyseAreaVisibilityCondition condition = new OrekitController.AnalyseAreaVisibilityCondition();
 
         condition.setSatelliteIds(Arrays.asList(9L));
 
         BTle tle = new BTle();
-        tle.setTleLine1("1 48840U 21050A   21255.77103516 -.00000073  00000-0  00000+0 0  9997");
-        tle.setTleLine2("2 48840  97.5063 325.5982 0010495 312.2947 165.8383 15.23923616 14251");
+        tle.setTleLine1("1 48840U 21050A   22016.93389466 -.00000073  00000-0  00000+0 0  9991");
+        tle.setTleLine2("2 48840  97.4932  91.8384 0010326 219.1083 255.2102 15.24893791 33472");
         HashMap<Long, BTle> satelliteIdTleMap = new HashMap<Long, BTle>() {{
             put(9L, tle);
         }};
         condition.setSatelliteIdTleMap(satelliteIdTleMap);
 
         HashMap<Long, Double> satelliteIdYawAngleMap = new HashMap<Long, Double>() {{
-            put(9L, 0.0);
+            // put(9L, -30.0);
+            put(9L, 30.0);
         }};
         condition.setSatelliteIdYawAngleMap(satelliteIdYawAngleMap);
 
         double[][] arr = {
-                {1.20484808975735e+002, 2.71617433447262e+001},
-                {1.19587641604831e+002, 2.76402326092084e+001},
-                {1.19268648761843e+002, 2.74209250296541e+001},
-                {1.18903136129252e+002, 2.74674448192565e+001},
-                {1.18736994023529e+002, 2.79392883995097e+001},
-                {1.18723702655071e+002, 2.82981553478714e+001},
-                {1.18324961601336e+002, 2.81718873475219e+001},
-                {1.17294880545854e+002, 2.78528945045338e+001},
-                {1.17035698860926e+002, 2.76468782934373e+001},
-                {1.17062281597842e+002, 2.71484519762684e+001},
-                {1.16577146649131e+002, 2.67630022909911e+001},
-                {1.16497398438384e+002, 2.60917881838703e+001},
-                {1.15892641173552e+002, 2.49155020753516e+001},
-                {1.16829682649830e+002, 2.46297376535081e+001},
-                {1.17168612545504e+002, 2.35331997557365e+001},
-                {1.20484808975735e+002, 2.71484519762684e+001},
-                {1.20484808975735e+002, 2.71617433447262e+001}
+                {2.83026871225402e+001, 1.18670807197674e+002},
+                {2.77412086192606e+001, 1.17087437818426e+002},
+                {2.71797301159809e+001, 1.17020060398032e+002},
+                {2.67866951636851e+001, 1.16649484585868e+002},
+                {2.61578392400119e+001, 1.16514729745080e+002},
+                {2.49113569627311e+001, 1.15964480811866e+002},
+                {2.46755359913536e+001, 1.16817928136851e+002},
+                {2.36199564051878e+001, 1.17143585668754e+002},
+                {2.70562048452594e+001, 1.20254176576923e+002},
+                {2.75615354982111e+001, 1.20602293248956e+002},
+                {2.76289129186046e+001, 1.19591631943053e+002},
+                {2.74043215172928e+001, 1.19333351831544e+002},
+                {2.74829285077519e+001, 1.18917857739117e+002},
+                {2.78984226001789e+001, 1.18726955048002e+002},
+                {2.82914575524747e+001, 1.18693266337806e+002},
+                {2.83026871225402e+001, 1.18670807197674e+002}
         };
-        GeoJson target = GeoJson.constructGeoJson(1, arr);
+        GeoJson target = GeoJson.constructGeoJson(2, arr);
         condition.setTarget(target);
 
-        condition.setScheduledStartTime(DateUtil.toLocalDateTime("2021-09-08 12:00:00"));
-        condition.setScheduledEndTime(DateUtil.toLocalDateTime("2021-09-18 16:00:00"));
+        condition.setScheduledStartTime(DateUtil.toLocalDateTime("2022-01-15 10:00:00"));
+        condition.setScheduledEndTime(DateUtil.toLocalDateTime("2022-01-23 00:00:00"));
 
         JacksonUtil.toJsonString(condition);
-    }
-
-    @Data
-    class AnalyseAreaVisibilityCondition {
-        private List<Long> satelliteIds;
-
-        private Map<Long, BTle> satelliteIdTleMap;
-
-        private Map<Long, Double> satelliteIdYawAngleMap;
-
-        private GeoJson target;
-
-        private LocalDateTime scheduledStartTime;
-
-        private LocalDateTime scheduledEndTime;
+        // CommonResponse<?> commonResponse = orekitController.analyseAreaVisibility(condition);
+        CommonResponse<?> commonResponse = orekitController.analyseAreaVisibilityWidely(condition);
+        System.out.println(commonResponse);
     }
 }
