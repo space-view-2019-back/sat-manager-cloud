@@ -107,7 +107,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             String second = this.getRawValue(JacksonUtil.parseObject(secondParamJson, BParam.class));
             String millisecondParamJson = ServiceUtil.serviceUtil.redisService.hGet(
                     String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
-                    , satelliteTimeCode.asText()).toString();
+                    , satelliteTimeMillisecondCode.asText()).toString();
             String millisecond = this.getRawValue(JacksonUtil.parseObject(millisecondParamJson, BParam.class));
             /* 获取当前星时 */
             LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
