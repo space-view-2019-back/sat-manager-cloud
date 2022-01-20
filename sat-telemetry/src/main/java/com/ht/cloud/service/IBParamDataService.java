@@ -1,16 +1,69 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BParamData;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BParamData;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author JiachengLai
  * @since 2021-04-28
  */
 public interface IBParamDataService extends IService<BParamData> {
+    /**
+     * 遥测数据查询
+     *
+     * @param satelliteId 星上id
+     * @param paramIds    查询参数
+     * @param timeType    时间类型，1-星上时间 2-插入时间
+     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param startTime   数据开始时间
+     * @param endTime     数据结束时间
+     */
+    List<BParamData> query(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
 
+    /**
+     * 遥测数据联合查询（从td和pg中分别查询）
+     *
+     * @param satelliteId 星上id
+     * @param paramIds    查询参数
+     * @param timeType    时间类型，1-星上时间 2-插入时间
+     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param startTime   数据开始时间
+     * @param endTime     数据结束时间
+     */
+    List<BParamData> combineQuery(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    Integer count(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    /**
+     * 遥测数据查询（根据星时查询）
+     *
+     * @param satelliteId 星上id
+     * @param paramIds    查询参数
+     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param startTime   数据开始时间
+     * @param endTime     数据结束时间
+     */
+    List<BParamData> queryBySatelliteTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    Integer countBySatelliteTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    /**
+     * 遥测数据查询（根据插入时间查询）
+     *
+     * @param satelliteId 星上id
+     * @param paramIds    查询参数
+     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
+     * @param startTime   数据开始时间
+     * @param endTime     数据结束时间
+     */
+    List<BParamData> queryByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    Integer countByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
 }

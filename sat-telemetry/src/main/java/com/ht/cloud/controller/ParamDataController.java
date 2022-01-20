@@ -9,9 +9,7 @@ import cn.hutool.core.util.ZipUtil;
 import cn.hutool.poi.excel.BigExcelWriter;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.StyleSet;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -19,6 +17,7 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.service.InstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -57,6 +56,9 @@ public class ParamDataController {
     IBParamDataService paramDataService;
 
     @Autowired
+    ITDBParamDataService tdParamDataService;
+
+    @Autowired
     IBParamService paramService;
 
     @Autowired
@@ -88,7 +90,7 @@ public class ParamDataController {
         paramDataQueryWrapper.groupBy("param_id");
         List<BParamData> newestParamDataList = this.paramDataService.list(paramDataQueryWrapper);
 
-        /* 上一步得到的只有最新数据的paramId与insertTime（受到pg语法限制） */
+        /* 上一步得到的只有最新数据的paramId与insertTime */
         List<BParamData> paramDataList = new ArrayList<>();
         newestParamDataList.forEach(newestParamData -> {
             BParamData paramData = this.paramDataService.lambdaQuery()
@@ -104,8 +106,29 @@ public class ParamDataController {
         /* 生成最终返回给页面的格式 */
         Map<String, BParamData> paramCodeBParamDataMap = new HashMap<>();
         paramDataList.forEach(data -> {
-            String paramCode = idParamCodeMap.get(data.getParamId());
+            Long paramId = data.getParamId();
+            String paramCode = idParamCodeMap.get(paramId);
             paramCodeBParamDataMap.put(paramCode, data);
+        });
+
+        /* 从td也拿一遍数据 */
+        paramIds.forEach(paramId -> {
+            BParamData tdLastData = tdParamDataService.getLast(satelliteId, paramId);
+            if (ObjectUtil.isNotNull(tdLastData)) {
+                String paraCode = idParamCodeMap.get(paramId);
+                BParamData mapData = paramCodeBParamDataMap.get(paraCode);
+                if (ObjectUtil.isNull(mapData)) {
+                    /* 若pg中不存在，而td中存在，使用td的数据 */
+                    paramCodeBParamDataMap.put(paraCode, tdLastData);
+                } else {
+                    LocalDateTime pgInsertTime = mapData.getInsertTime();
+                    LocalDateTime tdInsertTime = tdLastData.getInsertTime();
+                    if (tdInsertTime.isAfter(pgInsertTime)) {
+                        /* 如果td中数据比pg中数据还新，使用td中的数据 */
+                        paramCodeBParamDataMap.put(paraCode, tdLastData);
+                    }
+                }
+            }
         });
 
         return CommonResponse.success(paramCodeBParamDataMap);
@@ -115,7 +138,6 @@ public class ParamDataController {
      * 获得历史遥测遥测参数数据(按照星时分组)
      *
      * @param paramIds        参数id数组
-     * @param paraCodes       参数代号数组
      * @param paramType       错误标记 not null：查询所有不为null标记的数据
      * @param timeType        查询时间类型 1-星上时间 2-插入时间
      * @param searchTimeRange 查询时间范围
@@ -123,53 +145,16 @@ public class ParamDataController {
     @RequestMapping("/query")
     public CommonResponse<? extends Object> query(@RequestParam("satelliteId") Long satelliteId
             , @RequestParam(value = "paramIds", required = false) Long[] paramIds
-            , @RequestParam(value = "paraCodes", required = false) String[] paraCodes
-            , @RequestParam(value = "errorFlag", required = false) Integer errorFlag
-            , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
+            , @RequestParam("paramType") Integer paramType
+            , @RequestParam("timeType") Integer timeType
             , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
         /* 参数校验 */
-        if (ArrayUtil.isEmpty(paramIds) && ArrayUtil.isEmpty(paraCodes)) {
-            return CommonResponse.validateError("传入参数数组paramIds 和 paraCodes 不能同时为空！");
-        }
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
 
-        if (ArrayUtil.isNotEmpty(paraCodes)) {
-            paramIds = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
-                    .in(BParam::getParaCode, paraCodes).list().stream().map(BParam::getId).toArray(Long[]::new);
-            if (ArrayUtil.isEmpty(paramIds)) {
-                return CommonResponse.validateError("传入参数数组 paraCodes 错误！");
-            }
-        }
         /* 历史数据查询 */
-        LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
-        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue, BParamData::getParamValueDetail
-                , BParamData::getDelayFlag, BParamData::getErrorFlag, BParamData::getSatelliteTime, BParamData::getInsertTime,
-                BParamData::getParamId, BParamData::getSatelliteId, BParamData::getTelemetryPlanId);
-        lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
-        switch (timeType) {
-            case 2:
-                lambdaQuery.between(BParamData::getInsertTime, searchTimeRange[0], searchTimeRange[1]);
-                break;
-            case 1:
-            default:
-                lambdaQuery.between(BParamData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1]);
-        }
-        switch (paramType) {
-            case 2:
-                lambdaQuery.eq(BParamData::getDelayFlag, false);
-                break;
-            case 3:
-                lambdaQuery.eq(BParamData::getDelayFlag, true);
-                break;
-            case 1:
-            default:
-                // do nothing
-        }
-        lambdaQuery.isNotNull(null != errorFlag, BParamData::getErrorFlag);
-        lambdaQuery.orderByAsc(BParamData::getSatelliteTime);
-        List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
+        List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
         paramDataList = paramDataList.stream().collect(
@@ -214,22 +199,12 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         List<Map<String, Object>> result = new ArrayList<>();
-        LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
-        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValueDetail, BParamData::getErrorFlag
-                        , BParamData::getSatelliteTime, BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
-                .eq(BParamData::getSatelliteId, satelliteId)
-                .in(BParamData::getParamId, paramIds)
-                .eq(paramType != 1, BParamData::getDelayFlag, paramType == 3)
-                .orderByAsc(BParamData::getSatelliteTime);
-
+        List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
         if (timeType == 1) {
-            lambdaQuery.between(BParamData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1]);
-            List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
-
             /* 根据星时与参数名去重 */
             paramDataList = paramDataList.stream().collect(
                     Collectors.collectingAndThen(
-                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime())))
+                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime()))))
                             , ArrayList::new
                     )
             );
@@ -290,13 +265,10 @@ public class ParamDataController {
             });
 
         } else if (timeType == 2) {
-            lambdaQuery.between(BParamData::getInsertTime, searchTimeRange[0], searchTimeRange[1]);
-            List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
-
             /* 根据星时与参数名去重 */
             paramDataList = paramDataList.stream().collect(
                     Collectors.collectingAndThen(
-                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getInsertTime()))), ArrayList::new)
+                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getInsertTime())))), ArrayList::new)
             );
 
             /* 获取指令日志信息 */
@@ -435,32 +407,23 @@ public class ParamDataController {
         try {
             fileName = new String(fileName.getBytes(StandardCharsets.UTF_8), "ISO8859-1");
         } catch (UnsupportedEncodingException e) {
-            e.printStackTrace();
+            log.error("Excel导出文件名转码失败！", e);
         }
 
         AtomicInteger excelDataIndex = new AtomicInteger(1);
         int count = 0;
         for (LocalDateTime[] searchTimes : searchTimeSplits) {
             log.info("正在处理{}到{}之间的数据", searchTimes[0], searchTimes[1]);
+
             /* 历史数据查询 */
             List<Map<String, Object>> result = new ArrayList<>();
-            LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
-            lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue
-                            , BParamData::getParamValueDetail, BParamData::getErrorFlag, BParamData::getSatelliteTime
-                            , BParamData::getInsertTime, BParamData::getParamId, BParamData::getSatelliteId)
-                    .eq(BParamData::getSatelliteId, satelliteId)
-                    .in(BParamData::getParamId, paramIds)
-                    .eq(paramType != 1, BParamData::getDelayFlag, paramType == 3)
-                    .orderByAsc(BParamData::getSatelliteTime);
+            List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
             if (timeType == 1) {
-                lambdaQuery.between(BParamData::getSatelliteTime, searchTimes[0], searchTimes[1]);
-                List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
-
                 /* 根据星时与参数名去重 */
                 paramDataList = paramDataList.stream().collect(
                         Collectors.collectingAndThen(
-                                Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime()))), ArrayList::new)
+                                Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))), ArrayList::new)
                 );
 
                 /* 获取指令日志信息 */
@@ -521,9 +484,6 @@ public class ParamDataController {
                 });
 
             } else if (timeType == 2) {
-                lambdaQuery.between(BParamData::getInsertTime, searchTimes[0], searchTimes[1]);
-                List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
-
                 /* 根据星时与参数名去重 */
                 paramDataList = paramDataList.stream().collect(
                         Collectors.collectingAndThen(
@@ -685,32 +645,7 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        LambdaQueryWrapper<BParamData> lambdaQuery = Wrappers.lambdaQuery();
-        lambdaQuery.select(BParamData::getRawValue, BParamData::getParamValue, BParamData::getParamValueDetail
-                , BParamData::getDelayFlag, BParamData::getErrorFlag, BParamData::getSatelliteTime, BParamData::getInsertTime,
-                BParamData::getParamId, BParamData::getSatelliteId, BParamData::getTelemetryPlanId);
-        lambdaQuery.eq(BParamData::getSatelliteId, satelliteId).in(BParamData::getParamId, paramIds);
-        switch (timeType) {
-            case 2:
-                lambdaQuery.between(BParamData::getInsertTime, searchTimeRange[0], searchTimeRange[1]);
-                break;
-            case 1:
-            default:
-                lambdaQuery.between(BParamData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1]);
-        }
-        switch (paramType) {
-            case 2:
-                lambdaQuery.eq(BParamData::getDelayFlag, false);
-                break;
-            case 3:
-                lambdaQuery.eq(BParamData::getDelayFlag, true);
-                break;
-            case 1:
-            default:
-                // do nothing
-        }
-        lambdaQuery.orderByAsc(BParamData::getSatelliteTime);
-        List<BParamData> paramDataList = paramDataService.list(lambdaQuery);
+        List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
         paramDataList = paramDataList.stream().collect(

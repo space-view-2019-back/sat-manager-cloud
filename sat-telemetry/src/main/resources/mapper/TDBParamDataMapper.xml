@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDBParamDataMapper">
+    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BParamData">
+        SELECT
+            satellite_time AS satelliteTimestamp,
+            raw_value,
+            param_value,
+            param_value_detail,
+            delay_flag,
+            error_flag,
+            insert_time AS insertTimestamp,
+            delete_flag,
+            telemetry_plan_id,
+            param_id,
+            satellite_id,
+            param_id
+        FROM
+            b_param_data
+        WHERE
+            satellite_id = #{satelliteId}
+            AND delete_flag = false
+            AND
+            param_id IN
+            <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
+                #{paramId}
+            </foreach>
+            <if test="isDelay != null">
+                AND delay_falg = #{isDelay}
+            </if>
+            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+        ORDER BY
+            satellite_time
+    </select>
+
+    <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BParamData">
+        SELECT
+            satellite_time AS satelliteTimestamp,
+            raw_value,
+            param_value,
+            param_value_detail,
+            delay_flag,
+            error_flag,
+            insert_time AS insertTimestamp,
+            delete_flag,
+            telemetry_plan_id,
+            param_id,
+            satellite_id,
+            param_id
+        FROM
+            b_param_data
+        WHERE
+            satellite_id = #{satelliteId}
+            AND delete_flag = false
+            AND
+            param_id IN
+            <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
+                #{paramId}
+            </foreach>
+            <if test="isDelay != null">
+                AND delay_falg = #{isDelay}
+            </if>
+            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+            AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+        ORDER BY
+            satellite_time
+    </select>
+
+    <select id="getLast" resultType="java.sql.Timestamp">
+        SELECT
+            LAST(satellite_time)
+        FROM
+            b_param_data
+        WHERE
+            satellite_id = #{satelliteId}
+            AND param_id = #{paramId}
+    </select>
+</mapper>

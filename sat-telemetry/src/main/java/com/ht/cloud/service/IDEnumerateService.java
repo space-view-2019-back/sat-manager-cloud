@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.DEnumerate;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.DEnumerate;
 
 /**
  * <p>
@@ -12,5 +12,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2021-06-08
  */
 public interface IDEnumerateService extends IService<DEnumerate> {
-
+    DEnumerate getByLabel(String label);
 }

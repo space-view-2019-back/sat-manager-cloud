@@ -149,7 +149,6 @@ public interface IRedisService {
      */
     List<Object> lRange(String key, long start, long end);
 
-
     /**
      * 从List中删除数据从开头开始删除end个数据
      */
