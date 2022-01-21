@@ -1,12 +1,15 @@
 package com.ht.cloud.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.utils.DateUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
 /**
@@ -65,4 +68,38 @@ public class BFrameData implements Serializable {
      * 遥测圈次id，对应b_telemetry_plan表id
      */
     private Long telemetryPlanId;
+
+    /**
+     * 逻辑删除标志
+     */
+    @TableField(exist = false)
+    private Boolean deleteFlag;
+
+    /**
+     * TD查询出数据封装的中转星时
+     */
+    @TableField(exist = false)
+    private Timestamp satelliteTimestamp;
+
+    /**
+     * TD查询出数据的中转插入时间
+     */
+    @TableField(exist = false)
+    private Timestamp insertTimestamp;
+
+    /**
+     * 将Timestamp转换为LocalDateTime
+     */
+    public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
+        this.satelliteTimestamp = satelliteTimestamp;
+        this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+    }
+
+    /**
+     * 将Timestamp转换为LocalDateTime
+     */
+    public void setInsertTimestamp(Timestamp insertTimestamp) {
+        this.insertTimestamp = insertTimestamp;
+        this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+    }
 }

@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
@@ -12,10 +11,10 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
-import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +42,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/telemetryFrame")
 public class TelemetryFrameController {
     @Autowired
-    private IBFrameDataService frameDataService;
+    private ITDBFrameDataService frameDataService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -78,17 +77,9 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入的searchTimeRange不为一个时间范围！");
         }
 
-        LambdaQueryChainWrapper<BFrameData> lambdaQuery = frameDataService.lambdaQuery();
-        lambdaQuery.eq(BFrameData::getSatelliteId, satelliteId);
-        if (timeType == 1) {
-            lambdaQuery.between(BFrameData::getSatelliteTime, searchTimeRange[0], searchTimeRange[1])
-                    .orderByAsc(BFrameData::getSatelliteTime);
-        } else if (timeType == 2) {
-            lambdaQuery.between(BFrameData::getInsertTime, searchTimeRange[0], searchTimeRange[1])
-                    .orderByAsc(BFrameData::getInsertTime);
-        }
+        List<BFrameData> frameDataList = this.frameDataService.query(satelliteId, timeType, searchTimeRange[0], searchTimeRange[1]);
 
-        return CommonResponse.success(lambdaQuery.list());
+        return CommonResponse.success(frameDataList);
     }
 
     /**
@@ -103,12 +94,19 @@ public class TelemetryFrameController {
         if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
         }
-        /* 根据圈次id查询遥测帧数据 */
-        List<BFrameData> frameDataList = frameDataService.lambdaQuery()
-                .eq(BFrameData::getSatelliteId, satelliteId)
-                .eq(BFrameData::getTelemetryPlanId, planId)
-                .orderByAsc(BFrameData::getInsertTime)
-                .list();
+
+        Map<String, Object> echartsDataMap = new HashMap<>();
+        BTelemetryPlan plan = this.telemetryPlanService.getById(planId);
+
+        /* 若圈次未开始，返回空数据 */
+        LocalDateTime actualStartTime = plan.getActualStartTime();
+        if (ObjectUtil.isNull(actualStartTime)) {
+            return CommonResponse.success(echartsDataMap);
+        }
+
+        LocalDateTime actualEndTime = plan.getActualEndTime();
+        LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
+        List<BFrameData> frameDataList = this.frameDataService.query(satelliteId, 2, actualStartTime, queryEndTime);
         if (CollectionUtil.isEmpty(frameDataList)) {
             return CommonResponse.success(new ArrayList<>());
         }
@@ -147,7 +145,6 @@ public class TelemetryFrameController {
          * let wrongArr = []
          * let emptyArr = []
          */
-        Map<String, Object> echartsDataMap = new HashMap<>();
         List<String> timeList = new ArrayList<>();
         List<Integer> rightCountList = new ArrayList<>();
         List<Integer> wrongCountList = new ArrayList<>();
