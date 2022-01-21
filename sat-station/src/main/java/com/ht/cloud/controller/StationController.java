@@ -1,5 +1,26 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.StationVo;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -9,60 +30,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
-import com.ht.cloud.bo.ClientData;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.Detail;
-import com.ht.cloud.bo.ResponseInfoBO;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BFileHistory;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSecretkey;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RSatelliteStation;
-import com.ht.cloud.entity.RStationDetail;
-import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRSatelliteStationService;
-import com.ht.cloud.service.IRStationDetailService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.HttpClientUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.NumberUtil;
-import com.ht.cloud.utils.SecretkeyUtils;
-import com.ht.cloud.vo.StationVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
-import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -93,7 +60,7 @@ public class StationController {
     private IRedisService redisService;
     @Autowired
     private IRSatelliteStationService satelliteStationService;
-    
+
     @Autowired
     private RocketMQService rocketMQService;
 
@@ -111,14 +78,14 @@ public class StationController {
         String name = station.getName();
         /* 获取地面站信息 */
         List<BStation> stations =
-            stationService.lambdaQuery().eq(providerId != null, BStation::getProviderId, providerId)
-                .like(null != name, BStation::getName, name).orderByAsc(BStation::getId).list();
+                stationService.lambdaQuery().eq(providerId != null, BStation::getProviderId, providerId)
+                        .like(null != name, BStation::getName, name).orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();
         /* 获取地面站频段和功能信息 */
         stations.forEach(item -> {
             List<RStationDetail> details =
-                stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, item.getId())
-                    .eq(status != null, RStationDetail::getIsEnabled, status).list();
+                    stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, item.getId())
+                            .eq(status != null, RStationDetail::getIsEnabled, status).list();
             if (CollectionUtil.isEmpty(details)) {
                 return;
             }
@@ -186,17 +153,14 @@ public class StationController {
     }
 
     /**
-     * @param ids
-     *            ID集合
-     * @param status
-     *            状态
-     * @param description
-     *            描述
+     * @param ids         ID集合
+     * @param status      状态
+     * @param description 描述
      * @return
      */
     @RequestMapping("/changeStatus")
     public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids, @RequestParam("status") boolean status,
-        @RequestParam("description") String description) {
+                                               @RequestParam("description") String description) {
         LambdaUpdateChainWrapper<BStation> update = stationService.lambdaUpdate().set(BStation::getStatus, status);
         if (!StringUtils.isEmpty(description)) {
             update.set(BStation::getDescription, description);
@@ -208,24 +172,22 @@ public class StationController {
     }
 
     /**
-     * @param ids
-     *            ID集合
-     * @param isEnabled
-     *            状态(true/false)
+     * @param ids       ID集合
+     * @param isEnabled 状态(true/false)
      * @return
      */
     @RequestMapping("/changeDetailStatus")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids,
-        @RequestParam("isEnabled") boolean isEnabled) {
+                                                     @RequestParam("isEnabled") boolean isEnabled) {
         List<Long> staIds = Stream.of(ids.split(",")).map(Long::valueOf).collect(Collectors.toList());
         LambdaUpdateChainWrapper<RStationDetail> update =
-            stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
+                stationDetailService.lambdaUpdate().set(RStationDetail::getIsEnabled, isEnabled);
         update.in(RStationDetail::getId, staIds).update();
         List<RStationDetail> curStaList = stationDetailService.lambdaQuery().in(RStationDetail::getId, staIds).list();
         if (CollectionUtil.isNotEmpty(curStaList)) {
             RStationDetail firstSta = curStaList.get(0);
             List<RStationDetail> allStaList =
-                stationDetailService.lambdaQuery().in(RStationDetail::getStationId, firstSta.getStationId()).list();
+                    stationDetailService.lambdaQuery().in(RStationDetail::getStationId, firstSta.getStationId()).list();
             boolean staHdrStatus = false;
             for (RStationDetail satDtl : allStaList) {
                 if (satDtl.getIsEnabled()) {
@@ -233,7 +195,7 @@ public class StationController {
                 }
             }
             stationService.lambdaUpdate().eq(BStation::getId, firstSta.getStationId())
-                .set(BStation::getStatus, staHdrStatus).update();
+                    .set(BStation::getStatus, staHdrStatus).update();
         }
         return CommonResponse.success();
     }
@@ -247,7 +209,7 @@ public class StationController {
         stationService.lambdaUpdate().in(BStation::getId, id);
         /* 删除站点详情 */
         stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
-        satelliteStationService.lambdaUpdate().in(RSatelliteStation::getStationId,id).remove();
+        satelliteStationService.lambdaUpdate().in(RSatelliteStation::getStationId, id).remove();
         return CommonResponse.success();
     }
 
@@ -263,7 +225,7 @@ public class StationController {
     public CommonResponse generateSecretKey(String time) throws Exception {
         Long providerId = 3L;
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, "key_push")
-            .eq(BFtpConfig::getProviderId, providerId).one();
+                .eq(BFtpConfig::getProviderId, providerId).one();
         if (null == ftpConfig) {
             log.info("ftp配置缺失");
             return CommonResponse.error("");
@@ -315,7 +277,7 @@ public class StationController {
             }
             if (file.isDirectory()) {
                 String fileName = "QX0101_" + "00000001_" + "MY_"
-                    + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + "00000" + "_" + "0001" + ".txt";
+                        + DateUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss") + "_" + "00000" + "_" + "0001" + ".txt";
                 String filepath = path + "/" + fileName;
                 FileUtil.writeFileContext(secretkeys, filepath);
                 // 入库fileHistory
@@ -341,7 +303,7 @@ public class StationController {
             LocalDateTime start = DateUtil.parseLocalDateTime(fullDay.get(0));
             LocalDateTime end = DateUtil.parseLocalDateTime(fullDay.get(fullDay.size() - 1));
             secretkeyService.lambdaUpdate().between(BSecretkey::getEffectiveTime, start, end)
-                .set(BSecretkey::getIsEffect, false).update();
+                    .set(BSecretkey::getIsEffect, false).update();
             /* save new secretKeys */
             secretkeyService.saveBatch(secretkeys);
         }
@@ -349,14 +311,14 @@ public class StationController {
     }
 
     @RequestMapping("/receiveInfo")
-    public CommonResponse<StationVo> receiveInfo(Long satelliteId,Long telemetryPlanId) {
+    public CommonResponse<StationVo> receiveInfo(Long satelliteId, Long telemetryPlanId) {
         StationVo ret = new StationVo();
         if (null == satelliteId
                 || null == telemetryPlanId) {
             return CommonResponse.success(ret);
         }
-        BTelemetryPlan planInfo =  telemetryPlanService.getById(telemetryPlanId);
-        if(null != planInfo) {
+        BTelemetryPlan planInfo = telemetryPlanService.getById(telemetryPlanId);
+        if (null != planInfo) {
             ret.setPlanned(planInfo.getReceiveStationId());
             //最新地面站标识
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
@@ -371,32 +333,32 @@ public class StationController {
         }
         return CommonResponse.success(ret);
     }
-    
+
     @RequestMapping("/change")
-    public CommonResponse<Object> change(Long telemetryPlanId,Long stationId) {
+    public CommonResponse<Object> change(Long telemetryPlanId, Long stationId) {
         if (null == telemetryPlanId
-            || null ==  stationId) {
+                || null == stationId) {
             return CommonResponse.error("参数错误！！");
-        }else {
-            
+        } else {
+
         }
 //        if(telemetryPlanId >1L) {
 //            return CommonResponse.error("参数错误！！");
 //        }
-        BTelemetryPlan planInfo =  telemetryPlanService.getById(telemetryPlanId);
-        if(ObjectUtil.isEmpty(planInfo)) {
-          return CommonResponse.error("圈次ID错误！！");
+        BTelemetryPlan planInfo = telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isEmpty(planInfo)) {
+            return CommonResponse.error("圈次ID错误！！");
         }
         if (ObjectUtil.isNotEmpty(planInfo.getActualEndTime())) {
             return CommonResponse.error("圈次已结束，禁止切换..");
         }
-        BStation staInfo =  stationService.getById(stationId);
-        if(ObjectUtil.isEmpty(staInfo)) {
-          return CommonResponse.error("站点ID错误！！");
+        BStation staInfo = stationService.getById(stationId);
+        if (ObjectUtil.isEmpty(staInfo)) {
+            return CommonResponse.error("站点ID错误！！");
         }
         /*查询当前圈次*/
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, planInfo.getSatelliteId());
-        Object telemetryInfo =  redisService.get(telemetryKey);
+        Object telemetryInfo = redisService.get(telemetryKey);
         planInfo.setSendStationId(staInfo.getId());
         telemetryPlanService.saveOrUpdate(planInfo);
         LocalDateTime checkTime = LocalDateTime.now().minusMinutes(20);
@@ -406,39 +368,40 @@ public class StationController {
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
             redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
             redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
-            log.info("圈次#{},更新Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+            log.info("圈次#{},更新Redis信息为【{}】", telemetryPlanId, staInfo.getBitMark());
             pushStationMsg(planInfo, staInfo);
-        }else {
+        } else {
             //不配，找最近的未过境圈次
-            List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
-                .isNull(BTelemetryPlan::getActualStartTime)
-                .ge(BTelemetryPlan::getScheduledStartTime, checkTime).orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
-            if(CollectionUtil.isNotEmpty(planList)) {
+            List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
+                    .isNull(BTelemetryPlan::getActualStartTime)
+                    .ge(BTelemetryPlan::getScheduledStartTime, checkTime).orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
+            if (CollectionUtil.isNotEmpty(planList)) {
                 planInfo = planList.get(0);
-                staInfo =  stationService.getById(planInfo.getSendStationId());
-                if(ObjectUtil.isEmpty(staInfo)) {
+                staInfo = stationService.getById(planInfo.getSendStationId());
+                if (ObjectUtil.isEmpty(staInfo)) {
                     return CommonResponse.error("站点ID错误！！");
                 }
                 //打算过境的ID相匹配
-                if(planInfo.getId().equals(telemetryPlanId)) {
+                if (planInfo.getId().equals(telemetryPlanId)) {
                     String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
                     redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
                     redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
-                    log.info("圈次#{},更新即将过境Redis信息为【{}】",telemetryPlanId,staInfo.getBitMark());
+                    log.info("圈次#{},更新即将过境Redis信息为【{}】", telemetryPlanId, staInfo.getBitMark());
                     pushStationMsg(planInfo, staInfo);
-                }else {
-                    return CommonResponse.error("与即将过境圈次不一致，切换失败"); 
+                } else {
+                    return CommonResponse.error("与即将过境圈次不一致，切换失败");
                 }
-            }else {
-                return CommonResponse.error("即将过境圈为空，切换失败"); 
+            } else {
+                return CommonResponse.error("即将过境圈为空，切换失败");
             }
         }
-        log.info("圈次#{},切换至【{}】",telemetryPlanId,staInfo.getName());
+        log.info("圈次#{},切换至【{}】", telemetryPlanId, staInfo.getName());
         return CommonResponse.success();
     }
-    
-    private String  STATION_PORP_MSG="圈次：%s, 遥控站点已切站至【%s】";
-    private void pushStationMsg(BTelemetryPlan planInfo,BStation staInfo) {
+
+    private String STATION_PORP_MSG = "圈次：%s, 遥控站点已切站至【%s】";
+
+    private void pushStationMsg(BTelemetryPlan planInfo, BStation staInfo) {
         String msg = String.format(STATION_PORP_MSG, planInfo.getCode(), staInfo.getName());
         log.info("提示信息==== >>>>>>>>>>>>>>" + msg);
         RUserMessage userMsg = new RUserMessage();
@@ -449,7 +412,7 @@ public class StationController {
         userMsg.setTitle(userMsg.getLabel());
         //推送给发令权限相关人员
         WebSocketMessage msgInfo =
-            new WebSocketMessage(WebSocketPushEnum.USER, stationService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
+                new WebSocketMessage(WebSocketPushEnum.USER, stationService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
     }
 
@@ -528,8 +491,7 @@ public class StationController {
     /**
      * 删除秘钥
      *
-     * @param historyId
-     *            file_historyId
+     * @param historyId file_historyId
      * @return
      */
     @RequestMapping("/deleteSecretkey")
@@ -542,8 +504,8 @@ public class StationController {
     /**
      * 站点实时信息接口
      */
-//    @RequestMapping("/stationRealTimeInfo")
-//    public CommonResponse stationRealTimeInfo(String satelliteCatlogNum) {
+    @RequestMapping("/stationRealTimeInfo")
+    public CommonResponse stationRealTimeInfo(String satelliteCatlogNum) {
 //        String url = "http://124.115.219.22:8070/DSI23/SQL/StationRTIs";
 //        String response = "";
 //        if (null != satelliteCatlogNum && !"".equals(satelliteCatlogNum)) {
@@ -642,7 +604,8 @@ public class StationController {
 //            }
 //            return CommonResponse.success("地面站: " + names.toString() + "实时信息更新成功");
 //        } else {
-//            return CommonResponse.error("无站点实时信息");
+//        return CommonResponse.error("无站点实时信息");
+        return CommonResponse.success();
 //        }
-//    }
+    }
 }
