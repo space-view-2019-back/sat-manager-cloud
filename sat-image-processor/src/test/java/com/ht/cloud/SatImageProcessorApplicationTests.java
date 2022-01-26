@@ -5,7 +5,8 @@ import org.junit.runner.RunWith;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import com.ht.cloud.util.MD1Util;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.handle.MD1ImageProcessor;
 
 /**
  * @program: sat-manager-cloud
@@ -20,9 +21,7 @@ import com.ht.cloud.util.MD1Util;
 public class SatImageProcessorApplicationTests {
 
     @Test
-    public void Test1() {
-        MD1Util util = new MD1Util();
-        String filePath = "G:\\share\\md\\tr_2021-08-26_15-43-26-033相机补充测试单58_数传A机_10.dec";
-        util.startParse(filePath);
+    public void md1Test() {
+        
     }
 }

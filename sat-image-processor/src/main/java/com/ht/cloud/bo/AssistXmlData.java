@@ -1,5 +1,7 @@
  package com.ht.cloud.bo;
 
+import java.math.BigDecimal;
+
 import org.springframework.data.annotation.Transient;
 
 import lombok.Data;
@@ -77,7 +79,7 @@ public class AssistXmlData {
     private String CloudPercent = "0";
     
     public void initXmu() {
-        this.satellite = "XMU";
+        this.satellite = "XMU1";
         this.orbitalAltitude = "499.70";
         this.timeType = "UTC";
         this.productLevel = "L1A";

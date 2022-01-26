@@ -371,5 +371,12 @@ public class RedisGlobalConstant {
      * 链路状态
      */
     public static String HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID = "SMC:STATION:LINKSTATUS:PROVIDER:ID";
+   
+    /* ======================= sat-image-processor ========================= */
+    /**
+     * 文件处理状态
+     */
+    public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
+
 
 }

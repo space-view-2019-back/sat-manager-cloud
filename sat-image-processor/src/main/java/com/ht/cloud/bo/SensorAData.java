@@ -12,16 +12,16 @@ import lombok.NoArgsConstructor;
 public class SensorAData extends BaseData {
 
     private String sensorA_second;
-    private String sensorA_ms;
-    private String sensorA_q4;
-    private String sensorA_q1;
-    private String sensorA_q2;
-    private String sensorA_q3;
+    private Integer sensorA_ms;
+    private BigDecimal sensorA_q4;
+    private BigDecimal sensorA_q1;
+    private BigDecimal sensorA_q2;
+    private BigDecimal sensorA_q3;
     private String sensorA_effect;
     
     @Override
-    public BigDecimal getLastTime() {
-         return new BigDecimal(sensorA_second);
+    public BigDecimal getImageTime() {
+         return BigDecimal.valueOf(Long.valueOf(sensorA_second)).add(BigDecimal.valueOf(sensorA_ms*0.001));
     }
 
 }

@@ -2,21 +2,26 @@
 
 import java.math.BigDecimal;
 
+import com.ht.cloud.util.BigDecimalUtil;
 import com.ht.cloud.utils.DateUtil;
-
-import cn.hutool.core.util.NumberUtil;
 
 public abstract class BaseData {
 
-    public String getNewFolder(Long interval, BigDecimal lastTime) {
-        if (getLastTime().longValue()-lastTime.longValue() > interval) {
-            return DateUtil.formatByDefault(getTime(), "yyyyMMdd_HHmmss")+"/";
+    public String getFolder(BigDecimal lastTime) {
+        BigDecimal times = getUtcTime(lastTime);
+        if (getImageTime().longValue()-lastTime.longValue() > 30*60) {
+            times = getUtcTime();
         }
-        return null;
+        return DateUtil.formatByDefault(times.longValue() *1000, "yyyyMMdd_HHmmss");
     }
-    public Long getTime() {
-        return NumberUtil.add(Float.valueOf("1341100800.0"), getLastTime()).longValue();
+    public BigDecimal getUtcTime() {
+        return getUtcTime(getImageTime());
     }
-
-    public abstract BigDecimal getLastTime();
+    
+    public BigDecimal getUtcTime(BigDecimal lastTime) {
+        return BigDecimalUtil.add(BigDecimal.valueOf(1341100800), lastTime);
+    }
+    
+    public abstract BigDecimal getImageTime();
+    
 }

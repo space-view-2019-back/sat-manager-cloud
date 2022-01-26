@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
 
 /**
  * @program: sat-manager-cloud
@@ -25,6 +26,9 @@ public class ServiceUtil {
 
     @Autowired
     public IDEnumerateService enumerateService;
+    
+    @Autowired
+    public RocketMQService rocketMQService;
 
     @PostConstruct
     public void init() {

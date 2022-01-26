@@ -1,5 +1,5 @@
 server:
-  port: 8051
+  port: 8099
 
 spring:
   application:
@@ -11,6 +11,10 @@ spring:
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
+    #initialization-mode: always
+    #platform: init
+    #启动时需要初始化的建表语句
+    #schema: classpath:data-init.sql
     #druid相关配置
     druid:
       #监控统计拦截的filters
@@ -19,7 +23,6 @@ spring:
       #基本属性
       # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
       url: jdbc:postgresql://139.9.206.20:6432/satmanager_cloud
-#      url: jdbc:postgresql://127.0.0.1:5432/satmanager_cloud
       username: root
       password: qxsjcloud
       #配置初始化大小/最小/最大
@@ -33,14 +36,13 @@ spring:
       #一个连接在池中最小生存的时间
       min-evictable-idle-time-millis: 300000
       validation-query: SELECT 'x'
-      test-while-idle: on
+      test-while-idle: true
       test-on-borrow: false
       test-on-return: false
       #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
   redis:
-    # host: 139.9.206.20
     host: 127.0.0.1
     port: 6379
     password: qxsjcloud
@@ -62,7 +64,9 @@ spring:
 feign:
   okhttp:
     enabled: true
-
+ribbon:
+  #指的是建立连接所用的时间，适用于网络状况正常的情况下，两端连接所用的实际
+  ReadTimeout: 10000
 # Mybatis Plus配置
 mybatis-plus:
   mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
@@ -72,3 +76,10 @@ mybatis-plus:
       id-type: auto
 #  configuration:
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# RocketMQ配置
+rocketmq:
+  name-server: 127.0.0.1:9876
+  #  name-server: 127.0.0.1:9876
+  producer:
+    group: sat-information

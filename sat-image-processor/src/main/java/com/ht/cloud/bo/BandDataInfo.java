@@ -1,7 +1,9 @@
  package com.ht.cloud.bo;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.gdal.gdal.Dataset;
-import org.opencv.core.Mat;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -12,7 +14,13 @@ public class BandDataInfo {
 
     private StringBuffer content = new StringBuffer();
 
-    private Integer row = -1;
+    private Integer row = 0;
+    
+    private Integer startRow = 0;
+    
+    private boolean isStart = false;
+    
+    private boolean isComplete = false;
     
     private Integer band = 0;
     
@@ -22,22 +30,35 @@ public class BandDataInfo {
     
     private Dataset dataset;
     
-    private Mat mat;
-    
     private BandDataInfo copyBandData;
     
-    private Boolean waitClearCache = false;
-
+    private CameraData cameraData;
+    
     private BandTiffInfo tiffInfo;
     
-    private BandDataInfo oldBandData;
+//    private BandDataInfo oldBandData;
     
-    private Integer lastRows = 0;
+    private boolean isAdd = false;
     
-    private Integer lastCols = 0;
+    private List<double[]> dataList = null;
+    
+//    private double[][] dataArray = null;
     
     public Integer getBandRow() {
         return content.length() / (tiffInfo.getWidth() * 4);
+    }
+    
+    public void appendContent(String content) {
+        if(isStart) {
+            this.content.append(content);
+            return;
+        }
+        row++;
+        if(row >= startRow) {
+            isStart = true;
+            row = -1;
+            this.content.append(content);
+        }
     }
 
     public String getBandContent() {
@@ -45,43 +66,50 @@ public class BandDataInfo {
         String bandContent = content.substring(0, calcWidth);
         content.delete(0, calcWidth);
         row++;
-//        if(null != copyBandData) {
-//            copyBandData.setRow(copyBandData.getRow()+1);
-//        }
+        if(null != copyBandData) {
+            copyBandData.setRow(copyBandData.getRow()+1);
+        }
         return bandContent;
     }
 
     public void setTiffInfo(BandTiffInfo tiffInfo) {
         this.tiffInfo = tiffInfo;
         this.startCacheRow = tiffInfo.getHeight() - tiffInfo.getRepeatHeight();
+        dataList = new ArrayList<>(tiffInfo.getHeight());
+//        dataArray =  new double[tiffInfo.getHeight()][tiffInfo.getWidth()];
     }
 
     public void clearDataset() {
-        dataset.delete();
-        dataset = null;
+        if(dataset != null) {
+            dataset.delete();
+            dataset = null;
+        }
     }
     
-    public void clearMat() {
-        mat = null;
+    public void clearList() {
+        dataList = null;
     }
-
+    
     public BandDataInfo(Integer band) {
         super();
         this.band = band;
     }
 
-    public void newTiff() {
+    public BandDataInfo newTiff() {
         copyBandData = new BandDataInfo(this.band);
         copyBandData.setRow(0);
+        copyBandData.setStart(true);
         copyBandData.setImageCount(this.imageCount+1);
         copyBandData.setTiffInfo(new BandTiffInfo(tiffInfo.getWidth(), tiffInfo.getHeight(), tiffInfo.getRepeatHeight()));
         copyBandData.getTiffInfo().setWidth(tiffInfo.getWidth());
-        lastRows = 0;
-        lastCols = 0;
+        return copyBandData;
     }
 
-    public Integer getLastRows() {
-        return lastRows == getTiffInfo().getWidth() -1 ? 0 : lastRows;
+    @Override
+    public String toString() {
+        return "BandDataInfo [row=" + row + ", startRow=" + startRow + ", isStart=" + isStart + ", isComplete="
+            + isComplete + ", band=" + band + ", imageCount=" + imageCount + ", startCacheRow=" + startCacheRow
+            + ", dataset=" + dataset + ", tiffInfo=" + tiffInfo + "]";
     }
     
 }

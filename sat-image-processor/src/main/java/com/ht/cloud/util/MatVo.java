@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MatVo {
 
-    private double min;
-    private double max;
+    private double min = 65535.00;
+    private double max = 0.00;
     private double[][] matData;
     private double[][] lineData;
     private Mat mat;
@@ -23,10 +23,9 @@ public class MatVo {
         this.min = min;
     }
 
-    public MatVo(String path, double min) {
+    public MatVo(String path) {
         super();
         this.path = path;
-        this.min = min;
     }
     
 }

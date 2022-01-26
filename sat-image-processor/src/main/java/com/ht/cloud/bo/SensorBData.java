@@ -13,14 +13,14 @@ public class SensorBData extends BaseData {
 
     private String sensorB_second;
     private String sensorB_ms;
-    private String sensorB_q4;
-    private String sensorB_q1;
-    private String sensorB_q2;
-    private String sensorB_q3;
+    private BigDecimal sensorB_q4;
+    private BigDecimal sensorB_q1;
+    private BigDecimal sensorB_q2;
+    private BigDecimal sensorB_q3;
     private String sensorB_effect;
 
     @Override
-    public BigDecimal getLastTime() {
+    public BigDecimal getImageTime() {
         // TODO Auto-generated method stub
         return new BigDecimal(sensorB_second);
     }

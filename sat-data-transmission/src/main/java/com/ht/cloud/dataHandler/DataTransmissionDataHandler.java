@@ -1,24 +1,37 @@
 package com.ht.cloud.dataHandler;
 
-import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.*;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.extern.slf4j.Slf4j;
-
-import java.io.*;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
+import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+
+import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -204,7 +217,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     public void handleFrame(byte[] buf) throws Exception {
         ++frameCount;
         frameQualityInfo.increaseTotalCount();
-
+        
         /* 获取虚拟信道标识 */
         String virtualChannel = ByteUtil.getBits(buf, super.virtualChannelConfig.getBitOffset(), super.virtualChannelConfig.getBitLength());
 
@@ -413,9 +426,44 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
         return frameLog;
     }
+    
+    public int getSkipByteSize() throws Exception {
+        BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.datFilePath));
+        int skipSize = 0, frameMarkCont = 0,checkFrameLength = 0,readLength=4 ;
+        if(this.satelliteId.longValue() == 11) {
+            byte[] checkBuff = new byte[readLength];
+            while (bufferedInputStream.read(checkBuff) != -1) {
+                if("1ACFFC1D".equals(HexUtil.bytesToHex(checkBuff))) {
+                    frameMarkCont++;
+                    if(frameMarkCont == 1) {
+                        checkFrameLength = 0;
+                    }
+                }
+                if(frameMarkCont < 1) {
+                    skipSize += readLength;
+                }else if(frameMarkCont == 1) {
+                    checkFrameLength += readLength;
+                }else {
+                    //长数传帧长度计算
+                    this.frameLength = checkFrameLength;
+                    bufferedInputStream.close();
+                    break;
+                }
+            }
+        }
+        return skipSize;
+    }
 
     public void handleFile() throws Exception {
         BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.datFilePath));
+        int skipSize = 0;
+        if(satelliteId.longValue() == 11) {
+            skipSize =  getSkipByteSize();
+        }
+        if(skipSize > 0) {
+            byte[] skipBuf = new byte[skipSize];
+            bufferedInputStream.read(skipBuf);
+        }
         byte[] buf = new byte[this.frameLength];
         while (bufferedInputStream.read(buf) != -1) {
             this.handleFrame(buf);

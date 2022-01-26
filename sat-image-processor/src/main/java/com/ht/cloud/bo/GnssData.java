@@ -18,12 +18,12 @@ public class GnssData extends BaseData{
     private String cameraL_pushT;
     private String UTC_total_second;
     private String UTC_total_ms;
-    private String satelliteX;
-    private String satelliteY;
-    private String satelliteZ;
-    private String satelliteVelX;
-    private String satelliteVelY;
-    private String satelliteVelZ;
+    private BigDecimal satelliteX;
+    private BigDecimal satelliteY;
+    private BigDecimal satelliteZ;
+    private BigDecimal satelliteVelX;
+    private BigDecimal satelliteVelY;
+    private BigDecimal satelliteVelZ;
     private String semimajor_axis;
     private String eccentricity;
     private String inclination;
@@ -39,7 +39,7 @@ public class GnssData extends BaseData{
     private String checkKey;
     
     @Override
-    public BigDecimal getLastTime() {
-         return new BigDecimal(UTC_total_second+ Long.valueOf(UTC_total_ms) *0.001);
+    public BigDecimal getImageTime() {
+         return BigDecimal.valueOf(Long.valueOf(UTC_total_second)+Long.valueOf(UTC_total_ms) * 0.001).setScale(0, BigDecimal.ROUND_HALF_UP);
     }
 }

@@ -17,4 +17,9 @@ public interface IBFileHistoryService extends IService<BFileHistory> {
      * 处理已经下载的文件
      */
     void handleFtpFile();
+    
+    /**
+     * 扫描FTP待下载文件
+     */
+   void scanFtpFile();
 }

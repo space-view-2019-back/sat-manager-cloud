@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.annotation.Transient;
 
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -31,7 +32,7 @@ public class CameraData extends BaseData{
     private String exposure_time;
     private String analog_gain;
     private String pulse_state;
-    private String GNSS_timestamp;
+    private BigDecimal GNSS_timestamp;
     private String onboard_timestamp;
     private String pulse_count;
     private String local_count;
@@ -46,10 +47,10 @@ public class CameraData extends BaseData{
         if(StringUtils.isNotEmpty(pulse_count) 
             && StringUtils.isNotEmpty(local_count)  ) {
             Long lc = Long.valueOf(local_count),pc = Long.valueOf(pulse_count);
-            if( StringUtils.isNotEmpty(GNSS_timestamp)) {
-                imageTimestamp = NumberUtil.add(Float.valueOf(GNSS_timestamp),lc > pc?0f:1f,(lc - pc) * 0.000001); 
+            if(ObjectUtil.isNotEmpty(GNSS_timestamp)) {
+                imageTimestamp = NumberUtil.add(GNSS_timestamp,lc > pc?0f:1f,(lc - pc) * 0.000001); 
             }else {
-                imageTimestamp =  NumberUtil.add(Float.valueOf(1341072000),Float.valueOf(pulse_count),NumberUtil.mul(Float.valueOf(local_count), Float.valueOf("0.000001")));
+                imageTimestamp =  NumberUtil.add(Double.valueOf(1341072000),Double.valueOf(pulse_count),NumberUtil.mul(Double.valueOf(local_count), Double.valueOf("0.000001")));
             }
         }
     }
@@ -66,7 +67,7 @@ public class CameraData extends BaseData{
     }
 
     @Override
-    public BigDecimal getLastTime() {
-         return getImageTimestamp();
+    public BigDecimal getImageTime() {
+         return imageTimestamp;
     }
 }

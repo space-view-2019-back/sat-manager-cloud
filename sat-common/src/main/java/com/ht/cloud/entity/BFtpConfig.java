@@ -42,6 +42,8 @@ public class BFtpConfig implements Serializable {
     private String ftpPwd;
 
     private String uploadPath;
+    
+    private String copyPath;
 
     private String downloadPath;
 

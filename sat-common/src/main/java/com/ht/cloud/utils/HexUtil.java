@@ -11,6 +11,35 @@ import java.math.BigInteger;
  **/
 
 public class HexUtil extends cn.hutool.core.util.HexUtil {
+    
+    /**
+     * hex To byte array double[].
+     */
+    public static double[] hexToDouble8(String hexString) {
+        hexString = hexString.toLowerCase();
+        final double[] intArray = new double[hexString.length() / 2];
+        int index = 0;
+        for (int i = 0; i < hexString.length(); i = i+2) {
+            intArray[index] = hexToInt(hexString.substring(i,i+2));
+            index ++;
+        }
+        return intArray;
+    }
+    
+    /**
+     * hex To byte array byte[].
+     */
+    public static double[] hexToDInts(String hexString) {
+        hexString = hexString.toLowerCase();
+        final double[] intArray = new double[hexString.length() / 4];
+        int index = 0;
+        for (int i = 0; i < hexString.length(); i = i+4) {
+            intArray[intArray.length-index-1] = hexToInt(hexString.substring(i,i+4));
+            index ++;
+        }
+        return intArray;
+    }
+    
     /**
      * 16进制字符串转2进制字符串
      */

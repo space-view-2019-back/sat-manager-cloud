@@ -140,6 +140,14 @@ public class RunAtStart implements ApplicationRunner {
     public void handleFtpFile() {
         fileHistoryService.handleFtpFile();
     }
+    
+    /**
+     * FTP 扫描下载文件
+     */
+    @Scheduled(cron = "0/30 * * * * ?")
+    public void scanFtpFile() {
+        fileHistoryService.scanFtpFile();
+    }
 
 
     private void refreshTelemetryTcp() {

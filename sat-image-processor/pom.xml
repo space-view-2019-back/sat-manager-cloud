@@ -48,6 +48,12 @@
             <systemPath>${pom.basedir}/src/main/resources/opencv/opencv-453.jar</systemPath>
         </dependency>
         
+        <dependency>
+		    <groupId>org.python</groupId>
+		    <artifactId>jython-standalone</artifactId>
+		    <version>2.7.0</version>
+		</dependency>
+        
 		<!-- geotools -->
 		<dependency>
 		    <groupId>org.geotools</groupId>

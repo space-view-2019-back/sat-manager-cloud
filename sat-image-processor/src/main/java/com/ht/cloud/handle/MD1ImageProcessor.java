@@ -1,13 +1,19 @@
- package com.ht.cloud.util;
+ package com.ht.cloud.handle;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PrintWriter;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -17,10 +23,13 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
+import org.gdal.gdal.gdal;
 import org.locationtech.jts.geom.Point;
 import org.opencv.core.Core;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
+import org.opencv.core.MatOfDouble;
+import org.opencv.core.Scalar;
 import org.opencv.core.Size;
 import org.opencv.imgcodecs.Imgcodecs;
 import org.opencv.imgproc.Imgproc;
@@ -36,7 +45,12 @@ import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.CameraData;
 import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.util.AlignBlock;
+import com.ht.cloud.util.ArrayUtils;
+import com.ht.cloud.util.MatUtil;
+import com.ht.cloud.util.MatVo;
+import com.ht.cloud.util.ShapeFileWriterUtils;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -46,10 +60,14 @@ import cn.hutool.core.io.FileUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class MD1Util {
+public class MD1ImageProcessor extends ImageProcessor{
     
+    public MD1ImageProcessor(BSatellite satellite) {
+        super(satellite);
+    }
+
     //波段号,存储每个数据包的波段数据
-    private  BandDataInfo bandData = new BandDataInfo(0);
+    private Map<Integer,BandDataInfo> bandDataMap = new HashMap<>();
     
     private ImageConfig imageConfig;
     
@@ -57,26 +75,23 @@ public class MD1Util {
     
     private  int CHECK_DATA_LENGTH= 1946*2;
     
+    private  org.gdal.gdal.Driver oDriver;
+    
     private  String read(InputStream in,int length) throws Exception {
         byte[] byteContent = new byte[length/2];
         in.read(byteContent);
         return  new String(HexUtil.encodeHex(byteContent));
     }
     
-    private  double[] RGB(int colorVal){
-        int  color = colorVal;
-        int r = color / 65536;
-        int g = (color - r * 65536) / 256;
-        int b = color - r * 65536 - g * 256;
-        return new double[] {r,g,b};
-    }
-    
-    public void startParse(String filePath) {
+    @Override
+    public void startParse(String filePath,String outPath) {
         init();
+        this.imageConfig.setOutPath(outPath);
         String syncHeader = "080cc0";
         File dataFile = FileUtil.file(filePath);
-        String tifName = "MD_"+ dataFile.getName().substring(3, 23).replaceAll("-", "_");
-        int byteIndex = 0,checkCount = 0,bIndex=0;
+//        String tifName = "MD_"+ dataFile.getName().substring(3, 23).replaceAll("-", "_");
+        String tiffName = "MD_L1A.tif"+ dataFile.getName().replaceAll(".", "");
+        int byteIndex = 0,checkCount = 0,bIndex=1;
         StringBuffer imgBuffer = new StringBuffer();
         InputStream in = null;
         try {
@@ -105,9 +120,10 @@ public class MD1Util {
                 //尾包标识（2个字节）,1111H 非尾包 FFFFH尾包
                 String endFlag = StrUtil.subWithLength(hexData, 13*2, 2*2);
 //                log.info("ppx {}",endFlag);
+//                printlnLog("C:\\Users\\AA\\Desktop\\test\\log\\check.txt", "包计数 ==>{}"+plcount);
                 if("ffff".equals(endFlag)) {
-                    log.info("ppx 尾包 {}",plcount);
-                    //需要末尾补0
+                    log.info("{} ppx 尾包 包计数{}",plcount,checkCount);
+                    //需要末尾补FF
                     String addHexData = hexData;
                     if(hexData.indexOf(syncHeader) != -1) {
                         addHexData = hexData.substring(hexData.indexOf(syncHeader));
@@ -119,71 +135,88 @@ public class MD1Util {
                         plcount = subWithLengthToLong(hexData, 6 * 2, 2 * 2).intValue();
                         hexData =  hexData.substring(syncHeader.length());
                     }
-                    if(checkCount > 0) {
+                    if(checkCount >= 22000) {
                         hexData =  StrUtil.subWithLength(hexData, 15*2, 1920*2);
                         imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData)))));
-//                        Mat rImage = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth(),CvType.CV_8U);
-//                        Imgcodecs.imwrite("rImage.tiff", rImage);
-//                        Mat gImage = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth(),CvType.CV_8U);
-//                        Mat bImage = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth(),CvType.CV_8U);
-                        Mat raw_image = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth(),CvType.CV_8U);
-                        int calcIndex = 0,wcIndex = bandData.getTiffInfo().getWidth() * 2;
+                        BandDataInfo bandData =  bandDataMap.get(plcount+1);
+                        Mat raw_image = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth()*2,CvType.CV_8U);
+                        int calcIndex = 0,wcIndex = bandData.getTiffInfo().getWidth() * 4;
                         for (int hIndex = 0; hIndex < bandData.getTiffInfo().getHeight(); hIndex++) {
-                            String wData = imgBuffer.substring(calcIndex, calcIndex + wcIndex);
                             try {
-                                // int arrVal = HexUtil.hexToInt(imgBuffer.substring(0,4));
-                                // double[] rgb = RGB(arrVal);
-                                // rImage.put(hIndex,wIndex,rgb[2]);
-                                // gImage.put(hIndex,wIndex,rgb[1]);
-                                // bImage.put(hIndex,wIndex,rgb[0]);
-                                raw_image.put(hIndex, 0, HexUtil.hexToBytes(wData));
+                                String wData = imgBuffer.substring(calcIndex, calcIndex + wcIndex);
+                                raw_image.put(hIndex, 0, HexUtil.hexToDouble8(wData));
                             } catch (Exception e) {
                                 log.error(e.getMessage(),e);
+                                break;
                             }
                             calcIndex += wcIndex;
                         }
                         
-//                        List<Mat> mv  = new ArrayList<>();
-//                        mv.add(rImage);
-//                        mv.add(gImage);
-//                        mv.add(bImage);
-//                        Mat raw_image = new Mat();
-//                        Core.merge(mv, raw_image);
-                        
-                        String iFmt = String.format("%03d", bIndex);
-                        File tifPath = FileUtil.file(imageConfig.getOutPath()+tifName+iFmt);
-                        if(!tifPath.exists()) {
-                            tifPath.mkdirs();
-                            log.info("{} 不存在,创建",tifPath);
+                        String tiffFolderName = String.format("%03d", bIndex);
+                        String folderPath = imageConfig.getOutPath()+File.separator+tiffFolderName;
+                        File folderFile = FileUtil.file(folderPath);
+                        if(!folderFile.exists()) {
+                            folderFile.mkdirs();
+                            log.info("{} 不存在,创建",folderPath);
                         }
-                        String addTifName = imageConfig.getOutPath()+tifName+iFmt+"/" +tifName+iFmt+"_L1A.tif";
-                        Imgcodecs.imwrite(addTifName, raw_image);
+                        String tiffPath = folderPath+File.separator+tiffName;
+                        Mat mdMat= createMdMat(raw_image);
+                        Imgcodecs.imwrite(tiffPath, mdMat);
                         
-                        Mat jpgMat = raw_image.clone();
-                        Imgproc.resize(raw_image, jpgMat, new Size(1440,1440));
-                        Imgcodecs.imwrite(addTifName.replaceAll(".tif", ".jpg"), jpgMat);
+                        List<Mat> mergeMatList = new ArrayList<Mat>();
+                        List<Mat> rgbList = new ArrayList<>();
+                        Core.split(mdMat, rgbList);
+                        for (Mat rMat : rgbList) {
+                            Mat mat = MatUtil.getLinearMatByArray(rMat);
+                            mergeMatList.add(mat);
+                        }
+                        Mat merge = new Mat();
+                        Core.merge(mergeMatList, merge);
                         
-                        Mat thuJpgMat = raw_image.clone();
-                        Imgproc.resize(jpgMat, thuJpgMat, new Size(360,360));
-                        Imgcodecs.imwrite(addTifName.replaceAll(".tif", "_thumb.jpg"), thuJpgMat);
+                        Mat jpgMat = new Mat();
+                        Imgproc.resize(merge, jpgMat, new Size(1920,1080));
+                        Imgcodecs.imwrite(tiffPath.replaceAll(".tif", ".jpg"),jpgMat);
                         
-                        generateTiffXml(tifPath.getPath(), addTifName, bIndex);
+                        Mat thuJpgMat = new Mat();
+                        Imgproc.resize(merge, thuJpgMat, new Size(480,270));
+                        Imgcodecs.imwrite(tiffPath.replaceAll(".tif", "_thumb.jpg"), thuJpgMat);
+//                        generateTiffXml(folderPath, tiffName, bIndex);
                         resetAssistCacheData();
                         imgBuffer.setLength(0);
-                        checkCount = 0;
+                        bIndex++;
                     }
-                    bIndex++;
+                    checkCount = 0;
                 }
                String hexData2 =  StrUtil.subWithLength(hexData, 15*2, 1920*2);
-                //辅助数据
+//                //辅助数据
                 if(plcount.equals(checkCount)){
                     imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
                     if("bb".equals(packageTypeCode)) {
-                        log.info("ppx 图像数据包 {}",checkCount);
+//                        log.info("{} ppx 图像数据包 {}",endFlag,plcount);
                     }else if("aa".equals(packageTypeCode)) {
+//                        log.info("{} ppx 辅助据包 {}",endFlag,plcount);
                         handlerAssistData(hexData2);
                     }
                     checkCount++;
+                }else {
+                    int subSize = plcount - checkCount;
+                    if(subSize < 50 && subSize > 0) {
+                        checkCount++;
+                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
+                        log.info("当前计数{}==>> 校验计数{} 图形包缺失 补0操作。。==》》{}",plcount,checkCount,subSize);
+                        for (int addIndex = 0; addIndex < subSize; addIndex++) {
+                            imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
+                            checkCount++;
+                        }
+                    }
+                }
+                if(plcount < 5000 && plcount > 0  && checkCount == 0) {
+                    log.info("补0操作。。==》》{}",plcount);
+                    for (int addIndex = 0; addIndex < plcount; addIndex++) {
+                        imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
+                    }
+                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
+                    checkCount = plcount+1;
                 }
             }
         } catch (Exception e1) {
@@ -197,21 +230,109 @@ public class MD1Util {
             }
         }
     }
-
-    public  void main(String[] args) throws Exception {
-        
+    public static void printlnLog(String path,String log) {
+        File f = new File(path);
+        try {
+            FileWriter fw = new FileWriter(f, true);
+            PrintWriter pw = new PrintWriter(fw);
+            pw.println(log);
+            pw.flush();
+            pw.close();
+        } catch (Exception e) {
+        }
     }
-    
+
     private void init() {
         System.loadLibrary( Core.NATIVE_LIBRARY_NAME );
-        DEnumerate dbEnum = ServiceUtil.getEnumerateService().lambdaQuery().eq(DEnumerate::getLabel, "MD1_CFG").one();
-        this.imageConfig =JacksonUtil.parseObject(dbEnum.getValue(), ImageConfig.class);
-        bandData = new BandDataInfo(0);
-        BandTiffInfo bandTiffInfo = new BandTiffInfo(imageConfig.getWidth(), imageConfig.getHeight(), 1080);
-        bandData.setTiffInfo(bandTiffInfo);
+        gdal.AllRegister();
+        gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");       
+        oDriver = gdal.GetDriverByName( "GTiff");
+        if (oDriver == null) {
+            log.error(" GTiff驱动不可用！");
+            return;
+        }
+        
+//        DEnumerate dbEnum = ServiceUtil.getEnumerateService().lambdaQuery().eq(DEnumerate::getLabel, "MD1_CFG").one();
+//        this.imageConfig =JacksonUtil.parseObject(dbEnum.getValue(), ImageConfig.class);
+        this.imageConfig =JacksonUtil.parseObject("{\"width\":7680,\"height\":4320,\"repeatHeight\":1264,\"swidth\":1280,\"sheight\":1024,\"srepeatHeight\":200,\"outPath\":\"G:/out/temp_10/\"}", ImageConfig.class);
+        
+        BandDataInfo bandData25920 = new BandDataInfo(0);
+        BandTiffInfo bandTiffInfo25920 = new BandTiffInfo(imageConfig.getWidth(), imageConfig.getHeight(), imageConfig.getRepeatHeight());
+        bandData25920.setTiffInfo(bandTiffInfo25920);
+        
+        BandDataInfo bandData1024 = new BandDataInfo(0);
+        BandTiffInfo bandTiffInfo1024 = new BandTiffInfo(imageConfig.getSWidth(), imageConfig.getSHeight(), imageConfig.getSRepeatHeight());
+        bandData1024.setTiffInfo(bandTiffInfo1024);
+        
+        bandDataMap.put(25920, bandData25920);
+        bandDataMap.put(1024, bandData1024);
+    }
+    
+    private static Mat createMdMat(Mat image) {
+        log.info("image {} X {}",image.cols(),image.rows());
+        Mat imageT = image.t();
+        imageT.convertTo(imageT, CvType.CV_32S);
+        if(imageT.rows() % 2 != 0) {
+            log.error("数据错误");
+            return null;
+        }
+        Mat highMat = new Mat(imageT.rows()/2,imageT.cols(),CvType.CV_32S);
+        Mat lowMat = new Mat(imageT.rows()/2,imageT.cols(),CvType.CV_32S);
+        int hRow = 0,lRow = 0;
+        for (int rowIndex = 0; rowIndex < imageT.rows(); rowIndex++) {
+            int[] imgTval = new int[imageT.cols()];
+            imageT.get(rowIndex, 0,imgTval);
+            if(rowIndex % 2 == 0) {
+                highMat.put(hRow, 0,imgTval);
+                hRow++;
+            }else {
+                lowMat.put(lRow, 0,imgTval);
+                lRow++;
+            }
+        }
+        Mat highMatT = highMat.t();
+        Mat lowMatT = lowMat.t();
+        
+        Mat retMat = new Mat();
+        Core.add(highMatT, lowMatT.mul( new MatOfDouble(256.0)), retMat);
+        
+        log.info("retMat {} X {}",retMat.cols(),retMat.rows());
+        
+        Mat retMat16 = new Mat(retMat.rows(),retMat.cols(),CvType.CV_16U);
+        retMat.convertTo(retMat16, CvType.CV_16U);
+        
+        Mat rgbMat = new Mat(retMat.rows(),retMat.cols(),CvType.CV_16U);
+        Imgproc.cvtColor(retMat16, rgbMat, Imgproc.COLOR_BayerGB2RGB);
+        
+        return trans8BitMat(rgbMat);
+    }
+    
+    private static Mat trans8BitMat(Mat rgb) {
+        List<Mat> rgbList = new ArrayList<>();
+        //BGR
+        Core.split(rgb, rgbList);
+        //调整BGR三个通道的增益
+        double[] rgbArray = {1.5206,1.0,2.4934};
+        for (int rIndex = 0; rIndex < rgbList.size(); rIndex++) {
+            Mat dataMat = rgbList.get(rIndex);
+            double rgbK = rgbArray[rIndex];
+            for (int rowIndex = 0; rowIndex < dataMat.rows(); rowIndex++) {
+                short[] getValArray = new short[dataMat.cols()],putValArray = new short[dataMat.cols()];
+                dataMat.get(rowIndex, getValArray.length,getValArray);
+                for (int vIndex = 0; vIndex < getValArray.length; vIndex++) {
+                    putValArray[vIndex] = (short)Math.floor(((getValArray[vIndex] >> 4 ) & 0xFF) * rgbK);
+                }
+            }
+        }
+        //调整RGB三个通道的值
+//        List<Mat> mergeMatList = new ArrayList<Mat>();
+        Mat merge = new Mat();
+//        //合并三通道
+        Core.merge(rgbList, merge);
+        return merge;
     }
 
-    private  byte[] trans16Bytes(byte[] btyeArr) {
+    public static byte[] trans16Bytes(byte[] btyeArr) {
         byte[] transArr = new byte[btyeArr.length / 3*4];
         int tranIndex = 0;
         for (int index = 0; index < btyeArr.length; index +=3) {
@@ -280,12 +401,12 @@ public class MD1Util {
         data.setProduceTime(DateUtil.format(imageTime, "yyyy-MM-dd'T'HH:mm:ss"));
        
         GnssData centerGnss = assistCacheData.getGnssDataList().get(0);
-        data.setSatelliteX(centerGnss.getSatelliteX());
-        data.setSatelliteY(centerGnss.getSatelliteY());
-        data.setSatelliteZ(centerGnss.getSatelliteZ());
-        data.setSatelliteVelX(centerGnss.getSatelliteVelX());
-        data.setSatelliteVelY(centerGnss.getSatelliteVelY());
-        data.setSatelliteVelZ(centerGnss.getSatelliteVelZ());
+        data.setSatelliteX(centerGnss.getSatelliteX().toString());
+        data.setSatelliteY(centerGnss.getSatelliteY().toString());
+        data.setSatelliteZ(centerGnss.getSatelliteZ().toString());
+        data.setSatelliteVelX(centerGnss.getSatelliteVelX().toString());
+        data.setSatelliteVelY(centerGnss.getSatelliteVelY().toString());
+        data.setSatelliteVelZ(centerGnss.getSatelliteVelZ().toString());
         String[] satInfo = ECEFtoWGS84(Double.valueOf(data.getSatelliteX()), Double.valueOf(data.getSatelliteY()),Double.valueOf(data.getSatelliteZ())).split(",");
         data.setSatelliteLat(satInfo[1]);
         data.setSatelliteLon(satInfo[0]);
@@ -298,14 +419,11 @@ public class MD1Util {
         data.setMeanAnomaly(centerGnss.getMean_anomaly());
         data.setCenterLatitude(centerGnss.getImageR_latitude());
         data.setCenterLongitude(centerGnss.getImageR_longitude());
-        
-        ShapeFileWriterUtils.writePointData(folder+"/"+tifName.replaceAll(".tif",".shp"),Point.class, Double.valueOf(centerGnss.getImageR_longitude()), Double.valueOf(centerGnss.getImageR_longitude()));
-        
+//        ShapeFileWriterUtils.writePointData(folder+"/"+tifName.replaceAll(".tif",".shp"),Point.class, Double.valueOf(centerGnss.getImageR_longitude()), Double.valueOf(centerGnss.getImageR_longitude()));
         AttitudeData centerAtt = assistCacheData.getAttitudeDataList().get(0);
         data.setRoll(centerAtt.getRoll());
         data.setPitch(centerAtt.getPitch());
         data.setYaw(centerAtt.getYaw());
-      
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         DocumentBuilder db = factory.newDocumentBuilder();
         Document document = db.newDocument();
@@ -359,18 +477,30 @@ public class MD1Util {
         return data;
     }
     
+    
+    private  BigDecimal transToBigDecimal(String hexVal) {
+        try {
+            Long l = Long.parseLong(hexVal, 16);
+            /* 若值中有科学计数e */
+            BigDecimal bigDecimal = BigDecimal.valueOf(Float.intBitsToFloat(l.intValue()));
+            return bigDecimal.setScale(6, BigDecimal.ROUND_HALF_DOWN);
+        } catch (Exception e) {
+            log.info(hexVal,e);
+        }
+        throw new RuntimeException("error");
+    }
     private  GnssData generateGnssData(String hexData,String imgHexData) {
         GnssData data = new GnssData();
         try {
             data.setUTC_total_second(subWithLengthTo16String(hexData, 0*2,4*2));
             data.setUTC_total_ms(subWithLengthTo16String(hexData, 4*2,2*2));
             data.setCheckKey(data.getUTC_total_second().concat(data.getUTC_total_ms()));
-            data.setSatelliteX(transToFloat(StrUtil.subWithLength(hexData, 6*2,4*2)).toString());
-            data.setSatelliteY(transToFloat(StrUtil.subWithLength(hexData, 10*2,4*2)).toString());
-            data.setSatelliteZ(transToFloat(StrUtil.subWithLength(hexData, 14*2,4*2)).toString());
-            data.setSatelliteVelX(transToFloat(StrUtil.subWithLength(hexData, 18*2,4*2)).toString());
-            data.setSatelliteVelY(transToFloat(StrUtil.subWithLength(hexData, 22*2,4*2)).toString());
-            data.setSatelliteVelZ(transToFloat(StrUtil.subWithLength(hexData, 26*2,4*2)).toString());
+            data.setSatelliteX(transToBigDecimal(StrUtil.subWithLength(hexData, 6*2,4*2)));
+            data.setSatelliteY(transToBigDecimal(StrUtil.subWithLength(hexData, 10*2,4*2)));
+            data.setSatelliteZ(transToBigDecimal(StrUtil.subWithLength(hexData, 14*2,4*2)));
+            data.setSatelliteVelX(transToBigDecimal(StrUtil.subWithLength(hexData, 18*2,4*2)));
+            data.setSatelliteVelY(transToBigDecimal(StrUtil.subWithLength(hexData, 22*2,4*2)));
+            data.setSatelliteVelZ(transToBigDecimal(StrUtil.subWithLength(hexData, 26*2,4*2)));
             //只有经纬度
             data.setImageR_longitude(transToFloat(StrUtil.subWithLength(imgHexData, 0*2,4*2)).toString());
             data.setImageR_latitude(transToFloat(StrUtil.subWithLength(imgHexData, 4*2,4*2)).toString());

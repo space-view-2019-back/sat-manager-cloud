@@ -65,5 +65,24 @@ public class RocketMQGlobalConstant {
      */
     public static  final String TOPIC_PARAM_RULE_MSG = "topic_param_rule_msg";
     public static  final String CONSUMER_PARAM_RULE_MSG = "consumer_param_rule_msg";
+    
+    
+    /**
+     * 解图发布至GeoServer推送渠道号
+     */
+    public static  final String TOPIC_RELEASE_GEO_MSG = "topic_release_geo_msg";
+    public static  final String CONSUMER_RELEASE_GEO_MSG = "consumer_release_geo_msg";
+    
+    /**
+     * 数传解析文件推送渠道号
+     */
+    public static  final String TOPIC_DATA_TRANS_FILE = "topic_data_trans_file";
+    public static  final String CONSUMER_DATA_TRANS_FILE = "consumer_data_trans_file";
+    
+    /**
+     * 图像解析推送渠道号
+     */
+    public static  final String TOPIC_IMAGE_PROCESSOR_FILE = "topic_image_processor_file";
+    public static  final String CONSUMER_IMAGE_PROCESSOR_FILE = "consumer_image_processor_file";
 
 }

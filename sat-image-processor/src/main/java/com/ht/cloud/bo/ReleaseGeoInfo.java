@@ -1,0 +1,18 @@
+ package com.ht.cloud.bo;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ReleaseGeoInfo {
+    
+    private Long satelliteId;
+    
+    private String releasePath;
+    
+    private String releaseFile;
+
+}

@@ -25,7 +25,7 @@ public class AttitudeData extends BaseData{
     private String attitude_mode;
     
     @Override
-    public BigDecimal getLastTime() {
+    public BigDecimal getImageTime() {
          return new BigDecimal(satellite_second);
     }
 
