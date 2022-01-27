@@ -36,6 +36,9 @@ public class ServiceUtil {
     public IBParamDataService paramDataService;
 
     @Autowired
+    public IBFrameDataService frameDataService;
+
+    @Autowired
     public RocketMQTemplate rocketMQTemplate;
 
     @Autowired

@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.FrameMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -91,17 +92,18 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
 
-            /* 从mq中获取paramDataList */
-            List<BParamData> paramDataList = JacksonUtil.parseObject(new String(list.get(0).getBody()), new TypeReference<List<BParamData>>() {
-            });
+            /* 从mq中获取FrameMessageBO */
+            FrameMessageBO frameMessageBO = JacksonUtil.parseObject(new String(list.get(0).getBody()), FrameMessageBO.class);
 
+            /* 仅校验parmaDataList即可 */
+            List<BParamData> paramDataList = frameMessageBO.getParamDataList();
             if (CollectionUtil.isEmpty(paramDataList)) {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
 
             /* 处理paramDataList */
             try {
-                this.handleParamDataList(paramDataList);
+                this.handleParamDataList(frameMessageBO);
             } catch (Exception e) {
                 log.error("健康判读异常!", e);
                 return ConsumeOrderlyStatus.SUCCESS;
@@ -115,9 +117,12 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     /**
      * MQ中ParamDataList处理
      *
-     * @param paramDataList 遥测参数List
+     * @param frameMessageBO 遥测数据MQ信息对象体
      */
-    public void handleParamDataList(List<BParamData> paramDataList) {
+    public void handleParamDataList(FrameMessageBO frameMessageBO) {
+        BFrameData frameData = frameMessageBO.getFrameData();
+        List<BParamData> paramDataList = frameMessageBO.getParamDataList();
+
         /* 计算当前帧插入时间与实遥星时之间的差值,第一个参数值一定是实时遥测的YY001 */
         BParamData baseRealTimeParam = paramDataList.get(0);
         LocalDateTime realTimeSatelliteTime = baseRealTimeParam.getSatelliteTime();
@@ -130,7 +135,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         Integer realTimeOffsetRange = satellite.getRealTimeOffsetRange();
 
         /* 生成数据存储Collection */
-        List<String> paramDataListToSave = Collections.synchronizedList(new LinkedList<>());// 需入库的遥测参数
+        List<String> paramDataListToPG = Collections.synchronizedList(new LinkedList<>());// 入库PG的遥测参数
+        List<String> paramDataListToTD = Collections.synchronizedList(new LinkedList<>());// 入库TD的遥测参数
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         Map<String, String> paramDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的历史数据
         Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
@@ -146,6 +152,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     /* 参数id */
                     Long paramId = paramData.getParamId();
                     String paramIdStr = paramId.toString();
+                    boolean isSaveToTD = true;
 
                     /* 获取对应参数 */
                     BParam bParam = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
@@ -167,6 +174,16 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                 }
 
                                 paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
+
+                                /* 校准后星时 */
+                                if (LocalDateTime.now().plusMinutes(10).isBefore(paramData.getSatelliteTime())) {
+                                    return;
+                                }
+
+                                /* 校时后数据入库pg */
+                                isSaveToTD = false;
+                                paramDataListToPG.add(JacksonUtil.toJsonString(paramData));
+
                                 // log.info("延时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
                             }
                         } else {
@@ -175,7 +192,13 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             // String testBackupTime = DateUtil.formatByDefault(paramData.getSatelliteTime());
                             long secDuration = Math.abs(Duration.between(satelliteTime, frameInsertTime).getSeconds());
                             if (secDuration >= realTimeOffsetRange) {
+                                /* 校准遥测参数星时 */
                                 paramData.setSatelliteTime(satelliteTime.plusSeconds(satelliteTimeSecDuration));
+                                /* 校准遥测帧星时 */
+                                frameData.setSatelliteTime(paramData.getSatelliteTime());
+                                /* 校时后数据入库pg */
+                                isSaveToTD = false;
+                                paramDataListToPG.add(JacksonUtil.toJsonString(paramData));
                                 // log.info("实时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
                             }
                         }
@@ -183,7 +206,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     /* 若是延遥直接入库与缓存历史值 */
                     if (delayFlag) {
-                        paramDataListToSave.add(JacksonUtil.toJsonString(paramData));
+                        if (isSaveToTD) {
+                            paramDataListToTD.add(JacksonUtil.toJsonString(paramData));
+                        }
                         delayedParamDataMapToRedis.put(paramIdStr, JacksonUtil.toJsonString(paramData));
                         return;
                     }
@@ -199,8 +224,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             paramDataListToPush.add(paramDataWSMessage);
                         }
 
-                        /* 健康判读后数据加入 待持久化队列 与 待缓存Map */
-                        paramDataListToSave.add(paramDataJson);
+                        /* 无需健康判读参数直接数据加入 待持久化队列 与 待缓存Map */
+                        if (isSaveToTD) {
+                            paramDataListToTD.add(paramDataJson);
+                        }
                         if (paramData.getNeedHealthCheck()) {
                             paramDataMapToRedis.put(paramIdStr, paramDataJson);
                         }
@@ -225,7 +252,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     }
 
                     /* 健康判读后数据加入 待持久化队列 与  待缓存Map */
-                    paramDataListToSave.add(JacksonUtil.toJsonString(checkedParamData));
+                    if (isSaveToTD) {
+                        paramDataListToTD.add(JacksonUtil.toJsonString(checkedParamData));
+                    }
                     if (paramData.getNeedHealthCheck()) {
                         paramDataMapToRedis.put(paramIdStr, checkedParamDataJson);
                     }
@@ -271,13 +300,15 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }
         /* 数据统一处理 */
         CachedThreadPoolSingleton.getInstance().execute(() -> {
+            ServiceUtil.util.frameDataService.save(frameData);
             this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
         });
         this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
         this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         this.cacheDelayedParamDataList(paramDataMapToRedis);// 缓存延时历史参数值到Redis
-        this.cacheParamDataListToSave(paramDataListToSave); // 缓存待持久化数据到Redis
+        this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
+        this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
     }
 
     /**
@@ -323,11 +354,21 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     /**
      * 将遥测参数List先放入Redis，由脚本完成Redis同步数据到PG
      */
-    public void cacheParamDataListToSave(List<String> paramDataListJsonToSave) {
+    public void saveParamDataToPG(List<String> paramDataListJsonToSave) {
         if (CollectionUtil.isEmpty(paramDataListJsonToSave)) {
             return;
         }
-        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, paramDataListJsonToSave.toArray());
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG, paramDataListJsonToSave.toArray());
+    }
+
+    /**
+     * 将遥测参数List先放入Redis，由脚本完成Redis同步数据到TD
+     */
+    public void saveParamDataToTD(List<String> paramDataListJsonToSave) {
+        if (CollectionUtil.isEmpty(paramDataListJsonToSave)) {
+            return;
+        }
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataListJsonToSave.toArray());
     }
 
     /**

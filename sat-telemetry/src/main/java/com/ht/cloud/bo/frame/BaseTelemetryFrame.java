@@ -1,6 +1,13 @@
 package com.ht.cloud.bo.frame;
 
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.utils.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
 
 /**
  * @program: sat_manager
@@ -8,7 +15,7 @@ import com.ht.cloud.entity.BFrameData;
  * @author: JiachengLai
  * @create: 2021-01-07
  **/
-
+@Slf4j
 public abstract class BaseTelemetryFrame {
     /**
      * 遥测帧解包
@@ -66,11 +73,6 @@ public abstract class BaseTelemetryFrame {
     public abstract void getTelemetryPackage();
 
     /**
-     * 持久化遥测帧数据
-     */
-    public abstract void saveTelemetryFrame(BFrameData frameData);
-
-    /**
      * 缓存遥测帧数据
      */
     public abstract void cacheTelemetryFrame();
@@ -79,4 +81,32 @@ public abstract class BaseTelemetryFrame {
      * 输出遥测帧解析出的遥测包
      */
     public abstract void printTelemetryPackages();
+
+    /**
+     * 将遥测参数发送到MQ用于健康判读与入库
+     *
+     * @param paramDataList 待发送的遥测参数List
+     */
+    public abstract void sendParamDataToMQ(BFrameData frameData, List<BParamData> paramDataList);
+
+    /**
+     * 校验遥测帧是否重复
+     * true-重复 false-不重复
+     *
+     * @param satelliteId 卫星ID
+     * @param frame       遥测帧内容
+     */
+    public Boolean isDuplicated(Long satelliteId, String frame) {
+        Object unpackedFlag = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame);
+        int frameExpireTime = Integer.parseInt(ServiceUtil.serviceUtil.redisService.get(RedisGlobalConstant.STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME).toString());
+        if (ObjectUtil.isNotNull(unpackedFlag)) {
+            /* 重新计时 */
+            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame, 1, frameExpireTime);
+            return true;
+        }
+        /* 记录已解析帧 */
+        ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame, 1, frameExpireTime);
+        return false;
+    }
+
 }

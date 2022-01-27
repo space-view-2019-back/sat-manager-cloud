@@ -9,16 +9,13 @@ import cn.hutool.core.util.ZipUtil;
 import cn.hutool.poi.excel.BigExcelWriter;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.StyleSet;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.ITDBParamDataService;
-import com.ht.cloud.service.InstructionFeignService;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -53,16 +50,25 @@ import java.util.stream.Collectors;
 public class ParamDataController {
 
     @Autowired
+    IBParamService paramService;
+
+    @Autowired
+    IBSatelliteService satelliteService;
+
+    @Autowired
     IBParamDataService paramDataService;
+
+    @Autowired
+    IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    InstructionFeignService instructionFeignService;
 
     @Autowired
     ITDBParamDataService tdParamDataService;
 
     @Autowired
-    IBParamService paramService;
-
-    @Autowired
-    InstructionFeignService instructionFeignService;
+    IRedisService redisService;
 
     /**
      * 获取参数的最新数据
@@ -677,5 +683,46 @@ public class ParamDataController {
         });
 
         return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(paramIdDataMap), StandardCharsets.UTF_8.displayName()));
+    }
+
+    @RequestMapping("/migrateParamData")
+    public CommonResponse<? extends Object> migrateParamData(Long satelliteId, Long planId) {
+        final int batchSize = 100000;
+
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+        String satelliteCnName = satellite.getCnName();
+
+        /* 查询出对应圈次遥测参数 */
+        LambdaQueryWrapper<BParamData> pgQueryWrapper = Wrappers.lambdaQuery(BParamData.class);
+        pgQueryWrapper.eq(BParamData::getSatelliteId, satelliteId).eq(BParamData::getTelemetryPlanId, planId);
+
+        /* 获取卫星待迁移数据数 */
+        int totalMigrateNum = this.paramDataService.count(pgQueryWrapper);
+        int totalMigrateCount = (int) Math.ceil(totalMigrateNum * 1.0 / batchSize);
+
+        if (totalMigrateCount == 0) {
+            return CommonResponse.error(String.format("卫星[%s]在圈次[%s]中不存在待迁移数据..", satelliteCnName, planId));
+        }
+
+        log.info("检测到卫星[{}]在圈次[{}]中存在[{}]条待迁移数据...", satelliteCnName, planId, totalMigrateNum);
+        for (int count = 0; count < totalMigrateCount; count++) {
+            /* 每次查询batchSize条数据 */
+            int offset = count * batchSize;
+            log.info("正在迁移卫星[{}]中[{} ~ {}]条，总数{},迁移数据...", satelliteCnName, offset, offset + batchSize, totalMigrateNum);
+            pgQueryWrapper.last(String.format(" limit %s offset %s", batchSize, offset));
+            List<BParamData> paramDataListToMigrate = this.paramDataService.list(pgQueryWrapper);
+
+            /* 将查询出的数据转成JSON放入Redis，等待同步服务同步 */
+            List<String> paramDataJsonListToMigrate = new ArrayList<>();
+            paramDataListToMigrate.forEach(paramDataJsonToMigrate -> paramDataJsonListToMigrate.add(JacksonUtil.toJsonString(paramDataJsonToMigrate)));
+            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataJsonListToMigrate.toArray());
+        }
+
+        /* 数据迁移完毕，删除pg中原始数据 */
+        this.paramDataService.lambdaUpdate()
+                .eq(BParamData::getSatelliteId, satelliteId)
+                .eq(BParamData::getTelemetryPlanId, planId)
+                .remove();
+        return CommonResponse.success();
     }
 }
