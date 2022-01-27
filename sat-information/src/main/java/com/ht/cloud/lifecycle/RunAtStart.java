@@ -141,15 +141,6 @@ public class RunAtStart implements ApplicationRunner {
         fileHistoryService.handleFtpFile();
     }
     
-    /**
-     * FTP 扫描下载文件
-     */
-    @Scheduled(cron = "0/30 * * * * ?")
-    public void scanFtpFile() {
-        fileHistoryService.scanFtpFile();
-    }
-
-
     private void refreshTelemetryTcp() {
         /* 查询出所有五分钟后即将入境的圈次 */
         List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0, 10);

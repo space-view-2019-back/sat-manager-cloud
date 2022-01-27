@@ -3,9 +3,11 @@ package com.ht.cloud.lifecycle;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.util.PythonHttpUtil;
 
@@ -17,6 +19,9 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     private IDEnumerateService enumerateService;
+    
+    @Autowired
+    private IBFileHistoryService fileHistoryService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -28,5 +33,13 @@ public class RunAtStart implements ApplicationRunner {
         if(ObjectUtil.isNotEmpty(pythonApiEnum)) {
             PythonHttpUtil.initReqUrl(pythonApiEnum.getValue());
         }
+    }
+    
+    /**
+     * FTP 扫描下载文件
+     */
+    @Scheduled(cron = "0/30 * * * * ?")
+    public void scanFtpFile() {
+        fileHistoryService.scanFtpFile();
     }
 }
