@@ -16,4 +16,19 @@
         USING
             b_frame_data tags ( #{ satelliteId } )
     </update>
+
+    <update id="createSTable">
+        CREATE TABLE IF NOT EXISTS
+            b_param_data (
+                "satellite_time" timestamp,
+                "raw_value" nchar(40),
+                "param_value" double,
+                "param_value_detail" nchar(60),
+                "delay_flag" bool,
+                "error_flag" smallint,
+                "insert_time" timestamp,
+                "telemetry_plan_id" bigint,
+                "delete_flag" bool
+            ) tags(satellite_id bigint, param_id bigint)
+    </update>
 </mapper>

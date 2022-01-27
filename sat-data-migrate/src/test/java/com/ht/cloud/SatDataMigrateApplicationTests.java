@@ -94,6 +94,14 @@ public class SatDataMigrateApplicationTests {
     final Long satelliteId = 13L;
 
     @Test
+    public void createAndPartition() {
+        tdFrameDataService.createSTable();
+        tdFrameDataService.partition();
+        tdParamDataService.createSTable();
+        tdParamDataService.partition();
+    }
+
+    @Test
     public void pgParamDataToTd() {
         // final int batchSize = 500000;
         long satelliteId = 8L;
@@ -134,8 +142,6 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void oldPgParamDataToTd() {
-        // tdFrameDataService.partition();
-        // tdParamDataService.partition();
         List<PGOldBParam> pgOldBParams = pgOldBParamService.list();
         Map<String, PGOldBParam> idPGOldBParamMap = pgOldBParams.stream().collect(Collectors.toMap(PGOldBParam::getId, e -> e));
         Map<String, PGBParam> combineIdPGBParamMap = pgBParamService.list().stream().collect(Collectors.toMap(e -> e.getSatelliteId() + "_" + e.getParaCode(), e -> e));

@@ -118,4 +118,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         }
         log.info("TD数据库：b_param_data表分区完毕！");
     }
+
+    @Override
+    public void createSTable() {
+        this.tdParamDataMapper.createSTable();
+    }
 }

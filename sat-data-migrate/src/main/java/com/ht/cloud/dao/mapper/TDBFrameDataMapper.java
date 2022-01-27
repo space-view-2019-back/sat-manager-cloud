@@ -18,4 +18,6 @@ public interface TDBFrameDataMapper {
     void save(BFrameData frameData);
 
     void createChildTable(@Param("satelliteId") Long satelliteId);
+
+    void createSTable();
 }

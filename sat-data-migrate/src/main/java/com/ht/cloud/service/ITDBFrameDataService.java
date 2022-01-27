@@ -23,4 +23,9 @@ public interface ITDBFrameDataService {
      * 参数表分区
      */
     void partition();
+
+    /**
+     * 创建超级表
+     */
+    void createSTable();
 }

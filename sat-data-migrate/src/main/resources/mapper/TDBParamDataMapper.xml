@@ -9,4 +9,17 @@
         TAGS
             (#{satelliteId}, #{paramId})
     </update>
+
+    <update id="createSTable">
+        CREATE TABLE IF NOT EXISTS
+            b_frame_data (
+                "satellite_time" timestamp,
+                "frame_data" nchar(2048),
+                "delay_flag" INT,
+                "insert_time" timestamp  ,
+                "is_valid" bool,
+                "telemetry_plan_id" bigint,
+                "delete_flag" bool
+            ) tags(satellite_id bigint)
+    </update>
 </mapper>

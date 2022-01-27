@@ -152,6 +152,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteId(this.satelliteId);
         frameData.setIsValid(this.isValid);
         frameData.setTelemetryPlanId(this.telemetryPlanId);
+        frameData.setDeleteFlag(false);
         /* 检验遥测帧正确性 */
         if (!this.isValid) {
             // 校验不通过，抛弃

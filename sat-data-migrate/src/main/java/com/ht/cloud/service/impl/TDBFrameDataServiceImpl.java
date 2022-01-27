@@ -63,4 +63,9 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         }
         log.info("TD数据库：b_frame_data表分区完毕！");
     }
+
+    @Override
+    public void createSTable() {
+        this.tdFrameDataMapper.createSTable();
+    }
 }
