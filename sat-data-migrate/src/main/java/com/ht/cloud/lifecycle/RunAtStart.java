@@ -1,0 +1,143 @@
+package com.ht.cloud.lifecycle;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.service.IPGBParamDataService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ThreadUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+
+/**
+ * @program: sat_manager
+ * @description:
+ * @author: JiachengLai
+ * @create: 2020-07-03
+ **/
+
+@Slf4j
+@Component
+@Order(1)
+@Profile("!testMode")
+public class RunAtStart implements ApplicationRunner {
+    @Autowired
+    private IRedisService redisService;
+
+    @Autowired
+    private IPGBParamDataService pgParamDataService;
+
+    @Autowired
+    private ITDBParamDataService tdParamDataService;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        /* Redis—PG同步服务 */
+        new Thread(this::syncParamDataToPg).start();
+        /* Redis—TD同步服务 */
+        new Thread(this::syncParamDataToTd).start();
+    }
+
+    /**
+     * Redis—PG同步服务
+     */
+    public void syncParamDataToPg() {
+        final long batchSize = 10000;
+        for (; ; ) {
+            try {
+                Object isSyncToTdObj = redisService.get(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD);
+                if (ObjectUtil.isNotNull(isSyncToTdObj) && Boolean.parseBoolean(isSyncToTdObj.toString())) {
+                    log.info("Redis—PG同步服务：由于正在从PG同步数据到TD，PG入库暂停中...");
+                    ThreadUtil.safeSleep(5000);
+                }
+
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG);
+                if (dataSize == 0) {
+                    log.info("Redis—PG同步服务：无数据等待中...");
+                    ThreadUtil.safeSleep(5000);
+                    continue;
+                }
+
+                long operateSize = Math.min(dataSize, batchSize);
+                List<Object> paramDataJsons = redisService.lRange(
+                        RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG
+                        , 0, operateSize - 1
+                );
+
+                List<BParamData> paramDataList = paramDataJsons.stream()
+                        .map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class))
+                        .collect(Collectors.toList());
+                this.pgParamDataService.saveBatch(paramDataList);
+
+                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG, operateSize);
+                log.info("Redis—PG同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("Redis—PG同步服务：数据同步异常！", e);
+            }
+        }
+    }
+
+    /**
+     * Redis—PG同步服务
+     */
+    public void syncParamDataToTd() {
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(5);
+        final long batchSize = 30000;
+        final int singleThreadSize = 6000;
+        for (; ; ) {
+            try {
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD);
+                if (dataSize == 0) {
+                    redisService.set(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD, false);
+                    log.info("Redis—TD同步服务：无数据等待中...");
+                    ThreadUtil.safeSleep(5000);
+                    continue;
+                }
+                redisService.set(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD, true);
+                long operateSize = Math.min(dataSize, batchSize);
+                List<Object> paramDataJsons = redisService.lRange(
+                        RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD
+                        , 0, operateSize - 1
+                );
+
+                List<BParamData> paramDataList = paramDataJsons.stream()
+                        .map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class))
+                        .collect(Collectors.toList());
+
+                List<List<BParamData>> splitDataList = CollectionUtil.split(paramDataList, singleThreadSize);
+                int splitDataListLen = splitDataList.size();
+                CountDownLatch countDownLatch = new CountDownLatch(splitDataListLen);
+                for (List<BParamData> dataToSave : splitDataList) {
+                    fixedThreadPool.execute(() -> {
+                        try {
+                            this.tdParamDataService.saveBatch(dataToSave);
+                        } catch (Exception e) {
+                            log.error("Redis—TD同步服务：数据批量入库异常！", e);
+                        }
+                        countDownLatch.countDown();
+                    });
+                }
+                countDownLatch.await();
+
+                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, operateSize);
+                log.info("Redis—TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("Redis—TD同步服务：数据同步异常！", e);
+            }
+        }
+    }
+}

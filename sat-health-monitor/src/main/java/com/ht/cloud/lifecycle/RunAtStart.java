@@ -1,11 +1,10 @@
 package com.ht.cloud.lifecycle;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -13,9 +12,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -37,8 +33,6 @@ public class RunAtStart implements ApplicationRunner {
     private IRUserSubscribeService userParamService;
     @Autowired
     private IBParamService paramService;
-    @Autowired
-    private IRedisService redisService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -48,10 +42,9 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getParamRuleEtyCache();
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
-        /* 另启动一个线程用于数据同步 */
-        new Thread(this::synchronizeParamDataToPg).start();
         // this.partitionBParamDataTable();
         // this.partitionBParamDataParamIdTable();
+        // log.info("分区完成！");
     }
 
 
@@ -78,38 +71,6 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void initUserParamCache() {
         userParamService.initUserParamCache();
-    }
-
-    /**
-     * 同步ParamData从Redis缓慢入库到Pg，削峰填谷
-     */
-    public void synchronizeParamDataToPg() {
-        final long batchSize = 10000;
-        for (; ; ) {
-            try {
-                Long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE);
-                if (dataSize == 0) {
-                    log.info("从Redis中往PG同步数据,无数据等待中...");
-                    ThreadUtil.safeSleep(5000);
-                    continue;
-                }
-                Long operateSize;
-                if (dataSize > batchSize) {
-                    operateSize = batchSize;
-                } else {
-                    operateSize = dataSize;
-                }
-                List<Object> paramDataJsons = redisService.lRange(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, 0, operateSize - 1);
-
-                List<BParamData> paramDataList = paramDataJsons.stream().map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class)).collect(Collectors.toList());
-                this.paramDataService.saveBatch(paramDataList);
-
-                redisService.ltrim(RedisGlobalConstant.LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE, operateSize);
-                log.info("从Redis中往PG同步数据，同步数{},余量{}", operateSize, dataSize - operateSize);
-            } catch (Exception e) {
-                log.error("从Redis中往PG同步数据异常！", e);
-            }
-        }
     }
 }
 

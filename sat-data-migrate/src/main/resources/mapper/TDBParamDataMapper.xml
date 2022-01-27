@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDBParamDataMapper">
+    <update id="createChildTable">
+        CREATE TABLE IF NOT EXISTS
+            b_param_data_${satelliteId}_${paramId}
+        USING
+            b_param_data
+        TAGS
+            (#{satelliteId}, #{paramId})
+    </update>
+</mapper>

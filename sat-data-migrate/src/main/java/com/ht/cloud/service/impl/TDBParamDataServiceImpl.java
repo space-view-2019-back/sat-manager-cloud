@@ -1,0 +1,121 @@
+package com.ht.cloud.service.impl;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.ht.cloud.dao.mapper.TDBParamDataMapper;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.PGBParam;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IPGBParamService;
+import com.ht.cloud.service.ITDBParamDataService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-04-28
+ */
+@Slf4j
+@Service
+@DS("tdMaster")
+public class TDBParamDataServiceImpl implements ITDBParamDataService {
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private IPGBParamService pgParamService;
+
+    @Autowired
+    private TDBParamDataMapper tdParamDataMapper;
+
+    private final static String SAVE_ONE_SQL_FORMAT = "b_param_data_%s_%s values ('%s','%s',%s,'%s',%s,%s,'%s',%s,%s)";
+
+    public String getSaveOneSql(BParamData data) {
+        return String.format(SAVE_ONE_SQL_FORMAT,
+                data.getSatelliteId(),
+                data.getParamId(),
+                data.getSatelliteTimestamp(),
+                data.getRawValue(),
+                data.getParamValue(),
+                data.getParamValueDetail(),
+                data.getDelayFlag(),
+                data.getErrorFlag(),
+                data.getInsertTimestamp(),
+                data.getTelemetryPlanId(),
+                false);
+    }
+
+    private String getSaveBatchSql(List<BParamData> paramDataList) throws Exception {
+        StringBuffer sqlBuff = new StringBuffer("INSERT INTO ");
+        List<List<BParamData>> splitList = CollectionUtil.split(paramDataList, 1500);
+        int splitSize = splitList.size();
+        CountDownLatch latch = new CountDownLatch(splitSize);
+        for (List<BParamData> saveList : splitList) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                StringBuffer subSqlBuff = new StringBuffer();
+                for (BParamData bParamData : saveList) {
+                    subSqlBuff.append(getSaveOneSql(bParamData));
+                }
+                sqlBuff.append(subSqlBuff);
+                latch.countDown();
+            });
+        }
+        latch.await();
+        return sqlBuff.toString();
+    }
+
+    @Override
+    public void saveBatch(List<BParamData> paramDataList) {
+        if (CollectionUtil.isEmpty(paramDataList)) {
+            log.error("TD批量入库函数传入List为空！");
+            return;
+        }
+        try {
+            String saveBatchSql = this.getSaveBatchSql(paramDataList);
+            this.jdbcTemplate.execute(saveBatchSql);
+        } catch (Exception e) {
+            log.error("TD批量入库异常！", e);
+        }
+    }
+
+    @Override
+    public void partition() {
+        log.info("TD数据库：b_param_data表开始分区...");
+        List<PGBParam> paramDataList = pgParamService.list();
+        int paramDataNum = paramDataList.size();
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
+        CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
+        for (int i = 0; i < paramDataNum; i++) {
+            int finalI = i;
+            fixedThreadPool.execute(() -> {
+                PGBParam param = paramDataList.get(finalI);
+                Long paramId = param.getId();
+                Long satelliteId = param.getSatelliteId();
+                try {
+                    tdParamDataMapper.createChildTable(satelliteId, paramId);
+                    log.info("TD数据库：已创建表名为b_param_data_{}_{}的分区", satelliteId, paramId);
+                } catch (Exception e) {
+                    log.error("TD数据库：创建表名为b_param_data_" + satelliteId + "_" + paramId + "的分区失败！", e);
+                }
+                countDownLatch.countDown();
+            });
+        }
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+        log.info("TD数据库：b_param_data表分区完毕！");
+    }
+}

@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: sat-data-migrate
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
   datasource:
     name: datasource
     dynamic:
@@ -13,7 +17,7 @@ spring:
         pgnew:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: org.postgresql.Driver
-          url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_HOST:5432}/satmanager_cloud
+          url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
           username: ${PG_USER:sat-root}
           password: ${PG_PASS:QxsjCloud}
           #druid相关配置
@@ -67,15 +71,16 @@ spring:
         sqlserver:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
-          #          url: jdbc:sqlserver://192.168.10.136;databaseName=YW_1_T
-          url: jdbc:sqlserver://192.168.10.136;databaseName=XMU_1_T
+            #          url: jdbc:sqlserver://192.168.10.136;databaseName=YW_1_T
+            #          url: jdbc:sqlserver://192.168.10.136;databaseName=XMU_1_T
           #          url: jdbc:sqlserver://192.168.10.136;databaseName=SUSAT_1_A_T
           #          url: jdbc:sqlserver://192.168.10.136;databaseName=BNU_1_A_T
-          #          url: jdbc:sqlserver://127.0.0.1;databaseName=QX_Z_T
-          #          url: jdbc:sqlserver://127.0.0.1;databaseName=MD_AA_T
+          #          url: jdbc:sqlserver://192.168.10.136;databaseName=QX_Z_T
+          #          url: jdbc:sqlserver://192.168.10.136;databaseName=MD_T
+          url: jdbc:sqlserver://127.0.0.1;databaseName=HN_2_T
           username: sa
-          password: pass@word1
-          #          password: 123456
+          #          password: pass@word1
+          password: 123456
           #druid相关配置
           druid:
             #监控统计拦截的filters
@@ -97,6 +102,59 @@ spring:
             #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
             pool-prepared-statements: false
             max-pool-prepared-statement-per-connection-size: 35
+        tdMaster:
+          type: com.alibaba.druid.pool.DruidDataSource
+          driver-class-name: com.taosdata.jdbc.TSDBDriver
+          url: jdbc:TAOS://192.168.10.83:6030/satmanager_cloud?charset=UTF-8&timezone=UTC-8
+          username: root
+          password: taosdata
+          charset: UTF-8
+          locale: en_US.UTF-8
+          timezone: UTC-8
+          #druid相关配置
+          druid:
+            #监控统计拦截的filters
+            filters: stat
+            #配置初始化大小/最小/最大
+            initial-size: 1
+            min-idle: 1
+            max-active: 35
+            #获取连接等待超时时间
+            max-wait: 60000
+            #间隔多久进行一次检测，检测需要关闭的空闲连接
+            time-between-eviction-runs-millis: 60000
+            #一个连接在池中最小生存的时间
+            min-evictable-idle-time-millis: 300000
+            validation-query: select server_status();
+            test-while-idle: on
+            test-on-borrow: false
+            test-on-return: false
+            #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
+            pool-prepared-statements: false
+            max-pool-prepared-statement-per-connection-size: 35
+
+  redis:
+    host: ${REDIS_HOST:sat-redis}
+    port: ${REDIS_PORT:6379}
+    password: qxsjcloud
+    database: 0
+    timeout: 30000
+    lettuce:
+      pool:
+        # 连接池最大阻塞等待时间，负值表示没有限制
+        max-wait: -1
+        # 连接池最大连接数
+        max-active: 8
+        # 连接池最大空闲连接数
+        max-idle: 8
+        # 连接池最小空闲连接数
+        min-idle: 0
+      shutdown-timeout: 100
+
+# 开启Feign Okhttp
+feign:
+  okhttp:
+    enabled: true
 
 # Mybatis Plus配置
 mybatis-plus:
@@ -108,6 +166,6 @@ mybatis-plus:
 #  configuration:
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
-logging:
-  level:
-    com.baomidou.dynamic: debug
+#logging:
+#  level:
+#    com.baomidou.dynamic: debug

@@ -7,12 +7,13 @@ package com.ht.cloud.constant;
 public class RedisGlobalConstant {
 
     /*
-     * ===================== sat-telemetry模块Redis Keys
-     * ========================================
+     * ===================== sat-telemetry模块Redis Keys========================================
      */
     /**
-     * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义 field-satelliteTime
-     * field-delayedSatelliteTime 延时遥测星时 field-telemetryFrame 历史遥测帧数据
+     * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义
+     * field-satelliteTime 实时遥测星时
+     * field-delayedSatelliteTime 延时遥测星时
+     * field-telemetryFrame 历史遥测帧数据
      */
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
@@ -99,13 +100,11 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:MSG_TYPE:%s";
 
-    
     /**
      * 钉钉机器人TOKEN缓存信息 卫星ID
      */
     public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN = "SMC:INFORMATION:DINGTALKROBOT:TOKEN:%s";
 
-    
     /**
      * key - Provider Id ,供应商接口格式配置
      */
@@ -261,11 +260,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
 
     /**
-     * 缓存待同步入库的paramData
-     */
-    public static final String LIST_SMC_HEALTHMONITOR_PARAMDATA_TO_SAVE = "SMC:HEALTHMONITOR:PARAMDATA:TOSAVE";
-
-    /**
      * 健康状态判读历史异常报错值
      * field-paramRuleId
      * value-报错paramData源码值
@@ -328,7 +322,7 @@ public class RedisGlobalConstant {
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
     public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
-    
+
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
@@ -356,7 +350,7 @@ public class RedisGlobalConstant {
      * 文件名缓存
      */
     public static String HASH_SMC_FTP_FILE_TIME = "SMC:CUSTOMIZED23:FTP_FILE_TIME";
-    
+
     /**
      * 文件更新时间缓存
      */
@@ -371,7 +365,7 @@ public class RedisGlobalConstant {
      * 链路状态
      */
     public static String HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID = "SMC:STATION:LINKSTATUS:PROVIDER:ID";
-   
+
     /* ======================= sat-image-processor ========================= */
     /**
      * 文件处理状态
@@ -379,4 +373,19 @@ public class RedisGlobalConstant {
     public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
 
 
+    /* ======================= sat-migrate ========================= */
+    /**
+     * 是否正在同步PG中遥测参数到TD
+     */
+    public static String STRING_SMC_MIGRATE_IS_SYNC_TO_TD = "SMC:MIGRATE:CACHE:IS_SYNC_TO_TD";
+
+    /**
+     * 同步入库到PG中的遥测参数
+     */
+    public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_PG = "SMC:HEALTHMONITOR:PARAMDATA:TOPG";
+
+    /**
+     * 同步入库到TD中的遥测参数
+     */
+    public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_TD = "SMC:HEALTHMONITOR:PARAMDATA:TOTD";
 }

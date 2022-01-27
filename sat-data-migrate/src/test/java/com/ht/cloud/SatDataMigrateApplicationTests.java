@@ -1,16 +1,25 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +32,7 @@ import java.util.stream.Collectors;
 
 
 @Slf4j
+@ActiveProfiles("testMode")
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatDataMigrateApplicationTests {
@@ -63,7 +73,112 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IPGBParamRuleService pgBParamRuleService;
 
-    final Long satelliteId = 8L;
+    @Autowired
+    private ITDBFrameDataService tdFrameDataService;
+
+    @Autowired
+    private ITDBParamDataService tdParamDataService;
+
+    @Autowired
+    private IPGOldBParamDataService pgOldParamDataService;
+
+    @Autowired
+    private IPGBParamDataService pgParamDataService;
+
+    @Autowired
+    private IPGBSatelliteService pgSatelliteService;
+
+    @Autowired
+    private IRedisService redisService;
+
+    final Long satelliteId = 13L;
+
+    @Test
+    public void pgParamDataToTd() {
+        // final int batchSize = 500000;
+        long satelliteId = 8L;
+        final int batchSize = 1000;
+        /* 同步某时刻之后的数据到TD */
+        LocalDateTime lastSyncTime = DateUtil.toLocalDateTime("2022-01-01 00:00:00");
+
+        BSatellite satellite = pgSatelliteService.getById(satelliteId);
+        String satelliteCnName = satellite.getCnName();
+
+        LambdaQueryWrapper<BParamData> pgQueryWrapper = Wrappers.lambdaQuery(BParamData.class);
+        pgQueryWrapper.eq(BParamData::getSatelliteId, satelliteId).ge(BParamData::getInsertTime, lastSyncTime);
+
+        /* 获取卫星待迁移数据数 */
+        int totalMigrateNum = this.pgParamDataService.count(pgQueryWrapper);
+        int totalMigrateCount = (int) Math.ceil(totalMigrateNum * 1.0 / batchSize);
+
+        if (totalMigrateCount == 0) {
+            log.info("PG—TD迁移服务：卫星{}不存在待迁移数据..", satelliteCnName);
+            return;
+        }
+
+        log.info("PG—TD迁移服务：检测到卫星{}，存在{}条待迁移数据...", satelliteCnName, totalMigrateNum);
+        for (int count = 0; count < totalMigrateCount; count++) {
+            /* 每次查询batchSize条数据 */
+            int offset = count * batchSize;
+            log.info("PG—TD迁移服务：正在迁移卫星{}中{}到{}条，总数{},迁移数据...", satelliteCnName, offset, offset + batchSize, totalMigrateNum);
+            pgQueryWrapper.last(String.format(" limit %s offset %s", batchSize, offset));
+            List<BParamData> paramDataListToMigrate = this.pgParamDataService.list(pgQueryWrapper);
+
+            /* 将查询出的数据转成JSON放入Redis，等待同步服务同步 */
+            List<String> paramDataJsonListToMigrate = new ArrayList<>();
+            paramDataListToMigrate.forEach(paramDataJsonToMigrate -> paramDataJsonListToMigrate.add(JacksonUtil.toJsonString(paramDataJsonToMigrate)));
+            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataJsonListToMigrate.toArray());
+        }
+        log.info("PG—TD迁移服务：卫星{}迁移数据已迁移完成...", satelliteCnName);
+    }
+
+    @Test
+    public void oldPgParamDataToTd() {
+        // tdFrameDataService.partition();
+        // tdParamDataService.partition();
+        List<PGOldBParam> pgOldBParams = pgOldBParamService.list();
+        Map<String, PGOldBParam> idPGOldBParamMap = pgOldBParams.stream().collect(Collectors.toMap(PGOldBParam::getId, e -> e));
+        Map<String, PGBParam> combineIdPGBParamMap = pgBParamService.list().stream().collect(Collectors.toMap(e -> e.getSatelliteId() + "_" + e.getParaCode(), e -> e));
+
+        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-11-25 00:00:00");
+        LocalDateTime targetTime = DateUtil.toLocalDateTime("2022-02-01 00:00:00");
+        while (startTime.isBefore(targetTime)) {
+            List<PGOldBParamData> paramDataList = pgOldParamDataService.lambdaQuery()
+                    .eq(PGOldBParamData::getSatelliteId, 4)
+                    .between(PGOldBParamData::getInsertTime, startTime, startTime.plusDays(1))
+                    .list();
+            List<String> tdParamDataJsonList = new ArrayList<>();
+            for (PGOldBParamData pgOldBParamData : paramDataList) {
+                BParamData paramData = new BParamData();
+                paramData.setId(pgOldBParamData.getId());
+                paramData.setRawValue(pgOldBParamData.getRawValue());
+                if (ObjectUtil.isNotNull(pgOldBParamData.getParaValue()) && !("源码值类型翻译异常！").equals(pgOldBParamData.getParaValue())) {
+                    paramData.setParamValue(Double.valueOf(pgOldBParamData.getParaValue()));
+                }
+                paramData.setParamValueDetail(pgOldBParamData.getParaValueDetail());
+                paramData.setDelayFlag(pgOldBParamData.getDelayFlag().equals(0));
+                paramData.setErrorFlag(Short.valueOf(pgOldBParamData.getErrorFlag().toString()));
+                paramData.setSatelliteTime(pgOldBParamData.getSatelliteTime());
+                paramData.setSatelliteTimestamp(Timestamp.valueOf(pgOldBParamData.getSatelliteTime()));
+                paramData.setInsertTime(pgOldBParamData.getInsertTime());
+                paramData.setInsertTimestamp(Timestamp.valueOf(pgOldBParamData.getInsertTime()));
+                paramData.setSatelliteId(Long.valueOf(pgOldBParamData.getSatelliteId()));
+                paramData.setTelemetryPlanId(null);
+                paramData.setDeleteFlag(false);
+
+                PGOldBParam pgOldBParam = idPGOldBParamMap.get(pgOldBParamData.getParamId());
+                PGBParam pgbParam = combineIdPGBParamMap.get(pgOldBParam.getSatelliteId() + "_" + pgOldBParam.getParaCode());
+                paramData.setParamId(pgbParam.getId());
+                tdParamDataJsonList.add(JacksonUtil.toJsonString(paramData));
+            }
+            if (CollectionUtil.isNotEmpty(tdParamDataJsonList)) {
+                redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, tdParamDataJsonList.toArray());
+            }
+
+            log.info("当前日期:{}", DateUtil.formatByDefault(startTime));
+            startTime = startTime.plusDays(1);
+        }
+    }
 
     @Test
     public void migrateAll() {
