@@ -1,19 +1,18 @@
  package com.ht.cloud.vo;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 @Data
- @EqualsAndHashCode(callSuper = false)
+@NoArgsConstructor
+@AllArgsConstructor
  public class FileVo {
     
     private String fileName;
     
     private Long updateTime = 0L;
-
-    public FileVo(String fileName) {
-        super();
-        this.fileName = fileName;
-    }
+    
+    private Long fileSize = 0L;
     
 }

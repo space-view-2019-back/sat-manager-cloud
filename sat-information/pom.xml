@@ -49,6 +49,7 @@
             <type>jar</type>
             <optional>false</optional>
         </dependency>
+        
 		<dependency>
 	      <groupId>com.jcraft</groupId>
 	      <artifactId>jsch</artifactId>
@@ -60,6 +61,12 @@
 		    <artifactId>jfreechart</artifactId>
 		    <version>1.0.19</version>
 		</dependency>
+		
+		<dependency>
+	    <groupId>commons-net</groupId>
+	    <artifactId>commons-net</artifactId>
+	    <version>3.6</version>
+	</dependency>
 		
 		 <!-- 2021-10-19 钉钉对接机器人 -->
         <dependency>
