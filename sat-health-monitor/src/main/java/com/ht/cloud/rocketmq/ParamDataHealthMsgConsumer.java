@@ -59,6 +59,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     private IRUserSubscribeMessageService userSubscribeMessageService;
 
     @Autowired
+    private ITDBFrameDataService tdFrameDataService;
+
+    @Autowired
     private RocketMQService rocketMQService;
 
     @Autowired
@@ -300,7 +303,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }
         /* 数据统一处理 */
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            ServiceUtil.util.frameDataService.save(frameData);
+            this.tdFrameDataService.save(frameData);
             this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
         });
         this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
