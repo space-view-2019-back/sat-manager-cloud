@@ -24,7 +24,6 @@
             b_frame_data
         WHERE
             satellite_id = #{satelliteId}
-            AND delete_flag = false
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         ORDER BY
             satellite_time
@@ -44,7 +43,6 @@
             b_frame_data
         WHERE
             satellite_id = #{satelliteId}
-            AND delete_flag = false
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
         ORDER BY

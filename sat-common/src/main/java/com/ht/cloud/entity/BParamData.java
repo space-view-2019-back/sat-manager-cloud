@@ -145,6 +145,16 @@ public class BParamData implements Serializable {
     @TableField(exist = false)
     private Timestamp insertTimestamp;
 
+    public void setSatelliteTime(LocalDateTime satelliteTime) {
+        this.satelliteTime = satelliteTime;
+        this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
+    }
+
+    public void setInsertTime(LocalDateTime insertTime) {
+        this.insertTime = insertTime;
+        this.insertTimestamp = Timestamp.valueOf(insertTime);
+    }
+
     /**
      * 将Timestamp转换为LocalDateTime
      */
