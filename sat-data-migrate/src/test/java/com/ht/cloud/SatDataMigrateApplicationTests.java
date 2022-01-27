@@ -140,7 +140,7 @@ public class SatDataMigrateApplicationTests {
         Map<String, PGOldBParam> idPGOldBParamMap = pgOldBParams.stream().collect(Collectors.toMap(PGOldBParam::getId, e -> e));
         Map<String, PGBParam> combineIdPGBParamMap = pgBParamService.list().stream().collect(Collectors.toMap(e -> e.getSatelliteId() + "_" + e.getParaCode(), e -> e));
 
-        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-11-25 00:00:00");
+        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-05-05 00:00:00");
         LocalDateTime targetTime = DateUtil.toLocalDateTime("2022-02-01 00:00:00");
         while (startTime.isBefore(targetTime)) {
             List<PGOldBParamData> paramDataList = pgOldParamDataService.lambdaQuery()
@@ -154,6 +154,9 @@ public class SatDataMigrateApplicationTests {
                 paramData.setRawValue(pgOldBParamData.getRawValue());
                 if (ObjectUtil.isNotNull(pgOldBParamData.getParaValue()) && !("源码值类型翻译异常！").equals(pgOldBParamData.getParaValue())) {
                     paramData.setParamValue(Double.valueOf(pgOldBParamData.getParaValue()));
+                    if (paramData.getParamValue().isNaN()) {
+                        paramData.setParamValue(null);
+                    }
                 }
                 paramData.setParamValueDetail(pgOldBParamData.getParaValueDetail());
                 paramData.setDelayFlag(pgOldBParamData.getDelayFlag().equals(0));

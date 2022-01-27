@@ -1,12 +1,14 @@
 package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IPGBParamDataService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -63,6 +65,7 @@ public class RunAtStart implements ApplicationRunner {
                 if (ObjectUtil.isNotNull(isSyncToTdObj) && Boolean.parseBoolean(isSyncToTdObj.toString())) {
                     log.info("Redis—PG同步服务：由于正在从PG同步数据到TD，PG入库暂停中...");
                     ThreadUtil.safeSleep(5000);
+                    continue;
                 }
 
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG);
@@ -95,9 +98,9 @@ public class RunAtStart implements ApplicationRunner {
      * Redis—PG同步服务
      */
     public void syncParamDataToTd() {
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(5);
-        final long batchSize = 30000;
-        final int singleThreadSize = 6000;
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
+        final long batchSize = 50000;
+        final int singleThreadSize = 5000;
         for (; ; ) {
             try {
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD);
@@ -120,6 +123,7 @@ public class RunAtStart implements ApplicationRunner {
 
                 List<List<BParamData>> splitDataList = CollectionUtil.split(paramDataList, singleThreadSize);
                 int splitDataListLen = splitDataList.size();
+                TimeInterval timer = DateUtil.timer();
                 CountDownLatch countDownLatch = new CountDownLatch(splitDataListLen);
                 for (List<BParamData> dataToSave : splitDataList) {
                     fixedThreadPool.execute(() -> {
@@ -132,6 +136,7 @@ public class RunAtStart implements ApplicationRunner {
                     });
                 }
                 countDownLatch.await();
+                log.info("Redis—TD同步服务：每万条同步耗时{}ms", timer.intervalMs() / (batchSize / 10000));
 
                 redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, operateSize);
                 log.info("Redis—TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
