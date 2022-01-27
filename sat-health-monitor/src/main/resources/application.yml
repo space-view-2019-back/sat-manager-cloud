@@ -17,7 +17,6 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
       url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
       username: ${PG_USER:sat-root}
       password: ${PG_PASS:QxsjCloud}
@@ -44,8 +43,6 @@ spring:
         login-username: admin
         login-password: admin
   redis:
-    #host: 192.168.10.55
-    #host: 139.9.209.119
     host: ${REDIS_HOST:sat-redis}
     port: ${REDIS_PORT:6379}
     password: qxsjcloud
