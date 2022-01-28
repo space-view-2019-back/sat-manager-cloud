@@ -39,11 +39,11 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
         
-        <!--钉钉工具包-->
+        <!--opencv-->
         <dependency>
-            <groupId>com.taobao.top</groupId>
-            <artifactId>top-api-sdk-dev</artifactId>
-            <version>ding-open-mc-SNAPSHOT</version>
+            <groupId>org.opencv</groupId>
+    		<artifactId>opencv</artifactId>
+            <version>4.5.3</version>
             <scope>system</scope>
             <systemPath>${pom.basedir}/src/main/resources/opencv/opencv-453.jar</systemPath>
         </dependency>
@@ -180,6 +180,7 @@
                     <layers>
                         <enabled>true</enabled>
                     </layers>
+                    <includeSystemScope>true</includeSystemScope>
                 </configuration>
             </plugin>
             <!-- Docker maven plugin -->
