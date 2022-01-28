@@ -79,6 +79,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 try {
                     Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     FTPFile[] ftpFiles = ftp.lsFiles(ftpConfig.getUploadPath());
+                    log.info("FPT 根目录{},文件处理路径 {} ", ftp.pwd(),ftpConfig.getUploadPath());
                     if(ObjectUtil.isEmpty(ftpFiles)) {
                         log.info("文件列表为空");
                         return;
