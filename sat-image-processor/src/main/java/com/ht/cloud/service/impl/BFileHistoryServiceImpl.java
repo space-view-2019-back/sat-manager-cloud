@@ -78,6 +78,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 redisService.set(redisLockKey, 1, 60 * 60);
                 try {
                     Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
+                    ftp.getClient().enterLocalPassiveMode();
                     FTPFile[] ftpFiles = ftp.lsFiles(ftpConfig.getUploadPath());
                     log.info("FPT 根目录{},文件处理路径 {} ", ftp.pwd(),ftpConfig.getUploadPath());
                     if(ObjectUtil.isEmpty(ftpFiles)) {
