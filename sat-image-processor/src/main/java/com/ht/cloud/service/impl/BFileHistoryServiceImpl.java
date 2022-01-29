@@ -169,7 +169,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     private void startPrintDownInfo(File downFile, FileVo fileVo,String printKey) {
         redisService.set(printKey, "1");
         CachedThreadPoolSingleton.getInstance().execute(()->{
-            while(downFile.length()!= fileVo.getFileSize()
+            while(downFile.length() < fileVo.getFileSize()
                 || redisService.hasKey(printKey)) {
                 log.info("{} >>>>>> {} %",fileVo.getFileName(), NumberUtil.div(downFile.length(), fileVo.getFileSize().longValue())*100);
                 ThreadUtil.safeSleep(1000);

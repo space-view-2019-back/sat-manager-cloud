@@ -38,7 +38,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * FTP 扫描下载文件
      */
-    @Scheduled(cron = "0/30 * * * * ?")
+    @Scheduled(cron = "* 0/1 * * * ?")
     public void scanFtpFile() {
         fileHistoryService.scanFtpFile();
     }
