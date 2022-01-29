@@ -4,7 +4,6 @@ import org.gdal.gdal.Band;
 import org.gdal.gdal.Dataset;
 import org.gdal.gdal.gdal;
 import org.gdal.gdalconst.gdalconst;
-import org.opencv.core.Core;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
 
@@ -14,8 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 public class MatUtil {
      
      static  {
-         System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
-         log.info(Core.VERSION);
+         ServiceUtil.loadOpencv();
          gdal.AllRegister();
          gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");
      }
@@ -195,8 +193,5 @@ public class MatUtil {
          }
          return ret;
      }
-
-     public static void main(String[] args) {
-//         MatUtil
-    }
+     
 }

@@ -1,5 +1,7 @@
  package com.ht.cloud.controller;
 
+import java.net.URL;
+
 import org.gdal.gdal.gdal;
 import org.opencv.core.Core;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,6 +11,7 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.handle.ImageProcessor;
 import com.ht.cloud.handle.ImageProcessorFactory;
+import com.ht.cloud.util.ServiceUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,24 +32,23 @@ public class TestController {
     
     @RequestMapping(value = "/opencv")
     public CommonResponse<Object> test() {
-        System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
+        ServiceUtil.loadOpencv();
         try {
-            Core.getVersionString();
+            return CommonResponse.success(Core.getVersionString());
         } catch (Exception e) {
             return CommonResponse.error(" Opencv驱动不可用!!!");
         }
-        return CommonResponse.success();
     }
     
     
     public static void main(String[] args) {
-        
-        BSatellite sat = new BSatellite();
-        sat.setEnName("XMU1");
-        sat.setId(11L);
-        ImageProcessor pro = ImageProcessorFactory.getImageProcessorUtil(sat);
-        String path = "G:\\share\\xmu_dec\\XMU_2021_10_05_22_27_33_ZW";
-        pro.startParse(path+"\\+Y_XMU_2021_10_05_22_27_33_ZW_01.dec", path+"//+Y_XMU_2021_10_05_22_27_33_ZW_01");
+        ServiceUtil.loadOpencv();
+//        BSatellite sat = new BSatellite();
+//        sat.setEnName("XMU1");
+//        sat.setId(11L);
+//        ImageProcessor pro = ImageProcessorFactory.getImageProcessorUtil(sat);
+//        String path = "G:\\share\\xmu_dec\\XMU_2021_10_05_22_27_33_ZW";
+//        pro.startParse(path+"\\+Y_XMU_2021_10_05_22_27_33_ZW_01.dec", path+"//+Y_XMU_2021_10_05_22_27_33_ZW_01");
         
     }
 }

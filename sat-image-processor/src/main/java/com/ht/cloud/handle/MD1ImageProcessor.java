@@ -50,6 +50,7 @@ import com.ht.cloud.util.AlignBlock;
 import com.ht.cloud.util.ArrayUtils;
 import com.ht.cloud.util.MatUtil;
 import com.ht.cloud.util.MatVo;
+import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.util.ShapeFileWriterUtils;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
@@ -243,7 +244,7 @@ public class MD1ImageProcessor extends ImageProcessor{
     }
 
     private void init() {
-        System.loadLibrary( Core.NATIVE_LIBRARY_NAME );
+        ServiceUtil.loadOpencv();
         gdal.AllRegister();
         gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");       
         oDriver = gdal.GetDriverByName( "GTiff");

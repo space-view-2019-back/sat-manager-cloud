@@ -88,8 +88,7 @@ public class AlignBlock {
         affineMap.put("8B",new Double[][] {{0.99992004, -0.00012491, -194.50511167}, {-0.00277463, 1.00038124, -200.69383200}});
         affineMap.put("8B_R",new Double[][] {{0.99989487, 0.00011195, -194.88008483}, {0.00318138, 0.99974777, -199.85238283}});
        
-        System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
-        log.info(Core.VERSION);
+        ServiceUtil.loadOpencv();
         
         gdal.AllRegister();
         gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");
@@ -98,7 +97,7 @@ public class AlignBlock {
     
     public static  void main(String[] args) {
          AlignBlock cv213 = new AlignBlock();
-         System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
+         ServiceUtil.loadOpencv();
          String outPath = "F:\\satftp\\XMU\\21551803_SC_20220101_135827_00000_0001\\+_Y_ce_xiang_ji_zai_he_hui_fang_shu_ju\\20220101_044359\\20220101_044359_007\\20220101_044359_B02";
          String path = outPath+".tif";
          

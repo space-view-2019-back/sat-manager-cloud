@@ -64,6 +64,7 @@ import com.ht.cloud.util.BigDecimalUtil;
 import com.ht.cloud.util.MatUtil;
 import com.ht.cloud.util.MatVo;
 import com.ht.cloud.util.PythonHttpUtil;
+import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.util.ShapeFileWriterUtils;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
@@ -280,7 +281,7 @@ public class XmuImageProcessor extends ImageProcessor{
     }
     
     private void init() {
-        System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
+        ServiceUtil.loadOpencv();
         gdal.AllRegister();
         gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");       
         oDriver = gdal.GetDriverByName( "GTiff");
@@ -1420,7 +1421,7 @@ public class XmuImageProcessor extends ImageProcessor{
     }
     
     public static void main(String[] args) {
-        System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
+        ServiceUtil.loadOpencv();
         String outPath = "F:\\satftp\\XMU\\21551803_SC_20220101_135827_00000_0001\\+_Y_ce_xiang_ji_zai_he_hui_fang_shu_ju\\20220101_044359\\20220101_044359_007\\20220101_044359_B02";
         String path = outPath+".tif";
         Mat srcMat = Imgcodecs.imread(path,Imgcodecs.IMREAD_LOAD_GDAL),merge = new Mat(),out = new Mat();
