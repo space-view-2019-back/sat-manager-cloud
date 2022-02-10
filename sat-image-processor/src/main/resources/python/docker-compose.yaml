@@ -1,0 +1,12 @@
+version: '3'
+
+services:
+  sat-image-processor:
+    image: 127.0.0.1:5000/sat-python/sat-python-api:latest
+    container_name: sat-python-api
+    ports:
+      - 8798:8798
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"

@@ -136,7 +136,11 @@ def calcTransform():
         a4 = 0.001
         a5 = 0.001
     return json.dumps([a0, a1, a2, a3, a4, a5])
+    
+@api.route('/check', methods=['post','get'])
+def check():
+    return "ok"
 
 
 if __name__ == '__main__':
-    api.run(port=8798, debug=True, host='127.0.0.1')  # 启动服务
+    api.run(port=8798, debug=True, host='0.0.0.0')  # 启动服务

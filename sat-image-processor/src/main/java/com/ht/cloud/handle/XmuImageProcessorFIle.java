@@ -108,7 +108,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     
     private  int ASSIST_DATA_LENGTH= 95*4,ASSIST_DATA_COMPLENT_LENGTH = 44 * 12 *2;
     
-    private  boolean isStartHandler = false,onlyXml = false,showUnMergeImg = false;
+    private  boolean isStartHandler = false,onlyXml = false,showUnMergeImg = true;
     
     private  StringBuffer satAssistBuffer = new StringBuffer();
     

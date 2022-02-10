@@ -1,16 +1,9 @@
 package com.ht.cloud.util;
 
-import java.io.File;
-import java.io.InputStream;
-
 import javax.annotation.PostConstruct;
 
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.opencv.core.Core;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.service.IDEnumerateService;
@@ -41,8 +34,6 @@ public class ServiceUtil {
     @Autowired
     public RocketMQService rocketMQService;
     
-    public static String DLL_PATH = "";
-
     @PostConstruct
     public void init() {
         util = this;
@@ -57,24 +48,8 @@ public class ServiceUtil {
     }
     
     public static void loadOpencv() {
-        if(StringUtils.isEmpty(DLL_PATH)) {
-            ClassPathResource classPathResource = new ClassPathResource("opencv/x64/opencv_java453.dll");
-            InputStream inputStream = null;
-            try {
-                inputStream = classPathResource.getInputStream();
-                File somethingFile = File.createTempFile("tmp", ".dll");
-                FileUtils.copyInputStreamToFile(inputStream, somethingFile);
-                DLL_PATH = somethingFile.getAbsolutePath();
-                log.info("临时文件生成》》》》》{}",DLL_PATH);
-            } catch (Exception e) {
-                 log.error(e.getMessage(),e);
-            }finally {
-                if(null != inputStream) {
-                    IOUtils.closeQuietly(inputStream);
-                }
-            }
-        }
-        System.load(DLL_PATH);
-        log.info("opencv version:{}",Core.getVersionString());
+        /*打印java.library.path，用于opencv 构建镜像*/
+        log.info("library==>>>>>>>>>>{}",System.getProperty("java.library.path"));
+        System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
     }
 }

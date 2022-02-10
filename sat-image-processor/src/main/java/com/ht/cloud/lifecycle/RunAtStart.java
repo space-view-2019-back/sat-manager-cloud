@@ -6,15 +6,19 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.controller.CheckController;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.util.PythonHttpUtil;
+import com.ht.cloud.utils.JacksonUtil;
 
 import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 
 @Component
+@Slf4j
 public class RunAtStart implements ApplicationRunner {
     
     @Autowired
@@ -22,9 +26,14 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     private IBFileHistoryService fileHistoryService;
+    
+    @Autowired
+    private CheckController checkController;
 
     @Override
     public void run(ApplicationArguments args) {
+        log.info(JacksonUtil.toJsonString(checkController.opencv())); 
+        log.info(JacksonUtil.toJsonString(checkController.gdal())); 
         initPythonInfo();
     }
 
@@ -38,7 +47,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * FTP 扫描下载文件
      */
-    @Scheduled(cron = "* 0/1 * * * ?")
+    @Scheduled(cron = "0 0/1 * * * ?")
     public void scanFtpFile() {
         fileHistoryService.scanFtpFile();
     }

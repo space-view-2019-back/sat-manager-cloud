@@ -20,6 +20,7 @@ import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.handle.ImageProcessor;
 import com.ht.cloud.handle.ImageProcessorFactory;
 import com.ht.cloud.service.IBSatelliteService;
@@ -106,7 +107,7 @@ public class ImageProcessorFileConsumer {
             log.error(fileInfo.getSroucePath() + "正在处理");
             return;
         }
-//        CachedThreadPoolSingleton.getInstance().execute(()->{
+        CachedThreadPoolSingleton.getInstance().execute(()->{
             redisService.set(redisKey, redisKey);
             log.info("{} 开始处理： {}",sat.getCnName(),fileInfo.getSroucePath());
             ImageProcessor util = ImageProcessorFactory.getImageProcessorUtil(sat);
@@ -120,7 +121,7 @@ public class ImageProcessorFileConsumer {
             }finally {
                 redisService.del(redisKey);
             }
-//        });
+        });
     }
 
 }

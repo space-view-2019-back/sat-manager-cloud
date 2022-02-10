@@ -7,8 +7,7 @@ public class ImageProcessorFactory {
     public static ImageProcessor  getImageProcessorUtil(BSatellite sat) {
         switch (sat.getEnName()) {
             case "XMU1":
-//                return new XmuImageProcessor(sat);  
-                return null;  
+                return new XmuImageProcessorFIle(sat);
             case "MD1":
                 return new MD1ImageProcessor(sat);  
             default:
