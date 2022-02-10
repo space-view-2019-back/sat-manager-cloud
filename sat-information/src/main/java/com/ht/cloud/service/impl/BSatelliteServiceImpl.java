@@ -1,5 +1,8 @@
 package com.ht.cloud.service.impl;
 
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,6 +39,8 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.NumberUtil;
@@ -43,8 +48,10 @@ import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -185,9 +192,51 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     CachedThreadPoolSingleton.getInstance().execute(()->{
                         sendTelemetrySummary(1,satellite, telemetryPlanId, currentPlan.getActualStartTime(), endTime);
                     });
+                    //当圈次的遥测数据，写入到临时文件，并上传到OBS
+                    CachedThreadPoolSingleton.getInstance().execute(()->{
+                        try {
+                            telemetryDataUploadToObs(currentPlan);
+                        } catch (Exception e) {
+                            log.error(e.getMessage(),e);
+                        }
+                    });
                }
             }
         }
+    }
+    
+    private void telemetryDataUploadToObs(BTelemetryPlan planInfo) throws Exception {
+        String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TELEMETRY_DATA, planInfo.getId());
+        long dataSize = redisService.lSize(redisKey), batchSize = 200;
+        File tempFile = File.createTempFile("temp", ".dat");// 创建临时文件
+        BufferedOutputStream outBuffer = new BufferedOutputStream(new FileOutputStream(tempFile));
+        while (dataSize > 0) {
+            long operateSize = Math.min(dataSize, batchSize);
+            log.info(">>>>正在写入遥测dat..{}条",operateSize);
+            List<Object> telemetryDataList = redisService.lRange(redisKey, 0, operateSize - 1);
+            for (Object telemetryData : telemetryDataList) {
+                outBuffer.write(HexUtil.hexToBytes(telemetryData.toString()));
+            }
+            redisService.ltrim(redisKey,operateSize);
+            dataSize = redisService.lSize(redisKey);
+        }
+        outBuffer.flush();
+        outBuffer.close();
+        // 上传至OBS
+        String frameDatFileName = String.format("planFrameData_%s_%s_%04d.dat", planInfo.getId(),
+            DateUtil.format(planInfo.getActualStartTime(), "yyyyMMddHHmmss"), RandomUtil.randomInt(10000));
+        String bucketFilePath = "plan_frame_dat/" + frameDatFileName;
+        log.info("遥测dat写入完成,开始上传至OBS##{}",bucketFilePath);
+        HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tempFile);
+        log.info("{}上传完成",bucketFilePath);
+        //dat信息更新
+        telemetryPlanService.lambdaUpdate()
+            .set(BTelemetryPlan::getDatFilePath, bucketFilePath)
+            .set(BTelemetryPlan::getDatFileSize, FileUtil.size(tempFile)).set(BTelemetryPlan::getDatFileParseFlag, 2)
+            .eq(BTelemetryPlan::getId, planInfo.getId()).update();
+        log.info("{} ##dat信息更新完成",planInfo.getId());
+        //删除临时文件
+        tempFile.deleteOnExit();
     }
     
     private Long count(JSONArray json, Integer num) {
@@ -325,7 +374,6 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             }
         }
     }
-    
     /*private void updateMergeEndTime(BTelemetryPlan currentPlan,String tStaKey,BSatellite satellite) {
         Map<Object,Object> staInfoMap = redisService.hGetAll(tStaKey);
         if(CollectionUtil.isNotEmpty(staInfoMap)) {

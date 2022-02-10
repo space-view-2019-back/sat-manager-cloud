@@ -121,8 +121,15 @@ public class BaseReceiveHandler extends BaseHandler {
                 , msg.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
                 , LocalDateTime.now(), true, true, true);
         ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+        /* 遥测数据先缓存至Redis*/
+        pushTelemetryDataToRedis(tcpData);
         /* 释放资源 */
         ReferenceCountUtil.release(msg);
+    }
+    
+    private void pushTelemetryDataToRedis(TcpDataMessage tcpData) {
+        String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TELEMETRY_DATA, tcpData.getTelemetryPlanId());
+        ServiceUtil.util.redisService.lPush(redisKey, tcpData.getMessage());
     }
 
     @Override

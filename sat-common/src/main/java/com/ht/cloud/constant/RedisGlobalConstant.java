@@ -215,6 +215,12 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID = "SMC:INFORMATION:SECRET_KEY:PROVIDER_ID";
 
     /**
+     * 遥测数据缓存KEY
+     */
+    public static String LIST_SMC_INFORMATION_TELEMETRY_DATA = "SMC:INFORMATION:TELEMETRY_DATA:%s";
+
+    
+    /**
      * 缓存订阅了某个参数的所有用户
      */
     public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_PARAMID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
