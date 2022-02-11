@@ -1,6 +1,8 @@
 package com.ht.cloud.config.rocketmq;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.annotation.PostConstruct;
 
@@ -17,10 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.handle.ImageProcessor;
 import com.ht.cloud.handle.ImageProcessorFactory;
 import com.ht.cloud.service.IBSatelliteService;
@@ -48,6 +48,8 @@ public class ImageProcessorFileConsumer {
     @Autowired
     private RocketMQProperties rocketMqProperties;
 
+    private ExecutorService executor = Executors.newSingleThreadExecutor();
+    
     public void start() throws Exception {
         
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_IMAGE_PROCESSOR_FILE);
@@ -62,7 +64,6 @@ public class ImageProcessorFileConsumer {
         consumer.setConsumeConcurrentlyMaxSpan(5000);
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
-
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_IMAGE_PROCESSOR_FILE,"*");
 
         consumer.setMessageListener(new MessageListenerOrderly() {
@@ -102,26 +103,18 @@ public class ImageProcessorFileConsumer {
             log.error("getSatelliteId 错误");
             return;
         }
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_IMAGE_PROCESSOR_FILE,fileInfo.getSatelliteId(),fileInfo.getSroucePath());
-        if(redisService.hasKey(redisKey)) {
-            log.error(fileInfo.getSroucePath() + "正在处理");
-            return;
-        }
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            redisService.set(redisKey, redisKey);
-            log.info("{} 开始处理： {}",sat.getCnName(),fileInfo.getSroucePath());
-            ImageProcessor util = ImageProcessorFactory.getImageProcessorUtil(sat);
-            try {
-                if(ObjectUtil.isNotEmpty(util)) {
-                    util.startParse(fileInfo.getSroucePath(),fileInfo.getOutPath()) ; 
-                }
-                log.info("{} 完成处理： {}",sat.getCnName(),fileInfo.getSroucePath());
-            }catch (Exception e) {
-               log.error(e.getMessage(),e);
-            }finally {
-                redisService.del(redisKey);
+        ImageProcessor util = ImageProcessorFactory.getImageProcessorUtil(sat,fileInfo.getSroucePath(),fileInfo.getOutPath());
+        if(ObjectUtil.isNotEmpty(util)) {
+            String redisKey = util.getRedisKey();
+            if(redisService.hasKey(redisKey)) {
+                log.info("{} 已添加至队列,请等待处理完成",fileInfo.getSroucePath());
+                return;
             }
-        });
+            redisService.set(redisKey, true);
+            log.info("{}#添加至队列，等待处理",util.getFilePath());
+            executor.execute(util);
+        }
+        
     }
 
 }

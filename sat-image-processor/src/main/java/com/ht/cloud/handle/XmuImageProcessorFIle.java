@@ -53,9 +53,11 @@ import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.bo.ReleaseGeoInfo;
 import com.ht.cloud.bo.SensorAData;
+import com.ht.cloud.bo.SensorBData;
+import com.ht.cloud.bo.SensorData;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.AlignBlock;
 import com.ht.cloud.util.ArrayUtils;
 import com.ht.cloud.util.BigDecimalUtil;
@@ -84,12 +86,12 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class XmuImageProcessorFIle extends ImageProcessor{
     
-    public XmuImageProcessorFIle(BSatellite satellite) {
-        super(satellite);
+    public XmuImageProcessorFIle(BSatellite satellite,String filePath,String outPath) {
+        super(satellite,filePath,outPath);
     }
 
-    private final static int BAND1 = 1,BAND2 = 2,BAND3 = 3,BAND4 = 4,BAND5 = 5,BAND6 = 6,BAND7 = 7,BAND8 = 8,B1601=1601,B1586=1586;
-    private  static int CALC_LINE=0;
+    private final  int BAND1 = 1,BAND2 = 2,BAND3 = 3,BAND4 = 4,BAND5 = 5,BAND6 = 6,BAND7 = 7,BAND8 = 8;
+    private int CALC_LINE=0;
     
     private BigDecimal b180 = BigDecimal.valueOf(180),b2 = BigDecimal.valueOf(2),curTime  = BigDecimal.ONE;
     
@@ -97,22 +99,22 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     
     private  int bandArray[] = {BAND1,BAND2,BAND3,BAND4,BAND5,BAND6,BAND7,BAND8};
     
-    private  Map<Integer,Map<Integer,Integer>> cameraStartRowMap = new HashMap<>();
+    private  Map<Boolean,Map<Integer,Integer>> cameraStartRowMap = new HashMap<>();
     
-    private  String cacheHexData = null, CAMERA_A="0A";
+    private  String cacheHexData = null;
     
     //波段号,存储每个数据包的波段数据
     private  Map<Integer, Map<Integer,BandDataInfo>> bandDataMap = new HashMap<>();
     
     private AssistCacheData assistCacheData = new AssistCacheData();
     
-    private  int ASSIST_DATA_LENGTH= 95*4,ASSIST_DATA_COMPLENT_LENGTH = 44 * 12 *2;
+    private  int ASSIST_DAT_LENGTH= 95*4,ASSIST_DAT_COMPLENT_LENGTH = 44 * 12 *2;
     
-    private  boolean isStartHandler = false,onlyXml = false,showUnMergeImg = true;
+    private  boolean isStartHandler = false,onlyXml = false,showUnMergeImg = true,isCameraA=true;
     
     private  StringBuffer satAssistBuffer = new StringBuffer();
     
-    private  int READ_SIZE = 12*200 , cameraID = 1;
+    private  int READ_SIZE = 12*200 ;
     
     private  org.gdal.gdal.Driver oDriver;
     
@@ -161,26 +163,26 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     }
     
     @Override
-    public  void startParse(String filePath,String outPath) {
+    public  void startParse() {
         init();
-        this.imageConfig.setOutPath(outPath);
+        this.imageConfig.setOutPath(getOutPath());
         String syncHeader = "00FA00F30034";
-        File dataFile = FileUtil.file(filePath);
+        File dataFile = FileUtil.file(getFilePath());
         if(!dataFile.exists()) {
             log.info("{} 不存在",dataFile);
             return;
         }
-        String workModel = dataFile.getName().substring(0,2),coms=null;
+        String workModel = dataFile.getName().substring(0,2);
         /*工作模式文件名校验*/
         if("+Y".equals(workModel)) {
-            coms = "01"; //0A
+            log.info("使用相机 0A");
         }else if("-Y".equals(workModel)) {
-            coms = "02";//0B
+            log.info("使用相机 0B");
+            isCameraA = false;
         }else {
-            log.error("workModel错误！！！{}",workModel);
+            log.error("Camera参数错误！！！{}",workModel);
             return;
         }
-        cameraID = Integer.valueOf(coms);
         resetBandData();
         resetAssistCacheData();
         int byteIndex = 0;
@@ -208,12 +210,12 @@ public class XmuImageProcessorFIle extends ImageProcessor{
                 hexData =  hexData.substring(headerIndex);
 //                pushLog(hexData);
                 //不足辅助文件长度,追加读取内容
-                if(hexData.length() < ASSIST_DATA_LENGTH) {
+                if(hexData.length() < ASSIST_DAT_LENGTH) {
                     in.read(new byte[READ_SIZE]);
                     hexData = hexData.concat(HexUtil.bytesToHex(trans16Bytes(byteContent)));
                 }
                 /*移除高位无效数据*/
-                String assHexData = transToNormalHex(StrUtil.subWithLength(hexData, 0, ASSIST_DATA_LENGTH), 4, 2);
+                String assHexData = transToNormalHex(StrUtil.subWithLength(hexData, 0, ASSIST_DAT_LENGTH), 4, 2);
                 //相机辅助数据 50字节*2+转发整星辅助数据 44字节*2 + 谱段号 1字节*2
                 try {
                     handlerAssistData(assHexData);
@@ -221,9 +223,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
                     log.error(e.getMessage(),e);
                 }
                 /*先缓存波段数据*/
-                handlerBandData(in,StrUtil.subWithLength(assHexData, 94 * 2, 2),StrUtil.subWithLength(hexData, ASSIST_DATA_LENGTH,hexData.length()-380));
+                handlerBandData(in,StrUtil.subWithLength(assHexData, 94 * 2, 2),StrUtil.subWithLength(hexData, ASSIST_DAT_LENGTH,hexData.length()-380));
                 /*辅助数据完整，开始处理波段数据*/
-                if (satAssistBuffer.length() == ASSIST_DATA_COMPLENT_LENGTH) {
+                if (satAssistBuffer.length() == ASSIST_DAT_COMPLENT_LENGTH) {
                     // 拿去到当前缓存的波段数据
                     for (Integer cacheBand : bandArray) {
                         BandDataInfo bandDataInfo = getRunBandData(cacheBand);
@@ -249,7 +251,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
                 }
             }
         }
-       log.info("读取完成耗时 {} ms....",BigDecimalUtil.divide(timer.interval(), 1000).intValue());
+       log.info("读取完成耗时 {} S....",BigDecimalUtil.divide(timer.interval(), 1000).intValue());
        removeUnCompleteTiff();
        oDriver.delete();
     }
@@ -280,7 +282,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
                                 SatGlobalConstant.CUT_HEIGHT, SatGlobalConstant.CUT_HEIGHT + band2Info.getTiffInfo().getWidth());
                             mergeMatList.add(MatUtil.getLinearMatByArray(bandData ,CvType.CV_8U));
                         }else {
-                            bandData =  new AlignBlock().startHandle(band, cameraID, band2Info.getTiffInfo().getTiffPath(), otherBand.getTiffInfo().getTiffPath());
+                            bandData =  new AlignBlock().startHandle(band, isCameraA, band2Info.getTiffInfo().getTiffPath(), otherBand.getTiffInfo().getTiffPath());
                             if( BAND3 == band ||  BAND5 == band ) {
                                 mergeMatList.add(MatUtil.getLinearMatByArray(bandData ,CvType.CV_8U));
                             }
@@ -289,7 +291,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
                         break;
                     default:
                         bandX++;
-                        bandData =  new AlignBlock().startHandle(band, cameraID, band2Info.getTiffInfo().getTiffPath(), otherBand.getTiffInfo().getTiffPath());
+                        bandData =  new AlignBlock().startHandle(band, isCameraA, band2Info.getTiffInfo().getTiffPath(), otherBand.getTiffInfo().getTiffPath());
                         writeTiff(band2Info.getTiffInfo().getPathX(),latLonList,2,bandX,bandData);
                         break;
                 }
@@ -321,8 +323,8 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         for (int index = 0; index < cameraBry.length; index++) {
             cameraB.put(index+1, Integer.valueOf(cameraBry[index].trim()));
         }
-        cameraStartRowMap.put(1, cameraA);
-        cameraStartRowMap.put(2, cameraB);
+        cameraStartRowMap.put(isCameraA, cameraA);
+        cameraStartRowMap.put(!isCameraA, cameraB);
     }
     
     public static byte[] trans16Bytes(byte[] btyeArr) {
@@ -466,10 +468,10 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     }
     
     private  void resetAssistCacheData(BandDataInfo bandDataInfo) {
-           int removeSize =  bandDataInfo.getStartCacheRow();
+          int removeSize =  bandDataInfo.getStartCacheRow();
           remove(getAssistCacheDataLast().getAttitudeDataList(), removeSize/3);
           remove(getAssistCacheDataLast().getSensorADataList(), removeSize/3);
-//          remove(getAssistCacheDataLast().getSensorBDataList(), removeSize/3);
+          remove(getAssistCacheDataLast().getSensorBDataList(), removeSize/3);
           remove(getAssistCacheDataLast().getCameraDataList(), removeSize);
           remove(getAssistCacheDataLast().getGnssDataList(), removeSize/12);
         bandDataMap.remove(getImageKey(false,bandDataMap));
@@ -576,19 +578,19 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * @param dataMap
     * @return
     */
-   private BigDecimal[]  calcSphere(BigDecimal timestamp,Map<BigDecimal,SensorAData> dataMap) {
+   private BigDecimal[]  calcSphere(BigDecimal timestamp,Map<BigDecimal,SensorData> dataMap) {
        BigDecimal[] neighbors =calcNeigh(timestamp, dataMap);
        BigDecimal timestampLeft = neighbors[0],timestampRight = neighbors[1];
-       SensorAData left = dataMap.get(timestampLeft),right = dataMap.get(timestampRight);
+       SensorData left = dataMap.get(timestampLeft),right = dataMap.get(timestampRight);
        BigDecimal summary = BigDecimalUtil.add(
-           BigDecimalUtil.multiply(left.getSensorA_q1(), right.getSensorA_q1()),
-           BigDecimalUtil.multiply(left.getSensorA_q2(), right.getSensorA_q2()),
-           BigDecimalUtil.multiply(left.getSensorA_q3(), right.getSensorA_q3()),
-           BigDecimalUtil.multiply(left.getSensorA_q4(), right.getSensorA_q4()));
-       BigDecimal[] leftQ = {left.getSensorA_q4(),left.getSensorA_q1(),left.getSensorA_q2(),left.getSensorA_q3()};
+           BigDecimalUtil.multiply(left.getSensor_q1(), right.getSensor_q1()),
+           BigDecimalUtil.multiply(left.getSensor_q2(), right.getSensor_q2()),
+           BigDecimalUtil.multiply(left.getSensor_q3(), right.getSensor_q3()),
+           BigDecimalUtil.multiply(left.getSensor_q4(), right.getSensor_q4()));
+       BigDecimal[] leftQ = {left.getSensor_q4(),left.getSensor_q1(),left.getSensor_q2(),left.getSensor_q3()};
        BigDecimal leftb =  PythonHttpUtil.linalgNorm(leftQ);
       
-       BigDecimal[] rightQ = {right.getSensorA_q4(),right.getSensorA_q1(),right.getSensorA_q2(),right.getSensorA_q3()};
+       BigDecimal[] rightQ = {right.getSensor_q4(),right.getSensor_q1(),right.getSensor_q2(),right.getSensor_q3()};
        BigDecimal righb =  PythonHttpUtil.linalgNorm(rightQ);
        
        summary = BigDecimalUtil.divide(summary, BigDecimalUtil.multiply(leftb,righb));
@@ -599,14 +601,14 @@ public class XmuImageProcessorFIle extends ImageProcessor{
        BigDecimal ratioLeft =  BigDecimalUtil.divide(BigDecimalUtil.sin(BigDecimalUtil.subtract(BigDecimal.valueOf(1), ratio).multiply(theta)), BigDecimalUtil.sin(theta));
        BigDecimal ratioRight = BigDecimalUtil.divide(BigDecimalUtil.sin(ratio.multiply(theta)), BigDecimalUtil.sin(theta));
        BigDecimal[] ret = ArrayUtils.newArray(4);
-       ret[0] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensorA_q4()),ratioRight.multiply(right.getSensorA_q4()));
-       ret[1] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensorA_q1()),ratioRight.multiply(right.getSensorA_q1()));
-       ret[2] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensorA_q2()),ratioRight.multiply(right.getSensorA_q2()));
-       ret[3] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensorA_q3()),ratioRight.multiply(right.getSensorA_q3()));
+       ret[0] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensor_q4()),ratioRight.multiply(right.getSensor_q4()));
+       ret[1] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensor_q1()),ratioRight.multiply(right.getSensor_q1()));
+       ret[2] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensor_q2()),ratioRight.multiply(right.getSensor_q2()));
+       ret[3] = BigDecimalUtil.add(ratioLeft.multiply(left.getSensor_q3()),ratioRight.multiply(right.getSensor_q3()));
        return ret;
    }
    
-   private BigDecimal[]  calcCorners(Map<BigDecimal, GnssData> gnssDataMap,Map<BigDecimal, SensorAData> sensorADataMap) {
+   private BigDecimal[]  calcCorners(Map<BigDecimal, GnssData> gnssDataMap,Map<BigDecimal, SensorData> sensorDataMap) {
        List<CameraData>  cameraDataList = getAssistCacheDataFirst().getCameraDataList();
        BigDecimal[] lon_lats = ArrayUtils.newArray(10);
        BigDecimal altitude = BigDecimal.ZERO;
@@ -616,9 +618,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
            int[] subCod = coordinates[index];
            CameraData cameraData = cameraDataList.get(subCod[1]);
            BigDecimal[] position = calcGNSS(cameraData.getImageTime(), gnssDataMap);
-           BigDecimal[] quaternion = calcSphere(cameraData.getImageTime(), sensorADataMap);
+           BigDecimal[] quaternion = calcSphere(cameraData.getImageTime(), sensorDataMap);
            // lat, lon, alt
-           BigDecimal[] latInfo = calcQuaternion(cameraData.getUtcTime(), position, quaternion, altitude, subCod[0]);
+           BigDecimal[] latInfo = calcQuaternion(cameraData,cameraData.getUtcTime(),position, quaternion, altitude, subCod[0]);
            lon_lats[index * 2] = latInfo[0];
            lon_lats[index * 2 + 1] = latInfo[1];
            log.info("latInfo===>>> {},{}",latInfo[0],latInfo[1]);
@@ -630,10 +632,10 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * 使用星敏四元数计算物方的经纬度信息
     * @return
     */
-   private BigDecimal[] calcQuaternion(BigDecimal utcTime, BigDecimal[] position, BigDecimal[] quaternion, BigDecimal altitude, int line) {
+   private BigDecimal[] calcQuaternion(CameraData cameraData,BigDecimal utcTime, BigDecimal[] position, BigDecimal[] quaternion, BigDecimal altitude, int line) {
        BigDecimal[] pixel_location = imageLocate(line);
-       BigDecimal[][] camera2body_trans = camera2body(CAMERA_A);
-       BigDecimal[][] body2sensor_trans = sensor2body(CAMERA_A);
+       BigDecimal[][] camera2body_trans = camera2body(cameraData.getCameraID());
+       BigDecimal[][] body2sensor_trans = sensor2body(cameraData.getCameraID());
        BigDecimal[][] sensor2eci_trans = sensor2eci(quaternion);
        BigDecimal[][] eci2ecef_trans = eci2ecef(utcTime);
        BigDecimal[][] attitude_trans = ArrayUtils.dot(ArrayUtils.dot(eci2ecef_trans, sensor2eci_trans), ArrayUtils.dot(body2sensor_trans, camera2body_trans));
@@ -650,23 +652,21 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * @return
     */
    private BigDecimal[][] camera2body(String cameraID) {
-       double[][] cameraLangles = { {0.0606, 90.0008, 89.9394},
-           {90.0045,  5.0262, 84.9738},
-           {90.0604, 95.0262,  5.0266}};
-       double[][] cameraRangles = { {0.0050, 89.9967, 89.9963},
-           {90.0030,  5.1429, 95.1429},
-           {90.0040, 84.8571,  5.1429}};
        double[][] refMangles = { {0.054774, 90.039883, 90.037545},
            {89.960113,  0.040580, 89.992537},
            {89.962461, 90.007489,  0.038279}};
-       
-       
-       BigDecimal[][] cameraLradians =ArrayUtils.cos(ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(cameraLangles), Math.PI), b180));
-       BigDecimal[][] cameraRradians = ArrayUtils.cos(ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(cameraRangles), Math.PI), b180));
        BigDecimal[][] refMradians = ArrayUtils.cos(ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(refMangles), Math.PI), b180));
-       if(CAMERA_A.equals(cameraID)) {
+       if(isCameraA) {
+           double[][] cameraLangles = { {0.0606, 90.0008, 89.9394},
+               {90.0045,  5.0262, 84.9738},
+               {90.0604, 95.0262,  5.0266}};
+           BigDecimal[][] cameraLradians =ArrayUtils.cos(ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(cameraLangles), Math.PI), b180));
            return  ArrayUtils.dot(refMradians, cameraLradians);
        }
+       double[][] cameraRangles = { {0.0050, 89.9967, 89.9963},
+           {90.0030,  5.1429, 95.1429},
+           {90.0040, 84.8571,  5.1429}};
+       BigDecimal[][] cameraRradians = ArrayUtils.cos(ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(cameraRangles), Math.PI), b180));
        return  ArrayUtils.dot(refMradians, cameraRradians);
    }
    
@@ -676,17 +676,17 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * @return
     */
    private BigDecimal[][] sensor2body(String cameraID) {
-       double[][] sensorAangles = { { 56.341858,  71.347336,  39.784218},
-           {60.204416, 150.203899,  89.840109},
-           {48.105478,  67.647334, 129.783764}};
-       double[][] sensorBangles = { {123.053671,  70.868334,  39.517851},
-           {59.644570,  30.361082,  90.531485},
-           {131.964568,  67.369252, 129.512830}};
-       BigDecimal[][] cameraAradians = ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(sensorAangles), Math.PI), b180);
-       BigDecimal[][] cameraBradians = ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(sensorBangles), Math.PI), b180);
-       if(CAMERA_A.equals(cameraID)) {
+      if(isCameraA) {
+           double[][] sensorAangles = { { 56.341858,  71.347336,  39.784218},
+               {60.204416, 150.203899,  89.840109},
+               {48.105478,  67.647334, 129.783764}};
+           BigDecimal[][] cameraAradians = ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(sensorAangles), Math.PI), b180);
            return  ArrayUtils.cos(cameraAradians);
        }
+      double[][] sensorBangles = { {123.053671,  70.868334,  39.517851},
+          {59.644570,  30.361082,  90.531485},
+          {131.964568,  67.369252, 129.512830}};
+       BigDecimal[][] cameraBradians = ArrayUtils.div(ArrayUtils.mul(ArrayUtils.transBigDecimalArrays(sensorBangles), Math.PI), b180);
        return  ArrayUtils.cos(cameraBradians);
    }
    
@@ -716,8 +716,8 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * @param sensorADataMap
     * @return
     */
-   private List<BigDecimal[]> productL1ARFM(Map<BigDecimal,GnssData> gnssDataMap,Map<BigDecimal,SensorAData> sensorADataMap,String savePath){
-       List<BigDecimal[]> lonLatList =  calcPoints(gnssDataMap, sensorADataMap);
+   private List<BigDecimal[]> productL1ARFM(Map<BigDecimal,GnssData> gnssDataMap,Map<BigDecimal,SensorData> sensorDataMap,String savePath){
+       List<BigDecimal[]> lonLatList =  calcPoints(gnssDataMap, sensorDataMap);
        normalize(lonLatList, savePath);
        return lonLatList;
    }
@@ -733,7 +733,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
    }
    
    
-   private List<BigDecimal[]> calcPoints(Map<BigDecimal,GnssData> gnssDataMap,Map<BigDecimal,SensorAData> sensorADataMap) {
+   private List<BigDecimal[]> calcPoints(Map<BigDecimal,GnssData> gnssDataMap,Map<BigDecimal,SensorData> sensorDataMap) {
       int pixel_width = 158;
       List<CameraData> cameraDataList =  getAssistCacheDataFirst().getCameraDataList();
       int cameradataSize = 5056 / 158 +1;
@@ -743,13 +743,13 @@ public class XmuImageProcessorFIle extends ImageProcessor{
           CameraData cameraData =  cameraDataList.get(index*pixel_width+CALC_LINE);
           BigDecimal utcTime = cameraData.getImageTime();
           BigDecimal[] position= calcGNSS(utcTime, gnssDataMap);
-          BigDecimal [] quaternion = calcSphere(utcTime, sensorADataMap);
+          BigDecimal [] quaternion = calcSphere(utcTime, sensorDataMap);
           for (int sIndex = 0; sIndex < cameradataSize; sIndex++) {
               int line = sIndex*pixel_width +1;
               if(line > cameradataSize) {
                   line = cameradataSize-1;
               }
-              BigDecimal[] auatArray =  calcQuaternion(utcTime,position,quaternion,altitude,line);
+              BigDecimal[] auatArray =  calcQuaternion(cameraData,utcTime,position,quaternion,altitude,line);
               BigDecimal[] retArray = {BigDecimal.valueOf(line),BigDecimal.valueOf(index+1),auatArray[1],auatArray[0],auatArray[2]};
               ret.add(retArray);
           }
@@ -970,7 +970,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     * @param dataMap
     * @return
     */
-   private BigDecimal[]  calcNeigh(BigDecimal timestamp,Map<BigDecimal,SensorAData> dataMap) {
+   private BigDecimal[]  calcNeigh(BigDecimal timestamp,Map<BigDecimal,SensorData> dataMap) {
        BigDecimal[] ret = ArrayUtils.newArray(2);
        BigDecimal[] arr = dataMap.keySet().stream().map(s -> s).toArray(BigDecimal[] :: new);
        Arrays.sort(arr);
@@ -1023,18 +1023,29 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         data.setRoll(centerAtt.getRoll());
         data.setPitch(centerAtt.getPitch());
         data.setYaw(centerAtt.getYaw());
-      
-        SensorAData centerSensorA = getAssistCacheDataFirst().getSensorADataList().get(centerIndex/3);
-        data.setQ4(centerSensorA.getSensorA_q4().toString());
-        data.setQ1(centerSensorA.getSensorA_q1().toString());
-        data.setQ2(centerSensorA.getSensorA_q2().toString());
-        data.setQ3(centerSensorA.getSensorA_q3().toString());
+        SensorData centerSensor = null;
+        Map<BigDecimal, SensorData> sensorDataMap = null;
+        if(isCameraA) {
+            centerSensor = getAssistCacheDataFirst().getSensorADataList().get(centerIndex/3);
+            data.setStarSensor("A");
+            sensorDataMap =  getAssistCacheDataFirst().getSensorADataList().stream()
+                .collect(Collectors.toMap(SensorAData::getImageTime, Function.identity(), (key1, key2) -> key2));
+        }else {
+            centerSensor = getAssistCacheDataFirst().getSensorBDataList().get(centerIndex/3);
+            data.setStarSensor("B");
+            sensorDataMap =  getAssistCacheDataFirst().getSensorBDataList().stream()
+                .collect(Collectors.toMap(SensorBData::getImageTime, Function.identity(), (key1, key2) -> key2));
+           
+        }
+        data.setQ4(centerSensor.getSensor_q4().toString());
+        data.setQ1(centerSensor.getSensor_q1().toString());
+        data.setQ2(centerSensor.getSensor_q2().toString());
+        data.setQ3(centerSensor.getSensor_q3().toString());
         
         Map<BigDecimal, GnssData> gnssDataMap = getAssistCacheDataFirst().getGnssDataList().stream()
             .collect(Collectors.toMap(GnssData::getImageTime, Function.identity(), (key1, key2) -> key2));
-        Map<BigDecimal, SensorAData> sensorADataMap = getAssistCacheDataFirst().getSensorADataList().stream()
-            .collect(Collectors.toMap(SensorAData::getImageTime, Function.identity(), (key1, key2) -> key2));
-        BigDecimal[] latLonList =  calcCorners(gnssDataMap,sensorADataMap);
+        
+        BigDecimal[] latLonList =  calcCorners(gnssDataMap,sensorDataMap);
 //        latUL, lonUL, latUR, lonUR, latLR, lonLR, latLL, lonLL, latCenter, lonCenter = latLonList
         data.setUpperLeftLatitude(latLonList[0].toString());
         data.setUpperLeftLongitude(latLonList[1].toString());
@@ -1100,12 +1111,12 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             Double.valueOf(data.getLowerLeftLongitude()), Double.valueOf(data.getLowerLeftLatitude()),
             Double.valueOf(data.getLowerRightLongitude()), Double.valueOf(data.getLowerRightLatitude()),
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()));
-        asyncSendOrderly(new ReleaseGeoInfo(satellite.getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName()));
+        asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName()));
         return latLonList;
     }
     
     public void asyncSendOrderly(ReleaseGeoInfo ety) {
-//        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
+        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
     }
     
     /**
@@ -1167,7 +1178,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
        }
        satAssistBuffer.append(satAssData);
        /*辅助数据完整，开始处理*/
-       if(satAssistBuffer.length() == ASSIST_DATA_COMPLENT_LENGTH) {
+       if(satAssistBuffer.length() == ASSIST_DAT_COMPLENT_LENGTH) {
            boolean isLeft = "0B".equals(cameraData.getWork_mode());
            /* 处理辅助数据信息,并标记当前的谱段的拍摄时间*/
            handlerSatelliteAssistData(isLeft);
@@ -1199,7 +1210,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         for (Integer band: bandArray) {
             BandDataInfo bandDataInfo = new BandDataInfo(band);
 //            bandDataInfo.setShowImg(showDebugImg);
-            bandDataInfo.setStartRow(cameraStartRowMap.get(cameraID).get(band));
+            bandDataInfo.setStartRow(cameraStartRowMap.get(isCameraA).get(band));
             BandTiffInfo bandTiffInfo = band > BAND6 ? new BandTiffInfo(imageConfig.getSWidth(), imageConfig.getSHeight(), imageConfig.getSRepeatHeight()):new BandTiffInfo(imageConfig.getWidth(), imageConfig.getHeight(), imageConfig.getRepeatHeight());
             bandDataInfo.setTiffInfo(bandTiffInfo);
             bandDataMap.get(BAND1).put(band, bandDataInfo);
@@ -1287,8 +1298,8 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             return bigDecimal.setScale(6, BigDecimal.ROUND_HALF_DOWN).toString();
         } catch (Exception e) {
             log.info(hexVal,e);
+            return "1.0";
         }
-        throw new RuntimeException("error");
     }
     
     public  BigDecimal transToBigDecimal(String hexVal) {
@@ -1299,8 +1310,8 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             return bigDecimal.setScale(6, BigDecimal.ROUND_HALF_DOWN);
         } catch (Exception e) {
             log.info(hexVal,e);
+            return new BigDecimal(1);
         }
-        throw new RuntimeException("error");
     }
     
     private BigDecimal transBitInt(String hex) {
@@ -1312,26 +1323,26 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         for (String hexData : hexDatas) {
             String effectiveness = Integer.toBinaryString(HexUtil.hexToBytes(StrUtil.subWithLength(hexData, 46*2,1*2))[0] & 0x03);
             SensorAData dataA = new SensorAData();
-            dataA.setSensorA_second(Long.valueOf(StrUtil.subWithLength(hexData, 0*2,4*2), 16).toString());
-            double sensorA_ms = NumberUtil.mul(Long.valueOf(StrUtil.subWithLength(hexData, 4*2,1*2), 16)*65535+Long.valueOf(StrUtil.subWithLength(hexData, 5*2,2*2), 16),0.04096);
-            dataA.setSensorA_ms((int)sensorA_ms);
-            dataA.setSensorA_q4(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 7*2,4*2)), 2147483647));
-            dataA.setSensorA_q1(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 11*2,4*2)), 2147483647));
-            dataA.setSensorA_q2(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 15*2,4*2)), 2147483647));
-            dataA.setSensorA_q3(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 19*2,4*2)), 2147483647));
-            dataA.setSensorA_effect(effectiveness.substring(0,1));
+            dataA.setSensor_second(Long.valueOf(StrUtil.subWithLength(hexData, 0*2,4*2), 16).toString());
+            double sensor_ms = NumberUtil.mul(Long.valueOf(StrUtil.subWithLength(hexData, 4*2,1*2), 16)*65535+Long.valueOf(StrUtil.subWithLength(hexData, 5*2,2*2), 16),0.04096);
+            dataA.setSensor_ms((int)sensor_ms);
+            dataA.setSensor_q4(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 7*2,4*2)), 2147483647));
+            dataA.setSensor_q1(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 11*2,4*2)), 2147483647));
+            dataA.setSensor_q2(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 15*2,4*2)), 2147483647));
+            dataA.setSensor_q3(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 19*2,4*2)), 2147483647));
+            dataA.setSensor_effect(effectiveness.substring(0,1));
             getAssistCacheDataLast().getSensorADataList().add(dataA);
             
-           /* SensorBData dataB = new SensorBData();
-            dataB.setSensorB_second(Long.valueOf(StrUtil.subWithLength(hexData, 23*2,4*2), 16).toString());
-            double sensorB_ms = NumberUtil.mul(Long.valueOf(StrUtil.subWithLength(hexData, 27*2,1*2), 16)*65535+Long.valueOf(StrUtil.subWithLength(hexData, 28*2,2*2), 16),0.04096);
-            dataB.setSensorB_ms(String.valueOf(sensorB_ms));
-            dataB.setSensorB_q4(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 30*2,4*2)), 2147483647));
-            dataB.setSensorB_q1(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 34*2,4*2)), 2147483647));
-            dataB.setSensorB_q2(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 38*2,4*2)), 2147483647));
-            dataB.setSensorB_q3(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 42*2,4*2)), 2147483647));
-            dataB.setSensorB_effect(effectiveness.substring(1));
-            */
+            SensorBData dataB = new SensorBData();
+            dataB.setSensor_second(Long.valueOf(StrUtil.subWithLength(hexData, 23*2,4*2), 16).toString());
+            double sensorb_ms = NumberUtil.mul(Long.valueOf(StrUtil.subWithLength(hexData, 27*2,1*2), 16)*65535+Long.valueOf(StrUtil.subWithLength(hexData, 28*2,2*2), 16),0.04096);
+            dataB.setSensor_ms((int)sensorb_ms);
+            dataB.setSensor_q4(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 30*2,4*2)), 2147483647));
+            dataB.setSensor_q1(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 34*2,4*2)), 2147483647));
+            dataB.setSensor_q2(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 38*2,4*2)), 2147483647));
+            dataB.setSensor_q3(BigDecimalUtil.divide(transBitInt(StrUtil.subWithLength(hexData, 42*2,4*2)), 2147483647));
+            dataB.setSensor_effect(effectiveness.substring(1));
+            getAssistCacheDataLast().getSensorBDataList().add(dataB);
         }
     }
 
@@ -1357,7 +1368,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             resetAssistCacheData();
             curTime = data.getGNSS_timestamp();
             satAssistBuffer.delete(0, satAssistBuffer.length());
-            CALC_LINE = CAMERA_A.equals(data.getCameraID()) ? B1601:B1586;
+            CALC_LINE =  cameraStartRowMap.get(isCameraA).get(BAND2);
         }
         getAssistCacheDataLast().getCameraDataList().add(data);
         return data;
@@ -1455,17 +1466,17 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     }
     
     private void generateRGbQuickView(String path,String outPath) {
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            MatVo rcMatVo = MatUtil.showDataMat(path,false);
-            MatUtil.linearStretchWithData(rcMatVo,rcMatVo.getLineData(), 0.25, 255, 0.02,true);
-            Mat dstMat = new Mat();
-            Mat merge = MatUtil.getMatByArray(rcMatVo.getLineData(),CvType.CV_64F);
-            Imgproc.resize(merge, dstMat, new Size(1024,1024));
-            Imgcodecs.imwrite(outPath+".jpg",dstMat);
-            Mat thumbMat = new Mat();
-            Imgproc.resize(dstMat, thumbMat, new Size(256,256));
-            Imgcodecs.imwrite(outPath+"_thumb.jpg",thumbMat);
-        });
+        TimeInterval timer = DateUtil.timer();
+        MatVo rcMatVo = MatUtil.showDataQuickMat(path);
+        MatUtil.linearStretchWithData(rcMatVo,rcMatVo.getLineData(), 0.25, 255, 0.02,true);
+        Mat dstMat = new Mat();
+        Mat merge = MatUtil.getMatByArray64(rcMatVo.getLineData(),CvType.CV_64F);
+        Imgproc.resize(merge, dstMat, new Size(1024,1024));
+        Imgcodecs.imwrite(outPath+".jpg",dstMat);
+        Mat thumbMat = new Mat();
+        Imgproc.resize(dstMat, thumbMat, new Size(256,256));
+        Imgcodecs.imwrite(outPath+"_thumb.jpg",thumbMat);
+        log.info("QuickView 生成耗时：{}" ,timer.interval());
     }
     
     private  String transToNormalHex(String hexData,int bitLength,int moveIndex) {

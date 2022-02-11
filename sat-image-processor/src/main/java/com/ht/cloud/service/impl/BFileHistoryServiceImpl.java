@@ -80,7 +80,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     ftp.getClient().enterLocalPassiveMode();
                     FTPFile[] ftpFiles = ftp.lsFiles(ftpConfig.getUploadPath());
-                    log.info("FPT 根目录{},文件处理路径 {} ", ftp.pwd(),ftpConfig.getUploadPath());
+//                    log.info("FPT 根目录{},文件处理路径 {} ", ftp.pwd(),ftpConfig.getUploadPath());
                     if(ObjectUtil.isEmpty(ftpFiles)) {
                         log.info("文件列表为空");
                         return;
@@ -94,9 +94,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         String key = ftpConfig.getType().concat(ftpConfig.getId().toString());
                         Object cacheFileTime = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key);
                         Long startTime = cacheFileTime == null ? 0L : Long.valueOf(cacheFileTime.toString());
-                        if (startTime > 0) {
-                            log.info("redis 缓存最后处理时间：{}", DateUtil.formatByDefault(startTime));
-                        }
                         List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime)
                             .filter(fileVo->{
                                 String timeCacheKey  = String.format(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME_CACHE, fileVo.getFileName());
@@ -120,7 +117,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         
                         List<BFileHistory> saveFile =  new ArrayList<>();
                         ftp.cd(ftpConfig.getUploadPath());
-                        log.info("FTP路径 {} ",ftp.pwd());
+//                        log.info("FTP路径 {} ",ftp.pwd());
                         for (FileVo fileVo : saveFileList) {
                             String fileTarPath = ftpConfig.getDownloadPath() + File.separator + fileVo.getFileName();
                             File downFile = FileUtil.file(fileTarPath);
@@ -154,6 +151,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),saveFile.size());
                             ThreadUtil.safeSleep(Math.random() * 1000);
                             fileHistoryService.saveBatch(saveFile);
+                       }else {
+                           log.info("{}之后，路径{}下没有可下载文件",DateUtil.formatByDefault(startTime),ftpConfig.getUploadPath());
                        }
                     }
                     ftp.close();

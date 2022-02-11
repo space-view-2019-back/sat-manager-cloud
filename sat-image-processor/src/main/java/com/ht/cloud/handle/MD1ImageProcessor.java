@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -24,12 +23,10 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
 import org.gdal.gdal.gdal;
-import org.locationtech.jts.geom.Point;
 import org.opencv.core.Core;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
 import org.opencv.core.MatOfDouble;
-import org.opencv.core.Scalar;
 import org.opencv.core.Size;
 import org.opencv.imgcodecs.Imgcodecs;
 import org.opencv.imgproc.Imgproc;
@@ -46,12 +43,8 @@ import com.ht.cloud.bo.CameraData;
 import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.util.AlignBlock;
-import com.ht.cloud.util.ArrayUtils;
 import com.ht.cloud.util.MatUtil;
-import com.ht.cloud.util.MatVo;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.util.ShapeFileWriterUtils;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -63,10 +56,10 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class MD1ImageProcessor extends ImageProcessor{
     
-    public MD1ImageProcessor(BSatellite satellite) {
-        super(satellite);
+    public MD1ImageProcessor(BSatellite satellite,String filePath,String outPath) {
+        super(satellite,filePath,outPath);
     }
-
+    
     //波段号,存储每个数据包的波段数据
     private Map<Integer,BandDataInfo> bandDataMap = new HashMap<>();
     
@@ -85,18 +78,17 @@ public class MD1ImageProcessor extends ImageProcessor{
     }
     
     @Override
-    public void startParse(String filePath,String outPath) {
+    public void startParse() {
         init();
-        this.imageConfig.setOutPath(outPath);
+        this.imageConfig.setOutPath(getOutPath());
         String syncHeader = "080cc0";
-        File dataFile = FileUtil.file(filePath);
+        File dataFile = FileUtil.file(getFilePath());
 //        String tifName = "MD_"+ dataFile.getName().substring(3, 23).replaceAll("-", "_");
         String tiffName = "MD_L1A.tif"+ dataFile.getName().replaceAll(".", "");
         int byteIndex = 0,checkCount = 0,bIndex=1;
         StringBuffer imgBuffer = new StringBuffer();
         InputStream in = null;
         try {
-            log.info("{} 开始解析",dataFile);
             // 一次读多个字节
             byte[] byteContent = new byte[CHECK_DATA_LENGTH/2];
             in = new FileInputStream(dataFile);

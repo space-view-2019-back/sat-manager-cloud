@@ -95,7 +95,6 @@ public class AssistXmlData {
         this.positioningStatus = "normal positioning";
         this.attitudeType1 = "Euler Angle private";
         this.attitudeType2 = "Quater";
-        this.starSensor = "A";
         this.orbitalElements = "Mean";
     }
     

@@ -139,8 +139,8 @@ public class AlignBlock {
     
     
     
-    public  double[][] start(int band, int cameraID , MatVo srcMatVo,MatVo tarMatVo) {
-        String  bandKey = band + (cameraID == 1?"A":"B");
+    public  double[][] start(int band, boolean isCameraA , MatVo srcMatVo,MatVo tarMatVo) {
+        String  bandKey = band + (isCameraA?"A":"B");
         runBandInfo = "BandInfo ## "+bandKey;
         clearImages(band);
         oDriver = gdal.GetDriverByName( "GTiff");
@@ -573,20 +573,20 @@ public class AlignBlock {
         log.info("getMatArray finsh,耗时 {}ms....",timer.interval());
     }
 
-    public double[][] startHandle(int band, int cameraID, double[][] band2Array, double[][] otherArray) {
+    public double[][] startHandle(int band, boolean isCameraA, double[][] band2Array, double[][] otherArray) {
         imageIndex = 100 * band;
         log.info("band2Array {}X{} otherArray {}X{}",band2Array.length,band2Array[0].length,otherArray.length,otherArray[0].length);
         MatVo srcMatVo = MatUtil.getMatVo(band2Array);
         MatVo tarMatVo = MatUtil.getMatVo(otherArray);
-        return start(band, cameraID, srcMatVo, tarMatVo);
+        return start(band, isCameraA, srcMatVo, tarMatVo);
     }
     
-    public double[][] startHandle(int band, int cameraID, String band2Path,String otherPath) {
+    public double[][] startHandle(int band, boolean isCameraA, String band2Path,String otherPath) {
         imageIndex = 100 * band;
         log.info("startHandle band2Path{},otherPath{}",band2Path,otherPath);
         MatVo srcMatVo = MatUtil.showDataMat(band2Path,true);
         MatVo tarMatVo = MatUtil.showDataMat(otherPath,true);
-        return start(band, cameraID, srcMatVo,tarMatVo);
+        return start(band, isCameraA, srcMatVo,tarMatVo);
     }
 
 }

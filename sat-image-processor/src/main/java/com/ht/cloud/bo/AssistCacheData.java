@@ -16,7 +16,7 @@ public class AssistCacheData {
 
     private List<SensorAData> sensorADataList = new ArrayList<>();
 
-//    private List<SensorBData> sensorBDataList = new ArrayList<>();
+    private List<SensorBData> sensorBDataList = new ArrayList<>();
 
     private List<AttitudeData> attitudeDataList = new ArrayList<>();
 }

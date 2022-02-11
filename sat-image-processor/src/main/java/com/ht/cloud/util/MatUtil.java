@@ -32,6 +32,15 @@ public class MatUtil {
          return reMat;
      }
      
+     public static  Mat getMatByArray64(double[][] data,int type) {
+         int h = data.length,w = data[0].length;
+         Mat reMat = new Mat(h, w ,type);
+         for (int yIndex = 0; yIndex < h; yIndex++) {
+             reMat.put(yIndex, 0, data[yIndex]);
+         }
+         return reMat;
+     }
+     
      
      public static MatVo showDataMat(String path,boolean needMat) {
          MatVo matVo = new MatVo(path.substring(path.lastIndexOf(".tif")-3));
@@ -63,6 +72,31 @@ public class MatUtil {
          }
          matVo.setLineData(lineArray);
          matVo.setMatData(retArray);
+         band.delete();
+         dataset.delete();
+         log.info("showDataMat max{},min{}",matVo.getMax(),matVo.getMin());
+         return matVo;
+     }
+     
+     
+     public static MatVo showDataQuickMat(String path) {
+         MatVo matVo = new MatVo(path.substring(path.lastIndexOf(".tif")-3));
+         Dataset dataset =  gdal.Open(path, gdalconst.GA_ReadOnly);
+         Band band = dataset.GetRasterBand(1);
+         double[][] retArray = new double[band.getYSize()][band.getXSize()];
+         for (int yIndex = 0; yIndex < band.getYSize(); yIndex++) {
+             double buf[] = retArray[yIndex];
+             band.ReadRaster(0, yIndex, band.getXSize(), 1, buf);
+             for (int xIndex = 0; xIndex < band.getXSize(); xIndex++) {
+                 double val = buf[xIndex];
+                 if(val > matVo.getMax()) {
+                     matVo.setMax(val);
+                 }else if(val < matVo.getMin()) {
+                     matVo.setMin(val);
+                 }
+             }
+         }
+         matVo.setLineData(retArray);
          band.delete();
          dataset.delete();
          log.info("showDataMat max{},min{}",matVo.getMax(),matVo.getMin());
