@@ -153,16 +153,25 @@ public class ParamValidateUtil {
     }
 
     /**
-     * 判断随时间递减
+     * 判断值变化是否异常
      *
+     * @param maskHex      参数十六进制掩码值
      * @param preValue     上一值
      * @param currentValue 当前值
-     * @return true-状态正常 false-状态异常
+     * @return true-状态异常 false-状态正常
      */
-    public static Boolean validateChange(String hexVal, double preValue, double currentValue) {
-        String binStr = Long.toBinaryString(Long.decode(hexVal.toUpperCase())).replaceAll("0", "");
-        double halfValue = (Long.parseLong(binStr, 2) + 1) / 2;
+    public static Boolean validateChange(String maskHex, double preValue, double currentValue) {
+        double halfValue = (getMaxValue(maskHex) + 1) / 2.0;
         return Math.abs(preValue - currentValue) >= halfValue;
+    }
+
+    /**
+     * 根据参数十六进制掩码值获取参数最大值
+     */
+    public static Long getMaxValue(String maskHex) {
+        /* 解决0x30这种情况，先转2进制再去0 */
+        String binStr = Long.toBinaryString(Long.decode(maskHex.toUpperCase())).replaceAll("0", "");
+        return Long.parseLong(binStr, 2);
     }
 
     /**
@@ -227,6 +236,21 @@ public class ParamValidateUtil {
         return (resultD <= targetValueMax && resultD >= targetValueMin);
     }
 
+    /**
+     * 判断值变化是否在区间范围内
+     *
+     * @return true-状态正常 false-状态异常
+     */
+    public static Boolean validateRangeChange(Number preValue, Number currentValue, Double negativeMaxChange, Double positiveMaxChange, String maskHex) {
+        double dCurrentValue = Double.parseDouble(currentValue.toString());
+        double dPreValue = Double.parseDouble(preValue.toString());
+        double dValue = dCurrentValue - dPreValue;
+
+        if (dValue < 0) {
+            dValue += getMaxValue(maskHex);
+        }
+        return dValue >= negativeMaxChange && dValue <= positiveMaxChange;
+    }
 
     @SuppressWarnings("unchecked")
     public static <T> T executeJsScript(String algorithm, Class<T> resultType) {

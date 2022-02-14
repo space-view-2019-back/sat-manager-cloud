@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -10,7 +10,6 @@ import com.ht.cloud.dao.mapper.BParamRuleMapper;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.service.*;
@@ -19,10 +18,10 @@ import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,18 +33,14 @@ import java.util.List;
  * @author LJH
  * @since 2021-03-19
  */
-@Service
 @Slf4j
-@Async
+@Service
 public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamRule> implements IBParamRuleService {
     @Autowired
     IRedisService redisService;
 
     @Autowired
     IRUserMessageService messageService;
-
-    @Autowired
-    BParamRuleMapper paramRuleMapper;
 
     @Autowired
     IBSatelliteService satelliteService;
@@ -55,13 +50,10 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     /**
      * 参数健康状态判读
-     *
-     * @param satellite
-     * @param
      */
     @Override
-    public HealthCheckResult healthCheck(Boolean isAssociated, BSatellite satellite, BParam param, BParamData paramData,
-                                         List<BParamRule> paramRuleList) {
+    public HealthCheckResult healthCheck(Boolean isAssociated, Long satelliteId
+            , BParam param, BParamData paramData, List<BParamRule> paramRuleList) {
         HealthCheckResult healthCheckResult = new HealthCheckResult(paramData);
         for (BParamRule paramRule : paramRuleList) {
             /* 若参数只用于关联判断，在非关联计算中，应该直接跳过*/
@@ -71,31 +63,33 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             /* 若常规判断正常，则进行关联判断 */
             boolean hasAssociatedRule = StrUtil.isNotBlank(paramRule.getAssociateRuleId());
             if (hasAssociatedRule) {
-                if (!combineCheck(paramData, param, satellite, paramRule.getAssociateRuleId())) {
+                if (!combineCheck(paramData, param, satelliteId, paramRule.getAssociateRuleId())) {
                     continue;
                 }
             }
             RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
             if (null == ruleType) {
-                pushRuleCfgErrorMsg(satellite.getId(), paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
+                pushRuleCfgErrorMsg(satelliteId, paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
                 continue;
             }
             switch (ruleType) {
                 case THRESHOLD:// 超出阈值1
-                    healthCheckResult.addCheckDetail(isParaValueOutOfRange(param, paramData, paramRule));
+                    healthCheckResult.addCheckDetail(checkThreshold(param, paramData, paramRule));
                     break;
                 case DESC_NORMAL:// 状态正确2
                 case DESC_ERROR:// 状态不正确3
-                    healthCheckResult.addCheckDetail(isParaValueInErrorStatus(param, paramData, paramRule));
+                    healthCheckResult.addCheckDetail(checkStatus(param, paramData, paramRule));
                     break;
                 case NO_CHANGE_OVER_TIME: // 随时间无变化4
                 case DECREASE_WITH_TIME:// 随时间递减5
                 case INCREASE_WITH_TIME:// 随时间递增6
-                    healthCheckResult.addCheckDetail(isParaValueInErrorChange(param, paramData, paramRule));
+                    healthCheckResult.addCheckDetail(checkChange(param, paramData, paramRule));
                     break;
                 case COMBINE_CHECK:// 联合计算7
-                    healthCheckResult.addCheckDetail(doMath(param, paramData, paramRule));
+                    healthCheckResult.addCheckDetail(checkCombineAlgorithm(param, paramData, paramRule));
                     break;
+                case RANGE_CHANGE:// 范围变化9:
+                    healthCheckResult.addCheckDetail(checkRangeChange(param, paramData, paramRule));
                 default:
             }
         }
@@ -118,56 +112,37 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     }
 
     /**
-     * 获取参数历史数据
-     */
-    private BParamData getHistoryParamData(BParamData currData, BParam param) {
-        Object preParamData = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,
-                currData.getParamId().toString());
-        if (preParamData == null) {
-            return null;
-        }
-        BParamData historyParamData = JacksonUtil.parseObject(preParamData.toString(), BParamData.class);
-        if (historyParamData == null) {
-            return null;
-        }
-        /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
-        if (!param.getIsCompareWithPrevious() && !historyParamData.getTelemetryPlanId().equals(currData.getTelemetryPlanId())) {
-            return null;
-        }
-        return historyParamData;
-    }
-
-    /**
      * 关联判断，满足前置条件时，才报警
      */
-    private Boolean combineCheck(BParamData currData, BParam param, BSatellite satellite, String associatedRuleId) {
+    private Boolean combineCheck(BParamData currData, BParam param, Long satelliteId, String associatedRuleId) {
         HealthCheckResult combineCheckResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
+        Long telemetryPlanId = currData.getTelemetryPlanId();
         for (String ruleId : paramRuleIds) {
             Object ruleObj = ServiceUtil.util.getParamRuleEtyCache().get(ruleId);
             if (null == ruleObj) {
-                pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则配置不全", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
                 return false;
             }
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
-                pushRuleCfgErrorMsg(satellite.getId(), currData.getTelemetryPlanId(), "参数规则解析错误", Long.valueOf(ruleId));
+                pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则解析错误", Long.valueOf(ruleId));
                 log.error("参数规则解析错误，请检查{}, JSON STR=>{}", ruleId, ruleObj);
                 return false;
             }
-            BParamData bParamData = getHistoryParamData(currData, param);
+            BParamData bParamData = getHistoryData(telemetryPlanId, param);
             if (bParamData == null) {
                 combineCheckResult.addCheckDetail(new HealthCheckDetail());
                 continue;
             }
             // 获取对应的参数信息
-            BParam bParam = JacksonUtil.parseObject(redisService
+            BParam ruleParam = JacksonUtil.parseObject(redisService
                     .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
                     .toString(), BParam.class);
             List<BParamRule> paramRuleList = new ArrayList<>();
             paramRuleList.add(paramRule);
-            HealthCheckResult checkRet = healthCheck(true, satellite, bParam, bParamData, paramRuleList);
+            HealthCheckResult checkRet = healthCheck(true, satelliteId, ruleParam, bParamData, paramRuleList);
             if (CollectionUtil.isNotEmpty(checkRet.getCheckDtlList())) {
                 return false;
             }
@@ -178,21 +153,23 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * 类型为1 判断阈值 判断其是否超出范围
      *
-     * @param bParam
-     * @param paramData
-     * @param paramRule
-     * @return
+     * @param param     参数
+     * @param paramData 参数数据
+     * @param paramRule 判读规则
      */
-    private HealthCheckDetail isParaValueOutOfRange(BParam bParam, BParamData paramData, BParamRule paramRule) {
+    private HealthCheckDetail checkThreshold(BParam param, BParamData paramData, BParamRule paramRule) {
         String[] split = paramRule.getRuleDesc().split(",");
         boolean isValid = ParamValidateUtil.validateThreshold(paramData.getParamValue().toString(), split[0], split[1]);
         if (!isValid) {
-            String errorMsg =
-                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")超出门限:") + "\n\n"
-                            + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                            + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "阈值范围：("
-                            + split[0] + "," + split[1] + ")";
-            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
+            String errorMsg = MarkdownUtil.boldContent(String.format("%s(%s)超出门限:", param.getParaName(), param.getParaCode())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("源码值：%s", paramData.getRawValue()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("工程值：%s", paramData.getParamValueDetail()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("阈值范围：(%s,%s)", split[0], split[1]);
             return new HealthCheckDetail(paramData, RuleTypeEnum.THRESHOLD, errorMsg, paramRule);
         }
         return null;
@@ -201,13 +178,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * paramRule类型为2或3 判断源码值是否含有状态类错误
      *
-     * @param bParam    参数信息
+     * @param param     参数信息
      * @param paramData 数据
      * @param paramRule 规则
-     * @return
      */
-    private HealthCheckDetail isParaValueInErrorStatus(BParam bParam, BParamData paramData, BParamRule paramRule) {
-        String errorMsg = "";
+    private HealthCheckDetail checkStatus(BParam param, BParamData paramData, BParamRule paramRule) {
+        String errorMsg;
         Double paramValue = paramData.getParamValue();
         Integer ruleType = paramRule.getRuleType();
         String[] split = paramRule.getRuleDesc().split(",");
@@ -217,24 +193,30 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             if (isValid) {
                 return null;
             }
-            errorMsg =
-                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值不为正常值")
-                            + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                            + paramData.getRawValue() + "\n\n" + "正常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
-                            + paramData.getParamValueDetail();
+            errorMsg = MarkdownUtil.boldContent(String.format("%s(%s)状态异常:工程值不为正常值", param.getParaName(), param.getParaCode())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("源码值：%s", paramData.getRawValue()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("正常值：%s", paramRule.getRuleDesc()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("工程值：%s", paramData.getParamValueDetail());
             return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_NORMAL, errorMsg, paramRule);
-            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
         } else {
             isValid = ParamValidateUtil.validateAbnormalStatus(paramValue.intValue(), split);
             if (isValid) {
                 return null;
             }
-            errorMsg =
-                    MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")状态异常:工程值为异常值")
-                            + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                            + paramData.getRawValue() + "\n\n" + "异常值:" + paramRule.getRuleDesc() + "\n\n" + "工程值："
-                            + paramData.getParamValueDetail();
-            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), errorMsg);
+            errorMsg = MarkdownUtil.boldContent(String.format("%s(%s)状态异常:工程值为异常值", param.getParaName(), param.getParaCode())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("源码值：%s", paramData.getRawValue()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("异常值：%s", paramRule.getRuleDesc()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("工程值：%s", paramData.getParamValueDetail());
         }
         return new HealthCheckDetail(paramData, RuleTypeEnum.DESC_ERROR, errorMsg, paramRule);
     }
@@ -242,33 +224,41 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * paramRule类型为4/5/6 判断源码值是否含有随时间变化类错误
      *
-     * @param bParam    参数信息
+     * @param param     参数信息
      * @param paramData 数据
      * @param paramRule 规则
-     * @return 判读消息
      */
-    private HealthCheckDetail isParaValueInErrorChange(BParam bParam, BParamData paramData, BParamRule paramRule) {
-        BParamData bParamData = getHistoryParamData(paramData, bParam);
-        if (null == bParamData) {
+    private HealthCheckDetail checkChange(BParam param, BParamData paramData, BParamRule paramRule) {
+        Long telemetryPlanId = paramData.getTelemetryPlanId();
+        BParamData preParamData = getHistoryData(telemetryPlanId, param);
+        if (ObjectUtil.isNull(preParamData)) {
             return null;
         }
-        Double preValue = bParamData.getParamValue();
+        Double preValue = preParamData.getParamValue();
         Double currentValue = paramData.getParamValue();
         /* 防止数值显示为科学记数法 */
-        String preValueDisplay = new BigDecimal(preValue).setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+        String preValueDisplay = new BigDecimal(preValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
         if (preValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
             preValueDisplay = preValueDisplay.substring(0, preValueDisplay.length() - 5);
         }
-        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
         if (currentValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
             currentValueDisplay = currentValueDisplay.substring(0, currentValueDisplay.length() - 5);
         }
 
         /* 判断 */
-        String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")随时间变化错误:")
-                + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                + paramData.getRawValue() + "\n\n" + "上次工程值：" + preValueDisplay + "\n\n" + "工程值："
-                + paramData.getParamValueDetail() + "\n\n" + "变化：" + preValueDisplay + "->" + currentValueDisplay + "\n\n"
+        String msg = MarkdownUtil.boldContent(String.format("%s(%s)随时间变化错误:", param.getParaName(), param.getParaCode())) +
+                MarkdownUtil.LINE_BREAK +
+                String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                MarkdownUtil.LINE_BREAK +
+                String.format("源码值：%s", paramData.getRawValue()) +
+                MarkdownUtil.LINE_BREAK +
+                String.format("上次工程值：%s", preValueDisplay) +
+                MarkdownUtil.LINE_BREAK +
+                String.format("工程值：%s", paramData.getParamValueDetail()) +
+                MarkdownUtil.LINE_BREAK +
+                String.format("变化：%s->%s", preValueDisplay, currentValueDisplay) +
+                MarkdownUtil.LINE_BREAK
                 + "正常随时间变化：";
         Boolean isValid;
 
@@ -279,21 +269,18 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 if (isValid) {
                     return null;
                 }
-                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "保持不变");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.NO_CHANGE_OVER_TIME, msg + "随时间不变", paramRule);
             case DECREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateDecrease(bParam.getParaMask(), preValue, currentValue);
+                isValid = ParamValidateUtil.validateDecrease(param.getParaMask(), preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
-                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值减小");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.DECREASE_WITH_TIME, msg + "随时间减小", paramRule);
             case INCREASE_WITH_TIME:
-                isValid = ParamValidateUtil.validateIncrease(bParam.getParaMask(), preValue, currentValue);
+                isValid = ParamValidateUtil.validateIncrease(param.getParaMask(), preValue, currentValue);
                 if (isValid) {
                     return null;
                 }
-                // log.info("error :参数id:{}, 异常类型{}, message:{}", paramId, paramRule.getRuleType(), msg + "数值增大");
                 return new HealthCheckDetail(paramData, RuleTypeEnum.INCREASE_WITH_TIME, msg + "随时间增大", paramRule);
             default:
         }
@@ -303,13 +290,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     /**
      * 使用用户规定的计算规则对参数进行计算
      *
-     * @param bParam    参数信息
+     * @param param     参数信息
      * @param paramData 数据
      * @param paramRule 规则
-     * @return 判读消息
      */
-
-    private HealthCheckDetail doMath(BParam bParam, BParamData paramData, BParamRule paramRule) {
+    private HealthCheckDetail checkCombineAlgorithm(BParam param, BParamData paramData, BParamRule paramRule) {
+        Long telemetryPlanId = paramData.getTelemetryPlanId();
         // 获得value
         Double targetValue = paramData.getParamValue();
         // 获取计算式内容
@@ -319,30 +305,152 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         // 取出算式中包含的参数代号
         String[] paramIdArr = RegexUtil.getNumAndLetter(algorithm);
         /* 获取参数对应的value,并替换掉算式中对应的参数code */
-        for (int i = 0, len = paramIdArr.length; i < len; i++) {
-            BParamData bParamData = getHistoryParamData(paramData, bParam);
+        for (String paramId : paramIdArr) {
+            BParamData bParamData = getHistoryData(telemetryPlanId, param);
             if (bParamData == null) {
                 return null;
             }
-            algorithm = algorithm.replace(paramIdArr[i], bParamData.getParamValue().toString());
+            algorithm = algorithm.replace(paramId, bParamData.getParamValue().toString());
         }
 
-        boolean Calculation = ParamValidateUtil.validateAlgorithmicCalculation(targetValue, algorithm, range);
-        if (!Calculation) {
-            String msg = MarkdownUtil.generateBoldContent(bParam.getParaName() + "(" + bParam.getParaCode() + ")计算异常:")
-                    + "\n\n" + "星上时间：" + DateUtil.formatByDefault(paramData.getSatelliteTime()) + "\n\n" + "源码值："
-                    + paramData.getRawValue() + "\n\n" + "工程值：" + paramData.getParamValueDetail() + "\n\n" + "计算公式："
-                    + algorithm + "\n\n" + "允许最小偏差范围：" + range;
-            // log.info("error :参数id:{}, 异常类型{}, message:{}", bParam.getId(), paramRule.getRuleType(), msg);
+        boolean isValid = ParamValidateUtil.validateAlgorithmicCalculation(targetValue, algorithm, range);
+        if (!isValid) {
+            String msg = MarkdownUtil.boldContent(String.format("%s(%s)计算异常:", param.getParaName(), param.getParaCode())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("源码值：%s", paramData.getRawValue()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("工程值：%s", paramData.getParamValueDetail()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("计算公式：%s", algorithm) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("允许最小偏差范围：%s", range);
             return new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
         }
         return null;
     }
 
-    public static void main(String[] args) {
-        String algorithm = "(000001==1)&&(000002==1) || ((000003==3)||000004==2)";
-        String[] paramIdArr = RegexUtil.getNumAndLetter(algorithm);
-        System.out.println(JacksonUtil.toJsonString(paramIdArr));
-        System.out.println("1401212338832408576".length());
+    /**
+     * 使用用户规定的计算规则对参数进行计算
+     *
+     * @param param     参数信息
+     * @param paramData 数据
+     * @param paramRule 规则
+     */
+    private HealthCheckDetail checkRangeChange(BParam param, BParamData paramData, BParamRule paramRule) {
+        HealthCheckDetail checkResult = null;
+        String paramId = param.getId().toString();
+        Long telemetryPlanId = paramData.getTelemetryPlanId();
+
+        BParamData preParamData = this.getHistoryDataForRangeCheck(telemetryPlanId, param);
+        if (ObjectUtil.isNull(preParamData)) {
+            /* 若之前无数据，将当前数据记录到Redis */
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(paramData));
+            log.info("无上一圈数据，直接返回,并当当前数据记录到paramRule");
+            return checkResult;
+        }
+
+        /* 校验规则 */
+        Double preValue = preParamData.getParamValue();
+        Double currentValue = paramData.getParamValue();
+        String ruleDesc = paramRule.getRuleDesc();
+        String[] rangeArr = StrUtil.deleteWhitespace(ruleDesc).split(",");
+        Boolean isValid = ParamValidateUtil.validateRangeChange(preValue, currentValue, Double.parseDouble(rangeArr[0]), Double.parseDouble(rangeArr[1]), param.getParaMask());
+
+        /* 防止数值显示为科学记数法 */
+        String preValueDisplay = new BigDecimal(preValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
+        if (preValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
+            preValueDisplay = preValueDisplay.substring(0, preValueDisplay.length() - 5);
+        }
+        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
+        if (currentValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
+            currentValueDisplay = currentValueDisplay.substring(0, currentValueDisplay.length() - 5);
+        }
+
+        if (!isValid) {
+            /* 状态异常 */
+            String msg = MarkdownUtil.boldContent(String.format("%s(%s)变化异常:", param.getParaName(), param.getParaCode())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("源码值：%s", paramData.getRawValue()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("上次工程值：%s", preValueDisplay) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("工程值：%s", paramData.getParamValueDetail()) +
+                    MarkdownUtil.LINE_BREAK +
+                    String.format("变化：%s->%s", preValueDisplay, currentValueDisplay);
+            checkResult = new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
+            log.info("从{}[圈次{}]->{}[圈次{}]，状态异常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
+        } else {
+            log.info("从{}[圈次{}]->{}[圈次{}]，状态正常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
+        }
+
+        /* 若判读结果显示异常，记录当前数据并直接判读结果 */
+        if (ObjectUtil.isNotNull(checkResult)) {
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(paramData));
+            log.info("更新当前值{}[圈次{}]到rangeCheck", currentValue, paramData.getTelemetryPlanId());
+        }
+
+        return checkResult;
+    }
+
+    /**
+     * 获取参数历史数据
+     */
+    private BParamData getHistoryData(Long telemetryPlanId, BParam param) {
+        String paramId = param.getId().toString();
+        Object preParamDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId);
+
+        if (ObjectUtil.isNull(preParamDataJson)) {
+            return null;
+        }
+
+        BParamData preParamData = JacksonUtil.parseObject(preParamDataJson.toString(), BParamData.class);
+        if (ObjectUtil.isNull(preParamData)) {
+            return null;
+        }
+
+        /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
+        if (!param.getIsCompareWithPrevious() && !preParamData.getTelemetryPlanId().equals(telemetryPlanId)) {
+            return null;
+        }
+        return preParamData;
+    }
+
+    /**
+     * 获取参数历史数据（范围变化判读用）
+     */
+    private BParamData getHistoryDataForRangeCheck(Long telemetryPlanId, BParam param) {
+        BParamData preParamData;
+        String paramId = param.getId().toString();
+        Object preParamDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId);
+
+        if (ObjectUtil.isNull(preParamDataJson)) {
+            return null;
+        }
+
+        preParamData = JacksonUtil.parseObject(preParamDataJson.toString(), BParamData.class);
+        if (ObjectUtil.isNull(preParamData)) {
+            return null;
+        }
+
+        if (!preParamData.getTelemetryPlanId().equals(telemetryPlanId)) {
+            /* 历史圈次和当前圈次不一致 */
+            if (!param.getIsCompareWithPrevious()) {
+                /* 不需要与上一圈进行比较，直接返回空 */
+                return null;
+            }
+            /* 圈次不一致，获取上一圈的数据返回 */
+            preParamData = this.getHistoryData(telemetryPlanId, param);
+            /* 将上一圈最后一条数据作为本圈首条数据 */
+            if (ObjectUtil.isNotNull(preParamData)) {
+                preParamData.setTelemetryPlanId(telemetryPlanId);
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(preParamData));
+            }
+        }
+        log.info("rangCheckRedis->{}[圈次{}]", preParamData.getParamValue(), preParamData.getTelemetryPlanId());
+        return preParamData;
     }
 }

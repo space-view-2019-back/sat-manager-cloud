@@ -98,6 +98,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
             /* 从mq中获取FrameMessageBO */
             FrameMessageBO frameMessageBO = JacksonUtil.parseObject(new String(list.get(0).getBody()), FrameMessageBO.class);
+            if (ObjectUtil.isNull(frameMessageBO)) {
+                return ConsumeOrderlyStatus.SUCCESS;
+            }
 
             /* 仅校验parmaDataList即可 */
             List<BParamData> paramDataList = frameMessageBO.getParamDataList();
@@ -156,10 +159,11 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     /* 参数id */
                     Long paramId = paramData.getParamId();
                     String paramIdStr = paramId.toString();
-                    boolean isSaveToTD = true;
+                    boolean isSaveToTd = true;
 
                     /* 获取对应参数 */
-                    BParam bParam = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
+                    BParam param = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
+                    String paraCode = param.getParaCode();
 
                     /* 星时校时 */
                     Boolean delayFlag = paramData.getDelayFlag();
@@ -185,10 +189,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                 }
 
                                 /* 校时后数据入库pg */
-                                isSaveToTD = false;
+                                isSaveToTd = false;
                                 paramDataListToPG.add(JacksonUtil.toJsonString(paramData));
 
-                                log.info("延时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
+                                log.info("延时遥测{}已进行星时校准,原:{},当前:{}", paraCode, testBackupTime, paramData.getSatelliteTime());
                             }
                         } else {
                             /* 实时遥测 */
@@ -201,16 +205,16 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                 /* 校准遥测帧星时 */
                                 frameData.setSatelliteTime(paramData.getSatelliteTime());
                                 /* 校时后数据入库pg */
-                                isSaveToTD = false;
+                                isSaveToTd = false;
                                 paramDataListToPG.add(JacksonUtil.toJsonString(paramData));
-                                log.info("实时遥测{}已进行星时校准,原:{},当前:{}", bParam.getParaCode(), testBackupTime, paramData.getSatelliteTime());
+                                log.info("实时遥测{}已进行星时校准,原:{},当前:{}", paraCode, testBackupTime, paramData.getSatelliteTime());
                             }
                         }
                     }
 
                     /* 若是延遥直接入库与缓存历史值 */
                     if (delayFlag) {
-                        if (isSaveToTD) {
+                        if (isSaveToTd) {
                             paramDataListToTD.add(JacksonUtil.toJsonString(paramData));
                         }
                         delayedParamDataMapToRedis.put(paramIdStr, JacksonUtil.toJsonString(paramData));
@@ -229,7 +233,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         }
 
                         /* 无需健康判读参数直接数据加入 待持久化队列 与 待缓存Map */
-                        if (isSaveToTD) {
+                        if (isSaveToTd) {
                             paramDataListToTD.add(paramDataJson);
                         }
                         if (paramData.getNeedHealthCheck()) {
@@ -244,7 +248,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             });// 参数对应的规则
 
                     /* 接收到消息后进行健康状态判读 */
-                    HealthCheckResult checkResult = paramRuleService.healthCheck(false, satellite, bParam, paramData, paramRules);
+                    HealthCheckResult checkResult = paramRuleService.healthCheck(false, satelliteId, param, paramData, paramRules);
 
                     BParamData checkedParamData = checkResult.getParamData();
                     String checkedParamDataJson = JacksonUtil.toJsonString(checkedParamData);
@@ -256,7 +260,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     }
 
                     /* 健康判读后数据加入 待持久化队列 与  待缓存Map */
-                    if (isSaveToTD) {
+                    if (isSaveToTd) {
                         paramDataListToTD.add(JacksonUtil.toJsonString(checkedParamData));
                     }
                     if (paramData.getNeedHealthCheck()) {

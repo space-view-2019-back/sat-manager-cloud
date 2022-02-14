@@ -10,24 +10,26 @@ import cn.hutool.core.util.StrUtil;
  **/
 
 public class MarkdownUtil {
+    public static final String LINE_BREAK = "\n\n";
+
     /**
      * 加粗字体
      */
-    public static String generateBoldContent(String content) {
-        return "**" + content + "**";
+    public static String boldContent(String content) {
+        return String.format("**%s**", content);
     }
 
     /**
      * 生成链接
      */
-    public static String generateLink(String description, String url) {
-        return "[" + description + "](" + url + ")";
+    public static String getLink(String description, String url) {
+        return String.format("[%s](%s)", description, url);
     }
 
     /**
      * 根据level生成对应等级的标题
      */
-    public static String generateTitle(Integer level, String content) {
-        return StrUtil.repeat('#', level) + " " + content;
+    public static String getTitle(Integer level, String content) {
+        return String.format("%s %s", StrUtil.repeat('#', level), content);
     }
 }

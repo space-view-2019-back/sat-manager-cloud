@@ -19,11 +19,13 @@
             b_param_data
         WHERE
             satellite_id = #{satelliteId}
+            <if test="paramIds != null">
             AND
             param_id IN
             <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
                 #{paramId}
             </foreach>
+            </if>
             <if test="isDelay != null">
                 AND delay_flag = #{isDelay}
             </if>
@@ -50,11 +52,13 @@
             b_param_data
         WHERE
             satellite_id = #{satelliteId}
+           <if test="paramIds != null">
             AND
             param_id IN
             <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
                 #{paramId}
             </foreach>
+           </if>
             <if test="isDelay != null">
                 AND delay_flag = #{isDelay}
             </if>

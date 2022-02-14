@@ -1,14 +1,14 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParamRule;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
-import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParamRule;
 
 /**
  * @program: sat-manager-cloud
@@ -36,16 +36,20 @@ public class CacheUtil {
         List<Long> associatedIds = new ArrayList<>();
         for (BParamRule paramRule : paramRules) {
             String associateIds = paramRule.getAssociateRuleId();
-            if (null != associateIds && !"".equals(associateIds)){
-                String [] associateId = associateIds.replaceAll(" ","").split(",");
+            if (null != associateIds && !"".equals(associateIds)) {
+                String[] associateId = associateIds.replaceAll(" ", "").split(",");
                 for (String s : associateId) {
                     associatedIds.add(Long.valueOf(s));
                 }
             }
         }
+
         //获取已被其他规则关联的规则,并去除
-        List<BParamRule> associatedRules = ServiceUtil.util.paramRuleService.lambdaQuery().in(BParamRule::getId, associatedIds).list();
-        paramRules.removeAll(associatedRules);
+        if (CollectionUtil.isNotEmpty(associatedIds)) {
+            List<BParamRule> associatedRules = ServiceUtil.util.paramRuleService.lambdaQuery().in(BParamRule::getId, associatedIds).list();
+            paramRules.removeAll(associatedRules);
+        }
+
         Map<String, String> paramIdRulesJsonMap = new HashMap<>();
         Map<Long, List<BParamRule>> paramIdRulesMap = paramRules.stream().collect(Collectors.groupingBy(BParamRule::getParamId));
         paramIdRulesMap.forEach((key, value) -> {
@@ -54,8 +58,7 @@ public class CacheUtil {
         ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, paramIdRulesJsonMap);
     }
-    
-    
+
     /**
      * 缓存所有参数的rule，key-ruleId value-bParamRuleJsons
      */

@@ -21,10 +21,9 @@
             delete_flag,
             satellite_id
         FROM
-            b_frame_data
+            b_frame_data_${satelliteId}
         WHERE
-            satellite_id = #{satelliteId}
-            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+            satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         ORDER BY
             satellite_time
     </select>
@@ -40,10 +39,9 @@
             delete_flag,
             satellite_id
         FROM
-            b_frame_data
+            b_frame_data_${satelliteId}
         WHERE
-            satellite_id = #{satelliteId}
-            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+            satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
         ORDER BY
             satellite_time
