@@ -7,13 +7,16 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.ftp.AbstractFtp;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.*;
@@ -58,6 +61,9 @@ public class DataTransmissionController {
 
     @Autowired
     private IDCustomizedEnumerate23Service customizedEnumerate23Service;
+
+    @Autowired
+    private IBFtpConfigService ftpConfigService;
 
     /**
      * 处理数传数据
@@ -328,15 +334,29 @@ public class DataTransmissionController {
             log.error("发送TMxx文件到达通知失败");
         }
 
-        /* 删除DCS数据、空帧、实时遥测数据 */
+        /* 处理DCS数据、空帧、实时遥测数据 */
         File dcsFile = new File(outputFolderPath + "DCS数据.dat");
         if (dcsFile.exists()) {
+            String newDcsName = String.format("DCS_%s.%s.dat", DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), station.getEnName());
+            File newDcsFile = new File(outputFolderPath + newDcsName);
+            try {
+                FileUtils.copyFile(dcsFile, newDcsFile);
+            } catch (Exception e) {
+                log.error("DCS文件重命名异常", e);
+            }
+            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
+            AbstractFtp ftp = FtpUtil.create(ftpConfig);
+            ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
+            FtpUtil.close(ftp);
             dcsFile.delete();
+            newDcsFile.delete();
         }
+
         File emptyFile = new File(outputFolderPath + "空帧.dat");
         if (emptyFile.exists()) {
             emptyFile.delete();
         }
+
         File telemetryFile = new File(outputFolderPath + "实时遥测数据.dat");
         if (telemetryFile.exists()) {
             telemetryFile.delete();

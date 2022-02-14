@@ -33,6 +33,11 @@
             <groupId>com.nimbusds</groupId>
             <artifactId>nimbus-jose-jwt</artifactId>
         </dependency>
+        <!-- jsch -->
+        <dependency>
+            <groupId>com.jcraft</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
         <!-- logstash-logback-encoder -->
         <!-- <dependency>
                 <groupId>net.logstash.logback</groupId>
