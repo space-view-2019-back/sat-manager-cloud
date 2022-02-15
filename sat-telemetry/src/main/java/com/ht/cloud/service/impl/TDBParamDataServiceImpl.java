@@ -1,7 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.ITDBParamDataService;
@@ -9,7 +7,6 @@ import com.ht.cloud.utils.DateUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -30,9 +27,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public List<BParamData> query(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
         Boolean isDelay = null;
         if (delayFlag == 2) {
-            isDelay = true;
-        } else if (delayFlag == 3) {
             isDelay = false;
+        } else if (delayFlag == 3) {
+            isDelay = true;
         }
 
         if (timeType == 1) {
@@ -53,15 +50,6 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
 
     @Override
     public BParamData getLast(Long satelliteId, Long paramId) {
-        Timestamp ts = paramDataMapper.getLast(satelliteId, paramId);
-        if (ObjectUtil.isNull(ts)) {
-            return null;
-        }
-        LocalDateTime time = DateUtil.toLocalDateTime(ts);
-        List<BParamData> dataList = this.query(satelliteId, new Long[]{paramId}, 1, 1, time, time.plusSeconds(1));
-        if (CollectionUtil.isEmpty(dataList)) {
-            return null;
-        }
-        return dataList.get(0);
+        return paramDataMapper.getLast(satelliteId, paramId);
     }
 }

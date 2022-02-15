@@ -4,7 +4,6 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.entity.BParamData;
 import org.apache.ibatis.annotations.Param;
 
-import java.sql.Timestamp;
 import java.util.List;
 
 /**
@@ -34,5 +33,5 @@ public interface TDBParamDataMapper {
             @Param("insertStartTime") String insertStartTime,
             @Param("insertEndTime") String insertEndTime);
 
-    Timestamp getLast(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
+    BParamData getLast(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
 }

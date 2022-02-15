@@ -29,6 +29,7 @@
             <if test="isDelay != null">
                 AND delay_flag = #{isDelay}
             </if>
+            AND delete_flag = false
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         ORDER BY
             satellite_time
@@ -64,17 +65,19 @@
             </if>
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+            AND delete_flag = false
         ORDER BY
             satellite_time
     </select>
 
-    <select id="getLast" resultType="java.sql.Timestamp">
-        SELECT
-            LAST(satellite_time)
+    <select id="getLast" resultType="com.ht.cloud.entity.BParamData">
+        SELECT *
         FROM
-            b_param_data
+            b_param_data_${satelliteId}_${paramId}
         WHERE
-            satellite_id = #{satelliteId}
-            AND param_id = #{paramId}
+            delete_flag = true
+        ORDER BY
+            satellite_time DESC
+        limit 1;
     </select>
 </mapper>

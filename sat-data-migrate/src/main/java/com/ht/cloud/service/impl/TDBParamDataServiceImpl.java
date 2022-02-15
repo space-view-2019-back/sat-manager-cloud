@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BParamData;
@@ -53,7 +54,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                 data.getErrorFlag(),
                 data.getInsertTimestamp(),
                 data.getTelemetryPlanId(),
-                false);
+                ObjectUtil.isNotNull(data.getDeleteFlag()) && data.getDeleteFlag());
     }
 
     private String getSaveBatchSql(List<BParamData> paramDataList) throws Exception {
