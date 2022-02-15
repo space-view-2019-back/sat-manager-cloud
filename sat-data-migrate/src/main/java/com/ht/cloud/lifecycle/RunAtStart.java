@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -125,11 +126,13 @@ public class RunAtStart implements ApplicationRunner {
                 int splitDataListLen = splitDataList.size();
                 TimeInterval timer = DateUtil.timer();
                 CountDownLatch countDownLatch = new CountDownLatch(splitDataListLen);
+                AtomicBoolean isSaveSuccess = new AtomicBoolean(true);
                 for (List<BParamData> dataToSave : splitDataList) {
                     fixedThreadPool.execute(() -> {
                         try {
                             this.tdParamDataService.saveBatch(dataToSave);
                         } catch (Exception e) {
+                            isSaveSuccess.set(false);
                             log.error("Redis—TD同步服务：数据批量入库异常！", e);
                         }
                         countDownLatch.countDown();
@@ -138,7 +141,11 @@ public class RunAtStart implements ApplicationRunner {
                 countDownLatch.await();
                 log.info("Redis—TD同步服务：每万条同步耗时{}ms", timer.intervalMs() / (batchSize / 10000));
 
-                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, operateSize);
+                if (isSaveSuccess.get()) {
+                    redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, operateSize);
+                } else {
+                    log.error("Redis—TD同步服务：数据同步失败，数据保留在Redis中");
+                }
                 log.info("Redis—TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
             } catch (Exception e) {
                 log.error("Redis—TD同步服务：数据同步异常！", e);
