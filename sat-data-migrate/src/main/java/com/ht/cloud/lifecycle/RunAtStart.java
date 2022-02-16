@@ -2,7 +2,6 @@ package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IPGBParamDataService;
@@ -62,13 +61,6 @@ public class RunAtStart implements ApplicationRunner {
         final long batchSize = 10000;
         for (; ; ) {
             try {
-                Object isSyncToTdObj = redisService.get(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD);
-                if (ObjectUtil.isNotNull(isSyncToTdObj) && Boolean.parseBoolean(isSyncToTdObj.toString())) {
-                    log.info("Redis—PG同步服务：由于正在从PG同步数据到TD，PG入库暂停中...");
-                    ThreadUtil.safeSleep(5000);
-                    continue;
-                }
-
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG);
                 if (dataSize == 0) {
                     log.info("Redis—PG同步服务：无数据等待中...");
@@ -106,12 +98,10 @@ public class RunAtStart implements ApplicationRunner {
             try {
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD);
                 if (dataSize == 0) {
-                    redisService.set(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD, false);
                     log.info("Redis—TD同步服务：无数据等待中...");
                     ThreadUtil.safeSleep(5000);
                     continue;
                 }
-                redisService.set(RedisGlobalConstant.STRING_SMC_MIGRATE_IS_SYNC_TO_TD, true);
                 long operateSize = Math.min(dataSize, batchSize);
                 List<Object> paramDataJsons = redisService.lRange(
                         RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD

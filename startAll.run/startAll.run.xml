@@ -13,6 +13,7 @@
         <toRun name="SatTelemetryApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatUserApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatOrekitApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatDataMigrateApplication" type="SpringBootApplicationConfigurationType"/>
         <method v="2"/>
     </configuration>
 </component>

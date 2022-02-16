@@ -382,11 +382,6 @@ public class RedisGlobalConstant {
 
     /* ======================= sat-migrate ========================= */
     /**
-     * 是否正在同步PG中遥测参数到TD
-     */
-    public static String STRING_SMC_MIGRATE_IS_SYNC_TO_TD = "SMC:MIGRATE:CACHE:IS_SYNC_TO_TD";
-
-    /**
      * 同步入库到PG中的遥测参数
      */
     public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_PG = "SMC:HEALTHMONITOR:PARAMDATA:TOPG";

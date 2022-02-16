@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -946,5 +947,23 @@ public class InstructionController {
                 .list();
 
         return CommonResponse.success(indirectInstructions);
+    }
+
+    /**
+     * 添加指令到系统
+     */
+    @RequestMapping(value = "/addInstruction")
+    public CommonResponse<?> addInstruction(@RequestBody BInstruction instruction) {
+        this.instructionService.save(instruction);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 删除系统中指令
+     */
+    @RequestMapping(value = "/removeInstruction")
+    public CommonResponse<?> removeInstruction(Long id) {
+        this.instructionService.removeById(id);
+        return CommonResponse.success();
     }
 }
