@@ -430,6 +430,9 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         }
         bufferedInputStream.close();
         this.finish();
+
+        /* 删除临时文件 */
+        new File(tempFilePath).delete();
     }
 
     /**
