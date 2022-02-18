@@ -1,37 +1,28 @@
 package com.ht.cloud.dataHandler;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.io.FastByteBuffer;
+import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.*;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -426,44 +417,13 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
         return frameLog;
     }
-    
-    public int getSkipByteSize() throws Exception {
-        BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.datFilePath));
-        int skipSize = 0, frameMarkCont = 0,checkFrameLength = 0,readLength=4 ;
-        if(this.satelliteId.longValue() == 11) {
-            byte[] checkBuff = new byte[readLength];
-            while (bufferedInputStream.read(checkBuff) != -1) {
-                if("1ACFFC1D".equals(HexUtil.bytesToHex(checkBuff))) {
-                    frameMarkCont++;
-                    if(frameMarkCont == 1) {
-                        checkFrameLength = 0;
-                    }
-                }
-                if(frameMarkCont < 1) {
-                    skipSize += readLength;
-                }else if(frameMarkCont == 1) {
-                    checkFrameLength += readLength;
-                }else {
-                    //长数传帧长度计算
-                    this.frameLength = checkFrameLength;
-                    bufferedInputStream.close();
-                    break;
-                }
-            }
-        }
-        return skipSize;
-    }
 
     public void handleFile() throws Exception {
-        BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(this.datFilePath));
-        int skipSize = 0;
-        if(satelliteId.longValue() == 11) {
-            skipSize =  getSkipByteSize();
-        }
-        if(skipSize > 0) {
-            byte[] skipBuf = new byte[skipSize];
-            bufferedInputStream.read(skipBuf);
-        }
+        String sysTempDir = System.getProperty("java.io.tmpdir") + File.separator;
+        String tempFilePath = sysTempDir + IdUtil.fastSimpleUUID() + ".dat";
+        this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
+
+        BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
         byte[] buf = new byte[this.frameLength];
         while (bufferedInputStream.read(buf) != -1) {
             this.handleFrame(buf);
@@ -612,6 +572,105 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             this.initOutputEnvironment();
             log.error("数传任务" + super.dataTransmissionTaskId + "分类数据写入失败！", e);
         }
+    }
+
+    /**
+     * 数传文件提取数传帧
+     */
+    public void fastExtract(Long satelliteId, String inputPath, String outputPath) throws Exception {
+        log.info("文件{}准备进行数传文件预处理...", inputPath);
+        TimeInterval timer = DateUtil.timer();
+
+        BDataTransmissionFrameConfig syncCodeConfig = ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+                .select(BDataTransmissionFrameConfig::getHandleDetail)
+                .eq(BDataTransmissionFrameConfig::getSatelliteId, satelliteId)
+                .eq(BDataTransmissionFrameConfig::getName, "同步头")
+                .one();
+        BDataTransmissionFrameConfig versionConfig = ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+                .select(BDataTransmissionFrameConfig::getHandleDetail)
+                .eq(BDataTransmissionFrameConfig::getSatelliteId, satelliteId)
+                .eq(BDataTransmissionFrameConfig::getName, "版本号")
+                .one();
+        BDataTransmissionFrameConfig satCodeConfig = ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+                .select(BDataTransmissionFrameConfig::getHandleDetail)
+                .eq(BDataTransmissionFrameConfig::getSatelliteId, satelliteId)
+                .eq(BDataTransmissionFrameConfig::getName, "航天器标识符")
+                .one();
+        BDataTransmissionFrameConfig frameLengthConfig = ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+                .select(BDataTransmissionFrameConfig::getHandleDetail)
+                .eq(BDataTransmissionFrameConfig::getSatelliteId, satelliteId)
+                .eq(BDataTransmissionFrameConfig::getHandleType, HandleTypeEnum.FRAME_LENGTH.getType())
+                .one();
+        byte[] frameHeader = HexUtil.binToBytes(syncCodeConfig.getHandleDetail()
+                + versionConfig.getHandleDetail() + satCodeConfig.getHandleDetail().substring(0, 6));
+        int frameHeaderLen = frameHeader.length;
+
+        int frameLen = Integer.parseInt(frameLengthConfig.getHandleDetail());
+        int frameLenExceptHeader = frameLen - frameHeaderLen;
+
+        File inputFile = new File(inputPath);
+        BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(inputFile));
+        BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(outputPath));
+
+        FastByteBuffer frameBuffer = new FastByteBuffer();
+
+        byte[] dataBuf = new byte[frameLen];
+        byte[] restBuf = new byte[]{};
+        while (inputStream.read(dataBuf) != -1) {
+            int matchedHeaderCount = 0; // 符合头计数
+            dataBuf = ArrayUtil.addAll(restBuf, dataBuf);
+            int dataBufLen = dataBuf.length;
+            restBuf = new byte[]{};
+            for (int handleIndex = 0; handleIndex < dataBufLen; handleIndex++) {
+                /* 如果还在寻找帧头 */
+                if (matchedHeaderCount != frameHeaderLen) {
+                    /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
+                    if ((dataBufLen - handleIndex) < frameHeaderLen) {
+                        restBuf = Arrays.copyOfRange(dataBuf, handleIndex, dataBufLen);
+                        // log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(restBuf));
+                        break;
+                    }
+
+                    /* 帧头匹配 */
+                    if (dataBuf[handleIndex] == frameHeader[matchedHeaderCount]) {
+                        /* 匹配成功+1，直到匹配完全 */
+                        matchedHeaderCount++;
+                        if (matchedHeaderCount != frameHeaderLen) {
+                            continue;
+                        }
+                    } else {
+                        /* 但凡匹配失败，置0 */
+                        matchedHeaderCount = 0;
+                        continue;
+                    }
+                }
+
+                /* 已经找到帧头了，查看剩余长度 */
+                int remainingDataLen = dataBufLen - handleIndex;
+                if (remainingDataLen >= frameLenExceptHeader) {
+                    /* 剩余长度足够存放数据域 */
+                    frameBuffer.append(frameHeader).append(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + frameLenExceptHeader));
+                    handleIndex = handleIndex + frameLenExceptHeader;
+                    outputStream.write(frameBuffer.toArray());
+                    // log.info("匹配到帧{}", HexUtil.bytesToHex(frameBuffer.toArray()));
+                    frameBuffer.reset();
+                    matchedHeaderCount = 0;
+                    continue;
+                } else {
+                    /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
+                    restBuf = Arrays.copyOfRange(dataBuf, handleIndex - frameHeaderLen + 1, dataBufLen);
+                    // log.info("数据{}留给下一帧", HexUtil.bytesToHex(restBuf));
+                    break;
+                }
+            }
+        }
+        outputStream.flush();
+        outputStream.close();
+        inputStream.close();
+
+        double costMs = timer.intervalMs();
+        double handleSpeed = (inputFile.length() / 1024.0 / 1024) / (costMs / 1000.0);
+        log.info("文件{},预处理完成,耗时：{}ms,处理速度{}MB/s,处理20GB文件预计耗时{}s", inputFile, costMs, handleSpeed, 20 * 1024.0 / handleSpeed);
     }
 
     @Data

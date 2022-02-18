@@ -2,8 +2,10 @@ package com.ht.cloud;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
+import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -39,6 +41,9 @@ public class SatCustomized23Tests {
     private IRedisService redisService;
 
     @Autowired
+    private IBFtpConfigService ftpConfigService;
+
+    @Autowired
     private DataTransmissionController dataTransmissionController;
 
     /**
@@ -51,10 +56,10 @@ public class SatCustomized23Tests {
         // int count = 1;
         // for (String scFileName : scFileNames) {
         //     log.info("当前第{}个文件", count++);
-        String source = "E:\\Download\\QX0101_21551830_SC_20211220_230817_00000_0001.dat";
-        String output = "D:\\home\\land\\qxData\\QX01\\新建文件夹";
-        // new DataTransmissionDataHandler(8L, 1468051014488821760L, source, output).handleFile();
-        dataTransmissionController.handleDataTransmissionFile(8L, 1471321871562706944L, source);
+        String source = "E:\\Download\\测试.dat";
+        String output = "E:\\Download\\output\\";
+        new DataTransmissionDataHandler(11L, 1468051014488821760L, source, output).handleFile();
+        // dataTransmissionController.handleDataTransmissionFile(8L, 1471321871562706944L, source);
         // }
     }
 
@@ -79,7 +84,7 @@ public class SatCustomized23Tests {
     @Test
     public void dataExtract() {
         String[] fileNameList = new String[]{
-                "03_QX0101_9982108_OP_DTZN_1_B20211220_212646_1019_0001.dat",
+                "03_QX0101_9982108_OP_DTZN_1_B20220103_091556_1224_0001.dat"
         };
 
         CountDownLatch countDownLatch = new CountDownLatch(fileNameList.length);

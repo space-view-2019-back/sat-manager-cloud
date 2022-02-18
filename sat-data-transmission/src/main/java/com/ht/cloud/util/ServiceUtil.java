@@ -36,6 +36,9 @@ public class ServiceUtil {
     @Autowired
     public IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
 
+    @Autowired
+    public IBDataTransmissionFrameConfigService dataTransmissionFrameConfigService;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;

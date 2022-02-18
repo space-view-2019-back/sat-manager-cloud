@@ -51,6 +51,9 @@ public class ServiceUtil {
     public DataTransmissionController dataTransmissionController;
 
     @Autowired
+    public IBDataTransmissionFrameConfigService dataTransmissionFrameConfigService;
+
+    @Autowired
     public IBProviderService providerService;
 
     @Autowired
