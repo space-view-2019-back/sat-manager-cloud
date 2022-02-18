@@ -966,4 +966,13 @@ public class InstructionController {
         this.instructionService.removeById(id);
         return CommonResponse.success();
     }
+
+    /**
+     * 禁用系统中指令
+     */
+    @RequestMapping(value = "/disableInstruction")
+    public CommonResponse<?> disableInstruction(Long id) {
+        this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
+        return CommonResponse.success();
+    }
 }
