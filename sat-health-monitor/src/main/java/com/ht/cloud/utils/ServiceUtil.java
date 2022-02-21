@@ -76,11 +76,8 @@ public class ServiceUtil {
      */
     public Map<Object, Object> getParamRulesCache() {
         if (CollectionUtil.isEmpty(this.paramRulesMap)) {
+            CacheUtil.initParamIdRuleJsonsMap();
             this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            if (CollectionUtil.isEmpty(this.paramRulesMap)) {
-                CacheUtil.initParamIdRuleJsonsMap();
-                this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            }
         }
         return paramRulesMap;
     }
@@ -88,11 +85,8 @@ public class ServiceUtil {
     public Map<Object, Object> getParamRuleEtyCache() {
         if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
             synchronized (ServiceUtil.class) {
-                paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
-                    CacheUtil.initRuleIdRuleJsonsMap();
-                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                }
+                CacheUtil.initRuleIdRuleJsonsMap();
+                return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
             }
         }
         return paramRuleEtyMap;
@@ -103,11 +97,8 @@ public class ServiceUtil {
      */
     public Map<Object, Object> getSatelliteIdSatelliteCache() {
         if (CollectionUtil.isEmpty(this.satelliteMap)) {
+            CacheUtil.initSatelliteIdSatelliteJsonMap();
             this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-            if (CollectionUtil.isEmpty(this.satelliteMap)) {
-                CacheUtil.initSatelliteIdSatelliteJsonMap();
-                this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-            }
         }
         return satelliteMap;
     }
@@ -117,11 +108,8 @@ public class ServiceUtil {
      */
     public Map<Object, Object> getParamIdParamCache() {
         if (CollectionUtil.isEmpty(this.paramMap)) {
+            CacheUtil.initParamIdParamJsonMap();
             this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-            if (CollectionUtil.isEmpty(this.paramMap)) {
-                CacheUtil.initParamIdParamJsonMap();
-                this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-            }
         }
         return paramMap;
     }
