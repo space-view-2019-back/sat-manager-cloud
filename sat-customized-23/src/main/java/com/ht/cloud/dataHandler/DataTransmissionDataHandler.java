@@ -413,18 +413,21 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     public void handleFile() throws Exception {
         String sysTempDir = System.getProperty("java.io.tmpdir") + File.separator;
         String tempFilePath = sysTempDir + IdUtil.fastSimpleUUID() + ".dat";
-        this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
+        try {
+            this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
 
-        BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
-        byte[] buf = new byte[this.frameLength];
-        while (bufferedInputStream.read(buf) != -1) {
-            this.handleFrame(buf);
+            BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
+            byte[] buf = new byte[this.frameLength];
+            while (bufferedInputStream.read(buf) != -1) {
+                this.handleFrame(buf);
+            }
+            bufferedInputStream.close();
+            this.finish();
+        } finally {
+            /* 删除临时文件 */
+            new File(tempFilePath).delete();
+            log.info("数传文件{}处理过程中临时文件已删除！", this.datFilePath);
         }
-        bufferedInputStream.close();
-        this.finish();
-
-        /* 删除临时文件 */
-        new File(tempFilePath).delete();
     }
 
     /**
