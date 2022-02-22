@@ -103,7 +103,7 @@ public class ImageProcessorFileConsumer {
             log.error("getSatelliteId 错误");
             return;
         }
-        ImageProcessor util = ImageProcessorFactory.getImageProcessorUtil(sat,fileInfo.getSroucePath(),fileInfo.getOutPath());
+        ImageProcessor util = ImageProcessorFactory.getImageProcessorUtil(sat,fileInfo);
         if(ObjectUtil.isNotEmpty(util)) {
             String redisKey = util.getRedisKey();
             if(redisService.hasKey(redisKey)) {
@@ -111,7 +111,7 @@ public class ImageProcessorFileConsumer {
                 return;
             }
             redisService.set(redisKey, true);
-            log.info("{}#添加至队列，等待处理",util.getFilePath());
+            log.info("{}#添加至队列，等待处理",fileInfo.getSroucePath());
             executor.execute(util);
         }
         

@@ -27,9 +27,9 @@ public interface BDataTransmissionFrameLogMapper extends BaseMapper<BDataTransmi
         + " dat_file_path as filePath"
         + " from b_data_transmission_frame_log "
         + " where data_transmission_task_id = #{id}"
-        + " and virtual_channel_code in('000010','000100','001000')"
+        + " and virtual_channel_code in(${codeList})"
         + " group by dat_file_path,virtual_channel_code, type ")
-    List<DataTransFrameLog> queryFrameLogSummary(@Param("id") Long dataTransmissionId);
+    List<DataTransFrameLog> queryFrameLogSummary(@Param("id") Long dataTransmissionId,@Param("codeList") String codeList);
 
     
     @Select("select  "

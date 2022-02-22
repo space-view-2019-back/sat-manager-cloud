@@ -84,5 +84,11 @@ public class RocketMQGlobalConstant {
      */
     public static  final String TOPIC_IMAGE_PROCESSOR_FILE = "topic_image_processor_file";
     public static  final String CONSUMER_IMAGE_PROCESSOR_FILE = "consumer_image_processor_file";
+    
+    /**
+     * 文件移动渠道号
+     */
+    public static  final String TOPIC_MOVE_DAT_FILE = "topic_move_dat_file";
+    public static  final String CONSUMER_MOVE_DAT_FILE = "consumer_move_dat_file";
 
 }

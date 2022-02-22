@@ -1,14 +1,18 @@
 package com.ht.cloud.controller;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -16,12 +20,14 @@ import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.FileParseFlagEnum;
 import com.ht.cloud.service.IBDataTransmissionFrameLogService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
@@ -40,6 +46,9 @@ import lombok.extern.slf4j.Slf4j;
 public class DataTransmissionController {
 
     @Autowired
+    private IDEnumerateService enumerateService;
+    
+    @Autowired
     private IBStationService stationService;
 
     @Autowired
@@ -52,6 +61,8 @@ public class DataTransmissionController {
     private IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
 
     private String LINE_CHANGE = "\n\n";
+    
+    private String CODE_INFO_FMT = "##### %s: ";
 
     @RequestMapping(value = "/end/notify", method = RequestMethod.POST)
     public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId) {
@@ -67,6 +78,11 @@ public class DataTransmissionController {
         }
         BSatellite sat = satelliteService.getById(dbData.getSatelliteId());
 
+        DEnumerate notifyCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransNotify"+dbData.getSatelliteId()).one();
+        Map<String,String>  notifyCodeMap =  JacksonUtil.parseObject(notifyCfg.getValue(),new TypeReference<HashMap<String,String>>(){});
+        List<String> notifyCodeList =  notifyCodeMap.keySet().stream().map(code->code).collect(Collectors.toList());
+        Collections.sort(notifyCodeList);
+        
         DataTransSummary summary = JacksonUtil.parseObject(dbData.getDatFileQualityDetail(), DataTransSummary.class);
         StringBuffer msgContent = new StringBuffer();
         msgContent.append("圈次：  ").append(dataTransmissionId).append(LINE_CHANGE)
@@ -82,27 +98,31 @@ public class DataTransmissionController {
                     .append("正确帧数量:  ").append(summary.getRightCount()).append(LINE_CHANGE)
                     .append("错误帧数量:  ").append(summary.getErrorCount()).append(LINE_CHANGE)
                     .append("正确占比:  ").append(NumberUtil.percentage(summary.getRightCount(), summary.getTotalCount())).append(LINE_CHANGE);
-            List<DataTransFrameLog> frameSummaryFileList = dataTransmissionFrameLogService.queryFrameLogSummary(dataTransmissionId);
+            StringBuffer codeBuf = new StringBuffer();
+            notifyCodeList.forEach(code->{
+                codeBuf.append("'"+code+"',");
+            });
+            String codeListStr =codeBuf.substring(0,codeBuf.length()-1);
+            List<DataTransFrameLog> frameSummaryFileList = dataTransmissionFrameLogService.queryFrameLogSummary(dataTransmissionId,codeListStr);
             Map<String, List<DataTransFrameLog>> frameSummaryFileGroup = frameSummaryFileList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getFilePath));
             for (String filePath : frameSummaryFileGroup.keySet()) {
                 int index = filePath.lastIndexOf("\\");
                 if (index == -1) {
                     index = filePath.lastIndexOf("/");
                 }
-                String podCodeMsg = "##### 定位包（POD）: ", occCodeMsg = "##### 科学包（OCC）: ", tmCodeMsg = "##### 平台包（TM）: ";
                 String fileName = filePath.substring(index + 1);
                 msgContent.append("_________________________").append(LINE_CHANGE).append("###### ").append(fileName).append("  ").append("连续性情况:").append(LINE_CHANGE);
                 List<DataTransFrameLog> frameSummaryList = frameSummaryFileGroup.get(filePath);
                 if (CollectionUtil.isEmpty(frameSummaryList)) {
-                    msgContent.append(podCodeMsg).append("当圈未包含").append(LINE_CHANGE)
-                            .append(occCodeMsg).append("当圈未包含").append(LINE_CHANGE)
-                            .append(tmCodeMsg).append("当圈未包含").append(LINE_CHANGE);
+                    notifyCodeList.forEach(code->{
+                        msgContent.append(String.format(CODE_INFO_FMT, notifyCodeMap.get(code))).append("当圈未包含").append(LINE_CHANGE);
+                    });
                 } else {
                     Map<String, List<DataTransFrameLog>> frameSummaryGroup = frameSummaryList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getCode));
-                    String podCode = "000010", occCode = "000100", tmCode = "001000";
-                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, podCode, podCodeMsg);
-                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, occCode, occCodeMsg);
-                    appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, tmCode, tmCodeMsg);
+                    notifyCodeList.forEach(code->{
+                        String codeMsg = String.format(CODE_INFO_FMT, notifyCodeMap.get(code));
+                        appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, code, codeMsg);
+                    });
                 }
             }
         } else {
@@ -131,11 +151,15 @@ public class DataTransmissionController {
                 List<BDataTransmissionFrameLog> farmeLogList = dataTransmissionFrameLogService.queryErrorLogs(dataTransmissionId, typeCode, filePath, limitSzie);
                 msgContent.append(msgCode).append(LINE_CHANGE);
                 farmeLogList.forEach(farmeLog -> {
-                    msgContent.append("> ###### ").append(farmeLog.getPreFrameCount())
-                            .append("[").append(farmeLog.getPreFrameAddress()).append("]")
-                            .append(" --> ").append(farmeLog.getNextFrameCount())
-                            .append("[").append(farmeLog.getNextFrameAddress()).append("]")
-                            .append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
+                    msgContent.append("> ###### ").append(farmeLog.getPreFrameCount());
+                    if(StringUtils.isNotEmpty(farmeLog.getPreFrameAddress())) {
+                        msgContent.append("[").append(farmeLog.getPreFrameAddress()).append("]");
+                    }
+                    msgContent.append(" --> ").append(farmeLog.getNextFrameCount());
+                    if(StringUtils.isNotEmpty(farmeLog.getNextFrameAddress())) {
+                        msgContent.append("[").append(farmeLog.getNextFrameAddress()).append("]");
+                    }
+                    msgContent.append(" 差：").append(farmeLog.getFrameCountDifferentValue()).append(LINE_CHANGE);
                 });
                 if (limitSzie == farmeLogList.size()) {
                     msgContent.append("[查看更多](https://satmanager.qxsjcloud.com/) ").append(LINE_CHANGE);

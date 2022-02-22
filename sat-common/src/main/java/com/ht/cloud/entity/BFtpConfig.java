@@ -61,5 +61,10 @@ public class BFtpConfig implements Serializable {
      * 文件前缀
      */
     private String filePrefix;
+    
+    /**
+     * 文件时间与当前时间相差时长（秒）
+     */
+    private Long betweenSecond;
 
 }

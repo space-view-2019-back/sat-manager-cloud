@@ -26,8 +26,8 @@ public class BDataTransmissionFrameLogServiceImpl extends ServiceImpl<BDataTrans
     private BDataTransmissionFrameLogMapper dataTransmissionFrameLogMapper;
 
     @Override
-    public List<DataTransFrameLog> queryFrameLogSummary(Long dataTransmissionId) {
-         return dataTransmissionFrameLogMapper.queryFrameLogSummary(dataTransmissionId);
+    public List<DataTransFrameLog> queryFrameLogSummary(Long dataTransmissionId,String codeList) {
+         return dataTransmissionFrameLogMapper.queryFrameLogSummary(dataTransmissionId,codeList);
     }
 
     @Override

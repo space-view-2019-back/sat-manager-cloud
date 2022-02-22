@@ -1,5 +1,6 @@
  package com.ht.cloud.handle;
 
+import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.util.ServiceUtil;
@@ -15,17 +16,15 @@ public abstract class ImageProcessor extends Thread{
      
      protected BSatellite satellite;
      
-     protected String filePath;
-     
-     protected String outPath;
+     protected DataTransFileInfo fileInfo;
 
      public abstract void startParse();
      
      public void run() {
-         log.info("{} 开始处理： {}",satellite.getCnName(),filePath);
+         log.info("{} 开始处理： {}",satellite.getCnName(),fileInfo.getSroucePath());
          try {
              this.startParse();
-             log.info("{} 完成处理： {}",satellite.getCnName(),filePath);
+             log.info("{} 完成处理： {}",satellite.getCnName(),fileInfo.getSroucePath());
          }catch (Exception e) {
             log.error(e.getMessage(),e);
          }finally {
@@ -34,6 +33,6 @@ public abstract class ImageProcessor extends Thread{
      }
      
      public String getRedisKey() {
-         return String.format(RedisGlobalConstant.STRING_SMC_IMAGE_PROCESSOR_FILE,satellite.getId(),filePath);
+         return String.format(RedisGlobalConstant.STRING_SMC_IMAGE_PROCESSOR_FILE,satellite.getId(),fileInfo.getSroucePath());
      }
 }

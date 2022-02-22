@@ -47,7 +47,12 @@ public class RocketMQServiceImpl implements RocketMQService {
 
     @Override
     public void asyncSendOrderly(String destination, Object message) {
-        rocketMQTemplate.asyncSendOrderly(destination, JacksonUtil.toJsonString(message),orderlyIdGenerator.nextId(this).toString(),new SendCallback() {
+        this.asyncSendOrderly(destination, JacksonUtil.toJsonString(message));
+    }
+    
+    @Override
+    public void asyncSendOrderly(String destination, String message) {
+        rocketMQTemplate.asyncSendOrderly(destination, message,orderlyIdGenerator.nextId(this).toString(),new SendCallback() {
             @Override
             public void onSuccess(SendResult sendResult) {
                 // 发送失败

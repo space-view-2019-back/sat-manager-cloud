@@ -49,6 +49,7 @@ import com.ht.cloud.bo.AttitudeData;
 import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.CameraData;
+import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.bo.ReleaseGeoInfo;
@@ -86,10 +87,10 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class XmuImageProcessorFIle extends ImageProcessor{
     
-    public XmuImageProcessorFIle(BSatellite satellite,String filePath,String outPath) {
-        super(satellite,filePath,outPath);
+    public XmuImageProcessorFIle(BSatellite satellite,DataTransFileInfo fileInfo) {
+        super(satellite,fileInfo);
     }
-
+    
     private final  int BAND1 = 1,BAND2 = 2,BAND3 = 3,BAND4 = 4,BAND5 = 5,BAND6 = 6,BAND7 = 7,BAND8 = 8;
     private int CALC_LINE=0;
     
@@ -165,9 +166,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     @Override
     public  void startParse() {
         init();
-        this.imageConfig.setOutPath(getOutPath());
+        this.imageConfig.setOutPath(fileInfo.getOutPath());
         String syncHeader = "00FA00F30034";
-        File dataFile = FileUtil.file(getFilePath());
+        File dataFile = FileUtil.file(fileInfo.getSroucePath());
         if(!dataFile.exists()) {
             log.info("{} 不存在",dataFile);
             return;
@@ -311,7 +312,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             log.error(" GTiff驱动不可用！");
             return;
         }
-        String val = "{\"width\":5056,\"height\":6000,\"repeatHeight\":2700,\"outPath\":\"G:\\\\out\\\\ppx\",\"fileNameFormat\":\"XMU_MSS%s_%s_%s_%s\",\"tiffNameFormat\":\"%s_B0%s.tif\",\"swidth\":2528,\"srepeatHeight\":1350,\"sheight\":3000}";
+        String val = "{\"width\":5056,\"height\":6000,\"repeatHeight\":2700,\"outPath\":\"G:\\\\out\\\\ppx\",\"fileNameFormat\":\"XMU_MSS%s_%s_%s_%s\",\"tiffNameFormat\":\"%s_%s_%03d_B0%s.tif\",\"swidth\":2528,\"srepeatHeight\":1350,\"sheight\":3000}";
         this.imageConfig =JacksonUtil.parseObject(val, ImageConfig.class);
         Map<Integer,Integer> cameraA = new HashMap<>();
         String[] cameraAry = "1192, 1601, 790, 2013, 0, 2846, 200, 1223".split(",");
@@ -402,9 +403,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             BandTiffInfo tiffInfo =  bandDataInfo.getTiffInfo();
             tiffInfo.setOutPath(imageConfig.getOutPath());
             tiffInfo.setFolder(getCurFolder());
-            String tiffName = String.format(imageConfig.getTiffNameFormat(), tiffInfo.getFolder(),bandDataInfo.getBand());
+            String tiffName = String.format(imageConfig.getTiffNameFormat(),isCameraA?"0A":"0B", tiffInfo.getFolder(),bandDataInfo.getImageCount(),bandDataInfo.getBand());
             bandDataInfo.getTiffInfo().setTiffName(tiffName);
-            String folder = tiffName.substring(0, 16) + String.format("%03d", bandDataInfo.getImageCount());
+            String folder = tiffName.substring(0,tiffName.length() -8);
             tiffInfo.setSubFolder(folder);
             if(bandDataInfo.getBand().equals(BAND5)) {
                 checkFolder(bandDataInfo.getTiffInfo().getPath());
@@ -976,8 +977,13 @@ public class XmuImageProcessorFIle extends ImageProcessor{
        Arrays.sort(arr);
        int index = ArrayUtils.binaryLikeSearch(arr,0,arr.length-1,timestamp);
        index = (index ==0) ? 1:index;
-       ret[0] = arr[index-1];
-       ret[1] = arr[index];
+       try {
+           ret[0] = arr[index-1];
+           ret[1] = arr[index];
+       }catch (Exception e) {
+           ret[0] = arr[0];
+           ret[1] = arr[0];
+       }
        log.info("{} calcNeigh \b==>>src {} \n calc=> {}",timestamp ,JacksonUtil.toJsonString(arr),index);
        return ret;
    }
@@ -986,8 +992,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     private BigDecimal[]  generateTiffXml(BandDataInfo bandDataInfo) throws Exception {
         AssistXmlData data = new AssistXmlData();
         data.initXmu();
-        String tiffName = bandDataInfo.getTiffInfo().getTiffName();
-        data.setXmlName(tiffName.substring(0, tiffName.length()-8).concat(".xml"));
+        data.setSatellite(getSatellite().getEnName());
+        data.setTaskID(fileInfo.getTaskId());
+        data.setXmlName(bandDataInfo.getTiffInfo().getSubFolder().concat(".xml"));
         data.setReceiveStation(data.getXmlName().substring(data.getXmlName().lastIndexOf("_")+1));
         data.setFrameIndexofTask(String.valueOf(bandDataInfo.getImageCount()));
         data.setImageName(bandDataInfo.getTiffInfo().getTiffName());
@@ -1111,7 +1118,11 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             Double.valueOf(data.getLowerLeftLongitude()), Double.valueOf(data.getLowerLeftLatitude()),
             Double.valueOf(data.getLowerRightLongitude()), Double.valueOf(data.getLowerRightLatitude()),
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()));
-        asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName()));
+        String absolutePath = bandDataInfo.getTiffInfo().getPath();
+        if(StringUtils.isNotBlank(fileInfo.getDownloadPath())) {
+            absolutePath = bandDataInfo.getTiffInfo().getPath().replace(fileInfo.getDownloadPath(), StringUtils.EMPTY);
+        }
+        asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName(),absolutePath));
         return latLonList;
     }
     
@@ -1166,6 +1177,12 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             && calcRet[4] != 0.00) {
             Dataset dataset =  gdal.Open(bandDataInfo.getTiffInfo().getTiffPath(), gdalconst.GA_Update);
             dataset.SetGeoTransform(calcRet);
+            try {
+                //单波段设置nodata
+                dataset.GetRasterBand(1).SetNoDataValue(0.00);
+            } catch (Exception e) {
+                log.error("nodata set error",e);
+            }
             dataset.delete();
         }
     }
@@ -1487,4 +1504,5 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         }
         return sb.toString();
     }
+    
 }

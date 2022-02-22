@@ -1,11 +1,11 @@
 package com.ht.cloud.service.impl;
 
 import java.io.File;
-import java.io.IOException;
+import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 import org.apache.commons.net.ftp.FTPFile;
@@ -19,15 +19,14 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.BFileHistoryMapper;
 import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BStation;
 import com.ht.cloud.enums.FileTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IBFtpConfigService;
-import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.vo.FileVo;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -59,11 +58,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     private IBFileHistoryService fileHistoryService;
     
     @Autowired
-    private IBStationService stationService;
-    
-    @Autowired
     private  RocketMQService rocketMQService;
-
+    
     @Override
     public void scanFtpFile() {
         String redisKey = "SMC:INFORMATION:LOCK:SCANFTP:%s";
@@ -82,11 +78,23 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     FTPFile[] ftpFiles = ftp.lsFiles(ftpConfig.getUploadPath());
 //                    log.info("FPT 根目录{},文件处理路径 {} ", ftp.pwd(),ftpConfig.getUploadPath());
                     if(ObjectUtil.isEmpty(ftpFiles)) {
-                        log.info("文件列表为空");
+                        log.info("{} 文件列表为空",ftpConfig.getName());
                         return;
                     }
                     List<FTPFile> checkFileList =  Arrays.asList(ftpFiles);
-                    List<FileVo> files = checkFileList.stream().filter(ftpFile -> ftpFile.getName().startsWith(ftpConfig.getFilePrefix())).map(ftpFile -> {
+                    List<FileVo> files = checkFileList.stream().filter(ftpFile -> {
+                        Matcher matcher = RegexUtil.getMatcher(ftpConfig.getFilePrefix(), ftpFile.getName());
+                        if (matcher.find()) {
+                            //需要文件相差时间判断
+                            if(ftpConfig.getBetweenSecond() > 0 ) {
+                                String[] fileInfo =   matcher.group().split("_");
+                                long betweenSeconds = Duration.between(DateUtil.parseLocalDateTime(fileInfo[3]+fileInfo[4], "yyyyMMddHHmmss"), LocalDateTime.now()).getSeconds();
+                                return betweenSeconds > ftpConfig.getBetweenSecond();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }).map(ftpFile -> {
                         return new FileVo(ftpFile.getName(),ftpFile.getTimestamp().getTimeInMillis(),ftpFile.getSize());
                     }).collect(Collectors.toList());
                     if (CollectionUtil.isNotEmpty(files)){
@@ -115,7 +123,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                return true;
                             }).collect(Collectors.toList());
                         
-                        List<BFileHistory> saveFile =  new ArrayList<>();
                         ftp.cd(ftpConfig.getUploadPath());
 //                        log.info("FTP路径 {} ",ftp.pwd());
                         for (FileVo fileVo : saveFileList) {
@@ -128,31 +135,26 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             String outPath = ftpConfig.getDownloadPath()+File.separator+downFile.getName().substring(downFile.getName().indexOf("_")+1,downFile.getName().length()-4)+File.separator;
                             if(FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
                                 String printKey =String.format("SMC:INFORMATION:FILE:PROGRES:%s", fileVo.getFileName()) ;
-                                startPrintDownInfo(downFile,fileVo,printKey);
                                 try {
-                                    ftp.download(fileVo.getFileName(), downFile);
+                                    startPrintDownInfo(downFile,fileVo,printKey);
+                                    //本地测试环境，不需要下载
+                                    if(!downFile.exists()) {
+                                        ftp.download(fileVo.getFileName(), downFile);
+                                    }
                                 }catch (Exception e) {
                                     log.error("FTP下载出错",e);
                                 }finally {
                                     redisService.del(printKey);
                                 }
-                                log.info("文件#{}下载完成,待处理",fileVo.getFileName());
-                                handleDataTransDownload(ftpConfig,ety,outPath);
-                                //文件复制到指定文件夹
-                                if(ftpConfig.getFunction().intValue() == 4) {
-                                    handleDataTransCopy(ftp,ftpConfig,ety);
-                                }
                                 ety.setStatus(ety.getStatus() + 1);
                                 ety.setUpdateTime(LocalDateTime.now());
+                                fileHistoryService.save(ety);
+                                log.info("文件#{}下载完成,待处理",fileVo.getFileName());
+                                handleDataTransDownload(ftpConfig,ety,outPath);
                             }
-                            saveFile.add(ety);
                        }
-                       if(CollectionUtil.isNotEmpty(saveFile)) {
-                            log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),saveFile.size());
-                            ThreadUtil.safeSleep(Math.random() * 1000);
-                            fileHistoryService.saveBatch(saveFile);
-                       }else {
-                           log.info("{}之后，路径{}下没有可下载文件",DateUtil.formatByDefault(startTime),ftpConfig.getUploadPath());
+                       if(CollectionUtil.isNotEmpty(saveFileList)) {
+                            log.info("{} 扫描完成，保存文件数量{}",ftpConfig.getName(),saveFileList.size());
                        }
                     }
                     ftp.close();
@@ -176,37 +178,15 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         });
     }
 
-    private void handleDataTransCopy(Ftp ftp,BFtpConfig ftpConfig, BFileHistory ety) {
-        String copyPath = ftpConfig.getCopyPath();
-        log.info("{} 移动文件至>>> {} ",ety.getFileName(),copyPath);
-        String[] fileNameArray =  ety.getFileName().split("_");
-        List<BStation> satList =  stationService.lambdaQuery().eq(BStation::getBitMark,fileNameArray[1]).list();
-        if(CollectionUtil.isEmpty(satList)) {
-            log.error("{} 地面站标识错误!!",fileNameArray[1]);
-            return;
-        }
-        //"XMU_2022_01_24_13_14_48_JH"
-        String fileName = String.format( "XMU_%s_%s_%s_%s_%s_%s_%s.dat", 
-            fileNameArray[3].substring(0, 4),
-            fileNameArray[3].substring(4, 6),
-            fileNameArray[3].substring(6, 8),
-            fileNameArray[4].substring(0, 2),
-            fileNameArray[4].substring(2, 4),
-            fileNameArray[3].substring(4, 6),
-            satList.get(0).getEnName());
-        try {
-            ftp.getClient().rename(ety.getFileName(), copyPath+File.separator+fileName);
-        } catch (IOException e) {
-             log.error("移动失败>>> ",e);
-        }
-        log.info("{} 移动并重命名为 {} ",ety.getFileName(), fileName);
-    }
-
     private void handleDataTransDownload(BFtpConfig ftpConfig,BFileHistory fileHistory,String outPath) {
             log.info("开始调用MQ服务处理数传文件#{}",fileHistory.getFileName());
             try {
                 Long satId = Long.valueOf(ftpConfig.getSatelliteCatlogNum());
                 DataTransFileInfo dataFileInfo =new DataTransFileInfo(satId, fileHistory.getSrcFilePath(),fileHistory.getFileName(), outPath);
+                if(ftpConfig.getFunction().intValue() == 4) {
+                    dataFileInfo.setDataId(fileHistory.getId());
+                }
+                dataFileInfo.setDownloadPath(ftpConfig.getDownloadPath());
                 rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANS_FILE, dataFileInfo);
             }catch (Exception e) {
                log.error(fileHistory.getFileName()+"  处理数传文件出错",e);

@@ -17,7 +17,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IBDataTransmissionFrameLogService extends IService<BDataTransmissionFrameLog> {
 
-    List<DataTransFrameLog> queryFrameLogSummary(Long dataTransmissionId);
+    List<DataTransFrameLog> queryFrameLogSummary(Long dataTransmissionId,String codeList);
 
     List<BDataTransmissionFrameLog> queryErrorLogs(Long dataTransmissionId,String code,String filePath, int size);
 

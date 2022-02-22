@@ -53,6 +53,7 @@ import com.ht.cloud.bo.AttitudeData;
 import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.CameraData;
+import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.bo.ReleaseGeoInfo;
@@ -86,10 +87,10 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class XmuImageProcessor extends ImageProcessor{
     
-    public XmuImageProcessor(BSatellite satellite,String filePath,String outPath) {
-        super(satellite,filePath,outPath);
+    public XmuImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
+        super(satellite,fileInfo);
     }
-
+    
     private int BAND1 = 1,BAND2 = 2,BAND3 = 3,BAND4 = 4,BAND5 = 5,BAND6 = 6,BAND7 = 7,BAND8 = 8,B1601=1601,B1586=1586,CALC_LINE=0;
     
     private BigDecimal b180 = BigDecimal.valueOf(180),b2 = BigDecimal.valueOf(2),curTime  = BigDecimal.ONE;
@@ -164,9 +165,9 @@ public class XmuImageProcessor extends ImageProcessor{
     @Override
     public  void startParse() {
         init();
-        this.imageConfig.setOutPath(getOutPath());
+        this.imageConfig.setOutPath(fileInfo.getOutPath());
         String syncHeader = "00FA00F30034";
-        File dataFile = FileUtil.file(getFilePath());
+        File dataFile = FileUtil.file(fileInfo.getSroucePath());
         if(!dataFile.exists()) {
             log.info("{} 不存在",dataFile);
             return;
@@ -1094,8 +1095,7 @@ public class XmuImageProcessor extends ImageProcessor{
             Double.valueOf(data.getLowerLeftLongitude()), Double.valueOf(data.getLowerLeftLatitude()),
             Double.valueOf(data.getLowerRightLongitude()), Double.valueOf(data.getLowerRightLatitude()),
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()));
-       
-        asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName()));
+//        asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(), bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName()));
     }
     
     public void asyncSendOrderly(ReleaseGeoInfo ety) {

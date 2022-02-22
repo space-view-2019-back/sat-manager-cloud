@@ -40,6 +40,7 @@ import com.ht.cloud.bo.AttitudeData;
 import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.CameraData;
+import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.GnssData;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
@@ -56,8 +57,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class MD1ImageProcessor extends ImageProcessor{
     
-    public MD1ImageProcessor(BSatellite satellite,String filePath,String outPath) {
-        super(satellite,filePath,outPath);
+    public MD1ImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
+        super(satellite,fileInfo);
     }
     
     //波段号,存储每个数据包的波段数据
@@ -80,9 +81,9 @@ public class MD1ImageProcessor extends ImageProcessor{
     @Override
     public void startParse() {
         init();
-        this.imageConfig.setOutPath(getOutPath());
+        this.imageConfig.setOutPath(fileInfo.getOutPath());
         String syncHeader = "080cc0";
-        File dataFile = FileUtil.file(getFilePath());
+        File dataFile = FileUtil.file(fileInfo.getSroucePath());
 //        String tifName = "MD_"+ dataFile.getName().substring(3, 23).replaceAll("-", "_");
         String tiffName = "MD_L1A.tif"+ dataFile.getName().replaceAll(".", "");
         int byteIndex = 0,checkCount = 0,bIndex=1;
