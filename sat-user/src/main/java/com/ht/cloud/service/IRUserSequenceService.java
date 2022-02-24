@@ -5,11 +5,11 @@ import com.ht.cloud.entity.RUserSequence;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
- * @author LJH
- * @since 2021-05-13
+ * @author JiachengLai
+ * @since 2022-02-22
  */
 public interface IRUserSequenceService extends IService<RUserSequence> {
 

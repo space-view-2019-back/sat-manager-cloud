@@ -448,7 +448,15 @@ public class InstructionController {
                 eq(BInstruction::getSatelliteId, satelliteId).
                 orderByAsc(BInstruction::getCategory, BInstruction::getCode).
                 list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
-        return CommonResponse.success(insMap);
+
+        /* 对Map进行排序 */
+        Map<String, List<BInstruction>> sortedInsMap = new LinkedHashMap<>();
+        insMap.entrySet()
+                .stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEachOrdered(e -> sortedInsMap.put(e.getKey(), e.getValue()));
+
+        return CommonResponse.success(sortedInsMap);
     }
 
     /**

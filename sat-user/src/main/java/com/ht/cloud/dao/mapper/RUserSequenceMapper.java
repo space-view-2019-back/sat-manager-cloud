@@ -5,11 +5,11 @@ import com.ht.cloud.entity.RUserSequence;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
- * @author LJH
- * @since 2021-05-13
+ * @author JiachengLai
+ * @since 2022-02-22
  */
 public interface RUserSequenceMapper extends BaseMapper<RUserSequence> {
 

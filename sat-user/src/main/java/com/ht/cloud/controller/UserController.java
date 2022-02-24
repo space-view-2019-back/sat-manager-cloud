@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ZipUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.druid.util.StringUtils;
-import com.alibaba.fastjson.JSONArray;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -60,13 +59,7 @@ public class UserController {
     ISServiceLogService logService;
 
     @Autowired
-    IRUserSequenceService userSequenceService;
-
-    @Autowired
     IBInstructionService instructionService;
-
-    @Autowired
-    IRUserSequenceInstructionService userSequenceInstructionService;
 
     @Autowired
     ISMenuService menuService;
@@ -125,7 +118,6 @@ public class UserController {
         if (user == null) {
             return CommonResponse.error("用户创建失败，已存在用户名相同的用户！");
         }
-//        start.cacheUser();
         return CommonResponse.success(user);
     }
 
@@ -165,15 +157,6 @@ public class UserController {
         permissionList = permissionService.lambdaQuery().in(SPermission::getId, permissionIdSet).eq(SPermission::getRequiredPermission, true).list();
         Set<Long> menuIdSet = permissionList.stream().map(SPermission::getMenuId).collect(Collectors.toSet());
         user.setMenuIdSet(menuIdSet);
-
-//        /*获取用户最后一次登录时间*/
-//        List<SServiceLog> logs = logService.lambdaQuery()
-//                .eq(SServiceLog::getType, ServiceLogTypeEnum.USER_LOGIN.getType())
-//                .eq(SServiceLog::getTypeInfo, userId)
-//                .last("limit 1 offset 0").list();
-//        if (CollectionUtil.isNotEmpty(logs)) {
-//            user.setLoginTime(logs.get(0).getInsertTime());
-//        }
 
         /* 将包含权限信息的user对象放入session */
         return CommonResponse.success(user);
@@ -262,9 +245,6 @@ public class UserController {
             userParamPermissions.add(paramPermission);
         });
         userParamPermissionService.saveBatch(userParamPermissions);
-
-        /* 刷新用户菜单缓存 */
-//        start.cacheUserMenu();
 
         /* 推送至日志MQ */
         Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
@@ -423,75 +403,6 @@ public class UserController {
         return CommonResponse.success();
     }
 
-//    /**
-//     * 获取用户登录信息
-//     *
-//     * @param id 用户id
-//     */
-//    @RequestMapping("/queryLoginRecord")
-//    public CommonResponse<List<SServiceLog>> queryLoginRecord(Long id) {
-//        List<SServiceLog> logList = logService.lambdaQuery().eq(SServiceLog::getTypeInfo, id).orderByAsc(SServiceLog::getInsertTime).list();
-//        return CommonResponse.success(logList);
-//    }
-
-    /**
-     * 用户自定义快速序列
-     *
-     * @param insList     指令id列表
-     * @param satelliteId 卫星ID
-     * @param name        自定义队列名称
-     * @param description 自定义队列描述
-     * @param request     请求
-     * @return 成功信息
-     */
-    @RequestMapping(value = "/addQuickSequence")
-    public CommonResponse addQuickSequence(String insList, Long satelliteId, String name, String description, HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        RUserSequence sequence = new RUserSequence();
-        sequence.setUserId(userId);
-        sequence.setSatelliteId(satelliteId);
-        sequence.setLabel(name);
-        sequence.setDescription(description);
-        userSequenceService.saveOrUpdate(sequence);
-
-        /*新增指令-快速列表中间表*/
-        //将接收到的数据转成list
-        List<RUserSequenceInstruction> list = JSONArray.parseArray(insList, RUserSequenceInstruction.class);
-        for (RUserSequenceInstruction userSequenceInstruction : list) {
-            userSequenceInstruction.setSequenceId(sequence.getId());
-            userSequenceInstructionService.save(userSequenceInstruction);
-        }
-
-        return CommonResponse.success("添加成功");
-    }
-
-
-    /**
-     * 查询快速列表
-     *
-     * @param satelliteId 卫星id
-     * @param request
-     * @return
-     */
-    @RequestMapping(value = "/querySequenceList")
-    public CommonResponse<List<RUserSequence>> queryQuickSequence(Long satelliteId, HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        /*获取用户序列列表*/
-        List<RUserSequence> sequenceList = userSequenceService.lambdaQuery().eq(RUserSequence::getUserId, userId)
-                .eq(RUserSequence::getSatelliteId, satelliteId).orderByAsc(RUserSequence::getSort).list();
-        //获取列表中包含的instruction
-        List<RUserSequenceInstruction> userSequenceInstructions = new ArrayList<>();
-        for (RUserSequence userSequence : sequenceList) {
-            userSequenceInstructions = userSequenceInstructionService.lambdaQuery().eq(RUserSequenceInstruction::getSequenceId, userSequence.getId()).list();
-            for (RUserSequenceInstruction userSequenceInstruction : userSequenceInstructions) {
-                BInstruction instruction = instructionService.lambdaQuery().eq(BInstruction::getId, userSequenceInstruction.getInstructionId()).one();
-                userSequenceInstruction.setInstruction(instruction);
-            }
-            userSequence.setUserSequenceInstructions(userSequenceInstructions);
-        }
-        return CommonResponse.success(sequenceList);
-    }
-
     /**
      * 查询用户-角色列表
      *
@@ -508,18 +419,6 @@ public class UserController {
             userRole.setRoleList(roles);
         }
         return CommonResponse.success(userRoleList);
-    }
-
-    /**
-     * 移除指令快速序列
-     *
-     * @param id
-     * @return
-     */
-    @RequestMapping(value = "/removeSequenceList")
-    public CommonResponse removeSequenceList(Long id) {
-        userSequenceService.lambdaUpdate().eq(RUserSequence::getId, id).remove();
-        return CommonResponse.success();
     }
 
     /**
@@ -581,7 +480,7 @@ public class UserController {
 
         /* 根据卫星ID对param进行分组 */
         List<BParam> authedParams = this.paramService.lambdaQuery()
-                .select(BParam::getId,BParam::getParaName,BParam::getParaCode,BParam::getProcId,BParam::getProcDesc,BParam::getSatelliteId)
+                .select(BParam::getId, BParam::getParaName, BParam::getParaCode, BParam::getProcId, BParam::getProcDesc, BParam::getSatelliteId)
                 .in(BParam::getId, authedParamIds).eq(satelliteId != null, BParam::getSatelliteId, satelliteId)
                 .orderByAsc(BParam::getParaCode).list();
         /*获取用户已经订阅的参数*/
@@ -620,7 +519,7 @@ public class UserController {
             /* Map根据遥测包名排序 */
             Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
             pkgNameBParamsMap.entrySet().stream().sorted(
-                    Map.Entry.comparingByKey())
+                            Map.Entry.comparingByKey())
                     .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
 
             result.put(satId, sortedPkgNameBParamsMap);
@@ -753,24 +652,24 @@ public class UserController {
      * 排布任务提醒
      */
     @RequestMapping("/taskRemind")
-    public CommonResponse<Object> taskRemind(@RequestParam Long satId,@RequestParam String satName) {
+    public CommonResponse<Object> taskRemind(@RequestParam Long satId, @RequestParam String satName) {
         SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, "运管人员").one();
-        if(null == role) {
-          return  CommonResponse.error("未找到运管人员角色");
+        if (null == role) {
+            return CommonResponse.error("未找到运管人员角色");
         }
         List<SUser> userList = userService.getUser(role.getId());
-        if(CollectionUtil.isEmpty(userList)) {
-            return  CommonResponse.error("未配置运管人员");
+        if (CollectionUtil.isEmpty(userList)) {
+            return CommonResponse.error("未配置运管人员");
         }
         DingTalkMessage msg = new DingTalkMessage(satId, satName, "已无圈次任务，请注意添加",
-            DingTalkLogEnum.TASK_REMIND.getValue());
+                DingTalkLogEnum.TASK_REMIND.getValue());
         List<String> mList = new ArrayList<>();
         for (SUser sUser : userList) {
-            if(!StringUtils.isEmpty(sUser.getMobile()) ) {
+            if (!StringUtils.isEmpty(sUser.getMobile())) {
                 mList.add(sUser.getMobile());
             }
         }
-        if(CollectionUtil.isNotEmpty(mList)) {
+        if (CollectionUtil.isNotEmpty(mList)) {
             msg.setMobileList(mList);
         }
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);

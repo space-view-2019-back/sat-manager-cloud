@@ -24,5 +24,4 @@ public enum InstructionTypeEnum {
         }
         return null;
     }
-
 }

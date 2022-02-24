@@ -3,10 +3,12 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -14,8 +16,8 @@ import java.util.List;
  *
  * </p>
  *
- * @author LJH
- * @since 2021-05-13
+ * @author JiachengLai
+ * @since 2022-02-22
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -24,41 +26,46 @@ public class RUserSequence implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 序列id-雪花算法
+     * 主键-雪花算法
      */
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
-     * 序列名
+     * 序列名称
      */
-    private String label;
+    private String name;
 
     /**
-     * satellite表主键
+     * 序列描述
      */
-    private Long satelliteId;
+    private String description;
 
     /**
-     * user表主键
+     * 插入时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime insertTime;
+
+    /**
+     * 序列顺序
+     */
+    private Integer sort;
+
+    /**
+     * 用户id，对应s_user表id
      */
     private Long userId;
 
     /**
-     * 队列描述
+     * 卫星id，对应b_satellite表id
      */
-    private String description;
+    private Long satelliteId;
+
+    /*========================以下为自定义参数========================*/
     /**
-     * 排序
-     */
-    private Integer sort;
-    /*==========================自定义参数===========================*/
-    /**
-     * 快速队列内容
+     * 用户指令序列详情
      */
     @TableField(exist = false)
-    private List<RUserSequenceInstruction> userSequenceInstructions;
-
-
-
+    private List<BUserSequenceInstruction> userSequenceInstructions;
 }

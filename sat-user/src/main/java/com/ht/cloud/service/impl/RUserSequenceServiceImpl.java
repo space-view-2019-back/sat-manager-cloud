@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
- * @author LJH
- * @since 2021-05-13
+ * @author JiachengLai
+ * @since 2022-02-22
  */
 @Service
 public class RUserSequenceServiceImpl extends ServiceImpl<RUserSequenceMapper, RUserSequence> implements IRUserSequenceService {
