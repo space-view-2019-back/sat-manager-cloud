@@ -5,22 +5,6 @@
     <update id="createSatelliteIdListPartitionTable">
          CREATE TABLE if not exists b_param_data_${satelliteId}
             PARTITION OF b_param_data
-            FOR VALUES IN ( ${satelliteId} )
-            PARTITION BY LIST ( param_id );
+            FOR VALUES IN ( ${satelliteId} );
     </update>
-
-    <update id="createSatelliteIdParamIdListPartitionTable">
-        CREATE TABLE if not exists
-            b_param_data_${satelliteId}_${paramId}
-            PARTITION OF b_param_data_${satelliteId}
-            FOR VALUES IN (${paramId});
-    </update>
-
-    <select id="queryException" resultType="java.lang.Integer">
-        SELECT COUNT (*)
-        FROM (SELECT DISTINCT b_param_data.param_id
-              FROM b_param_data
-              WHERE satellite_id = #{satelliteId}
-                and error_flag is not null) AS PARAMETERS
-    </select>
 </mapper>

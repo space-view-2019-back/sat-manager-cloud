@@ -42,9 +42,7 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getParamRuleEtyCache();
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
-        // this.partitionBParamDataTable();
-        // this.partitionBParamDataParamIdTable();
-        // log.info("分区完成！");
+        this.partitionBParamDataTable();
     }
 
 
@@ -55,15 +53,7 @@ public class RunAtStart implements ApplicationRunner {
         satelliteService.list().forEach(sat -> {
             paramDataService.createSatelliteIdListPartitionTable(sat.getId());
         });
-    }
-
-    /**
-     * 为pg库b_param_data表创建satellite_paramid分区
-     */
-    public void partitionBParamDataParamIdTable() {
-        paramService.list().forEach(param -> {
-            paramDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
-        });
+        log.info("b_param_data表分区完成！");
     }
 
     /**

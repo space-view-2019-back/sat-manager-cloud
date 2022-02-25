@@ -1,9 +1,9 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.dao.mapper.BParamDataMapper;
-import com.ht.cloud.service.IBParamDataService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.BParamDataMapper;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.service.IBParamDataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,29 +30,5 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         } catch (Exception e) {
             log.error("ERROR：创建表名为b_param_data_" + satelliteId + "的分区失败！", e);
         }
-    }
-
-    /**
-     * 根据时间建立分区
-     * @param satelliteId
-     */
-    @Override
-    public void createInsertTimeRangePartitionTable(Long satelliteId) {
-        bParamDataMapper.createSatelliteIdListPartitionTable(satelliteId);
-    }
-
-    /**
-     * 根据卫星id和参数id建立数据库分区
-     * @param satelliteId
-     * @param paramId
-     */
-    @Override
-    public void createSatelliteIdParamIdListPartitionTable(Long satelliteId,Long paramId ) {
-        bParamDataMapper.createSatelliteIdParamIdListPartitionTable(satelliteId,paramId);
-    }
-
-    @Override
-    public Integer queryException(Long satelliteId) {
-        return bParamDataMapper.queryException(satelliteId);
     }
 }
