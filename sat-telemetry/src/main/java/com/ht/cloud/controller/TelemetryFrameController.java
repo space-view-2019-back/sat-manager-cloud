@@ -98,6 +98,11 @@ public class TelemetryFrameController {
         Map<String, Object> echartsDataMap = new HashMap<>();
         BTelemetryPlan plan = this.telemetryPlanService.getById(planId);
 
+        /* 若圈次不存在，返回空数据 */
+        if (ObjectUtil.isNull(plan)) {
+            return CommonResponse.success(echartsDataMap);
+        }
+
         /* 若圈次未开始，返回空数据 */
         LocalDateTime actualStartTime = plan.getActualStartTime();
         if (ObjectUtil.isNull(actualStartTime)) {
