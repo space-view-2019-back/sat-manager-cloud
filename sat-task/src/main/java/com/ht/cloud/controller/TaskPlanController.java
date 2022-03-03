@@ -1,24 +1,7 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import javax.annotation.Resource;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -26,22 +9,21 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.QueryTelemetryPlanVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -55,22 +37,21 @@ import lombok.extern.slf4j.Slf4j;
 public class TaskPlanController {
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
-    
+
     @Autowired
     private IBStationService stationService;
-    
+
     @Autowired
     private IBSatelliteService satelliteService;
-    
+
     @Autowired
     private ISUserService userService;
-    
+
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Resource
     private IRedisService redisService;
-    
 
     /**
      * 查询数传、测控、成像等任务列表
@@ -98,7 +79,7 @@ public class TaskPlanController {
         } else {
             resultMissionType = Collections.singletonList(missionType);
         }
-        
+
         /* 获取测控圈次 */
         if (resultMissionType.contains(TaskTypeEnum.TELEMETRY_PLAN.getType())) {
             LambdaQueryWrapper<BTelemetryPlan> queryWrapper = Wrappers.lambdaQuery();
@@ -134,8 +115,8 @@ public class TaskPlanController {
                 result.add(item);
             });
         }
-        
-        if(resultMissionType.contains(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())) {
+
+        if (resultMissionType.contains(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())) {
             LambdaQueryWrapper<BDataTransmissionTask> queryWrapper = Wrappers.lambdaQuery();
             queryWrapper.ge(ObjectUtil.isNotNull(startTime), BDataTransmissionTask::getScheduledStartTime, startTime)
                     .le(ObjectUtil.isNotNull(endTime), BDataTransmissionTask::getScheduledEndTime, endTime)
@@ -182,14 +163,14 @@ public class TaskPlanController {
     public CommonResponse<Object> listPage(@RequestParam String queryCondition) {
         QueryTelemetryPlanVo query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVo.class);
         LocalDateTime now = LocalDateTime.now();
-        if(ObjectUtil.isEmpty(query)
-            || ObjectUtil.isEmpty(query.getSatelliteId())) {
+        if (ObjectUtil.isEmpty(query)
+                || ObjectUtil.isEmpty(query.getSatelliteId())) {
             return CommonResponse.error("卫星ID必填");
         }
-        if(ObjectUtil.isEmpty(query.getStartTime())) {
+        if (ObjectUtil.isEmpty(query.getStartTime())) {
             query.setStartTime(now.minusDays(30));
         }
-        if(ObjectUtil.isEmpty(query.getEndTime())) {
+        if (ObjectUtil.isEmpty(query.getEndTime())) {
             query.setEndTime(now.plusDays(30));
         }
         Page<Object> page = query.getPage();
@@ -197,19 +178,19 @@ public class TaskPlanController {
             page = new Page<>();
             query.setPage(page);
         }
-        if(ObjectUtil.isEmpty(query.getMissionType())) {
+        if (ObjectUtil.isEmpty(query.getMissionType())) {
             query.setMissionType(0);
         }
-        List<Object> dataList =  new ArrayList<>();
-        
+        List<Object> dataList = new ArrayList<>();
+
         if (TaskTypeEnum.TELEMETRY_PLAN.getType().equals(query.getMissionType()) || query.getMissionType() == 0) {
             List<BTelemetryPlan> retList =
-                telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId() ,BTelemetryPlan::getReceiveStationId, query.getStationId())
-                    .between(BTelemetryPlan::getScheduledStartTime, query.getStartTime(), query.getEndTime())
-                    .orderByDesc(BTelemetryPlan::getScheduledStartTime).list();
+                    telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, query.getSatelliteId())
+                            .eq(null != query.getStationId(), BTelemetryPlan::getReceiveStationId, query.getStationId())
+                            .between(BTelemetryPlan::getScheduledStartTime, query.getStartTime(), query.getEndTime())
+                            .orderByDesc(BTelemetryPlan::getScheduledStartTime).list();
             if (CollectionUtil.isNotEmpty(retList)) {
-                retList.forEach(item->{
+                retList.forEach(item -> {
                     item.setReceiveStation(stationService.getStation(item.getReceiveStationId()));
                     item.setSendStation(stationService.getStation(item.getSendStationId()));
                     item.setSatellite(satelliteService.getSatellite(item.getSatelliteId()));
@@ -220,31 +201,29 @@ public class TaskPlanController {
         }
         if (TaskTypeEnum.DATA_TRANSMISSION_TASK.getType().equals(query.getMissionType()) || query.getMissionType() == 0) {
             List<BDataTransmissionTask> retList =
-                dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
-                .eq(null != query.getStationId() ,BDataTransmissionTask::getStationId, query.getStationId())    
-                .between(BDataTransmissionTask::getScheduledStartTime, query.getStartTime(), query.getEndTime())
-                .orderByDesc(BDataTransmissionTask::getScheduledStartTime).list();
+                    dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId, query.getSatelliteId())
+                            .eq(null != query.getStationId(), BDataTransmissionTask::getStationId, query.getStationId())
+                            .between(BDataTransmissionTask::getScheduledStartTime, query.getStartTime(), query.getEndTime())
+                            .orderByDesc(BDataTransmissionTask::getScheduledStartTime).list();
             if (CollectionUtil.isNotEmpty(retList)) {
-                retList.forEach(item->{
+                retList.forEach(item -> {
                     item.setStation(stationService.getStation(item.getStationId()));
                     item.setSatellite(satelliteService.getSatellite(item.getSatelliteId()));
                 });
                 dataList.addAll(retList);
             }
         }
-        dataList.sort((src, tar) -> {
-            return getSortTime(tar).compareTo(getSortTime(src));
-        });
+        dataList.sort((src, tar) -> getSortTime(tar).compareTo(getSortTime(src)));
         page.setTotal(dataList.size());
-        page.setPages(dataList.size()%page.getSize() == 0 ? dataList.size()/page.getSize() : dataList.size()/page.getSize()+1);
-        Long startIndex = (query.getPage().getCurrent() -1) * query.getPage().getSize();
-        if(startIndex > dataList.size()) {
+        page.setPages(dataList.size() % page.getSize() == 0 ? dataList.size() / page.getSize() : dataList.size() / page.getSize() + 1);
+        Long startIndex = (query.getPage().getCurrent() - 1) * query.getPage().getSize();
+        if (startIndex > dataList.size()) {
             return CommonResponse.success();
         }
         int count = 0;
         List<Object> retList = new ArrayList<>();
         for (int index = startIndex.intValue(); index < dataList.size(); index++) {
-            if(count >= page.getSize()) {
+            if (count >= page.getSize()) {
                 break;
             }
             count++;
@@ -253,13 +232,12 @@ public class TaskPlanController {
         page.setRecords(retList);
         return CommonResponse.success(page);
     }
-    
+
     private LocalDateTime getSortTime(Object obj) {
-        if(obj instanceof BDataTransmissionTask) {
+        if (obj instanceof BDataTransmissionTask) {
             return ((BDataTransmissionTask) obj).getScheduledStartTime();
-        }else {
+        } else {
             return ((BTelemetryPlan) obj).getScheduledStartTime();
         }
     }
-    
 }

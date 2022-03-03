@@ -18,7 +18,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableDiscoveryClient
 @EnableFeignClients
 @ComponentScans({
-    @ComponentScan("com.ht.cloud"),
     @ComponentScan("cn.hutool.extra.spring")}
 )
 @SpringBootApplication

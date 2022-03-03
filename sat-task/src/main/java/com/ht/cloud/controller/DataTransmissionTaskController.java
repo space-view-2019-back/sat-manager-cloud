@@ -29,7 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -414,77 +418,69 @@ public class DataTransmissionTaskController {
                 .collect(Collectors.groupingBy(BDataTransmissionFrameLog::getDatFilePath));
 
         /* 遍历各数传文件数据 */
-        Map<String, Map<String, Object>> fileChannelDetailMap = new HashMap<>();
+        Map<String, Map<String, List<FrameContinuousChartDetail>>> fileChannelDetailMap = new HashMap<>();
         fileNameFrameLogs.forEach((fileName, frameLogs) -> {
             /* 分虚拟信道聚合帧日志 */
             Map<String, List<BDataTransmissionFrameLog>> channelNameLogs = frameLogs.stream()
                     .collect(Collectors.groupingBy(BDataTransmissionFrameLog::getVirtualChannelName));
             /* 遍历各虚拟信道数据 */
-            Map<String, Object> channelNameChannelDetailMap = new HashMap<>();
+            Map<String, List<FrameContinuousChartDetail>> channelNameChannelDetailMap = new HashMap<>();
             channelNameLogs.forEach((channelName, logs) -> {
-                long channelSort = 1;
-                // 构建 key-虚拟信道sort value-虚拟信道日志的map
-                LinkedHashMap<Long, FrameContinuousChartDetail> channelSortLogMap = new LinkedHashMap<>();
-                List<Double[]> chartData = new ArrayList<>();
-                for (BDataTransmissionFrameLog frameLog : logs) {
-                    Integer type = frameLog.getType();
-                    Long preFrameCount = frameLog.getPreFrameCount();
-                    Long nextFrameCount = frameLog.getNextFrameCount();
-                    String preFrameAddress = frameLog.getPreFrameAddress();
-                    String nextFrameAddress = frameLog.getNextFrameAddress();
+                AtomicLong systemCount = new AtomicLong(0);
+                List<FrameContinuousChartDetail> chartDetails = new ArrayList<>();
+                logs.forEach(log -> {
+                    Long dValue = log.getFrameCountDifferentValue();
+                    String preFrameAddress = log.getPreFrameAddress();
+                    String nextFrameAddress = log.getNextFrameAddress();
                     String frameAdressRange = preFrameAddress + "~" + nextFrameAddress;
-                    if (type == 1) {
-                        for (long i = preFrameCount; i <= nextFrameCount; i++) {
-                            FrameContinuousChartDetail continuousChartDetail = new FrameContinuousChartDetail();
-                            continuousChartDetail.setFrameCount(i);
-                            continuousChartDetail.setFrameAddress(frameAdressRange);
-                            continuousChartDetail.setType(1);
-                            continuousChartDetail.setValue(1.0);
-                            chartData.add(new Double[]{(double) channelSort, 1.0});
-                            channelSortLogMap.put(channelSort++, continuousChartDetail);
-                        }
-                    } else {
-                        for (long i = preFrameCount + 1; i < nextFrameCount; i++) {
-                            FrameContinuousChartDetail continuousChartDetail = new FrameContinuousChartDetail();
-                            continuousChartDetail.setFrameCount(i);
-                            continuousChartDetail.setFrameAddress(frameAdressRange);
-                            continuousChartDetail.setType(2);
-                            continuousChartDetail.setValue(0.2);
-                            chartData.add(new Double[]{(double) channelSort, 0.2});
-                            channelSortLogMap.put(channelSort++, continuousChartDetail);
-                        }
-                    }
-                }
-                channelNameChannelDetailMap.put(channelName, channelSortLogMap);
-                channelNameChannelDetailMap.put(channelName + "Chart", chartData);
+
+                    FrameContinuousChartDetail chartDetail = new FrameContinuousChartDetail();
+                    chartDetail.setSystemCountStart(systemCount.get());
+                    chartDetail.setSystemCountEnd(systemCount.addAndGet(dValue));
+                    chartDetail.setFrameCountStart(log.getPreFrameCount());
+                    chartDetail.setFrameCountEnd(log.getNextFrameCount());
+                    chartDetail.setFrameAddressRange(frameAdressRange);
+                    chartDetail.setType(log.getType());
+                    chartDetails.add(chartDetail);
+                });
+                channelNameChannelDetailMap.put(channelName, chartDetails);
             });
             fileChannelDetailMap.put(fileName, channelNameChannelDetailMap);
         });
 
         return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(fileChannelDetailMap), StandardCharsets.UTF_8.displayName()));
-        // return CommonResponse.success(fileChannelDetailMap);
     }
 
     @Data
     static class FrameContinuousChartDetail {
         /**
-         * 当前帧计数
+         * 系统自定义计数开始
          */
-        private Long frameCount;
+        private Long systemCountStart;
+
+        /**
+         * 系统自定义计数结束
+         */
+        private Long systemCountEnd;
+
+        /**
+         * 数传帧计数开始
+         */
+        private Long frameCountStart;
+
+        /**
+         * 数传帧计数结束
+         */
+        private Long frameCountEnd;
 
         /**
          * 当前帧地址区间
          */
-        private String frameAddress;
+        private String frameAddressRange;
 
         /**
          * 1-正常 2-缺失
          */
         private Integer type;
-
-        /**
-         * 在echart上显示的值
-         */
-        private Double value;
     }
 }
