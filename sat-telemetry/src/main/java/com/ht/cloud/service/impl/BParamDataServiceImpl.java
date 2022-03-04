@@ -50,19 +50,6 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     }
 
     @Override
-    public Integer count(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
-        if (timeType == 1) {
-            return this.countBySatelliteTime(satelliteId, paramIds, delayFlag, startTime, endTime);
-        } else if (timeType == 2) {
-            return this.countByInsertTime(satelliteId, paramIds, delayFlag, startTime, endTime);
-        }
-        throw new RuntimeException("timeType只能为1（星上时间）或2（插入时间）!");
-    }
-
-    /**
-     * 根据星时查询
-     */
-    @Override
     public List<BParamData> queryBySatelliteTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
         return this.lambdaQuery().eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
@@ -72,9 +59,6 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                 .list();
     }
 
-    /**
-     * 根据插入时间查询
-     */
     @Override
     public List<BParamData> queryByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
         return this.lambdaQuery().eq(BParamData::getSatelliteId, satelliteId)
@@ -83,6 +67,16 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                 .between(BParamData::getInsertTime, startTime, endTime)
                 .orderByAsc(BParamData::getSatelliteTime)
                 .list();
+    }
+
+    @Override
+    public Integer count(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
+        if (timeType == 1) {
+            return this.countBySatelliteTime(satelliteId, paramIds, delayFlag, startTime, endTime);
+        } else if (timeType == 2) {
+            return this.countByInsertTime(satelliteId, paramIds, delayFlag, startTime, endTime);
+        }
+        throw new RuntimeException("timeType只能为1（星上时间）或2（插入时间）!");
     }
 
     /**

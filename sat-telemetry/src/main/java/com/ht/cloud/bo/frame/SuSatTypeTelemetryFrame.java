@@ -70,6 +70,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
     private String fixedPackageCode;                                // 固定遥包包代号，Bin
     private SuSatTypeTelemetryPackage fixedPackage;                 // 固定遥测包（实时）
+    private SuSatTypeTelemetryPackage lastFramePackage;             // 前一帧遗留下来的遥测包
     private List<SuSatTypeTelemetryPackage> delayedFixedPackages;   // 固定遥测包（延时）
     private List<SuSatTypeTelemetryPackage> packages;               // 帧数据域中包含的遥测数据包
 
@@ -170,6 +171,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.printTelemetryPackages();
         /* 遥测包解析 */
         List<BParamData> paramDataList = new ArrayList<>();
+        paramDataList.addAll(this.unpackLastFramePackage());
         paramDataList.addAll(this.unpackFixedPackages());
         paramDataList.addAll(this.unpackNormalPackages());
         paramDataList.addAll(this.unpackDelayedFixedPackages());
@@ -321,6 +323,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.fixedPackage = this.getFixedTelemetryPackage();
 
         /* 解析遥测帧数据域的内容为遥测包 */
+        int count = 0;
         for (; ; ) {
             /* 判断剩余空间是否足够存放包主导头 */
             if (!this.hasNextPackageHeader(this.allPackageData)) {
@@ -373,6 +376,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             } else {
                 if (this.fixedPackageCode.equals(packageType)) {
                     this.delayedFixedPackages.add(pkg);
+                } else if (ObjectUtil.isNotNull(this.preFrame) && StrUtil.isNotBlank(this.preFrame.getRemainingData()) && count == 0) {
+                    /* 若与上一帧连续，且上一帧有包数据遗留 */
+                    this.lastFramePackage = pkg;
                 } else {
                     this.packages.add(pkg);
                 }
@@ -380,6 +386,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 /* 去除已拆包数据 */
                 this.allPackageData = this.allPackageData.substring(this.packageHeaderLength + packageDataBinLen);
             }
+
+            count++;
         }
     }
 
@@ -397,6 +405,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void printTelemetryPackages() {
         List<SuSatTypeTelemetryPackage> outputPackages = new ArrayList<>();
+        if (ObjectUtil.isNotNull(this.lastFramePackage)) {
+            outputPackages.add(this.lastFramePackage);
+        }
         outputPackages.add(this.fixedPackage);
         outputPackages.addAll(this.delayedFixedPackages);
         outputPackages.addAll(this.packages);
@@ -440,12 +451,20 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     /**
+     * 解析前一帧遗留下来的遥测包
+     */
+    private List<BParamData> unpackLastFramePackage() {
+        if (ObjectUtil.isNotNull(this.lastFramePackage)) {
+            return this.lastFramePackage.unpack(this.preFrame.getFrameInsertTime());
+        }
+        return new ArrayList<>();
+    }
+
+    /**
      * 解析固定遥测包
      */
     private List<BParamData> unpackFixedPackages() {
-        List<BParamData> paramDataList = new ArrayList<>();
-        paramDataList.addAll(this.fixedPackage.unpack(this.frameInsertTime));
-        return paramDataList;
+        return this.fixedPackage.unpack(this.frameInsertTime);
     }
 
     /**

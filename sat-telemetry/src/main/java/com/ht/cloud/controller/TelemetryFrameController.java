@@ -20,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
@@ -42,7 +41,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/telemetryFrame")
 public class TelemetryFrameController {
     @Autowired
-    private ITDBFrameDataService frameDataService;
+    private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -63,9 +62,8 @@ public class TelemetryFrameController {
      * @param timeType        查询时间类型 1-星上时间 2-插入时间
      * @param searchTimeRange 查询时间范围
      */
-    @ResponseBody
     @RequestMapping("/query")
-    public CommonResponse<? extends Object> query(Long satelliteId, Integer timeType
+    public CommonResponse<? extends Object> queryFrameQualityData(Long satelliteId, Integer timeType
             , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
         if (satelliteId == null) {
             return CommonResponse.error("传入的satelliteId为空！");
@@ -77,7 +75,7 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入的searchTimeRange不为一个时间范围！");
         }
 
-        List<BFrameData> frameDataList = this.frameDataService.query(satelliteId, timeType, searchTimeRange[0], searchTimeRange[1]);
+        List<BFrameData> frameDataList = this.tdFrameDataService.query(satelliteId, timeType, searchTimeRange[0], searchTimeRange[1]);
 
         return CommonResponse.success(frameDataList);
     }
@@ -88,9 +86,8 @@ public class TelemetryFrameController {
      * @param satelliteId 卫星id
      * @param planId      圈次id
      */
-    @ResponseBody
     @RequestMapping("/queryFrameQualityData")
-    public CommonResponse<?> query(Long satelliteId, Long planId) {
+    public CommonResponse<?> queryFrameQualityData(Long satelliteId, Long planId) {
         if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
         }
@@ -111,7 +108,7 @@ public class TelemetryFrameController {
 
         LocalDateTime actualEndTime = plan.getActualEndTime();
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-        List<BFrameData> frameDataList = this.frameDataService.query(satelliteId, 2, actualStartTime, queryEndTime);
+        List<BFrameData> frameDataList = this.tdFrameDataService.query(satelliteId, 2, actualStartTime, queryEndTime);
         if (CollectionUtil.isEmpty(frameDataList)) {
             return CommonResponse.success(new ArrayList<>());
         }
@@ -168,7 +165,6 @@ public class TelemetryFrameController {
         return CommonResponse.success(echartsDataMap);
     }
 
-    @ResponseBody
     @RequestMapping("/playBackByString")
     public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
         BSatellite satellite = this.satelliteService.getById(satelliteId);
@@ -227,7 +223,6 @@ public class TelemetryFrameController {
         return CommonResponse.success();
     }
 
-    @ResponseBody
     @RequestMapping("/playBackByDat")
     public CommonResponse<?> playBackByDat(Long satelliteId, String filePath, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
         try {
@@ -242,7 +237,6 @@ public class TelemetryFrameController {
         }
     }
 
-    @ResponseBody
     @RequestMapping("/playBackObsDat")
     public CommonResponse<?> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval) {
         String tempName = UUID.randomUUID() + ".dat";
@@ -254,6 +248,36 @@ public class TelemetryFrameController {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFrameController.playBackByDat(satelliteId, tempPath, telemetryPlanId, null, interval);
         });
+        return CommonResponse.success();
+    }
+
+    /**
+     * 回放对应圈次的遥测帧
+     */
+    @RequestMapping("/playBackByPlanId")
+    public CommonResponse<?> playBackByPlanId(Long telemetryPlanId, Integer interval) {
+        BTelemetryPlan plan = this.telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isNull(plan)) {
+            return CommonResponse.error("指定回放的测控圈次不存在！");
+        }
+
+        LocalDateTime queryStartTime = plan.getActualStartTime();
+        LocalDateTime actualEndTime = plan.getActualEndTime();
+        LocalDateTime queryEndTime = ObjectUtil.isNull(actualEndTime) ? plan.getScheduledEndTime() : actualEndTime;
+        Long satelliteId = plan.getSatelliteId();
+        List<BFrameData> frameDataList =
+                this.tdFrameDataService.query(satelliteId, 2, queryStartTime, queryEndTime)
+                        .stream()
+                        .filter(e -> telemetryPlanId.equals(e.getTelemetryPlanId()))
+                        .sorted(Comparator.comparing(BFrameData::getInsertTime))
+                        .collect(Collectors.toList());
+
+        for (BFrameData frameData : frameDataList) {
+            LocalDateTime insertTime = frameData.getInsertTime();
+            String frame = frameData.getFrameData();
+            telemetryFrameController.playBackByString(satelliteId, frame, telemetryPlanId, insertTime, 0);
+            ThreadUtil.safeSleep(interval);
+        }
         return CommonResponse.success();
     }
 }
