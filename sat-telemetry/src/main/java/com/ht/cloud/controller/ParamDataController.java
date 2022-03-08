@@ -435,7 +435,7 @@ public class ParamDataController {
 
             /* 历史数据查询 */
             List<Map<String, Object>> result = new ArrayList<>();
-            List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+            List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimes[0], searchTimes[1]);
 
             if (timeType == 1) {
                 /* 根据星时与参数名去重 */
