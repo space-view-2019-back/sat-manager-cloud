@@ -18,12 +18,13 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.ServletOutputStream;
@@ -143,23 +144,24 @@ public class ParamDataController {
     /**
      * 获得历史遥测遥测参数数据(按照星时分组)
      *
-     * @param paramIds        参数id数组
-     * @param paramType       错误标记 not null：查询所有不为null标记的数据
-     * @param timeType        查询时间类型 1-星上时间 2-插入时间
-     * @param searchTimeRange 查询时间范围
+     * @param queryCondition 查询条件
      */
     @RequestMapping("/query")
-    public CommonResponse<? extends Object> query(@RequestParam("satelliteId") Long satelliteId
-            , @RequestParam(value = "paramIds", required = false) Long[] paramIds
-            , @RequestParam("paramType") Integer paramType
-            , @RequestParam("timeType") Integer timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
+    public CommonResponse<?> query(@RequestBody QueryCondition queryCondition) {
         /* 参数校验 */
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
+        if (ArrayUtil.isEmpty(paramIds)) {
+            return CommonResponse.validateError("传入参数id数组paramIds为空！");
+        }
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
 
         /* 历史数据查询 */
+        Long satelliteId = queryCondition.getSatelliteId();
+        Integer paramType = queryCondition.getParamType();
+        Integer timeType = queryCondition.getTimeType();
         List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
@@ -182,20 +184,13 @@ public class ParamDataController {
     /**
      * 获得历史遥测遥测参数数据(为Table显示特殊优化，遥测参数查询页面专用)
      *
-     * @param paramIds              参数id数组
-     * @param paramType             参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
-     * @param timeType              查询时间类型 1-星上时间 2-插入时间
-     * @param searchTimeRange       查询时间范围
-     * @param isShowInstructionInfo 是否显示遥测指令
+     * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForTable")
-    public Object queryForTable(@RequestParam("satelliteId") Long satelliteId
-            , @RequestParam("paramType") Integer paramType
-            , @RequestParam("paramIds") Long[] paramIds
-            , @RequestParam("timeType") Integer timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange
-            , @RequestParam("isShowInstructionInfo") Boolean isShowInstructionInfo) {
+    public CommonResponse<?> queryForTable(@RequestBody QueryCondition queryCondition) {
         /* 参数校验 */
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
         if (ArrayUtil.isEmpty(paramIds)) {
             return CommonResponse.validateError("传入参数id数组paramIds为空！");
         }
@@ -204,6 +199,10 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
+        Long satelliteId = queryCondition.getSatelliteId();
+        Integer paramType = queryCondition.getParamType();
+        Integer timeType = queryCondition.getTimeType();
+        Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
         List<Map<String, Object>> result = new ArrayList<>();
         List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
         if (timeType == 1) {
@@ -216,7 +215,7 @@ public class ParamDataController {
             );
 
             /* 获取指令日志信息 */
-            if (isShowInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
+            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
                 LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
                 LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
@@ -278,7 +277,7 @@ public class ParamDataController {
             );
 
             /* 获取指令日志信息 */
-            if (isShowInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
+            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
                 LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
                 LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
@@ -341,27 +340,24 @@ public class ParamDataController {
     /**
      * 导出参数数据到Excel
      *
-     * @param paramIds              参数id数组
-     * @param paramType             参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
-     * @param timeType              查询时间类型 1-星上时间 2-插入时间
-     * @param searchTimeRange       查询时间范围
-     * @param isShowInstructionInfo 是否显示遥测指令
+     * @param queryCondition 查询条件
      */
     @RequestMapping("/exportToExcel")
-    public void exportToExcel(HttpServletResponse response
-            , @RequestParam("satelliteId") Long satelliteId
-            , @RequestParam("paramType") Integer paramType
-            , @RequestParam("paramIds") Long[] paramIds
-            , @RequestParam("timeType") Integer timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange
-            , @RequestParam("isShowInstructionInfo") Boolean isShowInstructionInfo)
-            throws Exception {
+    public void exportToExcel(@RequestBody QueryCondition queryCondition, HttpServletResponse response) throws Exception {
         /* 参数校验 */
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
         if (ArrayUtil.isEmpty(paramIds) || ArrayUtil.isEmpty(searchTimeRange)) {
             return;
         }
 
-        /* 每半月查询一次数据，防止一次处理数据过多 */
+        /* 获取导出配置 */
+        Long satelliteId = queryCondition.getSatelliteId();
+        Integer paramType = queryCondition.getParamType();
+        Integer timeType = queryCondition.getTimeType();
+        Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
+
+        /* 根据查询参数数据动态设定单次查询的天数与时间范围 */
         int dayInterval = 30;
         int paramSize = paramIds.length;
         if (paramSize >= 5 && paramSize < 10) {
@@ -376,25 +372,36 @@ public class ParamDataController {
         List<LocalDateTime[]> searchTimeSplits = DateUtil.splitByDay(searchTimeRange[0], searchTimeRange[1], dayInterval);
 
         /* 设定一些初始值 */
-        Map<Long, BParam> idBParamMap = this.paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
-                .list().stream().collect(Collectors.toMap(BParam::getId, e -> e));
+        Boolean showSatelliteTime = queryCondition.getShowSatelliteTime();
+        Boolean showInsertTime = queryCondition.getShowInsertTime();
+        Boolean showRawValue = queryCondition.getShowRawValue();
+        Boolean showParamValue = queryCondition.getShowParamValue();
+        Boolean showParamValueDetail = queryCondition.getShowParamValueDetail();
+        Map<Long, BParam> idBParamMap = this.paramService.lambdaQuery()
+                .eq(BParam::getSatelliteId, satelliteId)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BParam::getId, e -> e));
         List<Long> paramIdList = new ArrayList<>(Arrays.asList(paramIds));
-        Map<Integer, String> paramTypeDescMap = new HashMap<Integer, String>() {{
-            put(1, "");
-            put(2, "(实时)");
-            put(3, "(延时)");
-        }};
         List<String> headerRow = new ArrayList<>();
         headerRow.add("序号");
         headerRow.add(timeType == 1 ? "星上时间" : "插入时间");
         for (Long paraId : paramIds) {
             BParam param = idBParamMap.get(paraId);
-            headerRow.add(String.format("%s_%s(源码值)", param.getParaCode(), param.getParaName()));
-            headerRow.add(String.format("%s_%s(工程值)", param.getParaCode(), param.getParaName()));
-            headerRow.add(String.format("%s_%s(工程值详情)", param.getParaCode(), param.getParaName()));
-            headerRow.add(String.format("%s_%s", param.getParaCode(), timeType == 1 ? "插入时间" : "星上时间"));
+            if (showRawValue) {
+                headerRow.add(String.format("%s_%s(源码值)", param.getParaCode(), param.getParaName()));
+            }
+            if (showParamValue) {
+                headerRow.add(String.format("%s_%s(工程值)", param.getParaCode(), param.getParaName()));
+            }
+            if (showParamValueDetail) {
+                headerRow.add(String.format("%s_%s(工程值详情)", param.getParaCode(), param.getParaName()));
+            }
+            if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
+                headerRow.add(String.format("%s_%s", param.getParaCode(), timeType == 1 ? "插入时间" : "星上时间"));
+            }
         }
-        if (isShowInstructionInfo) {
+        if (showInstructionInfo) {
             headerRow.add("指令发送日志");
             paramIdList.add(-1L); // 指令发送日志的Id为-1
         }
@@ -402,14 +409,19 @@ public class ParamDataController {
         /* 设置Excel输出配置 */
         String sysTempDir = System.getProperty("java.io.tmpdir") + File.separator;
         String tempFilePath = sysTempDir + IdUtil.fastSimpleUUID() + ".xlsx";
-        // 通过工具类创建writer，默认创建xls格式
+        /* 通过工具类创建writer，默认创建xls格式 */
         File tempFile = new File(tempFilePath);// 创建这个file只是为了创建BigExcelWriter
         BigExcelWriter bigWriter = ExcelUtil.getBigWriter(tempFile);
-        // 设置输出文件文件名
+        /* 设置输出文件文件名 */
+        Map<Integer, String> paramTypeDescMap = new HashMap<Integer, String>() {{
+            put(1, "");
+            put(2, "(实时)");
+            put(3, "(延时)");
+        }};
         String fileName = String.format("遥测参数数据%s_%s-%s.xlsx", paramTypeDescMap.get(paramType)
                 , DateUtil.format(searchTimeRange[0], "yyyyMMddHHmmss")
                 , DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
-        // 将中文字符转码，否则在response中会变成????
+        /* 将中文字符转码，否则在response中会变成???? */
         try {
             fileName = new String(fileName.getBytes(StandardCharsets.UTF_8), "ISO8859-1");
         } catch (UnsupportedEncodingException e) {
@@ -419,7 +431,7 @@ public class ParamDataController {
         AtomicInteger excelDataIndex = new AtomicInteger(1);
         int count = 0;
         for (LocalDateTime[] searchTimes : searchTimeSplits) {
-            log.info("正在处理{}到{}之间的数据", searchTimes[0], searchTimes[1]);
+            // log.info("正在处理{}到{}之间的数据", searchTimes[0], searchTimes[1]);
 
             /* 历史数据查询 */
             List<Map<String, Object>> result = new ArrayList<>();
@@ -433,7 +445,7 @@ public class ParamDataController {
                 );
 
                 /* 获取指令日志信息 */
-                if (isShowInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
+                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
                     LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
                     LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
@@ -468,8 +480,11 @@ public class ParamDataController {
 
                 /* 指令根据星时分组 */
                 Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-                paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
-                        .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                paramDataList.stream()
+                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                        .entrySet()
+                        .stream()
+                        .sorted(Map.Entry.comparingByKey())
                         .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
                 /* 处理为前端Table显示专用格式
@@ -497,7 +512,7 @@ public class ParamDataController {
                 );
 
                 /* 获取指令日志信息 */
-                if (isShowInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
+                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
                     LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
                     LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
@@ -569,25 +584,41 @@ public class ParamDataController {
                         row.add(paramData.getParamValueDetail());
                     } else {
                         if (paramData == null) {
-                            row.add("");
-                            row.add("");
-                            row.add("");
-                            row.add("");
+                            if (showRawValue) {
+                                row.add("");
+                            }
+                            if (showParamValue) {
+                                row.add("");
+                            }
+                            if (showParamValueDetail) {
+                                row.add("");
+                            }
+                            if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
+                                row.add("");
+                            }
                             continue;
                         }
-                        row.add(paramData.getRawValue());
-                        /* 若值中有科学计数e */
-                        Double paramValue = paramData.getParamValue();
-                        BigDecimal bigDecimal = new BigDecimal(paramValue);
-                        String paramValueStr = bigDecimal.setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
 
-                        /* 若值无小数，则去掉.0  */
-                        if (paramValueStr.endsWith(".0000")) {
-                            paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
+                        if (showRawValue) {
+                            row.add(paramData.getRawValue());
                         }
-                        row.add(paramValueStr);
-                        row.add(paramData.getParamValueDetail());
-                        row.add(timeType == 1 ? DateUtil.formatByDefault(paramData.getInsertTime()) : DateUtil.formatByDefault(paramData.getSatelliteTime()));
+                        if (showParamValue) {
+                            /* 若值中有科学计数e */
+                            Double paramValue = paramData.getParamValue();
+                            BigDecimal bigDecimal = new BigDecimal(paramValue);
+                            String paramValueStr = bigDecimal.setScale(4, BigDecimal.ROUND_HALF_DOWN).toString(); // 保留到4位小数点
+                            /* 若值无小数，则去掉.0  */
+                            if (paramValueStr.endsWith(".0000")) {
+                                paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
+                            }
+                            row.add(paramValueStr);
+                        }
+                        if (showParamValueDetail) {
+                            row.add(paramData.getParamValueDetail());
+                        }
+                        if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
+                            row.add(timeType == 1 ? DateUtil.formatByDefault(paramData.getInsertTime()) : DateUtil.formatByDefault(paramData.getSatelliteTime()));
+                        }
                     }
                 }
                 rows.add(row);
@@ -611,6 +642,7 @@ public class ParamDataController {
             int width = Math.max(headerRowWidth, contentRowWidth) * 20 / 10;
             sheet.setColumnWidth(i, Math.min(width, 65280));
         }
+
         /* 数据自动换行 */
         StyleSet styleSet = bigWriter.getStyleSet();
         styleSet.setWrapText();
@@ -632,17 +664,13 @@ public class ParamDataController {
     /**
      * 获得历史遥测遥测参数数据(为Echarts显示特殊优化，遥测参数曲线页面专用)
      *
-     * @param paramIds        参数id数组
-     * @param paramType       参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
-     * @param timeType        查询时间类型 1-星上时间 2-插入时间
-     * @param searchTimeRange 查询时间范围
+     * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForEcharts")
-    public CommonResponse<? extends Object> queryForEcharts(
-            @RequestParam("satelliteId") Long satelliteId, @RequestParam("paramIds") Long[] paramIds
-            , @RequestParam("paramType") Integer paramType, @RequestParam("timeType") Integer timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
+    public CommonResponse<?> queryForEcharts(@RequestBody QueryCondition queryCondition) {
         /* 参数校验 */
+        Long[] paramIds = queryCondition.getParamIds();
+        LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
         if (ArrayUtil.isEmpty(paramIds)) {
             return CommonResponse.validateError("传入参数id数组paramIds为空！");
         }
@@ -651,6 +679,9 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
+        Long satelliteId = queryCondition.getSatelliteId();
+        Integer paramType = queryCondition.getParamType();
+        Integer timeType = queryCondition.getTimeType();
         List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
@@ -686,7 +717,7 @@ public class ParamDataController {
     }
 
     @RequestMapping("/migrateParamData")
-    public CommonResponse<? extends Object> migrateParamData(Long satelliteId, Long planId) {
+    public CommonResponse<?> migrateParamData(Long satelliteId, Long planId) {
         final int batchSize = 100000;
 
         BSatellite satellite = this.satelliteService.getById(satelliteId);
@@ -724,5 +755,67 @@ public class ParamDataController {
                 .eq(BParamData::getTelemetryPlanId, planId)
                 .remove();
         return CommonResponse.success();
+    }
+
+    /**
+     * 遥测参数查询条件类
+     */
+    @Data
+    private static class QueryCondition {
+        /**
+         * 卫星ID
+         */
+        private Long satelliteId;
+
+        /**
+         * 参数ID数组
+         */
+        private Long[] paramIds;
+
+        /**
+         * 参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
+         */
+        private Integer paramType;
+
+        /**
+         * 查询时间类型 1-星上时间 2-插入时间
+         */
+        private Integer timeType;
+
+        /**
+         * 查询时间范围
+         */
+        @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+        private LocalDateTime[] searchTimeRange;
+
+        /**
+         * 是否关联指令查询（queryForTable接口用）
+         */
+        private Boolean showInstructionInfo;
+
+        /**
+         * 是否显示源码值（exportToExcel接口用）
+         */
+        private Boolean showRawValue;
+
+        /**
+         * 是否显示工程值（不带单位）（exportToExcel接口用）
+         */
+        private Boolean showParamValue;
+
+        /**
+         * 是否显示工程值（带单位）（exportToExcel接口用）
+         */
+        private Boolean showParamValueDetail;
+
+        /**
+         * 是否显示插入时间（exportToExcel接口用）
+         */
+        private Boolean showInsertTime;
+
+        /**
+         * 是否显示星上时间（exportToExcel接口用）
+         */
+        private Boolean showSatelliteTime;
     }
 }
