@@ -26,6 +26,7 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
+import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.BInstructionRule;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -1171,16 +1172,31 @@ public class InstructionSendThread extends Thread {
      * @param data 指令列表
      * @return
      */
+    private String DESC_FMT="[%s] ";
     private LinkedList<InstructionMessageHeaderVo> getInsMsgList(List<RTelemetryPlanInstruction> data) {
         LinkedList<InstructionMessageHeaderVo> addInsMsgList = new LinkedList<>();
         data.forEach(ins -> {
-            InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(ins.getId(), ins.getDescription(), ins.getSendStatus());
-            insMsg.setInstructionSendType(ins.getInstructionSendType());
-            insMsg.setResendCount(ins.getResendCount());
-            insMsg.setSort(ins.getSort());
-            addInsMsgList.add(insMsg);
+            addInsMsgList.add(getInsMsg(ins));
         });
         return addInsMsgList;
+    }
+    
+    private InstructionMessageHeaderVo getInsMsg(RTelemetryPlanInstruction ins) {
+        String desc = "Block";
+        if(ObjectUtils.isNotEmpty(ins.getInstructionId())) {
+            Object valObj =  ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, ins.getInstructionId().toString());
+            if(ObjectUtils.isNotEmpty(valObj)) {
+                BInstruction dbIns = JacksonUtil.parseObject(valObj.toString(), BInstruction.class);
+                if(ObjectUtils.isNotEmpty(dbIns)) {
+                    desc=dbIns.getCode();
+                }
+            }
+        }
+        InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(ins.getId(),String.format(DESC_FMT,desc).concat(ins.getDescription()), ins.getSendStatus());
+        insMsg.setInstructionSendType(ins.getInstructionSendType());
+        insMsg.setResendCount(ins.getResendCount());
+        insMsg.setSort(ins.getSort());
+        return insMsg;
     }
 
     /**
@@ -1231,10 +1247,7 @@ public class InstructionSendThread extends Thread {
             stationName = "【"+curStation.getName()+"】";
             sendData.setProviderId(curStation.getProviderId());
         }
-        InstructionMessageHeaderVo insMsg = new InstructionMessageHeaderVo(ins.getId(), ins.getDescription(), ins.getSendStatus());
-        insMsg.setSort(ins.getSort());
-        insMsg.setInstructionSendType(ins.getInstructionSendType());
-        insMsg.setResendCount(ins.getResendCount());
+        InstructionMessageHeaderVo insMsg = getInsMsg(ins);
         Map<String, List<InstructionMessageDetailVo>> insJudeLogMap = new HashMap<>(); // 批量放入redis的历史数据
         insJudeLogMap.put(StringUtil.BEFOR_JUDGE, new ArrayList<>());
         insJudeLogMap.put(StringUtil.AFTER_JUDGE, new ArrayList<>());
