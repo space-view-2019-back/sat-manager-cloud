@@ -5,10 +5,13 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.bo.CheckConflictPlan;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.PlanConflictResult;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
@@ -19,11 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 /**
  * @program: sat-manager-cloud
@@ -239,5 +240,85 @@ public class TaskPlanController {
         } else {
             return ((BTelemetryPlan) obj).getScheduledStartTime();
         }
+    }
+
+    /**
+     * 任务冲突检测
+     *
+     * @param planList 待冲突检测圈次
+     */
+    @RequestMapping("/checkConflictBatch")
+    public CommonResponse<?> checkConflictBatch(@RequestBody List<CheckConflictPlan> planList) {
+        Map<String, PlanConflictResult> idResultMap = new HashMap<>();
+        for (CheckConflictPlan plan : planList) {
+            idResultMap.put(plan.getKey(), (PlanConflictResult) this.checkConflict(plan).getInfo());
+        }
+        return CommonResponse.success(idResultMap);
+    }
+
+    /**
+     * 任务冲突检测
+     *
+     * @param plan 待冲突检测圈次
+     */
+    @RequestMapping("/checkConflict")
+    public CommonResponse<?> checkConflict(@RequestBody CheckConflictPlan plan) {
+        final int tolerantMin = 5; // 前后拓展时间
+        Integer type = plan.getType();
+        String planKey = plan.getKey();
+        LocalDateTime planedStartTime = plan.getStartTime().minusMinutes(tolerantMin);
+        LocalDateTime planedEndTime = plan.getEndTime().plusMinutes(tolerantMin);
+        Long stationId = plan.getStationId();
+
+        PlanConflictResult conflictResult = new PlanConflictResult();
+        conflictResult.setKey(planKey);
+        /* 同站点是否与测控圈次存在时间冲突 */
+        List<BTelemetryPlan> conflictingPlans = this.telemetryPlanService.lambdaQuery()
+                .eq(BTelemetryPlan::getSendStationId, stationId)
+                .and(i -> i.between(BTelemetryPlan::getScheduledEndTime, planedStartTime, planedEndTime)
+                        .or(i1 -> i1.between(BTelemetryPlan::getScheduledStartTime, planedStartTime, planedEndTime))
+                        .or(i2 -> i2.le(BTelemetryPlan::getScheduledStartTime, planedStartTime).ge(BTelemetryPlan::getScheduledEndTime, planedEndTime)))
+                .list();
+        if (CollectionUtil.isNotEmpty(conflictingPlans)) {
+            conflictResult.setIsConflicting(true);
+            conflictResult.setTelemetryPlans(conflictingPlans);
+            conflictResult.setConflictDescription("当前任务与其他任务存在冲突！");
+        }
+        /* 同站点与其他数传任务是否存在冲突 */
+        List<BDataTransmissionTask> conflictingTasks = this.dataTransmissionTaskService.lambdaQuery()
+                .eq(BDataTransmissionTask::getStationId, stationId)
+                .and(i -> i.between(BDataTransmissionTask::getScheduledEndTime, planedStartTime, planedEndTime)
+                        .or(i1 -> i1.between(BDataTransmissionTask::getScheduledStartTime, planedStartTime, planedEndTime))
+                        .or(i2 -> i2.le(BDataTransmissionTask::getScheduledStartTime, planedStartTime).ge(BDataTransmissionTask::getScheduledEndTime, planedEndTime)))
+                .list();
+        if (CollectionUtil.isNotEmpty(conflictingTasks)) {
+            conflictResult.setIsConflicting(true);
+            conflictResult.setDataTransmissionTasks(conflictingTasks);
+            conflictResult.setConflictDescription("当前任务与其他任务存在冲突！");
+        }
+
+        /* 如果任务类型为测控任务或已经存在任务冲突了，直接返回任务冲突，不再继续往后判断了 */
+        if (type == 1 || conflictResult.getIsConflicting()) {
+            return CommonResponse.success(conflictResult);
+        }
+
+        /* 能到这的是数传、成像任务 */
+        Long satelliteId = plan.getSatelliteId();
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+        if (type == 2) {
+            /* 对数传任务进行使用限制判断 */
+            Long bootTimeLimit = satellite.getDataTransmitBootTimeLimit();
+            // 判断数传开机时间
+            if (ObjectUtil.isNotNull(bootTimeLimit)) {
+                long seconds = Duration.between(planedStartTime, planedEndTime).getSeconds();
+                if (seconds > bootTimeLimit) {
+                    conflictResult.setIsConflicting(true);
+                    conflictResult.setConflictDescription(String.format("当前数传任务超出数传最大开始时间%s秒", bootTimeLimit));
+                    return CommonResponse.success(conflictResult);
+                }
+            }
+        }
+
+        return CommonResponse.success(conflictResult);
     }
 }
