@@ -228,10 +228,12 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         try {
             dataTransmissionController.handleDataTransmissionFile(8L, null, fileHistory.getSrcFilePath());
             fileHistory.setStatus(fileHistory.getStatus() + 1);
-            fileHistory.setUpdateTime(LocalDateTime.now());
         }catch (Exception e) {
-           log.error("处理数传文件出错",e);
+            //处理失败...
+            fileHistory.setStatus(99);
+            log.error("处理数传文件出错",e);
         }
+        fileHistory.setUpdateTime(LocalDateTime.now());
     }
 
     private void handleLeoDownload(List<BFileHistory> fileList) {
