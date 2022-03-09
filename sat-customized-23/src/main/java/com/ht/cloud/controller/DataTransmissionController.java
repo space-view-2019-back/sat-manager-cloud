@@ -345,9 +345,16 @@ public class DataTransmissionController {
                 log.error("DCS文件重命名异常", e);
             }
             BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
-            AbstractFtp ftp = FtpUtil.create(ftpConfig);
-            ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
-            FtpUtil.close(ftp);
+            try {
+                /* 上传数据到FTP */
+                AbstractFtp ftp = FtpUtil.create(ftpConfig);
+                ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
+                FtpUtil.close(ftp);
+            } catch (Exception e) {
+                /* 上传FTP失败，改为上传OBS */
+                String bucketFilePath = "dcs_dat/" + newDcsName;
+                HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, newDcsFile);
+            }
             dcsFile.delete();
             newDcsFile.delete();
         }
