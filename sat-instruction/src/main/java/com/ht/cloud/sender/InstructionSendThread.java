@@ -67,6 +67,7 @@ import com.ht.cloud.vo.hy.ReqInsApplyVo;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -164,6 +165,20 @@ public class InstructionSendThread extends Thread {
             }
             log.info("{}出境，实时推送关闭《《《《《《",satellite.getCnName());
         });
+        
+        /*必须含有星时，队列继续运行*/
+        while(true) {
+            Object satelliteTime = ServiceUtil.util.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
+                "satelliteTime");
+            if(ObjectUtil.isNotEmpty(satelliteTime)) {
+                log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
+                break;
+            }
+            log.error("{} 当前星时为NULL，等待星时写入..",this.instructionData.getSatelliteName());
+            ThreadUtil.safeSleep(100);
+        }
+        
         while (true) {
             /* 暂停线程 */
             if (!this.isStop && this.isSuspend) {
