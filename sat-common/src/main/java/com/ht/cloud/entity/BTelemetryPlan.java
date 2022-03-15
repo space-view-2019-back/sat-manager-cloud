@@ -1,17 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -128,6 +126,16 @@ public class BTelemetryPlan implements Serializable {
      * 遥测数据dat解析标识，0-未解析 1-解析中 2-解析成功 3-解析失败
      */
     private Integer datFileParseFlag;
+
+    /**
+     * 圈次异常日志
+     */
+    private String errorLog;
+
+    /**
+     * 圈次值班日志
+     */
+    private String dutyLog;
 
     /*========================以下为自定义参数========================*/
 

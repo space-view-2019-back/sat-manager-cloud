@@ -311,14 +311,11 @@ public class TelemetryPlanController {
      * 创建或更新测控圈次
      */
     @RequestMapping("/update")
-    public CommonResponse<Object> update(HttpServletRequest request, @RequestParam("task") String task) {
-        TaskPlanVo taskPlan = JacksonUtil.parseObject(task, TaskPlanVo.class);
-        if (null == taskPlan) {
-            return CommonResponse.error("任务不能为空！！");
-        }
+    public CommonResponse<Object> update(HttpServletRequest request, @RequestBody TaskPlanVo taskPlan) {
         // 从缓存中拿取所有的卫星缓存
         Map<Object, Object> satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
         Long curUserId = AuthUtil.getUserInfo(request).getId();
+
         //先找出所有运管人员
         Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
         List<SUser> userList = userService.getUserByRoleId(roleId);
