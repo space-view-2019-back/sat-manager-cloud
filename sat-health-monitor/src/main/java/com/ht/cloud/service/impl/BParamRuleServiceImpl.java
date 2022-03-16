@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -135,6 +136,12 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             if (bParamData == null) {
                 combineCheckResult.addCheckDetail(new HealthCheckDetail());
                 continue;
+            }
+            /*星时误差超过70,直接判断为校验失败*/
+            long invSecond =  Math.abs(LocalDateTimeUtil.between(bParamData.getSatelliteTime(), currData.getSatelliteTime()).getSeconds());
+            if(invSecond > 70) {
+                log.info("{} 星时误差超过70S",param.getParaCode());
+                return false;
             }
             // 获取对应的参数信息
             BParam ruleParam = JacksonUtil.parseObject(redisService
