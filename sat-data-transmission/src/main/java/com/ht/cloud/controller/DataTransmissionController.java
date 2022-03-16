@@ -4,11 +4,14 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DataTransFileInfo;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.RegexUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -175,5 +178,21 @@ public class DataTransmissionController {
         }
 
         return CommonResponse.success();
+    }
+    
+    @Autowired
+    public RocketMQService rocketMQService;
+    
+    @RequestMapping(value = "/manualHandle")
+    public CommonResponse<Object> manualHandle(Long satId,String sroucePath) {
+        File checkFile = new File(sroucePath);
+        if(!checkFile.exists()) {
+            return CommonResponse.error("文件不存在》》"+sroucePath);
+        }
+        String fileName = checkFile.getName();
+        String outPath = checkFile.getParent()+File.separator+fileName.substring(0,fileName.length()-4)+File.separator;
+        DataTransFileInfo pushInfo = new DataTransFileInfo(satId,sroucePath,fileName ,outPath,"");
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANS_FILE, pushInfo);
+        return CommonResponse.success();  
     }
 }
