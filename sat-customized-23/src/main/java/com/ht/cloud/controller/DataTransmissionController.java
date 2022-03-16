@@ -589,11 +589,31 @@ public class DataTransmissionController {
             log.error("发送TMxx文件到达通知失败");
         }
 
-        /* 删除DCS数据、空帧、实时遥测数据 */
+        /* 处理DCS数据、空帧、实时遥测数据 */
         File dcsFile = new File(outputFolderPath + "DCS数据.dat");
         if (dcsFile.exists()) {
+            String newDcsName = String.format("DCS_%s.%s.dat", DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), station.getEnName());
+            File newDcsFile = new File(outputFolderPath + newDcsName);
+            try {
+                FileUtils.copyFile(dcsFile, newDcsFile);
+            } catch (Exception e) {
+                log.error("DCS文件重命名异常", e);
+            }
+            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
+            try {
+                /* 上传数据到FTP */
+                AbstractFtp ftp = FtpUtil.create(ftpConfig);
+                ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
+                FtpUtil.close(ftp);
+            } catch (Exception e) {
+                /* 上传FTP失败，改为上传OBS */
+                String bucketFilePath = "dcs_dat/" + newDcsName;
+                HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, newDcsFile);
+            }
             dcsFile.delete();
+            newDcsFile.delete();
         }
+
         File emptyFile = new File(outputFolderPath + "空帧.dat");
         if (emptyFile.exists()) {
             emptyFile.delete();
