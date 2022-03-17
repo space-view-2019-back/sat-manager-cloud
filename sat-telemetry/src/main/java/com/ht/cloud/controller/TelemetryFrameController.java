@@ -214,7 +214,11 @@ public class TelemetryFrameController {
             for (String telemetryFrame : telemetryFrameList) {
                 insertTime = insertTime == null ? LocalDateTime.now() : insertTime;
                 TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needCorrectTime, needHealthCheck, needPushByWebSocket);
-                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                try {
+                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                } catch (Exception e) {
+                    log.error("遥测帧解析异常", e);
+                }
                 ThreadUtil.safeSleep(interval);
             }
         } catch (Exception e) {

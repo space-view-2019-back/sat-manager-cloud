@@ -172,10 +172,11 @@ public class ParamDataController {
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
-        paramDataList.stream().collect(Collectors.groupingBy(item -> {
-                    LocalDateTime satelliteTime = item.getSatelliteTime();
-                    return DateUtil.formatByDefault(satelliteTime);
-                })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+        paramDataList.stream()
+                .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                .entrySet()
+                .stream()
+                .sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
 
         return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
@@ -250,8 +251,11 @@ public class ParamDataController {
 
             /* 指令根据星时分组 */
             Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-            paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
-                    .entrySet().stream().sorted(Map.Entry.comparingByKey())
+            paramDataList.stream()
+                    .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                    .entrySet()
+                    .stream()
+                    .sorted(Map.Entry.comparingByKey())
                     .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
             /* 处理为前端Table显示专用格式
@@ -547,8 +551,11 @@ public class ParamDataController {
 
                 /* 指令根据插入时间分组 */
                 Map<String, List<BParamData>> insertTimeBParamDataListMap = new LinkedHashMap<>();
-                paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
-                        .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                paramDataList.stream()
+                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
+                        .entrySet()
+                        .stream()
+                        .sorted(Map.Entry.comparingByKey())
                         .forEachOrdered(e -> insertTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
                 insertTimeBParamDataListMap.forEach((insertTime, paraDataList) -> {
@@ -692,10 +699,10 @@ public class ParamDataController {
 
         /* 指令根据星时分组 */
         Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-        paramDataList.stream().collect(Collectors.groupingBy(item -> {
-                    LocalDateTime satelliteTime = item.getSatelliteTime();
-                    return DateUtil.formatByDefault(satelliteTime);
-                })).entrySet().stream().sorted(Map.Entry.comparingByKey())
+        paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                .entrySet()
+                .stream()
+                .sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
         /* 处理为前端Table显示专用格式
