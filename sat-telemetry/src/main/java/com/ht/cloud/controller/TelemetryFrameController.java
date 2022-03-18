@@ -192,34 +192,34 @@ public class TelemetryFrameController {
 
         try {
             /* 设置是否星时校准 */
-            DEnumerate needCorrectTimeEnum = enumerateService.lambdaQuery()
-                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedCorrectTime")
-                    .eq(DEnumerate::getStatus, 1)
-                    .one();
             if (ObjectUtil.isNull(needCorrectTime)) {
                 needCorrectTime = false;
+                DEnumerate needCorrectTimeEnum = enumerateService.lambdaQuery()
+                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedCorrectTime")
+                        .eq(DEnumerate::getStatus, 1)
+                        .one();
                 if (ObjectUtil.isNotNull(needCorrectTimeEnum)) {
                     needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
                 }
             }
             /* 设置是否健康判读 */
-            DEnumerate needHealthCheckEnum = enumerateService.lambdaQuery()
-                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedHealthCheck")
-                    .eq(DEnumerate::getStatus, 1)
-                    .one();
             if (ObjectUtil.isNull(needHealthCheck)) {
                 needHealthCheck = false;
+                DEnumerate needHealthCheckEnum = enumerateService.lambdaQuery()
+                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedHealthCheck")
+                        .eq(DEnumerate::getStatus, 1)
+                        .one();
                 if (ObjectUtil.isNotNull(needHealthCheckEnum)) {
                     needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
                 }
             }
             /* 设置是WebSocket推送 */
-            DEnumerate needPushByWebSocketEnum = enumerateService.lambdaQuery()
-                    .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedPushByWebSocket")
-                    .eq(DEnumerate::getStatus, 1)
-                    .one();
             if (ObjectUtil.isNull(needPushByWebSocket)) {
                 needPushByWebSocket = false;
+                DEnumerate needPushByWebSocketEnum = enumerateService.lambdaQuery()
+                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedPushByWebSocket")
+                        .eq(DEnumerate::getStatus, 1)
+                        .one();
                 if (ObjectUtil.isNotNull(needPushByWebSocketEnum)) {
                     needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
                 }
