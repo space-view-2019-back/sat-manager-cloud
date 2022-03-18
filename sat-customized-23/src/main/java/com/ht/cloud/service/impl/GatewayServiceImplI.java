@@ -76,7 +76,7 @@ public class GatewayServiceImplI implements IGateWayService {
     public CommonResponse<Object> playBackString(Long satelliteId, String frameData, Long telemetryPlanId,
                                                  LocalDateTime insertTime, Integer interval,
                                                  Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket) {
-        String url = String.format("%s/sat-telemetry/telemetryFrame/playBackObsDat", this.gateWayUrl);
+        String url = String.format("%s/sat-telemetry/telemetryFrame/playBackByString", this.gateWayUrl);
 
         MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
         map.add("satelliteId", String.valueOf(satelliteId));
