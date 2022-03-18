@@ -2,7 +2,6 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.service.*;
-import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -24,7 +23,7 @@ public class ServiceUtil {
     public IRedisService redisService;
 
     @Autowired
-    public RocketMQTemplate rocketMQTemplate;
+    public IRocketMQService rocketMQService;
 
     @Autowired
     public IBDataTransmissionTaskService dataTransmissionTaskService;
