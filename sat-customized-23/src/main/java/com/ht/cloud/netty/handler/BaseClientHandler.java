@@ -144,7 +144,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 /* 实时遥测帧数据发送到遥测微服务解析 */
                 log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
                 TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true, true, true);
-                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, JacksonUtil.toJsonString(tcpData));
+                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
             }
 
             /* 数传帧解析 */
