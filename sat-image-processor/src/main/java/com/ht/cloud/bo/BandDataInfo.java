@@ -42,6 +42,8 @@ public class BandDataInfo {
     
     private List<double[]> dataList = null;
     
+    private List<String> hexDataList = new ArrayList<>();
+    
 //    private double[][] dataArray = null;
     
     public Integer getBandRow() {
@@ -53,12 +55,16 @@ public class BandDataInfo {
             this.content.append(content);
             return;
         }
-        row++;
+        addRow();
         if(row >= startRow) {
             isStart = true;
             row = -1;
             this.content.append(content);
         }
+    }
+    
+    public void addRow() {
+        row++;
     }
 
     public String getBandContent() {

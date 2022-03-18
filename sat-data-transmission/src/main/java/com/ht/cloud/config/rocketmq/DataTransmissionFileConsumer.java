@@ -2,6 +2,9 @@ package com.ht.cloud.config.rocketmq;
 
 import java.io.File;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
@@ -17,6 +20,7 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -50,7 +54,7 @@ public class DataTransmissionFileConsumer {
     
     @Autowired
     private RocketMQProperties rocketMqProperties;
-
+    
     public void start() throws Exception {
         
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DATA_TRANS_FILE);
@@ -85,12 +89,13 @@ public class DataTransmissionFileConsumer {
                             CommonResponse<Object> handleRet = dataTransmissionController.handleDataTransmissionFile(transFileInfo.getSatelliteId(), null, transFileInfo.getSroucePath(), transFileInfo.getOutPath());
                             log.info("{} 完成处理 {}",transFileInfo.getSatelliteId(),transFileInfo.getSroucePath());
                             if(handleRet.isStatus()) {
-                                String taskId = handleRet.getInfo().toString();
+                                Map<String,Object> retMap = JacksonUtil.parseObject(handleRet.getInfo().toString(),new TypeReference<Map<String,Object>>(){});
+                                String taskId = retMap.get("dataId").toString();
                                 CachedThreadPoolSingleton.getInstance().execute(()->{
                                     satInformationService.dataTransmissionEndNotify(Long.valueOf(taskId));
                                 });
                                 //相机数据
-                                List<String> imageDataFileList =  FileUtil.listFileNames(transFileInfo.getOutPath()).stream().filter(fileInfo -> fileInfo.indexOf("相机") > -1).collect(Collectors.toList());
+                                List<String> imageDataFileList =  FileUtil.listFileNames(transFileInfo.getOutPath()).stream().filter(fileInfo -> fileInfo.indexOf("载荷") > -1).collect(Collectors.toList());
                                 imageDataFileList.forEach(fileName->{
                                     String filePath = transFileInfo.getOutPath()+File.separator+fileName;
                                     if(FileUtil.size(new File(filePath)) > 0) {
@@ -99,6 +104,7 @@ public class DataTransmissionFileConsumer {
                                         subPath = PinyinUtil.getPinyin(subPath,"_");
                                         DataTransFileInfo pushInfo = new DataTransFileInfo(transFileInfo.getSatelliteId(),filePath,fileName,transFileInfo.getOutPath()+subPath,taskId);
                                         pushInfo.setDownloadPath(transFileInfo.getDownloadPath());
+                                        pushInfo.setStation(retMap.get("station").toString());
                                         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_IMAGE_PROCESSOR_FILE, pushInfo);
                                     }else {
                                         log.info("{} #{}文件大小为0，跳过",transFileInfo.getSatelliteId(),filePath);
@@ -106,6 +112,7 @@ public class DataTransmissionFileConsumer {
                                 });
                                 notifyMoveDat(transFileInfo.getDataId());
                             }
+                        
                         });
                     }
                 }

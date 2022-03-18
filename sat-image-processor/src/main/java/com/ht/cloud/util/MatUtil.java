@@ -6,7 +6,13 @@ import org.gdal.gdal.gdal;
 import org.gdal.gdalconst.gdalconst;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
+import org.opencv.core.Size;
+import org.opencv.imgcodecs.Imgcodecs;
+import org.opencv.imgproc.Imgproc;
 
+import com.ht.cloud.utils.DateUtil;
+
+import cn.hutool.core.date.TimeInterval;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -78,6 +84,29 @@ public class MatUtil {
          return matVo;
      }
      
+     public static void generateQuickView(String path,String outPath,int mSize,int sSzie) {
+         TimeInterval timer = DateUtil.timer();
+         MatVo rcMatVo = MatUtil.showDataQuickMat(path);
+         log.info("读取耗时：{}" ,timer.interval());
+//         timer = DateUtil.timer();
+         MatUtil.linearStretchWithData(rcMatVo,rcMatVo.getLineData(), 0.25, 255, 0.02,true);
+//         log.info("linear耗时：{}" ,timer.interval());
+         Mat dstMat = new Mat();
+         Mat merge = MatUtil.getMatByArray64(rcMatVo.getLineData(),CvType.CV_64F);
+         Imgproc.resize(merge, dstMat, new Size(mSize,mSize));
+         Imgcodecs.imwrite(outPath+".jpg",dstMat);
+         Mat thumbMat = new Mat();
+         Imgproc.resize(dstMat, thumbMat, new Size(sSzie,sSzie));
+         Imgcodecs.imwrite(outPath+"_thumb.jpg",thumbMat);
+         log.info("QuickView 生成耗时：{}" ,timer.interval());
+     }
+     
+     public static void main(String[] args) {
+         String path="F:\\satftp\\HN\\real_data\\HN0101_20220228213923_QTH\\CXZHSJ1\\0002\\HN01_001\\";
+         String outPath = path+"123123";
+         
+        generateQuickView(path+"HN01_001_01.tif", outPath, 5120, 2560);
+    }
      
      public static MatVo showDataQuickMat(String path) {
          MatVo matVo = new MatVo(path.substring(path.lastIndexOf(".tif")-3));

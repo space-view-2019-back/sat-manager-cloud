@@ -4,9 +4,11 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.crypto.digest.BCrypt;
 
 public class ArrayUtils extends ArrayUtil{
     
@@ -310,16 +312,7 @@ public class ArrayUtils extends ArrayUtil{
           }
          return c;
      }
-     
-     public static double[] transDoubleArrays(int[] d1) {
-         int m = d1.length;
-         double[] c =  new  double[m];
-         for (int i = 0; i < m; i++) {
-             c[i] = d1[i];
-         }
-         return c;
-     }
-     
+       
      public static double [][] mergeArray(double[][] src,double[][] tar) {
          int srcH = src.length,srcW = src[0].length,
              tarH = tar.length,tarW = tar[0].length;
@@ -528,9 +521,173 @@ public class ArrayUtils extends ArrayUtil{
          return ret;
      }
      
-     public static void test( int calcBandArray[]) {
-         calcBandArray[2] = 1;
+     public static int[][] splitData(int[] array,int len) {
+         int amount = array.length / len;
+         final int remainder = array.length % len;
+         if (remainder != 0) {
+             ++amount;
+         }
+         final int[][] arrays = new int[amount][];
+         int[] arr;
+         for (int i = 0; i < amount; i++) {
+             //不足则补0，保持长度一致
+             arr = new int[len];
+             if (i == amount - 1 && remainder != 0) {
+                 // 有剩余，按照实际长度创建
+                 System.arraycopy(array, i * len, arr, 0, remainder);
+             } else {
+                 System.arraycopy(array, i * len, arr, 0, len);
+             }
+             arrays[i] = arr;
+         }
+         return arrays;
      }
+     
+     public static short[][] splitData(short[] array,int len) {
+         int amount = array.length / len;
+         final int remainder = array.length % len;
+         if (remainder != 0) {
+             ++amount;
+         }
+         final short[][] arrays = new short[amount][];
+         short[] arr;
+         for (int i = 0; i < amount; i++) {
+             //不足则补0，保持长度一致
+             arr = new short[len];
+             if (i == amount - 1 && remainder != 0) {
+                 // 有剩余，按照实际长度创建
+                 System.arraycopy(array, i * len, arr, 0, remainder);
+             } else {
+                 System.arraycopy(array, i * len, arr, 0, len);
+             }
+             arrays[i] = arr;
+         }
+         return arrays;
+     }
+     
+    /**
+     * 从最右边开始填充数值
+     * @param dataArr
+     * @param datas
+     * @param syIndex
+     * @return
+     */
+     public static int pushFlipData(int[][] dataArr,int[][] datas,int syIndex) {
+         int x = datas.length,y = datas[0].length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             int sIndex = syIndex;
+             for (int yIndex = 0; yIndex < y; yIndex++) {
+                 sIndex--;
+                 if(sIndex >= 0) {
+                     try {
+                         dataArr[xIndex][sIndex] = datas[xIndex][yIndex];
+                     }catch (Exception e) {
+                        System.out.println(11111);
+                    }
+                 }else {
+                     //数值溢出，直接跳过
+                     break;
+                 }
+             }
+         }
+         return syIndex-datas[0].length;
+     }
+     
+     public static int pushData(int[][] dataArr,int[][] datas,int syIndex) {
+         int x = datas.length,y = datas[0].length,maxY = dataArr[0].length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             for (int yIndex = 0; yIndex < y; yIndex++) {
+                 if(syIndex+yIndex < maxY) {
+                     dataArr[xIndex][syIndex+yIndex] = datas[xIndex][yIndex];
+                 }
+             }
+         }
+         return syIndex+datas[0].length;
+     }
+     
+     public static int pushData(short[][] dataArr,short[][] datas,int syIndex) {
+         int x = datas.length,y = datas[0].length,maxY = dataArr[0].length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             for (int yIndex = 0; yIndex < y; yIndex++) {
+                 if(syIndex+yIndex < maxY) {
+                     dataArr[xIndex][syIndex+yIndex] = datas[xIndex][yIndex];
+                 }
+             }
+         }
+         return syIndex+datas[0].length;
+     }
+     
+     public static int pushFlipData(short[][] dataArr,short[][] datas,int syIndex) {
+         int x = datas.length,y = datas[0].length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             int sIndex = syIndex;
+             for (int yIndex = 0; yIndex < y; yIndex++) {
+                 sIndex--;
+                 if(sIndex >= 0) {
+                     try {
+                         dataArr[xIndex][sIndex] = datas[xIndex][yIndex];
+                     }catch (Exception e) {
+                        System.out.println(11111);
+                    }
+                 }else {
+                     //数值溢出，直接跳过
+                     break;
+                 }
+             }
+         }
+         return syIndex-datas[0].length;
+     }
+     
+     public static int pushFlipData(short[][] dataArr,short[] datas,int syIndex,int length) {
+         int x = dataArr.length,dataCount = 0,dataLength = datas.length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             int sIndex = syIndex;
+             if(dataCount >= dataLength) {
+                 break;
+             }
+             for (int yIndex = 0; yIndex < length; yIndex++) {
+                 sIndex--;
+                 dataCount++;
+                 if(sIndex >= 0) {
+                     try {
+                         dataArr[xIndex][sIndex] = datas[dataLength-dataCount];
+                     }catch (Exception e) {
+                         dataArr[xIndex][sIndex] = 0;
+                    }
+                 }else {
+                     //数值溢出，直接跳过
+                     break;
+                 }
+             }
+         }
+         return syIndex-length;
+     }
+     
+     public static int pushFlipData(int[][] dataArr,int[] datas,int syIndex,int length) {
+         int x = dataArr.length,dataCount = 0,dataLength = datas.length;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             int sIndex = syIndex;
+             if(dataCount >= dataLength) {
+                 break;
+             }
+             for (int yIndex = 0; yIndex < length; yIndex++) {
+                 sIndex--;
+                 dataCount++;
+                 if(sIndex >= 0) {
+                     try {
+                         dataArr[xIndex][sIndex] = datas[dataLength-dataCount];
+                     }catch (Exception e) {
+                         dataArr[xIndex][sIndex] = 0;
+                    }
+                 }else {
+                     //数值溢出，直接跳过
+                     break;
+                 }
+             }
+         }
+         return syIndex-length;
+     }
+     
      
      
      public static double[] histogramCalc(double[][] data,double ratio) {
@@ -614,34 +771,15 @@ public class ArrayUtils extends ArrayUtil{
      }
      
      public static void main(String[] args) throws Exception {
-         int calcBandArray[] = {1,2,3,4,5,6,7};
-         
-        System.out.println(JacksonUtil.toJsonString(calcBandArray));
-        test(calcBandArray);
-        System.out.println(JacksonUtil.toJsonString(calcBandArray));
-         
-         BigDecimal []  t2= {BigDecimal.valueOf(1), BigDecimal.valueOf(2), BigDecimal.valueOf(2)};
-         
-         BigDecimal []  t3= {new BigDecimal(1),new BigDecimal(5)};
-         
-         
-         BigDecimal [][] t4= {{BigDecimal.valueOf(1),BigDecimal.valueOf(2)},
-             {BigDecimal.valueOf(3),BigDecimal.valueOf(4)}};
-         
-         System.out.println(JacksonUtil.toJsonString(t3));
-         BigDecimal [] t3C = new BigDecimal[2];
-         System.arraycopy(t3, 0, t3C, 0, 2);
-         System.out.println(JacksonUtil.toJsonString(t3C));
-         t3C[1] = BigDecimal.valueOf(8);
-         System.out.println(JacksonUtil.toJsonString(t3C));
-         System.out.println(JacksonUtil.toJsonString(t3));
-         
-//         String str = "[[-0.12813824  0.99175452  0.00023109] [-0.99178486 -0.12815217  0.00208524] [ 0.00210034  0.00000808  0.99999781]]";
-//         pythonArrayTrans(str);
-//         System.out.println(JacksonUtil.toJsonString(ArrayUtils.sub(calcBandArray, 0, 7)));
-//         String strs = JacksonUtil.toJsonString(binarySearch(t2, BigDecimal.valueOf(2)));
-//         System.out.println(strs);
-//         System.out.println(Math.pow(2, 2));
+         int[] datas = {1,2,3,4,5,6,7,8};
+         int[][] sData =  splitData(datas, 4);
+         int[][] testData =  new int[4][7];
+         int index =testData[0].length;
+         System.out.println(JacksonUtil.toJsonString(sData));
+         index = pushFlipData(testData, datas, index,4);
+         System.out.println(JacksonUtil.toJsonString(testData));
+         index = pushFlipData(testData, datas, index,4);
+         System.out.println(BCrypt.hashpw("123456"));
     }
 
 }

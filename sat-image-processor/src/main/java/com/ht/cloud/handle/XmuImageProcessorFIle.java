@@ -995,9 +995,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         data.setSatellite(getSatellite().getEnName());
         data.setTaskID(fileInfo.getTaskId());
         data.setXmlName(bandDataInfo.getTiffInfo().getSubFolder().concat(".xml"));
-        data.setReceiveStation(data.getXmlName().substring(data.getXmlName().lastIndexOf("_")+1));
+        data.setReceiveStation(fileInfo.getStation());
         data.setFrameIndexofTask(String.valueOf(bandDataInfo.getImageCount()));
-        data.setImageName(bandDataInfo.getTiffInfo().getTiffName());
+        data.setImageName(bandDataInfo.getTiffInfo().getSubFolder());
         data.setProductID(data.getSatellite());
         
         Integer centerIndex = bandDataInfo.getTiffInfo().getHeight()/2 +CALC_LINE;
@@ -1120,7 +1120,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()));
         String absolutePath = bandDataInfo.getTiffInfo().getPath();
         if(StringUtils.isNotBlank(fileInfo.getDownloadPath())) {
-            absolutePath = bandDataInfo.getTiffInfo().getPath().replace(fileInfo.getDownloadPath(), StringUtils.EMPTY);
+            absolutePath = bandDataInfo.getTiffInfo().getPath().replace(new File(fileInfo.getDownloadPath()).getParent(), StringUtils.EMPTY);
         }
         asyncSendOrderly(new ReleaseGeoInfo(getSatellite().getId(),  bandDataInfo.getTiffInfo().getPath(), bandDataInfo.getTiffInfo().getTiffName(),absolutePath));
         return latLonList;

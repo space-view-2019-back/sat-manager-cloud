@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
     /**
      * 重复高度
      */
-    private Integer repeatHeight;
+    private Integer repeatHeight = 0;
     
     /**
      * 宽
@@ -35,7 +35,7 @@ import lombok.NoArgsConstructor;
     /**
      * 重复高度
      */
-    private Integer sRepeatHeight;
+    private Integer sRepeatHeight = 0;
     
     
     /**

@@ -205,6 +205,25 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         }
         return byteArray;
     }
+    
+    /**
+     * 十六进制转倒叙byte数组
+     */
+    public static byte[] hexToFlipBytes(String hexString) {
+        hexString = hexString.toLowerCase();
+        int index = 0,byteLength = hexString.length() >> 1;
+        final byte[] byteArray = new byte[byteLength];
+        for (int i = 0; i < hexString.length(); i++) {
+            if (index > hexString.length() - 1) {
+                return byteArray;
+            }
+            byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
+            byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
+            byteArray[byteLength-i-1] = (byte) (highDit << 4 | lowDit);
+            index += 2;
+        }
+        return byteArray;
+    }
 
     /**
      * hex To byte array byte[].

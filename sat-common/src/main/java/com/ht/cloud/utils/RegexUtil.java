@@ -43,4 +43,13 @@ public class RegexUtil {
         }
         return list.toArray(new String[0]);
     }
+    
+    public static List<Integer> getPosList(String regex, String data) {
+        Matcher matcher = getMatcher(regex, data);
+        List<Integer> posList = new ArrayList<>();
+        while (matcher.find()) {
+            posList.add(matcher.start());
+        }
+        return posList;
+    }
 }

@@ -21,7 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
@@ -177,7 +179,10 @@ public class DataTransmissionController {
             station.setLatitude(0.0D);
         }
 
-        return CommonResponse.success();
+        Map<String,Object> retMap = new HashMap<>();
+        retMap.put("dataId", transmissionTask.getId());
+        retMap.put("station", station.getEnName());
+        return CommonResponse.success(retMap);
     }
     
     @Autowired

@@ -59,6 +59,50 @@ public class CalculateUtil {
 
         return decryptedDataSB.toString();
     }
+    
+    
+    /**
+     * 十六进制字符串多字节异或
+     *
+     * @param xorContent 双字节异或的内容,十六进制
+     * @param xorKey     被字节异或的字符串,十六进制
+     */
+    public static String xor8ByteHex(String xorContent, String xorKey) {
+        /* 大量字符串拼接用StringBuilder优化效率 */
+        StringBuilder decryptedDataSB = new StringBuilder();
+
+        int index = 0;
+        int len = xorContent.length();
+        int stepLen = xorKey.length();// 被字节异或字符串长度
+
+        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
+        Long xorValue1 = Long.parseLong(tripleXorHexValue.substring(0,8), 16),
+             xorValue2 = Long.parseLong(tripleXorHexValue.substring(8), 16);
+        while (index < len) {
+            if (index + stepLen > len) {
+                if (index == len) {
+                    continue;
+                }
+                stepLen = (len - index);
+                if(stepLen > 8) {
+                    xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, 8), 16);
+                    xorValue2 = Long.parseLong(tripleXorHexValue.substring(8, stepLen), 16);
+                }else {
+                    xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
+                }
+            }
+            // 截取需要计算的字节字符串
+            String calcByte = xorContent.substring(index, index + stepLen);
+            if(stepLen > 8) {
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0,8), 16) ^ xorValue1, 8));
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(8), 16) ^ xorValue2, stepLen-8));
+            }else {
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0,stepLen), 16) ^ xorValue1, 8));
+            }
+            index += stepLen;
+        }
+        return decryptedDataSB.toString();
+    }
 
     /**
      * 十六进制字符串多字节异或
