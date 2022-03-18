@@ -166,7 +166,9 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByString")
-    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
+    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId,
+                                              @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime insertTime, Integer interval,
+                                              Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket) {
         BSatellite satellite = this.satelliteService.getById(satelliteId);
 
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
@@ -189,26 +191,38 @@ public class TelemetryFrameController {
         }
 
         try {
+            /* 设置是否星时校准 */
             DEnumerate needCorrectTimeEnum = enumerateService.lambdaQuery()
                     .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedCorrectTime")
-                    .eq(DEnumerate::getStatus, 1).one();
-            Boolean needCorrectTime = false;
-            if (null != needCorrectTimeEnum) {
-                needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
+                    .eq(DEnumerate::getStatus, 1)
+                    .one();
+            if (ObjectUtil.isNull(needCorrectTime)) {
+                needCorrectTime = false;
+                if (ObjectUtil.isNotNull(needCorrectTimeEnum)) {
+                    needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
+                }
             }
+            /* 设置是否健康判读 */
             DEnumerate needHealthCheckEnum = enumerateService.lambdaQuery()
                     .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedHealthCheck")
-                    .eq(DEnumerate::getStatus, 1).one();
-            Boolean needHealthCheck = false;
-            if (null != needHealthCheckEnum) {
-                needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
+                    .eq(DEnumerate::getStatus, 1)
+                    .one();
+            if (ObjectUtil.isNull(needHealthCheck)) {
+                needHealthCheck = false;
+                if (ObjectUtil.isNotNull(needHealthCheckEnum)) {
+                    needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
+                }
             }
+            /* 设置是WebSocket推送 */
             DEnumerate needPushByWebSocketEnum = enumerateService.lambdaQuery()
                     .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedPushByWebSocket")
-                    .eq(DEnumerate::getStatus, 1).one();
-            Boolean needPushByWebSocket = false;
-            if (null != needPushByWebSocketEnum) {
-                needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
+                    .eq(DEnumerate::getStatus, 1)
+                    .one();
+            if (ObjectUtil.isNull(needPushByWebSocket)) {
+                needPushByWebSocket = false;
+                if (ObjectUtil.isNotNull(needPushByWebSocketEnum)) {
+                    needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
+                }
             }
 
             for (String telemetryFrame : telemetryFrameList) {
@@ -234,7 +248,7 @@ public class TelemetryFrameController {
             int available = fileInputStream.available();
             byte[] bytes = new byte[available];
             fileInputStream.read(bytes);
-            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, insertTime, interval);
+            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, insertTime, interval, null, null, null);
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
@@ -279,7 +293,7 @@ public class TelemetryFrameController {
         for (BFrameData frameData : frameDataList) {
             LocalDateTime insertTime = frameData.getInsertTime();
             String frame = frameData.getFrameData();
-            telemetryFrameController.playBackByString(satelliteId, frame, telemetryPlanId, insertTime, 0);
+            telemetryFrameController.playBackByString(satelliteId, frame, telemetryPlanId, insertTime, 0, null, null, null);
             ThreadUtil.safeSleep(interval);
         }
         return CommonResponse.success();

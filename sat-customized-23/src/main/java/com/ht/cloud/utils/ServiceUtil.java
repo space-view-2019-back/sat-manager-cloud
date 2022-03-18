@@ -23,9 +23,6 @@ public class ServiceUtil {
     public IRedisService redisService;
 
     @Autowired
-    public IRocketMQService rocketMQService;
-
-    @Autowired
     public IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired

@@ -113,9 +113,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 BTelemetryFormat.class
         );
         /* 输出解析日志 */
-        String logInfo = String.format("%s开始解析遥测帧%s", this.satellite.getCnName(), frame);
-        log.info(logInfo);
-        SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
+        log.info(String.format("%s开始解析遥测帧%s", this.satellite.getCnName(), frame));
 
         /* 获取配置 */
         String frameConfig = this.telemetryFormat.getFrameConfig();

@@ -2,12 +2,15 @@ package com.ht.cloud.service.impl;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.service.IGateWayService;
+import com.ht.cloud.utils.DateUtil;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
+
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -60,6 +63,30 @@ public class GatewayServiceImplI implements IGateWayService {
         map.add("obsFilePath", obsFilePath);
         map.add("telemetryPlanId", String.valueOf(telemetryPlanId));
         map.add("interval", String.valueOf(interval));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Authorization", token);
+        HttpEntity<Object> request = new HttpEntity<>(map, headers);
+
+        RestTemplate restTemplate = new RestTemplate();
+        return restTemplate.postForObject(url, request, CommonResponse.class);
+    }
+
+    @Override
+    public CommonResponse<Object> playBackString(Long satelliteId, String frameData, Long telemetryPlanId,
+                                                 LocalDateTime insertTime, Integer interval,
+                                                 Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket) {
+        String url = String.format("%s/sat-telemetry/telemetryFrame/playBackObsDat", this.gateWayUrl);
+
+        MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
+        map.add("satelliteId", String.valueOf(satelliteId));
+        map.add("frameData", frameData);
+        map.add("telemetryPlanId", String.valueOf(telemetryPlanId));
+        map.add("insertTime", DateUtil.formatByDefault(insertTime));
+        map.add("interval", String.valueOf(interval));
+        map.add("needCorrectTime", String.valueOf(needCorrectTime));
+        map.add("needHealthCheck", String.valueOf(needHealthCheck));
+        map.add("needPushByWebSocket", String.valueOf(needPushByWebSocket));
 
         HttpHeaders headers = new HttpHeaders();
         headers.add("Authorization", token);

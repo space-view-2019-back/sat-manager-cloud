@@ -112,7 +112,7 @@ public class SatTelemetryApplicationTests {
         int count = 0;
         while ((s = br.readLine()) != null) {//使用readLine方法，一次读一行
             log.info("=======当前解析遥测帧计数：" + (++count) + "=========");
-            telemetryFrameController.playBackByString(11L, s, 1427990783569518594L, null, 0);
+            telemetryFrameController.playBackByString(11L, s, 1427990783569518594L, null, 0, null, null, null);
 
             System.out.println("遥测帧解析入库耗时：" + timer.intervalSecond() + "s");
         }
@@ -129,7 +129,7 @@ public class SatTelemetryApplicationTests {
         AtomicInteger count = new AtomicInteger();
         frameDataList.forEach(frameData -> {
             log.info("=======当前解析遥测帧计数：" + (count.incrementAndGet()) + "=========");
-            telemetryFrameController.playBackByString(8L, frameData.getFrameData(), 1427990783569518594L, null, 0);
+            telemetryFrameController.playBackByString(8L, frameData.getFrameData(), 1427990783569518594L, null, 0, null, null, null);
         });
     }
 
@@ -209,13 +209,15 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void testQuery() {
-        Long[] paramIds = {1352055667669733376L};
-        LocalDateTime start = DateUtil.toLocalDateTime("2021-12-25 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2022-01-26 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        List<BParamData> dataList = tdBParamDataService.query(1L, paramIds, 1, 1, start, end);
-        log.info(dataList.toString());
+        TimeInterval timer = DateUtil.timer();
+        Long[] paramIds = {1401213470677925888L, 1401213384988295168L, 1401213411735371776L, 1401213431540875264L, 1401213387643289600L, 1401213496879742976L, 1401213526567026688L, 1401213410552578048L, 1401213459126812672L, 1401213501401202688L};
+        LocalDateTime start = DateUtil.toLocalDateTime("2022-02-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime end = DateUtil.toLocalDateTime("2022-04-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+        List<BParamData> dataList = tdBParamDataService.query(9L, paramIds, 1, 1, start, end);
+        // log.info(dataList.toString());
+        log.info("参数查询耗时:{}", timer.intervalMs());
 
-        paramDataController.queryLatest(1L, new String[]{"ZB209"});
+        // paramDataController.queryLatest(1L, new String[]{"ZB209"});
     }
 
     @Test

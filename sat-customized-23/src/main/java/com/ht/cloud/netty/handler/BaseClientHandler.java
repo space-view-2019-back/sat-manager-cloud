@@ -3,9 +3,8 @@ package com.ht.cloud.netty.handler;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
-import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.cache.NettyCacheUtil;
@@ -142,9 +141,13 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 }
 
                 /* 实时遥测帧数据发送到遥测微服务解析 */
-                log.info("{}数传帧{}中含有遥测帧,已发送到遥测解析微服务", this.client.getProviderTcp().getTcpDesc(), frame);
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, frame, NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), true, true, true);
-                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                log.info("{}数传帧{}中含有遥测帧,准备发送到遥测解析微服务...", this.client.getProviderTcp().getTcpDesc(), frame);
+                CommonResponse<Object> response = ServiceUtil.serviceUtil.gateWayService.playBackString(satelliteId, frame,
+                        NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(), 0,
+                        true, true, true);
+                if (response.isStatus()) {
+                    log.info("{}数传帧{}中遥测帧成功发送到遥测解析微服务！！！", this.client.getProviderTcp().getTcpDesc(), frame);
+                }
             }
 
             /* 数传帧解析 */
