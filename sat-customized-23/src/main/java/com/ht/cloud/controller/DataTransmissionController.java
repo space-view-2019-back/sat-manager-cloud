@@ -8,6 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.extra.ftp.AbstractFtp;
+import cn.hutool.extra.ftp.FtpMode;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
@@ -347,7 +348,7 @@ public class DataTransmissionController {
             BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
             try {
                 /* 上传数据到FTP */
-                AbstractFtp ftp = FtpUtil.create(ftpConfig);
+                AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
                 ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
                 FtpUtil.close(ftp);
             } catch (Exception e) {
@@ -602,7 +603,7 @@ public class DataTransmissionController {
             BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
             try {
                 /* 上传数据到FTP */
-                AbstractFtp ftp = FtpUtil.create(ftpConfig);
+                AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
                 ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
                 FtpUtil.close(ftp);
             } catch (Exception e) {

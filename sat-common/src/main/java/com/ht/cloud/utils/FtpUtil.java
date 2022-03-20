@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.Ftp;
 import cn.hutool.extra.ftp.FtpConfig;
+import cn.hutool.extra.ftp.FtpMode;
 import cn.hutool.extra.ssh.Sftp;
 import com.ht.cloud.entity.BFtpConfig;
 
@@ -34,6 +35,17 @@ public class FtpUtil {
         } else {
             throw new RuntimeException("ftp端口错误！");
         }
+    }
+
+    /**
+     * @param ftpConfig b_ftp_config表数据
+     */
+    public static Ftp createFtp(BFtpConfig ftpConfig, FtpMode ftpMode) {
+        String host = ftpConfig.getHost();
+        Integer port = ftpConfig.getPort();
+        String username = ftpConfig.getFtpUser();
+        String password = ftpConfig.getFtpPwd();
+        return new Ftp(new FtpConfig(host, port, username, password, StandardCharsets.UTF_8), ftpMode);
     }
 
     /**

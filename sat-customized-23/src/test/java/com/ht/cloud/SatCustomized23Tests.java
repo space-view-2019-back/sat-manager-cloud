@@ -1,12 +1,16 @@
 package com.ht.cloud;
 
+import cn.hutool.extra.ftp.AbstractFtp;
+import cn.hutool.extra.ftp.FtpMode;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.FtpUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
@@ -17,10 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
+import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -45,6 +46,16 @@ public class SatCustomized23Tests {
 
     @Autowired
     private DataTransmissionController dataTransmissionController;
+
+    @Test
+    public void testFtpUpload() {
+        File file = new File("E:\\Download\\新建文本文档.txt");
+        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
+        /* 上传数据到FTP */
+        AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
+        ftp.upload(ftpConfig.getUploadPath(), file);
+        FtpUtil.close(ftp);
+    }
 
     /**
      * 数传文件处理
