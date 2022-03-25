@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
@@ -16,8 +15,8 @@ import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HnHandleTypeEnum;
-import com.ht.cloud.handle.thread.HnImageThread;
-import com.ht.cloud.handle.thread.factory.ThreadPoolBlockingQueue;
+import com.ht.cloud.handle.thread.Hn1ImageThread;
+import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -211,7 +210,7 @@ public class Hn01ImageProcessor extends ImageProcessor{
             IMAGE_COUNT++;
             log.info("add one thread {}",IMAGE_COUNT);
             BandDataInfo bandDataInfo =  getBandInfo();
-            ThreadPoolBlockingQueue.getInstance().execute(new HnImageThread(bandDataInfo, imageConfig, satellite, IMAGE_INDEX));
+            BlockingQueueThreadPool.getInstance().execute(new Hn1ImageThread(bandDataInfo, imageConfig, satellite, IMAGE_INDEX));
         }
     }
 

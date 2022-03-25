@@ -18,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PythonHttpUtil {
     
-    static private String HTTP_URL="http://127.0.0.1:8798/";
+    static private String HTTP_URL="http://127.0.0.1:8711/";
     
     public static void initReqUrl(String url) {
         HTTP_URL = url;
@@ -83,8 +83,7 @@ public class PythonHttpUtil {
         HttpResponse response = httpRequest.execute();
         if (response.isOk()) {
             String ret = response.body();
-            log.info("UTL#{} 接口返回耗时 {} ms",httpRequest.getUrl(),timer.interval());
-//            log.info("接口返回#{} 耗时 {} ms", ret, timer.interval());
+//            log.info("UTL#{} 接口返回耗时 {} ms",httpRequest.getUrl(),timer.interval());
             try {
                 return JacksonUtil.parseObject(ret, classType);
             } catch (Exception e) {

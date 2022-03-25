@@ -1,11 +1,14 @@
 package com.ht.cloud.util;
 
+import java.io.File;
+
 import javax.annotation.PostConstruct;
 
 import org.opencv.core.Core;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
@@ -23,10 +26,13 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil util;
+    public static ServiceUtil instance;
 
     @Autowired
     public IRedisService redisService;
+    
+    @Autowired
+    public IBStationService stationService;
 
     @Autowired
     public IDEnumerateService enumerateService;
@@ -34,17 +40,30 @@ public class ServiceUtil {
     @Autowired
     public RocketMQService rocketMQService;
     
+    public String tempPath = "";
+    
     @PostConstruct
     public void init() {
-        util = this;
+        instance = this;
+        initTempPath();
+    }
+    
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempPath= tempFile.getParent();
+            tempFile.deleteOnExit();
+        }catch (Exception e) {
+           log.error(e.getMessage(),e);
+        }
     }
 
     public static IRedisService getRedisService() {
-        return ServiceUtil.util.redisService;
+        return ServiceUtil.instance.redisService;
     }
 
     public static IDEnumerateService getEnumerateService() {
-        return ServiceUtil.util.enumerateService;
+        return ServiceUtil.instance.enumerateService;
     }
     
     public static void loadOpencv() {

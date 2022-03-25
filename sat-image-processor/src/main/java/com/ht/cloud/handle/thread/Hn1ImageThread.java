@@ -21,6 +21,7 @@ import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
 import com.ht.cloud.util.ArrayUtils;
 import com.ht.cloud.util.FileUtils;
 import com.ht.cloud.util.MatUtil;
@@ -35,7 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @NoArgsConstructor
-public class HnImageThread extends Thread {
+public class Hn1ImageThread extends Thread {
 
     private BandDataInfo bandDataInfo;
 
@@ -45,7 +46,7 @@ public class HnImageThread extends Thread {
 
     private int random = 0, TRANS_DATA_LENGTH = 1024;
 
-    public HnImageThread(BandDataInfo bandDataInfo, ImageConfig imageConfig, BSatellite satellite, int random) {
+    public Hn1ImageThread(BandDataInfo bandDataInfo, ImageConfig imageConfig, BSatellite satellite, int random) {
         super();
         this.bandDataInfo = bandDataInfo;
         this.imageConfig = imageConfig;
@@ -114,27 +115,16 @@ public class HnImageThread extends Thread {
         band.delete();
         dataset.delete();
         oDriver.delete();
-        log.info("图片生成完成=>>{},耗时{}S",bandDataInfo.getTiffInfo().getTiffPath(),timer.intervalSecond());
+        log.info("TIFF图片生成完成=>>{},耗时{}S",bandDataInfo.getTiffInfo().getTiffPath(),timer.intervalSecond());
     
-        MatUtil.generateQuickView(bandDataInfo.getTiffInfo().getTiffPath(), 
-            bandDataInfo.getTiffInfo().getPath().concat(bandDataInfo.getTiffInfo().getSubFolder())
-            ,5120,1024);
+        BlockingQueueThreadPool.getBlock1().execute(()->{
+            MatUtil.generateQuickView(bandDataInfo.getTiffInfo().getTiffPath(), 
+                bandDataInfo.getTiffInfo().getPath().concat(bandDataInfo.getTiffInfo().getSubFolder())
+                ,5120,1024);
+        });
     }
 
     private void generateTiff(Band band, short[][] pushImageData, BandDataInfo bandDataInfo) {
-        // imageCount++;
-        // gdal.AllRegister();
-        // gdal.SetConfigOption("GDAL_FILENAME_IS_UTF8","YES");
-        // org.gdal.gdal.Driver oDriver = gdal.GetDriverByName( "GTiff");
-        // Dataset dataset = oDriver.Create("F:\\satftp\\HN\\data\\test\\"+imageCount+".tif", 23360, 512, 1,
-        // gdalconst.GDT_Int16);
-        // Band band = dataset.GetRasterBand(1);// 波段 (色彩)
-        // // 参数说明： 起始x 起始y x数量(行) y数量(列) 数据类型 数组
-        // for (int index = 0; index < pushImageData.length; index++) {
-        // band.WriteRaster(0, index, 23360, 1, pushImageData[index]);
-        // }
-        // dataset.delete();
-        // oDriver.delete();
         int totalIndex = pushImageData.length;
         for (int index = 0; index < totalIndex; index++) {
             // 参数说明： 起始x 起始y x数量(行) y数量(列) 数据类型 数组

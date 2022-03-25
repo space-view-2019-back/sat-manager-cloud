@@ -101,6 +101,20 @@ public class MatUtil {
          log.info("QuickView 生成耗时：{}" ,timer.interval());
      }
      
+     public static void generateQuickViewSingle(String path,String outPath,int width,int height) {
+         TimeInterval timer = DateUtil.timer();
+         MatVo rcMatVo = MatUtil.showDataQuickMat(path);
+         log.info("读取耗时：{}" ,timer.interval());
+//         timer = DateUtil.timer();
+         MatUtil.linearStretchWithData(rcMatVo,rcMatVo.getLineData(), 0.25, 255, 0.02,true);
+//         log.info("linear耗时：{}" ,timer.interval());
+         Mat dstMat = new Mat();
+         Mat merge = MatUtil.getMatByArray64(rcMatVo.getLineData(),CvType.CV_64F);
+         Imgproc.resize(merge, dstMat, new Size(width,height));
+         Imgcodecs.imwrite(outPath+".jpg",dstMat);
+         log.info("QuickView 生成耗时：{}" ,timer.interval());
+     }
+     
      public static void main(String[] args) {
          String path="F:\\satftp\\HN\\real_data\\HN0101_20220228213923_QTH\\CXZHSJ1\\0002\\HN01_001\\";
          String outPath = path+"123123";

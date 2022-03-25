@@ -23,7 +23,7 @@ import lombok.NoArgsConstructor;
    
    private Long dataId;
    
-   private String station;
+   private Long stationId;
    
     public DataTransFileInfo(Long satelliteId, String sroucePath, String fileName, String outPath) {
         super();

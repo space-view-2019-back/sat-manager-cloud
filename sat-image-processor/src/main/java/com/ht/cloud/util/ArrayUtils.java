@@ -4,11 +4,9 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 
-import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 
 import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.crypto.digest.BCrypt;
 
 public class ArrayUtils extends ArrayUtil{
     
@@ -638,6 +636,26 @@ public class ArrayUtils extends ArrayUtil{
          return syIndex-datas[0].length;
      }
      
+     public static void pushRowFlipData(short[][] dataArr,short[][] datas,int sxIndex) {
+         int x = datas.length,y = datas[0].length-1;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             for (int yIndex = y; yIndex > -1; yIndex--) {
+                 dataArr[sxIndex][yIndex] = datas[xIndex][yIndex];
+             }
+             sxIndex++;
+         }
+     }
+     
+     public static void pushRowFlipData(int[][] dataArr,int[][] datas,int sxIndex) {
+         int x = datas.length,y = datas[0].length-1;
+         for (int xIndex = 0; xIndex < x; xIndex++) {
+             for (int yIndex = y; yIndex > -1; yIndex--) {
+                 dataArr[sxIndex][yIndex] = datas[xIndex][yIndex];
+             }
+             sxIndex++;
+         }
+     }
+     
      public static int pushFlipData(short[][] dataArr,short[] datas,int syIndex,int length) {
          int x = dataArr.length,dataCount = 0,dataLength = datas.length;
          for (int xIndex = 0; xIndex < x; xIndex++) {
@@ -773,13 +791,14 @@ public class ArrayUtils extends ArrayUtil{
      public static void main(String[] args) throws Exception {
          int[] datas = {1,2,3,4,5,6,7,8};
          int[][] sData =  splitData(datas, 4);
-         int[][] testData =  new int[4][7];
+         int[][] testData =  new int[4][4];
          int index =testData[0].length;
          System.out.println(JacksonUtil.toJsonString(sData));
-         index = pushFlipData(testData, datas, index,4);
+         pushRowFlipData(testData, sData, 0);
+         
          System.out.println(JacksonUtil.toJsonString(testData));
-         index = pushFlipData(testData, datas, index,4);
-         System.out.println(BCrypt.hashpw("123456"));
+//         index = pushFlipData(testData, datas, index,4);
+//         System.out.println(BCrypt.hashpw("123456"));
     }
 
 }

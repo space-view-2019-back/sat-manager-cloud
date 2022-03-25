@@ -26,16 +26,19 @@ import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTaskData;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
@@ -77,6 +80,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IBSecretkeyService secretkeyService;
+    
+    @Autowired
+    private IBTaskDataService taskDataService;
 
     @Override
     public BSatellite getEntityBySatelliteId(Long satelliteId) {
@@ -228,12 +234,14 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         String bucketFilePath = "plan_frame_dat/" + frameDatFileName;
         log.info("遥测dat写入完成,开始上传至OBS##{}",bucketFilePath);
         HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, tempFile);
-        log.info("{}上传完成",bucketFilePath);
+        log.info("{}上传完成,开始写入任务数据表",bucketFilePath);
         //dat信息更新
-        telemetryPlanService.lambdaUpdate()
-            .set(BTelemetryPlan::getDatFilePath, bucketFilePath)
-            .set(BTelemetryPlan::getDatFileSize, FileUtil.size(tempFile)).set(BTelemetryPlan::getDatFileParseFlag, 2)
-            .eq(BTelemetryPlan::getId, planInfo.getId()).update();
+        
+        BTaskData data = new BTaskData(1, frameDatFileName,
+            FileUtil.size(tempFile),2, null, bucketFilePath, 3, LocalDateTime.now(),  LocalDateTime.now(), TaskTypeEnum.TELEMETRY_PLAN.getType(), planInfo.getId());
+        data.setSatelliteId(planInfo.getSatelliteId());
+        taskDataService.save(data);
+        
         log.info("{} ##dat信息更新完成",planInfo.getId());
         //删除临时文件
         tempFile.deleteOnExit();

@@ -1099,7 +1099,7 @@ public class XmuImageProcessor extends ImageProcessor{
     }
     
     public void asyncSendOrderly(ReleaseGeoInfo ety) {
-        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
+        ServiceUtil.instance.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
     }
     
     /**

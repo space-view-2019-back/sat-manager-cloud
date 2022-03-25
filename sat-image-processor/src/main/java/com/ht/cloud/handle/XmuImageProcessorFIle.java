@@ -59,6 +59,7 @@ import com.ht.cloud.bo.SensorData;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.util.AlignBlock;
 import com.ht.cloud.util.ArrayUtils;
 import com.ht.cloud.util.BigDecimalUtil;
@@ -102,7 +103,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     
     private  Map<Boolean,Map<Integer,Integer>> cameraStartRowMap = new HashMap<>();
     
-    private  String cacheHexData = null;
+    private  String cacheHexData = null,stationName = "";
     
     //波段号,存储每个数据包的波段数据
     private  Map<Integer, Map<Integer,BandDataInfo>> bandDataMap = new HashMap<>();
@@ -326,6 +327,15 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         }
         cameraStartRowMap.put(isCameraA, cameraA);
         cameraStartRowMap.put(!isCameraA, cameraB);
+        stationName ="unknown";
+        if(!ObjectUtil.isEmpty(fileInfo.getStationId())) {
+            BStation staEty =   ServiceUtil.instance.stationService.getById(fileInfo.getStationId());
+            if(!ObjectUtil.isEmpty(staEty)) {
+                stationName = staEty.getEnName();
+            }
+        }
+        
+        
     }
     
     public static byte[] trans16Bytes(byte[] btyeArr) {
@@ -995,7 +1005,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         data.setSatellite(getSatellite().getEnName());
         data.setTaskID(fileInfo.getTaskId());
         data.setXmlName(bandDataInfo.getTiffInfo().getSubFolder().concat(".xml"));
-        data.setReceiveStation(fileInfo.getStation());
+        data.setReceiveStation(stationName);
         data.setFrameIndexofTask(String.valueOf(bandDataInfo.getImageCount()));
         data.setImageName(bandDataInfo.getTiffInfo().getSubFolder());
         data.setProductID(data.getSatellite());
@@ -1127,7 +1137,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
     }
     
     public void asyncSendOrderly(ReleaseGeoInfo ety) {
-        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
+        ServiceUtil.instance.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_GEO_MSG,ety);
     }
     
     /**
