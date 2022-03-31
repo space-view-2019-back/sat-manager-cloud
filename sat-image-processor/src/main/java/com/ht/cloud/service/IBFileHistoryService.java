@@ -14,5 +14,4 @@ import com.baomidou.mybatisplus.extension.service.IService;
 public interface IBFileHistoryService extends IService<BFileHistory> {
 
     void scanFtpFile();
-
 }

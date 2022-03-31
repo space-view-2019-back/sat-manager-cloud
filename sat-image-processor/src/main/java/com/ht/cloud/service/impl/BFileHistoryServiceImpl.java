@@ -52,9 +52,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
 
     @Autowired
     private IBFtpConfigService ftpConfigService;
-
-    @Autowired
-    private IBFileHistoryService fileHistoryService;
     
     @Autowired
     private IBStationService stationService;
@@ -130,7 +127,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             String fileSrcPath = ftpConfig.getDownloadPath() + File.separator + fileVo.getFileName();
                             generateDataTask(fileVo, ftpConfig, fileSrcPath);
                             redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME,key,fileVo.getUpdateTime());
-                            log.info("{} 保存文件#{}至数据管理",ftpConfig.getName(),fileVo.getFileName());
                         }
                     }
                     ftp.close();
@@ -172,6 +168,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             FileUtil.size(new File(fileSrcPath)),1, ftpConfig.getId(), fileSrcPath, 0, LocalDateTime.now(),  LocalDateTime.now(), TaskTypeEnum.DATA_TRANSMISSION_TASK.getType(), transmissionTasks.get(0).getId());
         data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
         taskDataService.save(data);
+        log.info("{} 保存文件#{}至数据管理",ftpConfig.getName(),fileVo.getFileName());
     }
-    
 }
