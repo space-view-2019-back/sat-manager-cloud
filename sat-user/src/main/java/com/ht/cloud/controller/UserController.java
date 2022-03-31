@@ -1,33 +1,87 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
-import cn.hutool.crypto.digest.BCrypt;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
+import org.apache.commons.beanutils.ConvertUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.alibaba.druid.util.StringUtils;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BConstellation;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.entity.RRolePermission;
+import com.ht.cloud.entity.RUserApplication;
+import com.ht.cloud.entity.RUserParamPermission;
+import com.ht.cloud.entity.RUserRole;
+import com.ht.cloud.entity.RUserSatellite;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.entity.SPermission;
+import com.ht.cloud.entity.SRole;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.lifecycle.RunAtStart;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.beanutils.ConvertUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.*;
+import com.ht.cloud.service.IBConstellationService;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBPackageService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRRolePermissionService;
+import com.ht.cloud.service.IRUserApplicationService;
+import com.ht.cloud.service.IRUserParamPermissionService;
+import com.ht.cloud.service.IRUserRoleService;
+import com.ht.cloud.service.IRUserSatelliteService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISMenuService;
+import com.ht.cloud.service.ISPermissionService;
+import com.ht.cloud.service.ISRoleService;
+import com.ht.cloud.service.ISServiceLogService;
+import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 
-import javax.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ZipUtil;
+import cn.hutool.crypto.digest.BCrypt;
+import cn.hutool.http.HttpUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -119,6 +173,47 @@ public class UserController {
             return CommonResponse.error("用户创建失败，已存在用户名相同的用户！");
         }
         return CommonResponse.success(user);
+    }
+    
+    
+    @RequestMapping("/getPlatToken")
+    public CommonResponse<Object> getPlatToken(HttpServletRequest request) {
+        DEnumerate reqEnumCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
+        if(ObjectUtil.isEmpty(reqEnumCfg)) {
+            return  CommonResponse.error("数据平台配置错误");
+        }
+        String roken = AuthUtil.getUserToken(request);
+        //数据平台内置签名
+        String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
+        Map<String, Object> paramMap = new HashMap<>();
+        paramMap.put("token", roken);
+        paramMap.put("sign", sign);
+        paramMap.put("grant_type", "other_platfrom");
+        paramMap.put("client_id", "platform");
+        paramMap.put("client_secret", "plat_secret");
+        try {
+            String reqRet = HttpUtil.post(reqEnumCfg.getValue(), paramMap);
+            JSONObject jsonObj = JSONObject.parseObject(reqRet);
+            return CommonResponse.success(jsonObj.getJSONObject("info").getString("token"));
+        }catch (Exception e) {
+           log.error(e.getMessage(),e);
+        }
+        return  CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
+    }
+    
+    public static void main(String[] args) {
+        String roken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH-crlxv97KsXkhie9j3d5tpHl0F8zCfgJ_iOngKgp8qY_mAhP8hhZfigNevvZyuvEtkIxPC2ArsB4YRALg3_ZTn0YSkAxvKD6tjFJQfstsFiGlZYjNZ9ugZ1yoxETFgCifs7ABweFhSz5L3mOM_v0dnSB7VfmVNRqzjwrmPYrnse8Ygjczw2VOpcAipJv7wu8mAAeWqGotfVX8GNDZv5eVIM1RsSPVVzld2CUwmR8HgzB17F6pcQuY_UlUmsfKlpowwZ_gmYzeLIT_Kf301MUDgbTmH6hy5esbrYcLNln5bQ8svL1j-1SA";
+        //数据平台内置签名
+        String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
+        Map<String, Object> paramMap = new HashMap<>();
+        paramMap.put("token", roken);
+        paramMap.put("sign", sign);
+        paramMap.put("grant_type", "other_platfrom");
+        paramMap.put("client_id", "platform");
+        paramMap.put("client_secret", "plat_secret");
+        String reqRet = HttpUtil.post("http://192.168.10.106:7896/oauth/token", paramMap);
+        JSONObject jsonObj = JSONObject.parseObject(reqRet);
+        System.out.println(jsonObj.getJSONObject("info").getString("token"));
     }
 
     /**
