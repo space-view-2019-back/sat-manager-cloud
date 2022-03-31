@@ -74,6 +74,12 @@ public class RocketMQGlobalConstant {
     public static  final String CONSUMER_RELEASE_GEO_MSG = "consumer_release_geo_msg";
     
     /**
+     * AIS数据推送渠道号
+     */
+    public static  final String TOPIC_RELEASE_AIS_MSG = "topic_release_ais_msg";
+    public static  final String CONSUMER_RELEASE_AIS_MSG = "consumer_release_ais_msg";
+    
+    /**
      * 数传解析文件推送渠道号
      */
     public static  final String TOPIC_DATA_TRANS_FILE = "topic_data_trans_file";
