@@ -26,13 +26,16 @@ public class AuthUtil {
      * @return 用户对象，其中包含用户ID
      */
     public static SUser getUserInfo(HttpServletRequest request) {
+        return getUserInfo(getUserToken(request));
+    }
+    
+    public static String getUserToken(HttpServletRequest request) {
         String token = request.getHeader(AuthConstant.JWT_TOKEN_HEADER);
         if (StrUtil.isEmpty(token)) {
             return null;
         }
         /* 若用户登录直接放行 */
-        String realToken = token.replace(AuthConstant.JWT_TOKEN_PREFIX, "");
-        return getUserInfo(realToken);
+        return token.replace(AuthConstant.JWT_TOKEN_PREFIX, "");
     }
     
     /**
@@ -41,6 +44,9 @@ public class AuthUtil {
      * @return 用户对象，其中包含用户ID
      */
     public static SUser getUserInfo(String token) {
+        if(token == null) {
+           return null; 
+        }
         JWSObject jwsObject = null;
         try {
             jwsObject = JWSObject.parse(token);
