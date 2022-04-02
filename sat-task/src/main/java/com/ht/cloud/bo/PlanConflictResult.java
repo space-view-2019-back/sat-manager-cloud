@@ -1,6 +1,7 @@
 package com.ht.cloud.bo;
 
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BImagingTask;
 import com.ht.cloud.entity.BTelemetryPlan;
 import lombok.Data;
 
@@ -40,4 +41,9 @@ public class PlanConflictResult {
      * 冲突数传任务
      */
     private List<BDataTransmissionTask> dataTransmissionTasks = new ArrayList<>();
+
+    /**
+     * 冲突成像任务
+     */
+    private List<BImagingTask> imagingTasks = new ArrayList<>();
 }

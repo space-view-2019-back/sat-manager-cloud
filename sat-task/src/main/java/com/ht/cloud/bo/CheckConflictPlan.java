@@ -24,6 +24,7 @@ public class CheckConflictPlan {
      * 类型类型
      * 1-测控
      * 2-数传
+     * 3-成像
      */
     private Integer type;
 

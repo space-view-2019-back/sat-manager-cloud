@@ -133,6 +133,11 @@ public class BSatellite implements Serializable {
     private Double verticalAngle;
 
     /**
+     * 视场最大侧摆角（正负）
+     */
+    private Double maxYawAngle;
+
+    /**
      * 卫星识别码
      */
     private String signCode;

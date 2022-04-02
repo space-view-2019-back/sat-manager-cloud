@@ -18,6 +18,11 @@ import java.util.Map;
 public class DataTransmissionTaskEditVO {
 
     /**
+     * 前端预设的雪花id
+     */
+    private Long presetId;
+
+    /**
      * 数传任务对象
      */
     private BDataTransmissionTask dataTransmissionTask;

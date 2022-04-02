@@ -150,6 +150,11 @@ public class DataTransmissionTaskController {
         if (ObjectUtil.isNull(taskId)) {
             // 为任务赋予一个id
             task.setId(IdUtil.getSnowflake(0, 0).nextId());
+            // 如果有预设的id使用预设id
+            Long presetId = taskEditVO.getPresetId();
+            if (ObjectUtil.isNotNull(presetId)) {
+                task.setId(presetId);
+            }
             // 判断是否需要生成指令
             if (ObjectUtil.isNotNull(instructionTemplateId)) {
                 this.generateTaskInstructions(task, instructionTemplate, templateOptions);

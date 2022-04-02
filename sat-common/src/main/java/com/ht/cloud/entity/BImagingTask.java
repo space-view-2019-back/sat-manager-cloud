@@ -123,6 +123,11 @@ public class BImagingTask implements Serializable {
     private Double pitchAngle;
 
     /**
+     * 关联的数传任务id，对应b_data_transmission_task表，id之间逗号分割
+     */
+    private String dataTransmissionTaskIds;
+
+    /**
      * 对应上注指令测控圈次
      */
     @TableField(exist = false)

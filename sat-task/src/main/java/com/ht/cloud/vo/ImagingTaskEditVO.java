@@ -18,6 +18,11 @@ import java.util.Map;
 public class ImagingTaskEditVO {
 
     /**
+     * 前端预设的雪花id
+     */
+    private Long presetId;
+
+    /**
      * BImagingTask对象
      */
     private BImagingTask imagingTask;

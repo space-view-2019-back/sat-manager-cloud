@@ -9,10 +9,7 @@ import com.ht.cloud.bo.CheckConflictPlan;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.PlanConflictResult;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
@@ -37,9 +34,6 @@ import java.util.*;
 @RequestMapping("/taskPlan")
 public class TaskPlanController {
     @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-    @Autowired
     private IBStationService stationService;
 
     @Autowired
@@ -49,7 +43,13 @@ public class TaskPlanController {
     private ISUserService userService;
 
     @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Autowired
+    private IBImagingTaskService imagingTaskService;
 
     @Resource
     private IRedisService redisService;
@@ -272,6 +272,24 @@ public class TaskPlanController {
 
         PlanConflictResult conflictResult = new PlanConflictResult();
         conflictResult.setKey(planKey);
+
+        /* 若任务类型为成像任务 */
+        if (type == 3) {
+            // 检测是否存在冲突的成像任务
+            List<BImagingTask> conflictingPlans = this.imagingTaskService.lambdaQuery()
+                    .and(i -> i.between(BImagingTask::getScheduledEndTime, planedStartTime, planedEndTime)
+                            .or(i1 -> i1.between(BImagingTask::getScheduledStartTime, planedStartTime, planedEndTime))
+                            .or(i2 -> i2.le(BImagingTask::getScheduledStartTime, planedStartTime).ge(BImagingTask::getScheduledEndTime, planedEndTime)))
+                    .list();
+            if (CollectionUtil.isNotEmpty(conflictingPlans)) {
+                conflictResult.setIsConflicting(true);
+                conflictResult.setImagingTasks(conflictingPlans);
+                conflictResult.setConflictDescription("当前任务与其他任务存在冲突！");
+            }
+            return CommonResponse.success(conflictResult);
+        }
+
+
         /* 同站点是否与测控圈次存在时间冲突 */
         List<BTelemetryPlan> conflictingPlans = this.telemetryPlanService.lambdaQuery()
                 .eq(BTelemetryPlan::getSendStationId, stationId)
@@ -302,7 +320,7 @@ public class TaskPlanController {
             return CommonResponse.success(conflictResult);
         }
 
-        /* 能到这的是数传、成像任务 */
+        /* 能到这的是数传任务 */
         Long satelliteId = plan.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
         if (type == 2) {

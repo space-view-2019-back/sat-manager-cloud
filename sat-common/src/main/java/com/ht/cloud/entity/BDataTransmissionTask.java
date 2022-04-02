@@ -139,6 +139,11 @@ public class BDataTransmissionTask implements Serializable {
     private Long satelliteId;
 
     /**
+     * 关联的成像任务id，对应b_imaging_task表，id之间逗号分割
+     */
+    private String imagingTaskIds;
+
+    /**
      * 任务实际开始时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
