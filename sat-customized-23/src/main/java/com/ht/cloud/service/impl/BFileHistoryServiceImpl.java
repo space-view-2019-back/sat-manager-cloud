@@ -110,7 +110,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         //redis 没有缓存最后处理时间，拿最近文件记录的插入时间作为缓存
                         if(ObjectUtil.isEmpty(cacheFileTime)) {
                             BFileHistory dbHistory =  fileHistoryService.lambdaQuery().eq(BFileHistory::getFtpId, ftpConfig.getId()).eq(BFileHistory::getStatus, 4).orderByDesc(BFileHistory::getInsertTime).last("limit 1 offset 0").one();
-                            if(ObjectUtil.isNotEmpty(cacheFileTime)) {
+                            if(ObjectUtil.isNotEmpty(dbHistory)) {
                                 cacheFileTime =  dbHistory.getInsertTime().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
                                 redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key,cacheFileTime.toString());
                             }
