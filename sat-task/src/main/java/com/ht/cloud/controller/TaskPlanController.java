@@ -277,6 +277,7 @@ public class TaskPlanController {
         if (type == 3) {
             // 检测是否存在冲突的成像任务
             List<BImagingTask> conflictingPlans = this.imagingTaskService.lambdaQuery()
+                    .eq(BImagingTask::getSatelliteId, plan.getSatelliteId())
                     .and(i -> i.between(BImagingTask::getScheduledEndTime, planedStartTime, planedEndTime)
                             .or(i1 -> i1.between(BImagingTask::getScheduledStartTime, planedStartTime, planedEndTime))
                             .or(i2 -> i2.le(BImagingTask::getScheduledStartTime, planedStartTime).ge(BImagingTask::getScheduledEndTime, planedEndTime)))
