@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import java.io.File;
 import java.io.FileInputStream;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -104,12 +105,18 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath)); 
                         }
                         files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
-                        String key = ftpConfig.getType().concat(ftpConfig.getProviderId().toString());
+                        String key = ftpConfig.getType().concat(ftpConfig.getId().toString());
                         Object cacheFileTime = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key);
-                        Long startTime = cacheFileTime == null ? 0L : Long.valueOf(cacheFileTime.toString());
-                        if (startTime > 0) {
-                            log.info("redis 缓存最后处理时间：{}", DateUtil.formatByDefault(startTime));
+                        //redis 没有缓存最后处理时间，拿最近文件记录的插入时间作为缓存
+                        if(ObjectUtil.isEmpty(cacheFileTime)) {
+                            BFileHistory dbHistory =  fileHistoryService.lambdaQuery().eq(BFileHistory::getFtpId, ftpConfig.getId()).eq(BFileHistory::getStatus, 4).orderByDesc(BFileHistory::getInsertTime).last("limit 1 offset 0").one();
+                            if(ObjectUtil.isNotEmpty(cacheFileTime)) {
+                                cacheFileTime =  dbHistory.getInsertTime().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
+                                redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key,cacheFileTime.toString());
+                            }
                         }
+                        Long startTime = Long.valueOf(cacheFileTime.toString());
+                        log.info("redis 缓存最后处理时间：{}", DateUtil.formatByDefault(startTime));
                         List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime)
                             .filter(fileVo->{
                                 String timeCacheKey  = String.format(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME_CACHE, fileVo.getFileName());
@@ -326,4 +333,5 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             }
         }
     }
+    
 }
