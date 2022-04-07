@@ -22,8 +22,4 @@ public interface STelemetryPlanInstructionLogMapper extends BaseMapper<STelemetr
     @Select("select * from s_telemetry_plan_instruction_log ${ew.customSqlSegment}")
     List<STelemetryPlanInstructionLog> listWithInstruction(
             @Param(Constants.WRAPPER) Wrapper<STelemetryPlanInstructionLog> wrapper);
-
-    void createSatelliteIdListPartitionTable(Integer satelliteId);
-
-    void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String startTime, String endTime);
 }

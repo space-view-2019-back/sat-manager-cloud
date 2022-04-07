@@ -12,10 +12,5 @@ import com.ht.cloud.entity.BParamData;
  * @since 2021-03-19
  */
 public interface BParamDataMapper extends BaseMapper<BParamData> {
-    /**
-     * 根据卫星ID实现b_param_data表分区
-     *
-     * @param satelliteId
-     */
-    void createSatelliteIdListPartitionTable(Long satelliteId);
+
 }

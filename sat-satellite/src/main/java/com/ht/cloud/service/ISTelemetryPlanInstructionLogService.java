@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 
 /**
  * <p>
@@ -12,9 +12,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2021-04-19
  */
 public interface ISTelemetryPlanInstructionLogService extends IService<STelemetryPlanInstructionLog> {
-
-    void saveIntoPartition(STelemetryPlanInstructionLog instructionLog);
-
-    void createSatelliteIdListPartitionTable(Integer satelliteId);
 
 }

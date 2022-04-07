@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamDataMapper;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IBParamDataService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 
@@ -19,16 +18,4 @@ import org.springframework.stereotype.Service;
 @Service
 public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamData> implements IBParamDataService {
 
-    @Autowired
-    private BParamDataMapper bParamDataMapper;
-
-    @Override
-    public void createSatelliteIdListPartitionTable(Long satelliteId) {
-        try {
-            bParamDataMapper.createSatelliteIdListPartitionTable(satelliteId);
-            log.debug("创建表名为b_param_data_" + satelliteId + "的分区");
-        } catch (Exception e) {
-            log.error("ERROR：创建表名为b_param_data_" + satelliteId + "的分区失败！", e);
-        }
-    }
 }

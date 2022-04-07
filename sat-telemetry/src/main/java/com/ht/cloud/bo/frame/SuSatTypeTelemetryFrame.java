@@ -415,7 +415,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
         String logInfo = String.format("%s帧%s拆包成功，共拆出%s个包：%s", this.satellite.getCnName(), this.frame, pkgDescList.size(), pkgDescList);
         log.info(logInfo);
-        SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
+        // SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
     }
 
     /**

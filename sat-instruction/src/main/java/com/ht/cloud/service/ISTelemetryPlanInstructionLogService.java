@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import org.apache.ibatis.annotations.Param;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -19,10 +18,4 @@ import java.util.List;
  */
 public interface ISTelemetryPlanInstructionLogService extends IService<STelemetryPlanInstructionLog> {
     List<STelemetryPlanInstructionLog> listWithInstruction(@Param(Constants.WRAPPER) Wrapper<STelemetryPlanInstructionLog> wrapper);
-
-    boolean saveIntoPartition(STelemetryPlanInstructionLog entity);
-
-    void createSatelliteIdListPartitionTable(Integer satelliteId);
-
-    void createInsertTimeRangePartitionTable(Long satelliteId, LocalDateTime startTime);
 }

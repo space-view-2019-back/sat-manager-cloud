@@ -47,9 +47,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBCurvePointService curvePointService;
 
     @Autowired
-    private IBFrameDataService frameDataService;
-
-    @Autowired
     private IBSatelliteService satelliteService;
 
     @Autowired
@@ -63,9 +60,6 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        /* 为pg库b_frame_data表创建分区 */
-        // this.partitionBFrameDataTable();
-
         /* 缓存热点数据到Redis */
         this.cacheBSatellites();
         this.cacheBTelemetryFormats();
@@ -77,15 +71,6 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheThermistor();
         this.cacheTemperatureRules();
         this.cacheFrameExpireTime();
-    }
-
-    /**
-     * 为pg库b_frame_data表创建分区
-     */
-    public void partitionBFrameDataTable() {
-        satelliteService.list().forEach(sat -> {
-            frameDataService.createSatelliteIdListPartitionTable(sat.getId());
-        });
     }
 
     /**

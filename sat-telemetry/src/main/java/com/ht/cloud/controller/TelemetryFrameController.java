@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
@@ -78,6 +79,42 @@ public class TelemetryFrameController {
         List<BFrameData> frameDataList = this.tdFrameDataService.query(satelliteId, timeType, searchTimeRange[0], searchTimeRange[1]);
 
         return CommonResponse.success(frameDataList);
+    }
+
+    /**
+     * 获取对应测控圈次的遥测帧质量
+     *
+     * @param planId 测控圈次id
+     */
+    @RequestMapping(value = "/getFrameQuality")
+    public CommonResponse<?> getFrameQuality(@RequestParam Long planId) {
+        if (ObjectUtil.isNull(planId)) {
+            return CommonResponse.validateError("传入的测控圈次id不能为空!");
+        }
+
+        BTelemetryPlan plan = this.telemetryPlanService.getById(planId);
+
+        /* 若圈次不存在，返回空数据 */
+        if (ObjectUtil.isNull(plan)) {
+            return CommonResponse.validateError("测控圈次不存在!");
+        }
+
+        LocalDateTime actualStartTime = plan.getActualStartTime();
+        LocalDateTime queryStartTime = ObjectUtil.isEmpty(actualStartTime) ? plan.getScheduledStartTime().minusMinutes(5) : actualStartTime;
+        LocalDateTime actualEndTime = plan.getActualEndTime();
+        LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
+        List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), 2, queryStartTime, queryEndTime);
+
+        long totalCount = frameDataList.size();
+        long rightCount = frameDataList.stream().filter(BFrameData::getIsValid).count();
+        long errorCount = totalCount - rightCount;
+
+        Map<String, Long> quality = new HashMap<String, Long>() {{
+            put("totalCount", totalCount);
+            put("rightCount", rightCount);
+            put("errorCount", errorCount);
+        }};
+        return CommonResponse.success(quality);
     }
 
     /**

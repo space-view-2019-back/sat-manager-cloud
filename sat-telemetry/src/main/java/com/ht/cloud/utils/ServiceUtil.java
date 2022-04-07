@@ -1,6 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IBTelemetryFormatService;
 import com.ht.cloud.service.IRedisService;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -23,9 +22,6 @@ public class ServiceUtil {
 
     @Autowired
     public IBTelemetryFormatService telemetryFormatService;
-
-    @Autowired
-    public IBFrameDataService frameDataService;
 
     @Autowired
     public IRedisService redisService;

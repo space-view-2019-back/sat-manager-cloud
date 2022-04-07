@@ -12,7 +12,7 @@ import com.ht.cloud.entity.BParamData;
  * @since 2021-03-19
  */
 public interface IBParamDataService extends IService<BParamData> {
-    void createSatelliteIdListPartitionTable(Long satelliteId);
+
 }
 
 

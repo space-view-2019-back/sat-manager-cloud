@@ -13,9 +13,4 @@ import com.ht.cloud.entity.BParamData;
  */
 public interface IBParamDataService extends IService<BParamData> {
 
-    void createSatelliteIdListPartitionTable(Long satelliteId);
-
-
-    void createSatelliteIdParamIdListPartitionTable(Long satelliteId, Long paramId);
-
 }

@@ -1,17 +1,12 @@
 package com.ht.cloud.dao.mapper;
 
-import java.util.List;
-
-import org.apache.ibatis.annotations.One;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Result;
-import org.apache.ibatis.annotations.Results;
-import org.apache.ibatis.annotations.Select;
-
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import org.apache.ibatis.annotations.*;
+
+import java.util.List;
 
 /**
  * <p>
@@ -29,8 +24,4 @@ public interface STelemetryPlanInstructionLogMapper extends BaseMapper<STelemetr
     })
     @Select("select * from s_telemetry_plan_instruction_log ${ew.customSqlSegment}")
     List<STelemetryPlanInstructionLog> listWithInstruction(@Param(Constants.WRAPPER) Wrapper<STelemetryPlanInstructionLog> wrapper);
-
-    void createSatelliteIdListPartitionTable(Long satelliteId);
-
-    void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String startTime, String endTime);
 }

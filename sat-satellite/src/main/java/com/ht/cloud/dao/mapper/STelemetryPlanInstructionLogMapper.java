@@ -1,11 +1,11 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
  * @author LJH
@@ -13,7 +13,4 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface STelemetryPlanInstructionLogMapper extends BaseMapper<STelemetryPlanInstructionLog> {
 
-   //void createSatelliteIdListPartitionTable(Integer satelliteId);
-
-   //void createInsertTimeRangePartitionTable(Long satelliteId, String tableInfo, String beginRangeStr, String endRangeStr);
 }

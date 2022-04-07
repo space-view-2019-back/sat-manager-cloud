@@ -42,18 +42,6 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getParamRuleEtyCache();
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
-        this.partitionBParamDataTable();
-    }
-
-
-    /**
-     * 为pg库b_param_data表创建分区
-     */
-    public void partitionBParamDataTable() {
-        satelliteService.list().forEach(sat -> {
-            paramDataService.createSatelliteIdListPartitionTable(sat.getId());
-        });
-        log.info("b_param_data表分区完成！");
     }
 
     /**

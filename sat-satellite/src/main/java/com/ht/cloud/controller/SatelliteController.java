@@ -307,9 +307,6 @@ public class SatelliteController {
             bSatellite.setHealthDesc("健康");
             bSatellite.setStatus(true);
             satelliteService.save(bSatellite);
-            //为新增卫星和参数创建新的数据库表
-            partitionBParamDataTable();
-            partitionBParamDataParamIdTable();
         } else {
             satelliteService.saveOrUpdate(bSatellite);
         }
@@ -381,21 +378,4 @@ public class SatelliteController {
         return CommonResponse.success(channelMap);
     }
 
-    /**
-     * 为pg库b_param_data表创建分区
-     */
-    public void partitionBParamDataTable() {
-        satelliteService.list().forEach(sat -> {
-            paramDataService.createSatelliteIdListPartitionTable(sat.getId());
-        });
-    }
-
-    /**
-     * 为pg库b_param_data表创建satellite_paramid分区
-     */
-    public void partitionBParamDataParamIdTable() {
-        paramService.list().forEach(param -> {
-            paramDataService.createSatelliteIdParamIdListPartitionTable(param.getSatelliteId(), param.getId());
-        });
-    }
 }

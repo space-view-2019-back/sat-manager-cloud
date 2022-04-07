@@ -64,6 +64,13 @@ public class BParamData implements Serializable {
     private LocalDateTime satelliteTime;
 
     /**
+     * 校准后星上时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private LocalDateTime correctedSatelliteTime;
+
+
+    /**
      * 入库时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")

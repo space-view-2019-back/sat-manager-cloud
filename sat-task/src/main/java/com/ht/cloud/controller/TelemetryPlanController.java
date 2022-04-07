@@ -78,9 +78,6 @@ public class TelemetryPlanController {
 
     private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
 
-    @Autowired
-    private IBFrameDataService frameDataService;
-
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
     public CommonResponse<Object> saveBatch(HttpServletRequest request, String task) {
         LinkedList<TaskPlanVo> taskPlanList = JacksonUtil.parseObject(task, new TypeReference<LinkedList<TaskPlanVo>>() {
@@ -550,32 +547,6 @@ public class TelemetryPlanController {
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         return CommonResponse.success(dataList);
-    }
-
-    /**
-     * 获取对应测控圈次的遥测帧质量
-     *
-     * @param id 测控圈次id
-     */
-    @RequestMapping(value = "/getFrameQuality")
-    public CommonResponse<?> getFrameQuality(@RequestParam Long id) {
-        if (id == null) {
-            return CommonResponse.validateError("传入的测控圈次id不能为空!");
-        }
-        int totalCount = this.frameDataService.lambdaQuery()
-                .eq(BFrameData::getTelemetryPlanId, id)
-                .count();
-        int rightCount = this.frameDataService.lambdaQuery()
-                .eq(BFrameData::getTelemetryPlanId, id)
-                .eq(BFrameData::getIsValid, true)
-                .count();
-        int errorCount = totalCount - rightCount;
-        Map<String, Integer> quality = new HashMap<String, Integer>() {{
-            put("totalCount", totalCount);
-            put("rightCount", rightCount);
-            put("errorCount", errorCount);
-        }};
-        return CommonResponse.success(quality);
     }
 
     /**
