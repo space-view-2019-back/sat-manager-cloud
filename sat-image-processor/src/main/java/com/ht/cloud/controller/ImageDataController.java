@@ -1,10 +1,8 @@
  package com.ht.cloud.controller;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,7 +29,7 @@ public class ImageDataController {
     private IRedisService redisService;
     
     @RequestMapping(value = "/handle")
-    public CommonResponse<Object> handle(DataTransFileInfo fileInfo) {
+    public CommonResponse<Object> handle(@RequestBody DataTransFileInfo fileInfo) {
         if (ObjectUtil.isEmpty(fileInfo)) {
             log.error("参数未空");
             return CommonResponse.error("参数未空");

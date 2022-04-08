@@ -246,10 +246,8 @@ public class DataTransmissionController {
         if( redisService.hasKey(reidsKey)) {
             return CommonResponse.success("正在处理");  
         }
-        
         BSatellite satellite = satelliteService.getById(taskData.getSatelliteId());
-        
-        String datPath = File.separator+"obsDat"+ File.separator+satellite.getEnName()+ File.separator;
+        String datPath = File.separator+"sat_data"+ File.separator+satellite.getEnName()+ File.separator;
         String downloadPath = datPath+taskData.getName();
         String outPath = downloadPath.substring(0,downloadPath.length()-4)+File.separator;
         
@@ -281,7 +279,12 @@ public class DataTransmissionController {
             if(taskData.getStatus() == 3) {
                 isSuccess = true;
                 taskId = taskData.getTaskId();
-                stationId = dataTransmissionTaskService.getById(taskId).getStationId();
+                BDataTransmissionTask taskEty =  dataTransmissionTaskService.getById(taskId);
+                if(ObjectUtil.isEmpty(taskEty)) {
+                    log.error("未匹配到数传任务{}",taskId);
+                    return;
+                }
+                stationId = taskEty.getStationId();
             }else {
                 //统一从OBS上下载
                 HWOBSUtil.multipartDownload("data-transmission-raw-data", taskData.getPath(), downloadPath);
@@ -311,27 +314,32 @@ public class DataTransmissionController {
             }
             List<String> imageChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("载荷") > -1).collect(Collectors.toList());
             List<String> aisChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("AIS") > -1).collect(Collectors.toList());
-            channelDatHandly(imageChannel, datPath, outPath, satellite, taskId, stationId, 1);
-            channelDatHandly(aisChannel, datPath, outPath, satellite, taskId, stationId, 0);
+            channelDatHandly(imageChannel, datPath, outPath, satellite, taskData, stationId, 1);
+            channelDatHandly(aisChannel, datPath, outPath, satellite, taskData, stationId, 0);
         });
         return CommonResponse.success();  
     }
     
-    private void channelDatHandly(List<String> dataChannels,String datPath,String outPath,BSatellite satellite,Long taskId,Long stationId, int type) {
+    private void channelDatHandly(List<String> dataChannels,String datPath,String outPath,BSatellite satellite,BTaskData taskData,Long stationId, int type) {
         if(CollectionUtil.isNotEmpty(dataChannels)) {
             dataChannels.forEach(channelName->{
                 String filePath = outPath+channelName+".dat";
                 File chekFile = new File(filePath);
                 if(FileUtil.size(chekFile) > 0) {
                     log.info("{} 推送至MQ {}",satellite.getEnName(),filePath);
-                    String subPath = PinyinUtil.getPinyin(channelName,"_");
-                    DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(),filePath,chekFile.getName(),outPath+subPath,taskId.toString());
+                    String subPath = PinyinUtil.getFirstLetter(channelName,"").toUpperCase();
+                    DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(),filePath,chekFile.getName(),outPath+subPath,taskData.getId().toString());
                     if(type ==1 ) {
                         pushInfo.setDownloadPath(datPath);
                         pushInfo.setStationId(stationId);
                         satImageProcessorServices.handleImageData(pushInfo);
                     }else {
+                        String bucketFilePath = filePath.substring(8).replaceAll("\\\\", "/");
+                        HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, chekFile);
+                        pushInfo.setSroucePath(bucketFilePath);
+                        pushInfo.setOutPath(filePath);
                         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
+                        chekFile.delete();
                     }
                 }else {
                     log.info("{} #{}文件大小为0，跳过",satellite.getEnName(),filePath);

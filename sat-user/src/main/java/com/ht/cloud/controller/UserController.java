@@ -185,12 +185,14 @@ public class UserController {
         String roken = AuthUtil.getUserToken(request);
         //数据平台内置签名
         String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
+        SUser user = userService.getById(AuthUtil.getUserInfo(roken).getId());
         Map<String, Object> paramMap = new HashMap<>();
+        paramMap.put("nick_name", user.getNickname());
         paramMap.put("token", roken);
         paramMap.put("sign", sign);
         paramMap.put("grant_type", "other_platfrom");
-        paramMap.put("client_id", "platform");
-        paramMap.put("client_secret", "plat_secret");
+        paramMap.put("client_id", "sat_manager");
+        paramMap.put("client_secret", "sat_secret");
         try {
             String reqRet = HttpUtil.post(reqEnumCfg.getValue(), paramMap);
             JSONObject jsonObj = JSONObject.parseObject(reqRet);
@@ -200,6 +202,7 @@ public class UserController {
         }
         return  CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
     }
+    
     
     /**
      * 查询当前登录用户的信息

@@ -1,5 +1,7 @@
  package com.ht.cloud.handle;
 
+import java.io.File;
+
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -28,6 +30,7 @@ public abstract class ImageProcessor extends Thread{
          }catch (Exception e) {
             log.error(e.getMessage(),e);
          }finally {
+             new File(fileInfo.getSroucePath()).delete();
              ServiceUtil.getRedisService().del(getRedisKey());
          }
      }

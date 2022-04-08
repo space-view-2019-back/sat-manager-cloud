@@ -94,7 +94,6 @@ public class Hn02ImageProcessor extends ImageProcessor{
     
     private InputStream in = null;
     
-    private String currModel = null;
     @Override
     public void startParse() {
         init();
@@ -121,13 +120,13 @@ public class Hn02ImageProcessor extends ImageProcessor{
                 if(hexData.length() < READ_SIZE*2) {
                     hexData = hexData.concat(addRead(READ_SIZE - (hexData.length() /2)));
                 }
-                currModel = StrUtil.subWithLength(hexData,4*2,2*2);
+                String currModel = StrUtil.subWithLength(hexData,4*2,2*2);
                 String hexInfoData = StrUtil.subWithLength(hexData,0,15*2);
                 validateCount(hexInfoData, currModel);
                 Integer compressionChip = Integer.parseInt(StrUtil.subWithLength(hexInfoData,8*2,2*1), 16)%4;
                 int validLength = Integer.parseInt(StrUtil.subWithLength(hexInfoData,9*2,2*2), 16);
                 String hexDtlData = StrUtil.subWithLength(hexData,15*2,validLength*2);
-                handleHexData(compressionChip,hexDtlData);
+                handleHexData(currModel,compressionChip,hexDtlData);
                 byteContent = new byte[READ_SIZE];
             }
         } catch (Exception e) {
@@ -147,22 +146,28 @@ public class Hn02ImageProcessor extends ImageProcessor{
        log.info("读取完成耗时 {} S....",timer.intervalSecond());
     }
     
-    private void handleHexData(int compressionChip, String hexDtlData) {
+    private void handleHexData(String currModel,int compressionChip, String hexDtlData) {
+        String modelKey = currModel + "_" + compressionChip;
+        StringBuilder dataBuff = builderMap.get(modelKey);
+        if (ObjectUtil.isEmpty(dataBuff)) {
+            dataBuff = new StringBuilder();
+            builderMap.put(modelKey, dataBuff);
+        }
+        dataBuff.append(hexDtlData);
         switch (currModel) {
             //推扫 JPEG2000压缩
             case "A0AA":
             case "50AA":
-//                handleHexDataIng(compressionChip,hexDtlData,AA0);
+                handleHexDataIng(currModel,compressionChip,dataBuff,AA0);
                 break;
-            
             //滑动 JPEG2000压缩
             case "A1AA":
             case "51AA":
-//                handleHexDataIng(compressionChip,hexDtlData,AA1);
+                handleHexDataIng(currModel,compressionChip,dataBuff,AA1);
                 break;
             default:
                 //视频 H.264压缩
-                handleHexDataIng(compressionChip,hexDtlData,A52);
+                handleHexDataIng(currModel,compressionChip,dataBuff,A52);
                 break;
         }
     }
@@ -173,22 +178,19 @@ public class Hn02ImageProcessor extends ImageProcessor{
         return HexUtil.bytesToHex(apendByteContent);
     }
     
-    private Map<Integer,StringBuilder>  builderMap = new HashMap<>();
+    private Map<String,StringBuilder>  builderMap = new HashMap<>();
     
     private Map<Integer,Integer> a5CountMap = new HashMap<>();
+    
+    
     
     /**
      * 解析出图像数据
      * @param compressionChip
      * @param hexData
      */
-    private void handleHexDataIng(int compressionChip,String hexData,int dataLength){
-        StringBuilder dataBuff = builderMap.get(compressionChip);
-        if(ObjectUtil.isEmpty(dataBuff)) {
-            dataBuff = new StringBuilder();
-            builderMap.put(compressionChip, dataBuff);
-        }
-       dataBuff.append(hexData);
+    private void handleHexDataIng(String currModel,int compressionChip,StringBuilder dataBuff,int dataLength){
+        
        List<Integer> posList = RegexUtil.getPosList(assistSyncHeader, dataBuff.toString());
        if(CollectionUtil.isNotEmpty(posList)) {
            if(posList.size() < 2) {
@@ -234,6 +236,12 @@ public class Hn02ImageProcessor extends ImageProcessor{
      * @param compressionChip
      */
     private void handleImageDataA5(String imageHexData,int compressionChip,int dataIndex) {
+        if(compressionChip == 0) {
+            log.info("==>>>{}",dataIndex);
+        }
+        if(dataIndex > 0) {
+            return;
+        }
         Integer cacheCount = a5CountMap.get(compressionChip);
         if(ObjectUtil.isNull(cacheCount)) {
             cacheCount = 0;
@@ -329,32 +337,33 @@ public class Hn02ImageProcessor extends ImageProcessor{
     }
     
     private StringBuilder imageAreaBuff = new StringBuilder();
-    
     private  List<String> hexDataList = new ArrayList<>();
-    
 
     /**
      * 
      * @param handleHexData
      */
     private void handleImageDataAA(String handleHexData){
-        /*imageAreaBuff.append(handleHexData);
+        imageAreaBuff.append(handleHexData);
         List<Integer> posList = RegexUtil.getPosList(imageSyncHeader1, imageAreaBuff.toString());
         posList.addAll(RegexUtil.getPosList(imageSyncHeader2, imageAreaBuff.toString()));
-        posList.sort((a,b)->{return a.compareTo(b);});
-        StringBuilder jpgData = new StringBuilder();
-        posList.forEach(pos->{
-            String imageData = imageAreaBuff.substring(pos, pos+1024);
-            String useXorKey = xorSyncHeader.equals(imageData.substring(0, 8)) ? XOR_KEY1:XOR_KEY2;
-            imageData = CalculateUtil.xor8ByteHex(imageData, useXorKey);
-            int endPos = imageData.indexOf(imageEndHeader);
-            if(endPos > -1) {
-                jpgData.append(imageData.substring(0,endPos+imageEndHeader.length()));
-                generateTiff(jpgData.toString());
-            }else {
-                jpgData.append(imageData);
-            }
-        });*/
+       if(CollectionUtil.isNotEmpty(posList)) {
+           posList.sort((a,b)->{return a.compareTo(b);});
+           StringBuilder jpgData = new StringBuilder();
+           posList.forEach(pos->{
+               String imageData = imageAreaBuff.substring(pos, pos+1024);
+               String useXorKey = xorSyncHeader.equals(imageData.substring(0, 8)) ? XOR_KEY1:XOR_KEY2;
+               imageData = CalculateUtil.xor8ByteHex(imageData, useXorKey);
+               int endPos = imageData.indexOf(imageEndHeader);
+               if(endPos > -1) {
+                   jpgData.append(imageData.substring(0,endPos+imageEndHeader.length()));
+                   generateTiff(jpgData.toString());
+               }else {
+                   jpgData.append(imageData);
+               }
+           });
+           imageAreaBuff.delete(posList.get(0), posList.get(posList.size()-1));
+       }
     }
 
     private void generateTiff(String handleHexData) {
