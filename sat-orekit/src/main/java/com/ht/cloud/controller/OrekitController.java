@@ -172,7 +172,7 @@ public class OrekitController {
                 return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
             }
             if (ObjectUtil.isNull(tle)) {
-                return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
+                return CommonResponse.error(String.format("%s卫星分析轨道为空！", satelliteCnName));
             }
             Double verticalAngle = satellite.getVerticalAngle();
             Double horizontalAngle = satellite.getHorizontalAngle();
@@ -219,6 +219,40 @@ public class OrekitController {
         }
 
         return CommonResponse.success(satIdVisibleDetailsMap);
+    }
+
+    /**
+     * 成像区域可见性分析批量
+     */
+    @PostMapping("/analyseAreaVisibilityWidelyBatch")
+    public CommonResponse<?> analyseAreaVisibilityWidelyBatch(@RequestBody List<AnalyseAreaVisibilityCondition> conditions) {
+        int size = conditions.size();
+        Map<String, Map<Long, List<AreaVisibleDetail>>> targetSatVisibleDetailMap = new HashMap<>();
+        CountDownLatch countDownLatch = new CountDownLatch(size);
+        final String[] errorMsg = {null};
+        for (AnalyseAreaVisibilityCondition condition : conditions) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                CommonResponse<?> response = analyseAreaVisibilityWidely(condition);
+                if (response.isStatus()) {
+                    targetSatVisibleDetailMap.put(condition.getKey(), (Map<Long, List<AreaVisibleDetail>>) response.getInfo());
+                } else {
+                    errorMsg[0] = response.getMsg();
+                }
+                countDownLatch.countDown();
+            });
+        }
+
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        if (StrUtil.isNotBlank(errorMsg[0])) {
+            return CommonResponse.error(errorMsg[0]);
+        }
+
+        return CommonResponse.success(targetSatVisibleDetailMap);
     }
 
     /**
@@ -315,6 +349,12 @@ public class OrekitController {
 
     @Data
     public static class AnalyseAreaVisibilityCondition {
+
+        /**
+         * 前端target对应的唯一id
+         */
+        private String key;
+
         private List<Long> satelliteIds;
 
         private Map<Long, BTle> satelliteIdTleMap;

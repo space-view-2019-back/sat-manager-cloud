@@ -6,7 +6,6 @@ import com.ht.cloud.bo.GeoJson;
 import com.ht.cloud.bo.GeoJsonFeature;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.exceptions.InvalidEventException;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
@@ -44,7 +43,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 
 /**
@@ -61,77 +59,18 @@ public class AreaVisibilityAnalysisUtil {
      *
      * @param target    成像目标的GeoJson
      * @param bTle      两行数
-     * @param startTime 预计开始时间
-     * @param endTime   预计结束时间
-     */
-    public static List<AreaVisibleDetail> smartAnalysis(Double yawAngle
-            , Double verticalAngle, Double horizontalAngle, GeoJson target, BTle bTle
-            , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
-        List<AreaVisibleDetail> roughDetails = roughAnalysis(target, bTle, startTime, endTime);
-        List<AreaVisibleDetail> results = new ArrayList<>();
-        CountDownLatch countDownLatch = new CountDownLatch(roughDetails.size());
-        roughDetails.forEach(roughDetail -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                LocalDateTime roughStartTime = roughDetail.getStartTime().minusHours(8).minusMinutes(10);
-                LocalDateTime roughEndTime = roughDetail.getEndTime().minusHours(8).plusMinutes(10);
-                List<AreaVisibleDetail> analysis = new ArrayList<>();
-                try {
-                    analysis = analysis(yawAngle, verticalAngle, horizontalAngle, target, bTle, roughStartTime, roughEndTime);
-                } catch (InvalidEventException e) {
-                    log.error("", e);
-                }
-                results.addAll(analysis);
-                countDownLatch.countDown();
-            });
-        });
-
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        return results.stream().sorted(Comparator.comparing(AreaVisibleDetail::getStartTime)).collect(Collectors.toList());
-    }
-
-    /**
-     * 区域目标分析（粗分析）
-     *
-     * @param target    成像目标的GeoJson
-     * @param bTle      两行数
-     * @param startTime 预计开始时间
-     * @param endTime   预计结束时间
+     * @param startTime 预计开始时间(UTC)
+     * @param endTime   预计结束时间(UTC)
      */
     public static List<AreaVisibleDetail> smartAnalysisWidely(Double yawAngle
             , Double verticalAngle, Double horizontalAngle, GeoJson target, BTle bTle
             , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
-        List<AreaVisibleDetail> roughDetails = roughAnalysis(target, bTle, startTime, endTime);
-        List<AreaVisibleDetail> results = new ArrayList<>();
-        CountDownLatch countDownLatch = new CountDownLatch(roughDetails.size());
         verticalAngle = verticalAngle + yawAngle * 2;
-        Double finalVerticalAngle = verticalAngle;
-        roughDetails.forEach(roughDetail -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                LocalDateTime roughStartTime = roughDetail.getStartTime().minusHours(8).minusMinutes(10);
-                LocalDateTime roughEndTime = roughDetail.getEndTime().minusHours(8).plusMinutes(10);
-                List<AreaVisibleDetail> analysis = new ArrayList<>();
-                try {
-                    analysis = analysis(0.0, finalVerticalAngle, horizontalAngle, target, bTle, roughStartTime, roughEndTime);
-                } catch (InvalidEventException e) {
-                    log.error("", e);
-                }
-                results.addAll(analysis);
-                countDownLatch.countDown();
-            });
-        });
-
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        return results.stream().sorted(Comparator.comparing(AreaVisibleDetail::getStartTime)).collect(Collectors.toList());
+        List<AreaVisibleDetail> roughDetails = roughAnalysis(verticalAngle, horizontalAngle, target, bTle, startTime, endTime);
+        return roughDetails
+                .stream()
+                .sorted(Comparator.comparing(AreaVisibleDetail::getStartTime))
+                .collect(Collectors.toList());
     }
 
 
@@ -143,8 +82,9 @@ public class AreaVisibilityAnalysisUtil {
      * @param startTime 预计开始时间
      * @param endTime   预计结束时间
      */
-    public static List<AreaVisibleDetail> roughAnalysis(GeoJson target, BTle bTle
-            , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
+    public static List<AreaVisibleDetail> roughAnalysis(Double verticalAngle, Double horizontalAngle,
+                                                        GeoJson target, BTle bTle,
+                                                        LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
         TimeInterval timer = DateUtil.timer();
         if (target.getFeatures().size() == 0) {
             throw new RuntimeException("成像目标点为空！");
@@ -180,14 +120,14 @@ public class AreaVisibilityAnalysisUtil {
 
         /* 设定成像视场 */
         FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(90 / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(90 / 2.0),
+                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
                 0.0);
 
-        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 90 / 2.0 * 7300.0)
-                .withMaxCheck(10)
-                .withThreshold(1)
-                // .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
+        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 4000.0)
+                .withMaxCheck(10.0)
+                .withThreshold(AbstractDetector.DEFAULT_THRESHOLD)
+                .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
                 .withHandler(new ContinueOnEvent<>());
 
         /* 从初始日期推演到最终日期 */
@@ -277,10 +217,10 @@ public class AreaVisibilityAnalysisUtil {
                 Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
                 0.0);
 
-        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 2 * 7300)
+        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 4000.0)
                 .withMaxCheck(2.0)
                 .withThreshold(AbstractDetector.DEFAULT_THRESHOLD)
-                // .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
+                .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
                 .withHandler(new ContinueOnEvent<>());
 
         /* 从初始日期推演到最终日期 */
@@ -349,8 +289,13 @@ public class AreaVisibilityAnalysisUtil {
 
                 /* 获取区域中心点 */
                 Double[] centerPoint = getCenterPoint(currentVisibleDetail.getStartArea(), currentVisibleDetail.getEndArea());
-                OpenWeatherUtil.CloudData cloudData = OpenWeatherUtil.getCloudData(startTime, centerPoint[1], centerPoint[0]);
-                currentVisibleDetail.setCloudData(cloudData);
+                try {
+                    OpenWeatherUtil.CloudData cloudData = OpenWeatherUtil.getCloudData(startTime, centerPoint[1], centerPoint[0]);
+                    currentVisibleDetail.setCloudData(cloudData);
+                } catch (Exception e) {
+                    log.error("云量数据获取失败！", e);
+                    currentVisibleDetail.setCloudData(null);
+                }
 
                 visibleDetails.add(currentVisibleDetail);
             }
@@ -556,7 +501,7 @@ public class AreaVisibilityAnalysisUtil {
             // log.info("细分析耗时{}ms，可见次数{}次", timer.intervalMs(), analysis.size());
 
             timer.restart();
-            analysis = AreaVisibilityAnalysisUtil.smartAnalysis(0.0, 21.157, 2.0, target, tle, DateUtil.toLocalDateTime("2021-09-08 00:00:00"), DateUtil.toLocalDateTime("2021-09-15 00:00:00"));
+            analysis = AreaVisibilityAnalysisUtil.smartAnalysisWidely(0.0, 21.157, 2.0, target, tle, DateUtil.toLocalDateTime("2021-09-08 00:00:00"), DateUtil.toLocalDateTime("2021-09-15 00:00:00"));
             AreaVisibilityAnalysisUtil.printAreaVisibleDetails(analysis);
             log.info("智能分析耗时{}ms，可见次数{}次", timer.intervalMs(), analysis.size());
         } catch (InvalidEventException e) {
