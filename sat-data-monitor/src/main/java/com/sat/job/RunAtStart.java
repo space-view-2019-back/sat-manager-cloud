@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -160,10 +161,12 @@ public class RunAtStart implements ApplicationRunner {
 	}
 
 	private void initFileHandleConfig() {
-		File cfgFile = new File(File.separator+"dat_monitor"+File.separator+"sys_cfg.txt");
-		String defCfg = "[{\"srcPath\":\"G:\\\\share\\\\xmu_dec\",\"satName\":\"xmu\",\"copyPath\":\"G:\\\\share\\\\xmu_dec\\\\test\",\"reg\":\"XMU_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat\",\"insSecond\":7200}]";
+	    String sourcePath = getSourcePath();
+		File cfgFile = new File(sourcePath+File.separator+"sys_cfg.txt");
+		log.info("加载配置文件{}",cfgFile.getPath());
+		String defCfg = "[{\"srcPath\":\"G:\\\\share\\\\xmu_dec\",\"satName\":\"XMU1\",\"copyPath\":\"G:\\\\share\\\\xmu_dec\\\\test\",\"reg\":\"XMU_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat\",\"insSecond\":7200}]";
 		if(!cfgFile.exists() || cfgFile.length() == 0 ) {
-			log.info("初始化配置文件》》》");
+			log.info("未找到配置文件，初始化配置文件》》》{}",cfgFile.getPath());
 			FileUtil.writeString(defCfg, cfgFile, CharsetUtil.UTF_8);
 		}
 		String sysCfg = FileUtil.readString(cfgFile, CharsetUtil.UTF_8);
@@ -203,15 +206,31 @@ public class RunAtStart implements ApplicationRunner {
 
 	private void initFileHandleTime() {
 		fileHandleList.forEach(fileHandle->{
-			File logFile = new File(File.separator+"dat_monitor"+File.separator+"log"+File.separator+fileHandle.getSatName()+"_log.txt");
+		    String sourcePath = getSourcePath();
+			File logFile = new File(sourcePath+File.separator+"log"+File.separator+fileHandle.getSatName()+"_log.txt");
+			log.info("加载日志文件{}",logFile.getPath());
 			if(!logFile.exists()
 					|| logFile.length() == 0) {
-				log.info("{} 文件日志写入",fileHandle.getSatName());
+				log.info("{} 未找到日志文件，初始化日志文件》》》{}",fileHandle.getSatName(),logFile.getPath());
 				FileUtil.writeString(LocalDateTimeUtil.formatNormal(LocalDateTime.now().minusDays(15)), logFile, CharsetUtil.UTF_8);
 			}
 			logPathMap.put(fileHandle.getSatName(), logFile);
 			log.info("{} 文件日志加载完成",fileHandle.getSatName());
 		});
 	}
-
+	
+	private String getSourcePath() {
+	    String path =   this.getClass().getProtectionDomain().getCodeSource().getLocation().getPath();
+	    log.info("程序路径》》》{}",path);
+	    path = path.replaceAll("file:", "");
+	    int jarIndex = path.indexOf(".jar");
+	    if(jarIndex > -1) {
+	        path = path.substring(1,jarIndex);
+	        log.info("jar路径》》》{}",path);
+	        path = path.substring(0,path.lastIndexOf("/"));
+	        log.info("jar目录》》》{}",path);
+	    }
+	    return path;
+	}
+	
 }
