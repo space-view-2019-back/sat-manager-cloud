@@ -118,7 +118,7 @@ public class RunAtStart implements ApplicationRunner {
 						return;
 					}
 					log.info("开始上传文件{} 至OBS#{}",srcFile.getPath(),obsFilePath);
-//					HWOBSUtil.multipartUpload("data-transmission-raw-data", obsFilePath, srcFile);
+					HWOBSUtil.multipartUpload("data-transmission-raw-data", obsFilePath, srcFile);
 					log.info("OBS上传文件完成",obsFilePath);
 					//需要复制
 					if(StrUtil.isNotEmpty(fileHandle.getCopyPath())) {
