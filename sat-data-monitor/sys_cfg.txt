@@ -1,0 +1,6 @@
+[{"srcPath":"/home/ftp/Yuxing/XMU","satName":"XMU1","copyPath":"/home/ftp/XMU/XMU","reg":"XMU_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat","insSecond":7200},
+{"srcPath":"/home/ftp/Yuxing/HN-1/01","satName":"HN01","copyPath":"","reg":"HN0101_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat","insSecond":7200},
+{"srcPath":"/home/ftp/Yuxing/HN-1/02","satName":"HN02","copyPath":"","reg":"HN0102_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat","insSecond":7200},
+{"srcPath":"/home/ftp/KTY/HN-1/01/Raw","satName":"HN01","copyPath":"","reg":"HN1A_01.*._R0.dat","insSecond":7200,"reNameFmt":"HN0101_%s_SC_%s_00000_0001.dat"},
+{"srcPath":"/home/ftp/KTY/HN-1/02/Raw","satName":"HN02","copyPath":"","reg":"HN1B_01.*._R0.dat","insSecond":7200,"reNameFmt":"HN0102_%s_SC_%s_00000_0001.dat"}
+]

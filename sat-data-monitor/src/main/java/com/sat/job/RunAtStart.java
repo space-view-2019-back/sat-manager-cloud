@@ -5,7 +5,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.UnsupportedEncodingException;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,6 +28,7 @@ import com.sat.utils.HWOBSUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -39,8 +40,8 @@ import lombok.extern.slf4j.Slf4j;
 public class RunAtStart implements ApplicationRunner {
 	
 	private List<DatFileHandle> fileHandleList = new ArrayList<>();
-	private  ExecutorService newCachedThreadPool = Executors.newCachedThreadPool();
 	private  Map<String, String> stationMap = new HashMap<>();
+	private  ExecutorService newCachedThreadPool = Executors.newCachedThreadPool();
 	private  ConcurrentHashMap<String, Boolean> handleMarkMap = new ConcurrentHashMap<>();
 	private  Map<String, File> logPathMap = new HashMap<>();
 
@@ -49,54 +50,66 @@ public class RunAtStart implements ApplicationRunner {
 	 */
 	@Scheduled(cron = "0/30 * * * * ?")
 	public void scanFtpFile() {
-		for (DatFileHandle fileHandle : fileHandleList) {
-			if(ObjectUtil.isEmpty(handleMarkMap.get(fileHandle.getSatName()))) {
-				try {
-					handleMarkMap.put(fileHandle.getSatName(), true);
-					startFileHandle(fileHandle);
-				}catch (Exception e) {
-					log.error(e.getMessage(),e);
-				}
-				handleMarkMap.remove(fileHandle.getSatName());
-			}
-		}
-		
-//		fileHandleList.forEach(fileHandle->{
-//			newCachedThreadPool.execute(()->{
-//				if(ObjectUtil.isEmpty(handleMarkMap.get(fileHandle.getSatName()))) {
-//					try {
-//						handleMarkMap.put(fileHandle.getSatName(), true);
-//						startFileHandle(fileHandle);
-//					}catch (Exception e) {
-//						log.error(e.getMessage(),e);
-//					}
-//					handleMarkMap.remove(fileHandle.getSatName());
-//				}
-//			});
-//		});
+	    for (int index = 0; index < fileHandleList.size(); index++) {
+            DatFileHandle fileHandle = fileHandleList.get(index);
+            String lockName = fileHandle.getSatName()+"_"+index;
+            if(ObjectUtil.isEmpty(handleMarkMap.get(lockName))) {
+                newCachedThreadPool.execute(()->{
+                    try {
+                        handleMarkMap.put(lockName, true);
+                        startFileHandle(fileHandle,fileHandle.getSrcPath());
+                    }catch (Exception e) {
+                        log.error(e.getMessage(),e);
+                    }
+                    handleMarkMap.remove(lockName);
+            }); 
+            }
+	    }
 	}
 	
-	private void startFileHandle(DatFileHandle fileHandle) {
-		File rootFile = new File(fileHandle.getSrcPath());
+	private void startFileHandle(DatFileHandle fileHandle,String srcPath) {
+		File rootFile = new File(srcPath);
 		File[] files = rootFile.listFiles();
+		if(ArrayUtil.isEmpty(files)){
+		   return; 
+		}
 		List<File> fileList = Arrays.asList(files);
 		fileList.sort((a, b) -> a.compareTo(b));
 		fileList.forEach(srcFile -> {
+		    //文件递归扫描
+		    if(srcFile.isDirectory()) {
+		        startFileHandle(fileHandle, srcFile.getPath());
+		        return;
+		    }
 			if(!srcFile.getName().matches(fileHandle.getReg())) {
 				return;
 			}
+			LocalDateTime fileTime = null;
+			String stationName = null;
 			String[] fileNameArray = srcFile.getName().split("_");
-			LocalDateTime fileTime = DateUtil.parseLocalDateTime(fileNameArray[3] + fileNameArray[4], "yyyyMMddHHmmss");
+			if(StrUtil.isEmpty(fileHandle.getReNameFmt())) {
+			    fileTime = DateUtil.parseLocalDateTime(fileNameArray[3] + fileNameArray[4], "yyyyMMddHHmmss");
+                stationName = stationMap.get(fileNameArray[1]);
+			}else {
+			    fileTime = new Timestamp(srcFile.lastModified()).toLocalDateTime().minusMinutes(30);
+			    stationName = stationMap.get(fileNameArray[4].substring(0,2));
+			}
 			// 在开始文件的后面，并且时间间隔相差XX秒
 			LocalDateTime start = LocalDateTimeUtil.parse(FileUtil.readString(logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8), "yyyy-MM-dd HH:mm:ss");
 			if (fileTime.isAfter(start)) {
 				long betweenSeconds = Duration.between(fileTime, LocalDateTime.now()).getSeconds();
 				if (betweenSeconds > fileHandle.getInsSecond()) {
-					String stationName = stationMap.get(fileNameArray[1]);
 					if (ObjectUtil.isEmpty(stationName)) {
 						log.error("地面站未匹配上： " + stationName);
 						FileUtil.writeString(LocalDateTimeUtil.formatNormal(fileTime), logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8);
 						return;
+					}
+					//文件重命名
+					if(StrUtil.isNotEmpty(fileHandle.getReNameFmt())) {
+					    String reName = String.format(fileHandle.getReNameFmt(),stationName,LocalDateTimeUtil.format(fileTime, "yyyyMMdd_HHmmss")); 
+					    String renameFilePath = srcFile.getParentFile()+File.separator+reName;
+					    srcFile.renameTo(new File(renameFilePath));
+					    srcFile = new File(renameFilePath);
 					}
 					String obsFilePath = fileHandle.getSatName()+"/"+srcFile.getName();
 					if(HWOBSUtil.hasObjectMetadata("data-transmission-raw-data",obsFilePath)) {
@@ -105,7 +118,7 @@ public class RunAtStart implements ApplicationRunner {
 						return;
 					}
 					log.info("开始上传文件{} 至OBS#{}",srcFile.getPath(),obsFilePath);
-					HWOBSUtil.multipartUpload("data-transmission-raw-data", obsFilePath, srcFile);
+//					HWOBSUtil.multipartUpload("data-transmission-raw-data", obsFilePath, srcFile);
 					log.info("OBS上传文件完成",obsFilePath);
 					//需要复制
 					if(StrUtil.isNotEmpty(fileHandle.getCopyPath())) {
@@ -144,6 +157,8 @@ public class RunAtStart implements ApplicationRunner {
 								log.error("出现了意外");
 							}
 							log.info("{} 复制完成 ##{}！！",srcFile.getName(),fileName);
+							log.info("移除旧文件{}",srcFile.getPath());
+							srcFile.delete();
 						}
 					}
 					FileUtil.writeString(LocalDateTimeUtil.formatNormal(fileTime), logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8);
@@ -164,7 +179,7 @@ public class RunAtStart implements ApplicationRunner {
 	    String sourcePath = getSourcePath();
 		File cfgFile = new File(sourcePath+File.separator+"sys_cfg.txt");
 		log.info("加载配置文件{}",cfgFile.getPath());
-		String defCfg = "[{\"srcPath\":\"G:\\\\share\\\\xmu_dec\",\"satName\":\"XMU1\",\"copyPath\":\"G:\\\\share\\\\xmu_dec\\\\test\",\"reg\":\"XMU_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat\",\"insSecond\":7200}]";
+		String defCfg = "[{\"reNameFmt\":\"XMU_%s_SC_%s_%s_00000_0001.dat\",\"srcPath\":\"F:/satftp/XMU\",\"satName\":\"XMU1\",\"copyPath\":\"\",\"reg\":\"XMU_[0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat\",\"insSecond\":7200}]";
 		if(!cfgFile.exists() || cfgFile.length() == 0 ) {
 			log.info("未找到配置文件，初始化配置文件》》》{}",cfgFile.getPath());
 			FileUtil.writeString(defCfg, cfgFile, CharsetUtil.UTF_8);
@@ -201,22 +216,27 @@ public class RunAtStart implements ApplicationRunner {
 		stationMap.put("22100101", "TZ");
 		stationMap.put("1D200101", "SDHN-1");
 		stationMap.put("1E300101", "CD");
+		stationMap.put("MY", "13300301");
+		stationMap.put("KS", "1A300101");
+		stationMap.put("SY", "02300301");
 		log.info(JSONUtil.toJsonStr(stationMap));
 	}
 
 	private void initFileHandleTime() {
-		fileHandleList.forEach(fileHandle->{
-		    String sourcePath = getSourcePath();
-			File logFile = new File(sourcePath+File.separator+"log"+File.separator+fileHandle.getSatName()+"_log.txt");
-			log.info("加载日志文件{}",logFile.getPath());
-			if(!logFile.exists()
-					|| logFile.length() == 0) {
-				log.info("{} 未找到日志文件，初始化日志文件》》》{}",fileHandle.getSatName(),logFile.getPath());
-				FileUtil.writeString(LocalDateTimeUtil.formatNormal(LocalDateTime.now().minusDays(15)), logFile, CharsetUtil.UTF_8);
-			}
-			logPathMap.put(fileHandle.getSatName(), logFile);
-			log.info("{} 文件日志加载完成",fileHandle.getSatName());
-		});
+	    for (int index = 0; index < fileHandleList.size(); index++) {
+	        DatFileHandle fileHandle = fileHandleList.get(index);
+            String sourcePath = getSourcePath();
+            File logFile = new File(sourcePath+File.separator+"log"+File.separator+fileHandle.getSatName().toLowerCase()+String.format("_%03d", index)+"_log.txt");
+            log.info("加载日志文件{}",logFile.getPath());
+            if(!logFile.exists()
+                    || logFile.length() == 0) {
+                log.info("{} 未找到日志文件，初始化日志文件》》》{}",fileHandle.getSatName(),logFile.getPath());
+                FileUtil.writeString(LocalDateTimeUtil.formatNormal(LocalDateTime.now().minusDays(15)), logFile, CharsetUtil.UTF_8);
+            }
+            logPathMap.put(fileHandle.getSatName(), logFile);
+            log.info("{} 文件日志加载完成",fileHandle.getSatName());
+        
+        }
 	}
 	
 	private String getSourcePath() {

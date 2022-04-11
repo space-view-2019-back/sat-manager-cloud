@@ -14,6 +14,7 @@ public class DatFileHandle {
 	private String copyPath;
 	private String reg;
 	private long insSecond;
+	private String reNameFmt;
 	
 	public DatFileHandle(String satName, String srcPath, String reg, long insSecond) {
 		super();
