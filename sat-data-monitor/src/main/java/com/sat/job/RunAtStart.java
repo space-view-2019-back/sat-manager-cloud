@@ -225,7 +225,7 @@ public class RunAtStart implements ApplicationRunner {
 	    path = path.replaceAll("file:", "");
 	    int jarIndex = path.indexOf(".jar");
 	    if(jarIndex > -1) {
-	        path = path.substring(1,jarIndex);
+	        path = path.substring(0,jarIndex);
 	        log.info("jar路径》》》{}",path);
 	        path = path.substring(0,path.lastIndexOf("/"));
 	        log.info("jar目录》》》{}",path);
