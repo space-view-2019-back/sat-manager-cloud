@@ -311,6 +311,8 @@ public class DataTransmissionController {
                     satInformationService.dataTransmissionEndNotify(fTaskId);
                 });
                 taskDataService.lambdaUpdate().set(BTaskData::getStatus, isSuccess?3:4).eq(BTaskData::getId, taskData.getId()).update();
+                //源文件删除
+                new File(downloadPath).delete();
             }
             List<String> imageChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("载荷") > -1).collect(Collectors.toList());
             List<String> aisChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("AIS") > -1).collect(Collectors.toList());

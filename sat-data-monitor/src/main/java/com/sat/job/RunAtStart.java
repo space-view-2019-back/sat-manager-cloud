@@ -95,7 +95,7 @@ public class RunAtStart implements ApplicationRunner {
 			    stationName = stationMap.get(fileNameArray[4].substring(0,2));
 			}
 			// 在开始文件的后面，并且时间间隔相差XX秒
-			LocalDateTime start = LocalDateTimeUtil.parse(FileUtil.readString(logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8), "yyyy-MM-dd HH:mm:ss");
+			LocalDateTime start = LocalDateTimeUtil.parse(FileUtil.readString(logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8).replaceAll("\r\n", "").replaceAll("\n", ""), "yyyy-MM-dd HH:mm:ss");
 			if (fileTime.isAfter(start)) {
 				long betweenSeconds = Duration.between(fileTime, LocalDateTime.now()).getSeconds();
 				if (betweenSeconds > fileHandle.getInsSecond()) {

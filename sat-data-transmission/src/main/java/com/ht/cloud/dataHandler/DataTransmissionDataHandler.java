@@ -434,11 +434,9 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
     public void handleFile() throws Exception {
         String sysTempDir = System.getProperty("java.io.tmpdir") + File.separator;
-        sysTempDir ="F:\\tmpLog\\";
         String tempFilePath = sysTempDir + IdUtil.fastSimpleUUID() + ".dat";
         try {
             this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
-
             BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
             byte[] buf = new byte[this.frameLength];
             while (bufferedInputStream.read(buf) != -1) {
