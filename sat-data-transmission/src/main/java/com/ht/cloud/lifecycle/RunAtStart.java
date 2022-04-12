@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
@@ -21,6 +22,7 @@ import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.netty.factory.NettyClientFactory;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
@@ -96,6 +98,7 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0 0/1 * * * ?")
     public void scanObsFile() {
         List<ObsObject> obsObjList = HWOBSUtil.listObjects("data-transmission-raw-data");
+        obsObjList.sort((a,b)->a.getMetadata().getLastModified().compareTo(b.getMetadata().getLastModified()));
         for (ObsObject obsObject : obsObjList) {
             // [0] 卫星名称 [1] 文件名
             String[] obsObjInfo = obsObject.getObjectKey().split("/");
@@ -149,6 +152,7 @@ public class RunAtStart implements ApplicationRunner {
             .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
             .list();
         if(CollectionUtil.isEmpty(transmissionTasks)) {
+//            DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName()+"_"+DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(), "文件", DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
             log.error("{} 未匹配到对应的数传记录",fileName);
             return;
         }

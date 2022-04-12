@@ -125,7 +125,7 @@ public class RunAtStart implements ApplicationRunner {
 						String fileName = String.format("XMU_%s_%s_%s_%s_%s_%s_%s.dat", fileNameArray[3].substring(0, 4),
 								fileNameArray[3].substring(4, 6), fileNameArray[3].substring(6, 8),
 								fileNameArray[4].substring(0, 2), fileNameArray[4].substring(2, 4),
-								fileNameArray[3].substring(4, 6), stationName);
+								fileNameArray[4].substring(4, 6), stationName);
 						String outPath = fileHandle.getCopyPath() + File.separator + fileName;
 						log.info("【{}】开始复制文件{}==>>>",fileHandle.getSatName(),srcFile.getName(),fileName);
 						File outFile = new File(outPath);
