@@ -62,7 +62,9 @@ spring:
 feign:
   okhttp:
     enabled: true
-
+ribbon:
+  #指的是建立连接所用的时间，适用于网络状况正常的情况下，两端连接所用的实际
+  ReadTimeout: 15000
 # Mybatis Plus配置
 mybatis-plus:
   mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径

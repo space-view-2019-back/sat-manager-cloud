@@ -99,9 +99,8 @@ public class DataTransmissionController {
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-
         /* 获取站点信息 */
-        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        matcher = RegexUtil.getMatcher("_(.*)_SC", new File(sourceFilePath).getName());
         BStation station = null;
         if (matcher.find()) {
             /* 若文件名中存在站点标识 */
@@ -286,6 +285,7 @@ public class DataTransmissionController {
                 }
                 stationId = taskEty.getStationId();
             }else {
+                log.info("开始从OBS下载文件 {}",taskData.getPath(), downloadPath);
                 //统一从OBS上下载
                 HWOBSUtil.multipartDownload("data-transmission-raw-data", taskData.getPath(), downloadPath);
                 redisService.set(reidsKey, reidsKey);

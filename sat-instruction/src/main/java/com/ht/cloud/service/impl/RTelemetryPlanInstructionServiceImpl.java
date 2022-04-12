@@ -15,6 +15,7 @@ import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -45,24 +46,22 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
             log.info("{} 无指令上注，无需改变任务上注状态", telemetryPlanId);
             return;
         }
-        RTelemetryPlanInstruction insInfo = insList.get(0);
-        TaskTypeEnum taskEnum = TaskTypeEnum.getEnumByType(insInfo.getTaskType());
-        if (null == taskEnum) {
-            log.info("{} 任务类型错误。。", telemetryPlanId);
-            return;
-        }
         //可能存在多任务ID，多指令的情况，所以需要根据任务ID分组
         Map<Long, List<RTelemetryPlanInstruction>> insGroupMap =
-            insList.stream()
-                .collect(Collectors.groupingBy(RTelemetryPlanInstruction::getTaskId));
+            insList.stream().collect(Collectors.groupingBy(RTelemetryPlanInstruction::getTaskId));
         for (Long taskId : insGroupMap.keySet()) {
             List<RTelemetryPlanInstruction> groupInsList = insGroupMap.get(taskId);
             /*成功上注*/
             int sendFlag = 1;
+            TaskTypeEnum taskEnum = TaskTypeEnum.getEnumByType(groupInsList.get(0).getTaskType());
+            if(ObjectUtil.isEmpty(taskEnum)) {
+                continue;
+            }
             for (RTelemetryPlanInstruction rIns : groupInsList) {
                 if (!InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(rIns.getSendStatus())) {
                     /* 只要含有不成功的，都认为失败 */
                     sendFlag = 2;
+                    break;
                 }
             }
             switch (taskEnum) {

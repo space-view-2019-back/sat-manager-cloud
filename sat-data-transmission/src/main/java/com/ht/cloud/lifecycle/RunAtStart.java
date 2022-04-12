@@ -14,7 +14,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
@@ -22,7 +21,7 @@ import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.netty.factory.NettyClientFactory;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
@@ -30,6 +29,7 @@ import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTaskDataService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
@@ -38,7 +38,6 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.obs.services.model.ObsObject;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DateTime;
 import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
@@ -65,6 +64,9 @@ public class RunAtStart implements ApplicationRunner {
     
     @Autowired
     private IBStationService stationService;
+    
+    @Autowired
+    private IDEnumerateService enumerateService;
     
     @Autowired
     private IBSatelliteService satelliteService;
@@ -112,9 +114,9 @@ public class RunAtStart implements ApplicationRunner {
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
             Object redisVal = redisService.get(redisKey);
             if (ObjectUtil.isNotEmpty(redisVal)) {
-                DateTime redisTime = DateUtil.parse(redisVal.toString(), "yyyyMMddHHmmss");
+                Long obsTime = Long.valueOf(DateUtil.format(obsObject.getMetadata().getLastModified(),"yyyyMMddHHmmss"));
                 // 缓存时间之前，不需要入库
-                if (redisTime.isBeforeOrEquals(obsObject.getMetadata().getLastModified())) {
+                if (Long.valueOf(redisVal.toString()) >= obsTime) {
                     continue;
                 }
             }
@@ -144,16 +146,21 @@ public class RunAtStart implements ApplicationRunner {
         } else {
             log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
         }
+        DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
+        Map<Long,Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long,Integer>>() {});
         int threshold = 30;
+        if(null != cfgMap.get(satellite.getId())) {
+            threshold = cfgMap.get(satellite.getId());
+        }
+        LocalDateTime start = taskStartTime.minusMinutes(threshold),end=taskStartTime.plusMinutes(threshold);
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
             .eq(BDataTransmissionTask::getSatelliteId,satellite.getId())
             .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
-            .between(BDataTransmissionTask::getScheduledStartTime, taskStartTime.minusMinutes(threshold), taskStartTime.plusMinutes(threshold))
+            .between(BDataTransmissionTask::getScheduledStartTime, start, end)
             .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
             .list();
         if(CollectionUtil.isEmpty(transmissionTasks)) {
-//            DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName()+"_"+DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(), "文件", DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
-            log.error("{} 未匹配到对应的数传记录",fileName);
+            log.error("{} 未匹配{}##{}到对应的数传记录",fileName,start,end);
             return;
         }
         BTaskData data = new BTaskData(2, fileName,
