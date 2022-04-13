@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.FramePlayBackConfig;
 
 import java.time.LocalDateTime;
 
@@ -25,7 +26,7 @@ public interface IGateWayService {
     /**
      * 遥测帧回放
      */
-    CommonResponse<Object> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval);
+    CommonResponse<Object> playBackObsDat(FramePlayBackConfig config);
 
     /**
      * 遥测帧回放

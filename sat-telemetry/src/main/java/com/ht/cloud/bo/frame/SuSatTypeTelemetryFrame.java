@@ -88,13 +88,15 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private Boolean needCorrectTime = true;                         // 是否需要进行星时校准
     private Boolean needHealthCheck = true;                         // 是否需要健康判读
     private Boolean needPushByWebSocket = true;                     // 是否需要WebSocket推送
+    private Boolean skipDelayedPackage = false;                     // 是否跳过延遥解析
 
-    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, LocalDateTime frameInsertTime
-            , Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket
-            , Long telemetryPlanId) {
+    public SuSatTypeTelemetryFrame(Long satelliteId, String frame,
+                                   Long telemetryPlanId, LocalDateTime frameInsertTime,
+                                   Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket,
+                                   Boolean skipDelayedPackage) {
         this.satelliteId = satelliteId;
         this.telemetryPlanId = telemetryPlanId;
-        this.frameInsertTime = frameInsertTime == null ? LocalDateTime.now() : frameInsertTime;
+        this.frameInsertTime = ObjectUtil.isNull(frameInsertTime) ? LocalDateTime.now() : frameInsertTime;
         if (ObjectUtil.isNotNull(needCorrectTime)) {
             this.needCorrectTime = needCorrectTime;
         }
@@ -104,6 +106,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         if (ObjectUtil.isNotNull(needPushByWebSocket)) {
             this.needPushByWebSocket = needPushByWebSocket;
         }
+        this.skipDelayedPackage = skipDelayedPackage;
+
         /* 获取当前星详情与解析规则 */
         this.satellite = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
@@ -452,10 +456,16 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      * 解析前一帧遗留下来的遥测包
      */
     private List<BParamData> unpackLastFramePackage() {
-        if (ObjectUtil.isNotNull(this.lastFramePackage)) {
-            return this.lastFramePackage.unpack(this.preFrame.getFrameInsertTime());
+        if (ObjectUtil.isNull(this.lastFramePackage)) {
+            return new ArrayList<>();
         }
-        return new ArrayList<>();
+
+        /* 如果需要跳过延时遥测解析且遗留包为延遥包，直接返回空List */
+        if (this.skipDelayedPackage && this.lastFramePackage.isDelayed()) {
+            return new ArrayList<>();
+        }
+
+        return this.lastFramePackage.unpack(this.preFrame.getFrameInsertTime());
     }
 
     /**
@@ -470,6 +480,12 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      */
     private List<BParamData> unpackDelayedFixedPackages() {
         List<BParamData> paramDataList = new ArrayList<>();
+
+        /* 如果需要跳过延时遥测解析，直接返回空List */
+        if (this.skipDelayedPackage) {
+            return paramDataList;
+        }
+
         this.delayedFixedPackages.forEach(pkg -> paramDataList.addAll(pkg.unpack(this.frameInsertTime)));
         return paramDataList;
     }
@@ -478,9 +494,15 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      * 解析非固定遥测包
      */
     private List<BParamData> unpackNormalPackages() throws Exception {
-        CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
+        /* 设置待解析遥测包 */
+        List<SuSatTypeTelemetryPackage> unpackPackages = this.packages;
+        if (this.skipDelayedPackage) {
+            unpackPackages = this.packages.stream().filter(e -> !e.isDelayed()).collect(Collectors.toList());
+        }
+
+        CountDownLatch countDownLatch = new CountDownLatch(unpackPackages.size());
         List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
-        this.packages.forEach(pkg -> {
+        unpackPackages.forEach(pkg -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 List<BParamData> unpackedData = pkg.unpack(this.frameInsertTime);
                 paramDataList.addAll(unpackedData);

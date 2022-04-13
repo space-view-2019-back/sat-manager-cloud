@@ -4,7 +4,6 @@ import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.FtpMode;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
@@ -67,11 +66,23 @@ public class SatCustomized23Tests {
         // int count = 1;
         // for (String scFileName : scFileNames) {
         //     log.info("当前第{}个文件", count++);
-        String source = "E:\\Download\\测试.dat";
+        String source = "E:\\Download\\QX0101_2155181B_SC_20220413_055315_00000_0001.dat";
         String output = "E:\\Download\\output\\";
-        new DataTransmissionDataHandler(11L, 1468051014488821760L, source, output).handleFile();
-        // dataTransmissionController.handleDataTransmissionFile(8L, 1471321871562706944L, source);
+        // new DataTransmissionDataHandler(11L, null, source, output).handleFile();
+        dataTransmissionController.handleDataTransmissionFile(8L, null, source);
         // }
+    }
+
+    @Test
+    public void handleDataTransmissionFileTest() throws Exception {
+        File scFolder = new File("E:\\Download\\DCS处理");
+        String[] scFileNames = scFolder.list();
+        int count = 1;
+        for (String scFileName : scFileNames) {
+            log.info("当前第{}个文件", count++);
+            String source = "E:\\Download\\DCS处理\\" + scFileName;
+            dataTransmissionController.handleDataTransmissionFile(8L, null, source);
+        }
     }
 
     /**
@@ -95,7 +106,7 @@ public class SatCustomized23Tests {
     @Test
     public void dataExtract() {
         String[] fileNameList = new String[]{
-                "03_QX0101_9982108_OP_DTZN_1_B20220103_091556_1224_0001.dat"
+                "03_QX0101_9982108_OP_DTZN_1_B20220325_093000_2453_0001.dat"
         };
 
         CountDownLatch countDownLatch = new CountDownLatch(fileNameList.length);

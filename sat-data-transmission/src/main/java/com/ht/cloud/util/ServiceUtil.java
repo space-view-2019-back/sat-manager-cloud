@@ -1,6 +1,7 @@
 package com.ht.cloud.util;
 
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,12 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
+
+    @Autowired
+    public SatTelemetryFeignService satTelemetryFeignService;
+
+    @Autowired
+    public IBSatelliteService satelliteService;
 
     @Autowired
     public IBDataTransmissionTaskService dataTransmissionTaskService;

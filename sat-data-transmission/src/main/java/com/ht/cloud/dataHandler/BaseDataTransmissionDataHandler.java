@@ -1,6 +1,7 @@
 package com.ht.cloud.dataHandler;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
@@ -94,6 +95,11 @@ public class BaseDataTransmissionDataHandler {
      */
     protected BDataTransmissionFrameConfig playbackFlagConfig;
 
+    /**
+     * 数传解析基本配置-解析配置
+     */
+    protected BDataTransmissionFrameConfig analysisConfig;
+
     public BaseDataTransmissionDataHandler(Long satelliteId, Long dataTransmissionTaskId) {
         this.satelliteId = satelliteId;
         this.dataTransmissionTaskId = dataTransmissionTaskId;
@@ -106,27 +112,59 @@ public class BaseDataTransmissionDataHandler {
      */
     private void loadDataTransmissionFrameConfigs() {
         /* 从缓存中获取对应卫星的所有数传帧配置 */
-        Object frameConfigsJson = ServiceUtil.serviceUtil.redisService
-                .hGet(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, String.valueOf(satelliteId));
+        Object frameConfigsJson = ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, String.valueOf(satelliteId));
         this.frameConfigs = JacksonUtil.parseObject(frameConfigsJson.toString(), new TypeReference<List<BDataTransmissionFrameConfig>>() {
         });
 
         /* 配置类分组 */
-        this.handleTypeFrameConfigsMap = this.frameConfigs.stream().filter(e -> e.getHandleType() != null)
+        this.handleTypeFrameConfigsMap = this.frameConfigs
+                .stream()
+                .filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getHandleType));
 
         /* 加载各类型配置 */
-        this.fixedValueConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FIXED_VALUE.getType());
-        this.virtualChannelConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL.getType()).get(0);
-        this.virtualChannelFrameCountConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL_FRAME_COUNT.getType()).get(0);
-        this.frameLengthConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FRAME_LENGTH.getType()).get(0);
-        this.effectiveDataConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.EFFECTIVE_DATA.getType()).get(0);
-        this.playbackFlagConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_FLAG.getType()).get(0);
+        this.fixedValueConfigs = getConfigList(HandleTypeEnum.FIXED_VALUE);
+        this.virtualChannelConfig = getConfig(HandleTypeEnum.VIRTUAL_CHANNEL);
+        this.virtualChannelFrameCountConfig = getConfig(HandleTypeEnum.VIRTUAL_CHANNEL_FRAME_COUNT);
+        this.frameLengthConfig = getConfig(HandleTypeEnum.FRAME_LENGTH);
+        this.effectiveDataConfig = getConfig(HandleTypeEnum.EFFECTIVE_DATA);
+        this.playbackFlagConfig = getConfig(HandleTypeEnum.PLAYBACK_FLAG);
+        this.playbackAddressConfig = getConfig(HandleTypeEnum.PLAYBACK_ADDRESS);
+        this.validateConfig = getConfig(HandleTypeEnum.ERROR_CONTROL_CODE);
+        this.analysisConfig = getConfig(HandleTypeEnum.ANALYSIS_CONFIG);
+    }
 
-        List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_ADDRESS.getType());
-        this.playbackAddressConfig = CollectionUtil.isEmpty(playbackAddressConfigs) ? null : playbackAddressConfigs.get(0);
+    /**
+     * 获取数传配置
+     */
+    private List<BDataTransmissionFrameConfig> getConfigList(HandleTypeEnum handleTypeEnum) {
+        return this.handleTypeFrameConfigsMap.get(handleTypeEnum.getType());
+    }
 
-        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE.getType());
-        this.validateConfig = CollectionUtil.isEmpty(validateConfigs) ? null : validateConfigs.get(0);
+    /**
+     * 获取数传配置
+     */
+    private BDataTransmissionFrameConfig getConfig(HandleTypeEnum handleTypeEnum) {
+        List<BDataTransmissionFrameConfig> configs = this.handleTypeFrameConfigsMap.get(handleTypeEnum.getType());
+        if (CollectionUtil.isEmpty(configs)) {
+            return null;
+        }
+        return configs.get(0);
+    }
+
+    /**
+     * 是否需要提取Can中遥测帧
+     */
+    Boolean needAnalysisCanTelemetryFrame() {
+        if (ObjectUtil.isNull(this.analysisConfig)) {
+            return false;
+        }
+        String configJson = this.analysisConfig.getHandleDetail();
+        Map<String, Object> map = JacksonUtil.parseObject(configJson, Map.class);
+        Object analysisCanTelemetryFrame = map.get("analysisCanTelemetryFrame");
+        if (ObjectUtil.isNull(analysisCanTelemetryFrame)) {
+            return false;
+        }
+        return Boolean.parseBoolean(analysisCanTelemetryFrame.toString());
     }
 }

@@ -1,35 +1,21 @@
 package com.ht.cloud.utils;
 
+import com.obs.services.ObsClient;
+import com.obs.services.ObsConfiguration;
+import com.obs.services.exception.ObsException;
+import com.obs.services.model.*;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.PostConstruct;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-
-import javax.annotation.PostConstruct;
-
-import org.springframework.stereotype.Component;
-
-import com.obs.services.ObsClient;
-import com.obs.services.ObsConfiguration;
-import com.obs.services.exception.ObsException;
-import com.obs.services.model.AccessControlList;
-import com.obs.services.model.CompleteMultipartUploadRequest;
-import com.obs.services.model.CompleteMultipartUploadResult;
-import com.obs.services.model.DownloadFileRequest;
-import com.obs.services.model.DownloadFileResult;
-import com.obs.services.model.InitiateMultipartUploadRequest;
-import com.obs.services.model.InitiateMultipartUploadResult;
-import com.obs.services.model.ListObjectsRequest;
-import com.obs.services.model.ObjectListing;
-import com.obs.services.model.ObsObject;
-import com.obs.services.model.PartEtag;
-import com.obs.services.model.UploadFileRequest;
-import com.obs.services.model.UploadPartResult;
-
-import lombok.Data;
-import lombok.extern.slf4j.Slf4j;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -58,28 +44,28 @@ public class HWOBSUtil {
         obsClient = new ObsClient(ACCESS_KEY, SECRET_KEY, config);
     }
 
-    public static List<ObsObject> listObjects(String bucketName){
-        List<ObsObject > obsList = new ArrayList<>();
+    public static List<ObsObject> listObjects(String bucketName) {
+        List<ObsObject> obsList = new ArrayList<>();
         ListObjectsRequest request = new ListObjectsRequest(bucketName);
         request.setMaxKeys(1000);
         // 设置文件夹分隔符"/"
         request.setDelimiter("/");
-        listObjectsByPrefix(obsList,request, obsClient.listObjects(request));
+        listObjectsByPrefix(obsList, request, obsClient.listObjects(request));
         return obsList;
     }
-    
-    static void listObjectsByPrefix(List<ObsObject > obsList,ListObjectsRequest request, ObjectListing result) throws ObsException{
-          for(String prefix : result.getCommonPrefixes()){
-              request.setPrefix(prefix);
-              result  = obsClient.listObjects(request);
-              for(ObsObject obsObject : result.getObjects()){
-                  obsList.add(obsObject);
-              }
+
+    static void listObjectsByPrefix(List<ObsObject> obsList, ListObjectsRequest request, ObjectListing result) throws ObsException {
+        for (String prefix : result.getCommonPrefixes()) {
+            request.setPrefix(prefix);
+            result = obsClient.listObjects(request);
+            for (ObsObject obsObject : result.getObjects()) {
+                obsList.add(obsObject);
+            }
             //这里目前只需要拿一级的路径,多级开启递归
             //listObjectsByPrefix(request, result);
-          }
+        }
     }
-    
+
     /**
      * 获取对象URL
      *
@@ -209,8 +195,31 @@ public class HWOBSUtil {
     /**
      * 判断存储桶是否存在
      */
-    public Boolean hasBucket(String bucketName) {
+    public static Boolean hasBucket(String bucketName) {
         return obsClient.headBucket(bucketName);
+    }
+
+    /**
+     * 根据前缀列举所有对象
+     *
+     * @param bucketName 桶名称
+     * @param prefix     匹配前缀（eg：“MD1/CAN数据/telemetry_frame/test_123_20220412012345”）
+     * @param size       分页大小
+     * @return 符合前缀的对象路径 (eg:["MD1/CAN数据/telemetry_frame/test_123_20220412012345_01.dat"])
+     */
+    public static List<String> listByPrefix(String bucketName, String prefix, Integer size) {
+        if (!hasBucket(bucketName)) {
+            throw new RuntimeException(String.format("桶%s不存在!", bucketName));
+        }
+
+        ListObjectsRequest request = new ListObjectsRequest(bucketName);
+        request.setMaxKeys(size);
+        request.setPrefix(prefix);
+        ObjectListing result = obsClient.listObjects(request);
+        return result.getObjects()
+                .stream()
+                .map(ObsObject::getObjectKey)
+                .collect(Collectors.toList());
     }
 
     /**

@@ -19,19 +19,20 @@ import java.time.LocalDateTime;
 
 @Slf4j
 public class TelemetryFrameFactory {
-    public static BaseTelemetryFrame makeTelemetryFrame(TcpDataMessage tcpData) {
-        final Long satelliteId = tcpData.getSatelliteId();
+    public static BaseTelemetryFrame makeTelemetryFrame(TcpDataMessage message) {
+        final Long satelliteId = message.getSatelliteId();
         BTelemetryFormat telemetryFormat = JacksonUtil.parseObject(
                 ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, String.valueOf(satelliteId)).toString(),
                 BTelemetryFormat.class
         );
         final String frameType = telemetryFormat.getFrameType();
         try {
-            return (BaseTelemetryFrame) Class.forName("com.ht.cloud.bo.frame." + frameType + "TelemetryFrame")
-                    .getConstructor(Long.class, String.class, LocalDateTime.class, Boolean.class, Boolean.class, Boolean.class, Long.class)
-                    .newInstance(tcpData.getSatelliteId(), tcpData.getMessage(), tcpData.getInsertTime()
-                            , tcpData.getNeedCorrectTime(), tcpData.getNeedHealthCheck(), tcpData.getNeedPushByWebSocket()
-                            , tcpData.getTelemetryPlanId());
+            return (BaseTelemetryFrame) Class.forName(String.format("com.ht.cloud.bo.frame.%sTelemetryFrame", frameType))
+                    .getConstructor(Long.class, String.class, Long.class, LocalDateTime.class, Boolean.class, Boolean.class, Boolean.class, Boolean.class)
+                    .newInstance(satelliteId, message.getMessage(),
+                            message.getTelemetryPlanId(), message.getInsertTime(),
+                            message.getNeedCorrectTime(), message.getNeedHealthCheck(), message.getNeedPushByWebSocket(),
+                            message.getSkipDelayedPackage());
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
         }
