@@ -284,11 +284,18 @@ public class RedisGlobalConstant {
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
+   
+    /**
+     * 分包队列redis
+     */
+    public static final String HASH_SMC_DATATRANSMISSION_QUEUE = "SMC:DATATRANSMISSION:QUEUE";
+    
     /**
      * 初始化参数判读规则到缓存
      */
     public static final String HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT = "SMC:BPARAMRULE";
 
+    
     /* ======================sat-user======================= */
     /**
      * key userId 缓存用户信息
@@ -390,4 +397,7 @@ public class RedisGlobalConstant {
      * 同步入库到TD中的遥测参数
      */
     public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_TD = "SMC:HEALTHMONITOR:PARAMDATA:TOTD";
+
+
+
 }

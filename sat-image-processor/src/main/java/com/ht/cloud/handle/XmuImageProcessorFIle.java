@@ -313,7 +313,7 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             log.error(" GTiff驱动不可用！");
             return;
         }
-        String val = "{\"width\":5056,\"height\":6000,\"repeatHeight\":2700,\"outPath\":\"G:\\\\out\\\\ppx\",\"fileNameFormat\":\"XMU_MSS%s_%s_%s_%s\",\"tiffNameFormat\":\"%s_%s_%03d_B0%s.tif\",\"swidth\":2528,\"srepeatHeight\":1350,\"sheight\":3000}";
+        String val = "{\"width\":5056,\"height\":6000,\"repeatHeight\":1500,\"outPath\":\"G:\\\\out\\\\ppx\",\"fileNameFormat\":\"XMU_MSS%s_%s_%s_%s\",\"tiffNameFormat\":\"%s_%s_%03d_B0%s.tif\",\"swidth\":2528,\"srepeatHeight\":750,\"sheight\":3000}";
         this.imageConfig =JacksonUtil.parseObject(val, ImageConfig.class);
         Map<Integer,Integer> cameraA = new HashMap<>();
         String[] cameraAry = "1192, 1601, 790, 2013, 0, 2846, 200, 1223".split(",");
@@ -1068,10 +1068,11 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         data.setUpperLeftLongitude(latLonList[1].toString());
         data.setUpperRightLatitude(latLonList[2].toString());
         data.setUpperRightLongitude(latLonList[3].toString());
-        data.setLowerLeftLatitude(latLonList[4].toString());
-        data.setLowerLeftLongitude(latLonList[5] .toString());
-        data.setLowerRightLatitude(latLonList[6].toString());
-        data.setLowerRightLongitude(latLonList[7].toString());
+        data.setLowerRightLatitude(latLonList[4].toString());
+        data.setLowerRightLongitude(latLonList[5].toString());
+        data.setLowerLeftLatitude(latLonList[6].toString());
+        data.setLowerLeftLongitude(latLonList[7] .toString());
+        
         data.setCenterLatitude(latLonList[8].toString());
         data.setCenterLongitude(latLonList[9].toString());
         
@@ -1125,8 +1126,8 @@ public class XmuImageProcessorFIle extends ImageProcessor{
             //Polygon信息
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()),
             Double.valueOf(data.getUpperRightLongitude()), Double.valueOf(data.getUpperRightLatitude()),
-            Double.valueOf(data.getLowerLeftLongitude()), Double.valueOf(data.getLowerLeftLatitude()),
             Double.valueOf(data.getLowerRightLongitude()), Double.valueOf(data.getLowerRightLatitude()),
+            Double.valueOf(data.getLowerLeftLongitude()), Double.valueOf(data.getLowerLeftLatitude()),
             Double.valueOf(data.getUpperLeftLongitude()), Double.valueOf(data.getUpperLeftLatitude()));
         String absolutePath = bandDataInfo.getTiffInfo().getPath();
         if(StringUtils.isNotBlank(fileInfo.getDownloadPath())) {

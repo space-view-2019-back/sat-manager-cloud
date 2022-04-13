@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,15 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -34,16 +29,16 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatImageProcessorService;
 import com.ht.cloud.service.feign.SatInformationService;
+import com.ht.cloud.thread.DataHandleInfo;
+import com.ht.cloud.thread.DataHandleThread;
+import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -245,11 +240,6 @@ public class DataTransmissionController {
         if( redisService.hasKey(reidsKey)) {
             return CommonResponse.success("正在处理");  
         }
-        BSatellite satellite = satelliteService.getById(taskData.getSatelliteId());
-        String datPath = File.separator+"sat_data"+ File.separator+satellite.getEnName()+ File.separator;
-        String downloadPath = datPath+taskData.getName();
-        String outPath = downloadPath.substring(0,downloadPath.length()-4)+File.separator;
-        
         List<BDataTransmissionFrameConfig> configs =   dataTransmissionFrameConfigService.lambdaQuery()
             .eq(BDataTransmissionFrameConfig::getSatelliteId, taskData.getSatelliteId()).eq(BDataTransmissionFrameConfig::getHandleType, 2). list();
         if(CollectionUtil.isEmpty(configs)) {
@@ -261,7 +251,6 @@ public class DataTransmissionController {
             log.error("未找到虚拟信道标识 #{}",taskData.getSatelliteId());
             return CommonResponse.error("未找到虚拟信道标识");
         }
-       
         List<String> handleChannels = new ArrayList<>();
         for (String channel: configDetl.keySet()) {
             if(channels.contains(channel)) {
@@ -271,82 +260,8 @@ public class DataTransmissionController {
         if(CollectionUtil.isEmpty(handleChannels)) {
             return CommonResponse.success();
         }
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            Long stationId = null,taskId = null;
-            boolean isSuccess = false;
-            //已经完成分包
-            if(taskData.getStatus() == 3) {
-                isSuccess = true;
-                taskId = taskData.getTaskId();
-                BDataTransmissionTask taskEty =  dataTransmissionTaskService.getById(taskId);
-                if(ObjectUtil.isEmpty(taskEty)) {
-                    log.error("未匹配到数传任务{}",taskId);
-                    return;
-                }
-                stationId = taskEty.getStationId();
-            }else {
-                log.info("开始从OBS下载文件 {}",taskData.getPath(), downloadPath);
-                //统一从OBS上下载
-                HWOBSUtil.multipartDownload("data-transmission-raw-data", taskData.getPath(), downloadPath);
-                redisService.set(reidsKey, reidsKey);
-                log.info("{} 开始处理 {}",taskData.getSatelliteId(),taskData.getPath());
-                CommonResponse<Object> handleRet = CommonResponse.error("");
-                try {
-                    handleRet = handleDataTransmissionFile(taskData.getSatelliteId(), null, downloadPath, outPath);
-                }catch (Exception e) {
-                    log.error(e.getMessage(),e);
-                }finally {
-                    redisService.del(reidsKey);
-                }
-                log.info("{} 完成处理 {}",taskData.getSatelliteId(),taskData.getPath());
-                isSuccess = handleRet.isStatus();
-                if(!isSuccess) {
-                    return;
-                }
-                Map<String,Object> retMap = (Map<String, Object>)handleRet.getInfo();
-                taskId = Long.valueOf(retMap.get("dataId").toString());
-                stationId = ObjectUtil.isEmpty(retMap.get("stationId"))?null: Long.valueOf(retMap.get("stationId").toString());
-                Long fTaskId = taskId;
-                CachedThreadPoolSingleton.getInstance().execute(()->{
-                    satInformationService.dataTransmissionEndNotify(fTaskId);
-                });
-                taskDataService.lambdaUpdate().set(BTaskData::getStatus, isSuccess?3:4).eq(BTaskData::getId, taskData.getId()).update();
-                //源文件删除
-                new File(downloadPath).delete();
-            }
-            List<String> imageChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("载荷") > -1).collect(Collectors.toList());
-            List<String> aisChannel =  handleChannels.stream().filter(fileInfo -> fileInfo.indexOf("AIS") > -1).collect(Collectors.toList());
-            channelDatHandly(imageChannel, datPath, outPath, satellite, taskData, stationId, 1);
-            channelDatHandly(aisChannel, datPath, outPath, satellite, taskData, stationId, 0);
-        });
+        ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(new DataHandleInfo(taskData,reidsKey,handleChannels)));
         return CommonResponse.success();  
     }
     
-    private void channelDatHandly(List<String> dataChannels,String datPath,String outPath,BSatellite satellite,BTaskData taskData,Long stationId, int type) {
-        if(CollectionUtil.isNotEmpty(dataChannels)) {
-            dataChannels.forEach(channelName->{
-                String filePath = outPath+channelName+".dat";
-                File chekFile = new File(filePath);
-                if(FileUtil.size(chekFile) > 0) {
-                    log.info("{} 推送至MQ {}",satellite.getEnName(),filePath);
-                    String subPath = PinyinUtil.getFirstLetter(channelName,"").toUpperCase();
-                    DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(),filePath,chekFile.getName(),outPath+subPath,taskData.getId().toString());
-                    if(type ==1 ) {
-                        pushInfo.setDownloadPath(datPath);
-                        pushInfo.setStationId(stationId);
-                        satImageProcessorServices.handleImageData(pushInfo);
-                    }else {
-                        String bucketFilePath = filePath.substring(8).replaceAll("\\\\", "/");
-                        HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, chekFile);
-                        pushInfo.setSroucePath(bucketFilePath);
-                        pushInfo.setOutPath(filePath);
-                        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
-                        chekFile.delete();
-                    }
-                }else {
-                    log.info("{} #{}文件大小为0，跳过",satellite.getEnName(),filePath);
-                }
-            });
-        }
-    }
 }

@@ -30,8 +30,8 @@ import com.ht.cloud.utils.JacksonUtil;
 
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FastByteBuffer;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import lombok.Data;
 import lombok.Getter;
@@ -433,8 +433,9 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     }
 
     public void handleFile() throws Exception {
-        String sysTempDir = System.getProperty("java.io.tmpdir") + File.separator;
-        String tempFilePath = sysTempDir + IdUtil.fastSimpleUUID() + ".dat";
+        String tempFilePath = ServiceUtil.getRootPath()+"temp"+ File.separator;
+        FileUtil.mkdir(tempFilePath);
+        tempFilePath = tempFilePath+ new File(this.datFilePath).getName();
         try {
             this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
             BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
@@ -626,7 +627,6 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
         int frameLen = Integer.parseInt(frameLengthConfig.getHandleDetail());
         int frameLenExceptHeader = frameLen - frameHeaderLen;
-
         File inputFile = new File(inputPath);
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(inputFile));
         BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(outputPath));

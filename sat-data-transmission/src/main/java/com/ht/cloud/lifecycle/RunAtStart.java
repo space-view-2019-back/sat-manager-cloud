@@ -31,6 +31,8 @@ import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.thread.DataHandleInfo;
+import com.ht.cloud.thread.DataHandleThread;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
@@ -81,6 +83,16 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         NettyClientFactory.startTcpClient();
+        this.initHandleQueue();
+    }
+
+    private void initHandleQueue() {
+       Map<Object, Object> handleQueueMap =  redisService.hGetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE);
+       if(CollectionUtil.isNotEmpty(handleQueueMap)) {
+           handleQueueMap.values().forEach(queueVal->{
+               ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class)));
+           });
+       }
     }
 
     /**
