@@ -73,8 +73,6 @@ public class HWOBSUtil {
               request.setPrefix(prefix);
               result  = obsClient.listObjects(request);
               for(ObsObject obsObject : result.getObjects()){
-                  System.out.println("\t" + obsObject.getObjectKey());
-                  System.out.println("\t" + obsObject.getOwner());
                   obsList.add(obsObject);
               }
             //这里目前只需要拿一级的路径,多级开启递归
