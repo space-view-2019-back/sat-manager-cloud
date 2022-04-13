@@ -1,10 +1,6 @@
 package com.sat.job;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -23,6 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.sat.etity.DatFileHandle;
+import com.sat.thread.UploadObsThread;
 import com.sat.utils.HWOBSUtil;
 
 import cn.hutool.core.date.DateUtil;
@@ -42,6 +39,8 @@ public class RunAtStart implements ApplicationRunner {
 	private List<DatFileHandle> fileHandleList = new ArrayList<>();
 	private  Map<String, String> stationMap = new HashMap<>();
 	private  ExecutorService newCachedThreadPool = Executors.newCachedThreadPool();
+	private  ExecutorService newSingleThreadPool = Executors.newSingleThreadExecutor();
+	private  File threadPoolFile;
 	private  ConcurrentHashMap<String, Boolean> handleMarkMap = new ConcurrentHashMap<>();
 	private  Map<String, File> logPathMap = new HashMap<>();
 
@@ -117,49 +116,19 @@ public class RunAtStart implements ApplicationRunner {
 						FileUtil.writeString(LocalDateTimeUtil.formatNormal(fileTime), logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8);
 						return;
 					}
-					log.info("开始上传文件{} 至OBS#{}",srcFile.getPath(),obsFilePath);
-					HWOBSUtil.multipartUpload("data-transmission-raw-data", obsFilePath, srcFile);
-					log.info("OBS上传文件完成",obsFilePath);
 					//需要复制
 					if(StrUtil.isNotEmpty(fileHandle.getCopyPath())) {
 						String fileName = String.format("XMU_%s_%s_%s_%s_%s_%s_%s.dat", fileNameArray[3].substring(0, 4),
 								fileNameArray[3].substring(4, 6), fileNameArray[3].substring(6, 8),
 								fileNameArray[4].substring(0, 2), fileNameArray[4].substring(2, 4),
 								fileNameArray[4].substring(4, 6), stationName);
-						String outPath = fileHandle.getCopyPath() + File.separator + fileName;
-						log.info("【{}】开始复制文件{}==>>>",fileHandle.getSatName(),srcFile.getName(),fileName);
-						File outFile = new File(outPath);
-						boolean isCanCopy = !outFile.exists();
-						/* 文件存在，对比文件大小是否一致 */
-						if (!isCanCopy) {
-							/* 不一致，文件没有存完整，移除再复制 */
-							if (outFile.length() < srcFile.length()) {
-								isCanCopy = true;
-								log.info("旧文件不完整，移除");
-								outFile.delete();
-							}
-						}
-						if (isCanCopy) {
-							try {
-								log.info("开始复制：" + srcFile.getName() + "至 " + outFile.getName());
-								InputStream input5 = new FileInputStream(srcFile.getPath());
-								OutputStream out2 = new FileOutputStream(outFile.getPath());
-								byte[] dataBytes = new byte[1024 * 5];
-								int index;
-								while ((index = input5.read(dataBytes)) != -1) {
-									out2.write(dataBytes);
-								}
-								out2.flush();
-								input5.close();
-								out2.close();
-							} catch (Exception e) {
-								e.printStackTrace();
-								log.error("出现了意外");
-							}
-							log.info("{} 复制完成 ##{}！！",srcFile.getName(),fileName);
-							log.info("移除旧文件{}",srcFile.getPath());
-							srcFile.delete();
-						}
+						String movePath = fileHandle.getCopyPath() + File.separator + fileName;
+						log.info("【{}】开始移动文件{}==>>>",fileHandle.getSatName(),srcFile.getName(),fileName);
+						File moveFile = new File(movePath);
+						srcFile.renameTo(moveFile);
+						newSingleThreadPool.execute(new UploadObsThread(fileHandle.getSatName(), obsFilePath, moveFile, threadPoolFile));
+					}else {
+					    newSingleThreadPool.execute(new UploadObsThread(fileHandle.getSatName(), obsFilePath, srcFile, threadPoolFile));
 					}
 					FileUtil.writeString(LocalDateTimeUtil.formatNormal(fileTime), logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8);
 				}
@@ -171,11 +140,28 @@ public class RunAtStart implements ApplicationRunner {
 	@Override
 	public void run(ApplicationArguments args) throws Exception {
 		initStationMap();
+		initLinkThreadPool();
 		initFileHandleConfig();
 		initFileHandleTime();
 	}
 
-	private void initFileHandleConfig() {
+	private void initLinkThreadPool() {
+	    String sourcePath = getSourcePath();
+	    threadPoolFile = new File(sourcePath+File.separator+"thread_pool.txt");
+	    log.info("加载队列文件配置文件",threadPoolFile.getPath());
+	    if(!threadPoolFile.exists() ) {
+	        FileUtil.writeUtf8String("",threadPoolFile);
+	        log.info("未找到队列文件，初始化队列文件》》》{}",threadPoolFile.getPath());
+	    }
+        List<String> uploadObsFileList =  FileUtil.readLines(threadPoolFile, CharsetUtil.UTF_8);
+        uploadObsFileList.forEach(fileInfo->{
+            if(StrUtil.isNotEmpty(fileInfo)) {
+                newSingleThreadPool.execute(new UploadObsThread(fileInfo, threadPoolFile));
+            }
+        });
+	}
+
+    private void initFileHandleConfig() {
 	    String sourcePath = getSourcePath();
 		File cfgFile = new File(sourcePath+File.separator+"sys_cfg.txt");
 		log.info("加载配置文件{}",cfgFile.getPath());
