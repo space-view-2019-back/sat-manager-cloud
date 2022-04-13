@@ -1,8 +1,10 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.entity.BFrameData;
@@ -19,12 +21,12 @@ import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -203,13 +205,17 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByString")
-    public CommonResponse<?> playBackByString(Long satelliteId, String frameData, Long telemetryPlanId,
-                                              @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime insertTime, Integer interval,
-                                              Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket) {
+    public CommonResponse<?> playBackByString(@RequestBody FramePlayBackConfig config) {
+        String hexData = config.getHexData();
+        if (StrUtil.isEmpty(hexData)) {
+            return CommonResponse.error("待回放数据为空！");
+        }
+
+        Long satelliteId = config.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
 
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
-        Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(frameData.toUpperCase()));
+        Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(hexData.toUpperCase()));
 
         List<String> telemetryFrameList = new ArrayList<>();
         while (matcher.find()) {
@@ -220,72 +226,68 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
 
-        if (insertTime == null) {
-            BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+        LocalDateTime insertTime = config.getInsertTime();
+        Long planId = config.getTelemetryPlanId();
+        if (ObjectUtil.isNull(insertTime)) {
+            BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(planId);
             if (ObjectUtil.isNotEmpty(telemetryPlan)) {
                 insertTime = telemetryPlan.getScheduledStartTime();
+            } else {
+                insertTime = LocalDateTime.now();
             }
         }
 
-        try {
-            /* 设置是否星时校准 */
-            if (ObjectUtil.isNull(needCorrectTime)) {
-                needCorrectTime = false;
-                DEnumerate needCorrectTimeEnum = enumerateService.lambdaQuery()
-                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedCorrectTime")
-                        .eq(DEnumerate::getStatus, 1)
-                        .one();
-                if (ObjectUtil.isNotNull(needCorrectTimeEnum)) {
-                    needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
-                }
+        /* 配置初始化 */
+        // 设置是否星时校准
+        Boolean needCorrectTime = config.getNeedCorrectTime();
+        if (ObjectUtil.isNull(needCorrectTime)) {
+            needCorrectTime = false;
+            DEnumerate needCorrectTimeEnum = enumerateService.getByLabel("TelemetryPlaybackNeedCorrectTime");
+            if (ObjectUtil.isNotNull(needCorrectTimeEnum)) {
+                needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
             }
-            /* 设置是否健康判读 */
-            if (ObjectUtil.isNull(needHealthCheck)) {
-                needHealthCheck = false;
-                DEnumerate needHealthCheckEnum = enumerateService.lambdaQuery()
-                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedHealthCheck")
-                        .eq(DEnumerate::getStatus, 1)
-                        .one();
-                if (ObjectUtil.isNotNull(needHealthCheckEnum)) {
-                    needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
-                }
-            }
-            /* 设置是WebSocket推送 */
-            if (ObjectUtil.isNull(needPushByWebSocket)) {
-                needPushByWebSocket = false;
-                DEnumerate needPushByWebSocketEnum = enumerateService.lambdaQuery()
-                        .eq(DEnumerate::getLabel, "TelemetryPlaybackNeedPushByWebSocket")
-                        .eq(DEnumerate::getStatus, 1)
-                        .one();
-                if (ObjectUtil.isNotNull(needPushByWebSocketEnum)) {
-                    needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
-                }
-            }
-
-            for (String telemetryFrame : telemetryFrameList) {
-                insertTime = insertTime == null ? LocalDateTime.now() : insertTime;
-                TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryPlanId, insertTime, needCorrectTime, needHealthCheck, needPushByWebSocket);
-                try {
-                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
-                } catch (Exception e) {
-                    log.error("遥测帧解析异常", e);
-                }
-                ThreadUtil.safeSleep(interval);
-            }
-        } catch (Exception e) {
-            log.error("数据回放遥测帧处理异常", e);
         }
+        // 设置是否健康判读
+        Boolean needHealthCheck = config.getNeedHealthCheck();
+        if (ObjectUtil.isNull(needHealthCheck)) {
+            needHealthCheck = false;
+            DEnumerate needHealthCheckEnum = enumerateService.getByLabel("TelemetryPlaybackNeedHealthCheck");
+            if (ObjectUtil.isNotNull(needHealthCheckEnum)) {
+                needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
+            }
+        }
+        // 设置是WebSocket推送
+        Boolean needPushByWebSocket = config.getNeedPushByWebSocket();
+        if (ObjectUtil.isNull(needPushByWebSocket)) {
+            needPushByWebSocket = false;
+            DEnumerate needPushByWebSocketEnum = enumerateService.getByLabel("TelemetryPlaybackNeedPushByWebSocket");
+            if (ObjectUtil.isNotNull(needPushByWebSocketEnum)) {
+                needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
+            }
+        }
+
+        /* 遥测解析 */
+        for (String telemetryFrame : telemetryFrameList) {
+            TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, planId, insertTime,
+                    needCorrectTime, needHealthCheck, needPushByWebSocket,
+                    config.getSkipDelayedPackage());
+            try {
+                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+            } catch (Exception e) {
+                log.error("遥测帧解析异常", e);
+            }
+            ThreadUtil.safeSleep(config.getInterval());
+        }
+
         return CommonResponse.success();
     }
 
     @RequestMapping("/playBackByDat")
-    public CommonResponse<?> playBackByDat(Long satelliteId, String filePath, Long telemetryPlanId, LocalDateTime insertTime, Integer interval) {
+    public CommonResponse<?> playBackByDat(@RequestBody FramePlayBackConfig config) {
         try {
-            FileInputStream fileInputStream = new FileInputStream(filePath);
-            int available = fileInputStream.available();
-            byte[] bytes = new byte[available];
-            fileInputStream.read(bytes);
-            return telemetryFrameController.playBackByString(satelliteId, HexUtil.bytesToHex(bytes), telemetryPlanId, insertTime, interval, null, null, null);
+            byte[] bytes = FileUtil.readBytes(config.getFilePath());
+            config.setHexData(HexUtil.bytesToHex(bytes));
+            return telemetryFrameController.playBackByString(config);
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
@@ -293,15 +295,18 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackObsDat")
-    public CommonResponse<?> playBackObsDat(Long satelliteId, String obsFilePath, Long telemetryPlanId, Integer interval) {
+    public CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
         String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
-        HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload("qxsjcloud", obsFilePath, tempPath);
+        String obsFilePath = config.getObsFilePath();
+        HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
         if (!result.getStatus()) {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
+
+        config.setFilePath(tempPath);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            telemetryFrameController.playBackByDat(satelliteId, tempPath, telemetryPlanId, null, interval);
+            telemetryFrameController.playBackByDat(config);
         });
         return CommonResponse.success();
     }
@@ -328,9 +333,12 @@ public class TelemetryFrameController {
                         .collect(Collectors.toList());
 
         for (BFrameData frameData : frameDataList) {
-            LocalDateTime insertTime = frameData.getInsertTime();
-            String frame = frameData.getFrameData();
-            telemetryFrameController.playBackByString(satelliteId, frame, telemetryPlanId, insertTime, 0, null, null, null);
+            FramePlayBackConfig config = new FramePlayBackConfig();
+            config.setSatelliteId(satelliteId);
+            config.setTelemetryPlanId(telemetryPlanId);
+            config.setInsertTime(frameData.getInsertTime());
+            config.setHexData(frameData.getFrameData());
+            telemetryFrameController.playBackByString(config);
             ThreadUtil.safeSleep(interval);
         }
         return CommonResponse.success();

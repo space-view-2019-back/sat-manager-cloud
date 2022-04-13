@@ -18,6 +18,7 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTaskData;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
@@ -26,9 +27,6 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.service.feign.SatImageProcessorService;
-import com.ht.cloud.service.feign.SatInformationService;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
 import com.ht.cloud.util.ServiceUtil;
@@ -56,13 +54,7 @@ public class DataTransmissionController {
     private IBDataTransmissionTaskService dataTransmissionTaskService;
     
     @Autowired
-    public  SatInformationService satInformationService;
-
-    @Autowired
     private IBStationService stationService;
-    
-    @Autowired
-    private SatImageProcessorService satImageProcessorServices;
     
     @Autowired 
     private IBDataTransmissionFrameConfigService dataTransmissionFrameConfigService;
@@ -75,9 +67,6 @@ public class DataTransmissionController {
     
     @Autowired
     private IBSatelliteService satelliteService;
-    
-    @Autowired
-    private RocketMQService rocketMQService;
     
     /**
      * 处理数传数据
@@ -124,9 +113,11 @@ public class DataTransmissionController {
             if (CollectionUtil.isEmpty(transmissionTasks)) {
                 LocalDateTime taskEndTime = taskStartTime.plusMinutes(30);
                 LocalDateTime now = LocalDateTime.now();
+                BSatellite satellite = this.satelliteService.getById(satelliteId);
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
                 taskId = IdUtil.getSnowflake(1, 1).nextId();
                 dataTransmissionTask.setId(taskId);
+                dataTransmissionTask.setCode(satellite.getEnName().toUpperCase() + "_" + DateUtil.format(taskStartTime, "yyMMddHHmm"));
                 dataTransmissionTask.setScheduledStartTime(taskStartTime);
                 dataTransmissionTask.setScheduledEndTime(taskEndTime);
                 dataTransmissionTask.setScheduledDuration(1800);

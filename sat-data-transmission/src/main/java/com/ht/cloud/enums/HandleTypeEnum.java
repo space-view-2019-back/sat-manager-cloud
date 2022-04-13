@@ -20,7 +20,8 @@ public enum HandleTypeEnum {
     PLAYBACK_ADDRESS(4, "回放地址"),
     EFFECTIVE_DATA(5, "有效数据域"),
     ERROR_CONTROL_CODE(6, "差错控制域"),
-    PLAYBACK_FLAG(7, "回放标志");
+    PLAYBACK_FLAG(7, "回放标志"),
+    ANALYSIS_CONFIG(8, "解析配置");
 
     /**
      * handleType

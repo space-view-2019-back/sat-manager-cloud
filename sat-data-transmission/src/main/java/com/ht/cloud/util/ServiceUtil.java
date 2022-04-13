@@ -1,5 +1,6 @@
 package com.ht.cloud.util;
 
+
 import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,6 +23,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatImageProcessorService;
 import com.ht.cloud.service.feign.SatInformationService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 
 /**
  * @program: sat-manager-cloud
@@ -37,6 +39,9 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
+
+    @Autowired
+    public SatTelemetryFeignService satTelemetryFeignService;
 
     @Autowired
     public IBDataTransmissionTaskService dataTransmissionTaskService;

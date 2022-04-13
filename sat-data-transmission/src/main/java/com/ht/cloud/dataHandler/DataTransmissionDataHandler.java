@@ -1,42 +1,31 @@
 package com.ht.cloud.dataHandler;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.enums.HandleTypeEnum;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.ArrayUtil;
-import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FastByteBuffer;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.HandleTypeEnum;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.*;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -525,6 +514,79 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 .collect(Collectors.toList());
         // 连续性日志入库
         ServiceUtil.serviceUtil.dataTransmissionFrameLogService.saveBatch(frameLogs);
+
+        /* 判断是否要进行CAN数据遥测帧提取 */
+        if (needAnalysisCanTelemetryFrame()) {
+            final String bucketName = "data-transmission-output-data";
+            BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(this.satelliteId);
+            File canFile = new File(this.outputPath + "CAN数据.dat");
+            /* 遥测帧提取 */
+            List<String> telemetryFrames = this.extractCanTelemetryFrame(canFile);
+            /* 遥测dat文件写入 */
+            File canTelemetryFrameFile = this.generateCanTelemetryFrameFile(satellite, telemetryFrames);
+            /* 文件上传到OBS指定位置 */
+            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameFile.getName());
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canTelemetryFrameFile);
+            canTelemetryFrameFile.delete();
+            /* 调用数据解析功能 */
+            FramePlayBackConfig config = new FramePlayBackConfig();
+            config.setSatelliteId(this.satelliteId);
+            config.setBucketName(bucketName);
+            config.setObsFilePath(bucketFilePath);
+            config.setTelemetryPlanId(this.dataTransmissionTaskId);
+            config.setInterval(200);
+            config.setSkipDelayedPackage(true);
+            ServiceUtil.serviceUtil.satTelemetryFeignService.playBackObsDat(config);
+        }
+    }
+
+    /**
+     * 提取Can中遥测帧
+     */
+    public List<String> extractCanTelemetryFrame(File canFile) {
+        List<String> telemetryFrameList = new ArrayList<>();
+        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
+        String regex = "(03C000000000C01ACFFC1D)(.*?)(03C0000049)(.{22})";
+        Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
+        while (frameMatcher.find()) {
+            String frameDataTemp = frameMatcher.group();
+            StringBuilder builder = new StringBuilder();
+            StrUtil.splitByFixLength(frameDataTemp, 32).forEach(temp -> {
+                builder.append(temp, 10, 24);
+            });
+            Matcher telemetryFrameMatcher = RegexUtil.getMatcher("1ACFFC1D\\w{1016}", builder.toString());
+            if (telemetryFrameMatcher.find()) {
+                telemetryFrameList.add(telemetryFrameMatcher.group());
+            }
+        }
+        return telemetryFrameList;
+    }
+
+    /**
+     * 生成Can中的遥测帧dat
+     */
+    private File generateCanTelemetryFrameFile(BSatellite satellite, List<String> frames) {
+        Long taskId = this.dataTransmissionTask.getId();
+        LocalDateTime actualStartTime = this.dataTransmissionTask.getActualStartTime();
+
+        String prefix = String.format("canTelemetryFrame_%s_%s", taskId, DateUtil.format(actualStartTime, "yyyyMMddHHmmss"));
+        String pathPrefix = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), prefix);
+        int dataSize = HWOBSUtil.listByPrefix("data-transmission-output-data", pathPrefix, 100).size();
+        String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 2, '0');
+        File datFile = new File(System.getProperty("java.io.tmpdir") + File.separator + String.format("%s_%s.dat", prefix, fileIndex));
+
+        try {
+            datFile.createNewFile();
+            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
+            for (String frame : frames) {
+                outputStream.write(HexUtil.hexToBytes(frame));
+            }
+            outputStream.flush();
+            outputStream.close();
+        } catch (Exception e) {
+            log.error(String.format("数传文件%s写入CAN中遥测数据文件失败！", this.datFilePath), e);
+        }
+        return datFile;
     }
 
     /**
