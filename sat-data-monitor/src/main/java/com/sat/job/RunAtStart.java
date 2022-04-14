@@ -22,6 +22,7 @@ import com.sat.etity.DatFileHandle;
 import com.sat.thread.UploadObsThread;
 import com.sat.utils.HWOBSUtil;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
@@ -84,22 +85,23 @@ public class RunAtStart implements ApplicationRunner {
 				return;
 			}
 			LocalDateTime fileTime = null;
-			String stationName = null;
+			String stationCode = null;
 			String[] fileNameArray = srcFile.getName().split("_");
 			if(StrUtil.isEmpty(fileHandle.getReNameFmt())) {
 			    fileTime = DateUtil.parseLocalDateTime(fileNameArray[3] + fileNameArray[4], "yyyyMMddHHmmss");
-                stationName = stationMap.get(fileNameArray[1]);
+			    stationCode = fileNameArray[1];
 			}else {
 			    fileTime = new Timestamp(srcFile.lastModified()).toLocalDateTime().minusMinutes(30);
-			    stationName = stationMap.get(fileNameArray[4].substring(0,2));
+			    stationCode = fileNameArray[4].substring(0,2);
 			}
+			String stationName = stationMap.get(stationCode);
 			// 在开始文件的后面，并且时间间隔相差XX秒
 			LocalDateTime start = LocalDateTimeUtil.parse(FileUtil.readString(logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8).replaceAll("\r\n", "").replaceAll("\n", ""), "yyyy-MM-dd HH:mm:ss");
 			if (fileTime.isAfter(start)) {
 				long betweenSeconds = Duration.between(fileTime, LocalDateTime.now()).getSeconds();
 				if (betweenSeconds > fileHandle.getInsSecond()) {
 					if (ObjectUtil.isEmpty(stationName)) {
-						log.error("地面站未匹配上： " + stationName);
+						log.error("{} 地面站未匹配上：{}",srcFile.getName(),stationCode);
 						FileUtil.writeString(LocalDateTimeUtil.formatNormal(fileTime), logPathMap.get(fileHandle.getSatName()), CharsetUtil.UTF_8);
 						return;
 					}
@@ -177,6 +179,13 @@ public class RunAtStart implements ApplicationRunner {
 
 	private void initStationMap() {
 		log.info("====初始化地面站配置====");
+		String sourcePath = getSourcePath();
+		File cfgFile = new File(sourcePath+File.separator+"station_cfg.txt");
+        log.info("加载地面站配置文件{}",cfgFile.getPath());
+        if(!cfgFile.exists() || cfgFile.length() == 0 ) {
+            log.info("未找到地面站配置文件，初始化配置文件》》》{}",cfgFile.getPath());
+            FileUtil.writeUtf8Lines(Arrays.asList("demo=demo"), cfgFile);
+        }
 		stationMap.put("21520067", "ASBJ");
 		stationMap.put("21520022", "JH");
 		stationMap.put("21520011", "ZW");
@@ -202,9 +211,25 @@ public class RunAtStart implements ApplicationRunner {
 		stationMap.put("22100101", "TZ");
 		stationMap.put("1D200101", "SDHN-1");
 		stationMap.put("1E300101", "CD");
+		stationMap.put("21551832", "YXQTHZ3");
 		stationMap.put("MY", "13300301");
 		stationMap.put("KS", "1A300101");
 		stationMap.put("SY", "02300301");
+		
+		List<String> sysCfg = FileUtil.readLines(cfgFile, CharsetUtil.UTF_8);
+		if(CollectionUtil.isNotEmpty(sysCfg)) {
+		    log.info("读取地面站配置文件");
+		    sysCfg.forEach(cfgDtl->{
+		        if(StrUtil.isNotEmpty(cfgDtl)) {
+		            String[] cfgDtlArray = cfgDtl.split("=");
+		            if(ArrayUtil.isNotEmpty(cfgDtlArray) && cfgDtlArray.length == 2) {
+		                log.info("解析{}",cfgDtl);
+	                    stationMap.put(cfgDtlArray[0].trim(), cfgDtlArray[1].trim()); 
+		            }
+		        }
+		    });
+		}
+		
 		log.info(JSONUtil.toJsonStr(stationMap));
 	}
 
