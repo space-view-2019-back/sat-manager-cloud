@@ -299,7 +299,8 @@ public class DataTransmissionController {
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setTelemetryPlanId(taskId);
-            config.setInterval(200);
+            config.setInterval(30);
+            config.setNeedCorrectTime(true);
             config.setSkipDelayedPackage(true);
             ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
             tmxxFrameDatFile.delete();
@@ -568,7 +569,8 @@ public class DataTransmissionController {
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setTelemetryPlanId(taskId);
-            config.setInterval(200);
+            config.setInterval(30);
+            config.setNeedCorrectTime(true);
             config.setSkipDelayedPackage(true);
             ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
             tmxxFrameDatFile.delete();
