@@ -109,7 +109,8 @@ public class DataHandleThread extends Thread {
                         pushInfo.setStationId(stationId);
                         ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
                     }else {
-                        String bucketFilePath = filePath.substring(8).replaceAll("\\\\", "/");
+                        //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
+                        String bucketFilePath = satellite.getEnName()+"/"+taskData.getName().substring(0, taskData.getName().length()-4)+"_AIS.dat";
                         HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, chekFile);
                         pushInfo.setSroucePath(bucketFilePath);
                         pushInfo.setOutPath(filePath);
