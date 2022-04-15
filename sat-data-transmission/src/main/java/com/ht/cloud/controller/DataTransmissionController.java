@@ -1,5 +1,25 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.thread.DataHandleInfo;
+import com.ht.cloud.thread.DataHandleThread;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -7,37 +27,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.thread.DataHandleInfo;
-import com.ht.cloud.thread.DataHandleThread;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -143,6 +132,7 @@ public class DataTransmissionController {
             } else {
                 transmissionTask = transmissionTasks.get(0);
                 taskId = transmissionTask.getId();
+                transmissionTask.setActualStartTime(taskStartTime);
                 this.dataTransmissionTaskService.lambdaUpdate()
                         .eq(BDataTransmissionTask::getId, taskId)
                         .set(BDataTransmissionTask::getActualStartTime, taskStartTime)

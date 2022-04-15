@@ -143,6 +143,7 @@ public class DataTransmissionController {
             } else {
                 transmissionTask = transmissionTasks.get(0);
                 taskId = transmissionTask.getId();
+                transmissionTask.setActualStartTime(taskStartTime);
                 this.dataTransmissionTaskService.lambdaUpdate()
                         .eq(BDataTransmissionTask::getId, taskId)
                         .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
@@ -299,6 +300,7 @@ public class DataTransmissionController {
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setTelemetryPlanId(taskId);
+            config.setInsertTime(transmissionTask.getActualStartTime());
             config.setInterval(30);
             config.setNeedCorrectTime(true);
             config.setSkipDelayedPackage(true);
@@ -569,6 +571,7 @@ public class DataTransmissionController {
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setTelemetryPlanId(taskId);
+            config.setInsertTime(transmissionTask.getActualStartTime());
             config.setInterval(30);
             config.setNeedCorrectTime(true);
             config.setSkipDelayedPackage(true);

@@ -534,6 +534,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setTelemetryPlanId(this.dataTransmissionTaskId);
+            config.setInsertTime(dataTransmissionTask.getActualStartTime());
             config.setInterval(30);
             config.setNeedCorrectTime(true);
             config.setSkipDelayedPackage(true);
