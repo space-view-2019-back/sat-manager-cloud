@@ -1,9 +1,22 @@
 package com.ht.cloud.sender;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.ObjectUtil;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
+
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -13,12 +26,36 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BInstructionRule;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BProviderServiceNotify;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.entity.STelemetryPlanQueueLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InsInsertTypeEnum;
+import com.ht.cloud.enums.InsJudgeStatusEnum;
+import com.ht.cloud.enums.InsSendTypeEnum;
+import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.QueueStatusEnum;
+import com.ht.cloud.enums.RelationalOperatorsEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.exception.InstructionLockException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StringUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.InstructionMessageDetailVo;
 import com.ht.cloud.vo.InstructionMessageHeaderVo;
 import com.ht.cloud.vo.InstructionParamVo;
@@ -26,16 +63,12 @@ import com.ht.cloud.vo.InstructionQueuerVo;
 import com.ht.cloud.vo.hy.ReqInsApplyDetailVo;
 import com.ht.cloud.vo.hy.ReqInsApplyHeaderVo;
 import com.ht.cloud.vo.hy.ReqInsApplyVo;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanUtils;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -1048,9 +1081,7 @@ public class InstructionSendThread extends Thread {
     private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
         Integer newStatus = statusEnum.getStatus();
         Long instructionId = currInstruction.getId();
-        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, instructionData.getSatelliteId()),
-                "satelliteTime");
+        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME, instructionData.getSatelliteId().toString());
         if (null != currentSatelliteTime) {
             /* 获取指令原始状态 */
             RTelemetryPlanInstruction oldInstruction =
@@ -1066,8 +1097,7 @@ public class InstructionSendThread extends Thread {
                 instructionLog.setOldDesc(oldStatusDesc);
                 instructionLog.setNewValue(newStatus);
                 instructionLog.setNewDesc(desc);
-                instructionLog
-                        .setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss"));
+                instructionLog.setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
                 instructionLog.setInsertTime(LocalDateTime.now());
                 instructionLog.setInstructionId(instructionId);
                 instructionLog.setSatelliteId(instructionData.getSatelliteId());

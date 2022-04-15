@@ -1,26 +1,15 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.FrameMessageBO;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -32,10 +21,41 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.FrameMessageBO;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserSubscribeMessageService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.HealthCheckDetail;
+import com.ht.cloud.vo.HealthCheckResult;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -149,7 +169,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
-
+        cacheCorrectSatelliteTime(paramDataList.get(0),frameInsertTime,realTimeOffsetRange,satelliteTimeSecDuration);
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
@@ -328,6 +348,30 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.cacheDelayedParamDataList(paramDataMapToRedis);// 缓存延时历史参数值到Redis
         this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
         this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
+    }
+
+    private void cacheCorrectSatelliteTime(BParamData paramData,LocalDateTime frameInsertTime,Integer realTimeOffsetRange,long satelliteTimeSecDuration) {
+        /* 星时校时 */
+        Boolean delayFlag = paramData.getDelayFlag();
+        if (paramData.getNeedCorrectTime()) {
+            if (!delayFlag) {
+                /* 实时遥测 */
+                LocalDateTime satelliteTime = paramData.getSatelliteTime();
+                long secDuration = Math.abs(Duration.between(satelliteTime, frameInsertTime).getSeconds());
+                if (secDuration >= realTimeOffsetRange) {
+                    /* 校准遥测参数星时 */
+                    LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(satelliteTimeSecDuration);
+                    paramData.setCorrectedSatelliteTime(correctedSatelliteTime);
+                    /* 校时后数据入库pg */
+                    String cacheTime =  DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
+                    log.info("实时遥测{}已进行星时校准,原:{},当前:{},存入REDIS",
+                            DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"), cacheTime);
+                    ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME,
+                        paramData.getSatelliteId().toString(),cacheTime);
+                }
+            } 
+        }
+         
     }
 
     /**
