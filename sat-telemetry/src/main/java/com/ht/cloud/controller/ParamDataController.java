@@ -217,15 +217,18 @@ public class ParamDataController {
 
             /* 获取指令日志信息 */
             if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
-                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
+                LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
+                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                 /* 将指令日志封装为BParamData对象 */
                 /* 根据星上时间分组 */
                 Map<String, List<STelemetryPlanInstructionLog>> satelliteTimeInstructionsMap = new LinkedHashMap<>();
-                instructionLogs.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
-                        .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                instructionLogs.stream()
+                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                        .entrySet()
+                        .stream()
+                        .sorted(Map.Entry.comparingByKey())
                         .forEachOrdered(e -> satelliteTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : satelliteTimeInstructionsMap.entrySet()) {
@@ -282,15 +285,18 @@ public class ParamDataController {
 
             /* 获取指令日志信息 */
             if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
-                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
+                LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
+                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                 /* 将指令日志封装为BParamData对象 */
                 /* 根据插入时间分组 */
                 Map<String, List<STelemetryPlanInstructionLog>> insertTimeInstructionsMap = new LinkedHashMap<>();
-                instructionLogs.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
-                        .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                instructionLogs.stream()
+                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
+                        .entrySet()
+                        .stream()
+                        .sorted(Map.Entry.comparingByKey())
                         .forEachOrdered(e -> insertTimeInstructionsMap.put(e.getKey(), e.getValue()));
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : insertTimeInstructionsMap.entrySet()) {
@@ -450,15 +456,18 @@ public class ParamDataController {
 
                 /* 获取指令日志信息 */
                 if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                    LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
-                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
+                    LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
+                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                     /* 将指令日志封装为BParamData对象 */
                     /* 根据星上时间分组 */
                     Map<String, List<STelemetryPlanInstructionLog>> satelliteTimeInstructionsMap = new LinkedHashMap<>();
-                    instructionLogs.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
-                            .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    instructionLogs.stream()
+                            .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                            .entrySet()
+                            .stream()
+                            .sorted(Map.Entry.comparingByKey())
                             .forEachOrdered(e -> satelliteTimeInstructionsMap.put(e.getKey(), e.getValue()));
                     /* 将分组后日志组装成paramValueDetail字段中内容 */
                     for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : satelliteTimeInstructionsMap.entrySet()) {
@@ -517,15 +526,18 @@ public class ParamDataController {
 
                 /* 获取指令日志信息 */
                 if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                    LocalDateTime insLogStartTime = paramDataList.get(0).getInsertTime();
-                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getInsertTime();
+                    LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
+                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                     /* 将指令日志封装为BParamData对象 */
                     /* 根据插入时间分组 */
                     Map<String, List<STelemetryPlanInstructionLog>> insertTimeInstructionsMap = new LinkedHashMap<>();
-                    instructionLogs.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
-                            .entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    instructionLogs.stream()
+                            .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
+                            .entrySet()
+                            .stream()
+                            .sorted(Map.Entry.comparingByKey())
                             .forEachOrdered(e -> insertTimeInstructionsMap.put(e.getKey(), e.getValue()));
                     /* 将分组后日志组装成paramValueDetail字段中内容 */
                     for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : insertTimeInstructionsMap.entrySet()) {
@@ -768,7 +780,7 @@ public class ParamDataController {
      * 遥测参数查询条件类
      */
     @Data
-    private static class QueryCondition {
+    public static class QueryCondition {
         /**
          * 卫星ID
          */

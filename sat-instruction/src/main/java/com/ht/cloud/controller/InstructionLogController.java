@@ -42,10 +42,10 @@ public class InstructionLogController {
             @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         LambdaQueryWrapper<STelemetryPlanInstructionLog> instructionLogWrapper = Wrappers.lambdaQuery();
-        instructionLogWrapper.between(STelemetryPlanInstructionLog::getInsertTime, startTime, endTime)
+        instructionLogWrapper
                 .eq(STelemetryPlanInstructionLog::getSatelliteId, satelliteId)
-                .orderByAsc(STelemetryPlanInstructionLog::getInsertTime);
-        List<STelemetryPlanInstructionLog> instructionLogList = instructionLogService.listWithInstruction(instructionLogWrapper);
-        return CommonResponse.success(instructionLogList);
+                .between(STelemetryPlanInstructionLog::getSatelliteTime, startTime, endTime)
+                .orderByAsc(STelemetryPlanInstructionLog::getSatelliteTime);
+        return CommonResponse.success(instructionLogService.listWithInstruction(instructionLogWrapper));
     }
 }
