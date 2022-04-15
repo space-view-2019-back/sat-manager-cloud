@@ -17,6 +17,7 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
+    
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
      */
@@ -272,6 +273,14 @@ public class RedisGlobalConstant {
      * value-报错paramData源码值
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:PARAMRULE:HISTORYERROR";
+    
+    /**
+     * 缓存最新的星时，主要用于指令日志写入，及参数查询匹配
+     * field-SATELLITE——ID
+     * value-SATELLITE——TIME
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME = "SMC:HEALTHMONITOR:CACHE:SATELLITETIME";
+    
     /*
      * ===================== sat-data-transmission模块Redis Keys ========================================
      */
