@@ -19,6 +19,7 @@ import com.obs.services.model.DownloadFileRequest;
 import com.obs.services.model.DownloadFileResult;
 import com.obs.services.model.InitiateMultipartUploadRequest;
 import com.obs.services.model.InitiateMultipartUploadResult;
+import com.obs.services.model.ObjectMetadata;
 import com.obs.services.model.PartEtag;
 import com.obs.services.model.UploadFileRequest;
 import com.obs.services.model.UploadPartResult;
@@ -71,11 +72,12 @@ public class HWOBSUtil {
      */
     public static Boolean hasObjectMetadata(String bucketName,String bucketFilePath) {
     	try {
-    		obsClient.getObjectMetadata(bucketName, bucketFilePath);
+    	    ObjectMetadata  object = obsClient.getObjectMetadata(bucketName, bucketFilePath);
+    	    return object != null;
     	}catch (Exception e) {
+    	    log.error(e.getMessage(),e);
 			return false;
 		}
-        return true;
     }
 
 
@@ -152,11 +154,11 @@ public class HWOBSUtil {
 
             String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
             return OBSResult.success(bucketName, bucketFilePath, objectUrl);
-        } catch (ObsException e) {
-            return OBSResult.error(bucketName, bucketFilePath, e);
         } catch (FileNotFoundException e) {
             return OBSResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
-        }
+        }catch (ObsException e) {
+            return OBSResult.error(bucketName, bucketFilePath, e);
+        } 
     }
 
     /**

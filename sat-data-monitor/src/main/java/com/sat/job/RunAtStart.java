@@ -74,7 +74,7 @@ public class RunAtStart implements ApplicationRunner {
 		   return; 
 		}
 		List<File> fileList = Arrays.asList(files);
-		fileList.sort((a, b) -> a.compareTo(b));
+		fileList.sort((a, b) -> a.lastModified()>b.lastModified()?0:-1);
 		fileList.forEach(srcFile -> {
 		    //文件递归扫描
 		    if(srcFile.isDirectory()) {
