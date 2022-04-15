@@ -3,8 +3,6 @@ package com.ht.cloud.service;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 
-import java.time.LocalDateTime;
-
 /**
  * @program: sat-manager-cloud
  * @description: 走网关进行远程调用
@@ -31,7 +29,5 @@ public interface IGateWayService {
     /**
      * 遥测帧回放
      */
-    CommonResponse<Object> playBackString(Long satelliteId, String frameData, Long telemetryPlanId,
-                                          LocalDateTime insertTime, Integer interval,
-                                          Boolean needCorrectTime, Boolean needHealthCheck, Boolean needPushByWebSocket);
+    CommonResponse<Object> playBackString(FramePlayBackConfig config);
 }
