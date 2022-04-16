@@ -361,10 +361,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 if (secDuration >= realTimeOffsetRange) {
                     /* 校准遥测参数星时 */
                     satelliteTime = satelliteTime.plusSeconds(satelliteTimeSecDuration);
-                    /* 校时后数据入库pg */
+                    String cacheTime =  DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
+                    log.info("进行星时校准,原:{},当前:{},存入REDIS",DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"), cacheTime);
                 }
                 String cacheTime =  DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
-                log.info("进行星时校准,原:{},当前:{},存入REDIS",DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"), cacheTime);
                 ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME,
                     paramData.getSatelliteId().toString(),cacheTime);
             } 
