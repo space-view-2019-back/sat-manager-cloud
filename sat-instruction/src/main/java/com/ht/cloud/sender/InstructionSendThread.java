@@ -1081,7 +1081,9 @@ public class InstructionSendThread extends Thread {
     private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
         Integer newStatus = statusEnum.getStatus();
         Long instructionId = currInstruction.getId();
-        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME, instructionData.getSatelliteId().toString());
+        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, instructionData.getSatelliteId()),
+                "satelliteTime");
         if (null != currentSatelliteTime) {
             /* 获取指令原始状态 */
             RTelemetryPlanInstruction oldInstruction =
@@ -1097,7 +1099,12 @@ public class InstructionSendThread extends Thread {
                 instructionLog.setOldDesc(oldStatusDesc);
                 instructionLog.setNewValue(newStatus);
                 instructionLog.setNewDesc(desc);
-                instructionLog.setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                try {
+                    instructionLog.setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                }catch (Exception e) {
+                    log.error(e.getMessage(),e);
+                    instructionLog.setInsertTime(LocalDateTime.now());
+                }
                 instructionLog.setInsertTime(LocalDateTime.now());
                 instructionLog.setInstructionId(instructionId);
                 instructionLog.setSatelliteId(instructionData.getSatelliteId());

@@ -169,7 +169,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
-        cacheCorrectSatelliteTime(paramDataList.get(0),frameInsertTime,realTimeOffsetRange,satelliteTimeSecDuration);
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
@@ -348,28 +347,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.cacheDelayedParamDataList(paramDataMapToRedis);// 缓存延时历史参数值到Redis
         this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
         this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
-    }
-
-    private void cacheCorrectSatelliteTime(BParamData paramData,LocalDateTime frameInsertTime,Integer realTimeOffsetRange,long satelliteTimeSecDuration) {
-        /* 星时校时 */
-        Boolean delayFlag = paramData.getDelayFlag();
-        if (paramData.getNeedCorrectTime()) {
-            if (!delayFlag) {
-                /* 实时遥测 */
-                LocalDateTime satelliteTime = paramData.getSatelliteTime();
-                long secDuration = Math.abs(Duration.between(satelliteTime, frameInsertTime).getSeconds());
-                if (secDuration >= realTimeOffsetRange) {
-                    /* 校准遥测参数星时 */
-                    satelliteTime = satelliteTime.plusSeconds(satelliteTimeSecDuration);
-                    String cacheTime =  DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
-                    log.info("进行星时校准,原:{},当前:{},存入REDIS",DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"), cacheTime);
-                }
-                String cacheTime =  DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
-                ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME,
-                    paramData.getSatelliteId().toString(),cacheTime);
-            } 
-        }
-         
     }
 
     /**
