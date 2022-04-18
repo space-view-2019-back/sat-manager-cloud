@@ -174,9 +174,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 遥测包解析 */
         List<BParamData> paramDataList = new ArrayList<>();
         paramDataList.addAll(this.unpackLastFramePackage());
-        paramDataList.addAll(this.unpackFixedPackages());
+        List<BParamData> fixedPackageDatas = this.unpackFixedPackages(); // 这段代码位置不能变
         paramDataList.addAll(this.unpackNormalPackages());
         paramDataList.addAll(this.unpackDelayedFixedPackages());
+        paramDataList.addAll(0, fixedPackageDatas); // 将固定遥测的数据插到最前面
         /* 存储遥测帧 */
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
         frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
