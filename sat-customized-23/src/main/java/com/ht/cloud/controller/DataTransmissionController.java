@@ -6,11 +6,14 @@ import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
+import cn.hutool.extra.ftp.AbstractFtp;
+import cn.hutool.extra.ftp.FtpMode;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
@@ -358,7 +361,14 @@ public class DataTransmissionController {
             } catch (Exception e) {
                 log.error("DCS文件重命名异常", e);
             }
-            /* 上传FTP失败，改为上传OBS */
+
+            /* 上传FTP和OBS */
+            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
+            // 上传数据到FTP
+            AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
+            ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
+            FtpUtil.close(ftp);
+            // 上传数据到OBS
             String bucketName = "data-transmission-output-data";
             String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
@@ -624,7 +634,13 @@ public class DataTransmissionController {
             } catch (Exception e) {
                 log.error("DCS文件重命名异常", e);
             }
-            /* 上传FTP失败，改为上传OBS */
+            /* 上传FTP和OBS */
+            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
+            // 上传数据到FTP
+            AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
+            ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
+            FtpUtil.close(ftp);
+            // 上传数据到OBS
             String bucketName = "data-transmission-output-data";
             String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
