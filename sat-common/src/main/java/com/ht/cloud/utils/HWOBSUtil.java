@@ -138,6 +138,8 @@ public class HWOBSUtil {
      * 分段上传文件
      */
     public static OBSResult multipartUpload(String bucketName, String bucketFilePath, File file) {
+        String fileName = file.getName();
+        log.info("OBS服务：文件开始分段上传...(桶名称{}，路径：{}，上传文件名：{})", bucketName, bucketFilePath, fileName);
         try {
             /* 初始化分段上传任务 */
             InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest();
@@ -161,6 +163,7 @@ public class HWOBSUtil {
             obsClient.completeMultipartUpload(completeMultipartUploadRequest);
 
             String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
+            log.info("OBS服务：文件分段上传成功！（桶名称{}，路径：{}，上传文件名：{}）", bucketName, bucketFilePath, fileName);
             return OBSResult.success(bucketName, bucketFilePath, objectUrl);
         } catch (ObsException e) {
             return OBSResult.error(bucketName, bucketFilePath, e);

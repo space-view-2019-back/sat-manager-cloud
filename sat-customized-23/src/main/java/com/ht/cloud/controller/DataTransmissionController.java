@@ -6,14 +6,11 @@ import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.ftp.AbstractFtp;
-import cn.hutool.extra.ftp.FtpMode;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
@@ -83,6 +80,9 @@ public class DataTransmissionController {
             outputFolder.mkdirs();
         }
 
+        /* 获取卫星信息 */
+        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
+
         /* 获取站点信息 */
         matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
         BStation station = null;
@@ -113,7 +113,6 @@ public class DataTransmissionController {
             if (CollectionUtil.isEmpty(transmissionTasks)) {
                 LocalDateTime taskEndTime = taskStartTime.plusMinutes(30);
                 LocalDateTime now = LocalDateTime.now();
-                BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
                 BDataTransmissionTask dataTransmissionTask = new BDataTransmissionTask();
                 taskId = IdUtil.getSnowflake(1, 1).nextId();
                 dataTransmissionTask.setId(taskId);
@@ -288,7 +287,6 @@ public class DataTransmissionController {
         /* 从CAN数据中获取遥测帧数据 */
         try {
             String bucketName = "data-transmission-output-data";
-            BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
             List<String> frames = this.getTelemetryFramesFromCanData(satellite, tMxxFile);
             File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(satellite, frames, transmissionTask);
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
@@ -360,17 +358,10 @@ public class DataTransmissionController {
             } catch (Exception e) {
                 log.error("DCS文件重命名异常", e);
             }
-            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
-            try {
-                /* 上传数据到FTP */
-                AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
-                ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
-                FtpUtil.close(ftp);
-            } catch (Exception e) {
-                /* 上传FTP失败，改为上传OBS */
-                String bucketFilePath = "dcs_dat/" + newDcsName;
-                HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, newDcsFile);
-            }
+            /* 上传FTP失败，改为上传OBS */
+            String bucketName = "data-transmission-output-data";
+            String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
             dcsFile.delete();
             newDcsFile.delete();
         }
@@ -477,6 +468,9 @@ public class DataTransmissionController {
             station.setLatitude(0.0D);
         }
 
+        /* 获取卫星信息 */
+        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
+
         /* 获取过境时间信息 */
         LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
         LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
@@ -559,7 +553,6 @@ public class DataTransmissionController {
         /* 从CAN数据中获取遥测帧数据 */
         try {
             String bucketName = "data-transmission-output-data";
-            BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
             List<String> frames = this.getTelemetryFramesFromCanData(satellite, tMxxFile);
             File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(satellite, frames, transmissionTask);
             String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
@@ -631,17 +624,10 @@ public class DataTransmissionController {
             } catch (Exception e) {
                 log.error("DCS文件重命名异常", e);
             }
-            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
-            try {
-                /* 上传数据到FTP */
-                AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
-                ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
-                FtpUtil.close(ftp);
-            } catch (Exception e) {
-                /* 上传FTP失败，改为上传OBS */
-                String bucketFilePath = "dcs_dat/" + newDcsName;
-                HWOBSUtil.multipartUpload("qxsjcloud", bucketFilePath, newDcsFile);
-            }
+            /* 上传FTP失败，改为上传OBS */
+            String bucketName = "data-transmission-output-data";
+            String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
             dcsFile.delete();
             newDcsFile.delete();
         }
