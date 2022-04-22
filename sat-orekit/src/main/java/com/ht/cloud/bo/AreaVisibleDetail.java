@@ -78,6 +78,11 @@ public class AreaVisibleDetail {
     private OpenWeatherUtil.CloudData cloudData;
 
     /**
+     * 太阳信息
+     */
+    private PointSolarInfo pointSolarInfo;
+
+    /**
      * 计算可见区域
      */
     public void calcVisibleArea() {

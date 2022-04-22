@@ -1,9 +1,7 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.date.TimeInterval;
-import com.ht.cloud.bo.AreaVisibleDetail;
-import com.ht.cloud.bo.GeoJson;
-import com.ht.cloud.bo.GeoJsonFeature;
+import com.ht.cloud.bo.*;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.exceptions.InvalidEventException;
 import lombok.extern.slf4j.Slf4j;
@@ -217,8 +215,8 @@ public class AreaVisibilityAnalysisUtil {
                 Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
                 0.0);
 
-        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 4000.0)
-                .withMaxCheck(2.0)
+        final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 1000.0)
+                .withMaxCheck(10.0)
                 .withThreshold(AbstractDetector.DEFAULT_THRESHOLD)
                 .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
                 .withHandler(new ContinueOnEvent<>());
@@ -297,6 +295,9 @@ public class AreaVisibilityAnalysisUtil {
                     currentVisibleDetail.setCloudData(null);
                 }
 
+                Point point = new Point(false, centerPoint[0], centerPoint[1], 0);
+                PointSolarInfo solarInfo = OrekitUtil.getSolarInfo(startTime.minusHours(8), point);
+                currentVisibleDetail.setPointSolarInfo(solarInfo);
                 visibleDetails.add(currentVisibleDetail);
             }
         }

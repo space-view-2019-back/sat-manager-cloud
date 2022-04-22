@@ -96,8 +96,8 @@ public class StationVisibilityAnalysisUtil {
                         withHandler((s, detector, increasing) -> {
                             ++count;
                             // System.out.println("当前count为：" + count);
-                            String current = s.getDate().toString();
-                            LocalDateTime currentTime = DateUtil.toLocalDateTime(current, "yyyy-MM-dd'T'HH:mm:ss.SSS");
+                            LocalDateTime currentTime = OrekitUtil.toLocalDateTime(s.getDate());
+
                             if (increasing && count % 2 == 1) {
                                 StationVisibilityResult visiblePlan = new StationVisibilityResult();
                                 visiblePlan.setTargetName(detector.getTopocentricFrame().getName());
@@ -129,7 +129,7 @@ public class StationVisibilityAnalysisUtil {
         /* 7. TLE传播器设置主模式：当用户需要在集成过程中每个最终步骤的末尾调用一些自定义功能时，使用此模式。
             （主）传播器集成循环在每个完成的步骤中调用（从）应用程序回调方法 */
         final double step = 10;
-        tlePropagator.setMasterMode(step, new StepHandler());
+        tlePropagator.setStepHandler(step, new StepHandler());
         /* 8. 开始传播 */
         // final SpacecraftState state = tlePropagator.propagate(startDate.shiftedBy(1500));
         final SpacecraftState state = tlePropagator.propagate(startDate, endDate);
@@ -143,15 +143,8 @@ public class StationVisibilityAnalysisUtil {
     private class StepHandler implements OrekitFixedStepHandler {
         protected boolean isPassedMaxElevation;// 是否仰角处于递增过程
 
-        StepHandler() {
-        }
-
         @Override
-        public void init(final SpacecraftState s0, final AbsoluteDate t, final double step) {
-        }
-
-        @Override
-        public void handleStep(final SpacecraftState s, final boolean isLast) {
+        public void handleStep(final SpacecraftState s) {
             if (!isPassing) {
                 return;
             }

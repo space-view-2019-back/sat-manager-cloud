@@ -2,19 +2,35 @@ package com.ht.cloud;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.GeoJson;
+import com.ht.cloud.bo.Point;
 import com.ht.cloud.controller.OrekitController;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.OrekitUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.util.FastMath;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.orekit.bodies.CelestialBody;
+import org.orekit.bodies.CelestialBodyFactory;
+import org.orekit.frames.Frame;
+import org.orekit.frames.FramesFactory;
+import org.orekit.frames.TopocentricFrame;
+import org.orekit.rugged.utils.ExtendedEllipsoid;
+import org.orekit.time.AbsoluteDate;
+import org.orekit.utils.Constants;
+import org.orekit.utils.IERSConventions;
+import org.orekit.utils.TimeStampedPVCoordinates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 
 /**
  * @program: sat-manager-cloud
@@ -80,5 +96,32 @@ public class SatOrekitApplicationTests {
         // CommonResponse<?> commonResponse = orekitController.analyseAreaVisibility(condition);
         CommonResponse<?> commonResponse = orekitController.analyseAreaVisibilityWidely(condition);
         System.out.println(commonResponse);
+    }
+
+    @Test
+    public void calcSolarInfo() {
+        LocalDateTime currentTime = DateUtil.toLocalDateTime("2022-04-16 10:50:00").minusHours(8);
+        AbsoluteDate referenceDate = OrekitUtil.getAbsoluteDate(currentTime);
+        // Reference frames
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, false);
+
+        // Sun's definition
+        CelestialBody sun = CelestialBodyFactory.getSun();
+
+        // Create Earth body
+        ExtendedEllipsoid earth = new ExtendedEllipsoid(
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING,
+                itrf);
+
+        // Get Sun's position in Earth frame (ITRF) for image reference date
+        TimeStampedPVCoordinates sunPV = sun.getPVCoordinates(referenceDate, itrf);
+        Vector3D sunPosition = sunPV.getPosition();
+        System.out.format(Locale.US, "sunPosition: X=%8.3f, Y = %8.3f, Z = %8.3f%n", sunPosition.getX(), sunPosition.getY(), sunPosition.getZ());
+
+        TopocentricFrame localFrame = new TopocentricFrame(earth, new Point(false, 119.0143, 26.66, 0).getGeodeticPoint(), "targetPoint");
+        final double sunAzimuth = localFrame.getAzimuth(sunPosition, itrf, referenceDate);
+        final double sunElevation = localFrame.getElevation(sunPosition, itrf, referenceDate);
+        System.out.format(Locale.US, "sunAzimuth  = %3.1f ° sunZenith = %3.1f °", FastMath.toDegrees(sunAzimuth), FastMath.toDegrees(sunElevation));
     }
 }

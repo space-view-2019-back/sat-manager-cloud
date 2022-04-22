@@ -1,11 +1,24 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.bo.Point;
+import com.ht.cloud.bo.PointSolarInfo;
 import lombok.extern.slf4j.Slf4j;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.util.FastMath;
+import org.orekit.bodies.CelestialBody;
+import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.data.DataContext;
 import org.orekit.data.DataProvidersManager;
 import org.orekit.data.DirectoryCrawler;
+import org.orekit.frames.Frame;
+import org.orekit.frames.FramesFactory;
+import org.orekit.frames.TopocentricFrame;
+import org.orekit.rugged.utils.ExtendedEllipsoid;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
+import org.orekit.utils.Constants;
+import org.orekit.utils.IERSConventions;
+import org.orekit.utils.TimeStampedPVCoordinates;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -60,8 +73,67 @@ public class OrekitUtil {
      * AbsoluteDate转LocalDateTime
      */
     public static LocalDateTime toLocalDateTime(AbsoluteDate absoluteDate) {
-        String time = absoluteDate.toString().replaceAll("T", " ");
-        return DateUtil.toLocalDateTime(time, "yyyy-MM-dd HH:mm:ss.SSS");
+        String time = absoluteDate.toString().replaceAll("T", " ").split("\\.")[0];
+        return DateUtil.toLocalDateTime(time, "yyyy-MM-dd HH:mm:ss");
+    }
+
+    /**
+     * 获取太阳高度角
+     *
+     * @param time  UTC时间
+     * @param point 分析点信息
+     * @return 太阳高度角
+     */
+    public static Double getSolarAltitude(LocalDateTime time, Point point) {
+        return getSolarInfo(time, point).getAltitude();
+    }
+
+    /**
+     * 获取太阳方位角
+     *
+     * @param time  UTC时间
+     * @param point 分析点信息
+     * @return 太阳方位角
+     */
+    public static Double getSolarAzimuth(LocalDateTime time, Point point) {
+        return getSolarInfo(time, point).getAzimuth();
+    }
+
+    /**
+     * 获取太阳信息
+     *
+     * @param time  UTC时间
+     * @param point 分析点信息
+     * @return 太阳相对目标点的数据信息
+     */
+    public static PointSolarInfo getSolarInfo(LocalDateTime time, Point point) {
+        AbsoluteDate referenceDate = OrekitUtil.getAbsoluteDate(time);
+
+        // Reference frames
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, false);
+
+        // Sun's definition
+        CelestialBody sun = CelestialBodyFactory.getSun();
+
+        // Create Earth body
+        ExtendedEllipsoid earth = new ExtendedEllipsoid(
+                Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+                Constants.WGS84_EARTH_FLATTENING,
+                itrf);
+
+        // Get Sun's position in Earth frame (ITRF) for image reference date
+        TimeStampedPVCoordinates sunPV = sun.getPVCoordinates(referenceDate, itrf);
+        Vector3D sunPosition = sunPV.getPosition();
+
+        TopocentricFrame localFrame = new TopocentricFrame(earth, point.getGeodeticPoint(), "targetPoint");
+        PointSolarInfo pointSolarInfo = new PointSolarInfo();
+        pointSolarInfo.setX(sunPosition.getX());
+        pointSolarInfo.setY(sunPosition.getY());
+        pointSolarInfo.setZ(sunPosition.getZ());
+        pointSolarInfo.setAltitude(FastMath.toDegrees(localFrame.getElevation(sunPosition, itrf, referenceDate)));
+        pointSolarInfo.setAzimuth(FastMath.toDegrees(localFrame.getAzimuth(sunPosition, itrf, referenceDate)));
+
+        return pointSolarInfo;
     }
 
     public static void main(String[] args) {
