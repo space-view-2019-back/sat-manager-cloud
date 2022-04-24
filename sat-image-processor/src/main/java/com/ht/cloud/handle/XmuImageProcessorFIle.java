@@ -176,9 +176,9 @@ public class XmuImageProcessorFIle extends ImageProcessor{
         }
         String workModel = dataFile.getName().substring(0,2);
         /*工作模式文件名校验*/
-        if("+Y".equals(workModel)) {
+        if("正Y".equals(workModel)) {
             log.info("使用相机 0A");
-        }else if("-Y".equals(workModel)) {
+        }else if("负Y".equals(workModel)) {
             log.info("使用相机 0B");
             isCameraA = false;
         }else {
