@@ -74,4 +74,11 @@ public class GeoJson {
     public String getFeaturesJson() {
         return JacksonUtil.toJsonString(this.getFeatures());
     }
+
+    /**
+     * 获取完全的GeoJson
+     */
+    public String getGeoJson() {
+        return String.format("{ \"type\": \"FeatureCollection\", \"features\":%s}", this.getFeaturesJson());
+    }
 }

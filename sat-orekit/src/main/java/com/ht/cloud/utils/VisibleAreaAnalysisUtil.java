@@ -43,11 +43,15 @@ public class VisibleAreaAnalysisUtil {
      * @param verticalAngle   视场横向角度
      * @param horizontalAngle 视场纵向角度
      * @param bTle            两行数
-     * @param startTime       预计开始时间
-     * @param endTime         预计结束时间
+     * @param startTime       预计开始时间（UTC）
+     * @param endTime         预计结束时间（UTC）
+     * @param intervalSecond  每次分析间隔时间
      */
-    public static List<double[][]> analysis(Double yawAngle, Double verticalAngle, Double horizontalAngle
-            , BTle bTle, LocalDateTime startTime, LocalDateTime endTime) {
+    public static List<double[][]> analysis(Double yawAngle,
+                                            Double verticalAngle, Double horizontalAngle,
+                                            BTle bTle,
+                                            LocalDateTime startTime, LocalDateTime endTime,
+                                            Integer intervalSecond) {
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
         TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
         Orbit initialOrbit = tlePropagator.propagate(OrekitUtil.getAbsoluteDate(startTime)).getOrbit();
@@ -84,57 +88,14 @@ public class VisibleAreaAnalysisUtil {
         while (startTime.isBefore(endTime)) {
             SpacecraftState spacecraftState = propagator.propagate(OrekitUtil.getAbsoluteDate(startTime));
             coverages.add(getFootPrint(fov, spacecraftState, earth));
-            startTime = startTime.plusSeconds(85);
+            startTime = startTime.plusSeconds(intervalSecond);
         }
+
+        /* 最终会缺少最后一次数据，进行补全 */
+        SpacecraftState spacecraftState = propagator.propagate(OrekitUtil.getAbsoluteDate(endTime));
+        coverages.add(getFootPrint(fov, spacecraftState, earth));
+
         return coverages;
-    }
-
-
-    /**
-     * 获取一个时间段的可见视场
-     *
-     * @param yawAngle        侧摆角
-     * @param verticalAngle   视场横向角度
-     * @param horizontalAngle 视场纵向角度
-     * @param bTle            两行数
-     * @param targetTime      分析时间
-     */
-    public static double[][] analysis(Double yawAngle, Double verticalAngle, Double horizontalAngle
-            , BTle bTle, LocalDateTime targetTime) {
-        TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
-        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
-        Orbit initialOrbit = tlePropagator.propagate(OrekitUtil.getAbsoluteDate(targetTime)).getOrbit();
-
-        Propagator propagator = new EcksteinHechlerPropagator(initialOrbit,
-                Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS,
-                Constants.EIGEN5C_EARTH_MU,
-                Constants.EIGEN5C_EARTH_C20,
-                Constants.EIGEN5C_EARTH_C30,
-                Constants.EIGEN5C_EARTH_C40,
-                Constants.EIGEN5C_EARTH_C50,
-                Constants.EIGEN5C_EARTH_C60);
-
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
-                Constants.WGS84_EARTH_FLATTENING,
-                FramesFactory.getITRF(IERSConventions.IERS_2010, true));
-
-        /* 姿态与侧摆角设置 */
-        propagator.setAttitudeProvider(new LofOffset(initialOrbit.getFrame(),
-                LOFType.VVLH,
-                RotationOrder.XYZ,
-                FastMath.toRadians(yawAngle), // 飞行方向偏转，侧摆角
-                0.0,
-                0.0));
-
-        /* 设定成像视场 */
-        FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
-                0.0);
-
-        /* 从初始日期推演到最终日期 */
-        SpacecraftState spacecraftState = propagator.propagate(OrekitUtil.getAbsoluteDate(targetTime));
-        return getFootPrint(fov, spacecraftState, earth);
     }
 
     /**
@@ -169,9 +130,16 @@ public class VisibleAreaAnalysisUtil {
         tle.setTleLine1("1 48840U 21050A   21255.77103516 -.00000073  00000-0  00000+0 0  9997");
         tle.setTleLine2("2 48840  97.5063 325.5982 0010495 312.2947 165.8383 15.23923616 14251");
 
-        List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(0.0, 21.157, 2.0,
-                tle, DateUtil.toLocalDateTime("2021-09-08 02:36:35"), DateUtil.toLocalDateTime("2021-09-10 00:00:00"));
+        List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
+                0.0,
+                1.2708, 0.2,
+                tle,
+                DateUtil.toLocalDateTime("2021-09-10 00:00:00"),
+                DateUtil.toLocalDateTime("2021-09-10 01:00:00"),
+                2);
         GeoJson geoJson = GeoJson.constructGeoJson(1, analysis);
-        System.out.println(geoJson.getFeaturesJson());
+        GeoJson concatGeoJson = GeoJson.constructGeoJson(1, VisibleResultUtil.concat(analysis));
+        System.out.println(geoJson.getGeoJson());
+        System.out.println(concatGeoJson.getGeoJson());
     }
 }

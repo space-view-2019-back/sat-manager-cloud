@@ -50,7 +50,7 @@ public class SatOrekitApplicationTests {
 
     @Test
     public void test() {
-        OrekitController.AnalyseAreaVisibilityCondition condition = new OrekitController.AnalyseAreaVisibilityCondition();
+        OrekitController.AnalyseCondition condition = new OrekitController.AnalyseCondition();
 
         condition.setSatelliteIds(Arrays.asList(9L));
 

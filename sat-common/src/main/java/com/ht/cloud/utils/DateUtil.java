@@ -236,4 +236,33 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         }
         return result;
     }
+
+    /**
+     * 分割一段时间，每n小时分割一次
+     */
+    public static List<LocalDateTime[]> splitByHour(LocalDateTime startTime, LocalDateTime endTime, int hourInterval) {
+        List<LocalDateTime[]> result = new ArrayList<>();
+        LocalDateTime tempTime = startTime;
+        while (true) {
+            tempTime = tempTime.plusHours(hourInterval);
+            if (tempTime.isAfter(endTime)) {
+                result.add(new LocalDateTime[]{tempTime.minusHours(hourInterval), endTime});
+                break;
+            } else {
+                result.add(new LocalDateTime[]{tempTime.minusHours(hourInterval), tempTime});
+                if (DateUtil.compare(tempTime, endTime) == 0) {
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    public static void main(String[] args) {
+        LocalDateTime start = toLocalDateTime("2022-04-15 06:12:34");
+        LocalDateTime end = toLocalDateTime("2022-04-30 07:56:12");
+
+        List<LocalDateTime[]> localDateTimes = splitByHour(start, end, 1);
+        System.out.println(localDateTimes);
+    }
 }

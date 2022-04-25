@@ -83,7 +83,6 @@ public class AreaVisibilityAnalysisUtil {
     public static List<AreaVisibleDetail> roughAnalysis(Double verticalAngle, Double horizontalAngle,
                                                         GeoJson target, BTle bTle,
                                                         LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
-        TimeInterval timer = DateUtil.timer();
         if (target.getFeatures().size() == 0) {
             throw new RuntimeException("成像目标点为空！");
         }
@@ -162,7 +161,6 @@ public class AreaVisibilityAnalysisUtil {
             }
         }
         /* 对Event进行处理 */
-        log.info("粗分析结束，耗时{}", timer.intervalMs());
         return getFootPrintsDetail(fov, earth, events, false);
     }
 
