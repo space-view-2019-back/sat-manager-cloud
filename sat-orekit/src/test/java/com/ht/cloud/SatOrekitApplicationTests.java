@@ -2,7 +2,7 @@ package com.ht.cloud;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.GeoJson;
-import com.ht.cloud.bo.Point;
+import com.ht.cloud.bo.Location;
 import com.ht.cloud.controller.OrekitController;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.utils.DateUtil;
@@ -50,7 +50,7 @@ public class SatOrekitApplicationTests {
 
     @Test
     public void test() {
-        OrekitController.AnalyseCondition condition = new OrekitController.AnalyseCondition();
+        OrekitController.AnalyseConditions condition = new OrekitController.AnalyseConditions();
 
         condition.setSatelliteIds(Arrays.asList(9L));
 
@@ -119,7 +119,7 @@ public class SatOrekitApplicationTests {
         Vector3D sunPosition = sunPV.getPosition();
         System.out.format(Locale.US, "sunPosition: X=%8.3f, Y = %8.3f, Z = %8.3f%n", sunPosition.getX(), sunPosition.getY(), sunPosition.getZ());
 
-        TopocentricFrame localFrame = new TopocentricFrame(earth, new Point(false, 119.0143, 26.66, 0).getGeodeticPoint(), "targetPoint");
+        TopocentricFrame localFrame = new TopocentricFrame(earth, new Location(false, 119.0143, 26.66, 0).getGeodeticPoint(), "targetPoint");
         final double sunAzimuth = localFrame.getAzimuth(sunPosition, itrf, referenceDate);
         final double sunElevation = localFrame.getElevation(sunPosition, itrf, referenceDate);
         System.out.format(Locale.US, "sunAzimuth  = %3.1f ° sunZenith = %3.1f °", FastMath.toDegrees(sunAzimuth), FastMath.toDegrees(sunElevation));

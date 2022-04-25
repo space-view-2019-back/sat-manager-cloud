@@ -293,8 +293,8 @@ public class AreaVisibilityAnalysisUtil {
                     currentVisibleDetail.setCloudData(null);
                 }
 
-                Point point = new Point(false, centerPoint[0], centerPoint[1], 0);
-                PointSolarInfo solarInfo = OrekitUtil.getSolarInfo(startTime.minusHours(8), point);
+                Location location = new Location(false, centerPoint[0], centerPoint[1], 0);
+                PointSolarInfo solarInfo = OrekitUtil.getSolarInfo(startTime.minusHours(8), location);
                 currentVisibleDetail.setPointSolarInfo(solarInfo);
                 visibleDetails.add(currentVisibleDetail);
             }
