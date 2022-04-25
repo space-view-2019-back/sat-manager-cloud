@@ -23,7 +23,6 @@ import com.sat.thread.UploadObsThread;
 import com.sat.utils.HWOBSUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ArrayUtil;
@@ -81,17 +80,16 @@ public class RunAtStart implements ApplicationRunner {
 		        startFileHandle(fileHandle, srcFile.getPath());
 		        return;
 		    }
+		    
 			if(!srcFile.getName().matches(fileHandle.getReg())) {
 				return;
 			}
-			LocalDateTime fileTime = null;
+			LocalDateTime fileTime =new Timestamp(srcFile.lastModified()).toLocalDateTime();
 			String stationCode = null;
 			String[] fileNameArray = srcFile.getName().split("_");
 			if(StrUtil.isEmpty(fileHandle.getReNameFmt())) {
-			    fileTime = DateUtil.parseLocalDateTime(fileNameArray[3] + fileNameArray[4], "yyyyMMddHHmmss");
 			    stationCode = fileNameArray[1];
 			}else {
-			    fileTime = new Timestamp(srcFile.lastModified()).toLocalDateTime().minusMinutes(30);
 			    stationCode = fileNameArray[4].substring(0,2);
 			}
 			String stationName = stationMap.get(stationCode);
