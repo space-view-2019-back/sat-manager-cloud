@@ -152,6 +152,10 @@ public class RunAtStart implements ApplicationRunner {
                 continue;
             }
             BProviderTcp insTcpInfo =  providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(),2,ServiceUtil.util.isTest());
+            if(ObjectUtil.isEmpty(insTcpInfo)) {
+                log.error("{} 圈次未匹配到遥测TCP信息",telemetryPlan.getId());
+                continue;
+            }
             // 匹配对应的卫星指令发送服务
             BaseClient insClientInfo = NettyClientFactory.getClient(insTcpInfo.getId());
             // 断线重连,避免重复重连
@@ -181,6 +185,10 @@ public class RunAtStart implements ApplicationRunner {
                 continue;
             }
             BProviderTcp recTcpInfo =  providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(),1,ServiceUtil.util.isTest());
+            if(ObjectUtil.isEmpty(recTcpInfo)) {
+                log.error("{} 圈次未匹配到指令TCP信息",telemetryPlan.getId());
+                continue;
+            }
             // 匹配对应的卫星遥测服务
             BaseClient recClientInfo = NettyClientFactory.getClient(recTcpInfo.getId());
             // 断线重连
@@ -302,7 +310,7 @@ public class RunAtStart implements ApplicationRunner {
     }
     
     private void validateSatelliteStatus(int type) {
-        for (BProviderTcp bProviderTcp : insTcpList) {
+        for (BProviderTcp bProviderTcp : ServiceUtil.util.getTcpInfoMap().values()) {
             String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
             if (!redisService.hasKey(receiveKey)) {
                 //多供应商推一颗星，只能保证只有一个实体发送出入境信息
@@ -318,8 +326,6 @@ public class RunAtStart implements ApplicationRunner {
             }
         }
     }
-
-    private List<BProviderTcp> insTcpList = new ArrayList<>();
 
     private void runNettyClientFactory(boolean isTestMode) {
 
@@ -351,7 +357,7 @@ public class RunAtStart implements ApplicationRunner {
                     log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
                     redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
-                    insTcpList.add(receiveClientInfo);
+                    ServiceUtil.util.getTcpInfoMap().put(receiveClientInfo.getId(), receiveClientInfo);
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
                         // 遥测接收对象实例化
@@ -463,7 +469,7 @@ public class RunAtStart implements ApplicationRunner {
             clearProviderTcpLog(serverInfo);
             new NettyServer(serverInfo).start();
             if (ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(serverInfo.getType())) {
-                insTcpList.add(serverInfo);
+                ServiceUtil.util.getTcpInfoMap().put(serverInfo.getId(), serverInfo);
             }
         }
     }

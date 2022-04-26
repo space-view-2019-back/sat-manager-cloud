@@ -42,6 +42,7 @@ import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @RestController
@@ -82,6 +83,60 @@ public class TcpServiceController {
             tcpInfo.setConnect(null != ServiceUtil.util.redisService.hGet(linkKey, tcpInfo.getSatelliteId()+"@"+tcpInfo.getType()));
         });
         return CommonResponse.success(tcpList);
+    }
+    
+    @RequestMapping(value = "/saveOrUpdate", method = RequestMethod.POST)
+    public CommonResponse<Object> saveOrUpdate(@RequestBody BProviderTcp data) {
+        boolean isTestMode = ServiceUtil.util.isTest();
+        if (data.getIsServer()) {
+            int dbCount = providerTcpService.lambdaQuery().eq(BProviderTcp::getSatelliteId, data.getSatelliteId())
+                .eq(BProviderTcp::getProviderId, data.getProviderId()).eq(BProviderTcp::getHost, data.getHost())
+                .eq(BProviderTcp::getPort, data.getPort()).eq(BProviderTcp::getPort, data.getPort())
+                .eq(BProviderTcp::getIsServer, data.getIsServer())
+                .eq(BProviderTcp::getIsTest, isTestMode)
+                .ne(ObjectUtil.isNotEmpty(data.getId()), BProviderTcp::getId, data.getId()).count();
+            if (dbCount > 0) {
+                return CommonResponse.error("该配置已经存在，请检查");
+            }
+        }
+        //添加，自动连接服务
+        if(ObjectUtil.isEmpty(data.getId())) {
+            providerTcpService.save(data);
+        }else {
+            //更新，先停掉服务,再启动
+            BProviderTcp dbData =   providerTcpService.getById(data.getId());
+            if(ObjectUtil.isEmpty(dbData)) {
+                return  CommonResponse.error("参数错误：ID");
+            }
+            operation(dbData.getId(), NettyOperEnum.STOP.getType());
+            providerTcpService.updateById(data);
+        }
+        //没有禁用，直接启动服务
+        if(!data.getIsDisable()) {
+            operation(data.getId(), NettyOperEnum.START.getType());
+            if (ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(data.getType())) {
+                data.setSatellite(satelliteService.getById(data.getSatelliteId()));
+                data.setProvider(providerService.getById(data.getProviderId()));
+                ServiceUtil.util.getTcpInfoMap().put(data.getId(), data);
+            }
+        }
+        return CommonResponse.success();
+    }
+    
+    @RequestMapping(value = "/remove", method = RequestMethod.POST)
+    public CommonResponse<Object> remove(@RequestBody BProviderTcp data) {
+        //添加
+        if(ObjectUtil.isEmpty(data.getId())) {
+            return  CommonResponse.error("参数错误：ID");
+        }
+        BProviderTcp dbData =   providerTcpService.getById(data.getId());
+        if(ObjectUtil.isEmpty(dbData)) {
+            return  CommonResponse.error("参数错误：ID");
+        }
+        operation(data.getId(), NettyOperEnum.STOP.getType());
+        ServiceUtil.util.getTcpInfoMap().remove(data.getId());
+        providerTcpService.removeById(data.getId());
+        return CommonResponse.success();
     }
     
     /**

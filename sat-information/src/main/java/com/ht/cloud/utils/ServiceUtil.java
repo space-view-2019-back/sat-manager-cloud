@@ -1,10 +1,14 @@
 package com.ht.cloud.utils;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import javax.annotation.PostConstruct;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IBProviderTcpService;
@@ -21,12 +25,15 @@ import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.service.feign.SatUserFeignService;
 
+import lombok.Data;
+
 /**
  * @program: sat_manager
  * @description: 用于调用Service层工具类
  * @author: JiachengLai
  * @create: 2020-09-02
  **/
+@Data
 @Component
 public class ServiceUtil {
 
@@ -76,6 +83,11 @@ public class ServiceUtil {
 
     @Autowired
     public SatHealthMonitorFeignService satHealthMonitorFeignService;
+    
+    /**
+     * 主要用于缓存TCP列表，做卫星离境检查
+     */
+    private Map<Long,BProviderTcp> tcpInfoMap = new HashMap<>();
 
     @PostConstruct
     public void init() {
