@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.Point;
+import com.ht.cloud.bo.Location;
 import com.ht.cloud.bo.PointSolarInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
@@ -80,33 +80,33 @@ public class OrekitUtil {
     /**
      * 获取太阳高度角
      *
-     * @param time  UTC时间
-     * @param point 分析点信息
+     * @param time     UTC时间
+     * @param location 分析点信息
      * @return 太阳高度角
      */
-    public static Double getSolarAltitude(LocalDateTime time, Point point) {
-        return getSolarInfo(time, point).getAltitude();
+    public static Double getSolarAltitude(LocalDateTime time, Location location) {
+        return getSolarInfo(time, location).getAltitude();
     }
 
     /**
      * 获取太阳方位角
      *
-     * @param time  UTC时间
-     * @param point 分析点信息
+     * @param time     UTC时间
+     * @param location 分析点信息
      * @return 太阳方位角
      */
-    public static Double getSolarAzimuth(LocalDateTime time, Point point) {
-        return getSolarInfo(time, point).getAzimuth();
+    public static Double getSolarAzimuth(LocalDateTime time, Location location) {
+        return getSolarInfo(time, location).getAzimuth();
     }
 
     /**
      * 获取太阳信息
      *
-     * @param time  UTC时间
-     * @param point 分析点信息
+     * @param time     UTC时间
+     * @param location 分析点信息
      * @return 太阳相对目标点的数据信息
      */
-    public static PointSolarInfo getSolarInfo(LocalDateTime time, Point point) {
+    public static PointSolarInfo getSolarInfo(LocalDateTime time, Location location) {
         AbsoluteDate referenceDate = OrekitUtil.getAbsoluteDate(time);
 
         // Reference frames
@@ -125,7 +125,7 @@ public class OrekitUtil {
         TimeStampedPVCoordinates sunPV = sun.getPVCoordinates(referenceDate, itrf);
         Vector3D sunPosition = sunPV.getPosition();
 
-        TopocentricFrame localFrame = new TopocentricFrame(earth, point.getGeodeticPoint(), "targetPoint");
+        TopocentricFrame localFrame = new TopocentricFrame(earth, location.getGeodeticPoint(), "targetPoint");
         PointSolarInfo pointSolarInfo = new PointSolarInfo();
         pointSolarInfo.setX(sunPosition.getX());
         pointSolarInfo.setY(sunPosition.getY());

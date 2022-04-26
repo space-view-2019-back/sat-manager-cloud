@@ -138,7 +138,7 @@ public class VisibleAreaAnalysisUtil {
                 DateUtil.toLocalDateTime("2021-09-10 01:00:00"),
                 2);
         GeoJson geoJson = GeoJson.constructGeoJson(1, analysis);
-        GeoJson concatGeoJson = GeoJson.constructGeoJson(1, VisibleResultUtil.concat(analysis));
+        GeoJson concatGeoJson = GeoJson.constructGeoJson(1, AreaUtil.concat(analysis));
         System.out.println(geoJson.getGeoJson());
         System.out.println(concatGeoJson.getGeoJson());
     }
