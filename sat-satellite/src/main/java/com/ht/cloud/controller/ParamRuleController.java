@@ -1,35 +1,55 @@
 package com.ht.cloud.controller;
 
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.ParamRuleMessageBO;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.enums.RuleTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
-import java.lang.reflect.Type;
-import java.util.*;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.QueryParamRuleDto;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.enums.RuleTypeEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRUserSubscribeMessageService;
+import com.ht.cloud.service.IRUserSubscribeService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -46,7 +66,14 @@ public class ParamRuleController {
     @Autowired
     private RocketMQService rocketMQService;
     @Autowired
+    private IRUserMessageService userMessageService;
+    @Autowired
+    private IRUserSubscribeMessageService userSubscribeMessageService;
+    
+    @Autowired
     private SatHealthMonitorFeignService healthMonitorFeignService;
+    
+    private String RULE_MSG_FMT = "规则【%s】%s";
 
     /**
      * 新增或修改参数判读规则
@@ -55,152 +82,174 @@ public class ParamRuleController {
      * @return success
      */
     @RequestMapping("saveOrUpdateParamRule")
-    public CommonResponse saveOrUpdateParamRule(@RequestParam String paramRule) {
-        String paramRule1 = paramRule.replaceAll("\\\\", "");
-        BParamRule bParamRule = JacksonUtil.parseObject(paramRule1, BParamRule.class);
-        Map<Long, Long> satMap = new HashMap<>();
-        satMap.put(bParamRule.getSatelliteId(), bParamRule.getSatelliteId());
-        CommonResponse<String> result = validateSatelliteStatus(satMap);
+    public CommonResponse<?> saveOrUpdateParamRule(@RequestParam String paramRule) {
+        paramRule = paramRule.replaceAll("\\\\", "");
+        BParamRule bParamRule = JacksonUtil.parseObject(paramRule, BParamRule.class);
+        if(ObjectUtil.isEmpty(bParamRule)) {
+            return CommonResponse.error("参数错误，请仔细检查....");
+        }
+        BParamRule dbRule = null;
+        if(ObjectUtil.isNotEmpty(bParamRule.getId()) ) {
+            dbRule = paramRuleService.getById(bParamRule.getId());
+            if(ObjectUtil.isEmpty(dbRule)) {
+                return CommonResponse.error("参数错误，请仔细检查...."+bParamRule.getParaCode());
+            }
+        }
+        CommonResponse<String> result = validateSatelliteStatus(bParamRule.getSatelliteId());
         if (!result.isStatus()) {
             return result;
         }
-        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        //校验入参正确性
-        if (null == bParamRule.getParamId()) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少参数id");
-        } else if (null == bParamRule.getRuleType()) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读类型");
-        } else if (StringUtils.isAllBlank(bParamRule.getRuleDesc())) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少判读描述");
-        } else if (null == bParamRule.getSatelliteId()) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少卫星id");
-        } else if (null == bParamRule.getIsAssociated()) {
-            return CommonResponse.validateError("规则{" + bParamRule.getParaName() + "} 缺少是否关联");
+        BParam cachParam = paramService.getById(bParamRule.getParamId());
+        if(ObjectUtil.isEmpty(cachParam)) {
+            return CommonResponse.error(bParamRule.getParaCode()+" 不存在，请检查....");
         }
-        BParam param = null;
-        Object paramObj = paramMap.get(bParamRule.getParamId().toString());
-        if (null != paramObj) {
-            param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+        result = checkParamRule(bParamRule);
+        if(!result.isStatus()) {
+            return result;
         }
         if (bParamRule.getIsAssociated()) {
-            List<BParamRule> associateRules = bParamRule.getAssociateRules();
-            if (CollectionUtil.isNotEmpty(associateRules)) {
-                List<Long> associateIds = new ArrayList<>();
-                for (BParamRule associateRule : associateRules) {
-                    associateRule.setIsAssociated(null != associateRule.getAssociateRuleId());
+            if (CollectionUtil.isNotEmpty(bParamRule.getAssociateRules())) {
+                Map<String, List<BParamRule>> countMap = bParamRule.getAssociateRules().stream().collect(Collectors.groupingBy(item -> item.getParaCode()));
+                for( List<BParamRule> rules:countMap.values()) {
+                    if(rules.size() > 1) {
+                        return CommonResponse.error("管理规则存在重复配置");
+                    }
+                }
+                List<String> associateIds = new ArrayList<>();
+                for (BParamRule associateRule : bParamRule.getAssociateRules()) {
+                    BParam checkParam = paramService.getById(associateRule.getParamId());
+                    if(ObjectUtil.isEmpty(checkParam)) {
+                        return CommonResponse.error(bParamRule.getParaCode()+" 不存在，请检查....");
+                    }
+                    result = checkParamRule(bParamRule);
+                    if(!result.isStatus()) {
+                        return result;
+                    }
+                    associateRule.setIsAssociated(false);
                     if (null == associateRule.getStatus()) {
                         associateRule.setStatus(false);
                     }
                     associateRule.setSatelliteId(bParamRule.getSatelliteId());
-                    if (null == associateRule.getParamId()) {
-                        return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少参数id");
-                    } else if (null == associateRule.getRuleType()) {
-                        return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读类型");
-                    } else if (StringUtils.isAllBlank(associateRule.getRuleDesc())) {
-                        return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少判读描述");
-                    } else if (null == associateRule.getSatelliteId()) {
-                        return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少卫星id");
-                    } else if (null == associateRule.getIsAssociated()) {
-                        return CommonResponse.validateError("被关联规则{" + bParamRule.getParaName() + "} 缺少是否关联");
-                    }
-                    String associateId = associateRule.getAssociateRuleId();
-                    if (null != associateId && !"".equals(associateId)) {
-                        String[] ids = associateId.replaceAll(" ", "").split(",");
-                        List<Long> associateIdss = new ArrayList<>();
-                        for (String id : ids) {
-                            associateIdss.add(Long.valueOf(id));
-                        }
-                        if (associateIdss.contains(bParamRule.getId())) {
-                            return CommonResponse.validateError("被关联规则{ " + associateRule.getParaName() + " }已关联主规则{ " + param.getParaName() + " },不可循环关联");
-                        }
-                    }
                     paramRuleService.saveOrUpdate(associateRule);
-                    associateIds.add(associateRule.getId());
+                    associateIds.add(associateRule.getId().toString());
                 }
-                bParamRule.setAssociateRuleId(StringUtils.strip(associateIds.toString(), "[]"));
+                bParamRule.setAssociateRuleId(associateIds.stream().collect(Collectors.joining(",")));
+            }else {
+                return CommonResponse.validateError("请录入被关联规则");
             }
+        }else {
+            bParamRule.setAssociateRuleId("");
         }
-
+        //通知用户增判读变更
+        RUserMessage message = new RUserMessage();
+        message.setType(1);
+        message.setLabel("规则变更");
         if (null == bParamRule.getId()) {
-            bParamRule.setStatus(true);
-            if (!bParamRule.getIsAssociated()) {
-                bParamRule.setAssociateRuleId("");
-            }
+            message.setTitle(cachParam.getParaCode()+"新增规则");
+            message.setMessage("规则描述："+bParamRule.getRuleDesc());
             paramRuleService.save(bParamRule);
-            //通知用户新增判读规则
-            ParamRuleMessageBO message = new ParamRuleMessageBO();
-            message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
-            if (null != param) {
-                message.setParamName(param.getParaName());
-            }
-            message.setContent("新增判读规则");
-            message.setCurrentRuleDesc(bParamRule.getRuleDesc());
-            pushParamRuleMessage(bParamRule.getParamId(), message);
         } else {
-            if (!bParamRule.getIsAssociated()) {
-                bParamRule.setAssociateRuleId("");
-            }
-            paramRuleService.saveOrUpdate(bParamRule);
             //通知用户判读规则变更
-            ParamRuleMessageBO message = new ParamRuleMessageBO();
-            message.setContent("参数判读规则变更");
-            message.setPreviousRuleDesc(bParamRule.getRuleDesc());
-            message.setCurrentRuleDesc(bParamRule.getRuleDesc());
-            if (null != param) {
-                message.setParamName(param.getParaName());
-            }
-            message.setType(RuleTypeEnum.getEnum(bParamRule.getRuleType()).getDescription());
-            pushParamRuleMessage(bParamRule.getParamId(), message);
+            message.setTitle(cachParam.getParaCode()+"规则变更");
+            message.setMessage("变更:【"+dbRule.getRuleDesc()+"】=>>"+bParamRule.getRuleDesc());
+            paramRuleService.saveOrUpdate(bParamRule);
         }
+        pushParamRuleMessage(bParamRule.getParamId(), message);
         //刷新参数判读规则缓存
-        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
-        ServiceUtil.serviceUtil.resetParamRulesCache();
-        healthMonitorFeignService.resetHealthMonitorCache();
+        resetParamRuleCache();
         return CommonResponse.success("");
     }
+    
+    private void transDouble(String[] ruleInfos) {
+        for(String ruleInfo : ruleInfos) {
+            Double.valueOf(ruleInfo);
+        }
+    }
+    
+    private CommonResponse<String> checkParamRule(BParamRule paramRule) {
+        if (ObjectUtil.isEmpty(paramRule.getParamId())) {
+            return CommonResponse.validateError( String.format(RULE_MSG_FMT, paramRule.getParaName(),"缺少参数id"));
+        } else if (ObjectUtil.isEmpty(paramRule.getRuleType())) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName()," 缺少判读类型"));
+        } else if (ObjectUtil.isEmpty(StringUtils.isAllBlank(paramRule.getRuleDesc()))) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"缺少判读描述"));
+        } else if (ObjectUtil.isEmpty(null == paramRule.getSatelliteId())) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"缺少卫星id"));
+        } else if (ObjectUtil.isEmpty(null == paramRule.getIsAssociated())) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"缺少是否关联"));
+        }
+        RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
+        if (null == ruleType) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"判读类型错误"));
+        }
+        int minSize = 0,maxSize=0;
+        boolean isEmptyDesc = false;
+        switch (ruleType) {
+            
+            /**
+             * 1.阈值
+             * 9.范围变化
+             * 配置格式 1,3
+             */
+            case THRESHOLD:
+            case RANGE_CHANGE:
+                minSize = 2;
+                maxSize = 2;
+                break;
+            /**
+             * 2.状态正确
+             * 3.状态不正确
+             * 配置格式 1,3,4,5
+             */
+            case DESC_NORMAL:
+            case DESC_ERROR:
+                minSize = 1;
+                maxSize = 20;
+                break;
+            /**
+             * 4.随时间无变化
+             * 5.随时间递减
+             * 6.随时间递增
+             * 配置格式 无须描述
+             */
+            case NO_CHANGE_OVER_TIME:
+            case DECREASE_WITH_TIME:
+            case INCREASE_WITH_TIME:
+                isEmptyDesc = true;
+                maxSize = 1;
+                break;
+            /**
+             *  7.表达式计算
+             *  配置格式 1==1 的 Boolean计算结果
+             */
+            case COMBINE_CHECK:
+                //先直接返回，不让添加
+                return CommonResponse.validateError("暂不支持");
+            default:
+        }
+        if(!isEmptyDesc && StrUtil.isEmpty(paramRule.getRuleDesc())) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"规则描述不符合规则"));
+        }
+        String[] ruleInfos = paramRule.getRuleDesc().split(",");
+        try {
+            if(ruleInfos.length < minSize
+                || ruleInfos.length > maxSize) {
+                return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"规则描述不符合规则"));
+            }
+            transDouble(ruleInfos);
+        }catch (Exception e) {
+            return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"规则描述不符合规则"));
+        }
+        return CommonResponse.success();
+    }
 
+    
     /**
      * 查询所有参数判读规则
      */
     @RequestMapping("queryAllRule")
     public CommonResponse<?> queryAllRule(Long satelliteId) {
-        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        Map<Object, Object> paramRuleMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-        List<BParamRule> paramRules = paramRuleService.lambdaQuery().eq(BParamRule::getSatelliteId, satelliteId).list();
-        for (BParamRule paramRule : paramRules) {
-            paramRule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
-            String associateRuleId = paramRule.getAssociateRuleId();
-            List<BParamRule> rules = new ArrayList<>();
-            if (null != associateRuleId && !"".equals(associateRuleId)) {
-                String[] associateIds = associateRuleId.replaceAll(" ", "").split(",");
-                List<Long> ids = new ArrayList<>();
-                for (String associateId : associateIds) {
-                    ids.add(Long.valueOf(associateId));
-                }
-                rules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
-            }
-            for (BParamRule rule : rules) {
-                Object paraObj = paramMap.get(rule.getParamId().toString());
-                if (null != paraObj) {
-                    BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
-                    rule.setParaName(param.getParaName());
-                    rule.setParaCode(param.getParaCode());
-                    rule.setParamProcDesc(param.getProcDesc());
-                    rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
-                    rule.setProcId(param.getProcId());
-                }
-            }
-            paramRule.setAssociateRules(sort(rules));
-            Object paraObj = paramMap.get(paramRule.getParamId().toString());
-            if (null != paraObj) {
-                BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);
-                paramRule.setParaName(param.getParaName());
-                paramRule.setParaCode(param.getParaCode());
-                paramRule.setParamProcDesc(param.getProcDesc());
-                paramRule.setProcId(param.getProcId());
-            }
-        }
-        return CommonResponse.success(sort(paramRules));
+        return queryParamRuleByCondition(satelliteId,null,null,null,null);
     }
 
     /**
@@ -208,34 +257,40 @@ public class ParamRuleController {
      */
     @RequestMapping("/deleteParamRule")
     public CommonResponse<String> deleteParamRule(Long[] ids) {
-        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
-        Map<Long, Long> satMap = new HashMap<>();
-        for (BParamRule paramRule : paramRules) {
-            satMap.put(paramRule.getSatelliteId(), paramRule.getSatelliteId());
+        if(ArrayUtil.isEmpty(ids)) {
+            return CommonResponse.error("参数错误");
         }
-        CommonResponse<String> result = validateSatelliteStatus(satMap);
+        List<Long> removeIds = Arrays.asList(ids);
+        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId,removeIds).list();
+        CommonResponse<String> result = validateSatelliteStatus(paramRules.get(0).getSatelliteId());
         if (!result.isStatus()) {
             return result;
         }
-        for (Long id : ids) {
-            paramRuleService.lambdaUpdate().eq(BParamRule::getId, id).remove();
+        if(ids.length != paramRules.size()) {
+            return CommonResponse.error("参数错误..与库数目不一致");
         }
-        //刷新参数判读规则缓存
-        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
-        ServiceUtil.serviceUtil.resetParamRulesCache();
-        healthMonitorFeignService.resetHealthMonitorCache();
+        List<String> removeAssList = new ArrayList<>();
+        paramRules.stream().filter(item->item.getIsAssociated()).filter(item->StrUtil.isNotEmpty(item.getAssociateRuleId())).forEach(item->{
+            removeAssList.addAll(Arrays.asList(item.getAssociateRuleId().split(",")));
+        });
+        paramRuleService.lambdaUpdate().in(BParamRule::getId, removeIds).remove();
+        if(CollectionUtil.isNotEmpty(removeAssList)) {
+            paramRuleService.lambdaUpdate().in(BParamRule::getId, removeAssList.stream().map(item->Long.valueOf(item)).collect(Collectors.toList())).remove();
+        }
         //通知用户判读规则被删除
         for (BParamRule paramRule : paramRules) {
             BParam param = paramService.lambdaQuery().eq(BParam::getId, paramRule.getParamId()).one();
-            ParamRuleMessageBO message = new ParamRuleMessageBO();
-            if (null != param) {
-                message.setParamName(param.getParaName());
+            if(ObjectUtil.isNotEmpty(param)) {
+                RUserMessage message = new RUserMessage();
+                message.setType(1);
+                message.setLabel("判读规则变更");
+                message.setTitle(param.getParaCode()+"规则删除");
+                message.setMessage(param.getParaCode()+"规则删除");
+                pushParamRuleMessage(paramRule.getParamId(), message);
             }
-            message.setContent("删除参数判读规则");
-            message.setType(RuleTypeEnum.getEnum(paramRule.getRuleType()).getDescription());
-            message.setCurrentRuleDesc(paramRule.getRuleDesc());
-            pushParamRuleMessage(paramRule.getParamId(), message);
         }
+        //刷新参数判读规则缓存
+        resetParamRuleCache();
         return CommonResponse.success("");
     }
 
@@ -247,91 +302,48 @@ public class ParamRuleController {
     public CommonResponse<?> queryParamRuleByCondition(Long satelliteId,
                                                        @RequestParam(value = "name", required = false) String name,
                                                        @RequestParam(value = "code", required = false) String code,
-                                                       Long current, Long size, HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        List<RUserSubscribe> subscribeList = subscribeService.lambdaQuery().eq(RUserSubscribe::getSatelliteId, satelliteId)
-                .eq(RUserSubscribe::getUserId, userId).list();
-        List<Long> subscribeParaIds = new ArrayList<>();
-        for (RUserSubscribe userSubscribe : subscribeList) {
-            subscribeParaIds.add(userSubscribe.getParamId());
-        }
-        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        String paramCode = "";
-        if (null != code) {
-            paramCode = code.toUpperCase(Locale.ROOT);
-        }
-        List<BParam> params = paramService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId)
-                .like(null != name, BParam::getParaName, name)
-                .like(null != code, BParam::getParaCode, paramCode).list();
-        List<Long> paramIds = new ArrayList<>();
-        for (BParam param : params) {
-            paramIds.add(param.getId());
-        }
-        List<BParamRule> paramRules = paramRuleService.lambdaQuery()
-                .eq(BParamRule::getSatelliteId, satelliteId)
-                .in(CollectionUtil.isNotEmpty(paramIds), BParamRule::getParamId, paramIds).list();
-        paramRules.forEach(item -> {
-            item.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
-            item.setIsParamSubscribed(subscribeParaIds.contains(item.getParamId()));
-            Object paramObj = paramMap.get(item.getParamId().toString());
-            if (null != paramObj) {
-                BParam param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-                item.setParaCode(param.getParaCode());
-                item.setParaName(param.getParaName());
-                item.setProcId(param.getProcId());
-                String proc = param.getProcDesc();
-                if (!StringUtils.isAllBlank(proc)) {
-                    item.setParamProcDesc(proc);
+                                                       Long current, Long size) {
+        QueryParamRuleDto query = new QueryParamRuleDto(StrUtil.isEmpty(name) ?null:"%"+name+"%",StrUtil.isEmpty(code) ?null:"%"+code+"%", satelliteId, null,null);
+        List<BParamRule> dataList = paramRuleService.queryParamRule(query);
+        if(CollectionUtil.isNotEmpty(dataList)) {
+            Set<Long> assSetIds = new HashSet<>();
+            dataList.stream().filter(item->item.getIsAssociated()).forEach(item->{
+                QueryParamRuleDto subQuery = new QueryParamRuleDto(item.getSatelliteId(),item.getAssociateRuleId(),item.getFakeId());
+                List<BParamRule> subPageDataList = paramRuleService.queryParamRule(subQuery);
+                if(CollectionUtil.isNotEmpty(subPageDataList)) {
+                   item.setAssociateRules(subPageDataList);
+                   item.setAssociateRuleId(item.getAssociateRules().stream().map(ety->ety.getId().toString()).collect(Collectors.joining(",")));
+                   assSetIds.addAll(item.getAssociateRules().stream().map(ety->ety.getId()).collect(Collectors.toList()));
                 }
+            });
+            Iterator<BParamRule> iterator = dataList.iterator();  
+            while(iterator.hasNext()){  
+                BParamRule rule = iterator.next();  
+                if(assSetIds.contains(rule.getId())){  
+                    iterator.remove();
+                }  
             }
-            String associatrIds = item.getAssociateRuleId();
-            if (null != associatrIds && !"".equals(associatrIds)) {
-                String[] associateIds = associatrIds.replaceAll(" ", "").split(",");
-                List<Long> ids = new ArrayList<>();
-                for (String associateId : associateIds) {
-                    ids.add(Long.valueOf(associateId));
-                }
-                List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
-                rules.forEach(rule -> {
-                    rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
-                    rule.setIsParamSubscribed(subscribeParaIds.contains(rule.getParamId()));
-                    Object obj = paramMap.get(rule.getParamId().toString());
-                    if (null != obj) {
-                        BParam param = JacksonUtil.parseObject(obj.toString(), BParam.class);
-                        rule.setParaCode(param.getParaCode());
-                        rule.setParaName(param.getParaName());
-                        rule.setProcId(param.getProcId());
-                        String proc = param.getProcDesc();
-                        if (!StringUtils.isAllBlank(proc)) {
-                            rule.setParamProcDesc(proc);
-                        }
-                    }
-                });
-                item.setAssociateRules(sort(rules));
-            }
-        });
-        return CommonResponse.success(sort(paramRules));
+        }
+        return CommonResponse.success(dataList);
     }
 
     /**
      * @param satMap
      * @return
      */
-    private CommonResponse<String> validateSatelliteStatus(Map<Long, Long> satMap) {
+    private CommonResponse<String> validateSatelliteStatus(Long satId) {
         /*检查供应商下的卫星是否过境*/
-        for (Long satId : satMap.keySet()) {
-            String telemetryKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satId);
-            Object objData = redisService.get(telemetryKey);
-            if (null != objData) {
-                Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
-                if (null != satObj) {
-                    BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
-                    return CommonResponse.error(sat.getCnName() + " 正在过境，请稍后修改");
-                }
-                return CommonResponse.error("卫星正在过境，请稍后修改");
+        String telemetryKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satId);
+        Object objData = redisService.get(telemetryKey);
+        if (null != objData) {
+            Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
+            if (null != satObj) {
+                BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
+                return CommonResponse.error(sat.getCnName() + " 正在过境，请稍后修改");
             }
+            return CommonResponse.error("卫星正在过境，请稍后修改");
         }
+    
         return CommonResponse.success();
     }
 
@@ -351,11 +363,15 @@ public class ParamRuleController {
      * 刷新参数判读规则缓存
      */
     @RequestMapping("/resetParamRuleCache")
-    public CommonResponse resetParamRuleCache() {
+    public CommonResponse<?> resetParamRuleCache() {
         //刷新参数判读规则缓存
         ServiceUtil.serviceUtil.resetParamRuleEtyCache();
         ServiceUtil.serviceUtil.resetParamRulesCache();
-        healthMonitorFeignService.resetHealthMonitorCache();
+        try {
+            healthMonitorFeignService.resetHealthMonitorCache();
+        }catch (Exception e) {
+            log.error(e.getMessage(),e);
+        }
         return CommonResponse.success();
     }
 
@@ -371,14 +387,26 @@ public class ParamRuleController {
     /**
      * 推送参数规则变更信息
      */
-    public void pushParamRuleMessage(Long paramId, ParamRuleMessageBO message) {
-        //通知订阅了此参数判读规则的用户
-        List<RUserSubscribe> userSubscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getParamId, paramId)
-                .eq(RUserSubscribe::getIsParamRuleReminder, true).list();
-        for (RUserSubscribe userSubscribe : userSubscribes) {
-            //推送用户
-            WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.PARAM_RULE, userSubscribe.getUserId().toString(), message.toString());
-            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
+    public void pushParamRuleMessage(Long paramId, RUserMessage message) {
+        // 通知订阅了此参数判读规则的用户
+        List<RUserSubscribe> subList = subscribeService.lambdaQuery().eq(RUserSubscribe::getParamId, paramId)
+            .eq(RUserSubscribe::getIsParamRuleReminder, true).list();
+        if (CollectionUtil.isNotEmpty(subList)) {
+            userMessageService.save(message);
+            LocalDateTime now = LocalDateTime.now();
+            List<RUserSubscribeMessage> addUserSubList = subList.stream().map(item -> {
+                RUserSubscribeMessage addMsg = new RUserSubscribeMessage();
+                addMsg.setInsertTime(now);
+                addMsg.setUserId(item.getUserId());
+                addMsg.setMessageId(message.getId());
+                return addMsg;
+            }).collect(Collectors.toList());
+            userSubscribeMessageService.saveBatch(addUserSubList);
+            String userSubIds = subList.stream().map(item -> item.getUserId().toString()).collect(Collectors.joining(","));
+            // 推送用户
+            WebSocketMessage webSocketMessage =
+                new WebSocketMessage(WebSocketPushEnum.USER, userSubIds,JacksonUtil.toJsonString(message));
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
         }
     }
 
@@ -479,46 +507,5 @@ public class ParamRuleController {
             }
         }
         return CommonResponse.success(rules);
-    }
-
-    //为规则list排序
-    public List<BParamRule> sort(List<BParamRule> rules) {
-        rules.sort((o1, o2) -> {
-            int diff = o1.getParaCode().compareTo(o2.getParaCode());
-            if (diff > 0) {
-                return 1;
-            } else if (diff < 0) {
-                return -1;
-            }
-            return 0;
-        });
-        return rules;
-    }
-
-    @RequestMapping("/getRedisParamRuleParamId")
-    public void getRedisParamRuleParamId(){
-        List<BParam>params = paramService.list();
-        List<Long> paramIds = new ArrayList<>();
-        for (BParam param : params) {
-            paramIds.add(param.getId());
-        }
-        int a = 1;
-        int b = 1;
-        Map<Object,Object> paramIdRules = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-        for (Long paramId : paramIds) {
-            Object ruleObj = paramIdRules.get(paramId.toString());
-            if (null != ruleObj){
-                List<BParamRule> rules = JacksonUtil.parseObject(ruleObj.toString(), new TypeReference<List<BParamRule>>() {
-
-                });
-                if (rules.size()>1){
-                    System.out.println("大于一条的数据:    "+ paramId + ":::  size   :::   " + rules.size()+" 第 "+a+" 条数据");
-                    a++;
-                }else if (rules.size() < 1){
-                    System.out.println("没有规则的数据:    "+ paramId + ":::  size   :::   " + rules.size()+" 第 "+b+" 条数据");
-                    b++;
-                }
-            }
-        }
     }
 }
