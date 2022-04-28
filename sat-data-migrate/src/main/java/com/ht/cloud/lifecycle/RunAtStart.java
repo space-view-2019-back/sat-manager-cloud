@@ -94,6 +94,9 @@ public class RunAtStart implements ApplicationRunner {
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
         final long batchSize = 50000;
         final int singleThreadSize = 5000;
+        TimeInterval timer = DateUtil.timer();
+        AtomicBoolean isSaveSuccess = new AtomicBoolean();
+
         for (; ; ) {
             try {
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD);
@@ -114,9 +117,9 @@ public class RunAtStart implements ApplicationRunner {
 
                 List<List<BParamData>> splitDataList = CollectionUtil.split(paramDataList, singleThreadSize);
                 int splitDataListLen = splitDataList.size();
-                TimeInterval timer = DateUtil.timer();
+                timer.restart();
                 CountDownLatch countDownLatch = new CountDownLatch(splitDataListLen);
-                AtomicBoolean isSaveSuccess = new AtomicBoolean(true);
+                isSaveSuccess.set(true);
                 for (List<BParamData> dataToSave : splitDataList) {
                     fixedThreadPool.execute(() -> {
                         try {
