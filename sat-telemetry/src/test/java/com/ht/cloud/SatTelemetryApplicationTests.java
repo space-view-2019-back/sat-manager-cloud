@@ -3,6 +3,9 @@ package com.ht.cloud;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.orbit.GPSData;
+import com.ht.cloud.bo.orbit.OrbitElement;
+import com.ht.cloud.bo.orbit.OrbitParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
@@ -11,8 +14,7 @@ import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -24,6 +26,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
@@ -60,6 +63,66 @@ public class SatTelemetryApplicationTests {
     @Autowired
     private ITDBFrameDataService tdFrameDataService;
 
+    public static void main(String[] args) {
+        /* 以下基准时间和参数均为QX-1的 */
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime("2022-04-25 00:00:04").minusHours(8); // 星时UTC
+        double gpsTime = 167587204; // GPS时间 YS001
+        Float[] Qbi = new Float[]{0.4560f, 0.7735f, -0.1590f, 0.4104f}; // 闭环使用四元数Qbi(ZA031~ZA034)
+        Float[] gpsR = new Float[]{4410423.7657f, 3202378.8477f, 4223818.6629f}; // YS003-YS005
+        Float[] gpsV = new Float[]{4688.8599f, 1370f, -5918.3399f}; // YS006-YS008
+
+        /* 计算各种儒略日 */
+        final double dT_UTCTAI = 37;
+        double JdTDB = OrbitDateUtil.toJDTDB(satelliteTime, dT_UTCTAI);
+        final double dT = 0.591162;
+        double JdUT1 = OrbitDateUtil.toJDUT1(satelliteTime, dT);
+        double JC = OrbitDateUtil.getJC(satelliteTime, dT_UTCTAI);
+
+        /* 计算格林尼治平恒星时(h) */
+        Double dGMST = OrbitUtil.GMST(JdUT1, JC);
+
+        /* 计算J2000到ECF的旋转四元数，获取qQEI */
+        Float[] qQEI = new Float[4];
+        OrbitUtil.J20002ECF(JdTDB, dGMST, qQEI);
+
+        /* GPS数据转换，获取Ri、Vi和OE */
+        // 构建GPSData
+        GPSData gpsData = new GPSData();
+        gpsData.setR(gpsR);
+        gpsData.setV(gpsV);
+        gpsData.setBFlagValid(true);
+        gpsData.setGPSTime(gpsTime);  // YS001的值，绝对定位时间整秒
+        // 进行GPS数据转换
+        Float[] Ri = new Float[3];
+        Float[] Vi = new Float[3];
+        OrbitElement OE_GPS = new OrbitElement();
+        OrbitParam OrbPram_GPS = new OrbitParam();
+        OrbitUtil.GPSConversion(gpsData, true, qQEI, Ri, Vi, null, OE_GPS, OrbPram_GPS);
+
+        /* 计算轨道系相对惯性系的姿态四元素Qoi */
+        // 获取Qoi
+        Float[] h = new Float[3];
+        Float[] Qoi = new Float[4];
+        OrbitUtil.OrbFrame(OE_GPS, null, Ri, Vi, h, Qoi, null);
+
+        /* 计算Qoi和闭环使用四元数Qbi(ZA031~ZA034)的误差四元数Qerr */
+        Float[] Qerr = new Float[4];
+        OrbitMathUtil.QConjProd(Qoi, Qbi, Qerr);
+
+        /* 误差四元数Qerr转三轴欧拉角 */
+        Float[][] pMtx = OrbitMathUtil.Q2C(Qerr);
+        Float[] EU = new Float[3];
+        OrbitMathUtil.C2Eu321(pMtx, EU);
+
+        /* 结果输出 */
+        System.out.println("Qbi：" + Arrays.toString(Qbi));
+        System.out.println("Rg：" + Arrays.toString(gpsR));
+        System.out.println("Vg：" + Arrays.toString(gpsV));
+        System.out.println("QOI：" + Arrays.toString(Qoi));
+        System.out.println("Qerr：" + Arrays.toString(Qerr));
+        System.out.println("EU：" + Arrays.toString(EU));
+    }
+
     @Test
     public void overwriteTdData() {
         LocalDateTime startTime = DateUtil.toLocalDateTime("2022-02-14 00:00:00");
@@ -77,9 +140,9 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackSingleFrame() {
         while (true) {
-            String frame = "1ACFFC1DB51309D4C1C902B81003F000000A001000F0001D0902A0000805AD09D7F9DEF9D709C7D17709E3A9661E912817C99409D688FEF6D709D7A977A977A9D78957095789578957895789B109D70827B8070004F0D299360B489648964896D71D1B59D751751F8D4C88F69B0B28F4D75228E628FE28AA28F1DEF580DC3341FA90DBB49A7FF4B32EE581DDD709D709D709D709D33EC11FC523D709D709D709D709D709D709D77DA37D2B1628097D4DD709D709D709D709D709D709D709D709E3D52C098BF1D0409000724341D8F14358BF824D80B51ACC707F734C7D63AC0003C81577B4C1DEB165097D460FB5C92A6AF47D590FB4C92828F22886D707C3C4F7739FB2BC46E03AE74BF0C8B7839411C8189DDBF22B494306C4C030DE37F702D305D76D0BCCD738CD11C013F228CCF60909D68BCF0CD809D709CE09D709D709D709D709D709D709D709D709D709D709D70997A9B94A4809D709D7BD1265D74A9FFE333AD709D709E8D0A3E79791C520E35AF04FED2EE945D709D7096C23A8AAD709D7096234119BE84A3CD7D709D709D709D70962C94DBE96AA7E8A5309D7099A149BBAD715190DD703B809D509D50966096609E909CEDFF209C7B7301F319A7E487E13D281D27227FC27FAD7111BBED71949E281E9D753B329D705AD09D7F9DEF9D70DCED8D709C7973F5A319AAE5EA472CA66CB6A27FA27FAD3390489AB3C";
+            String frame = "1ACFFC1DB41C126D3FC801BA5EFA1B0064F91B00362009E16C5709D4620809D709D709D709D709D709184698169816D77928091409D709C7DBE109923FB59850C5287D0067D73E3749D709D7091B8971135701D6E9D709D7093F05A1092F99D628C309E26C5709D4620809D709D709D709D709D709984698169816D77D28091F09D709DDE0CC09B798AF6F5F3DCC9DD709D709D709D709D709D7090E098123720BD700D724D70E592E648E6EF19D7E790100F156FE781E6D09D744EF7DDF39EE45D722772ED709DD03DC01B245D739E58DC1090519835DC28C525F5C855C6EB06F526CB16C518F528DD7042F06D729D70BAA2300B2D9FE92F287742709D7092742BE0FA8F6A8F6DFB1CB63D51BC51BC509C3E0CC095C0D261D24C0CDBCD726D6722AE1D75C5709D709D709D5F629F62CF62E5692E531B62A398BF62A09D4F69609D709D76A737BFBF672F518F4ED09D709D709D709D77CA37DF709D709D709D719D709628E557B5D89C8617F430406CF375694835AFAE2042AF9FF2EF62A0FC618ED163D1DF63FC8E3D7E3D2ED3B06D70955FB121B3452FF0258775B09D769D709D70DDDC51709B709D7095109C89AD709D709D709D709D709D7090E098F23720BD700D727D70E470E658E67F1BC7E7D0184FE6BFE711E3009D734FFFDD130E3298411D709D709DD03DC01B245D738E48DC0090519825DC28C525F5C855C5D31";
             FramePlayBackConfig config = new FramePlayBackConfig();
-            config.setSatelliteId(8L);
+            config.setSatelliteId(12L);
             config.setTelemetryPlanId(1L);
             config.setInsertTime(LocalDateTime.now());
             config.setHexData(frame);
@@ -97,6 +160,22 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackPlanFrame() {
         telemetryFrameController.playBackByPlanId(1497924392976928769L, 0);
+    }
+
+    @Test
+    public void playBackObsDat() {
+        FramePlayBackConfig config = new FramePlayBackConfig();
+        config.setSatelliteId(8L);
+        config.setBucketName("data-transmission-output-data");
+        config.setObsFilePath("QX1/CAN数据/telemetry_frame/canTelemetryFrame_1512352303003205632_20220415083450_01.dat");
+        config.setTelemetryPlanId(1514840777177522177L);
+        config.setInsertTime(LocalDateTime.now());
+        config.setInterval(0);
+        config.setNeedCorrectTime(false);
+        config.setNeedHealthCheck(false);
+        config.setNeedPushByWebSocket(false);
+        config.setSkipDelayedPackage(false);
+        JacksonUtil.toJsonString(config);
     }
 
     @Test
@@ -150,5 +229,22 @@ public class SatTelemetryApplicationTests {
     @Test
     public void testMigratePlanData() {
         CommonResponse<?> commonResponse = paramDataController.migrateParamData(1L, 1402206295516868610L);
+    }
+
+    @Test
+    public void testQueryData() {
+        LocalDateTime start = DateUtil.toLocalDateTime("2022-04-12 20:55:00", "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime end = DateUtil.toLocalDateTime("2022-04-12 21:00:00", "yyyy-MM-dd HH:mm:ss");
+        ParamDataController.QueryCondition condition = new ParamDataController.QueryCondition();
+        condition.setParamIds(new Long[]{1447495176380530706L, -1L});
+        condition.setParamType(2);
+        condition.setTimeType(1);
+        condition.setSatelliteId(8L);
+        condition.setShowInstructionInfo(true);
+        condition.setSearchTimeRange(new LocalDateTime[]{start, end});
+
+        CommonResponse<?> commonResponse = this.paramDataController.queryForTable(condition);
+
+        log.info(commonResponse.toString());
     }
 }
