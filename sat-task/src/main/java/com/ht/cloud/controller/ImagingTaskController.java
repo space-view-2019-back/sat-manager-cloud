@@ -65,12 +65,16 @@ public class ImagingTaskController {
      */
     @PostMapping("/saveBatch")
     public CommonResponse<?> saveBatch(@RequestBody List<ImagingTaskEditVO> taskEditVOList) {
-        taskEditVOList.forEach(taskEditVO -> {
+        for (ImagingTaskEditVO taskEditVO : taskEditVOList) {
             CommonResponse<?> response = this.update(taskEditVO);
             if (!response.isStatus()) {
-                CommonResponse.error("成像任务保存出错！");
+                String errorMsg = response.getMsg();
+                LocalDateTime startTime = taskEditVO.getImagingTask().getScheduledStartTime();
+                LocalDateTime endTime = taskEditVO.getImagingTask().getScheduledEndTime();
+                errorMsg = String.format("时间为%s到%s的成像任务保存出错，原因为%s", startTime, endTime, errorMsg);
+                return CommonResponse.error(errorMsg);
             }
-        });
+        }
         return CommonResponse.success();
     }
 

@@ -556,6 +556,17 @@ public class TelemetryPlanController {
      */
     @RequestMapping("/saveOrUpdatePlanIns")
     public CommonResponse<?> saveOrUpdatePlanIns(HttpServletRequest request, @RequestBody RTelemetryPlanInstruction planInstruction) {
+        Long telemetryPlanId = planInstruction.getTelemetryPlanId();
+        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isNull(telemetryPlan)) {
+            return CommonResponse.error("测控圈次不存在！");
+        }
+
+        LocalDateTime actualEndTime = telemetryPlan.getActualEndTime();
+        if (ObjectUtil.isNotNull(actualEndTime)) {
+            return CommonResponse.error("测控圈次已过境！");
+        }
+
         Long planInsId = planInstruction.getId();
         /* 是否为创建圈次指令 */
         boolean isCreate = ObjectUtil.isNull(planInsId);
