@@ -129,7 +129,7 @@ public class SatDataTransmissionApplicationTests {
         /* 帧提取 */
         List<String> telemetryFrameList = new ArrayList<>();
         String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
-        String regex = "(03C000000000C01ACFFC1DB5)(.*?)(03C0000049)(.{22})";
+        String regex = "(03C000000000C01ACFFC1DB5)(.{2312})(03C0000049)(.{22})";
         Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
         while (frameMatcher.find()) {
             String frameDataTemp = frameMatcher.group();
@@ -198,7 +198,7 @@ public class SatDataTransmissionApplicationTests {
         /* 帧提取 */
         List<String> telemetryFrameList = new ArrayList<>();
         String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
-        String regex = "(03C000000000C01ACFFC1DB5)(.*?)(03C0000049)(.{22})";
+        String regex = "(03C000000000C01ACFFC1DB5)(.{2312})(03C0000049)(.{22})";
         Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
         while (frameMatcher.find()) {
             String frameDataTemp = frameMatcher.group();

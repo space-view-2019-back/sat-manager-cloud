@@ -422,9 +422,9 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     }
 
     public void handleFile() throws Exception {
-        String tempFilePath = ServiceUtil.getRootPath()+"temp"+ File.separator;
+        String tempFilePath = ServiceUtil.getRootPath() + "temp" + File.separator;
         FileUtil.mkdir(tempFilePath);
-        tempFilePath = tempFilePath+ new File(this.datFilePath).getName();
+        tempFilePath = tempFilePath + new File(this.datFilePath).getName();
         try {
             this.fastExtract(this.satelliteId, this.datFilePath, tempFilePath);
             BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(tempFilePath));
@@ -548,7 +548,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
     public List<String> extractCanTelemetryFrame(File canFile) {
         List<String> telemetryFrameList = new ArrayList<>();
         String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
-        String regex = "(03C000000000C01ACFFC1D)(.*?)(03C0000049)(.{22})";
+        String regex = "(03C000000000C01ACFFC1D)(.{2314})(03C0000049)(.{22})";
         Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
         while (frameMatcher.find()) {
             String frameDataTemp = frameMatcher.group();
