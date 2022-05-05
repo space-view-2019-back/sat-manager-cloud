@@ -68,6 +68,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -922,6 +923,8 @@ public class InstructionSendThread extends Thread {
             }
             if (CollectionUtil.isNotEmpty(rulesList)) {
                  ThreadUtil.safeSleep(sleepMillis);
+                 getCurrentInsMsgVo().setUpdateTime(LocalDateTime.now());
+                 pushCurrentQueueMessage();
                  tryResendCount++;
                  if (tryResendCount > resendCount) {
                     return false;
@@ -1202,7 +1205,9 @@ public class InstructionSendThread extends Thread {
     
     private InstructionMessageHeaderVo getInsMsg(RTelemetryPlanInstruction ins) {
         String desc = "Block";
-        if(ObjectUtils.isNotEmpty(ins.getInstructionId())) {
+        if(StrUtil.isNotEmpty(ins.getInsCodeType())) {
+            desc = ins.getInsCodeType();
+        }else if(ObjectUtils.isNotEmpty(ins.getInstructionId())) {
             Object valObj =  ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, ins.getInstructionId().toString());
             if(ObjectUtils.isNotEmpty(valObj)) {
                 BInstruction dbIns = JacksonUtil.parseObject(valObj.toString(), BInstruction.class);
@@ -1323,6 +1328,23 @@ public class InstructionSendThread extends Thread {
             ServiceUtil.util.redisService.del(lockKey);
             log.error(e.getMessage(), e);
         }
+    }
+    
+    
+    public void addHuanYuInsLogs(RTelemetryPlanInstruction ins,String desc,InsJudgeStatusEnum status) {
+        InstructionMessageHeaderVo insMsg = getInsMsg(ins);
+        List<InstructionMessageDetailVo> msgList = new ArrayList<>();
+        msgList.add(new InstructionMessageDetailVo(ins.getId(), desc, status.getStatus()));
+        Map<String, List<InstructionMessageDetailVo>> insJudeLogMap = new HashMap<>(); // 批量放入redis的历史数据
+        insJudeLogMap.put(StringUtil.SEND_STATION, msgList);
+        insJudeLogMap.put(StringUtil.BEFOR_JUDGE, new ArrayList<>());
+        insJudeLogMap.put(StringUtil.AFTER_JUDGE, new ArrayList<>());
+        insMsg.setJudgeLog(insJudeLogMap);
+        insMsg.setUpdateTime(ins.getUpdateTime());
+        insMsg.setSendStatus(ins.getSendStatus());
+        insMsg.setProcessing(false);
+        blindMessageList.add(insMsg);
+        pushCurrentQueueMessage();
     }
     
     private BProviderServiceNotify service;

@@ -80,7 +80,7 @@ public class BInstructionRule implements Serializable {
     private Boolean expectResult;
     
     /**
-     * 1-直接指令 2-间接指令 3-程控数据块 4-程控指令块
+     * 指令类型 1-直接指令 2-间接指令 3-程控指令块 4-程控数据块 ,参考：InstructionTypeEnum
      */
     private Integer instructionType;
 

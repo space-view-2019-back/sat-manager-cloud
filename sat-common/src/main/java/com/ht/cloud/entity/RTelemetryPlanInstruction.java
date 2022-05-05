@@ -28,7 +28,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     private Long id;
 
     /**
-     * 1-直接指令 2-间接指令 3-程控数据块 4-程控指令块
+     * 指令类型 1-直接指令 2-间接指令 3-程控指令块 4-程控数据块 ,参考：InstructionTypeEnum
      */
     private Integer instructionType;
 
@@ -128,6 +128,12 @@ public class RTelemetryPlanInstruction implements Serializable {
 
     @TableField(exist = false)
     private Boolean isPass = false;
+    
+    /**
+     * 指令代号类型
+     */
+    @TableField(exist = false)
+    private String insCodeType;
 
     @Override
     public boolean equals(Object obj) {
