@@ -59,7 +59,7 @@ public class BTaskData implements Serializable {
     /**
      * 若类型为FTP则填写b_ftp_config表id，其他类型视情况填写
      */
-    private Long pathConfigId;
+    private String pathConfig;
 
     /**
      * 文件路径
@@ -111,14 +111,14 @@ public class BTaskData implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
 
-    public BTaskData(Integer type, String name, Long size, Integer pathType, Long pathConfigId, String path,
+    public BTaskData(Integer type, String name, Long size, Integer pathType, String pathConfig, String path,
         Integer status, LocalDateTime insertTime, LocalDateTime updateTime, Integer taskType, Long taskId) {
         super();
         this.type = type;
         this.name = name;
         this.size = size;
         this.pathType = pathType;
-        this.pathConfigId = pathConfigId;
+        this.pathConfig = pathConfig;
         this.path = path;
         this.status = status;
         this.insertTime = insertTime;

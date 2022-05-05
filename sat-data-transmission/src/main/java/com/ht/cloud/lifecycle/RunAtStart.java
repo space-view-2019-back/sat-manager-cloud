@@ -120,7 +120,7 @@ public class RunAtStart implements ApplicationRunner {
                 continue;
             }
             String datName = obsObjInfo[1],satName = obsObjInfo[0].toUpperCase();
-            if(!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}.*.dat")) {
+            if(!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")) {
                 continue;
             }
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
@@ -176,7 +176,7 @@ public class RunAtStart implements ApplicationRunner {
             return;
         }
         BTaskData data = new BTaskData(2, fileName,
-            obsObject.getMetadata().getContentLength() ,2, null, obsObject.getObjectKey(), 0, LocalDateTime.now(),  LocalDateTime.now(), TaskTypeEnum.DATA_TRANSMISSION_TASK.getType(), transmissionTasks.get(0).getId());
+            obsObject.getMetadata().getContentLength() ,2, "data-transmission-raw-data", obsObject.getObjectKey(), 0, LocalDateTime.now(),  LocalDateTime.now(), TaskTypeEnum.DATA_TRANSMISSION_TASK.getType(), transmissionTasks.get(0).getId());
         data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
         taskDataService.save(data);
         log.info("{} 保存文件#{}至数据管理",satellite.getCnName(),fileName);

@@ -1,6 +1,7 @@
  package com.ht.cloud.thread;
 
 import java.io.File;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -11,6 +12,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.HWOBSUtil;
@@ -110,12 +112,17 @@ public class DataHandleThread extends Thread {
                         ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
                     }else {
                         //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
-                        String bucketFilePath = satellite.getEnName()+"/"+taskData.getName().substring(0, taskData.getName().length()-4)+"_AIS.dat";
+                        String aisFileName = taskData.getName().substring(0, taskData.getName().length()-4)+"_AIS.dat";
+                        String bucketFilePath = satellite.getEnName()+"/"+aisFileName;
                         HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, chekFile);
                         pushInfo.setSroucePath(bucketFilePath);
                         pushInfo.setOutPath(filePath);
                         ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
                         chekFile.delete();
+                        BTaskData data = new BTaskData(4, aisFileName,
+                            chekFile.length() ,2, "data-transmission-raw-data", bucketFilePath, 3, LocalDateTime.now(),  LocalDateTime.now(), TaskTypeEnum.DATA_TRANSMISSION_TASK.getType(), taskData.getTaskId());
+                        data.setSatelliteId(satellite.getId());
+                        ServiceUtil.serviceUtil.taskDataService.save(data);
                     }
                 }else {
                     log.info("{} #{}文件大小为0，跳过",satellite.getEnName(),filePath);
