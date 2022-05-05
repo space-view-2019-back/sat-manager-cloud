@@ -50,7 +50,8 @@ public enum ServiceLogTypeEnum {
     /* sat-health-monitor */
     PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读"),
     /*sat-instruction*/
-    INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判");
+    INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判"),
+    INSTRUCTION_HY_API(SatGlobalConstant.SAT_INSTRUCTRION, 902, false, "寰宇遥控记录");
 
     /**
      * 对应的微服务名
