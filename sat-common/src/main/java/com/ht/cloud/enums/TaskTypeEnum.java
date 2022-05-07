@@ -1,9 +1,12 @@
 package com.ht.cloud.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.Setter;
 
-@Getter
 @AllArgsConstructor
 public enum TaskTypeEnum {
     TELEMETRY_PLAN(1, "测控"),
@@ -12,9 +15,15 @@ public enum TaskTypeEnum {
     REMOTE_SENSING_TASK(4, "遥感载荷"),
     METEOROLOGICAL_TASK(5, "气象载荷");
 
+    @Setter
+    @EnumValue
     private Integer type;
+
+    @Getter
+    @Setter
     private String desc;
 
+    @JsonCreator
     public static TaskTypeEnum getEnumByType(Integer type) {
         TaskTypeEnum[] enums = TaskTypeEnum.values();
         for (TaskTypeEnum temp : enums) {
@@ -22,6 +31,11 @@ public enum TaskTypeEnum {
                 return temp;
             }
         }
-       	return null;
+        return null;
+    }
+
+    @JsonValue
+    public Integer getType() {
+        return type;
     }
 }

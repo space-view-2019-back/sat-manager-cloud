@@ -1,31 +1,31 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-
-import java.io.Serializable;
-
-import lombok.AllArgsConstructor;
+import com.ht.cloud.enums.FilePathTypeEnum;
+import com.ht.cloud.enums.TaskDataStatusEnum;
+import com.ht.cloud.enums.TaskDataTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
- * @author wh
- * @since 2022-03-24
+ * @author JiachengLai
+ * @since 2022-03-22
  */
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@NoArgsConstructor
 public class BTaskData implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -37,9 +37,9 @@ public class BTaskData implements Serializable {
     private Long id;
 
     /**
-     * 文件类型 1 遥测，数传
+     * 文件类型，详见TaskDataTypeEnum
      */
-    private Integer type;
+    private TaskDataTypeEnum type;
 
     /**
      * 文件名称
@@ -47,17 +47,19 @@ public class BTaskData implements Serializable {
     private String name;
 
     /**
-     * 文件大小
+     * 文件大小（字节）
      */
     private Long size;
 
     /**
-     * 文件路径类型（1-SFTP/FTP 2-OBS 3-本地）
+     * 文件路径类型，详见FilePathTypeEnum
      */
-    private Integer pathType;
+    private FilePathTypeEnum pathType;
 
     /**
-     * 若类型为FTP则填写b_ftp_config表id，其他类型视情况填写
+     * FTP：b_ftp_config表id；
+     * OBS：填写bucketName；
+     * 其他类型视情况填写
      */
     private String pathConfig;
 
@@ -67,9 +69,9 @@ public class BTaskData implements Serializable {
     private String path;
 
     /**
-     * 文件处理状态 0-未处理 1-下载中 2-处理中 3-处理成功 4-处理失败
+     * 文件处理状态，详见TaskDataStatusEnum
      */
-    private Integer status;
+    private TaskDataStatusEnum status;
 
     /**
      * 文件入库时间
@@ -84,35 +86,41 @@ public class BTaskData implements Serializable {
     private LocalDateTime updateTime;
 
     /**
-     * 任务类型 1-测控任务 2-数传任务 3-载荷任务
+     * 任务类型，详见TaskTypeEnum
      */
-    private Integer taskType;
+    private TaskTypeEnum taskType;
 
     /**
      * 对应任务的任务id
      */
     private Long taskId;
-    
-    /**
-     * 卫星ID
-     */
-    private Long satelliteId;
 
     /**
      * 文件详情JSON（根据文件类型不同而不同）
      */
     private String detailJson;
-    
-    @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime startTime;
-    
-    @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime endTime;
 
-    public BTaskData(Integer type, String name, Long size, Integer pathType, String pathConfig, String path,
-        Integer status, LocalDateTime insertTime, LocalDateTime updateTime, Integer taskType, Long taskId) {
+    /**
+     * 卫星id，对应b_satellite表
+     */
+    private Long satelliteId;
+
+    /*========================以下为自定义参数========================*/
+
+    /**
+     * 数据关联测控圈次
+     */
+    @TableField(exist = false)
+    private BTelemetryPlan telemetryPlan;
+
+    /**
+     * 数据关联数传任务
+     */
+    @TableField(exist = false)
+    private BDataTransmissionTask dataTransmissionTask;
+
+    public BTaskData(TaskDataTypeEnum type, String name, Long size, FilePathTypeEnum pathType, String pathConfig, String path,
+                     TaskDataStatusEnum status, LocalDateTime insertTime, LocalDateTime updateTime, TaskTypeEnum taskType, Long taskId) {
         super();
         this.type = type;
         this.name = name;
