@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
@@ -333,9 +334,9 @@ public class ImagingTaskController {
             Integer type = blockCategory.getType();
             Integer insType = null;
             if (type == 1) {
-                insType = 4;
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType();
             } else if (type == 2) {
-                insType = 3;
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getType();
             }
 
             /* 构建圈次指令对象 */
