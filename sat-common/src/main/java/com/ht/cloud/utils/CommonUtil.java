@@ -2,6 +2,12 @@ package com.ht.cloud.utils;
 
 import java.util.List;
 
+import com.ht.cloud.dto.TaskDataHandleTypeDTO;
+import com.ht.cloud.enums.TaskDataSubTypeEnum;
+import com.ht.cloud.enums.TaskDataTypeEnum;
+
+import cn.hutool.core.collection.CollectionUtil;
+
 /**
  * @program: SatManager
  * @description:
@@ -48,4 +54,64 @@ public class CommonUtil {
         }
         return true;
     }
+    
+    /**
+     * 根据子类型获取对应的参数值
+     * @param options
+     * @param subTypeEnum
+     * @return
+     */
+    public static String getOptionVal(List<TaskDataHandleTypeDTO> options,TaskDataSubTypeEnum subTypeEnum) {
+        for(TaskDataHandleTypeDTO option:options) {
+            if(CollectionUtil.isNotEmpty(option.getOptions())) {
+               String ret =  getOptionVal(option.getOptions(), subTypeEnum);
+               if(null != ret) {
+                   return ret;
+               }
+            }
+            if(subTypeEnum.getSubType().equals(option.getHandleType())) {
+                return option.getSelected().get(0).toString();
+            }
+        }
+        return null;
+    }
+    /**
+     * 根据渠道返回处理类型
+     * @param options
+     * @param channel
+     * @return
+     */
+    public static int getTaskDataHandleType(List<TaskDataHandleTypeDTO> options,String channel) {
+        for(TaskDataTypeEnum checkEnum:TaskDataTypeEnum.values()) {
+            TaskDataHandleTypeDTO  option = getTaskDataHandleType(options, checkEnum.getType());
+            if(!TaskDataTypeEnum.IMAGING_TASK_FILE.equals(checkEnum)) {
+                if(null != option && channel.equals(option.getChannel())) {
+                    return checkEnum.getType();
+                }
+            }else {
+                for(TaskDataHandleTypeDTO subOption:option.getOptions().get(0).getOptions()) {
+                    if(channel.equals(subOption.getValue())) {
+                        return option.getHandleType();
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+    
+    /**
+     * 根据处理类型返回配置信息
+     * @param options
+     * @param handleType
+     * @return
+     */
+    public static TaskDataHandleTypeDTO getTaskDataHandleType(List<TaskDataHandleTypeDTO> options,Integer handleType) {
+        for(TaskDataHandleTypeDTO option:options) {
+            if(option.getHandleType().equals(handleType)) {
+                return option;
+            }
+        }
+        return null;
+    }
+    
 }

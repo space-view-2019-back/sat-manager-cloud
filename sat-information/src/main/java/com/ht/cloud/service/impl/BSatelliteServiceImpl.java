@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import com.alibaba.fastjson.JSONArray;
@@ -219,7 +220,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 FilePathTypeEnum.OBS, bucketName, bucketFilePath,
                 TaskDataStatusEnum.HANDLE_SUCCESS,
                 LocalDateTime.now(), LocalDateTime.now(),
-                TaskTypeEnum.TELEMETRY_PLAN, planInfo.getId());
+                TaskTypeEnum.TELEMETRY_PLAN, planInfo.getId(),
+                IdUtil.getSnowflake(0, 0).nextId());
         data.setSatelliteId(planInfo.getSatelliteId());
         taskDataService.save(data);
 

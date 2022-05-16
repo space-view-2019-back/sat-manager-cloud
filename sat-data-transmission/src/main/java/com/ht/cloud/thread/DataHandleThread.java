@@ -1,31 +1,50 @@
 package com.ht.cloud.thread;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
+import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.dto.TaskDataHandleDTO;
+import com.ht.cloud.dto.TaskDataHandleTypeDTO;
+import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTaskData;
 import com.ht.cloud.enums.FilePathTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
+import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.CommonUtil;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.StrUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.io.File;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -34,11 +53,14 @@ public class DataHandleThread extends Thread {
     private DataHandleInfo handleInfo;
 
     private String threadId;
+    
+    private List<TaskDataHandleTypeDTO> handleInfos;
 
     public DataHandleThread(DataHandleInfo handleInfo) {
         super();
         this.handleInfo = handleInfo;
         this.threadId = handleInfo.getTaskData().getId().toString();
+        this.handleInfos = handleInfo.getHandleConfig().getHandleDetail();
         String handleJson = JacksonUtil.toJsonString(handleInfo);
         log.info("@@{}添加至队列，等待分包，待处理", JacksonUtil.toJsonString(handleInfo));
         ServiceUtil.serviceUtil.redisService.hSet(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId, handleJson);
@@ -56,19 +78,32 @@ public class DataHandleThread extends Thread {
 
     private void startHandle() {
         log.info("Thread{}开始处理", threadId);
+        ServiceUtil.serviceUtil.taskDataService.lambdaUpdate().set(BTaskData::getHandleConfig, JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0))).eq(BTaskData::getId, handleInfo.getHandleConfig().getDataId()).update();
+        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLING);
         BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(handleInfo.getTaskData().getSatelliteId());
         String datPath = ServiceUtil.getRootPath() + satellite.getEnName() + File.separator;
-        String downloadPath = datPath + handleInfo.getTaskData().getName();
+        String downloadPath =  null;
+        if(FilePathTypeEnum.LOCAL_ABSOLUTE.equals(handleInfo.getTaskData().getPathType())) {
+            downloadPath = handleInfo.getTaskData().getPath();
+        }else if(FilePathTypeEnum.OBS.equals(handleInfo.getTaskData().getPathType())) {
+            downloadPath = datPath + handleInfo.getTaskData().getName();
+            log.info("开始从OBS下载文件 {}==》》{}", handleInfo.getTaskData().getPath(), downloadPath);
+            //统一从OBS上下载
+            HWOBSUtil.multipartDownload("data-transmission-raw-data", handleInfo.getTaskData().getPath(), downloadPath);
+        }else {
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL,"不支持 "+handleInfo.getTaskData().getPathType());
+            log.error("暂不支持{}",handleInfo.getTaskData().getPathType());
+            return;
+        }
         String outPath = downloadPath.substring(0, downloadPath.length() - 4) + File.separator;
-        log.info("开始从OBS下载文件 {}", handleInfo.getTaskData().getPath(), downloadPath);
-        //统一从OBS上下载
-        HWOBSUtil.multipartDownload("data-transmission-raw-data", handleInfo.getTaskData().getPath(), downloadPath);
         ServiceUtil.serviceUtil.redisService.set(handleInfo.getRedisKey(), handleInfo.getRedisKey());
         log.info("{} 开始处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
         CommonResponse<Object> handleRet = CommonResponse.error("");
+        //@@@@
         try {
             handleRet = ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(handleInfo.getTaskData().getSatelliteId(), null, downloadPath, outPath);
         } catch (Exception e) {
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, e.getMessage());
             log.error(e.getMessage(), e);
         } finally {
             ServiceUtil.serviceUtil.redisService.del(handleInfo.getRedisKey());
@@ -76,66 +111,226 @@ public class DataHandleThread extends Thread {
         log.info("{} 完成处理 {}", handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getPath());
         boolean isSuccess = handleRet.isStatus();
         if (!isSuccess) {
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL);
             return;
         }
+        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS,"分包完成，源文件删除");
+        new File(downloadPath).delete();
+        ServiceUtil.serviceUtil.taskDataService.removeTaskData(handleInfo.getTaskData().getId());
+
         Map<String, Object> retMap = (Map<String, Object>) handleRet.getInfo();
         Long taskId = Long.valueOf(retMap.get("dataId").toString());
         Long stationId = ObjectUtil.isEmpty(retMap.get("stationId")) ? null : Long.valueOf(retMap.get("stationId").toString());
-        Long fTaskId = taskId;
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
-        });
-        ServiceUtil.serviceUtil.taskDataService.lambdaUpdate().set(BTaskData::getStatus, isSuccess ? 3 : 4).eq(BTaskData::getId, handleInfo.getTaskData().getId()).update();
+        if(Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
+            Long fTaskId = taskId;
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
+            });
+        }
         //源文件删除
-        new File(downloadPath).delete();
-        List<String> imageChannel = handleInfo.getHandleChannels().stream().filter(fileInfo -> fileInfo.indexOf("载荷") > -1).collect(Collectors.toList());
-        List<String> aisChannel = handleInfo.getHandleChannels().stream().filter(fileInfo -> fileInfo.indexOf("AIS") > -1).collect(Collectors.toList());
-        channelDatHandly(imageChannel, datPath, outPath, satellite, handleInfo.getTaskData(), stationId, 1);
-        channelDatHandly(aisChannel, datPath, outPath, satellite, handleInfo.getTaskData(), stationId, 0);
+        List<BDataTransmissionFrameConfig> configs =
+            ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
+                .eq(BDataTransmissionFrameConfig::getSatelliteId, handleInfo.getTaskData().getSatelliteId())
+                .eq(BDataTransmissionFrameConfig::getHandleType, 2).list();
+        if (CollectionUtil.isEmpty(configs)) {
+            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
+        }
+        Map<String, String> configDetail =
+            JacksonUtil.parseObject(configs.get(0).getHandleDetail(), new TypeReference<Map<String, String>>() {});
+        if (CollectionUtil.isEmpty(configDetail)) {
+            log.error("未找到虚拟信道标识 #{}", handleInfo.getTaskData().getSatelliteId());
+        }
+        Map<String, String> channelNameMap =  MapUtil.reverse(configDetail);
+        List<TaskDataHandleTypeDTO> dbHandleTypes =  JacksonUtil.parseObject(satellite.getHandleDataConfig(),new TypeReference<List<TaskDataHandleTypeDTO>>() {} ); 
+        boolean isPackHandly = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
+        for(File channeDatFile: FileUtil.ls(outPath)) {
+            if(channeDatFile.isFile()) {
+               String checkChannelName = channeDatFile.getName().substring(0,channeDatFile.getName().length()-4);
+               String curChannel = channelNameMap.get(checkChannelName);
+               if(StrUtil.isNotBlank(curChannel)) {
+                   TaskDataTypeEnum typeEnum = TaskDataTypeEnum.getEnumByType(CommonUtil.getTaskDataHandleType(dbHandleTypes, curChannel)); 
+                   if(ObjectUtil.isEmpty(typeEnum)) {
+                       log.info("未使用文件{}，跳过",checkChannelName);
+                      continue; 
+                   }
+                   //是否未选中的类型
+                   boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
+                   if(isPackHandly || isSelelctHandly) {
+                       BTaskData data = ServiceUtil.serviceUtil.taskDataService.lambdaQuery().eq(BTaskData::getParentId, handleInfo.getHandleConfig().getDataId()).eq(BTaskData::getName,channeDatFile.getName()).one();
+                       if(ObjectUtil.isEmpty(data)) {
+                           data = new BTaskData(typeEnum,
+                               channeDatFile.getName(), channeDatFile.length(),
+                               FilePathTypeEnum.LOCAL_ABSOLUTE, "",
+                               channeDatFile.getPath(), TaskDataStatusEnum.WAITING,
+                               LocalDateTime.now(), LocalDateTime.now(),
+                               TaskTypeEnum.DATA_TRANSMISSION_TASK, handleInfo.getTaskData().getTaskId(),
+                               handleInfo.getHandleConfig().getGroupId());
+                               data.setSatelliteId(satellite.getId());
+                               data.setParentId(handleInfo.getHandleConfig().getDataId());
+                       }else {
+                           data.setGroupId(handleInfo.getHandleConfig().getGroupId());
+                           data.setSize(channeDatFile.length());
+                           data.setStatus(TaskDataStatusEnum.WAITING);
+                           data.setUpdateTime(LocalDateTime.now());
+                       }
+                       data.setHandleConfig(JacksonUtil.toJsonString(handleInfo.getHandleConfig().getHandleDetail().get(0)));
+                       ServiceUtil.serviceUtil.taskDataService.saveOrUpdate(data);
+                       ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.WAITING);
+                       if(isSelelctHandly) {
+                           channelDatHandly(channeDatFile, datPath, outPath, satellite,data,stationId, typeEnum);
+                       }
+                   }
+               }
+            }
+        }
     }
 
     private void endHandle() {
         log.info("Thread{}处理完成", threadId);
         ServiceUtil.serviceUtil.redisService.hDel(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId);
     }
-
-    private void channelDatHandly(List<String> dataChannels, String datPath, String outPath, BSatellite satellite, BTaskData taskData, Long stationId, int type) {
-        if (CollectionUtil.isNotEmpty(dataChannels)) {
-            dataChannels.forEach(channelName -> {
-                String filePath = outPath + channelName + ".dat";
-                File chekFile = new File(filePath);
-                if (FileUtil.size(chekFile) > 0) {
-                    log.info("{} 推送至MQ {}", satellite.getEnName(), filePath);
-                    String subPath = PinyinUtil.getFirstLetter(channelName, "").toUpperCase();
-                    DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(), filePath, chekFile.getName(), outPath + subPath, taskData.getId().toString());
-                    if (type == 1) {
-                        pushInfo.setDownloadPath(datPath);
-                        pushInfo.setStationId(stationId);
-                        ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
-                    } else {
-                        //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
-                        String aisFileName = taskData.getName().substring(0, taskData.getName().length() - 4) + "_AIS.dat";
-                        String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
-                        HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, chekFile);
-                        pushInfo.setSroucePath(bucketFilePath);
-                        pushInfo.setOutPath(filePath);
-                        ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
-                        chekFile.delete();
-                        BTaskData data = new BTaskData(
-                                TaskDataTypeEnum.AIS_FILE,
-                                aisFileName, chekFile.length(),
-                                FilePathTypeEnum.OBS, "data-transmission-raw-data",
-                                bucketFilePath, TaskDataStatusEnum.HANDLE_SUCCESS,
-                                LocalDateTime.now(), LocalDateTime.now(),
-                                TaskTypeEnum.DATA_TRANSMISSION_TASK, taskData.getTaskId());
-                        data.setSatelliteId(satellite.getId());
-                        ServiceUtil.serviceUtil.taskDataService.save(data);
-                    }
-                } else {
-                    log.info("{} #{}文件大小为0，跳过", satellite.getEnName(), filePath);
+    
+    private void channelDatHandly(File channeDatFile, String datPath, String outPath, BSatellite satellite, BTaskData taskData, Long stationId,  TaskDataTypeEnum typeEnum) {
+        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLING);
+        String filePath = channeDatFile.getPath(),channelName = channeDatFile.getName();
+        if (FileUtil.size(channeDatFile) > 0) {
+            log.info("{} 推送至MQ {}", satellite.getEnName(), filePath);
+            String subPath = PinyinUtil.getFirstLetter(channelName, "").toUpperCase();
+            DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(), filePath, channelName, outPath + subPath, taskData.getId().toString());
+            pushInfo.setInsertUserId(handleInfo.getHandleConfig().getInsertUserId());
+            if (typeEnum.equals(TaskDataTypeEnum.IMAGING_TASK_FILE)) {
+                pushInfo.setDownloadPath(datPath);
+                pushInfo.setStationId(stationId);
+                pushInfo.setDataId(taskData.getId());
+                ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
+            }else if(typeEnum.equals(TaskDataTypeEnum.CAN_FILE)) {
+                DataTransmissionDataHandler dataHandler = new DataTransmissionDataHandler(satellite.getId(), null, null, null);
+                if(dataHandler.needAnalysisCanTelemetryFrame()) {
+                    analysisCanTelemetryFrame(taskData, handleInfo.getHandleConfig(), satellite, filePath);
                 }
-            });
+           }else if(typeEnum.equals(TaskDataTypeEnum.AIS_FILE)) {
+             //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
+               String aisFileName = taskData.getName().substring(0, taskData.getName().length() - 4) + "_AIS.dat";
+               String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
+               HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channeDatFile);
+               pushInfo.setSroucePath(bucketFilePath);
+               pushInfo.setOutPath(filePath);
+               ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
+               channeDatFile.delete();
+               ServiceUtil.serviceUtil.taskDataService.lambdaUpdate()
+                         .set(BTaskData::getName, aisFileName)
+                         .set(BTaskData::getPathType, FilePathTypeEnum.OBS)
+                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
+                         .eq(BTaskData::getId, taskData.getId()).update();
+               ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
+          } else {
+                log.info("{} 无操作",typeEnum.getDesc());
+            }
+        } else {
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(),handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
+            ServiceUtil.serviceUtil.taskDataService.removeTaskData(taskData.getId());
+            log.info("{} #{} 大小为0，跳过", satellite.getEnName(), filePath);
         }
+    }
+    
+    
+    /**
+     * 提取Can中遥测帧
+     */
+    public List<String> extractCanTelemetryFrame(File canFile) {
+        List<String> telemetryFrameList = new ArrayList<>();
+        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
+        String regex = "(03C000000000C01ACFFC1D)(.{2314})(03C0000049)(.{22})";
+        Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
+        while (frameMatcher.find()) {
+            String frameDataTemp = frameMatcher.group();
+            StringBuilder builder = new StringBuilder();
+            StrUtil.splitByFixLength(frameDataTemp, 32).forEach(temp -> {
+                builder.append(temp, 10, 24);
+            });
+            Matcher telemetryFrameMatcher = RegexUtil.getMatcher("1ACFFC1D\\w{1016}", builder.toString());
+            if (telemetryFrameMatcher.find()) {
+                telemetryFrameList.add(telemetryFrameMatcher.group());
+            }
+        }
+        return telemetryFrameList;
+    }
+
+    /**
+     * 生成Can中的遥测帧dat
+     */
+    private File generateCanTelemetryFrameFile(BDataTransmissionTask dataTransmissionTask,BSatellite satellite, List<String> frames, String canPath) {
+        Long taskId = dataTransmissionTask.getId();
+        LocalDateTime actualStartTime = dataTransmissionTask.getActualStartTime();
+
+        String prefix = String.format("canTelemetryFrame_%s_%s", taskId, DateUtil.format(actualStartTime, "yyyyMMddHHmmss"));
+        String pathPrefix = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), prefix);
+        int dataSize = HWOBSUtil.listByPrefix("data-transmission-output-data", pathPrefix, 100).size();
+        String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 2, '0');
+        File datFile = new File(System.getProperty("java.io.tmpdir") + File.separator + String.format("%s_%s.dat", prefix, fileIndex));
+
+        try {
+            datFile.createNewFile();
+            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
+            for (String frame : frames) {
+                outputStream.write(HexUtil.hexToBytes(frame));
+            }
+            outputStream.flush();
+            outputStream.close();
+        } catch (Exception e) {
+            log.error(String.format("数传文件%s写入CAN中遥测数据文件失败！", canPath), e);
+        }
+        return datFile;
+    }
+    
+    private void analysisCanTelemetryFrame(BTaskData canDat,TaskDataHandleDTO handleConfig,BSatellite satellite,String canPath) {
+        BDataTransmissionTask  dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(canDat.getTaskId());
+        File canFile = new File(canPath);
+        /* 遥测帧提取 */
+        List<String> telemetryFrames = this.extractCanTelemetryFrame(canFile);
+        /* 遥测dat文件写入 */
+        File canTelemetryFrameFile = this.generateCanTelemetryFrameFile(dataTransmissionTask,satellite, telemetryFrames,canPath);
+        /* 文件上传到OBS指定位置 */
+        
+        boolean needUploadCanDataToObs = true,needPlayBackCanData=true;
+        String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameFile.getName());
+        String configInfo = null;
+        if(ObjectUtil.isNotEmpty(handleConfig)) {
+            TaskDataHandleTypeDTO canHandleConfig = CommonUtil.getTaskDataHandleType(handleConfig.getHandleDetail(), TaskDataTypeEnum.CAN_FILE.getType());
+            needUploadCanDataToObs = Boolean.valueOf(CommonUtil.getOptionVal(Arrays.asList(canHandleConfig), TaskDataSubTypeEnum.CAN_UPLOAD_OBS));
+            needPlayBackCanData = Boolean.valueOf(CommonUtil.getOptionVal(Arrays.asList(canHandleConfig), TaskDataSubTypeEnum.CAN_BACK));
+            configInfo = JacksonUtil.toJsonString(canHandleConfig);
+        }
+        if(needUploadCanDataToObs) {
+            final String bucketName = "data-transmission-output-data";
+            canDat.setPathConfig(bucketName);
+            canDat.setPathType( FilePathTypeEnum.OBS);
+            canDat.setUpdateTime(LocalDateTime.now());
+            canDat.setName(canTelemetryFrameFile.getName());
+            canDat.setGroupId(handleInfo.getHandleConfig().getGroupId());
+            canDat.setPath(bucketFilePath);
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canTelemetryFrameFile);
+            canTelemetryFrameFile.delete();
+            canDat.setParentId(handleConfig.getDataId());
+            canDat.setHandleConfig(configInfo);
+            ServiceUtil.serviceUtil.taskDataService.saveOrUpdate(canDat);
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(),handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
+        }
+       
+        if(needPlayBackCanData) {
+             /* 调用数据解析功能,按文件回放*/
+            FramePlayBackConfig config = new FramePlayBackConfig();
+            config.setSatelliteId(satellite.getId());
+            config.setFilePath(canTelemetryFrameFile.getPath());
+            config.setTelemetryPlanId(dataTransmissionTask.getId());
+            config.setInsertTime(dataTransmissionTask.getActualStartTime());
+            config.setInterval(30);
+            config.setNeedCorrectTime(true);
+            config.setSkipDelayedPackage(true);
+            config.setRemoveSourceFile(true);
+            ServiceUtil.serviceUtil.satTelemetryFeignService.playBackByDat(config);
+        }
+        
     }
 
 }

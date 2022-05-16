@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.ftp.Ftp;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -162,7 +163,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 FilePathTypeEnum.FTP, ftpConfig.getId().toString(), fileSrcPath,
                 TaskDataStatusEnum.WAITING,
                 LocalDateTime.now(), LocalDateTime.now(),
-                TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId());
+                TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId(),
+                IdUtil.getSnowflake(0, 0).nextId());
         data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
         taskDataService.save(data);
         log.info("{} 保存文件#{}至数据管理", ftpConfig.getName(), fileVo.getFileName());

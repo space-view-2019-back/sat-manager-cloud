@@ -1,17 +1,42 @@
 package com.ht.cloud.lifecycle;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.dto.TaskDataHandleDTO;
+import com.ht.cloud.dto.TaskDataHandleTypeDTO;
+import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.FilePathTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.netty.factory.NettyClientFactory;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTaskDataService;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
 import com.ht.cloud.util.ServiceUtil;
@@ -19,16 +44,11 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.obs.services.model.ObsObject;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.stream.Collectors;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -163,28 +183,28 @@ public class RunAtStart implements ApplicationRunner {
             log.error("{} 未匹配{}##{}到对应的数传记录", fileName, start, end);
             return;
         }
-        BTaskData data = new BTaskData(
+        try {
+            List<TaskDataHandleTypeDTO> dbHandleTypes =  JacksonUtil.parseObject(satellite.getHandleDataConfig(),new TypeReference<List<TaskDataHandleTypeDTO>>() {} ); 
+            dbHandleTypes.sort((a,b)->a.getHandleType().compareTo(b.getHandleType()));
+            dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
+            /*任务数据入库*/
+            BTaskData data = new BTaskData(
                 TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE,
                 fileName, obsObject.getMetadata().getContentLength(),
                 FilePathTypeEnum.OBS, "data-transmission-raw-data", obsObject.getObjectKey(),
                 TaskDataStatusEnum.WAITING,
                 LocalDateTime.now(), LocalDateTime.now(),
-                TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId());
-        data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
-        taskDataService.save(data);
-        log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
-        try {
-            List<BDataTransmissionFrameConfig> configs = dataTransmissionFrameConfigService.lambdaQuery()
-                    .eq(BDataTransmissionFrameConfig::getSatelliteId, data.getSatelliteId()).eq(BDataTransmissionFrameConfig::getHandleType, 2).list();
-            Map<String, String> configDetl = JacksonUtil.parseObject(configs.get(0).getHandleDetail(), new TypeReference<Map<String, String>>() {
-            });
-            if (CollectionUtil.isEmpty(configDetl)) {
-                log.error("未找到虚拟信道标识 #{}", data.getSatelliteId());
-                return;
-            }
-            log.info("{} 开始自动处理...", data.getId());
-            List<String> channels = new ArrayList<>(configDetl.keySet());
-            dataTransmissionController.manualHandle(data.getId(), channels);
+                TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId(),
+                IdUtil.getSnowflake(0, 0).nextId());
+            data.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
+            data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
+            taskDataService.save(data);
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(),null, TaskDataStatusEnum.WAITING);
+            log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
+            TaskDataHandleTypeDTO dataTransCfg =  dbHandleTypes.get(0);
+            dataTransCfg.setName(dataTransCfg.getName()+"_自动");
+            dataTransCfg.setSelected(Arrays.asList(data.getId()));
+            dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(),data.getId(), dbHandleTypes));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
