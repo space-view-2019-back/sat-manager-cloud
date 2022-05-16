@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
@@ -36,6 +37,9 @@ public class ServiceUtil {
 
     @Autowired
     public IDEnumerateService enumerateService;
+    
+    @Autowired
+    public IBTaskDataService taskDataService;
     
     @Autowired
     public RocketMQService rocketMQService;

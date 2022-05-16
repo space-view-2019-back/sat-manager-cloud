@@ -1,8 +1,8 @@
  package com.ht.cloud.thread;
 
-import java.util.List;
-
+import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskDataTypeEnum;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -16,7 +16,9 @@ public class DataHandleInfo {
      private BTaskData taskData;
 
      private String redisKey;
+     
+     TaskDataTypeEnum taskTypeEnum;
 
-     private List<String> handleChannels;
+     private TaskDataHandleDTO handleConfig;
 
 }

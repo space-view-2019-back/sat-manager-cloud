@@ -4,7 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskDataTypeEnum;
 
 /**
  * <p>
@@ -23,4 +26,6 @@ public interface IBTaskDataService extends IService<BTaskData> {
      * @param wrapper 查询条件
      */
     IPage<BTaskData> listPaging(Page<BTaskData> page, LambdaQueryWrapper<BTaskData> wrapper);
+
+    CommonResponse<?> handleTaskData(BTaskData taskData,TaskDataHandleDTO handleInfo,TaskDataTypeEnum parentEnum);
 }

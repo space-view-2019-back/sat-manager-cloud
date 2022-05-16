@@ -9,11 +9,10 @@ import lombok.Setter;
 
 @AllArgsConstructor
 public enum TaskDataStatusEnum {
-    WAITING(0, "未处理"),
-    DOWNLOADING(1, "下载中"),
-    HANDLING(2, "处理中"),
-    HANDLE_SUCCESS(3, "处理成功"),
-    HANDLE_FAIL(3, "处理失败");
+    WAITING(0, "未处理","wait"),
+    HANDLING(1, "处理中","process"),
+    HANDLE_SUCCESS(2, "处理成功","success"),
+    HANDLE_FAIL(3, "处理失败","error");
 
     @Setter
     @EnumValue
@@ -22,6 +21,10 @@ public enum TaskDataStatusEnum {
     @Getter
     @Setter
     private String desc;
+    
+    @Getter
+    @Setter
+    private String stepType;
 
     @JsonCreator
     public static TaskDataStatusEnum getEnumByType(Integer type) {

@@ -1,8 +1,24 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.FrameQualityData;
@@ -17,20 +33,17 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.ThreadUtil;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -287,13 +300,16 @@ public class TelemetryFrameController {
         try {
             byte[] bytes = FileUtil.readBytes(config.getFilePath());
             config.setHexData(HexUtil.bytesToHex(bytes));
+            if(config.getRemoveSourceFile()) {
+                FileUtil.del(config.getFilePath());
+            }
             return telemetryFrameController.playBackByString(config);
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
         }
     }
-
+    
     @RequestMapping("/playBackObsDat")
     public CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";

@@ -161,6 +161,11 @@ public class BSatellite implements Serializable {
      * 指令方式字
      */
     private String instructionMethodCodeMap;
+    
+    /**
+     * 文件数据处理配置
+     */
+    private String handleDataConfig;
 
     /**
      * 基准时间

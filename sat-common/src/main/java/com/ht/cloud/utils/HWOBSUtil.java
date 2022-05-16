@@ -43,6 +43,18 @@ public class HWOBSUtil {
         config.setEndPoint("https://" + REALM_NAME);
         obsClient = new ObsClient(ACCESS_KEY, SECRET_KEY, config);
     }
+    
+    /**
+     * 判断文件是否存在
+     */
+    public static Boolean hasObjectMetadata(String bucketName,String bucketFilePath) {
+        try {
+            ObjectMetadata  object = obsClient.getObjectMetadata(bucketName, bucketFilePath);
+            return object != null;
+        }catch (Exception e) {
+            return false;
+        }
+    }
 
     public static List<ObsObject> listObjects(String bucketName) {
         List<ObsObject> obsList = new ArrayList<>();

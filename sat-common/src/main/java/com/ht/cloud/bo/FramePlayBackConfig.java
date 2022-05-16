@@ -74,4 +74,9 @@ public class FramePlayBackConfig {
      * 是否跳过延遥解析
      */
     Boolean skipDelayedPackage = false;
+    
+    /**
+     * 是否删除源文件
+     */
+    Boolean removeSourceFile = false;
 }

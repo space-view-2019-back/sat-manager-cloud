@@ -1,36 +1,47 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.TaskDataTypeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.thread.DataHandleInfo;
-import com.ht.cloud.thread.DataHandleThread;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import java.io.File;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DataTransFileInfo;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.dto.TaskDataHandleDTO;
+import com.ht.cloud.dto.TaskDataHandleTypeDTO;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskDataSubTypeEnum;
+import com.ht.cloud.enums.TaskDataTypeEnum;
+import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTaskDataService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.thread.DataHandleInfo;
+import com.ht.cloud.thread.DataHandleThread;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.CommonUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.RegexUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -163,7 +174,7 @@ public class DataTransmissionController {
         /* 数传文件解析 */
         try {
             dataHandler.handleFile();
-
+            
             /* 将datFile状态置为解析成功 */
             this.dataTransmissionTaskService.lambdaUpdate()
                     .eq(BDataTransmissionTask::getId, taskId)
@@ -206,53 +217,43 @@ public class DataTransmissionController {
     }
 
     /**
-     * @param dataId
-     * @param channels
+     * 手动分包，处理逻辑
+     * 
+     * @param handleInfos
      * @return
      */
     @RequestMapping(value = "/manualHandle")
-    public CommonResponse<Object> manualHandle(@RequestParam("dataId") Long dataId, @RequestParam("channels") List<String> channels) {
+    public CommonResponse<Object> manualHandle(@RequestBody TaskDataHandleDTO handleConfig) {
+        List<TaskDataHandleTypeDTO> handleInfos = handleConfig.getHandleDetail();
+        handleInfos.sort((a,b)->a.getHandleType().compareTo(b.getHandleType()));
+        //多个请求，第一个为分包，其他的为对应处理类型
+        TaskDataHandleTypeDTO handleInfo = handleInfos.get(0);
+        Long dataId = Long.valueOf(handleInfo.getSelected().get(0).toString());
         BTaskData taskData = taskDataService.getById(dataId);
-        if (ObjectUtil.isEmpty(taskData) ||
-                (taskData.getType() != TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE && taskData.getType() != TaskDataTypeEnum.AIS_FILE) ||
-                taskData.getTaskType() != TaskTypeEnum.DATA_TRANSMISSION_TASK) {
+        TaskDataTypeEnum taskTypeEnum = TaskDataTypeEnum.getEnumByType(handleInfo.getHandleType());
+        if (ObjectUtil.isEmpty(taskData) 
+                || ObjectUtil.isEmpty(taskTypeEnum)) {
             return CommonResponse.error("ID 错误");
         }
-        if (taskData.getType() == TaskDataTypeEnum.AIS_FILE) {
+        taskDataService.updateGroupId(dataId,handleConfig.getGroupId());
+        if (ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfos, TaskDataTypeEnum.AIS_FILE.getType()))
+            && !Boolean.valueOf(CommonUtil.getOptionVal(handleInfo.getOptions(), TaskDataSubTypeEnum.AIS_OVERRIDE)) ) {
             log.info("AIS回放 {} ", taskData.getPath());
-            DataTransFileInfo pushInfo = new DataTransFileInfo(taskData.getId(), taskData.getPath(), taskData.getName(), ServiceUtil.getRootPath() + taskData.getPath(), taskData.getTaskId().toString());
-            ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
-            return CommonResponse.success();
+            BTaskData aisData = taskDataService.lambdaQuery().eq(BTaskData::getParentId,handleConfig.getDataId()).eq(BTaskData::getType,TaskDataTypeEnum.AIS_FILE).one();
+            if(ObjectUtil.isNotEmpty(aisData) &&  HWOBSUtil.hasObjectMetadata(aisData.getPathConfig(),aisData.getPath())) {
+                DataTransFileInfo pushInfo = new DataTransFileInfo(aisData.getId(), aisData.getPath(), aisData.getName(), ServiceUtil.getRootPath() + aisData.getPath(), aisData.getTaskId().toString());
+                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
+                return CommonResponse.success();
+            }
+            log.info("OBS不存在数据 {} ",taskData.getPath());
+            return CommonResponse.error("OBS不存在数据,请先分包或选择覆盖");
         }
-        if (CollectionUtil.isEmpty(channels)) {
-            return CommonResponse.error("请选择渠道号");
-        }
+        
         String reidsKey = "manualHandle:" + dataId;
         if (redisService.hasKey(reidsKey)) {
             return CommonResponse.success("正在处理");
         }
-        List<BDataTransmissionFrameConfig> configs = dataTransmissionFrameConfigService.lambdaQuery()
-                .eq(BDataTransmissionFrameConfig::getSatelliteId, taskData.getSatelliteId()).eq(BDataTransmissionFrameConfig::getHandleType, 2).list();
-        if (CollectionUtil.isEmpty(configs)) {
-            log.error("未找到虚拟信道标识 #{}", taskData.getSatelliteId());
-            return CommonResponse.error("未找到虚拟信道标识");
-        }
-        Map<String, String> configDetail = JacksonUtil.parseObject(configs.get(0).getHandleDetail(), new TypeReference<Map<String, String>>() {
-        });
-        if (CollectionUtil.isEmpty(configDetail)) {
-            log.error("未找到虚拟信道标识 #{}", taskData.getSatelliteId());
-            return CommonResponse.error("未找到虚拟信道标识");
-        }
-        List<String> handleChannels = new ArrayList<>();
-        for (String channel : configDetail.keySet()) {
-            if (channels.contains(channel)) {
-                handleChannels.add(configDetail.get(channel));
-            }
-        }
-        if (CollectionUtil.isEmpty(handleChannels)) {
-            return CommonResponse.success();
-        }
-        ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(new DataHandleInfo(taskData, reidsKey, handleChannels)));
+        ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(new DataHandleInfo(taskData, reidsKey,taskTypeEnum, handleConfig)));
         return CommonResponse.success();
     }
 
