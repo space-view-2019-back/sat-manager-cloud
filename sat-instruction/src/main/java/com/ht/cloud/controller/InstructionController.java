@@ -1,11 +1,15 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.bo.instruction.InstructionFactory;
+import com.ht.cloud.bo.instruction.UploadInstruction;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -25,12 +29,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletRequest;
+import java.io.File;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -47,17 +55,22 @@ public class InstructionController {
 
     @Autowired
     public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
+
     @Autowired
     public IRedisService redisService;
+
     @Autowired
     private IBSatelliteService satelliteService;
 
     @Autowired
     private IBInstructionService instructionService;
+
     @Autowired
     private IBStationService stationService;
+
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
+
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
@@ -981,6 +994,97 @@ public class InstructionController {
     @RequestMapping(value = "/disableInstruction")
     public CommonResponse<?> disableInstruction(Long id) {
         this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 接收软件上注指令excel
+     */
+    @RequestMapping(value = "/handleUploadInstructionExcel")
+    public CommonResponse<?> handleUploadInstructionExcel(@RequestParam MultipartFile file,
+                                                          @RequestParam Long satelliteId,
+                                                          @RequestParam String category,
+                                                          HttpServletRequest request) {
+        String tempName = UUID.randomUUID() + ".xlsx";
+        String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
+        File excel = new File(tempPath);
+        try {
+            file.transferTo(excel);
+            log.info("已接收到上注指令excel({})，准备将其移动到{}", file.getOriginalFilename(), tempPath);
+        } catch (IOException e) {
+            log.error("上注指令excel移动失败！", e);
+        }
+
+        /* 解析Excel */
+        ExcelReader excelReader = ExcelUtil.getReader(tempPath);
+        List<UploadInstruction> rawUploadInstructions = excelReader.readAll(UploadInstruction.class);
+        List<UploadInstruction> uploadInstructions = new ArrayList<>();
+
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+        String insSatCode = satellite.getInstructionSatelliteCode();
+        String header = "0" + insSatCode;
+        for (UploadInstruction ins : rawUploadInstructions) {
+            String content = StrUtil.deleteWhitespace(ins.getContent()).toUpperCase();
+            if (!ObjectUtils.allNotNull(ins.getCode(), ins.getName(), content, ins.getChannelCode())) {
+                continue;
+            }
+            if (content.startsWith(header)) {
+                excel.delete();
+                return CommonResponse.error("上注指令excel中存在已封装好的指令:" + content);
+            }
+            uploadInstructions.add(ins);
+        }
+
+        int uploadInsListSize = uploadInstructions.size();
+        if (uploadInsListSize == 0) {
+            excel.delete();
+            return CommonResponse.error("上传的上注指令excel格式错误或内容为空！");
+        }
+
+        /* 入库b_instruction表 */
+        List<BInstruction> instructions = new ArrayList<>();
+        InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+        uploadInstructions.forEach(uploadInstruction -> {
+            String dataBlock = instructionFactory.generateDataBlock(uploadInstruction);
+            instructions.add(BInstruction.builder()
+                    .id(IdUtil.getSnowflake(0, 0).nextId())
+                    .code(uploadInstruction.getCode())
+                    .name(uploadInstruction.getName())
+                    .type(3)
+                    .content(dataBlock)
+                    .isDisable(true)
+                    .satelliteId(satelliteId)
+                    .category(category)
+                    .build());
+        });
+        this.instructionService.saveBatch(instructions);
+        log.info("上注指令excel解析成功，正确数据条数：{}", uploadInsListSize);
+
+        /* 入库r_telemetry_instruction表 */
+        List<RTelemetryPlanInstruction> planInstructions = new ArrayList<>();
+        LocalDateTime insertTime = LocalDateTime.now();
+        AtomicInteger sortIndex = new AtomicInteger();
+        Long userId = AuthUtil.getUserInfo(request).getId();
+        instructions.forEach(instruction -> {
+            planInstructions.add(RTelemetryPlanInstruction.builder()
+                    .instructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+                    .content(instruction.getContent())
+                    .instructionId(instruction.getId())
+                    .sort(sortIndex.getAndIncrement())
+                    .description(instruction.getName())
+                    .sendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                    .insertTime(insertTime)
+                    .sendType(InsJudgeTypeEnum.AUTO.getInsertType())
+                    .insertUserId(userId)
+                    .instructionSendType(InsSendTypeEnum.UPLOAD_SEND.getInsertType())
+                    .satelliteId(satelliteId)
+                    .build());
+        });
+        this.telemetryPlanInstructionService.saveBatch(planInstructions);
+
+        /* 处理完毕后删除文件 */
+        excel.delete();
+
         return CommonResponse.success();
     }
 }
