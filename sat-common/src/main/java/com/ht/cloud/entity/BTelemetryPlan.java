@@ -137,6 +137,11 @@ public class BTelemetryPlan implements Serializable {
      */
     private String dutyLog;
 
+    /**
+     * 上注圈次标识，true-数据上注圈次 false-普通圈次
+     */
+    private Boolean uploadFlag;
+
     /*========================以下为自定义参数========================*/
 
     /**

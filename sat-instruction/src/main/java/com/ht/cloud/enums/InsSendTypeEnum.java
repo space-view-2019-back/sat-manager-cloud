@@ -10,7 +10,8 @@ public enum InsSendTypeEnum {
     AUTO(1, "需要前后判"),
     UN_SEND(3, "仅记录"),
     MANUAL_SEND(4, "不需要前后判"),
-    BLIND_SEND(5, "直接发送");
+    BLIND_SEND(5, "直接发送"),
+    UPLOAD_SEND(6, "软件上注");
 
     private Integer insertType;
 

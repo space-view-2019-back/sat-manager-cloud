@@ -168,6 +168,20 @@ public class NormalInstruction extends BaseInstruction {
         return header + insBlock + errorControlCode;
     }
 
+    /**
+     * 根据UploadInstruction生成数据块
+     */
+    @Override
+    public String generateDataBlock(UploadInstruction instruction) {
+        String headerBin = StrUtil.concat(false, "00", "0", "0", "00",
+                HexUtil.hex2Bin(this.satCode).substring(2), HexUtil.hex2Bin(instruction.getChannelCode()).substring(2),
+                "0011111111", "00000000");
+        String header = HexUtil.bin2Hex(headerBin);
+        String insBlock = StrUtil.padAfter(instruction.getContent(), 249 << 1, 'A');
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
+    }
+
     @Override
     public String generateDataBlock(List<RDataBlockInstructionCategoryType> categoryTypes, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
         /* 转UTC时间，星上时间是UTC */

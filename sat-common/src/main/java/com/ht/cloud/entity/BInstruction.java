@@ -3,8 +3,7 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.*;
 
 import java.io.Serializable;
 
@@ -17,6 +16,9 @@ import java.io.Serializable;
  * @since 2021-04-25
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BInstruction implements Serializable {
 
@@ -47,7 +49,7 @@ public class BInstruction implements Serializable {
      * 指令内容
      */
     private String content;
-    
+
     /**
      * 指令包装内容
      */
