@@ -136,6 +136,11 @@ public class BTelemetryPlan implements Serializable {
      * 圈次值班日志
      */
     private String dutyLog;
+    
+    /**
+     * 是否为上注圈次
+     */
+    private Boolean uploadFlag;
 
     /*========================以下为自定义参数========================*/
 

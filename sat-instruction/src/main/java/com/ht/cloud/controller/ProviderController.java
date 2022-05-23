@@ -136,8 +136,8 @@ public class ProviderController {
         ins.setTelemetryPlanId(telemetryPlan.getId());
         ins.setTaskType(telemetryPlan.getTaskType());
         ins.setTaskId(telemetryPlan.getId());
-        ins.setSendType(InsSendTypeEnum.UN_SEND.getInsertType());
-        ins.setInstructionSendType(InsSendTypeEnum.UN_SEND.getInsertType());
+        ins.setSendType(InsSendTypeEnum.UN_SEND.getType());
+        ins.setInstructionSendType(InsSendTypeEnum.UN_SEND.getType());
         ins.setResendCount(1);
         ins.setInsCodeType(name);
         telemetryPlanInstructionService.save(ins);

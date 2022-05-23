@@ -67,7 +67,7 @@ public class RedisGlobalConstant {
      * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
      */
     public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
-
+    
     /**
      * 去重所用遥测帧过期时间
      */
@@ -246,6 +246,8 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:RANGECHECK";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID = "SMC:HEALTHMONITOR:PARAMRULE:RULEID";
+
+    public static final String HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE = "SMC:HEALTHMONITOR:TELEMETRY_SUBSCRIBE:%s";
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
     /**

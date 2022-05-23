@@ -33,6 +33,8 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BProviderServiceNotify;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.entity.STelemetryPlanQueueLog;
@@ -84,11 +86,6 @@ public class InstructionSendThread extends Thread {
     private static final String EVAL_CALC_MSG_FORMAT = "待计算表达式：<br/>%s <br/>预期计算结果：%s";
 
     /**
-     * 休眠时间 ????
-     */
-    private final Long sleepMillis = 500L;
-
-    /**
      * 发送指令到地面站出现异常情况的休眠时间
      */
     private final Long resendToStationSleepMillis = 1000L;
@@ -98,6 +95,10 @@ public class InstructionSendThread extends Thread {
      */
     private final Long errorSleepMillis = 300L;
     
+    /**
+     * 指令发送间隔
+     */
+    private Long insSendInterval= 500L;
     
     private String stationName = "地面站";
     /**
@@ -137,8 +138,8 @@ public class InstructionSendThread extends Thread {
      * 待发送的指令List
      */
     private volatile LinkedList<RTelemetryPlanInstruction> instructionList = new LinkedList<>();
-    private Integer errorSize = 0, errorMaxSize = 3;
-    private volatile Boolean autoStart = false, skipJudge = false;
+    private Integer errorSize = 0, errorMaxSize = 3,resendCount=1;
+    private volatile Boolean autoStart = false, skipJudge = false,isUploadFlag = false;
     
     
     /**
@@ -168,17 +169,23 @@ public class InstructionSendThread extends Thread {
         });
         
         /*必须含有星时，队列继续运行*/
-        while(true) {
-            Object satelliteTime = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
-                "satelliteTime");
-            if(ObjectUtil.isNotEmpty(satelliteTime)) {
-                log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
-                break;
-            }
-            log.error("{} 当前星时为NULL，等待星时写入..",this.instructionData.getSatelliteName());
-            ThreadUtil.safeSleep(100);
-        }
+//         while(true) {
+//            Object satelliteTime = ServiceUtil.util.redisService.hGet(
+//                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
+//                "satelliteTime");
+//            if(ObjectUtil.isNotEmpty(satelliteTime)) {
+//                log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
+//                break;
+//            }
+//            /* 中止线程 */
+//            if (this.isStop) {
+//                log.info("{}指令发送线程，已结束！", getName());
+//                return;
+//            }
+//            log.error("{} 当前星时为NULL，等待星时写入..",this.instructionData.getSatelliteName());
+//            ThreadUtil.safeSleep(100);
+//        }
+        resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue());
         
         while (true) {
             /* 暂停线程 */
@@ -196,8 +203,10 @@ public class InstructionSendThread extends Thread {
             } catch (Exception e) {
                 log.info(e.getMessage(), e);
             }
-            /* 一段时间执行一次 */
-            ThreadUtil.safeSleep(sleepMillis);
+            if(insSendInterval > 0) {
+                /* 指令发送间隔 */
+                ThreadUtil.safeSleep(insSendInterval);
+            }
         }
     }
 
@@ -212,9 +221,11 @@ public class InstructionSendThread extends Thread {
         errorMaxSize = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache("InsJudgeErrorResendCount").getValue());
         /* 获取当前圈次指令 */
         List<RTelemetryPlanInstruction> insList = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery()
-                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, instructionData.getTelemetryPlanId())
+                .eq(isUploadFlag, RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
+                .eq(!isUploadFlag, RTelemetryPlanInstruction::getTelemetryPlanId, instructionData.getTelemetryPlanId())
                 .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus(), InstructionStatusEnum.REMOVE.getStatus(), InstructionStatusEnum.STOP_SEND.getStatus())
-                .notIn(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UN_SEND.getInsertType(), InsSendTypeEnum.BLIND_SEND.getInsertType())
+                .notIn(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UN_SEND.getType(), InsSendTypeEnum.BLIND_SEND.getType())
+                .last(isUploadFlag,"limit 3000 offset 0")
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         // 首次初始化需要推送
         if (!insList.isEmpty() && ObjectUtils.isEmpty(instructionList)) {
@@ -273,11 +284,23 @@ public class InstructionSendThread extends Thread {
         }
         
         this.autoStart = autoStart;
-        messageHeader.setQueueStatus(!autoStart ? QueueStatusEnum.UN_TRANSIT.getStatus() : QueueStatusEnum.NORMAL.getStatus());
+        messageHeader.setQueueStatus(!autoStart ? QueueStatusEnum.UN_START.getStatus() : QueueStatusEnum.NORMAL.getStatus());
+        
+        /**
+         * 根据圈次响应类型,设置不同的指令发送间隔,及其响应方式
+         */
+        DEnumerate invEnumCfg =  ServiceUtil.util.enumerateService.getOneByLabel("INS_SEND_INTERVAL");
+        if (ObjectUtil.isNotEmpty(invEnumCfg)) {
+            Map<String, Long> invEnumMap =
+                JacksonUtil.parseObject(invEnumCfg.getValue(), new TypeReference<Map<String, Long>>() {});
+            BTelemetryPlan currentPlan =  ServiceUtil.util.telemetryPlanService.getById(instructionData.getTelemetryPlanId());
+            isUploadFlag = currentPlan.getUploadFlag();
+            insSendInterval = invEnumMap.get(isUploadFlag.toString());
+        }
         /* 初始化指令队列 */
         this.initInstructionList();
         pushCurrentQueueMessage();
-        log.info("autoStart == {} ", autoStart);
+        log.info("autoStart {} isAutoAck {} ", autoStart,isUploadFlag);
         if (autoStart) {
             super.start();
             log.info("start end");
@@ -458,28 +481,24 @@ public class InstructionSendThread extends Thread {
             }
             InsSendTypeEnum sendTypeEnum = InsSendTypeEnum.getEnum(currInstruction.getInstructionSendType());
             boolean isSuccess = false;
-            switch (sendTypeEnum) {
-                case MANUAL_SEND:
-                    try {
+            try {
+                switch (sendTypeEnum) {
+                    case UPLOAD_SEND:
+                        isSuccess = uploadsendIns();
+                        break;
+                    case MANUAL_SEND:
                         isSuccess = manualSendIns();
-                    } catch (InstructionLockException e) {
-                        log.info(e.getMessage(), e);
-                        messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
-                        isSuspend = true;
-                        return;
-                    }
-                    break;
-                case AUTO:
-                default:
-                    try {
+                        break;
+                    case AUTO:
+                    default:
                         isSuccess = autoSendIns();
-                    } catch (InstructionLockException e) {
-                        log.info(e.getMessage(), e);
-                        messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
-                        isSuspend = true;
-                        return;
-                    }
-                    break;
+                        break;
+                }
+            }catch (InstructionLockException e) {
+                log.info(e.getMessage(), e);
+                messageHeader.getMessageList().get(getMsgHeaderIndex()).setProcessing(false);
+                isSuspend = true;
+                return;
             }
             /* 后判校验成功，移除元素并更新状态 */
             if (isSuccess) {
@@ -500,6 +519,20 @@ public class InstructionSendThread extends Thread {
             suspendThread("指令队列为空，暂停");
             log.info("{}已完成当前圈次{},队列暂停！", getName(), instructionData.getTelemetryPlanId());
         }
+    }
+
+    private boolean uploadsendIns() throws InstructionLockException {
+        pushJudgeMsg(true);
+        // 通知 信息交互微服务， 尝试发送指令到地面站
+        setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至"+stationName);
+        boolean isSuccess=  notifyInformationSendInstruction();
+        if(isSuccess) {
+            updateResendCount();
+            setInstructionStatus(InstructionStatusEnum.SEND_SUCCESS, "发送至"+stationName+"成功");
+        }else {
+            setInstructionStatus(InstructionStatusEnum.SEND_ERROR, "发送至"+stationName+"失败");
+        }
+        return true;
     }
 
     private void updateResendCount() {
@@ -746,8 +779,9 @@ public class InstructionSendThread extends Thread {
         sendData.setSatelliteId(instructionData.getSatelliteId());
         sendData.setProviderId(instructionData.getProviderId());
         sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
+        sendData.setTelemetryPlanId(instructionData.getTelemetryPlanId());
+        sendData.setIsUploadFlag(isUploadFlag);
         // 获取对地面站发送信息失败的重发次数
-        String resendCount = ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue();
         // 目标地址
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, instructionData.getSatelliteId());
         Object obj = ServiceUtil.util.redisService.get(statcionKey.concat("send"));
@@ -760,7 +794,7 @@ public class InstructionSendThread extends Thread {
             }
         }
         
-        for (int index = 0; index < Integer.valueOf(resendCount); index++) {
+        for (int index = 0; index < resendCount; index++) {
             if (isStop || isSuspend) {
                 String excStr = "队列暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
                 throw new InstructionLockException(String.format(excStr, isStop, isSuspend));
@@ -1121,7 +1155,7 @@ public class InstructionSendThread extends Thread {
         currInstruction.setSendStatus(newStatus);
         
         if (!messageHeader.getMessageList().isEmpty()
-            && !InsSendTypeEnum.BLIND_SEND.getInsertType().equals(currInstruction.getInstructionSendType())) {
+            && !InsSendTypeEnum.BLIND_SEND.getType().equals(currInstruction.getInstructionSendType())) {
             InstructionMessageHeaderVo curInsMsg = getCurrentInsMsgVo();
             curInsMsg.setUpdateTime(currInstruction.getUpdateTime());
             curInsMsg.setSendStatus(currInstruction.getSendStatus());
@@ -1388,7 +1422,7 @@ public class InstructionSendThread extends Thread {
     }
     
     public boolean isCanBlindSend() {
-      return  QueueStatusEnum.UN_TRANSIT.getStatus().equals(this.messageHeader.getQueueStatus());
+      return  QueueStatusEnum.UN_START.getStatus().equals(this.messageHeader.getQueueStatus());
     }
     public void setProId(Long proId) {
         this.instructionData.setProviderId(proId);

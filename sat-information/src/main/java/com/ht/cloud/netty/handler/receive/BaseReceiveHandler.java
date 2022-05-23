@@ -165,10 +165,10 @@ public class BaseReceiveHandler extends BaseHandler {
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
         Object keyObj = ServiceUtil.util.redisService.get(telemetryKey);
         Long telemetryId = null;
+        BTelemetryPlan currentPlan = null;
         if (ObjectUtil.isEmpty(keyObj)) {
             //标识圈次开始信息
             ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID,factory.getProvider().getId(),satellite.getId()),"1");
-            BTelemetryPlan currentPlan = null;
             /* 找到本圈次 */
             List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
@@ -223,11 +223,12 @@ public class BaseReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.set(telemetryKey, telemetryId);
         }else {
             telemetryId = Long.valueOf(keyObj.toString());
+            currentPlan = ServiceUtil.util.telemetryPlanService.getById(telemetryId);
         }
         BProviderTcp recInfo =   getClient().getProviderTcp();
         BProviderTcp insInfo = ServiceUtil.util.providerTcpService.getProviderTcp(recInfo.getProviderId(), recInfo.getSatelliteId(), 2, recInfo.getIsTest());
         if(ObjectUtil.isNotEmpty(insInfo)) {
-            getInstructions(telemetryId);
+            getInstructions(currentPlan);
         }
         try {
             /* 通知 user模块，遥测开始 */

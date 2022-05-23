@@ -19,6 +19,11 @@ public class InstructionDataMessage implements Serializable{
 	private Long telemetryPlanId;
 	
 	/**
+     * 是否为上注圈次
+     */
+    private Boolean isUploadFlag = false;
+	
+	/**
 	 * 卫星ID
 	 */
 	private Long satelliteId;

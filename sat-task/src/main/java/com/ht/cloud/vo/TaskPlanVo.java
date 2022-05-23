@@ -121,4 +121,9 @@ public class TaskPlanVo {
      * 圈次值班日志
      */
     private String dutyLog;
+    
+    /**
+     * 是否为上注圈次
+     */
+    private Boolean uploadFlag;
 }

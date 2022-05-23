@@ -237,6 +237,80 @@ public class InstructionController {
         return CommonResponse.error("当前卫星已经出境！！");
     }
 
+    @RequestMapping(value = "/operIns")
+    public CommonResponse<Object> operIns(InstructionDataMessage message){
+        // 获取对应线程
+        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
+        InstructionStatusEnum instructionStatus =  InstructionStatusEnum.getEnum(message.getSendStatus());
+        switch (instructionStatus) {
+            case PREJUDGE_GOING:
+                /*如果队列是发送暂停状态，继续发送*/
+                if (ObjectUtils.isNotEmpty(thread)) {
+                    if (!thread.getAutoStart()) {
+                        try {
+                            thread.autoStart(message);
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                    } else if (thread.isSuspend() && !thread.isStop()) {
+                        try {
+                            thread.resumeThreadForMq(message.getQueueDesc());
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                    }
+                } else if (ObjectUtils.isEmpty(thread)) {
+                    thread = new InstructionSendThread(message);
+                    // 放入map ,线程启动
+                    InstructionSendCenter.satIdSendThreadMap.put(message.getTelemetryPlanId(), thread);
+                    try {
+                        thread.init(true);
+                    } catch (Exception e) {
+                        log.error(e.getMessage(), e);
+                    }
+                }
+                return CommonResponse.success();
+            case HANDLE_WAITING:
+                // 如果是暂停指令
+                if (ObjectUtils.isNotEmpty(thread)) {
+                    log.info("尝试暂停{}", thread.getName());
+                    // 是否已经停止
+                    if (thread.isSuspend() || thread.isStop()) {
+                        log.info("{} 暂停失败，当前线程 暂停{} ,中止{}", thread.getName(), thread.isSuspend(),
+                                thread.isStop());
+                    } else {
+                        try {
+                            thread.suspendThread(message.getQueueDesc());
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                        log.info("{}已暂停", thread.getName());
+                    }
+                }
+                return CommonResponse.success();
+            case STOP_SEND:
+                // 如果是中止指令
+                if (ObjectUtils.isNotEmpty(thread)) {
+                    log.info("尝试停止{}", thread.getName());
+                    // 是否已经停止
+                    if (thread.isStop()) {
+                        log.info("{} 已经停止，无须再次停止！！", thread.getName());
+                    } else {
+                        try {
+                            thread.stopThread(message.getQueueDesc());
+                        } catch (Exception e) {
+                            log.error(e.getMessage(), e);
+                        }
+                        log.info("{}已停止", thread.getName());
+                    }
+                    InstructionSendCenter.satIdSendThreadMap.remove(message.getTelemetryPlanId());
+                }
+                return CommonResponse.success();
+            default:
+                return CommonResponse.success();
+        }
+    }
+    
     /**
      * 移除指令队列中的指令
      */
@@ -608,7 +682,7 @@ public class InstructionController {
 
         InsertInstructionVo insVo = new InsertInstructionVo();
         insVo.setId(insId);
-        insVo.setSendType(InsSendTypeEnum.BLIND_SEND.getInsertType());
+        insVo.setSendType(InsSendTypeEnum.BLIND_SEND.getType());
 
         BInstruction dbIns = instructionService.lambdaQuery().eq(BInstruction::getId, insId)
                 .eq(BInstruction::getSatelliteId, telemetryPlan.getSatelliteId())
@@ -816,7 +890,7 @@ public class InstructionController {
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
         ety.setInsertUserId(AuthUtil.getUserInfo(request).getId());
-        ety.setInstructionSendType(InsSendTypeEnum.BLIND_SEND.getInsertType());
+        ety.setInstructionSendType(InsSendTypeEnum.BLIND_SEND.getType());
         ety.setSort(sort);
         ety.setTelemetryPlanId(telemetryPlanId);
         ety.setTaskType(telemetryPlan.getTaskType());
@@ -887,7 +961,7 @@ public class InstructionController {
 
     @RequestMapping(value = "/check")
     public CommonResponse<Object> check() {
-        ServiceUtil.util.instructionRuleService.getEntityByCache(InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, 8L, null, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+        ServiceUtil.util.instructionRuleService.getEntityByCache(InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, 12L, null, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
                 .forEach(rule -> {
                     if (null != rule.getParamId()) {
                         BParam test = ServiceUtil.util.paramService.getById(rule.getParamId());
