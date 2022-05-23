@@ -70,6 +70,7 @@ public class CheckThreadFactory {
                         log.info("规则判读线程“{}”，已中止！", description);
                         break;
                     }
+
                     log.info("规则判读线程“{}”，唤醒成功！", description);
                     boolean isReady = true;
                     String calcExp = exp;
@@ -92,7 +93,7 @@ public class CheckThreadFactory {
                             try {
                                 CheckThreadFactory.onCheckSuccess(subscribe);
                             } catch (Exception e) {
-                                log.error("规则判读线程“{}”，回调函数调用失败！", e);
+                                log.error(String.format("规则判读线程“%s”，回调函数调用失败！", description), e);
                             }
                         } else {
                             log.info("规则判读线程“{}”，判读失败！", description);
@@ -211,10 +212,8 @@ public class CheckThreadFactory {
         /* 获取表达式中的所有参数id */
         List<String> paramIds = RegexUtil.getSnowflakeIds(checkSubscribe.getExp());
 
-        /* 建立参数与判读订阅的关联 */
-        paramIds.forEach(paramId -> {
-            cancelParamSubscribeConnection(paramId, checkSubscribe.getId().toString());
-        });
+        /* 解除参数与判读订阅的关联 */
+        paramIds.forEach(paramId -> cancelParamSubscribeConnection(paramId, checkSubscribe.getId().toString()));
     }
 
     /**
