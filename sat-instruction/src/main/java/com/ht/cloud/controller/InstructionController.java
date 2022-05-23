@@ -1150,7 +1150,7 @@ public class InstructionController {
                     .insertTime(insertTime)
                     .sendType(InsJudgeTypeEnum.AUTO.getInsertType())
                     .insertUserId(userId)
-                    .instructionSendType(InsSendTypeEnum.UPLOAD_SEND.getInsertType())
+                    .instructionSendType(InsSendTypeEnum.UPLOAD_SEND.getType())
                     .satelliteId(satelliteId)
                     .build());
         });
