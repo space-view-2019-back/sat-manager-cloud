@@ -136,7 +136,7 @@ public class BTelemetryPlan implements Serializable {
      * 圈次值班日志
      */
     private String dutyLog;
-    
+
     /**
      * 上注圈次标识，true-数据上注圈次 false-普通圈次
      */
