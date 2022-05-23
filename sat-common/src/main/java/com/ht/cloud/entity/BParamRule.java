@@ -103,7 +103,7 @@ public class BParamRule implements Serializable {
      * 新增时供前端使用的伪id
      */
     @TableField(exist = false)
-    private Long fakeId;
+    private String fakeId;
 
     /**
      *  proc_id  处理方法

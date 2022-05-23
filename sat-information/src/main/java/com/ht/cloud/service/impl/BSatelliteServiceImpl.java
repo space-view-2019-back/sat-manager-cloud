@@ -1,11 +1,17 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
+
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -17,22 +23,44 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.entity.BProvider;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.FilePathTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.TaskDataStatusEnum;
+import com.ht.cloud.enums.TaskDataTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBSecretkeyService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTaskDataService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.NumberUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
 
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.time.LocalDateTime;
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -60,6 +88,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IBTaskDataService taskDataService;
+    
+    @Autowired
+    private BSatelliteMapper satelliteMapper;
 
     @Override
     public BSatellite getEntityBySatelliteId(Long satelliteId) {
@@ -183,6 +214,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                             log.error(e.getMessage(), e);
                         }
                     });
+                    
+                    //移除订阅
+                    String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
+                    Map<Object,Object> subscribeMap =  ServiceUtil.util.getRedisService().hGetAll(subscribeKey);
+                    if(CollectionUtil.isNotEmpty(subscribeMap)) {
+                        subscribeMap.values().forEach(item->{
+                            ServiceUtil.util.getSatHealthMonitorFeignService().cancelSubscribe(Long.valueOf(item.toString()));
+                        });
+                    }
+                    
                 }
             }
         }
@@ -399,4 +440,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 } 
         }
     }*/
+
+    @Override
+    public String getCommonBeforExp(Long satelliteId) {
+         return satelliteMapper.getCommonBeforExp(satelliteId);
+    }
 }

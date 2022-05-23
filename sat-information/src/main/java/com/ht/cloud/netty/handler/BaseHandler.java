@@ -2,19 +2,23 @@ package com.ht.cloud.netty.handler;
 
 import java.util.concurrent.TimeUnit;
 
+import com.ht.cloud.bo.CheckSubscribe;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.NettyMessage;
 
+import cn.hutool.core.util.ObjectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -112,18 +116,37 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
     /**
      * 获取本圈次指令
      */
-    public void getInstructions(Long telemetryId) {
+    public void getInstructions(BTelemetryPlan currentPlan) {
         BSatellite satellite = client.getProviderFactory().getSatellite();
         log.info("{} 开始获取圈次指令", satellite.getCnName());
         InstructionDataMessage sendData = new InstructionDataMessage();
         sendData.setProviderId(client.getProvider().getId());
         sendData.setSatelliteId(satellite.getId());
-        sendData.setTelemetryPlanId(telemetryId);
+        sendData.setTelemetryPlanId(currentPlan.getId());
         sendData.setSatelliteName(satellite.getCnName());
-        sendData.setDescription(DateUtil.currentSeconds()+"  PREJUDGE_GOING");
+        sendData.setDescription("SYS");
         sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
-        /* 通知指令微服务，开始执行指令队列 */
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-        log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),client.getProvider().getId(), sendData.getTelemetryPlanId());
+       
+        //正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他的微服务唤起发送指令
+        if(!currentPlan.getIsAutoAdd()) {
+             /* 通知指令微服务，开始执行指令队列 */
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+            log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),client.getProvider().getId(), sendData.getTelemetryPlanId());
+        }else {
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
+            /* 避免重复订阅 */
+            Object checkObj =  ServiceUtil.util.getRedisService().hGet(redisKey, Boolean.TRUE.toString());
+            if(ObjectUtil.isEmpty(checkObj)) {
+                String exp = ServiceUtil.util.satelliteService.getCommonBeforExp(satellite.getId());
+                CheckSubscribe startSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【开始】", exp,true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+                CheckSubscribe suspendSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【暂停】", exp,false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                CommonResponse<Long> startRet = ServiceUtil.util.getSatHealthMonitorFeignService().subscribe(startSub);
+                CommonResponse<Long> suspendRet = ServiceUtil.util.getSatHealthMonitorFeignService().subscribe(suspendSub);
+                 ServiceUtil.util.getRedisService().hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
+                ServiceUtil.util.getRedisService().hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
+                log.info("数据上注圈次，等待唤醒指令微服务");
+            }
+        }
     }
 }
