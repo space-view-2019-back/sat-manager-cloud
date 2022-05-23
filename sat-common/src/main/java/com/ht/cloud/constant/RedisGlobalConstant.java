@@ -235,6 +235,11 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:PARAMRULE:HISTORYERROR";
 
+    /**
+     * 参数ID与判读规则之间的关联
+     * key-paramId field-subscribeId value-CheckSubscribe
+     */
+    public static final String SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID = "SMC:HEALTHMONITOR:CHECKPARAM:SUBSCRIBEID:%s";
     /*
      * ===================== sat-data-transmission模块Redis Keys ========================================
      */

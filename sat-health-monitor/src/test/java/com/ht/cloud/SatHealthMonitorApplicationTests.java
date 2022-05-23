@@ -1,6 +1,7 @@
 package com.ht.cloud;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
@@ -90,4 +91,15 @@ public class SatHealthMonitorApplicationTests {
         HealthCheckResult checkResult = paramRuleService.healthCheck(false, satelliteId, param, currentData, paramRules);
     }
 
+    @Test
+    public void fakeParamData() {
+        /* YY005 */
+        BParamData YY005 = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"00\",\"paramValue\":0.0,\"paramValueDetail\":\"0-失锁\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-23 10:08:07.922\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-23 10:08:11.751\",\"paramId\":\"1496379822367068161\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047663804084226\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-23 10:08:11.751\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653271687922,\"insertTimestamp\":1653271691751}", BParamData.class);
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, "1496379822367068161", JacksonUtil.toJsonString(YY005));
+
+        /* YY006 */
+        BParamData YY006 = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"00\",\"paramValue\":0.0,\"paramValueDetail\":\"0-失锁\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-23 10:08:07.922\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-23 10:08:11.751\",\"paramId\":\"1496379822773915677\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047663804084226\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-23 10:08:11.751\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653271687922,\"insertTimestamp\":1653271691751}", BParamData.class);
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, "1496379822773915677", JacksonUtil.toJsonString(YY006));
+
+    }
 }

@@ -39,6 +39,9 @@ public class ServiceUtil {
     public RocketMQTemplate rocketMQTemplate;
 
     @Autowired
+    public IDEnumerateService enumerateService;
+
+    @Autowired
     public RocketMQService rocketMQService;
 
     @Autowired

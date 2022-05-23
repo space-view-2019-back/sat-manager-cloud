@@ -43,7 +43,20 @@ public class RegexUtil {
         }
         return list.toArray(new String[0]);
     }
-    
+
+    /**
+     * 获取遥测参数id
+     */
+    public static List<String> getSnowflakeIds(String data) {
+        String regex = "\\d{19}";
+        Matcher matcher = getMatcher(regex, data);
+        List<String> idList = new ArrayList<>();
+        while (matcher.find()) {
+            idList.add(matcher.group());
+        }
+        return idList;
+    }
+
     public static List<Integer> getPosList(String regex, String data) {
         Matcher matcher = getMatcher(regex, data);
         List<Integer> posList = new ArrayList<>();

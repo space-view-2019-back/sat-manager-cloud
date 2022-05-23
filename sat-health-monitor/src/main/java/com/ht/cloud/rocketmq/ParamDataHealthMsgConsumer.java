@@ -3,6 +3,7 @@ package com.ht.cloud.rocketmq;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.FrameMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -13,6 +14,7 @@ import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -231,6 +233,28 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         return;
                     }
 
+                    /* 处理判读订阅 */
+                    Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, paramId));
+                    if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
+                        /* 立即更新redis中参数值 */
+                        String paramDataJson = JacksonUtil.toJsonString(paramData);
+                        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdStr, paramDataJson);
+
+                        /* 触发判读订阅线程 */
+                        subscribeIdSet.forEach(subscribeId -> {
+                            String subscribeIdStr = subscribeId.toString();
+                            Long subscribeIdLong = Long.valueOf(subscribeIdStr);
+                            CheckSubscribe subscribe = CheckThreadFactory.getCheckSubscribe(subscribeIdLong);
+                            if (ObjectUtil.isNull(subscribe)) {
+                                log.warn("检测到参数关联到了不存在的订阅id({})，已移除关联！", subscribeIdStr);
+                                CheckThreadFactory.cancelParamSubscribeConnection(paramId.toString(), subscribeIdStr);
+                            } else {
+                                log.info("检测到遥测参数“{}”,存在判读订阅“{}”，已触发！", param.getParaName(), subscribe.getDescription());
+                                CheckThreadFactory.triggerCheckThread(subscribeIdLong);
+                            }
+                        });
+                    }
+
                     /* 无判读规则直接推送至页面、持久化与缓存历史值 */
                     Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
                     if (!paramData.getNeedHealthCheck() || ObjectUtil.isNull(paramRulesJson)) {
@@ -324,7 +348,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
         this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
-        this.cacheDelayedParamDataList(paramDataMapToRedis);// 缓存延时历史参数值到Redis
+        this.cacheDelayedParamDataList(delayedParamDataMapToRedis);// 缓存延时历史参数值到Redis
         this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
         this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
     }
