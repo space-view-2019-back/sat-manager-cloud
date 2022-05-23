@@ -30,21 +30,30 @@ public class CheckThreadFactory {
     /* key-subscribeId value-线程 */
     public static Map<Long, Thread> subscribeIdThreadMap = new HashMap<>();
 
-    /* key-subscribeId value-CheckSubscribe对象 */
-    public static Map<Long, CheckSubscribe> subscribeIdSubscribeMap = new HashMap<>();
-
     /* key-subscribeId value-Lock对象 */
     public static Map<Long, Object> subscribeIdLockMap = new HashMap<>();
+
+    static {
+        /* 用于Redis正常，项目重启时恢复 订阅数据及订阅线程 */
+        Map<Object, Object> subscribeIdSubscribeJsonMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID);
+        subscribeIdSubscribeJsonMap.forEach((key, value) -> {
+            CheckSubscribe subscribe = getCheckSubscribe(Long.valueOf(key.toString()));
+            if (ObjectUtil.isNotNull(subscribe)) {
+                log.info("检测到服务重启，已从Redis中恢复规则订阅“{}”", subscribe.getDescription());
+                makeCheckThread(subscribe);
+            }
+        });
+    }
 
     /**
      * 创建订阅规则判读线程
      */
     public static void makeCheckThread(CheckSubscribe subscribe) {
         Long subscribeId = subscribe.getId();
-        subscribeIdSubscribeMap.put(subscribeId, subscribe);
         String exp = subscribe.getExp();
         String description = subscribe.getDescription();
         List<String> paramIds = RegexUtil.getSnowflakeIds(exp);
+        ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString(), JacksonUtil.toJsonString(subscribe));
 
         /* 创建lock */
         Object lock = new Object();
@@ -80,7 +89,11 @@ public class CheckThreadFactory {
                         boolean eval = Boolean.parseBoolean(ExpressionUtil.eval(calcExp, Dict.create()).toString());
                         if (eval == subscribe.getExpectedResult()) {
                             log.info("规则判读线程“{}”，判读成功！已调用回调函数！", description);
-                            CheckThreadFactory.onCheckSuccess(subscribe);
+                            try {
+                                CheckThreadFactory.onCheckSuccess(subscribe);
+                            } catch (Exception e) {
+                                log.error("规则判读线程“{}”，回调函数调用失败！", e);
+                            }
                         } else {
                             log.info("规则判读线程“{}”，判读失败！", description);
                         }
@@ -98,7 +111,7 @@ public class CheckThreadFactory {
      * 触发订阅规则判读线程
      */
     public static void triggerCheckThread(Long subscribeId) {
-        CheckSubscribe subscribe = subscribeIdSubscribeMap.get(subscribeId);
+        CheckSubscribe subscribe = getCheckSubscribe(subscribeId);
         /* 启动判读线程 */
         Object lock = subscribeIdLockMap.get(subscribeId);
         synchronized (lock) {
@@ -111,7 +124,7 @@ public class CheckThreadFactory {
      * 销毁订阅规则判读线程
      */
     public static void destroyCheckThread(Long subscribeId) {
-        CheckSubscribe subscribe = subscribeIdSubscribeMap.get(subscribeId);
+        CheckSubscribe subscribe = getCheckSubscribe(subscribeId);
         if (ObjectUtil.isNull(subscribe)) {
             return;
         }
@@ -122,8 +135,8 @@ public class CheckThreadFactory {
         subscribeIdThreadMap.remove(subscribeId);
         /* 删除锁 */
         subscribeIdLockMap.remove(subscribeId);
-        /* 删除订阅规则记录 */
-        subscribeIdSubscribeMap.remove(subscribeId);
+        /* 从Redis中移除订阅规则记录 */
+        ServiceUtil.util.redisService.hDel(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
 
         /* 打印日志 */
         log.info("规则判读线程“{}”，判读中止，订阅已取消！", subscribe.getDescription());
@@ -132,7 +145,7 @@ public class CheckThreadFactory {
     /**
      * 触发判读成功的回调函数
      */
-    public static void onCheckSuccess(CheckSubscribe subscribe) {
+    public static void onCheckSuccess(CheckSubscribe subscribe) throws Exception {
         log.info("规则判读线程“{}”，判读成功，触发callback！", subscribe.getDescription());
         final String token = "qxsjAdmin@2021";
         String backendUrl = ServiceUtil.util.enumerateService.getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
@@ -167,7 +180,13 @@ public class CheckThreadFactory {
      * 获取CheckSubscribe对象
      */
     public static CheckSubscribe getCheckSubscribe(Long subscribeId) {
-        return subscribeIdSubscribeMap.get(subscribeId);
+        Object subscribeObj = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
+
+        if (ObjectUtil.isNull(subscribeObj)) {
+            return null;
+        }
+
+        return JacksonUtil.parseObject(subscribeObj.toString(), CheckSubscribe.class);
     }
 
     /**
@@ -181,7 +200,7 @@ public class CheckThreadFactory {
 
         /* 建立参数与判读订阅的关联 */
         paramIds.forEach(paramId -> {
-            ServiceUtil.util.redisService.sAdd(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, paramId), subscribeId.toString());
+            ServiceUtil.util.redisService.sAdd(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId.toString());
         });
     }
 
@@ -202,6 +221,6 @@ public class CheckThreadFactory {
      * 取消参数与判读订阅之间的联系
      */
     public static void cancelParamSubscribeConnection(String paramId, String subscribeId) {
-        ServiceUtil.util.redisService.sRemove(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, paramId), subscribeId);
+        ServiceUtil.util.redisService.sRemove(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId);
     }
 }

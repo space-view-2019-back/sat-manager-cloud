@@ -234,7 +234,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     }
 
                     /* 处理判读订阅 */
-                    Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, paramId));
+                    Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
                     if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
                         /* 立即更新redis中参数值 */
                         String paramDataJson = JacksonUtil.toJsonString(paramData);

@@ -10,6 +10,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +35,7 @@ public class CheckController {
      */
     @RequestMapping("/subscribe")
     public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe) {
+        log.info("接收到判读订阅请求，描述：{}，详情：{}", checkSubscribe.getDescription(), JacksonUtil.toJsonString(checkSubscribe));
         /* 生成订阅id */
         Long subscribeId = IdUtil.getSnowflake(0, 0).nextId();
         checkSubscribe.setId(subscribeId);
@@ -56,6 +58,7 @@ public class CheckController {
         if (ObjectUtil.isNull(subscribe)) {
             return CommonResponse.error(String.format("订阅id(%s)不存在对应的判读订阅规则！", subscribeId));
         }
+        log.info("判读订阅“{}“，已取消订阅!", subscribe.getDescription());
 
         /* 取消参数与判读订阅的关联 */
         CheckThreadFactory.destroyParamSubscribeConnection(subscribe);
@@ -69,7 +72,7 @@ public class CheckController {
     public CommonResponse<?> testTrigger(Long paramId) {
         BParam param = this.paramService.getById(paramId);
 
-        Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, paramId));
+        Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
         if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
             /* 触发判读订阅线程 */
             subscribeIdSet.forEach(subscribeId -> {
@@ -77,7 +80,7 @@ public class CheckController {
                 Long subscribeIdLong = Long.valueOf(subscribeIdStr);
                 CheckSubscribe subscribe = CheckThreadFactory.getCheckSubscribe(subscribeIdLong);
                 if (ObjectUtil.isNull(subscribe)) {
-                    log.warn("检测到参数关联到了不存在的订阅id({})，已移除关联！", subscribeIdStr);
+                    log.warn("检测到遥测参数”{}“,关联到了不存在的订阅id”{}“，已移除关联！", param.getParaName(), subscribeIdStr);
                     CheckThreadFactory.cancelParamSubscribeConnection(paramId.toString(), subscribeIdStr);
                 } else {
                     log.info("检测到遥测参数“{}”,存在判读订阅“{}”，已触发！", param.getParaName(), subscribe.getDescription());
