@@ -16,7 +16,8 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
  */
 public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPlanInstruction> {
 
-    @Update("update r_telemetry_plan_instruction set sort = sort+1 where instruction_send_type = 6 and send_status = 0 and sort >= #{sort} ")
-    void updateUploadInstructionSort(@Param("sort") Integer sort);
+    @Update("update r_telemetry_plan_instruction set sort = sort+1 where satellite_id = #{satelliteId} and instruction_send_type = 6 and send_status = 0 and sort >= #{sort} ")
+    void updateUploadInstructionSort(@Param("satelliteId") Long satelliteId, @Param("sort") Integer sort);
+
 
 }

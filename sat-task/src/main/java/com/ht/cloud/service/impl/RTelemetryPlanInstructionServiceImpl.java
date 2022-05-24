@@ -24,8 +24,8 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
     
     
     @Override
-    public void updateUploadInstructionSort(Integer sort) {
-        telemetryPlanInstructionMapper.updateUploadInstructionSort(sort);
+    public void updateUploadInstructionSort(Long satelliteId,Integer sort) {
+        telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId,sort);
     }
 
 }

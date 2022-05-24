@@ -16,7 +16,7 @@ import com.ht.cloud.entity.BSatellite;
  */
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
 
-    @Select("select rule_desc from b_instruction_rule where satellite_id=#{satelliteId} and stage_type= 3 ")
+    @Select("select rule_desc from b_instruction_rule where satellite_id=#{satelliteId} and stage_type= 3 and instruction_type = 3 limit 1")
     String getCommonBeforExp(@Param("satelliteId") Long satelliteId);
 
 }

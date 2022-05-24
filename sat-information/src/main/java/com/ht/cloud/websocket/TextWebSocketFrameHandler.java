@@ -73,7 +73,7 @@ import lombok.extern.slf4j.Slf4j;
              }
          }
          clientInfo.resetChannel(ctx.channel());
-         WebSocketSession.sendMessage(ctx.channel(),"success");
+         WebSocketSession.sendMessage(ctx.channel(),null);
      }
      
      

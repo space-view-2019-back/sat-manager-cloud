@@ -1,27 +1,22 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.poi.excel.ExcelReader;
-import cn.hutool.poi.excel.ExcelUtil;
-import com.alibaba.nacos.client.naming.utils.CollectionUtils;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.bo.instruction.InstructionFactory;
-import com.ht.cloud.bo.instruction.UploadInstruction;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.sender.InstructionSendCenter;
-import com.ht.cloud.sender.InstructionSendThread;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.InsertInsCustomBlockVo;
-import com.ht.cloud.vo.InsertInstructionVo;
-import lombok.extern.slf4j.Slf4j;
+import java.io.File;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+import javax.servlet.http.HttpServletRequest;
+
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,15 +26,57 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.servlet.http.HttpServletRequest;
-import java.io.File;
-import java.io.IOException;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
+import com.alibaba.nacos.client.naming.utils.CollectionUtils;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.bo.instruction.InstructionFactory;
+import com.ht.cloud.bo.instruction.UploadInstruction;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.STelemetryPlanQueueLog;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.InsInsertTypeEnum;
+import com.ht.cloud.enums.InsJudgeTypeEnum;
+import com.ht.cloud.enums.InsSendTypeEnum;
+import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.TaskStatusEnum;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.sender.InstructionSendCenter;
+import com.ht.cloud.sender.InstructionSendThread;
+import com.ht.cloud.service.IBInstructionService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
+import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ParamValidateUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.StringUtil;
+import com.ht.cloud.vo.InsertInsCustomBlockVo;
+import com.ht.cloud.vo.InsertInstructionVo;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud
@@ -251,7 +288,7 @@ public class InstructionController {
     }
 
     @RequestMapping(value = "/operIns")
-    public CommonResponse<Object> operIns(InstructionDataMessage message){
+    public CommonResponse<Object> operIns(@RequestBody InstructionDataMessage message){
         // 获取对应线程
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
         InstructionStatusEnum instructionStatus =  InstructionStatusEnum.getEnum(message.getSendStatus());
@@ -1088,7 +1125,7 @@ public class InstructionController {
         } catch (IOException e) {
             log.error("上注指令excel移动失败！", e);
         }
-
+        
         /* 解析Excel */
         ExcelReader excelReader = ExcelUtil.getReader(tempPath);
         List<UploadInstruction> rawUploadInstructions = excelReader.readAll(UploadInstruction.class);
@@ -1108,7 +1145,6 @@ public class InstructionController {
             }
             uploadInstructions.add(ins);
         }
-
         int uploadInsListSize = uploadInstructions.size();
         if (uploadInsListSize == 0) {
             excel.delete();
@@ -1137,8 +1173,27 @@ public class InstructionController {
         /* 入库r_telemetry_instruction表 */
         List<RTelemetryPlanInstruction> planInstructions = new ArrayList<>();
         LocalDateTime insertTime = LocalDateTime.now();
-        AtomicInteger sortIndex = new AtomicInteger();
         Long userId = AuthUtil.getUserInfo(request).getId();
+        
+        // 自动添加指令到头部
+        RTelemetryPlanInstruction lastIns  = this.telemetryPlanInstructionService.lambdaQuery()
+                .select(RTelemetryPlanInstruction::getSort)
+                .eq(RTelemetryPlanInstruction::getSatelliteId,satelliteId)
+                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
+                .eq(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                .orderByAsc(RTelemetryPlanInstruction::getSort)
+                .last("limit 1 offset 0")
+                .one();
+        int lastSort = 0;
+        if (ObjectUtil.isNotEmpty(lastIns)) {
+            lastSort =lastIns.getSort();
+        }else {
+            lastSort = telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
+                .eq(RTelemetryPlanInstruction::getSatelliteId,satelliteId)
+                .count();
+        }
+        AtomicInteger sortIndex = new AtomicInteger(lastSort);
         instructions.forEach(instruction -> {
             planInstructions.add(RTelemetryPlanInstruction.builder()
                     .instructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
@@ -1154,8 +1209,8 @@ public class InstructionController {
                     .satelliteId(satelliteId)
                     .build());
         });
+        telemetryPlanInstructionService.updateUploadInstructionSort(satelliteId,lastSort,instructions.size());
         this.telemetryPlanInstructionService.saveBatch(planInstructions);
-
         /* 处理完毕后删除文件 */
         excel.delete();
 

@@ -227,6 +227,20 @@ public class InstructionSendThread extends Thread {
                 .notIn(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UN_SEND.getType(), InsSendTypeEnum.BLIND_SEND.getType())
                 .last(isUploadFlag,"limit 3000 offset 0")
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
+        
+        if (isUploadFlag) {
+            log.info("上注指令圈次，初始化公共判读规则");
+            String exp = ServiceUtil.util.instructionRuleService.getCommonBeforExp(satellite.getId());
+            List<Long> paramIds =  RegexUtil.getSnowflakeIds(exp).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+            ServiceUtil.util.paramService.lambdaQuery().in(BParam::getId, paramIds).list().stream().forEach(item -> {
+                messageHeader.getParamData().add(new InstructionParamVo(item.getParaCode(), item.getParaCode(),
+                    item.getId(), paramIds.indexOf(item.getId()) + 1));
+            });
+        } else {
+            log.info("普通圈次，初始化所有指令公共判读规则");
+            initCommonInsParam();
+        }
+        
         // 首次初始化需要推送
         if (!insList.isEmpty() && ObjectUtils.isEmpty(instructionList)) {
             messageHeader.setMessageList(getInsMsgList(insList));
@@ -237,7 +251,6 @@ public class InstructionSendThread extends Thread {
         if (this.autoStart) {
             suspendThread(getName() + "##上注指令列表为空！暂停线程继续运行");
         }
-        initCommonInsParam();
         return;
     }
     
@@ -247,21 +260,7 @@ public class InstructionSendThread extends Thread {
             if (null != rule.getParamId()) {
                 generateInsParamVo(rule.getParamId(),rule.getStageType(),null);
             } else {
-                String ruleDesc = rule.getRuleDesc();
-                List<Long> paramIdList = new ArrayList<>();
-                String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDesc);
-                //表达式ID及运算符替换
-                for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
-                    String parId = paramIdArr[parIndex];
-                    // 双数为ID
-                    if (parIndex % 2 == 0) {
-                        Long paramId = Long.valueOf(parId);
-                        if (!paramIdList.contains(paramId)) {
-                            paramIdList.add(paramId);
-                        }
-                    }
-
-                }
+                List<Long> paramIdList = RegexUtil.getSnowflakeIds(rule.getRuleDesc()).stream().map(item->Long.valueOf(item)).collect(Collectors.toList());
                 paramIdList.forEach(item -> {
                     generateInsParamVo(item,rule.getStageType(),null);
                 });
@@ -668,6 +667,30 @@ public class InstructionSendThread extends Thread {
             return vo1.getSort().compareTo(vo2.getSort());
         });
         
+        int totalMsgSize = copyMsgHeader.getMessageList().size(),
+            maxListSize = 100,
+            curProcPos=-1,
+            maxStartSize = 50,
+            maxEndSize = maxListSize-maxStartSize;
+        //队列长度超过200，进行截取，避免数据量过大
+        boolean hasProc = false;
+        if(isUploadFlag && totalMsgSize > maxListSize) {
+            for(InstructionMessageHeaderVo item : copyMsgHeader.getMessageList()) {
+                if(CollectionUtil.isNotEmpty(item.getJudgeLog()) 
+                    && ObjectUtils.isNotEmpty(item.getJudgeLog().get(StringUtil.SEND_STATION))) {
+                    curProcPos++;
+                }else {
+                    hasProc = true;
+                    break;
+                }
+            }
+            curProcPos = hasProc?curProcPos:0;
+            //当前处理点之后的数量
+            int  endCheckIdex = curProcPos + maxEndSize,
+                 endIndex =  endCheckIdex > totalMsgSize ? totalMsgSize-1:endCheckIdex<maxListSize?maxListSize-1:endCheckIdex,
+                 startIndex = curProcPos < maxStartSize ? 0 : (curProcPos - maxStartSize-(endCheckIdex-endIndex));
+            copyMsgHeader.setMessageList(copyMsgHeader.getMessageList().subList(startIndex, endIndex == totalMsgSize ? totalMsgSize:endIndex+1));
+        }
         insMsgListStr = JacksonUtil.toJsonString(copyMsgHeader);
         //推送当前队列信息
         WebSocketMessage webSocketMsg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION, instructionData.getTelemetryPlanId().toString(), insMsgListStr);

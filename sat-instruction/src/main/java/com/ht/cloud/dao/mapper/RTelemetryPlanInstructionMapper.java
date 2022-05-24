@@ -24,4 +24,7 @@ public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPl
     
     @Update("UPDATE b_imaging_task  set instruction_flag = #{sendFlag}   WHERE id = #{taskId} and instruction_flag = 0 ")
     void updateImageSendFlag(@Param("taskId")Long taskId, @Param("sendFlag")int sendFlag);
+
+    @Update("update r_telemetry_plan_instruction set sort = sort+ #{size} where satellite_id = #{satelliteId} and instruction_send_type = 6 and send_status = 0 and sort >= #{sort} ")
+    void updateUploadInstructionSort(@Param("satelliteId") Long satelliteId, @Param("sort") Integer sort, @Param("size") Integer size);
 }

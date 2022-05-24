@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,7 +76,9 @@ import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyVo;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ZipUtil;
 
 /**
  * 测控计划Controller
@@ -581,12 +584,17 @@ public class TelemetryPlanController {
     }
     
     @RequestMapping(value = "/getUploadInstructions", method = RequestMethod.POST)
-    public CommonResponse<Object> getTelemetryPlanSoftIns(@RequestParam(required = true) Long satelliteId) {
+    public CommonResponse<Object> getUploadInstructions(@RequestParam(required = true) Long satelliteId) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
+                .select(RTelemetryPlanInstruction::getId,
+                    RTelemetryPlanInstruction::getDescription,
+                    RTelemetryPlanInstruction::getContent,
+                    RTelemetryPlanInstruction::getSendStatus,
+                    RTelemetryPlanInstruction::getSendDesc)
                 .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
                 .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
-        return CommonResponse.success(dataList);
+        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(dataList), StandardCharsets.UTF_8.displayName()));
     }
 
     /**
@@ -697,7 +705,7 @@ public class TelemetryPlanController {
         planInstruction.setDescription(instruction.getName());
         planInstruction.setContent(instruction.getContent());
         planInstruction.setInstructionId(instruction.getId());
-        this.planInstructionService.updateUploadInstructionSort(lastSort);
+        this.planInstructionService.updateUploadInstructionSort(planInstruction.getSatelliteId(),lastSort);
         planInstruction.setSort(lastSort);
         planInstruction.setInsertTime(LocalDateTime.now());
         /* 创建圈次指令 */

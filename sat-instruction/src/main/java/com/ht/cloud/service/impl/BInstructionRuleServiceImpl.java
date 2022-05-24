@@ -34,6 +34,9 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
 
     @Autowired
     private IRedisService redisService;
+    
+    @Autowired
+    private BInstructionRuleMapper instructionRuleMapper;
 
     @Override
     public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
@@ -76,5 +79,10 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
             return ety;
         }
         return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {});
+    }
+
+    @Override
+    public String getCommonBeforExp(Long satelliteId) {
+         return instructionRuleMapper.getCommonBeforExp(satelliteId);
     }
 }

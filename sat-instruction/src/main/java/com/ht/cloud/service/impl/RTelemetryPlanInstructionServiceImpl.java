@@ -79,4 +79,9 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
         }
     }
 
+    @Override
+    public void updateUploadInstructionSort(Long satelliteId,int sort,int size) {
+        telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId,sort,size);
+    }
+
 }
