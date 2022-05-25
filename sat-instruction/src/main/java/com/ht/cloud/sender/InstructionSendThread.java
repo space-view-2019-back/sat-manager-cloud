@@ -169,24 +169,25 @@ public class InstructionSendThread extends Thread {
         });
         
         /*必须含有星时，队列继续运行*/
-//         while(true) {
-//            Object satelliteTime = ServiceUtil.util.redisService.hGet(
-//                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
-//                "satelliteTime");
-//            if(ObjectUtil.isNotEmpty(satelliteTime)) {
-//                log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
-//                break;
-//            }
-//            /* 中止线程 */
-//            if (this.isStop) {
-//                log.info("{}指令发送线程，已结束！", getName());
-//                return;
-//            }
-//            log.error("{} 当前星时为NULL，等待星时写入..",this.instructionData.getSatelliteName());
-//            ThreadUtil.safeSleep(100);
-//        }
-        resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue());
-        
+        if(!isUploadFlag) {
+            while(true) {
+                Object satelliteTime = ServiceUtil.util.redisService.hGet(
+                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
+                    "satelliteTime");
+                if(ObjectUtil.isNotEmpty(satelliteTime)) {
+                    log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
+                    break;
+                }
+                /* 中止线程 */
+                if (this.isStop) {
+                    log.info("{}指令发送线程，已结束！", getName());
+                    return;
+                }
+                log.error("{} 当前星时为NULL，等待星时写入..",this.instructionData.getSatelliteName());
+                ThreadUtil.safeSleep(100);
+            }
+            resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache("SendDataErrorResendCount").getValue());
+        }
         while (true) {
             /* 暂停线程 */
             if (!this.isStop && this.isSuspend) {
