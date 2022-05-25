@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @program: sat-manager-cloud
@@ -28,10 +29,10 @@ import java.util.Map;
 public class CheckThreadFactory {
 
     /* key-subscribeId value-线程 */
-    public static Map<Long, Thread> subscribeIdThreadMap = new HashMap<>();
+    public static Map<Long, Thread> subscribeIdThreadMap = new ConcurrentHashMap<>();
 
     /* key-subscribeId value-Lock对象 */
-    public static Map<Long, Object> subscribeIdLockMap = new HashMap<>();
+    public static Map<Long, Object> subscribeIdLockMap = new ConcurrentHashMap<>();
 
     static {
         /* 用于Redis正常，项目重启时恢复 订阅数据及订阅线程 */

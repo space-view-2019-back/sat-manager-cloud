@@ -16,7 +16,4 @@ public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPl
     void updateTelemetryPlanInstruction(Integer sort, Integer size, Long telemetryPlanId);
 
     void updateSendFlag(Long telemetryPlanId);
-
-    void updateUploadInstructionSort(Long satelliteId,int sort,int size);
-
 }

@@ -2,6 +2,7 @@ package com.ht.cloud;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.CheckController;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
@@ -35,6 +36,9 @@ public class SatHealthMonitorApplicationTests {
 
     @Autowired
     private IBParamRuleService paramRuleService;
+
+    @Autowired
+    private CheckController checkController;
 
     @Autowired
     private IRedisService redisService;
@@ -92,14 +96,31 @@ public class SatHealthMonitorApplicationTests {
     }
 
     @Test
-    public void fakeParamData() {
-        /* YY005 */
-        BParamData YY005 = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"00\",\"paramValue\":0.0,\"paramValueDetail\":\"0-失锁\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-23 10:08:07.922\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-23 10:08:11.751\",\"paramId\":\"1496379822367068161\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047663804084226\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-23 10:08:11.751\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653271687922,\"insertTimestamp\":1653271691751}", BParamData.class);
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, "1496379822367068161", JacksonUtil.toJsonString(YY005));
-
-        /* YY006 */
-        BParamData YY006 = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"00\",\"paramValue\":0.0,\"paramValueDetail\":\"0-失锁\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-23 10:08:07.922\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-23 10:08:11.751\",\"paramId\":\"1496379822773915677\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047663804084226\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-23 10:08:11.751\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653271687922,\"insertTimestamp\":1653271691751}", BParamData.class);
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, "1496379822773915677", JacksonUtil.toJsonString(YY006));
-
+    public void fakeParamData() throws InterruptedException {
+        int count = 0;
+        while (true) {
+            /* YY005 */
+            BParamData paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"01\",\"paramValue\":0.0,\"paramValueDetail\":\"1-锁定\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:53:31.617\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:53:35.468\",\"paramId\":\"1496379822367068161\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:53:35.468\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357211617,\"insertTimestamp\":1653357215468}", BParamData.class);
+            if (count == 0) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+            }
+            checkController.testTrigger(paramData.getParamId());
+            Thread.sleep(50);
+            /* YY006 */
+            paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"01\",\"paramValue\":1.0,\"paramValueDetail\":\"1-锁定\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:54:23.619\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:54:27.464\",\"paramId\":\"1496379822773915677\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:54:27.464\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357263619,\"insertTimestamp\":1653357267464}", BParamData.class);
+            if (count == 0) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+            }
+            checkController.testTrigger(paramData.getParamId());
+            Thread.sleep(50);
+            /* NS029 */
+            paramData = JacksonUtil.parseObject("{\"id\":null,\"rawValue\":\"57\",\"paramValue\":0.7230718033388257,\"paramValueDetail\":\"0.7231\",\"delayFlag\":false,\"errorFlag\":null,\"satelliteTime\":\"2022-05-24 09:54:41.619\",\"correctedSatelliteTime\":null,\"insertTime\":\"2022-05-24 09:54:45.466\",\"paramId\":\"1496379822752944145\",\"satelliteId\":\"13\",\"telemetryPlanId\":\"1526047872793669634\",\"needCorrectTime\":true,\"needHealthCheck\":true,\"needPushByWebSocket\":true,\"param\":null,\"frameDataInsertTime\":\"2022-05-24 09:54:45.466\",\"paraName\":null,\"paraCode\":null,\"deleteFlag\":false,\"satelliteTimestamp\":1653357281619,\"insertTimestamp\":1653357285466}", BParamData.class);
+            if (count == 0) {
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData));
+            }
+            count++;
+            checkController.testTrigger(paramData.getParamId());
+            Thread.sleep(1000);
+        }
     }
 }
