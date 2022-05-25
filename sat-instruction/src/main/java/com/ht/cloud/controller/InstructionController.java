@@ -28,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -61,6 +62,7 @@ import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
+import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -72,6 +74,7 @@ import com.ht.cloud.utils.StringUtil;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
@@ -110,6 +113,9 @@ public class InstructionController {
 
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+    
+    @Autowired
+    public SatHealthMonitorFeignService healthMonitorFeignService;
 
     /**
      * 获取指令发送队列
@@ -204,6 +210,17 @@ public class InstructionController {
                 return CommonResponse.success();
             }
             thread.suspendThread("用户【" + user.getUsername() + "】手动暂停");
+            //移除订阅
+            if(thread.getIsUploadFlag()){
+                String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
+                Map<Object,Object> subscribeMap =  redisService.hGetAll(subscribeKey);
+                if(CollectionUtil.isNotEmpty(subscribeMap)) {
+                    subscribeMap.values().forEach(item->{
+                        healthMonitorFeignService.cancelSubscribe(Long.valueOf(item.toString()));
+                    });
+                    redisService.del(subscribeKey);
+                }
+            }
             return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
@@ -253,8 +270,30 @@ public class InstructionController {
             } else if (!thread.isSuspend()) {
                 return CommonResponse.success("当前卫星没有暂停，请先暂停！！");
             }
-            thread.resumeThread("用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动继续发送指令！！");
-            return CommonResponse.success();
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
+            String desc ="用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动继续发送指令！！";
+            //由订阅确定是否继续发送给指令
+            if(thread.getIsUploadFlag()) {
+                InstructionDataMessage sendData = new InstructionDataMessage();
+                sendData.setProviderId(thread.getInstructionData().getProviderId());
+                sendData.setSatelliteId(thread.getSatellite().getId());
+                sendData.setTelemetryPlanId(telemetryPlanId);
+                sendData.setSatelliteName(thread.getSatellite().getCnName());
+                sendData.setDescription( desc);
+                BSatellite satellite = thread.getSatellite();
+                sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+                String exp = ServiceUtil.util.instructionRuleService.getCommonBeforExp(thread.getSatellite().getId());
+                CheckSubscribe startSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【开始】", exp,true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+                CheckSubscribe suspendSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【暂停】", exp,false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                CommonResponse<Long> startRet = healthMonitorFeignService.subscribe(startSub);
+                CommonResponse<Long> suspendRet = healthMonitorFeignService.subscribe(suspendSub);
+                redisService.hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
+                redisService.hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
+            }else {
+                thread.resumeThread( desc);
+            }
+           return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
@@ -1216,4 +1255,5 @@ public class InstructionController {
 
         return CommonResponse.success();
     }
+    
 }

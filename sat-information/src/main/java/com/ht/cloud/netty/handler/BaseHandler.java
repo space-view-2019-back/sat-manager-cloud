@@ -1,6 +1,5 @@
 package com.ht.cloud.netty.handler;
 
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.bo.CheckSubscribe;
@@ -13,11 +12,9 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.NettyMessage;
 
@@ -129,10 +126,10 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         sendData.setTelemetryPlanId(currentPlan.getId());
         sendData.setSatelliteName(satellite.getCnName());
         sendData.setDescription("SYS");
-        sendData.setIsUploadFlag(true);
         sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+
         // 正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他的微服务唤起发送指令
-        if (!currentPlan.getIsAutoAdd()) {
+        if (!currentPlan.getUploadFlag()) {
             /* 通知指令微服务，开始执行指令队列 */
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
             log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),

@@ -222,8 +222,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                         subscribeMap.values().forEach(item->{
                             ServiceUtil.util.getSatHealthMonitorFeignService().cancelSubscribe(Long.valueOf(item.toString()));
                         });
+                        ServiceUtil.util.getRedisService().del(subscribeKey);
                     }
-                    
                 }
             }
         }

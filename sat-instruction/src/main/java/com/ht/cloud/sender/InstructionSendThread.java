@@ -1466,4 +1466,17 @@ public class InstructionSendThread extends Thread {
             }
         }
     }
+
+    public BSatellite getSatellite() {
+        return satellite;
+    }
+
+    public InstructionDataMessage getInstructionData() {
+        return instructionData;
+    }
+
+    public Boolean getIsUploadFlag() {
+        return isUploadFlag;
+    }
+
 }
