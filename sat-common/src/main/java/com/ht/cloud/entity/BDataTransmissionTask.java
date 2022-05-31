@@ -213,4 +213,10 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private List<RTelemetryPlanInstruction> planInstructions;
+
+    /**
+     * 数传任务对应的任务数据
+     */
+    @TableField(exist = false)
+    private List<BTaskData> taskDataList;
 }
