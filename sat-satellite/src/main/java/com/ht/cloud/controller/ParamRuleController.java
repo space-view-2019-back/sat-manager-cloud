@@ -331,7 +331,7 @@ public class ParamRuleController {
      */
     private CommonResponse<String> validateSatelliteStatus(Long satId) {
         /*检查供应商下的卫星是否过境*/
-        String telemetryKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satId);
+        String telemetryKey =  String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satId);
         Object objData = redisService.get(telemetryKey);
         if (null != objData) {
             Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
