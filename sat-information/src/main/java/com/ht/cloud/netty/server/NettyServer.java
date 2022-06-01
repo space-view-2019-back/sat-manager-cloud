@@ -14,7 +14,7 @@ import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.netty.decoder.MessageDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
-import com.ht.cloud.netty.handler.receive.BaseReceiveHandler;
+import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 
@@ -123,13 +123,10 @@ public class NettyServer {
                         .equals(tcpTypeEnum)) {
                         handler = new BaseInstructionHandler(serverInfo, server);
                     } else {
-                        handler = new BaseReceiveHandler(serverInfo, server);
+                        handler = new TelemetryReceiveHandler(serverInfo, server);
                     }
                     ChannelPipeline pipeline = socketChannel.pipeline();
                     // 解码器，接收的数据进行解码
-//                    String satHex = handler.getClient().getProviderFactory().getSatHex();
-//                    ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(satHex));// 自定义拆包字符
-//                    pipeline.addLast(new DelimiterBasedFrameDecoder(10240, buf)); // 自定义字符拆包，需放在最顶上 否则失效
                     pipeline.addLast("encoder", new StringEncoder());
                     pipeline.addLast("decoder", new MessageDecoder(serverInfo));
                     pipeline.addLast(

@@ -1,8 +1,15 @@
 package com.ht.cloud.netty.handler;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -10,7 +17,15 @@ import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.cache.NettyCacheUtil;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -21,16 +36,6 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.CharsetUtil;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
-
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 
 /**
  * @program: sat-manager-cloud
@@ -104,7 +109,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
                 /* 更新Redis中的遥测接收时间 */
                 try {
-                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
+                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
                     ServiceUtil.getRedisService().set(receiveKey, "1", 10);
                 } catch (Exception e) {
                     log.error("Redis异常，更新信息交互遥测接收时间失败！");

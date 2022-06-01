@@ -1,5 +1,6 @@
 package com.ht.cloud.rocketmq;
 
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
@@ -115,7 +116,7 @@ public class DataTransmissionMsgConsumer {
         consumer.setPullBatchSize(1);
         consumer.setConsumeThreadMin(1);
         consumer.setConsumeThreadMax(1);
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), "*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(String.valueOf(satellite.getId())), "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgList, context) -> {
             for (Message msg : msgList) {
                 /* 消息体为空直接返账 */
@@ -193,7 +194,7 @@ public class DataTransmissionMsgConsumer {
         /* 生成数传文件名 */
         String satelliteEnName = satellite.getEnName();
         String time = DateUtil.format(task.getActualStartTime(), "yyyyMMdd_HHmmss");
-        String fileName = String.format("%s_%s_SC_%s_00000_", satelliteEnName, bitMark, time);
+        String fileName = String.format("%s_%s_SC_%s_00000", satelliteEnName, bitMark, time);
         String pathPrefix = String.format("%s/%s", satelliteEnName, fileName);
         int dataSize = HWOBSUtil.listByPrefix("data-transmission-raw-data", pathPrefix, 100).size();
         String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 4, '0');
@@ -202,7 +203,7 @@ public class DataTransmissionMsgConsumer {
         /* 创建数传id-处理器映射 */
         // 设置文件产物路径
         String rootPath = ServiceUtil.getRootPath();
-        String outputPath = StrUtil.concat(false, rootPath, satelliteEnName, File.separator, fileName.split("\\.")[0]);
+        String outputPath = StrUtil.concat(false, rootPath, satelliteEnName, File.separator, fileName.split("\\.")[0], File.separator);
         // 生成处理器
         DataTransmissionDataHandler handler = new DataTransmissionDataHandler(satelliteId, taskId, outputPath);
         idHandlerMap.put(taskId, handler);
@@ -210,9 +211,7 @@ public class DataTransmissionMsgConsumer {
         /* 创建实时数传记录流 */
         String tempPath = StrUtil.concat(false, rootPath, "temp", File.separator, fileName);
         File tempPathFile = new File(tempPath);
-        if (!tempPathFile.exists()) {
-            tempPathFile.mkdirs();
-        }
+        FileUtil.mkdir(tempPathFile.getParent());
         BufferedOutputStream outputStream = null;
         try {
             outputStream = new BufferedOutputStream(new FileOutputStream(tempPath, true));
@@ -288,11 +287,19 @@ public class DataTransmissionMsgConsumer {
         /* 更新BTaskData文件大小 */
         String tempPath = StrUtil.concat(false, rootPath, "temp", File.separator, taskDataName);
         File tempPathFile = new File(tempPath);
+        long tempPathFileSize=tempPathFile.length();
         this.taskDataService.lambdaUpdate()
                 .eq(BTaskData::getId, taskDataId)
-                .set(BTaskData::getSize, tempPathFile.length())
+                .set(BTaskData::getSize, tempPathFileSize)
                 .update();
 
+        /* 更新数传任务表文件路径和文件大小 */
+        this.dataTransmissionTaskService.lambdaUpdate()
+            .eq(BDataTransmissionTask::getId, taskId)
+            .set(BDataTransmissionTask::getDatFilePath,taskData.getPath())
+            .set(BDataTransmissionTask::getDatFileSize, tempPathFileSize)
+            .update();
+        
         /* 上传数据到OBS */
         HWOBSUtil.multipartUpload(taskData.getPathConfig(), taskData.getPath(), tempPathFile);
 

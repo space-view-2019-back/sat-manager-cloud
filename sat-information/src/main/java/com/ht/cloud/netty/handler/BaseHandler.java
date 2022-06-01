@@ -1,5 +1,7 @@
 package com.ht.cloud.netty.handler;
 
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 
 import com.ht.cloud.bo.CheckSubscribe;
@@ -12,12 +14,15 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.NettyMessage;
 
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -98,6 +103,33 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
             eventLoop.schedule(() -> client.doConnect(), 100, TimeUnit.MILLISECONDS);
             super.channelInactive(ctx);
         }
+    }
+    
+    
+    
+    
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        if(client.getProviderTcp().getIsServer() && ServiceUtil.util.isTest() && ProviderTcpTypeEnum.TEST_DATA.getType().equals(client.getProviderTcp().getType())) {
+            NettyServerFactory.getServer(client.getProviderTcp().getId()).setChannel(IdUtil.getSnowflake(0).nextIdStr(), ctx.channel());
+            int byteIndex = 0,readSize = 1024*1;
+            int index = 0;
+            byte[] byteContent = new byte[readSize];
+            InputStream in = new FileInputStream("G:\\sat_data\\MD1\\MD0101_21520013_SC_20220531_065609_00000_0001.dat");
+            while ((byteIndex = in.read(byteContent)) != -1) {
+                String hexData = HexUtil.bytesToHex(byteContent);
+                String sendData = client.getProviderFactory().generateTransData(hexData);
+                NettyServerFactory.getServer(client.getProviderTcp().getId()).writeMsg(sendData);
+                ThreadUtil.safeSleep(5);
+                byteContent = new byte[readSize];
+                index++;
+                if(index > 500) {
+                    in.close();
+                    return;
+                }
+            }
+        }
+        super.channelActive(ctx);
     }
 
     protected void onWriterIdle(ChannelHandlerContext ctx) {

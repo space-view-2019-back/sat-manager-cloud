@@ -1,16 +1,19 @@
 package com.ht.cloud.factory.provider;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.enums.InformationSubTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
@@ -145,6 +148,29 @@ public class SatProvider extends BaseProvider {
     }
     
     @Override
+    public String generateTransData(String frameData) {
+        /* 心跳信息格式 */
+        LocalDateTime now = LocalDateTime.now();
+        StringBuffer hexData = new StringBuffer();
+        //传输帧数量
+        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(1, 8)));
+        //链路标识
+        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 4)));
+        /* 时间*/
+        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 12)));
+        /*质量*/
+        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 2)));
+        //内容
+        hexData.append(frameData);
+        String satHex = provider.getHeartbeatMark();
+        //如果为空，则用卫星两行作为标记
+        if(StringUtils.isEmpty(satHex)) {
+            satHex = getCatalogNumber();
+        }
+        return generateData(satHex,provider.getTarMark(),InformationTypeEnum.DATA_TRANS, hexData.toString(), now,false);
+    }
+    
+    @Override
     public String generateAckData() {
         /* 心跳信息格式 */
         LocalDateTime now = LocalDateTime.now();
@@ -266,6 +292,21 @@ public class SatProvider extends BaseProvider {
                     StrUtil.subWithLength(hexData, ackConfig.getCodeOffset(), ackConfig.getCodeLength());
                 msg.setSuccessAck("CC".equals(hexAckData));
                 msg.getLogBuffer().append(String.format(LOG_FORMFAT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
+                break;
+                
+            case DATA_TRANS:
+                BProviderFrameConfig   dataFrameCountCfg = dataTrasnConfig.get(InformationSubTypeEnum.DATA_FRAME_COUNT.getHandleType());
+                BProviderFrameConfig   dataFrameDataCfg = dataTrasnConfig.get(InformationSubTypeEnum.DATA_FRAME_DATA.getHandleType());
+//                BProviderFrameConfig   dataFrameQualityCfg = dataTrasnConfig.get(InformationSubTypeEnum.DATA_FRAME_QUALITY.getHandleType());
+                int dataTransCount = Integer.valueOf(transBitValue(StrUtil.subWithLength(hexData, dataFrameCountCfg.getCodeOffset(), dataFrameCountCfg.getCodeLength())), 16) ;
+                String calcHexData = hexData.substring(dataFrameCountCfg.getCodeOffset()+dataFrameCountCfg.getCodeLength());
+                int dataTransLength = calcHexData.length()/dataTransCount;
+                List<DataTransmissionMessageBO> trasDataList = new ArrayList<>();
+                for (int index = 0; index < dataTransCount; index++) {
+                    int startIndex =  dataTransLength*index,endInex = dataTransLength*(index+1);
+                    trasDataList.add(DataTransmissionMessageBO.makeFrame(calcHexData.substring(startIndex+dataFrameDataCfg.getCodeOffset(), endInex) , LocalDateTime.now()));
+                }
+                msg.setTransDatas(trasDataList);
                 break;
             default:
                 // 其他的先不处理

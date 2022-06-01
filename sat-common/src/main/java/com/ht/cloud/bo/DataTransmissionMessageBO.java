@@ -4,6 +4,8 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 /**
  * @program: sat-manager-cloud
  * @description: 数传任务消息体
@@ -33,15 +35,15 @@ public class DataTransmissionMessageBO {
     /**
      * 数传数据时间
      */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime time;
 
     /**
      * 构建帧对象
      */
-    public static DataTransmissionMessageBO makeFrame(Long taskId, String frame, LocalDateTime time) {
+    public static DataTransmissionMessageBO makeFrame(String frame, LocalDateTime time) {
         DataTransmissionMessageBO messageBO = new DataTransmissionMessageBO();
         messageBO.setType(1);
-        messageBO.setTaskId(taskId);
         messageBO.setFrame(frame);
         messageBO.setTime(time);
         return messageBO;

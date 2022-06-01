@@ -3,7 +3,9 @@ package com.ht.cloud.service.impl;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +18,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TelemetryInfo;
@@ -23,6 +26,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
+import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
@@ -33,12 +37,14 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.FilePathTypeEnum;
+import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBSecretkeyService;
 import com.ht.cloud.service.IBStationService;
@@ -82,6 +88,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
+    
+    @Autowired
+    private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
     private IBSecretkeyService secretkeyService;
@@ -124,13 +133,13 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         BProvider provider = bProviderTcp.getProvider();
         BSatellite satellite = bProviderTcp.getSatellite();
         // 查询缓存未连接时间
-        String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
+        String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, satellite.getEnName());
         Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
         if (null != dataInfo) {
             String redKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, satellite.getEnName());
+                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, satellite.getEnName(),InformationTypeEnum.TELEMETRY.getCode());
             Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 10L;
-            log.info("{} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
+            log.info("实时遥测 {} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
             if (checkCount >= countSzie) {
                 /* 减去十分钟才是真正的卫星出境时间 */
                 LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(countSzie / 6);
@@ -142,7 +151,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 InstructionDataMessage sendData = new InstructionDataMessage();
                 sendData.setSatelliteId(satellite.getId());
                 // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
-                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satellite.getId());
+                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
                 Object planObj = redisService.get(redisKey);
                 if (null != planObj) {
                     sendData.setTelemetryPlanId(Long.valueOf(planObj.toString()));
@@ -156,8 +165,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                             sendData);
                     log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", sendData.getSatelliteName(),
                             telemetryPlanId);
-                    String satEndKey =
-                            String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
+                    String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
                     redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
                     redisService.del(redisKey);
                     //标识圈次开始信息移除
@@ -363,7 +371,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         if (null != ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.END)) {
             return;
         }
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satellite.getId());
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
         Object planObj = redisService.get(redisKey);
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         // 必须含有过境圈次
@@ -383,7 +391,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 Long planId = Long.valueOf(planObj.toString());
                 telemetryPlanService.suspendSendInstructions(planId, provider.getId(), satellite);
                 // 查询缓存中的入境时间
-                String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, satellite.getEnName());
+                String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, satellite.getEnName());
                 Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
                 if (null != dataInfo) {
                     LocalDateTime startTime = DateUtil.parseLocalDateTime(dataInfo.toString());
@@ -444,5 +452,78 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public String getCommonBeforExp(Long satelliteId) {
          return satelliteMapper.getCommonBeforExp(satelliteId);
+    }
+
+    @Override
+    public void validateSatelliteExitByDataTrans(BProviderTcp bProviderTcp) {
+        BProvider provider = bProviderTcp.getProvider();
+        BSatellite satellite = bProviderTcp.getSatellite();
+        // 查询缓存未连接时间
+        String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS, satellite.getEnName());
+        Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
+        if (null != dataInfo) {
+            String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS, satellite.getEnName(),InformationTypeEnum.DATA_TRANS.getCode());
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6L;
+            log.info("实时数传{} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
+            if (checkCount >= countSzie) {
+                /* 减去十分钟才是真正的卫星出境时间 */
+                LocalDateTime endTime = DateUtil.nowWithoutMillisecond().minusMinutes(countSzie / 6);
+                LocalDateTime now = DateUtil.nowWithoutMillisecond();
+                log.info("{} !!！开始时间：{},结束时间:{}", satellite.getCnName(), dataInfo, DateUtil.formatByDefault(endTime));
+                redisService.del(redKey);
+                redisService.del(redDateKey);
+                // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
+                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId());
+                Object planObj = redisService.get(redisKey);
+                if (null != planObj) {
+                    Long taskDataId = Long.valueOf(planObj.toString());
+                     String satEndKey =  String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, satellite.getEnName());
+                    redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
+                    redisService.del(redisKey);
+                    
+                    //标识圈次开始信息移除
+                    ServiceUtil.util.redisService.del(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
+                    BDataTransmissionTask currentTask = dataTransmissionTaskService.getById(taskDataId);
+                    
+                    long actualDuration =  Duration.between(currentTask.getActualStartTime(),now).toMillis()/1000;
+                    
+                    dataTransmissionTaskService.lambdaUpdate()
+                            .set(BDataTransmissionTask::getActualEndTime, now)
+                            .set(BDataTransmissionTask::getActualDuration, actualDuration)
+                            .set(BDataTransmissionTask::getUpdateTime, now)
+                            .eq(BDataTransmissionTask::getId, taskDataId).update();
+                    try {
+                        //通知数传任务，实时数传结束
+                        log.info("卫星ID {},数传圈次指令Id  {},通知数传任务，实时数传结束", satellite.getCnName(), taskDataId);
+                        ServiceUtil.util.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satellite.getId().toString()), Arrays.asList(DataTransmissionMessageBO.makeEndNotification(taskDataId)));
+                    } catch (Exception e) {
+                        log.error("validateChangeSecretKey", e);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public void receiveFinishByDataTrans(BProviderTcp bProviderTcp) {
+        //数传接收暂停，暂时不要做什么逻辑操作
+        BSatellite satellite = bProviderTcp.getSatellite();
+        String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, satellite.getEnName());
+        if (null != ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.END)) {
+            return;
+        }
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId());
+        Object planObj = redisService.get(redisKey);
+        // 必须含有过境圈次
+        if (null != planObj) {
+            redisService.hSet(satEndKey, SatInfoGlobalConstant.END, true);
+            redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
+        }
+    }
+    
+    public static void main(String[] args) {
+        for (int i = 0; i < 1024; i++) {
+            System.err.print(0);
+        }
     }
 }

@@ -176,6 +176,7 @@ public class RunAtStart implements ApplicationRunner {
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
                 .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
+                .eq(BDataTransmissionTask::getDatFileParseFlag,0)
                 .between(BDataTransmissionTask::getScheduledStartTime, start, end)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
