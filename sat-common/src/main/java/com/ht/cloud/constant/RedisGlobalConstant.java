@@ -198,7 +198,7 @@ public class RedisGlobalConstant {
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境数传圈次
      */
-    public static String STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS = "SMC:INFORMATION:SATELLITEID:DATA_TRANS:%s";
+    public static String HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS = "SMC:INFORMATION:SATELLITEID:DATA_TRANS";
 
     
     /**
@@ -230,6 +230,11 @@ public class RedisGlobalConstant {
      * 遥测数据缓存KEY
      */
     public static String LIST_SMC_INFORMATION_TELEMETRY_DATA = "SMC:INFORMATION:TELEMETRY_DATA:%s";
+    
+    /**
+     * 实时数传数据缓存KEY
+     */
+    public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
     
 
     /*

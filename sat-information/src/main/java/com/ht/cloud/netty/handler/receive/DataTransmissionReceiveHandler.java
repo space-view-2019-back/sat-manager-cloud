@@ -22,8 +22,8 @@ import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.NettyMessage;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -79,9 +79,7 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
         String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, factory.getSatellite().getEnName());
         List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();
         
-        List<DataTransmissionMessageBO> telemetryDataList = msg.getTransDatas().stream().filter(item-> {
-            return TelemetryUtil.isSuccessFrame(item.getFrame(), factory.getSatellite().getSignCode());
-        }).collect(Collectors.toList());
+        List<DataTransmissionMessageBO> telemetryDataList = msg.getTransDatas().stream().collect(Collectors.toList());
         
         /* 判读是否已经记录入境 */
         if (null == ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.START)) {
@@ -99,14 +97,14 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
             }
         }
         /*查询当前圈次*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId());
-        Long taskId = Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString());
+        Long taskId = Long.valueOf(ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId().toString()).toString());
         if(CollectionUtil.isNotEmpty(transDataList)) {
             transDataList.forEach(item->{
                 item.setTaskId(taskId);
             });
-            //MQ通知处理
-            ServiceUtil.util.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(String.valueOf(factory.getSatellite().getId())), transDataList);
+            
+            /* 遥测数据先缓存至Redis*/
+            pushTransDataToRedis(transDataList);
         }
         if(CollectionUtil.isNotEmpty(telemetryDataList)) {
             telemetryDataList.forEach(telemetryItem->{
@@ -114,6 +112,13 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
                 telemetryReceiveHandler.channelRead0(ctx, telemetryMsg);
             });
         }
+    }
+
+    private void pushTransDataToRedis(List<DataTransmissionMessageBO> transDataList) {
+        transDataList.forEach(transData->{
+            String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, transData.getTaskId());
+            ServiceUtil.util.redisService.lPush(redisKey, JacksonUtil.toJsonString(transData));
+        });
     }
 
     @Override
@@ -137,8 +142,7 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
         BSatellite satellite = factory.getSatellite();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /*遥测圈次为空*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId());
-        Object keyObj = ServiceUtil.util.redisService.get(telemetryKey);
+        Object keyObj = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId().toString());
         Long telemetryId = null;
         BDataTransmissionTask addTask = null;
         if (ObjectUtil.isEmpty(keyObj)) {
@@ -188,7 +192,7 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
                         .set(BDataTransmissionTask::getActualEndTime, null).set(BDataTransmissionTask::getUpdateTime, now).update();
                 log.info("{} ,{}是计划中数传圈次，记录数传开始接收时间", satellite.getCnName(), addTask.getId());
             }
-            ServiceUtil.util.redisService.set(telemetryKey, telemetryId);
+            ServiceUtil.util.redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId().toString(), telemetryId.toString());
         }else {
             telemetryId = Long.valueOf(keyObj.toString());
             addTask = ServiceUtil.util.dataTransmissionTaskService.getById(telemetryId);

@@ -101,7 +101,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey,msg.getSendSrc());
         /*查询当前圈次*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS,factory.getSatellite().getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN,factory.getSatellite().getId());
         String telemetryId = ServiceUtil.util.redisService.get(telemetryKey).toString();
         
         String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);

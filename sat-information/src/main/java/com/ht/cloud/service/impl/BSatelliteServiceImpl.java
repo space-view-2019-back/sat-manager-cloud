@@ -5,7 +5,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -473,13 +472,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 redisService.del(redKey);
                 redisService.del(redDateKey);
                 // 标识当前卫星过境，保留对应的圈次信息到缓存,等待下一个圈次
-                String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId());
-                Object planObj = redisService.get(redisKey);
+                Object planObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId().toString());
                 if (null != planObj) {
                     Long taskDataId = Long.valueOf(planObj.toString());
                      String satEndKey =  String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, satellite.getEnName());
                     redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
-                    redisService.del(redisKey);
+                    redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId().toString());
                     
                     //标识圈次开始信息移除
                     ServiceUtil.util.redisService.del(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
@@ -495,7 +493,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     try {
                         //通知数传任务，实时数传结束
                         log.info("卫星ID {},数传圈次指令Id  {},通知数传任务，实时数传结束", satellite.getCnName(), taskDataId);
-                        ServiceUtil.util.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satellite.getId().toString()), Arrays.asList(DataTransmissionMessageBO.makeEndNotification(taskDataId)));
+                        String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskDataId);
+                        ServiceUtil.util.redisService.lPush(redisKey, JacksonUtil.toJsonString(DataTransmissionMessageBO.makeEndNotification(taskDataId)));
                     } catch (Exception e) {
                         log.error("validateChangeSecretKey", e);
                     }
@@ -512,18 +511,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         if (null != ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.END)) {
             return;
         }
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId());
-        Object planObj = redisService.get(redisKey);
+        Object planObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId().toString());
         // 必须含有过境圈次
         if (null != planObj) {
             redisService.hSet(satEndKey, SatInfoGlobalConstant.END, true);
             redisService.hDel(satEndKey, SatInfoGlobalConstant.START);
-        }
-    }
-    
-    public static void main(String[] args) {
-        for (int i = 0; i < 1024; i++) {
-            System.err.print(0);
         }
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -102,7 +103,7 @@ public class RunAtStart implements ApplicationRunner {
         this.runNettyClientFactory(isTestMode);
         this.runNettyServerFactory(isTestMode);
         this.runWebSocketServerFactory(isTestMode);
-        
+        handleTransData();
         satelliteList = satelliteService.lambdaQuery().list();
         
         /*定时每秒扫描地面站状态*/
@@ -116,6 +117,47 @@ public class RunAtStart implements ApplicationRunner {
         });
     }
     
+    /**
+     * 定时包装实时数传数据，发送到MQ
+     */
+    private void handleTransData() {
+        long batchMaxSize = 2000;;
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            while (true) {
+                Map<Object,Object> dataTransMap =  ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
+                if(CollectionUtil.isNotEmpty(dataTransMap)) {
+                    int mapSize =  dataTransMap.size();
+                    dataTransMap.forEach((satId,taskId)->{
+                        //接收2颗星以上的实时数传，使用多线程处理
+                        if(mapSize> 1) {
+                            CachedThreadPoolSingleton.getInstance().execute(()->{
+                                getRedisDataSendToMq(satId, taskId, batchMaxSize);
+                            });
+                        }else {
+                            getRedisDataSendToMq(satId, taskId, batchMaxSize);
+                        }
+                    });
+                }
+                ThreadUtil.safeSleep(500);
+            }
+                
+        });
+    }
+    private void  getRedisDataSendToMq(Object satId,Object taskId,long batchMaxSize){
+        String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, taskId);
+        long dataSize = redisService.lSize(redisKey);
+        if(dataSize > 0) {
+            long operateSize = Math.min(dataSize, batchMaxSize);
+            List<DataTransmissionMessageBO> transDataList = new ArrayList<>();
+            List<Object> dataList = redisService.lRange(redisKey, 0, operateSize - 1);
+            dataList.forEach(transData->{
+                transDataList.add(JacksonUtil.parseObject(transData.toString(), DataTransmissionMessageBO.class));
+            });
+            log.info(">>>>正在通知MQ处理实时数传..{}条", operateSize);
+            ServiceUtil.util.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satId.toString()), transDataList);
+            redisService.ltrim(redisKey, operateSize);
+        }
+    }
     
     private void clearLinkStatus() {
         providerService.list().forEach(provider->{
@@ -446,7 +488,7 @@ public class RunAtStart implements ApplicationRunner {
             ,String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, tcpInfo.getSatellite().getEnName())
             ,String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS, tcpInfo.getSatellite().getEnName())
             ,String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, tcpInfo.getSatelliteId())
-            ,String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_DATA_TRANS, tcpInfo.getSatelliteId())
+            ,RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS
             ,String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName())
             ,String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, tcpInfo.getSatellite().getEnName())
             ,String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getId()));
