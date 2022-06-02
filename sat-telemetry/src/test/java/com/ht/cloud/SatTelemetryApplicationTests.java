@@ -179,6 +179,23 @@ public class SatTelemetryApplicationTests {
     }
 
     @Test
+    public void playBackDat() {
+        FramePlayBackConfig config = new FramePlayBackConfig();
+        config.setSatelliteId(12L);
+        config.setFilePath("E:\\Download\\HN-1A_00_212953_20220511_MY100_TM.dat");
+        config.setTelemetryPlanId(1514840777177522177L);
+        config.setInsertTime(LocalDateTime.now());
+        config.setInterval(0);
+        config.setNeedCorrectTime(false);
+        config.setNeedHealthCheck(false);
+        config.setNeedPushByWebSocket(false);
+        config.setSkipDelayedPackage(false);
+        telemetryFrameController.playBackByDat(config);
+        JacksonUtil.toJsonString(config);
+    }
+
+
+    @Test
     public void calcTemperature() {
         BParam bParam = new BParam();
         bParam.setSatelliteId(9L);

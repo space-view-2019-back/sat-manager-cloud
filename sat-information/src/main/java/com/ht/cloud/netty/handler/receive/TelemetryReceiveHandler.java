@@ -1,10 +1,6 @@
 package com.ht.cloud.netty.handler.receive;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.apache.commons.lang3.StringUtils;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.TcpDataMessage;
@@ -21,17 +17,15 @@ import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
-
-import cn.hutool.core.util.ObjectUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -63,7 +57,6 @@ public class TelemetryReceiveHandler extends BaseHandler {
             default:
                 break;
         }
-        log.info("===>>>{}",msg.getTelemetryData());
         SatProvider factory = client.getProviderFactory();
         client.setJobConnect(false);
         String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, factory.getSatellite().getEnName());
@@ -105,8 +98,8 @@ public class TelemetryReceiveHandler extends BaseHandler {
         String telemetryId = ServiceUtil.util.redisService.get(telemetryKey).toString();
         
         String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
-        Object satInfo = ServiceUtil.util.redisService.hGet(tStaKey,msg.getSendSrc());
-        StationInfo info = null;
+        Object satInfo = ServiceUtil.util.redisService.hGet(tStaKey, msg.getSendSrc());
+        StationInfo info;
         if (ObjectUtil.isEmpty(satInfo)) {
             info = new StationInfo(msg.getSendSrc(), LocalDateTime.now());
         } else {
@@ -120,7 +113,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
                 , msg.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
                 , LocalDateTime.now(), true, true, true);
-        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+        ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 遥测数据先缓存至Redis*/
         pushTelemetryDataToRedis(tcpData);
         /* 释放资源 */

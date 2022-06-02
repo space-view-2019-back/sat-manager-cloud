@@ -1,9 +1,8 @@
 package com.ht.cloud.netty.handler;
 
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.util.concurrent.TimeUnit;
-
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
@@ -16,14 +15,11 @@ import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.netty.client.BaseClient;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.NettyMessage;
-
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -32,6 +28,10 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @program: SatManager
@@ -62,8 +62,8 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         try {
             log.error("{} {} ####{}  ==>>>  Client,exceptionCaught #{}, ", client.getProvider().getName(),
-                client.getProviderTcp().getSatellite().getCnName(),
-                ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(), cause.getMessage());
+                    client.getProviderTcp().getSatellite().getCnName(),
+                    ProviderTcpTypeEnum.getEnum(client.getProviderTcp().getType()).getDesc(), cause.getMessage());
             log.info("Throwable  ==>>>　　{}", JacksonUtil.toJsonString(cause));
             if (!client.getProviderTcp().getIsServer()) {
                 ctx.disconnect();
@@ -77,7 +77,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof IdleStateEvent) {
             /* 发送心跳包 */
-            IdleState state = ((IdleStateEvent)evt).state();
+            IdleState state = ((IdleStateEvent) evt).state();
             switch (state) {
                 case READER_IDLE:
                     this.onReaderIdle(ctx);
@@ -104,30 +104,26 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
             super.channelInactive(ctx);
         }
     }
-    
-    
-    
-    
+
     @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        if(client.getProviderTcp().getIsServer() && ServiceUtil.util.isTest() && ProviderTcpTypeEnum.TEST_DATA.getType().equals(client.getProviderTcp().getType())) {
+        if (client.getProviderTcp().getIsServer() && ServiceUtil.util.isTest() && ProviderTcpTypeEnum.TEST_DATA.getType().equals(client.getProviderTcp().getType())) {
             NettyServerFactory.getServer(client.getProviderTcp().getId()).setChannel(IdUtil.getSnowflake(0).nextIdStr(), ctx.channel());
-            int byteIndex = 0,readSize = 1024*1;
+            int byteIndex = 0, readSize = 1024 * 1;
             int index = 0;
             byte[] byteContent = new byte[readSize];
-            InputStream in = new FileInputStream("G:\\sat_data\\MD1\\MD0101_21520013_SC_20220531_065609_00000_0001.dat");
+
+            TimeInterval timer = DateUtil.timer();
+            InputStream in = new FileInputStream("D:\\sat_data\\MD1\\MD0101_21551832_SC_20220413_043403_00000_0001.dat");
+
             while ((byteIndex = in.read(byteContent)) != -1) {
                 String hexData = HexUtil.bytesToHex(byteContent);
                 String sendData = client.getProviderFactory().generateTransData(hexData);
                 NettyServerFactory.getServer(client.getProviderTcp().getId()).writeMsg(sendData);
-                ThreadUtil.safeSleep(5);
-                byteContent = new byte[readSize];
-                index++;
-                if(index > 500) {
-                    in.close();
-                    return;
-                }
             }
+            log.info("读取完毕！耗时{}ms", timer.intervalMs());
+            System.out.println();
+            // in.close();
         }
         super.channelActive(ctx);
     }
@@ -165,16 +161,16 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
             /* 通知指令微服务，开始执行指令队列 */
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
             log.info("卫星ID {},Provider ID{}圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(),
-                client.getProvider().getId(), sendData.getTelemetryPlanId());
+                    client.getProvider().getId(), sendData.getTelemetryPlanId());
         } else {
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
             //避免重复订阅 
-            String exp = ServiceUtil.util.satelliteService.getCommonBeforExp(satellite.getId());
-            Object checkObj =  ServiceUtil.util.getRedisService().hGet(redisKey, Boolean.TRUE.toString());
-            if(ObjectUtil.isEmpty(checkObj)) {
-                CheckSubscribe startSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【开始】", exp,true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+            String exp = ServiceUtil.util.satelliteService.getCommonBeforeExp(satellite.getId());
+            Object checkObj = ServiceUtil.util.getRedisService().hGet(redisKey, Boolean.TRUE.toString());
+            if (ObjectUtil.isEmpty(checkObj)) {
+                CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                 sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
-                CheckSubscribe suspendSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【暂停】", exp,false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                 CommonResponse<Long> startRet = ServiceUtil.util.getSatHealthMonitorFeignService().subscribe(startSub);
                 CommonResponse<Long> suspendRet = ServiceUtil.util.getSatHealthMonitorFeignService().subscribe(suspendSub);
                 ServiceUtil.util.getRedisService().hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());

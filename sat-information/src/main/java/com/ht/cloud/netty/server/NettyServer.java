@@ -1,11 +1,5 @@
 package com.ht.cloud.netty.server;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
-
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
@@ -17,22 +11,22 @@ import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
-
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelInitializer;
-import io.netty.channel.ChannelOption;
-import io.netty.channel.ChannelPipeline;
-import io.netty.channel.EventLoopGroup;
+import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.string.StringEncoder;
 import io.netty.handler.timeout.IdleStateHandler;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 public class NettyServer {
@@ -59,7 +53,6 @@ public class NettyServer {
 
     // 发送消息给下游设备
     public void writeMsg(String sendData) {
-        log.info("writeMsg==>> {}",channelMap.keySet());
         Set<String> keySet = channelMap.keySet();
         Set<String> removeSet = new HashSet<>();
         for (String key : keySet) {

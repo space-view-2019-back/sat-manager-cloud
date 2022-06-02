@@ -2,17 +2,16 @@ package com.ht.cloud;
 
 import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.FtpMode;
+import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.FtpUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -66,8 +65,8 @@ public class SatCustomized23Tests {
         // int count = 1;
         // for (String scFileName : scFileNames) {
         //     log.info("当前第{}个文件", count++);
-        String source = "E:\\Download\\QX0101_2155181B_SC_20220413_055315_00000_0001.dat";
-        String output = "E:\\Download\\output\\";
+        String source = "E:\\数据处理\\数传帧A_QX0101_9983108_OP_DTZN_1_B20220526_211347_3401_0001.dat";
+        String output = "E:\\数据处理\\output\\";
         // new DataTransmissionDataHandler(11L, null, source, output).handleFile();
         dataTransmissionController.handleDataTransmissionFile(8L, null, source);
         // }
@@ -98,6 +97,21 @@ public class SatCustomized23Tests {
         processStatuses.add(processStatus);
 
         this.redisService.lPush(RedisGlobalConstant.LIST_SMC_ERROR_LOGS, JacksonUtil.toJsonString(processStatuses));
+    }
+
+    @Test
+    public void playBackObsDat() {
+        FramePlayBackConfig config = new FramePlayBackConfig();
+        config.setSatelliteId(13L);
+        config.setBucketName("qxsjcloud");
+        config.setObsFilePath("test/02/M&RR_MZ1_遥测_20220412233238_20220412233629.dat");
+        config.setTelemetryPlanId(1514840777177522177L);
+        config.setInsertTime(DateUtil.toLocalDateTime("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"));
+        config.setInterval(0);
+        config.setNeedCorrectTime(true);
+        config.setSkipDelayedPackage(false);
+        ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
+
     }
 
     /**
@@ -143,5 +157,42 @@ public class SatCustomized23Tests {
             countDownLatch.await();
         } catch (Exception e) {
         }
+    }
+
+    @Test
+    public void fastExtract() throws Exception {
+        String input = "E:\\数据处理\\03_QX0101_9983108_OP_DTZN_1_B20220526_211347_3401_0001.dat";
+        String output = "E:\\数据处理\\";
+        new DataTransmissionDataHandler(8L, 1441204126280192000L, input, output)
+                .fastExtract(8L, input, output + "数传帧.dat");
+
+    }
+
+
+    public static void main(String[] args) throws Exception {
+        String input = "E:\\数据处理\\03_QX0101_9983108_OP_DTZN_1_B20220526_211347_3401_0001.dat";
+        String output = "E:\\数据处理\\";
+        int start1 = 345012;
+        int end1 = 368995;
+        int start2 = 382019;
+        int end2 = 507830;
+        byte[] byteContent = new byte[1024];
+        FileInputStream inputStream = new FileInputStream(input);
+        int byteIndex;
+
+        FileOutputStream outputStreamA = new FileOutputStream(output + "A.dat");
+        FileOutputStream outputStreamB = new FileOutputStream(output + "B.dat");
+        int currentLine = 0;
+        while ((byteIndex = inputStream.read(byteContent)) != -1) {
+            if ((currentLine >= start1 && currentLine <= end1) || (currentLine >= start2 && currentLine <= end2)) {
+                outputStreamB.write(byteContent);
+            } else {
+                outputStreamA.write(byteContent);
+            }
+            currentLine++;
+            byteContent = new byte[1024];
+        }
+        outputStreamA.flush();
+        outputStreamB.flush();
     }
 }

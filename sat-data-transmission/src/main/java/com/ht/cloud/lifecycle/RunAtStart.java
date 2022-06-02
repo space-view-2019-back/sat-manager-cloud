@@ -1,42 +1,19 @@
 package com.ht.cloud.lifecycle;
 
-import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.FilePathTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.netty.factory.NettyClientFactory;
-import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
 import com.ht.cloud.util.ServiceUtil;
@@ -44,11 +21,16 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.obs.services.model.ObsObject;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -89,7 +71,6 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
-        NettyClientFactory.startTcpClient();
         this.initHandleQueue();
     }
 

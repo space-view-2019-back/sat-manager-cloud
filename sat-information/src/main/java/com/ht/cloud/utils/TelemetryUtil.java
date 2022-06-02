@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 
 public class TelemetryUtil {
-	
-	 /**
+
+    /**
      * 从航天驭星推过来的TCP包中获取遥测帧
      */
     public static List<String> getFrameListByTcpData(String regex, String tcpData) {
@@ -17,10 +17,10 @@ public class TelemetryUtil {
         }
         return telemetryFrameList;
     }
-    
+
     public static boolean isSuccessFrame(String frame, String signCode) {
-        Matcher matcher = RegexUtil.getMatcher("1ACFFC1D("+signCode+").{1012}", frame);
-        return  matcher.find();
+        Matcher matcher = RegexUtil.getMatcher("1ACFFC1D(" + signCode + ").{1012}", frame);
+        return matcher.find();
     }
 
 }

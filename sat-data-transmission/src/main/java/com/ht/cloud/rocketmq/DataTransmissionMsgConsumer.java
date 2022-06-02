@@ -3,10 +3,12 @@ package com.ht.cloud.rocketmq;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.FilePathTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
@@ -29,6 +31,7 @@ import javax.annotation.PostConstruct;
 import java.io.*;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -113,7 +116,8 @@ public class DataTransmissionMsgConsumer {
     public void makeConsumer(BSatellite satellite) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DATA_TRANSMISSION_MSG_GROUP.concat(String.valueOf(satellite.getId())));
         consumer.setNamesrvAddr(properties.getNameServer());
-        consumer.setPullBatchSize(1);
+        consumer.setPullBatchSize(1024);
+        consumer.setConsumeMessageBatchMaxSize(1);
         consumer.setConsumeThreadMin(1);
         consumer.setConsumeThreadMax(1);
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(String.valueOf(satellite.getId())), "*");
@@ -156,7 +160,7 @@ public class DataTransmissionMsgConsumer {
         // 记录数传帧
         try {
             idOutputStreamMap.get(taskId).write(bytes);
-        } catch (IOException e) {
+        } catch (Exception e) {
             BDataTransmissionTask task = idTaskMap.get(taskId);
             BSatellite satellite = task.getSatellite();
             log.error(satellite.getCnName() + "实时数传记录失败！", e);
@@ -200,6 +204,8 @@ public class DataTransmissionMsgConsumer {
         String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 4, '0');
         fileName = String.format("%s_%s.dat", fileName, fileIndex);
 
+        log.info("实时数传文件{}正在开始进行处理！", fileName);
+
         /* 创建数传id-处理器映射 */
         // 设置文件产物路径
         String rootPath = ServiceUtil.getRootPath();
@@ -238,6 +244,12 @@ public class DataTransmissionMsgConsumer {
         taskData.setSatelliteId(satelliteId);
         taskData.setIsDeleted(false);
         taskData.setGroupId(IdUtil.getSnowflake(0, 0).nextId());
+        List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(),
+                new TypeReference<List<TaskDataHandleTypeDTO>>() {
+                });
+        dbHandleTypes.sort(Comparator.comparing(TaskDataHandleTypeDTO::getHandleType));
+        dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
+        taskData.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
         this.taskDataService.save(taskData);
         task.setTaskDataList(Collections.singletonList(taskData));
         this.updateDatFileParseFlag(taskId, TaskDataStatusEnum.WAITING, null);
@@ -287,7 +299,7 @@ public class DataTransmissionMsgConsumer {
         /* 更新BTaskData文件大小 */
         String tempPath = StrUtil.concat(false, rootPath, "temp", File.separator, taskDataName);
         File tempPathFile = new File(tempPath);
-        long tempPathFileSize=tempPathFile.length();
+        long tempPathFileSize = tempPathFile.length();
         this.taskDataService.lambdaUpdate()
                 .eq(BTaskData::getId, taskDataId)
                 .set(BTaskData::getSize, tempPathFileSize)
@@ -295,11 +307,13 @@ public class DataTransmissionMsgConsumer {
 
         /* 更新数传任务表文件路径和文件大小 */
         this.dataTransmissionTaskService.lambdaUpdate()
-            .eq(BDataTransmissionTask::getId, taskId)
-            .set(BDataTransmissionTask::getDatFilePath,taskData.getPath())
-            .set(BDataTransmissionTask::getDatFileSize, tempPathFileSize)
-            .update();
-        
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getDatFilePath, taskData.getPath())
+                .set(BDataTransmissionTask::getDatFileSize, tempPathFileSize)
+                .update();
+
+        log.info("实时数传文件{}处理完毕！", taskData.getName());
+
         /* 上传数据到OBS */
         HWOBSUtil.multipartUpload(taskData.getPathConfig(), taskData.getPath(), tempPathFile);
 

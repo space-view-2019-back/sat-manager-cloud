@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 /**
  * @program: sat-manager-cloud
- * @description: TelemetryFrame工厂类
+ * @description: 遥测帧处理类的简单工厂模式
  * @author: JiachengLai
  * @create: 2021-04-06
  **/

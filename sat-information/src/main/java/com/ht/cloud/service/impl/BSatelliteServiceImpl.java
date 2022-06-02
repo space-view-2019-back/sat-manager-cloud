@@ -1,5 +1,30 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.*;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
+import com.ht.cloud.dao.mapper.BSatelliteMapper;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.ObjectUtils;
+
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -7,65 +32,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.util.ObjectUtils;
-
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransmissionMessageBO;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.TelemetryInfo;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
-import com.ht.cloud.dao.mapper.BSatelliteMapper;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.FilePathTypeEnum;
-import com.ht.cloud.enums.InformationTypeEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.TaskDataStatusEnum;
-import com.ht.cloud.enums.TaskDataTypeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBSecretkeyService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HWOBSUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.NumberUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -87,7 +53,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
-    
+
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
@@ -96,7 +62,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IBTaskDataService taskDataService;
-    
+
     @Autowired
     private BSatelliteMapper satelliteMapper;
 
@@ -136,8 +102,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
         if (null != dataInfo) {
             String redKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, satellite.getEnName(),InformationTypeEnum.TELEMETRY.getCode());
-            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 10L;
+                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, satellite.getEnName(), InformationTypeEnum.TELEMETRY.getCode());
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 1L;
             log.info("实时遥测 {} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
             if (checkCount >= countSzie) {
                 /* 减去十分钟才是真正的卫星出境时间 */
@@ -221,12 +187,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                             log.error(e.getMessage(), e);
                         }
                     });
-                    
+
                     //移除订阅
                     String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
-                    Map<Object,Object> subscribeMap =  ServiceUtil.util.getRedisService().hGetAll(subscribeKey);
-                    if(CollectionUtil.isNotEmpty(subscribeMap)) {
-                        subscribeMap.values().forEach(item->{
+                    Map<Object, Object> subscribeMap = ServiceUtil.util.getRedisService().hGetAll(subscribeKey);
+                    if (CollectionUtil.isNotEmpty(subscribeMap)) {
+                        subscribeMap.values().forEach(item -> {
                             ServiceUtil.util.getSatHealthMonitorFeignService().cancelSubscribe(Long.valueOf(item.toString()));
                         });
                         ServiceUtil.util.getRedisService().del(subscribeKey);
@@ -238,18 +204,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     private void telemetryDataUploadToObs(BTelemetryPlan planInfo) throws Exception {
         String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TELEMETRY_DATA, planInfo.getId());
-        long dataSize = redisService.lSize(redisKey), batchSize = 200;
+        long dataSize = redisService.lSize(redisKey);
         File tempFile = File.createTempFile("temp", ".dat");// 创建临时文件
         BufferedOutputStream outBuffer = new BufferedOutputStream(new FileOutputStream(tempFile));
-        while (dataSize > 0) {
-            long operateSize = Math.min(dataSize, batchSize);
-            log.info(">>>>正在写入遥测dat..{}条", operateSize);
-            List<Object> telemetryDataList = redisService.lRange(redisKey, 0, operateSize - 1);
+        if (dataSize > 0) {
+            log.info(">>>>正在写入遥测dat..{}条", dataSize);
+            List<Object> telemetryDataList = redisService.lRange(redisKey, 0, dataSize - 1);
             for (Object telemetryData : telemetryDataList) {
                 outBuffer.write(HexUtil.hexToBytes(telemetryData.toString()));
             }
-            redisService.ltrim(redisKey, operateSize);
-            dataSize = redisService.lSize(redisKey);
+            redisService.del(redisKey);
         }
         outBuffer.flush();
         outBuffer.close();
@@ -449,8 +413,8 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }*/
 
     @Override
-    public String getCommonBeforExp(Long satelliteId) {
-         return satelliteMapper.getCommonBeforExp(satelliteId);
+    public String getCommonBeforeExp(Long satelliteId) {
+        return satelliteMapper.getCommonBeforExp(satelliteId);
     }
 
     @Override
@@ -461,7 +425,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         String redDateKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS, satellite.getEnName());
         Object dataInfo = ServiceUtil.util.redisService.get(redDateKey);
         if (null != dataInfo) {
-            String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS, satellite.getEnName(),InformationTypeEnum.DATA_TRANS.getCode());
+            String redKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS, satellite.getEnName(), InformationTypeEnum.DATA_TRANS.getCode());
             Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6L;
             log.info("实时数传{} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
             if (checkCount >= countSzie) {
@@ -475,19 +439,18 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 Object planObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId().toString());
                 if (null != planObj) {
                     Long taskDataId = Long.valueOf(planObj.toString());
-                     String satEndKey =  String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, satellite.getEnName());
+                    String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, satellite.getEnName());
                     redisService.hDel(satEndKey, SatInfoGlobalConstant.END, SatInfoGlobalConstant.START);
-                    redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satellite.getId().toString());
-                    
+
                     //标识圈次开始信息移除
                     ServiceUtil.util.redisService.del(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()));
                     BDataTransmissionTask currentTask = dataTransmissionTaskService.getById(taskDataId);
-                    
-                    long actualDuration =  Duration.between(currentTask.getActualStartTime(),now).toMillis()/1000;
-                    
+                    long actualDuration = Duration.between(currentTask.getActualStartTime(), now).toMillis() / 1000;
                     dataTransmissionTaskService.lambdaUpdate()
                             .set(BDataTransmissionTask::getActualEndTime, now)
+                            .set(BDataTransmissionTask::getScheduledEndTime, now)
                             .set(BDataTransmissionTask::getActualDuration, actualDuration)
+                            .set(BDataTransmissionTask::getScheduledDuration, actualDuration)
                             .set(BDataTransmissionTask::getUpdateTime, now)
                             .eq(BDataTransmissionTask::getId, taskDataId).update();
                     try {

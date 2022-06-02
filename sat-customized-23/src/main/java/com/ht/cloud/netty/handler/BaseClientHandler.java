@@ -1,15 +1,8 @@
 package com.ht.cloud.netty.handler;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -17,15 +10,7 @@ import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.cache.NettyCacheUtil;
 import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HWOBSUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
+import com.ht.cloud.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -36,6 +21,16 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.CharsetUtil;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 
 /**
  * @program: sat-manager-cloud
@@ -225,7 +220,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         if (this.timeCount == 3) {
             this.client.reconnect();
             this.timeCount = 0;
-            // log.info("{}30s未收到数据断线重连！", this.client.getProviderTcp().getTcpDesc());
+            log.info("{}30s未收到数据断线重连！", this.client.getProviderTcp().getTcpDesc());
         }
 
         if (ObjectUtil.isNotNull(NettyCacheUtil.getReceiveStartTime(satelliteId))) {
@@ -360,11 +355,15 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 .set(BDataTransmissionTask::getActualDuration, Duration.between(NettyCacheUtil.getReceiveStartTime(satelliteId), endTime).getSeconds())
                 .update();
 
-        // 解析结束
-        NettyCacheUtil.getHandler(satelliteId).finish();
+        try {
+            // 解析结束
+            NettyCacheUtil.getHandler(satelliteId).finish();
 
-        /* 数传解析结束后更改文件名为指定格式，并发送到达通知 */
-        ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
+            /* 数传解析结束后更改文件名为指定格式，并发送到达通知 */
+            ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
+        } catch (Exception e) {
+            log.error("实时数传解析结束失败！", e);
+        }
 
         /* 结束实时数传遥测帧的记录并上传到OBS上 */
         FileOutputStream outputStream = NettyCacheUtil.getTelemetryDatOutputStream(satelliteId);

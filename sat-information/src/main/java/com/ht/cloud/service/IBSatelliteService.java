@@ -33,7 +33,7 @@ public interface IBSatelliteService extends IService<BSatellite> {
 
     void receiveFinish(BProviderTcp providerTcp);
     
-    String getCommonBeforExp(Long satelliteId);
+    String getCommonBeforeExp(Long satelliteId);
 
     void validateSatelliteExitByDataTrans(BProviderTcp bProviderTcp);
 
