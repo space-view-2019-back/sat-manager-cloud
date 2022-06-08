@@ -46,7 +46,7 @@ public class SatProvider extends BaseProvider {
         msg.setInfoType(infoTypeHex);
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeHex);
         if (null == proInfo) {
-            log.error("数据格式错误，请检查！！！ 消息类型#{} 数据内容#{}", infoTypeHex, hexData);
+            // log.error("数据格式错误，请检查！！！ 消息类型#{} 数据内容#{}", infoTypeHex, hexData);
             return null;
         }
         InformationTypeEnum typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
@@ -145,15 +145,19 @@ public class SatProvider extends BaseProvider {
         LocalDateTime now = LocalDateTime.now();
         StringBuffer hexData = new StringBuffer();
         //传输帧数量
-        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(1, 8)));
-        //链路标识
-        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 4)));
-        /* 时间*/
-        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 12)));
-        /*质量*/
-        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 2)));
-        //内容
-        hexData.append(frameData);
+        hexData.append(transBitValue(HexUtil.toFixedLengthHexString(frameData.length() / 2048, 8)));
+
+        List<String> frames = StrUtil.splitByFixLength(frameData, 2048);
+        frames.forEach(frame -> {
+            //链路标识
+            hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 4)));
+            /* 时间*/
+            hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 12)));
+            /*质量*/
+            hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 2))); //内容
+            hexData.append(frame);
+        });
+
         String satHex = provider.getHeartbeatMark();
         //如果为空，则用卫星两行作为标记
         if (StringUtils.isEmpty(satHex)) {
@@ -248,7 +252,9 @@ public class SatProvider extends BaseProvider {
             msg.setTelemetryData(headData + hexData);
             return;
         }
-        hexData = transData(hexData);
+        if (!providerTcp.getType().equals(ProviderTcpTypeEnum.RECEIVE_DATA.getType())) {
+            hexData = transData(hexData);
+        }
         ProviderInfoType proInfo = hexInfoTypeMap.get(msg.getInfoType());
         List<BProviderFrameConfig> infoTypeConfig = proInfo.getHandle();
         switch (msg.getTypeEnum()) {

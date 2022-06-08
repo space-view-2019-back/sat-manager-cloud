@@ -106,7 +106,7 @@ public class RunAtStart implements ApplicationRunner {
      * 定时包装实时数传数据，发送到MQ
      */
     private void handleTransData() {
-        long batchMaxSize = 2000;
+        long batchMaxSize = 1500;
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {
                 Map<Object, Object> dataTransMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
@@ -123,7 +123,7 @@ public class RunAtStart implements ApplicationRunner {
                         }
                     });
                 }
-                ThreadUtil.safeSleep(500);
+                ThreadUtil.safeSleep(200);
             }
 
         });

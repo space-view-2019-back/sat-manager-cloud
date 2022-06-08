@@ -109,7 +109,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
         if (client.getProviderTcp().getIsServer() && ServiceUtil.util.isTest() && ProviderTcpTypeEnum.TEST_DATA.getType().equals(client.getProviderTcp().getType())) {
             NettyServerFactory.getServer(client.getProviderTcp().getId()).setChannel(IdUtil.getSnowflake(0).nextIdStr(), ctx.channel());
-            int byteIndex = 0, readSize = 1024 * 1;
+            int byteIndex = 0, readSize = 1024 * 50;
             int index = 0;
             byte[] byteContent = new byte[readSize];
 
