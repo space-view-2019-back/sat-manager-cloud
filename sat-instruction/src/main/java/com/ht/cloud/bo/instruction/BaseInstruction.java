@@ -163,6 +163,11 @@ public abstract class BaseInstruction {
     public abstract String generateInstructionBlock(List<InstructionBlockContent> instructionBlockContents);
 
     /**
+     * 根据UploadInstruction生成数据块
+     */
+    public abstract String generateDataBlock(UploadInstruction instruction);
+
+    /**
      * 生成程控数据块（遥控注入数据）
      *
      * @param categoryId          块种类表id

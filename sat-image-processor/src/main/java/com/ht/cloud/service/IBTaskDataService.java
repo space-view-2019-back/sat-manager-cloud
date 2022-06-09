@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -12,5 +13,11 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2022-03-24
  */
 public interface IBTaskDataService extends IService<BTaskData> {
+    
+    void updateTaskDataStatus(Long id,Long userId,TaskDataStatusEnum statusEnum);
+    
+    void updateTaskDataStatus(Long id,Long userId,TaskDataStatusEnum statusEnum,String desc);
+    
+    void removeTaskData(Long id);
 
 }

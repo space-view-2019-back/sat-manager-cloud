@@ -13,4 +13,6 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
  */
 public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPlanInstruction> {
 
+    void updateUploadInstructionSort(Long satelliteId,Integer sort);
+
 }

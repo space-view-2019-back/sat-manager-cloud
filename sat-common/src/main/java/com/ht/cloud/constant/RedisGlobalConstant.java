@@ -17,7 +17,6 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
-    
     /**
      * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
      */
@@ -67,13 +66,12 @@ public class RedisGlobalConstant {
      * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
      */
     public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
-
+    
     /**
      * 去重所用遥测帧过期时间
      */
     public static final String STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME = "SMC:TELEMETRY:CACHE:FRAMEEXPIRETIME";
     /* ================== sat-information模块Redis Keys ======================= */
-    public static final String HASH_SMC_INFORMATION_BSATELLITE_ID = "SMC:INFORMATION:BSATELLITE";
     /**
      * key-d_enumerate lable
      * <p>
@@ -111,23 +109,6 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
 
-
-    /**
-     * key satellite_id 据 satellite_id 获取对应的BInstructionFormat的对象
-     */
-    public static String HASH_SMC_INFORMATION_BINSTRUCTION_FORMAT_SATELLITE_ID = "SMC:INFORMATION:BINSTRUCTIONFORMAT:SATELLITEID:%s";
-
-    /**
-     * key BInstructionRule ID 据 id 获取对应的BInstructionRule的对象
-     */
-    public static String HASH_SMC_INFORMATION_BINSTRUCTION_RULE_ID = "SMC:INFORMATION:BINSTRUCTIONRULE:ID:%s";
-
-    /**
-     * key1 satellite_id key2 instruction_type 据 satellite_id和instruction_type
-     * 获取对应的RSatelliteInstruction的对象
-     */
-    public static String HASH_SMC_INFORMATION_SRATELLITE_INSTRUCTION_SATELLITE_ID_TYPE = "SMC:INFORMATION:RSATELLITE_INSTRUCTION:SATELLITEID:%s:TYPE:%s";
-
     /**
      * key btle id 据 id 获取对应的tle的对象
      */
@@ -147,6 +128,7 @@ public class RedisGlobalConstant {
      * key-server name INFORMATION 服务日志标记
      */
     public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
+
     public static final String HASH_SMC_LOG_LOGS_TYPEINFO = "SMC:LOG:LOGS:TYPEINFO";
 
     /**
@@ -220,42 +202,23 @@ public class RedisGlobalConstant {
      */
     public static String LIST_SMC_INFORMATION_TELEMETRY_DATA = "SMC:INFORMATION:TELEMETRY_DATA:%s";
 
-    
-    /**
-     * 缓存订阅了某个参数的所有用户
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_PARAMID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
     /*
      * ===================== sat-health-monitor模块Redis Keys========================================
      */
-    /**
-     * sat-health-monitor 微服务所用内容 paramId 参数ID 根据参数ID获取对应判读规则
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMID = "SMC:HEALTHMONITOR:PARAMID:%s";
-    /**
-     * key satelliteId 根据satelliteId获取卫星所有的判读规则
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_SATELLITEID = "SMC:HEALTHMONITOR:SATELLITEID:%s";
-    public static final String HASH_SMC_HEALTHMONITOR_RULEDESC = "SMC:HEALTHMONITOR:RULEDESC:%s";
-    /**
-     * key paramId 获取paramValue
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMVALUE = "SMS:HEALTHMONITOR:PARAMVALUE:%s";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:DELAYED";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:RANGECHECK";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID = "SMC:HEALTHMONITOR:PARAMRULE:RULEID";
 
+    public static final String HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE = "SMC:HEALTHMONITOR:TELEMETRY_SUBSCRIBE:%s";
+
     public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
-    /**
-     * KEY SATELLITE_ID 获取paramdate
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMFORMAT_SATELLITE_ID = "SMC:PARAMFORMAT:SATELLITE:D:%s";
-    /**
-     * key satelliteId 缓存所有的paramValue
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_SATELLITEID = "SMC:HEALTHMONITOR:PARAMRULE:SATELLITEID:%s";
 
     /**
      * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
@@ -273,60 +236,47 @@ public class RedisGlobalConstant {
      * value-报错paramData源码值
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:PARAMRULE:HISTORYERROR";
-    
+
     /**
-     * 缓存最新的星时，主要用于指令日志写入，及参数查询匹配
-     * field-SATELLITE——ID
-     * value-SATELLITE——TIME
+     * 参数ID与订阅规则id的关联
+     * value-subscribeIds
      */
-    public static final String HASH_SMC_HEALTHMONITOR_CACHE_SATELLITETIME = "SMC:HEALTHMONITOR:CACHE:SATELLITETIME";
-    
+    public static final String SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID = "SMC:HEALTHMONITOR:CHECKPARAM:SUBSCRIBEID:%s";
+
+    /**
+     * 订阅id与判读订阅之间的关联
+     * field-subscribeId value-CheckSubscribe
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID = "SMC:HEALTHMONITOR:CHECKSUBSCRIBE:SUBSCRIBEID";
     /*
      * ===================== sat-data-transmission模块Redis Keys ========================================
      */
     /**
-     * sat-data-transmission微服务所用内容 key-satelliteId field-自定义 value-自定义
-     */
-    public static final String HASH_SMC_DATATRANSMISSION_CACHE_SATELLITEID = "SMC:DATATRANSMISSION:CACHE:%s";
-
-    /**
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
-   
+
     /**
      * 分包队列redis
      */
     public static final String HASH_SMC_DATATRANSMISSION_QUEUE = "SMC:DATATRANSMISSION:QUEUE";
-    
-    /**
-     * 初始化参数判读规则到缓存
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_BPARAMRULEFORMAT = "SMC:BPARAMRULE";
 
-    
     /* ======================sat-user======================= */
-    /**
-     * key userId 缓存用户信息
-     */
-    public static final String HASH_SMC_USER_USERINFO_ID = "SMC:USER:USERINFO:ID:%s";
-
 
     /**
      * key userID 缓存用户所拥有的菜单
      */
     public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU:USERID";
+
     /**
      * key paramId 缓存用户订阅的参数信息
      */
     public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:USERID";
-    public static final String HASH_SMC_USER_PACKAGE = "SMC:USER:PACKAGE:SATELLITEID";
+
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
     /* =====================sat-satellite====================== */
-    /**
-     * key satellite 缓存所有的两行数
-     */
-    public static final String HASH_SMC_SATELLITE_TLE_SATELLITE = "SMC:SATELLITE:TLE:SATELLITEID:%s";
+
+
 
     /* ====================sat-instruction======================= */
     /**
@@ -334,12 +284,6 @@ public class RedisGlobalConstant {
      * 获取对应的BInstructionRule的对象
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%s:ID:%s";
-
-    /**
-     * key : TELEMETRY_PLAN ID 圈次ID
-     * 缓存当前过境圈次的指令队列信息 InstructionMessageVo
-     */
-    public static String HASH_SMC_INSTRUCTION_QUEUE_MESSAGE = "SMC:INSTRUCTION:QUEUEMESSAGE";
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
@@ -384,10 +328,6 @@ public class RedisGlobalConstant {
     public static String LIST_SMC_ERROR_LOGS = "SMC:CUSTOMIZED23:ERROR_LOGS";
 
     /* ======================= sat-station ========================= */
-    /**
-     * 链路状态
-     */
-    public static String HASH_SMC_STATION_LINKSTATUS_PROVIDER_ID = "SMC:STATION:LINKSTATUS:PROVIDER:ID";
 
     /* ======================= sat-image-processor ========================= */
     /**
@@ -406,7 +346,5 @@ public class RedisGlobalConstant {
      * 同步入库到TD中的遥测参数
      */
     public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_TD = "SMC:HEALTHMONITOR:PARAMDATA:TOTD";
-
-
 
 }

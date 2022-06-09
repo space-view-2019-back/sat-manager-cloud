@@ -1,5 +1,8 @@
 package com.ht.cloud;
 
+import com.ht.cloud.bo.instruction.InstructionFactory;
+import com.ht.cloud.bo.instruction.UploadInstruction;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,5 +24,11 @@ public class SatInstructionApplicationTests {
 
     @Test
     public void test() {
+        InstructionFactory instructionFactory = new InstructionFactory(13L);
+        UploadInstruction instruction = new UploadInstruction();
+        instruction.setContent("55 00 BB D1 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00 03 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 10 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07 C7 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00");
+        instruction.setChannelCode("19");
+        instruction.setContent(StrUtil.deleteWhitespace(instruction.getContent()));
+        String dataBlock = instructionFactory.generateDataBlock(instruction);
     }
 }

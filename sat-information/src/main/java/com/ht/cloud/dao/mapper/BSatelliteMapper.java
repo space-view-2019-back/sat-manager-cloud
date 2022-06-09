@@ -1,5 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.BSatellite;
 
@@ -12,5 +15,8 @@ import com.ht.cloud.entity.BSatellite;
  * @since 2020-06-18
  */
 public interface BSatelliteMapper extends BaseMapper<BSatellite> {
+
+    @Select("select rule_desc from b_instruction_rule where satellite_id=#{satelliteId} and stage_type= 3 and instruction_type = 3 limit 1")
+    String getCommonBeforExp(@Param("satelliteId") Long satelliteId);
 
 }

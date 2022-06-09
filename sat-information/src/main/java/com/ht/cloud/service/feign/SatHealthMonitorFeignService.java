@@ -4,7 +4,11 @@ import java.time.LocalDateTime;
 
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import com.ht.cloud.bo.CheckSubscribe;
+import com.ht.cloud.bo.CommonResponse;
 
 /**
  * 
@@ -30,5 +34,11 @@ public interface SatHealthMonitorFeignService {
     public void observeLogGenerate(@RequestParam("satelliteId") Long satelliteId,
         @RequestParam("satelliteName") String satelliteName, @RequestParam("startTime") LocalDateTime startTime,
         @RequestParam("endTime") LocalDateTime endTime);
+    
+    @PostMapping("/check/subscribe")
+    public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
+    
+    @PostMapping("/check/cancelSubscribe")
+    public void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
 
 }

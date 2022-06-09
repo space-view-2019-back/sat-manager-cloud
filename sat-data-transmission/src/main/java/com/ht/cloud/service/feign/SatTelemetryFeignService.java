@@ -21,5 +21,13 @@ public interface SatTelemetryFeignService {
      */
     @PostMapping("/telemetryFrame/playBackObsDat")
     void playBackObsDat(@RequestBody FramePlayBackConfig config);
+    
+    /**
+     * 回放指定文件路径的遥测数据
+     *
+     * @param config 遥测回放配置
+     */
+    @PostMapping("/telemetryFrame/playBackByDat")
+    void playBackByDat(@RequestBody FramePlayBackConfig config);
 
 }

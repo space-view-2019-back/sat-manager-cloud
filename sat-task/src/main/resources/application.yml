@@ -69,8 +69,8 @@ mybatis-plus:
     db-config:
       id-type: auto
   configuration:
-    default-enum-type-handler: org.apache.ibatis.type.EnumOrdinalTypeHandler
-  # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
+   # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 # RocketMQ配置
 rocketmq:

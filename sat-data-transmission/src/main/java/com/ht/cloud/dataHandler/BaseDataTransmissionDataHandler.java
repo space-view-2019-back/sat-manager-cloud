@@ -1,7 +1,9 @@
 package com.ht.cloud.dataHandler;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
@@ -9,13 +11,12 @@ import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.JacksonUtil;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -155,7 +156,7 @@ public class BaseDataTransmissionDataHandler {
     /**
      * 是否需要提取Can中遥测帧
      */
-    Boolean needAnalysisCanTelemetryFrame() {
+    public Boolean needAnalysisCanTelemetryFrame() {
         if (ObjectUtil.isNull(this.analysisConfig)) {
             return false;
         }

@@ -112,6 +112,13 @@ public class InstructionFactory {
     }
 
     /**
+     * 根据UploadInstruction生成数据块
+     */
+    public String generateDataBlock(UploadInstruction instruction) {
+        return baseInstruction.generateDataBlock(instruction);
+    }
+
+    /**
      * “遥控注入数据“转“注入数据遥控帧”（用于前端页面自定义数据块或数据库中数据块发送）
      *
      * @param data 指令块

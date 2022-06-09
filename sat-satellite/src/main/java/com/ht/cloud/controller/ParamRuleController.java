@@ -15,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +33,7 @@ import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.entity.RUserSubscribeMessage;
 import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRUserMessageService;
@@ -82,12 +84,7 @@ public class ParamRuleController {
      * @return success
      */
     @RequestMapping("saveOrUpdateParamRule")
-    public CommonResponse<?> saveOrUpdateParamRule(@RequestParam String paramRule) {
-        paramRule = paramRule.replaceAll("\\\\", "");
-        BParamRule bParamRule = JacksonUtil.parseObject(paramRule, BParamRule.class);
-        if(ObjectUtil.isEmpty(bParamRule)) {
-            return CommonResponse.error("参数错误，请仔细检查....");
-        }
+    public CommonResponse<?> saveOrUpdateParamRule(@RequestBody BParamRule bParamRule) {
         BParamRule dbRule = null;
         if(ObjectUtil.isNotEmpty(bParamRule.getId()) ) {
             dbRule = paramRuleService.getById(bParamRule.getId());
@@ -121,7 +118,7 @@ public class ParamRuleController {
                     if(ObjectUtil.isEmpty(checkParam)) {
                         return CommonResponse.error(bParamRule.getParaCode()+" 不存在，请检查....");
                     }
-                    result = checkParamRule(bParamRule);
+                    result = checkParamRule(associateRule);
                     if(!result.isStatus()) {
                         return result;
                     }
@@ -183,7 +180,6 @@ public class ParamRuleController {
             return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"判读类型错误"));
         }
         int minSize = 0,maxSize=0;
-        boolean isEmptyDesc = false;
         switch (ruleType) {
             
             /**
@@ -215,9 +211,8 @@ public class ParamRuleController {
             case NO_CHANGE_OVER_TIME:
             case DECREASE_WITH_TIME:
             case INCREASE_WITH_TIME:
-                isEmptyDesc = true;
-                maxSize = 1;
-                break;
+                paramRule.setRuleDesc(null);
+                return CommonResponse.success();
             /**
              *  7.表达式计算
              *  配置格式 1==1 的 Boolean计算结果
@@ -227,7 +222,7 @@ public class ParamRuleController {
                 return CommonResponse.validateError("暂不支持");
             default:
         }
-        if(!isEmptyDesc && StrUtil.isEmpty(paramRule.getRuleDesc())) {
+        if(StrUtil.isEmpty(paramRule.getRuleDesc())) {
             return CommonResponse.validateError(String.format(RULE_MSG_FMT, paramRule.getParaName(),"规则描述不符合规则"));
         }
         String[] ruleInfos = paramRule.getRuleDesc().split(",");
@@ -309,6 +304,9 @@ public class ParamRuleController {
             Set<Long> assSetIds = new HashSet<>();
             dataList.stream().filter(item->item.getIsAssociated()).forEach(item->{
                 QueryParamRuleDto subQuery = new QueryParamRuleDto(item.getSatelliteId(),item.getAssociateRuleId(),item.getFakeId());
+                if(StrUtil.isEmpty(subQuery.getRuleId())) {
+                    return;
+                }
                 List<BParamRule> subPageDataList = paramRuleService.queryParamRule(subQuery);
                 if(CollectionUtil.isNotEmpty(subPageDataList)) {
                    item.setAssociateRules(subPageDataList);
@@ -364,14 +362,16 @@ public class ParamRuleController {
      */
     @RequestMapping("/resetParamRuleCache")
     public CommonResponse<?> resetParamRuleCache() {
-        //刷新参数判读规则缓存
-        ServiceUtil.serviceUtil.resetParamRuleEtyCache();
-        ServiceUtil.serviceUtil.resetParamRulesCache();
-        try {
-            healthMonitorFeignService.resetHealthMonitorCache();
-        }catch (Exception e) {
-            log.error(e.getMessage(),e);
-        }
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            //刷新参数判读规则缓存
+            ServiceUtil.serviceUtil.resetParamRuleEtyCache();
+            ServiceUtil.serviceUtil.resetParamRulesCache();
+            try {
+                healthMonitorFeignService.resetHealthMonitorCache();
+            }catch (Exception e) {
+                log.error(e.getMessage(),e);
+            }
+        });
         return CommonResponse.success();
     }
 
@@ -380,7 +380,7 @@ public class ParamRuleController {
      */
     @RequestMapping("/queryParamRuleByIds")
     public CommonResponse<List<BParamRule>> queryParamRuleByIds(Long[] ids) {
-        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, ids).list();
+        List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, Arrays.asList(ids)).list();
         return CommonResponse.success(paramRules);
     }
 
@@ -425,7 +425,7 @@ public class ParamRuleController {
         List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));
         List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
         for (BParamRule rule : rules) {
-            rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
+            rule.setFakeId(String.valueOf(IdUtil.getSnowflake(0, 0).nextId()));
         }
         List<RUserSubscribe> subscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         //放入是否被用户订阅,参数名 code等信息
@@ -481,7 +481,7 @@ public class ParamRuleController {
             if (null == rule.getId()) {
                 rule.setId(IdUtil.getSnowflake(0, 0).nextId());
             }
-            rule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
+            rule.setFakeId(String.valueOf(IdUtil.getSnowflake(0, 0).nextId()));
             String associateRuleId = rule.getAssociateRuleId();
             if (null != associateRuleId && !"".equals(associateRuleId)) {
                 String assIds = associateRuleId.replace(" ", "");
@@ -493,7 +493,7 @@ public class ParamRuleController {
                 List<BParamRule> rules1 = paramRuleService.lambdaQuery().in(BParamRule::getId, ruleIds).list();
                 for (BParamRule paramRule : rules1) {
                     paramRule.setIsParamSubscribed(subscribeParamIds.contains(paramRule.getParamId()));
-                    paramRule.setFakeId(IdUtil.getSnowflake(0, 0).nextId());
+                    paramRule.setFakeId(String.valueOf(IdUtil.getSnowflake(0, 0).nextId()));
                     Object paraObj = paramMap.get(paramRule.getParamId().toString());
                     if (null != paraObj) {
                         BParam param = JacksonUtil.parseObject(paraObj.toString(), BParam.class);

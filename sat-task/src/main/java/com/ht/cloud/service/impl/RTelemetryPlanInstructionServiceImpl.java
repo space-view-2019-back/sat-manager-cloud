@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -17,5 +18,14 @@ import com.ht.cloud.service.IRTelemetryPlanInstructionService;
  */
 @Service
 public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetryPlanInstructionMapper, RTelemetryPlanInstruction> implements IRTelemetryPlanInstructionService {
+
+    @Autowired
+    private RTelemetryPlanInstructionMapper telemetryPlanInstructionMapper ;
+    
+    
+    @Override
+    public void updateUploadInstructionSort(Long satelliteId,Integer sort) {
+        telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId,sort);
+    }
 
 }

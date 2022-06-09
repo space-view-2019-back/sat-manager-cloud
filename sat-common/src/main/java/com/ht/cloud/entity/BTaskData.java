@@ -1,19 +1,22 @@
 package com.ht.cloud.entity;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ht.cloud.enums.FilePathTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-
-import java.io.Serializable;
-import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -104,15 +107,41 @@ public class BTaskData implements Serializable {
      * 卫星id，对应b_satellite表
      */
     private Long satelliteId;
+    
+    /**
+     * 上级ID
+     */
+    private Long parentId;
+    
+    /**
+     * 是否删除
+     */
+    private Boolean isDeleted;
+    
+    /**
+     * 状态描述
+     */
+    private String statusDesc;
+    
+    /**
+     * 分组ID
+     */
+    private  Long groupId;
+    
+    private String handleConfig;
+    
+    @TableField(exist = false)
+    @JsonIgnoreProperties("childrenData")
+    private List<BTaskData> childrenData;
 
     /*========================以下为自定义参数========================*/
-
+    
     /**
      * 数据关联测控圈次
      */
     @TableField(exist = false)
     private BTelemetryPlan telemetryPlan;
-
+    
     /**
      * 数据关联数传任务
      */
@@ -120,7 +149,7 @@ public class BTaskData implements Serializable {
     private BDataTransmissionTask dataTransmissionTask;
 
     public BTaskData(TaskDataTypeEnum type, String name, Long size, FilePathTypeEnum pathType, String pathConfig, String path,
-                     TaskDataStatusEnum status, LocalDateTime insertTime, LocalDateTime updateTime, TaskTypeEnum taskType, Long taskId) {
+                     TaskDataStatusEnum status, LocalDateTime insertTime, LocalDateTime updateTime, TaskTypeEnum taskType, Long taskId, Long groupId) {
         super();
         this.type = type;
         this.name = name;
@@ -133,5 +162,6 @@ public class BTaskData implements Serializable {
         this.updateTime = updateTime;
         this.taskType = taskType;
         this.taskId = taskId;
+        this.groupId = groupId;
     }
 }

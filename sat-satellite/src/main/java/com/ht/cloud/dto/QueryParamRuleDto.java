@@ -31,16 +31,16 @@ public class QueryParamRuleDto extends Page<BParamRule>{
     private String ruleId;
 	
 	@JsonProperty( access = JsonProperty.Access.WRITE_ONLY)
-    private Long fakeId;
+    private String fakeId;
 
-    public QueryParamRuleDto(Long satelliteId, String ruleId,Long fakeId) {
+    public QueryParamRuleDto(Long satelliteId, String ruleId,String fakeId) {
         super(1, 9999);
         this.satelliteId = satelliteId;
         this.ruleId = ruleId;
         this.fakeId = fakeId;
     }
 
-    public QueryParamRuleDto(String name, String code, Long satelliteId, String ruleId, Long fakeId) {
+    public QueryParamRuleDto(String name, String code, Long satelliteId, String ruleId, String fakeId) {
         super(1, 9999);
         this.name = name;
         this.code = code;

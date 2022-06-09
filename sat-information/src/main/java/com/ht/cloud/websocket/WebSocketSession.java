@@ -1,5 +1,6 @@
  package com.ht.cloud.websocket;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -13,7 +14,10 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.vo.WebSocketClientInfo;
 
+import cn.hutool.core.util.ZipUtil;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
+import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 
 public class WebSocketSession {
@@ -76,7 +80,12 @@ public class WebSocketSession {
     
    
     public static void sendMessage(Channel channel ,String sendData) {
-        channel.writeAndFlush(new TextWebSocketFrame(sendData));
+        if(null == sendData) {
+            channel.writeAndFlush(new TextWebSocketFrame("success"));
+        }else {
+            byte[] gzipMsg = ZipUtil.gzip(sendData, StandardCharsets.UTF_8.displayName());
+            channel.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(gzipMsg)));
+        }
     }
 
 

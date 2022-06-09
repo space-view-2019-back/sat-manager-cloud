@@ -252,6 +252,7 @@ public class BaseClient {
             /*格式包装*/
             InstructionData sendDataInfo = this.getProviderFactory().generateTelemetryInstructionData(data.getRawContent());
             String sendData = sendDataInfo.getSendData();
+            log.info("指令发送至地面站内容{}",sendData);
             if (this.getProviderTcp().getIsServer()) {
                 NettyServerFactory.getServer(this.getProviderTcp().getId()).writeMsg(sendData);
             } else {
@@ -261,9 +262,13 @@ public class BaseClient {
                     stationAck(true);
                 }
             }
-            log.info("指令发送至地面站内容{}",sendData);
+            if(data.getIsUploadFlag()) {
+                log.info("上注指令圈次，自动响应发送成功 >>>>>");
+                stationAck(true);
+            }
             /*更新发送到测控中心的内容*/
             ServiceUtil.util.telemetryPlanInstructionService.lambdaUpdate()
+                .set(data.getIsUploadFlag(),RTelemetryPlanInstruction::getTelemetryPlanId, data.getTelemetryPlanId())
                 .set(RTelemetryPlanInstruction::getContentSend, sendData)
                 .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
                 .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
@@ -272,11 +277,11 @@ public class BaseClient {
             
             /*3秒内没有拿到应答值，直接认为失败*/
             for (int index = 0; index < 60; index++) {
-                ThreadUtil.safeSleep(50);
                 ackObj = ServiceUtil.util.redisService.get(getAckKey());
                 if (null != ackObj) {
                     break;
                 }
+                ThreadUtil.safeSleep(50);
             }
         } catch (Exception e) {
             log.error("指令发送失败！");

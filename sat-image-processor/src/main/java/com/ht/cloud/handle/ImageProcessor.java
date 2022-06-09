@@ -5,6 +5,7 @@ import java.io.File;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.util.ServiceUtil;
 
 import lombok.AllArgsConstructor;
@@ -27,10 +28,14 @@ public abstract class ImageProcessor extends Thread{
          try {
              this.startParse();
              log.info("{} 完成处理： {}",satellite.getCnName(),fileInfo.getSroucePath());
+             ServiceUtil.instance.taskDataService.updateTaskDataStatus(fileInfo.getDataId(),fileInfo.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS, "解析完成，源文件删除");
          }catch (Exception e) {
-            log.error(e.getMessage(),e);
+             log.error(e.getMessage(),e);
+             ServiceUtil.instance.taskDataService.updateTaskDataStatus(fileInfo.getDataId(),fileInfo.getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, e.getMessage());
          }finally {
              new File(fileInfo.getSroucePath()).delete();
+             log.info("源文件删除>> {} ",fileInfo.getSroucePath());
+             ServiceUtil.instance.taskDataService.removeTaskData(fileInfo.getDataId());
              ServiceUtil.getRedisService().del(getRedisKey());
          }
      }

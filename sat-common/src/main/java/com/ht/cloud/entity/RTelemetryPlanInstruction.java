@@ -3,7 +3,10 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -17,6 +20,9 @@ import java.time.LocalDateTime;
  * @since 2021-04-26
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RTelemetryPlanInstruction implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -125,10 +131,15 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令插入人员
      */
     private Long insertUserId;
+    
+    /**
+     * 卫星ID，软件上注指令，必存，其他类型可为空
+     */
+    private Long satelliteId;
 
     @TableField(exist = false)
     private Boolean isPass = false;
-    
+
     /**
      * 指令代号类型
      */

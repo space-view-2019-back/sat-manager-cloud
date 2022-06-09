@@ -6,11 +6,12 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum QueueStatusEnum {
-
     STOP(0, "中止"),
     SUSPEND(1, "暂停"),
     NORMAL(2, "正常"),
-    UN_TRANSIT(3, "未过境");
+    UN_START(3, "未开始"),
+    SKIP_INS(4, "跳过指令"),
+    SKIP_GROUP_INS(5, "跳过分组指令");
 
     private Integer status;
 

@@ -1,31 +1,47 @@
 package com.ht.cloud.dataHandler;
 
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.io.FastByteBuffer;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
+
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.ArrayUtil;
+import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.StrUtil;
+
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.io.FastByteBuffer;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.io.*;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -114,7 +130,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
      * 解析数传文件此字段才有值
      */
     private String datFilePath;
-
+    
     public DataTransmissionDataHandler(Long satelliteId, Long taskId, String outputPath) {
         super(satelliteId, taskId);
         this.outputPath = outputPath;
@@ -515,31 +531,6 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         // 连续性日志入库
         ServiceUtil.serviceUtil.dataTransmissionFrameLogService.saveBatch(frameLogs);
 
-        /* 判断是否要进行CAN数据遥测帧提取 */
-        if (needAnalysisCanTelemetryFrame()) {
-            final String bucketName = "data-transmission-output-data";
-            BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(this.satelliteId);
-            File canFile = new File(this.outputPath + "CAN数据.dat");
-            /* 遥测帧提取 */
-            List<String> telemetryFrames = this.extractCanTelemetryFrame(canFile);
-            /* 遥测dat文件写入 */
-            File canTelemetryFrameFile = this.generateCanTelemetryFrameFile(satellite, telemetryFrames);
-            /* 文件上传到OBS指定位置 */
-            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameFile.getName());
-            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canTelemetryFrameFile);
-            canTelemetryFrameFile.delete();
-            /* 调用数据解析功能 */
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            config.setSatelliteId(this.satelliteId);
-            config.setBucketName(bucketName);
-            config.setObsFilePath(bucketFilePath);
-            config.setTelemetryPlanId(this.dataTransmissionTaskId);
-            config.setInsertTime(dataTransmissionTask.getActualStartTime());
-            config.setInterval(30);
-            config.setNeedCorrectTime(true);
-            config.setSkipDelayedPackage(true);
-            ServiceUtil.serviceUtil.satTelemetryFeignService.playBackObsDat(config);
-        }
     }
 
     /**
