@@ -125,7 +125,6 @@ public class RunAtStart implements ApplicationRunner {
                 }
                 ThreadUtil.safeSleep(200);
             }
-
         });
     }
 
@@ -504,11 +503,6 @@ public class RunAtStart implements ApplicationRunner {
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), isTestMode, true);
         initServer(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, receiveTelemetryList);
 
-        if (isTestMode) {
-            List<BProviderTcp> testTranslist =
-                    providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.TEST_DATA.getType(), isTestMode, true);
-            initServer(ProviderTcpTypeEnum.TEST_DATA, testTranslist);
-        }
     }
 
     private void runWebSocketServerFactory(boolean isTestMode) {

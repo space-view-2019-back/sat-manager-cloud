@@ -105,29 +105,6 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         }
     }
 
-    @Override
-    public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        if (client.getProviderTcp().getIsServer() && ServiceUtil.util.isTest() && ProviderTcpTypeEnum.TEST_DATA.getType().equals(client.getProviderTcp().getType())) {
-            NettyServerFactory.getServer(client.getProviderTcp().getId()).setChannel(IdUtil.getSnowflake(0).nextIdStr(), ctx.channel());
-            int byteIndex = 0, readSize = 1024 * 50;
-            int index = 0;
-            byte[] byteContent = new byte[readSize];
-
-            TimeInterval timer = DateUtil.timer();
-            InputStream in = new FileInputStream("D:\\sat_data\\MD1\\MD0101_21551832_SC_20220413_043403_00000_0001.dat");
-
-            while ((byteIndex = in.read(byteContent)) != -1) {
-                String hexData = HexUtil.bytesToHex(byteContent);
-                String sendData = client.getProviderFactory().generateTransData(hexData);
-                NettyServerFactory.getServer(client.getProviderTcp().getId()).writeMsg(sendData);
-            }
-            log.info("读取完毕！耗时{}ms", timer.intervalMs());
-            System.out.println();
-            // in.close();
-        }
-        super.channelActive(ctx);
-    }
-
     protected void onWriterIdle(ChannelHandlerContext ctx) {
         ByteBuf byteBuf = Unpooled.buffer();
         byteBuf.writeBytes(HexUtil.hexToBytes(client.getProviderFactory().generateHeartBeatData()));
