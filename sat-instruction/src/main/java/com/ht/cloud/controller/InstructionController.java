@@ -1,31 +1,10 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.io.IOException;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CheckSubscribe;
@@ -36,50 +15,35 @@ import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.bo.instruction.UploadInstruction;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.STelemetryPlanQueueLog;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.InsInsertTypeEnum;
-import com.ht.cloud.enums.InsJudgeTypeEnum;
-import com.ht.cloud.enums.InsSendTypeEnum;
-import com.ht.cloud.enums.InstructionStageTypeEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.InstructionTypeEnum;
-import com.ht.cloud.enums.TaskStatusEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ParamValidateUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.StringUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.poi.excel.ExcelReader;
-import cn.hutool.poi.excel.ExcelUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import javax.servlet.http.HttpServletRequest;
+import java.io.File;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -113,7 +77,7 @@ public class InstructionController {
 
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
-    
+
     @Autowired
     public SatHealthMonitorFeignService healthMonitorFeignService;
 
@@ -211,11 +175,11 @@ public class InstructionController {
             }
             thread.suspendThread("用户【" + user.getUsername() + "】手动暂停");
             //移除订阅
-            if(thread.getIsUploadFlag()){
+            if (thread.getIsUploadFlag()) {
                 String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
-                Map<Object,Object> subscribeMap =  redisService.hGetAll(subscribeKey);
-                if(CollectionUtil.isNotEmpty(subscribeMap)) {
-                    subscribeMap.values().forEach(item->{
+                Map<Object, Object> subscribeMap = redisService.hGetAll(subscribeKey);
+                if (CollectionUtil.isNotEmpty(subscribeMap)) {
+                    subscribeMap.values().forEach(item -> {
                         healthMonitorFeignService.cancelSubscribe(Long.valueOf(item.toString()));
                     });
                     redisService.del(subscribeKey);
@@ -271,29 +235,32 @@ public class InstructionController {
                 return CommonResponse.success("当前卫星没有暂停，请先暂停！！");
             }
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
-            String desc ="用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动继续发送指令！！";
+            String desc = "用户【[" + AuthUtil.getUserInfo(request).getUsername() + "】手动继续发送指令！！";
             //由订阅确定是否继续发送给指令
-            if(thread.getIsUploadFlag()) {
+            if (thread.getIsUploadFlag()) {
                 InstructionDataMessage sendData = new InstructionDataMessage();
                 sendData.setProviderId(thread.getInstructionData().getProviderId());
                 sendData.setSatelliteId(thread.getSatellite().getId());
                 sendData.setTelemetryPlanId(telemetryPlanId);
                 sendData.setSatelliteName(thread.getSatellite().getCnName());
-                sendData.setDescription( desc);
+                sendData.setDescription(desc);
                 BSatellite satellite = thread.getSatellite();
                 sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
-                String exp = ServiceUtil.util.instructionRuleService.getCommonBeforExp(thread.getSatellite().getId());
-                CheckSubscribe startSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【开始】", exp,true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
-                CheckSubscribe suspendSub =   CheckSubscribe.makeSubscribe(satellite.getCnName()+"@指令前判【暂停】", exp,false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                CommonResponse<Long> startRet = healthMonitorFeignService.subscribe(startSub);
-                CommonResponse<Long> suspendRet = healthMonitorFeignService.subscribe(suspendSub);
-                redisService.hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
-                redisService.hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
-            }else {
-                thread.resumeThread( desc);
+                Object checkObj = redisService.hGet(redisKey, Boolean.TRUE.toString());
+                if (ObjectUtil.isEmpty(checkObj)) {
+                    String exp = ServiceUtil.util.instructionRuleService.getCommonBeforExp(thread.getSatellite().getId());
+                    CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                    sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+                    CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
+                    CommonResponse<Long> startRet = healthMonitorFeignService.subscribe(startSub);
+                    CommonResponse<Long> suspendRet = healthMonitorFeignService.subscribe(suspendSub);
+                    redisService.hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
+                    redisService.hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
+                }
+            } else {
+                thread.resumeThread(desc);
             }
-           return CommonResponse.success();
+            return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
     }
@@ -327,10 +294,10 @@ public class InstructionController {
     }
 
     @RequestMapping(value = "/operIns")
-    public CommonResponse<Object> operIns(@RequestBody InstructionDataMessage message){
+    public CommonResponse<Object> operIns(@RequestBody InstructionDataMessage message) {
         // 获取对应线程
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
-        InstructionStatusEnum instructionStatus =  InstructionStatusEnum.getEnum(message.getSendStatus());
+        InstructionStatusEnum instructionStatus = InstructionStatusEnum.getEnum(message.getSendStatus());
         switch (instructionStatus) {
             case PREJUDGE_GOING:
                 /*如果队列是发送暂停状态，继续发送*/
@@ -399,7 +366,7 @@ public class InstructionController {
                 return CommonResponse.success();
         }
     }
-    
+
     /**
      * 移除指令队列中的指令
      */
@@ -1164,7 +1131,7 @@ public class InstructionController {
         } catch (IOException e) {
             log.error("上注指令excel移动失败！", e);
         }
-        
+
         /* 解析Excel */
         ExcelReader excelReader = ExcelUtil.getReader(tempPath);
         List<UploadInstruction> rawUploadInstructions = excelReader.readAll(UploadInstruction.class);
@@ -1178,7 +1145,9 @@ public class InstructionController {
             if (!ObjectUtils.allNotNull(ins.getCode(), ins.getName(), content, ins.getChannelCode())) {
                 continue;
             }
+            ins.setContent(content);
             if (content.startsWith(header)) {
+                excelReader.close();
                 excel.delete();
                 return CommonResponse.error("上注指令excel中存在已封装好的指令:" + content);
             }
@@ -1186,6 +1155,7 @@ public class InstructionController {
         }
         int uploadInsListSize = uploadInstructions.size();
         if (uploadInsListSize == 0) {
+            excelReader.close();
             excel.delete();
             return CommonResponse.error("上传的上注指令excel格式错误或内容为空！");
         }
@@ -1201,7 +1171,7 @@ public class InstructionController {
                     .name(uploadInstruction.getName())
                     .type(3)
                     .content(dataBlock)
-                    .isDisable(true)
+                    .isDisable(false)
                     .satelliteId(satelliteId)
                     .category(category)
                     .build());
@@ -1213,24 +1183,24 @@ public class InstructionController {
         List<RTelemetryPlanInstruction> planInstructions = new ArrayList<>();
         LocalDateTime insertTime = LocalDateTime.now();
         Long userId = AuthUtil.getUserInfo(request).getId();
-        
+
         // 自动添加指令到头部
-        RTelemetryPlanInstruction lastIns  = this.telemetryPlanInstructionService.lambdaQuery()
+        RTelemetryPlanInstruction lastIns = this.telemetryPlanInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getSort)
-                .eq(RTelemetryPlanInstruction::getSatelliteId,satelliteId)
-                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
-                .eq(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.HANDLE_WAITING.getStatus())
-                .orderByAsc(RTelemetryPlanInstruction::getSort)
+                .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
+                .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
+                .eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                .orderByDesc(RTelemetryPlanInstruction::getSort)
                 .last("limit 1 offset 0")
                 .one();
         int lastSort = 0;
         if (ObjectUtil.isNotEmpty(lastIns)) {
-            lastSort =lastIns.getSort();
-        }else {
+            lastSort = lastIns.getSort() + 1;
+        } else {
             lastSort = telemetryPlanInstructionService.lambdaQuery()
-                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
-                .eq(RTelemetryPlanInstruction::getSatelliteId,satelliteId)
-                .count();
+                    .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
+                    .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
+                    .count();
         }
         AtomicInteger sortIndex = new AtomicInteger(lastSort);
         instructions.forEach(instruction -> {
@@ -1248,12 +1218,12 @@ public class InstructionController {
                     .satelliteId(satelliteId)
                     .build());
         });
-        telemetryPlanInstructionService.updateUploadInstructionSort(satelliteId,lastSort,instructions.size());
         this.telemetryPlanInstructionService.saveBatch(planInstructions);
         /* 处理完毕后删除文件 */
+        excelReader.close();
         excel.delete();
 
         return CommonResponse.success();
     }
-    
+
 }
