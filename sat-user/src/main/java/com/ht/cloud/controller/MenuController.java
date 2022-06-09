@@ -1,193 +1,284 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.entity.SPermission;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISPermissionService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.AuthUtil;
-import org.apache.commons.lang3.ObjectUtils;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.validation.Valid;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
-import java.util.*;
-import java.util.stream.Collectors;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dto.menu.DeleteMenuDTO;
+import com.ht.cloud.dto.menu.MenuCatalogueDTO;
+import com.ht.cloud.dto.menu.MenuDTO;
+import com.ht.cloud.dto.menu.MenuResourceDTO;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RRoleResource;
+import com.ht.cloud.entity.RUserPermission;
+import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRRoleResourceService;
+import com.ht.cloud.service.IRUserPermissionService;
+import com.ht.cloud.service.ISMenuResourceService;
+import com.ht.cloud.service.ISMenuService;
+import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.vo.SelectVo;
+
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 
 @RestController
 @RequestMapping("/menu")
 public class MenuController {
+    
     @Autowired
     private ISMenuService menuService;
+    
+    @Autowired
+    private ISMenuResourceService menuResourceService;
 
     @Autowired
-    private ISPermissionService permissionService;
-
+    private IBSatelliteService satelliteService;
+    
     @Autowired
-    IRedisService redisService;
-
+    private ISUserService userService;
+    
     @Autowired
-    ISUserService userService;
-
+    private IRUserPermissionService userPermissionService;
+    
+    @Autowired
+    private IRRoleResourceService roleResourceService;
+    
+    
     /**
-     * 根据角色permissions生成菜单树
-     *
-     * @param request 请求
+     * 获取用户角色分配信息
+     * @param userId
      * @return
      */
-    @RequestMapping("/getMenuTreeByPermissions")
-    public CommonResponse<List<SMenu>> getMenuTreeByPermissions(HttpServletRequest request) {
-        /* 获取已登录用户信息 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        //从Redis中取出用户所拥有的菜单权限
-        List<SMenu> menuList = menuService.getMenuByUserId(userId);
-        /* 根据用户拥有权限的菜单生成菜单树 */
-        List<SMenu> menuTree = getMenuTreeDesc(menuList);
-
-        List<SMenu> sortedMenuTree = this.sortMenuTree(menuTree);
-        return CommonResponse.success(sortedMenuTree);
-    }
-
-    /**
-     * 获取菜单权限树
-     *
-     * @return
-     */
-    @RequestMapping("/getMenuTree")
-    public CommonResponse<List<SMenu>> getMenuTree() {
-        /* 先获取菜单树 */
-        List<SMenu> menuTreeAsc = this.getMenuTreeAsc(SystemGlobalConstant.TOP_MENU_ID);
-        return CommonResponse.success(menuTreeAsc);
-    }
-
-    /**
-     * 获取菜单权限树
-     *
-     * @return
-     */
-    @RequestMapping("/getMenuIdPermissionsMap")
-    public CommonResponse<Map<Long, List<SPermission>>> getMenuIdPermissionsMap() {
-        List<SPermission> permissionList = permissionService.lambdaQuery().list();
-        Map<Long, List<SPermission>> menuIdPermissionMap = permissionList.stream().collect(Collectors.groupingBy(SPermission::getMenuId));
-        return CommonResponse.success(menuIdPermissionMap);
-    }
-
-    /**
-     * 通过Url获取整个菜单树
-     *
-     * @param url url
-     * @return
-     */
-    @RequestMapping("/getMenuListByUrl")
-    public CommonResponse<List<SMenu>> getMenuListByUrl(String url) {
-        List<SMenu> sortedMenuList = new ArrayList<>();
-        List<SMenu> menuList = menuService.lambdaQuery().eq(SMenu::getUrl, url).list();
-        SMenu rootMenu = this.getMenuTreeDesc(menuList).get(0);
-        sortedMenuList.add(rootMenu);
-
-        List<SMenu> tempMenu;
-        while ((tempMenu = rootMenu.getChildren()) != null) {
-            sortedMenuList.add(tempMenu.get(0));
-            rootMenu = rootMenu.getChildren().get(0);
+    @GetMapping(value = "/getAssignInfo")
+    public CommonResponse<?> getAssignInfo(@RequestParam(name ="userId",required = false) Long userId,
+                        @RequestParam(name ="roleIds",required = false) List<Long> roleIds) {
+        Map<String,Object> retMap = new HashMap<>();
+        boolean queryUser = false,queryRole=false;
+        
+        Set<String> userRoleRecSet = new HashSet<>();
+        Set<String> userAddRecSet = new HashSet<>();
+        Set<String> userRemoveRecSet = new HashSet<>();
+        if(ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId)) ) {
+            queryUser = true;
+            userRoleRecSet = menuResourceService.getAssignInfoByUserId(userId);
+            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId,2,null);
+            //拿自定义的角色参数
+            userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
+            .forEach((modifyType,perList)->{
+                if(modifyType == 1) {
+                    perList.forEach(perInfo->{
+                        userAddRecSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT,perInfo.getSatelliteId(),perInfo.getTypeDesc()));
+                    });
+                }if(modifyType == 2) {
+                    perList.forEach(perInfo->{
+                        userRemoveRecSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT,perInfo.getSatelliteId(),perInfo.getTypeDesc()));
+                    });
+                }
+            });
         }
-        return CommonResponse.success(sortedMenuList);
-    }
-
-    /**
-     * 根据Url找到菜单
-     *
-     * @param url url
-     * @return
-     */
-    @RequestMapping("/getMenuByUrl")
-    public CommonResponse<SMenu> getMenuByUrl(String url) {
-        SMenu menu = menuService.lambdaQuery().eq(SMenu::getUrl, url).one();
-        return CommonResponse.success(menu);
-    }
-
-    /**
-     * 从父Menu Id倒推子Menu，从而形成菜单树
-     *
-     * @param parentMenuId
-     * @return
-     */
-    private List<SMenu> getMenuTreeAsc(Long parentMenuId) {
-        List<SMenu> childrenMenus = menuService.lambdaQuery()
-                .eq(SMenu::getParentId, parentMenuId)
-                .eq(SMenu::getStatus, true)
-                .orderByAsc(SMenu::getParentId, SMenu::getSort).list();
-        childrenMenus.forEach(item -> {
-            Long id = item.getId();
-            item.setChildren(this.getMenuTreeAsc(id));
+        
+        if(CollectionUtil.isNotEmpty(roleIds)) {
+            queryRole = true;
+        } 
+        
+        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        List<SelectVo>  mainSelectVo = new ArrayList<>();
+        
+        getMenuList(true).getInfo().forEach(mainMenu->{
+            SelectVo mainVo = new SelectVo(mainMenu.getName(), mainMenu.getId().toString());
+            mainMenu.getChildren().forEach(subMenu->{
+                putSelectInfo(userAddRecSet,userRemoveRecSet,satList, mainVo, mainMenu);
+            });
         });
-        return childrenMenus;
+        
+        retMap.put("allResource", mainSelectVo);
+        retMap.put("assignResource", new ArrayList<>());
+        if(queryRole) {
+            retMap.put("assignResource", menuResourceService.getAssignResourceByRole(roleIds));
+        }
+        if(queryUser) {
+            userRoleRecSet.removeAll(userRemoveRecSet);
+            userRoleRecSet.addAll(userAddRecSet);
+            retMap.put("assignResource", new ArrayList<>(userRoleRecSet));
+        }
+        return CommonResponse.success(retMap);
     }
-
+    
+    
+    private void putSelectInfo(Set<String> userAddRecSet,Set<String> userRemoveRecSet,List<BSatellite> satList ,SelectVo vo ,SMenu menu) {
+        menu.getChildren().forEach(subMenu->{
+            SelectVo subVo = new SelectVo(subMenu.getName(), subMenu.getId().toString());  
+            vo.getChildren().add(subVo);
+            if(menu.getType() == 3) {
+                satList.forEach(satInfo->{
+                    String paramKey =String.format(SystemGlobalConstant.SELECT_ID_FMT,satInfo.getId(),subVo.getValue());
+                    Integer status = 0;
+                    if(userAddRecSet.contains(paramKey)) {
+                        status = 1;
+                    }else if(userRemoveRecSet.contains(paramKey)) {
+                        status = 2;
+                    }
+                    subVo.getChildren().add(new SelectVo(satInfo.getCnName(),paramKey,status));
+                });
+            }
+            putSelectInfo(userAddRecSet,userRemoveRecSet,satList,subVo, subMenu);
+        });
+    }
+    
+    
+    
     /**
-     * 从子Menu倒推父Menu，从而形成菜单树
-     *
-     * @param menuList
+     * 添加或修改目录
+     * @param menu
      * @return
      */
-    private List<SMenu> getMenuTreeDesc(List<SMenu> menuList) {
-        List<SMenu> parentMenuList = new ArrayList<>();
-        Map<Long, List<SMenu>> parentIdMenusMap = menuList.stream().collect(Collectors.groupingBy(SMenu::getParentId));
-        parentIdMenusMap.forEach((parentMenuId, childrenMenu) -> {
-            if (parentMenuId != SystemGlobalConstant.TOP_MENU_ID) {
-                SMenu parentMenu = menuService.lambdaQuery().eq(SMenu::getId, parentMenuId).eq(SMenu::getStatus, true).one();
-                parentMenu.setChildren(childrenMenu);
-                parentMenuList.add(parentMenu);
-            } else {
-                parentMenuList.addAll(childrenMenu);
-            }
-        });
-        if (CollectionUtil.isEmpty(parentMenuList)) {
-            return new ArrayList<>();
-        }
-        if (parentIdMenusMap.size() == 1 && parentIdMenusMap.get(SystemGlobalConstant.TOP_MENU_ID) != null) {
-            return parentMenuList;
-        }
-        return getMenuTreeDesc(parentMenuList);
+    @PostMapping("/saveOrUpdateCatalogue")
+    public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuCatalogueDTO menu) {
+        SMenu addMenu = new SMenu();
+        BeanUtil.copyProperties(menu, addMenu);
+        menuService.saveOrUpdate(addMenu);
+        return CommonResponse.success();
     }
-
+    
+    
     /**
-     * 生成MenuTree后菜单会不按sort排序，通过此方法时菜单树按照sort排序
-     *
-     * @param menuTrees 未排序的菜单树
-     * @return menuTrees  排好序的菜单树
+     * 添加或修改菜单
+     * @param menu
+     * @return
      */
-    private List<SMenu> sortMenuTree(List<SMenu> menuTrees) {
-        if (CollectionUtil.isEmpty(menuTrees)) {
-            return null;
-        }
-        Collections.sort(menuTrees, Comparator.comparing(SMenu::getSort, Comparator.nullsLast(Integer::compareTo)));
-        for (SMenu menuTree : menuTrees) {
-            this.sortMenuTree(menuTree.getChildren());
-        }
-        return menuTrees;
+    @PostMapping("/saveOrUpdateMenu")
+    public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuDTO menu) {
+        SMenu addMenu = new SMenu();
+        BeanUtil.copyProperties(menu, addMenu);
+        menuService.saveOrUpdate(addMenu);
+        return CommonResponse.success();
     }
-
-    //缓存用户所拥有的菜单信息到Redis
-    @RequestMapping("cacheUserMenu")
-    public CommonResponse<Object> cacheUserMenu() {
-        //获取所有userId
-        Long userId = null;
-        List<SUser> allUser = userService.list();
-        for (SUser user : allUser) {
-            userId = user.getId();
-            Object menus = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
-            if (ObjectUtils.isNotEmpty(menus)) {
-                System.out.println("true");
-                return CommonResponse.success(menus);
-            }
-        }
-        return null;
+    
+    
+    /**
+     * 添加或修改资源
+     * @param menu
+     * @return
+     */
+    @PostMapping("/saveOrUpdateResource")
+    public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuResourceDTO menu) {
+        SMenuResource addMenu = new SMenuResource();
+        BeanUtil.copyProperties(menu, addMenu);
+        menuResourceService.saveOrUpdate(addMenu);
+        return CommonResponse.success();
     }
+    
+    /**
+     * 菜单移除
+     * @param menu
+     * @return
+     */
+    @PostMapping("/removeMenu")
+    public CommonResponse<?> removeMenu(@Valid @RequestBody DeleteMenuDTO menu) {
+        if(menu.getType() == 3) {
+            menuResourceService.lambdaUpdate().eq(SMenuResource::getId, menu.getId()).remove();
+            roleResourceService.lambdaUpdate().eq(RRoleResource::getResourceId, menu.getId()).remove();
+        }else {
+            foreachRemoveMenu(Arrays.asList(menu.getId()));
+            menuService.lambdaUpdate().eq(SMenu::getId, menu.getId()).remove();
+        }
+        return CommonResponse.success();
+    }
+    
+    private void foreachRemoveMenu(List<Long> menuIds) {
+        List<SMenu> queryMenus = menuService.lambdaQuery().in(SMenu::getParentId, menuIds).list();
+        if(CollectionUtil.isNotEmpty(queryMenus)) {
+            List<Long>  queryIds =  queryMenus.stream().map(item->item.getId()).collect(Collectors.toList());
+            menuService.lambdaUpdate().in(SMenu::getId, queryIds).remove();
+            foreachRemoveMenu(menuIds);
+        }else if(CollectionUtil.isNotEmpty(menuIds)){
+            //没有菜单，移除菜单资源
+            menuResourceService.lambdaUpdate().in(SMenuResource::getMenuId, menuIds).remove();
+        }
+    }
+    
+    
+    /**
+     * 获取目录列表
+     * @param menu
+     * @return
+     */
+    @GetMapping("/getCatalogueList")
+    public CommonResponse<List<SelectVo>> getCatalogueList() {
+        return CommonResponse.success(menuService.getCatalogueList());
+    }
+    
+    
+    @GetMapping("/getMenuList")
+    public CommonResponse<List<SMenu>> getMenuList(Boolean status) {
+        List<SMenu> menuList = menuService.lambdaQuery().eq(ObjectUtil.isNotEmpty(status), SMenu::getStatus, status).list();
+        List<SMenuResource> menuResourceList = menuResourceService.list();
+        Map<Long, List<SMenu>>  menuGroupMap =  menuList.stream().filter(item->ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
+        Map<Long, List<SMenuResource>>  menuResourceGroupMap =  menuResourceList.stream().collect(Collectors.groupingBy(SMenuResource::getMenuId));
+        menuList.forEach(mainItem->{
+            //URL为空，类型为目录,否则为菜单
+            mainItem.setType(StrUtil.isEmptyIfStr(mainItem.getUrl()) ?1:2);
+            putMenuList(menuGroupMap,menuResourceGroupMap, mainItem,true);
+        
+        });
+        List<SMenu> retList = menuList.stream().filter(item->ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+        return CommonResponse.success(retList);
+    }
+    
+    @GetMapping("/getSelectMenuList")
+    public CommonResponse<List<SMenu>> getSelectMenuList() {
+        List<SMenu> menuList = menuService.lambdaQuery().list();
+        Map<Long, List<SMenu>>  menuGroupMap =  menuList.stream().filter(item->ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
+        menuList.forEach(mainItem->{
+            //URL为空，类型为目录,否则为菜单
+            mainItem.setType(StrUtil.isEmptyIfStr(mainItem.getUrl()) ?1:2);
+            putMenuList(menuGroupMap,null, mainItem,false);
+        
+        });
+        List<SMenu> retList = menuList.stream().filter(item->ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+        return CommonResponse.success(retList);
+    }
+    
+    
+    private void putMenuList(Map<Long, List<SMenu>> menuGroupMap,Map<Long, List<SMenuResource>>  menuResourceGroupMap,SMenu menu,boolean isMenu) {
+        List<SMenu> checkList =  menuGroupMap.get(menu.getId());
+        if(CollectionUtil.isNotEmpty(checkList)) {
+            menu.setChildren(checkList);
+            checkList.stream().forEach(subMenu->{
+                //递归嵌套
+                if(isMenu) {
+                    List<SMenuResource> menuResourceList =    menuResourceGroupMap.get(subMenu.getId());
+                    if(CollectionUtil.isNotEmpty(menuResourceList)) {
+                        menuResourceList.forEach(menuResource->{
+                            subMenu.getChildren().add(new SMenu(menuResource.getId(),menuResource.getMenuId(),menuResource.getName(),menuResource.getInterfaceUrl(),menuResource.getCode(),menuResource.getSort()));
+                        });
+                    } 
+                }
+                putMenuList(menuGroupMap,menuResourceGroupMap, subMenu,isMenu);
+            });
+        }
+    }
+    
 }

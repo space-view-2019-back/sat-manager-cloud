@@ -32,9 +32,9 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        this.cacheUserMenu();
-        this.cacheUserParam();
-        this.cacheUser();
+//        this.cacheUserMenu();
+//        this.cacheUserParam();
+//        this.cacheUser();
 //        this.cacheData();
     }
 

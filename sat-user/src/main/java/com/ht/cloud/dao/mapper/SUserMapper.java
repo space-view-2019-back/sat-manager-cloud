@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 
@@ -26,4 +27,9 @@ public interface SUserMapper extends BaseMapper<SUser> {
 
     @Select("select su.* from s_user su INNER JOIN r_user_role rur on su.id = rur.user_id and rur.role_id = #{roleId}")
     List<SUser> getUser(@Param("roleId") Long roleId);
+
+    Page<SUser> listPage(@Param("query") QueryUserDTO query);
+
+    @Select("select distinct(source) from s_user ")
+    List<String> getUserSourceList();
 }

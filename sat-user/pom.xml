@@ -37,6 +37,12 @@
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-common</artifactId>
         </dependency>
+        <!--钉钉工具包-->
+        <dependency>
+		  <groupId>com.aliyun</groupId>
+		  <artifactId>alibaba-dingtalk-service-sdk</artifactId>
+		  <version>2.0.0</version>
+		</dependency>
     </dependencies>
     <build>
         <plugins>

@@ -1,0 +1,32 @@
+package com.ht.cloud.dao.mapper;
+
+import java.util.List;
+
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.RUserPermission;
+
+/**
+ * <p>
+ *  Mapper 接口
+ * </p>
+ *
+ * @author wh
+ * @since 2022-06-06
+ */
+public interface RUserPermissionMapper extends BaseMapper<RUserPermission> {
+
+    @Select({"<script>"
+        + "select * from r_user_permission where user_id = #{userId} and type = #{type}"
+        + " <if test='null != satIds'>"
+        + " and satellite_id in  "
+            + " <foreach collection='satIds' item='id' open='(' separator=',' close=')'>"
+            + " #{id}"
+            + "</foreach> "
+        + "</if> "
+        + "</script>"})
+    List<RUserPermission> getAssignInfoByUserId(@Param("userId") Long userId,@Param("type") Integer type,@Param("satIds") List<Long> satIds);
+
+}

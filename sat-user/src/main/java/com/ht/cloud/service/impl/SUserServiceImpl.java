@@ -1,6 +1,13 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.crypto.digest.BCrypt;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
@@ -8,6 +15,7 @@ import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.AuthConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.SUserMapper;
+import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.OauthGrantType;
@@ -19,13 +27,8 @@ import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import cn.hutool.crypto.digest.BCrypt;
 
 /**
  * <p>
@@ -55,7 +58,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public SUser register(SUser user) {
         user.setCreateTime(LocalDateTime.now());
-        user.setStatus(UserStatusEnum.ENABLED.getStatus());
+        user.setStatus(UserStatusEnum.ENABLED);
         /* 查询是否存在相同用户名用户 */
         Integer count = this.lambdaQuery().eq(SUser::getUsername, user.getUsername()).count();
         if (count > 0) {
@@ -83,7 +86,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             put("password", password);
         }};
         Long userId = user.getId();
-        this.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLoginTime, LocalDateTime.now()).update();
+        this.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();
         //记录用户登录日志
         UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
@@ -114,5 +117,16 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Override
     public List<SUser> getUser(Long roleId) {
          return userMapper.getUser(roleId);
+    }
+    
+    @Override
+    public Page<SUser> listPage(QueryUserDTO query) {
+        return userMapper.listPage(query);
+    }
+
+    @Override
+    public List<String> getUserSourceList() {
+        // TODO Auto-generated method stub
+         return userMapper.getUserSourceList();
     }
 }

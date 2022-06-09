@@ -2,6 +2,8 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.vo.SelectVo;
+
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -35,4 +37,5 @@ public interface SMenuMapper extends BaseMapper<SMenu> {
             "  AND permission.required_permission = TRUE " +
             "  AND permission.menu_id = menu.ID")
     List<SMenu> getMenuByUserId(Long userId);
+    
 }

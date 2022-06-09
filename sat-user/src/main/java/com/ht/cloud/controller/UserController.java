@@ -14,12 +14,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 
 import org.apache.commons.beanutils.ConvertUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -32,6 +35,8 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.user.QueryUserDTO;
+import com.ht.cloud.dto.user.UserDTO;
 import com.ht.cloud.entity.BConstellation;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
@@ -44,16 +49,14 @@ import com.ht.cloud.entity.RUserRole;
 import com.ht.cloud.entity.RUserSatellite;
 import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.entity.SPermission;
 import com.ht.cloud.entity.SRole;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.lifecycle.RunAtStart;
+import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.IBConstellationService;
-import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -66,16 +69,18 @@ import com.ht.cloud.service.IRUserSatelliteService;
 import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISPermissionService;
 import com.ht.cloud.service.ISRoleService;
-import com.ht.cloud.service.ISServiceLogService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.AuthUtil;
+import com.ht.cloud.utils.DingDingUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.vo.DepartmentInfoVo;
+import com.ht.cloud.vo.SelectVo;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ZipUtil;
@@ -89,49 +94,37 @@ import lombok.extern.slf4j.Slf4j;
 @RefreshScope
 public class UserController {
     @Autowired
-    IRedisService redisService;
+    private IRedisService redisService;
 
     @Autowired
-    ISUserService userService;
+    private ISUserService userService;
 
     @Autowired
-    ISRoleService roleService;
+    private ISRoleService roleService;
 
     @Autowired
-    ISPermissionService permissionService;
+    private IRUserRoleService userRoleService;
 
     @Autowired
-    IRUserRoleService userRoleService;
+    private IRRolePermissionService rolePermissionService;
 
     @Autowired
-    IRRolePermissionService rolePermissionService;
+    private IBParamService paramService;
 
     @Autowired
-    IBParamService paramService;
+    private ISMenuService menuService;
 
     @Autowired
-    ISServiceLogService logService;
+    private IBConstellationService constellationService;
 
     @Autowired
-    IBInstructionService instructionService;
+    private IBSatelliteService satelliteService;
 
     @Autowired
-    ISMenuService menuService;
+    private IRUserParamPermissionService userParamPermissionService;
 
     @Autowired
-    IBConstellationService constellationService;
-
-    @Autowired
-    IBSatelliteService satelliteService;
-
-    @Autowired
-    IRUserParamPermissionService userParamPermissionService;
-
-    @Autowired
-    IBPackageService packageService;
-
-    @Autowired
-    RunAtStart start;
+    private IBPackageService packageService;
 
     @Autowired
     IRUserApplicationService userApplicationService;
@@ -210,129 +203,77 @@ public class UserController {
      * @param request 请求
      * @return 用户信息
      */
-    @RequestMapping("/getInfo")
-    public CommonResponse<Object> getInfo(HttpServletRequest request) {
+    @GetMapping("/getUserInfo")
+    public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
         /* 获取当前用户 */
         Long userId = AuthUtil.getUserInfo(request).getId();
-        SUser user = userService.getById(userId);
-        user.setPassword(null);
-
-        /* 获取用户role set */
-        List<RUserRole> userRoleList = userRoleService.lambdaQuery().select(RUserRole::getRoleId).eq(RUserRole::getUserId, user.getId()).list();
-        Set<Long> roleIdSet = userRoleList.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
-        if (CollectionUtil.isEmpty(roleIdSet)) {
-            return CommonResponse.error("用户没有对应角色");
-        }
-        List<SRole> roleList = roleService.lambdaQuery().in(SRole::getId, roleIdSet).list();
-        user.setRoleList(roleList);
-
-        /* 获取用户拥有的permissionId */
-        List<RRolePermission> rolePermissionList = rolePermissionService.lambdaQuery()
-                .in(RRolePermission::getRoleId, roleIdSet).eq(RRolePermission::getStatus, true).list();
-
-        /* 获取 permissionCodeSet->格式为 menu_id:permission_code */
-        Set<Long> permissionIdSet = rolePermissionList.stream().map(RRolePermission::getPermissionId).collect(Collectors.toSet());
-        List<SPermission> permissionList = permissionService.lambdaQuery().in(SPermission::getId, permissionIdSet).list();
-        Set<String> permissionCodeSet = permissionList.stream().map(e -> e.getMenuId() + ":" + e.getPermissionCode()).collect(Collectors.toSet());
-        user.setPermissionCodeSet(permissionCodeSet);
-
-        /* 获取 menuIdSet */
-        permissionList = permissionService.lambdaQuery().in(SPermission::getId, permissionIdSet).eq(SPermission::getRequiredPermission, true).list();
-        Set<Long> menuIdSet = permissionList.stream().map(SPermission::getMenuId).collect(Collectors.toSet());
-        user.setMenuIdSet(menuIdSet);
-
-        /* 将包含权限信息的user对象放入session */
-        return CommonResponse.success(user);
+        SUser curUser = userService.lambdaQuery().select(SUser::getNickname,SUser::getUsername).eq(SUser::getId, userId).one();
+        return CommonResponse.success(curUser);
     }
 
 
     /**
-     * 获取所有用户的信息(id、账号、昵称、手机号、头像、状态、角色)
+     * 获取所有用户列表
      */
-    @RequestMapping(value = "/getAllUserInfos")
-    public CommonResponse<List<SUser>> getAllUserInfos() {
-        /* 获取所有的用户列表 */
-        List<SUser> userList = userService.lambdaQuery()
-                .select(SUser::getId, SUser::getUsername, SUser::getNickname, SUser::getMobile, SUser::getAvatar, SUser::getStatus)
-                .orderByAsc(SUser::getId).list();
-
-        Map<Long, List<RUserRole>> userIdRUserRoleListMap = userRoleService.list()
-                .stream().collect(Collectors.groupingBy(RUserRole::getUserId));
-
-        userList.forEach(user -> {
-            Long userId = user.getId();
-            List<RUserRole> userRoles = userIdRUserRoleListMap.get(userId);
-            List<SRole> roleList = new ArrayList<>();
-            List<Long> roleIdList = new ArrayList<>();
-            if (CollectionUtil.isNotEmpty(userRoles)) {
-                Set<Long> roleIdSet = userRoles.stream().map(RUserRole::getRoleId).collect(Collectors.toSet());
-                roleList = roleService.lambdaQuery().in(SRole::getId, roleIdSet).list();
-                roleIdList = new ArrayList<>(roleIdSet);
-            }
-            user.setRoleList(roleList);
-            user.setRoleIdList(roleIdList);
-            user.setPassword(null);
-        });
-        return CommonResponse.success(userList);
+    @PostMapping(value = "/getUserListByPage")
+    public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
+        return CommonResponse.success(userService.listPage(query));
+    }
+    
+    /**
+     * 通过手机号获取部门信息
+     */
+    @GetMapping(value = "/getUserDepartmentInfo")
+    public CommonResponse<DepartmentInfoVo> getUserSourceList(@RequestParam(name = "mobile") String mobile) {
+        //通过钉钉API用手机号获取到部门的信息
+        return CommonResponse.success(DingDingUtil.dingUtil.getDingDingUserInfo(mobile));
+    }
+    
+    /**
+     * 获取用户来源列表
+     */
+    @GetMapping(value = "/getUserSourceList")
+    public CommonResponse<List<SelectVo>> getUserSourceList() {
+        List<SelectVo> ret = new ArrayList<>();
+        List<String> srcList =  userService.getUserSourceList();
+        if(CollectionUtil.isNotEmpty(srcList)) {
+            srcList.forEach(item->{
+               ret.add(new SelectVo(item, item)); 
+            });
+        }
+        return CommonResponse.success(ret);
     }
 
     /**
      * 创建或更新用户
      */
-    @RequestMapping(value = "/createOrUpdateUser", method = {RequestMethod.POST})
-    public CommonResponse<Object> createOrUpdateUser(@RequestParam("user") String userJson, HttpServletRequest request) {
-        SUser user = JacksonUtil.parseObject(userJson, SUser.class);
+    @PostMapping(value = "/saveOrUpdate")
+    public CommonResponse<Object> createOrUpdateUser(HttpServletRequest request, @Valid @RequestBody UserDTO operUser) {
         /* 判断是否为新建用户 */
-        Long userId = user.getId();
-        if (userId == null) { // 新建用户
-            String password = user.getPassword();
-            if (StrUtil.isEmpty(password)) {
-                return CommonResponse.error("用户密码为空！");
-            }
-            user.setPassword(new BCryptPasswordEncoder().encode(password));
+        Long userId = operUser.getId();
+        SUser user = new SUser();
+        if (ObjectUtil.isEmpty(userId)) { // 新建用户
+            BeanUtil.copyProperties(operUser,user);
+            user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
             user.setCreateTime(LocalDateTime.now());
-            user.setStatus(1);
-            this.userService.save(user);
-        } else { // 修改用户
-            String password = user.getPassword();
-            if (StrUtil.isNotEmpty(password)) {
-                user.setPassword(new BCryptPasswordEncoder().encode(password));
+            user.setStatus(UserStatusEnum.ENABLED);
+            userService.save(user);
+        } else { 
+            user =  userService.getById(userId);
+            if(ObjectUtil.isEmpty(user)) {
+                return CommonResponse.error("ID错误");
+            }
+            BeanUtil.copyProperties(operUser,user,"password");
+            // 修改用户
+            if (StrUtil.isNotEmpty(operUser.getPassword())) {
+                user.setPassword(new BCryptPasswordEncoder().encode(operUser.getPassword()));
             }
             this.userService.updateById(user);
         }
-
-        /* 删除用户的所有角色 */
-        Long id = user.getId();
-        userRoleService.lambdaUpdate().eq(RUserRole::getUserId, id).remove();
-        /* 为用户赋予新角色 */
-        List<RUserRole> userRoleList = new ArrayList<>();
-        user.getRoleIdList().forEach(roleId -> {
-            RUserRole userRole = new RUserRole();
-            userRole.setUserId(id);
-            userRole.setRoleId(roleId);
-            userRoleList.add(userRole);
-        });
-        userRoleService.saveBatch(userRoleList);
-
-        final Long finalUserId = user.getId();
-        Map<Long, Long> paramIdSatIdMap = paramService.list().stream().collect(Collectors.toMap(BParam::getId, BParam::getSatelliteId));
-        /* 删除用户的参数权限 */
-        userParamPermissionService.lambdaUpdate().eq(RUserParamPermission::getUserId, finalUserId).remove();
-        /* 为用户赋予新的参数权限 */
-        List<RUserParamPermission> userParamPermissions = new ArrayList<>();
-        user.getParamIdList().forEach(paramId -> {
-            RUserParamPermission paramPermission = new RUserParamPermission();
-            paramPermission.setParamId(paramId);
-            paramPermission.setUserId(finalUserId);
-            paramPermission.setSatelliteId(paramIdSatIdMap.get(paramId));
-            userParamPermissions.add(paramPermission);
-        });
-        userParamPermissionService.saveBatch(userParamPermissions);
-
         /* 推送至日志MQ */
         Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
-        UserLogInfoBO logInfo = new UserLogInfoBO(id, user.getNickname(), LocalDateTime.now(), "信息创建成功");
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, finalUserId, null, operUserId);
+        UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success();
     }
@@ -411,8 +352,8 @@ public class UserController {
             roleList = roleService.lambdaQuery().in(SRole::getId, roleSet).list();
             roleIdList = roleList.stream().map(SRole::getId).collect(Collectors.toList());
         }
-        user.setRoleList(roleList);
-        user.setRoleIdList(roleIdList);
+//        user.setRoleList(roleList);
+//        user.setRoleIdList(roleIdList);
         return user;
     }
 
@@ -477,7 +418,7 @@ public class UserController {
             return CommonResponse.error("传入用户id为空！");
         }
         SUser user = userService.getById(id);
-        int newStatus = new Integer(1).equals(user.getStatus()) ? 0 : 1;
+        UserStatusEnum newStatus = UserStatusEnum.ENABLED.equals(user.getStatus()) ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED;
         userService.lambdaUpdate().eq(SUser::getId, id).set(SUser::getStatus, newStatus).update();
         Long operUserId = AuthUtil.getUserInfo(request).getId();
         UserLogInfoBO logInfo = new UserLogInfoBO(id, user.getNickname(), LocalDateTime.now(), "启用/禁用用户");
@@ -486,23 +427,6 @@ public class UserController {
         return CommonResponse.success();
     }
 
-    /**
-     * 查询用户-角色列表
-     *
-     * @param userId 用户id
-     * @return
-     */
-    @RequestMapping(value = "/queryRoleByUserId", method = {RequestMethod.GET})
-    public CommonResponse<List<RUserRole>> queryRoleByUserId(@RequestParam("userId") Long userId) {
-        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).orderByAsc(RUserRole::getRoleId).list();
-        for (RUserRole userRole : userRoleList) {
-            List<Long> roleIds = new ArrayList<>();
-            roleIds.add(userRole.getRoleId());
-            List<SRole> roles = roleService.lambdaQuery().in(SRole::getId, roleIds).list();
-            userRole.setRoleList(roles);
-        }
-        return CommonResponse.success(userRoleList);
-    }
 
     /**
      * 查询用户拥有权限的的星座卫星信息
@@ -695,13 +619,15 @@ public class UserController {
                 List<Long> roleIds = Arrays.asList(convert);
                 List<Long> permissionIds = Arrays.asList(convert1);
                 roleIds.forEach(roleId -> {
-                    List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId).eq(RUserRole::getSatelliteId, application.getSatelliteId()).list();
+                    List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId)
+//                        .eq(RUserRole::getSatelliteId, application.getSatelliteId())
+                        .list();
                     if (0 == userRoleList.size()) {
-                        RUserRole userRole = new RUserRole();
-                        userRole.setRoleId(roleId);
-                        userRole.setUserId(application.getUserId());
-                        userRole.setSatelliteId(application.getSatelliteId());
-                        userRoleService.save(userRole);
+//                        RUserRole userRole = new RUserRole();
+//                        userRole.setRoleId(roleId);
+//                        userRole.setUserId(application.getUserId());
+//                        userRole.setSatelliteId(application.getSatelliteId());
+//                        userRoleService.save(userRole);
                     }
                     //保存角色-权限列表
                     permissionIds.forEach(permissionId -> {

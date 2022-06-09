@@ -117,7 +117,7 @@ public class UserSubscribeController {
         //获取用户有权限的卫星id集合
         List<Long> satIds = new ArrayList<>();
         for (RUserRole userRole : userRoleList) {
-            satIds.add(userRole.getSatelliteId());
+//            satIds.add(userRole.getSatelliteId());
         }
         //用户想要订阅的卫星id集合
         List<Long> satIdss = new ArrayList<Long>();
@@ -669,12 +669,12 @@ public class UserSubscribeController {
         List<BSatellite> satellites = new ArrayList<>();
         if (userRoleList.size() > 0) {
             userRoleList.forEach(userRole -> {
-                BSatellite satellite = satelliteService.lambdaQuery().eq(null != userRole.getSatelliteId(), BSatellite::getId, userRole.getSatelliteId()).one();
-                if (null != satellite) {
-                    BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
-                    satellite.setConstellation(constellation.getConstellationName());
-                    satellites.add(satellite);
-                }
+//                BSatellite satellite = satelliteService.lambdaQuery().eq(null != userRole.getSatelliteId(), BSatellite::getId, userRole.getSatelliteId()).one();
+//                if (null != satellite) {
+//                    BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
+//                    satellite.setConstellation(constellation.getConstellationName());
+//                    satellites.add(satellite);
+//                }
             });
             satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
             return satellites;

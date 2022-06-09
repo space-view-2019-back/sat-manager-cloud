@@ -1,0 +1,38 @@
+package com.ht.cloud.service.impl;
+
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.SMenuResourceMapper;
+import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.service.ISMenuResourceService;
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author wh
+ * @since 2022-06-06
+ */
+@Service
+public class SMenuResourceServiceImpl extends ServiceImpl<SMenuResourceMapper, SMenuResource> implements ISMenuResourceService {
+
+    @Autowired
+    private SMenuResourceMapper menuResourceMapper;
+    
+    @Override
+    public List<String> getAssignResourceByRole(List<Long> roleIds) {
+         return menuResourceMapper.getAssignResourceByRole(roleIds);
+    }
+
+    @Override
+    public Set<String> getAssignInfoByUserId(Long userId) {
+         return menuResourceMapper.getAssignResourceByUser(userId);
+    }
+
+}
