@@ -15,12 +15,16 @@ import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
  */
 public class NettyHandlerFactory {
     
-    public static void putClient(String satName,String tcpType,TelemetryReceiveHandler client) {
-        getClientInstance().put(String.format("%s@%s",satName, tcpType), client);
+    public static void putClient(Long providerId, String satName,String tcpType,TelemetryReceiveHandler client) {
+        getClientInstance().put(getKey(providerId, satName, tcpType), client);
     }
     
-    public static TelemetryReceiveHandler getClient(String satName,String tcpType) {
-        return  getClientInstance().get(String.format("%s@%s",satName, tcpType));
+    private static String getKey(Long providerId, String satName,String tcpType) {
+    	return String.format("%s@%s@%s",providerId,satName, tcpType);
+    }
+    
+    public static TelemetryReceiveHandler getClient(Long providerId,String satName,String tcpType) {
+        return  getClientInstance().get(getKey(providerId, satName, tcpType));
     }
     
     public static Map<String, TelemetryReceiveHandler> getClientInstance() {
