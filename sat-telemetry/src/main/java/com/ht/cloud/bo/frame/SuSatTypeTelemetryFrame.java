@@ -217,9 +217,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             // 再次计算
             if (!this.verify()) {
                 this.isValid = false;
-                String logInfo = String.format("%s帧%s,差错控制域错误(%s)", this.satellite.getCnName(), this.frame, HexUtil.bin2Hex(this.calcCheckSum));
-                log.info(logInfo);
-                SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
+                log.info(String.format("%s帧%s,差错控制域错误(%s)", this.satellite.getCnName(), this.frame, HexUtil.bin2Hex(this.calcCheckSum)));
             }
         }
     }
@@ -418,9 +416,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 .map(e -> (e.isDelayed() ? "延时" : "实时") + e.getBPackage().getPkgDesc())
                 .collect(Collectors.toList());
 
-        String logInfo = String.format("%s帧%s拆包成功，共拆出%s个包：%s", this.satellite.getCnName(), this.frame, pkgDescList.size(), pkgDescList);
-        log.info(logInfo);
-        // SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
+        log.info(String.format("%s帧%s拆包成功，共拆出%s个包：%s", this.satellite.getCnName(), this.frame, pkgDescList.size(), pkgDescList));
     }
 
     /**

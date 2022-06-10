@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,8 +11,10 @@ import java.util.regex.Matcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -22,9 +25,9 @@ import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
-import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBStationService;
@@ -36,6 +39,7 @@ import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -59,9 +63,6 @@ public class DataTransmissionController {
 
     @Autowired
     private IBStationService stationService;
-
-    @Autowired
-    private IBDataTransmissionFrameConfigService dataTransmissionFrameConfigService;
 
     @Autowired
     private IRedisService redisService;
@@ -174,7 +175,6 @@ public class DataTransmissionController {
         /* 数传文件解析 */
         try {
             dataHandler.handleFile();
-            
             /* 将datFile状态置为解析成功 */
             this.dataTransmissionTaskService.lambdaUpdate()
                     .eq(BDataTransmissionTask::getId, taskId)
@@ -254,6 +254,42 @@ public class DataTransmissionController {
             return CommonResponse.success("正在处理");
         }
         ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(new DataHandleInfo(taskData, reidsKey,taskTypeEnum, handleConfig)));
+        return CommonResponse.success();
+    }
+    
+    /**
+     * 手动处理渠道dat
+     * @param manualHandleChannelDat
+     * @return
+     */
+    @RequestMapping(value = "/manualHandleChannelDat")
+    public CommonResponse<Object> autoHandleChannelDat(@RequestParam  String channelDatPath,@RequestParam  Long taskDataId) {
+        BTaskData taskData =  taskDataService.getById(taskDataId);
+        if(ObjectUtil.isEmpty(taskData)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        BSatellite satellite = satelliteService.getById(taskData.getSatelliteId());
+        if(ObjectUtil.isEmpty(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        
+        String reidsKey = "manualHandleChannelDat:" + taskDataId;
+        if (redisService.hasKey(reidsKey)) {
+            return CommonResponse.success("正在处理");
+        }
+        List<TaskDataHandleTypeDTO> dbHandleTypes =  JacksonUtil.parseObject(satellite.getHandleDataConfig(),new TypeReference<List<TaskDataHandleTypeDTO>>() {} ); 
+        dbHandleTypes.sort((a,b)->a.getHandleType().compareTo(b.getHandleType()));
+        dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
+        taskData.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
+        ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(),null, TaskDataStatusEnum.HANDLE_SUCCESS);
+        TaskDataHandleTypeDTO dataTransCfg =  dbHandleTypes.get(0);
+        dataTransCfg.setName(dataTransCfg.getName()+"_实时数传");
+        dataTransCfg.setSelected(Arrays.asList(taskData.getId()));
+        TaskDataHandleDTO handleDto =  new TaskDataHandleDTO(null, taskData.getGroupId(),taskData.getId(), dbHandleTypes);
+        DataHandleInfo  handleInfo = new DataHandleInfo(taskData, reidsKey,TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE, handleDto);
+        handleInfo.setChannelDatPath(channelDatPath);
+        handleInfo.setStationId(dataTransmissionTaskService.getById(taskData.getTaskId()).getStationId());
+        ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(handleInfo));
         return CommonResponse.success();
     }
 

@@ -8,8 +8,10 @@ import javax.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.ht.cloud.controller.ProviderController;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -83,6 +85,12 @@ public class ServiceUtil {
 
     @Autowired
     public SatHealthMonitorFeignService satHealthMonitorFeignService;
+    
+    @Autowired
+    public IBDataTransmissionTaskService dataTransmissionTaskService;
+    
+    @Autowired
+    public ProviderController providerController;
     
     /**
      * 主要用于缓存TCP列表，做卫星离境检查

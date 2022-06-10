@@ -89,7 +89,7 @@
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-common</artifactId>
         </dependency>
-        
+
     </dependencies>
     <build>
         <plugins>

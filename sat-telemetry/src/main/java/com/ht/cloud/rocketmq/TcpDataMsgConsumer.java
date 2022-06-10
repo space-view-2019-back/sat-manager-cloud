@@ -7,7 +7,6 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -68,7 +67,6 @@ public class TcpDataMsgConsumer {
                     /* 记录解析异常日志 */
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);
-                    SatLogUtil.sendTelemetryUnpackLog(logInfo, satelliteId);
                 }
             }
             return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
