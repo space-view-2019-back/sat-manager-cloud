@@ -1,27 +1,10 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -31,37 +14,27 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.dto.TaskDataQueryDTO;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.ISServiceLogService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.SelectVo;
-import com.ht.cloud.vo.TaskDataLogVo;
 import com.ht.cloud.vo.TaskDataDtlVo;
+import com.ht.cloud.vo.TaskDataLogVo;
 import com.ht.cloud.vo.TaskDataMainVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -182,8 +155,10 @@ public class TaskDataController {
                 planData.setReceiveStation(idStaionMap.get(planData.getReceiveStationId()));
                 data.setTelemetryPlan(planData);
             } else if (taskType.equals(TaskTypeEnum.DATA_TRANSMISSION_TASK)) {
-                BDataTransmissionTask dataTrasn =  idTaskMap.get(taskId);
-                dataTrasn.setStation(idStaionMap.get(dataTrasn.getStationId()));
+                BDataTransmissionTask dataTrasn = idTaskMap.get(taskId);
+                if (ObjectUtil.isNotNull(dataTrasn)) {
+                    dataTrasn.setStation(idStaionMap.get(dataTrasn.getStationId()));
+                }
                 data.setDataTransmissionTask(idTaskMap.get(taskId));
             }
         }

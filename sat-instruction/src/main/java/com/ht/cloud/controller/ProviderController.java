@@ -100,7 +100,7 @@ public class ProviderController {
             log.error("{} satelliteCatlogNum 不存在",satelliteCatlogNum);
             return CommonResponse.error("satelliteCatlogNum 不存在");
         }
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satellite.getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
         Object objData = redisService.get(telemetryKey);
         if (ObjectUtils.isEmpty(objData)) {
             log.error("圈次未过境");

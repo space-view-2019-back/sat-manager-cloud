@@ -6,6 +6,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IPGBParamDataService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -46,8 +47,17 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private ITDBParamDataService tdParamDataService;
 
+    @Autowired
+    private ITDBFrameDataService tdFrameDataService;
+
     @Override
     public void run(ApplicationArguments args) {
+        tdFrameDataService.createSTable();
+        tdParamDataService.createSTable();
+        ThreadUtil.safeSleep(2000);
+        tdFrameDataService.partition();
+        tdParamDataService.partition();
+
         /* Redis—PG同步服务 */
         new Thread(this::syncParamDataToPg).start();
         /* Redis—TD同步服务 */

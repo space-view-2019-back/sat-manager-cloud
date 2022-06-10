@@ -104,7 +104,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
                 /* 更新Redis中的遥测接收时间 */
                 try {
-                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
+                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
                     ServiceUtil.getRedisService().set(receiveKey, "1", 10);
                 } catch (Exception e) {
                     log.error("Redis异常，更新信息交互遥测接收时间失败！");
@@ -220,7 +220,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         if (this.timeCount == 3) {
             this.client.reconnect();
             this.timeCount = 0;
-            // log.info("{}30s未收到数据断线重连！", this.client.getProviderTcp().getTcpDesc());
+            log.info("{}30s未收到数据断线重连！", this.client.getProviderTcp().getTcpDesc());
         }
 
         if (ObjectUtil.isNotNull(NettyCacheUtil.getReceiveStartTime(satelliteId))) {
@@ -355,11 +355,15 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 .set(BDataTransmissionTask::getActualDuration, Duration.between(NettyCacheUtil.getReceiveStartTime(satelliteId), endTime).getSeconds())
                 .update();
 
-        // 解析结束
-        NettyCacheUtil.getHandler(satelliteId).finish();
+        try {
+            // 解析结束
+            NettyCacheUtil.getHandler(satelliteId).finish();
 
-        /* 数传解析结束后更改文件名为指定格式，并发送到达通知 */
-        ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
+            /* 数传解析结束后更改文件名为指定格式，并发送到达通知 */
+            ServiceUtil.serviceUtil.dataTransmissionController.changeNameAndNotify(satelliteId, taskId);
+        } catch (Exception e) {
+            log.error("实时数传解析结束失败！", e);
+        }
 
         /* 结束实时数传遥测帧的记录并上传到OBS上 */
         FileOutputStream outputStream = NettyCacheUtil.getTelemetryDatOutputStream(satelliteId);

@@ -1,47 +1,30 @@
 package com.ht.cloud.dataHandler;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
-
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.io.FastByteBuffer;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.ArrayUtil;
-import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HWOBSUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StrUtil;
-
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.io.FastByteBuffer;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.*;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -682,6 +665,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
         int frameLen = Integer.parseInt(frameLengthConfig.getHandleDetail());
         int frameLenExceptHeader = frameLen - frameHeaderLen;
+
         File inputFile = new File(inputPath);
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(inputFile));
         BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(outputPath));

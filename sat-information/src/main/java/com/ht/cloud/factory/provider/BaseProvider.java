@@ -16,10 +16,12 @@ import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
+import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 
@@ -53,7 +55,8 @@ public abstract class BaseProvider {
 
     protected Map<String, ProviderInfoType> hexInfoTypeMap = new HashMap<>();   // 十六进制信息类别对应的处理方法
     protected Map<String, String> infoTypeMap = new HashMap<>();                // 信息类别对应的十六进制字符串
-
+    protected Map<Integer, BProviderFrameConfig> dataTrasnConfig = new HashMap<>();   // 数传配置
+    
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
         Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
@@ -75,11 +78,17 @@ public abstract class BaseProvider {
         if(null != handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType())) {
             reserveConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType()).get(0);
         }
+        //检查是否有数传配置，并加载
         hexInfoTypeMap = JacksonUtil.parseObject(infoTypeConfig.getHandleDetail(),
             new TypeReference<Map<String, ProviderInfoType>>() {});
         hexInfoTypeMap.forEach((key, val) -> {
             infoTypeMap.put(val.getType(), key);
         });
+        String dataTransKey = infoTypeMap.get(InformationTypeEnum.DATA_TRANS.getCode());
+        if(StrUtil.isNotBlank(dataTransKey)) {
+            dataTrasnConfig =  hexInfoTypeMap.get(dataTransKey).getHandle().stream().filter(e -> e.getHandleType() != null)
+                .collect(Collectors.toMap(BProviderFrameConfig::getHandleType, e->e));
+        }
     }
 
     /**
@@ -161,5 +170,7 @@ public abstract class BaseProvider {
     }
     
     public abstract  void parseDataContent(String headData, NettyMessage msg,String hexData);
+
+    public abstract String generateTransData(String frameData);
 
 }

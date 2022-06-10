@@ -10,6 +10,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -91,20 +92,21 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IRedisService redisService;
 
-    final Long satelliteId = 13L;
+    final Long satelliteId = 1L;
 
     @Test
     public void createAndPartition() {
         tdFrameDataService.createSTable();
-        tdFrameDataService.partition();
         tdParamDataService.createSTable();
+        ThreadUtil.safeSleep(2000);
+        tdFrameDataService.partition();
         tdParamDataService.partition();
     }
 
     @Test
     public void pgParamDataToTd() {
         // final int batchSize = 500000;
-        long satelliteId = 8L;
+        long satelliteId = 13L;
         final int batchSize = 1000;
         /* 同步某时刻之后的数据到TD */
         LocalDateTime lastSyncTime = DateUtil.toLocalDateTime("2022-01-01 00:00:00");
@@ -146,8 +148,9 @@ public class SatDataMigrateApplicationTests {
         Map<String, PGOldBParam> idPGOldBParamMap = pgOldBParams.stream().collect(Collectors.toMap(PGOldBParam::getId, e -> e));
         Map<String, PGBParam> combineIdPGBParamMap = pgBParamService.list().stream().collect(Collectors.toMap(e -> e.getSatelliteId() + "_" + e.getParaCode(), e -> e));
 
-        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-05-05 00:00:00");
-        LocalDateTime targetTime = DateUtil.toLocalDateTime("2022-02-01 00:00:00");
+        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-01-01 00:00:00");
+        // LocalDateTime startTime = DateUtil.toLocalDateTime("2021-04-24 00:00:00");
+        LocalDateTime targetTime = DateUtil.toLocalDateTime("2022-02-18 00:00:00");
         while (startTime.isBefore(targetTime)) {
             List<PGOldBParamData> paramDataList = pgOldParamDataService.lambdaQuery()
                     .eq(PGOldBParamData::getSatelliteId, 4)
@@ -182,6 +185,7 @@ public class SatDataMigrateApplicationTests {
             }
             if (CollectionUtil.isNotEmpty(tdParamDataJsonList)) {
                 redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, tdParamDataJsonList.toArray());
+                ThreadUtil.safeSleep(10000);
             }
 
             log.info("当前日期:{}", DateUtil.formatByDefault(startTime));

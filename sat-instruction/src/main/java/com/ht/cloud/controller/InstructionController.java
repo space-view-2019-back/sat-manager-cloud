@@ -140,7 +140,7 @@ public class InstructionController {
         }
         telemetryPlan.setSendStation(station);
         String telemetryKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
         Object objData = redisService.get(telemetryKey);
         if (ObjectUtils.isEmpty(objData)) {
             return ret;
@@ -641,8 +641,7 @@ public class InstructionController {
         }
         BStation station = null;
 //        List<BProvider> pList  =   providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
-        ;
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
         boolean isIng = ObjectUtils.isNotEmpty(redisService.get(telemetryKey));
         if (!isIng) {
             // 没有过境 ，查询前后30分钟的数据
@@ -713,7 +712,7 @@ public class InstructionController {
         }
         telemetryPlanId = telemetryPlan.getId();
         station = telemetryPlan.getSendStation();
-        telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+        telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
         Object objData = redisService.get(telemetryKey);
         int sort = 0;
         if (ObjectUtils.isNotEmpty(objData)) {
@@ -833,7 +832,7 @@ public class InstructionController {
         }
         BStation station = null;
 //        List<BProvider> pList  =   providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satelliteId);
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
         ;
         boolean isIng = ObjectUtils.isNotEmpty(redisService.get(telemetryKey));
         if (!isIng) {
@@ -905,7 +904,7 @@ public class InstructionController {
         }
         telemetryPlanId = telemetryPlan.getId();
         station = telemetryPlan.getSendStation();
-        telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
+        telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
         Object objData = redisService.get(telemetryKey);
         int sort = 0;
         if (ObjectUtils.isNotEmpty(objData)) {
