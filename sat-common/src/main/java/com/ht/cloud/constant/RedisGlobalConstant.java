@@ -274,6 +274,9 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:USERID";
 
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
+    
+    public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
+    
     /* =====================sat-satellite====================== */
 
 

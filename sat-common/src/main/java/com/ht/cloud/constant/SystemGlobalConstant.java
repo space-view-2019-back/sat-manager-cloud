@@ -15,4 +15,8 @@ public class SystemGlobalConstant {
     
     /* Quartz Delay Time(s) */
     public static final Integer QUARTZ_START_DELAY_TIME = 10;
+    
+    public static final String SELECT_ID_FMT = "@_%s_%s";
+    
+    public static final String SELECT_ID_START = "@";
 }
