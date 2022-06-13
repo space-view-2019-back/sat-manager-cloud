@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BPermissionApplicationMapper">
+
+	<select id="queryUserApplyPermission" resultType="com.ht.cloud.entity.BPermissionApplication">
+	     select 
+		     	bpa.*,
+		     	(select username  from s_user where id = bpa.apply_user_id) username
+		     from b_permission_application  bpa
+		     <where>
+			    <if test="query.userId != null">
+		    	  	 bpa.apply_user_id = #{query.userId}
+		        </if>
+		         <if test="query.applyType != null">
+		    	  	 bpa.apply_type = #{query.applyType}
+		        </if>
+		        <if test="query.applyStatus != null">
+		    	  	 bpa.handle_status = #{query.applyStatus}
+		        </if>
+		     </where>
+	    	order by bpa.apply_time desc
+    	</select>
+
+</mapper>

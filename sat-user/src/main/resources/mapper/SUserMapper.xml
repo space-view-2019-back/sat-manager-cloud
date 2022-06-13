@@ -23,6 +23,9 @@
 			    <if test="query.username != null">
 		    	  	 username like '%'|| #{query.fileName} ||'%'
 		        </if>
+		        <if test="query.status != null">
+		    	  	 status = #{query.status}
+		        </if>
 		     </where>
 	    	order by last_login_time desc
     </select>

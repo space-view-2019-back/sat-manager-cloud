@@ -14,25 +14,10 @@ import lombok.Setter;
 @AllArgsConstructor
 public enum UserStatusEnum {
     
-    /**
-     * 禁用
-     */
-    DISABLED(0,"禁用"),
-    
-    /**
-     * 正常
-     */
-    ENABLED(1,"正常"),
-    
-    /**
-     * 审核中
-     */
-    REVIEW(2,"审核中"),
-    
-    /**
-     * 风险
-     */
-    DANGER(3,"风险") ;
+    DISABLED(0, "禁用"),
+    ENABLED(1, "正常"),
+    REVIEWING (2, "审核中"),
+    RISKY(3, "风险");
 
     @Setter
     @EnumValue

@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.ht.cloud.bo.CommonResponse;
 
+import lombok.extern.slf4j.Slf4j;
+
 @ControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
     
     @ResponseBody
@@ -19,6 +22,7 @@ public class GlobalExceptionHandler {
     @ResponseBody
     @ExceptionHandler(value = Exception.class)
     public  CommonResponse<Object> errorHandler(Exception e) {
+        log.error(e.getMessage(), e);
         return CommonResponse.error(e.getMessage());
     }
 

@@ -20,18 +20,18 @@ import com.ht.cloud.entity.SMenuResource;
 public interface SMenuResourceMapper extends BaseMapper<SMenuResource> {
    
     @Select("<script>"
-        + "SELECT  '@_' || rr.satellite_id || '_' || rrr.resource_id "
+        + "SELECT  'P_' || rr.satellite_id || '_' || rrr.resource_id "
         + "FROM r_role rr"
         + "    INNER JOIN r_role_resource rrr ON rrr.role_id = rr.ID "
         + "WHERE rr.template_id in"
-        + "<foreach collection='roleId' item='id' open='(' separator=',' close=')'>"
+        + "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'>"
         + " #{id}"
         + "</foreach>"
         + "</script>") 
     List<String> getAssignResourceByRole(@Param("roleIds") List<Long> roleIds);
     
     
-    @Select("SELECT  '@_' || rr.satellite_id || '_' || rrr.resource_id "
+    @Select("SELECT  'P_' || rr.satellite_id || '_' || rrr.resource_id "
         + "FROM r_role rr"
         + "    INNER JOIN r_role_resource rrr ON rrr.role_id = rr.ID "
         + "WHERE rr.id in(select role_id from r_user_role where user_id = #{userId} and status = 1)") 

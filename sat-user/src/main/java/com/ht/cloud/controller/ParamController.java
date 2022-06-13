@@ -27,7 +27,7 @@ import com.ht.cloud.service.IRRoleParamService;
 import com.ht.cloud.service.IRUserPermissionService;
 import com.ht.cloud.service.ISRoleTemplateService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.vo.SelectVo;
+import com.ht.cloud.vo.VxeTableVO;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
@@ -74,8 +74,9 @@ public class ParamController {
         boolean queryUser = false,queryRole=false;
         if(ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId)) ) {
             queryUser = true;
-            userRoleParamSet = roleParamService.getAssignInfoByUserId(userId,satelliteIds);
-            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId,1,satelliteIds);
+            Set<String> allRoleParamSet = roleParamService.getAssignInfoByUserId(userId,satelliteIds);
+            allRoleParamSet.stream().filter(item-> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).collect(Collectors.toSet());
+            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId,3,satelliteIds);
             //拿自定义的角色参数
             userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
             .forEach((modifyType,perList)->{
@@ -93,7 +94,7 @@ public class ParamController {
         if(ObjectUtil.isNotEmpty(roleId) && ObjectUtil.isNotEmpty(roleTemplateService.getById(roleId)) ) {
             queryRole = true;
         } 
-        List<SelectVo> satelliteInfoSelect = new ArrayList<>();
+        List<VxeTableVO> selectList = new ArrayList<>();
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
@@ -105,17 +106,19 @@ public class ParamController {
         Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
         idBSatelliteMap.forEach((satId,satEty)->{
+            String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
             List<BPackage> pckList =  satIdPkgsMap.get(satEty.getId());
             if(CollectionUtil.isEmpty(pckList)) {
                 return;
             }
-            Map<String,SelectVo> pckSelectMap = new HashMap<>();
-            SelectVo satVo =   new SelectVo(satEty.getCnName(),satEty.getId().toString());
-            Map<String, BPackage> pkgCodeBPkgMap = pckList.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+            Map<String,VxeTableVO> pckSelectMap = new HashMap<>();
+            VxeTableVO satVo =   new VxeTableVO(satEty.getCnName(),satKey);
+            selectList.add(satVo);
             pckList.forEach(pckEty->{
-                SelectVo packVo =   new SelectVo(pckEty.getPkgCode()+pckEty.getPkgDesc(), pckEty.getId());
-                pckSelectMap.put(packVo.getLabel(), packVo);
-                satVo.getChildren().add(packVo);
+                String changeId = String.format("%03d", pckSelectMap.size());
+                VxeTableVO packVo =   new VxeTableVO(satVo.getId()+changeId,satVo.getId(),pckEty.getPkgCode()+pckEty.getPkgDesc());
+                pckSelectMap.put(pckEty.getPkgCode(), packVo);
+                selectList.add(packVo);
             });
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
             if(CollectionUtil.isEmpty(paramList)) {
@@ -123,18 +126,19 @@ public class ParamController {
             }
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
                 String pkgCode = e.getParaCode().substring(0, 2);
-                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                VxeTableVO bPackage = pckSelectMap.get(pkgCode);
                 if (bPackage == null) {
                     String label = pkgCode + "_未知包";
-                    SelectVo unPackVo =   new SelectVo(label, label);
-                    pckSelectMap.put(unPackVo.getLabel(), unPackVo);
-                    return unPackVo.getLabel();
+                    String changeId = String.format("%03d", pckSelectMap.size());
+                    VxeTableVO unPackVo =   new VxeTableVO(satVo.getId()+changeId,satVo.getId(),label);
+                    pckSelectMap.put(pkgCode, unPackVo);
+                    selectList.add(unPackVo);
                 }
-                return pkgCode + bPackage.getPkgDesc();
+                return pkgCode;
             }));
             pkgNameBParamsMap.forEach((pckKey,params)->{
                 if(CollectionUtil.isNotEmpty(params)) {
-                    pckSelectMap.get(pckKey).getChildren().addAll(params.stream().map(
+                    selectList.addAll(params.stream().map(
                         param-> {
                             String paramKey =String.format(SystemGlobalConstant.SELECT_ID_FMT,satId, param.getId());
                             Integer status = 0;
@@ -143,11 +147,10 @@ public class ParamController {
                             }else if(userRemoveParamSet.contains(paramKey)) {
                                 status = 2;
                             }
-                            return new SelectVo(param.getParaCode()+param.getParaName(),paramKey,status);   
-                        }).collect(Collectors.toList()));
+                            return new VxeTableVO(paramKey,pckSelectMap.get(pckKey).getId() ,param.getParaCode()+"_"+param.getParaName(),status);   
+                   }).collect(Collectors.toList()));
                 }
             });
-            satelliteInfoSelect.add(satVo);
         });
         
         if (queryRole) {
@@ -158,7 +161,7 @@ public class ParamController {
             userRoleParamSet.addAll(userAddParamSet);
             retMap.put("assignParams", new ArrayList<>(userRoleParamSet));
         }
-        retMap.put("allParams", satelliteInfoSelect);
+        retMap.put("allParams", selectList);
         return CommonResponse.success(retMap);
     }
     

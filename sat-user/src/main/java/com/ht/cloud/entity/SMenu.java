@@ -84,6 +84,9 @@ public class SMenu implements Serializable {
     @JsonManagedReference
     private List<SMenu> children = new ArrayList<>();
     
+    @TableField(exist = false)
+    private List<Long> parentIds = new ArrayList<>();;
+    
     /**
      * 1 目录
      * 2 菜单
@@ -97,6 +100,7 @@ public class SMenu implements Serializable {
      */
     @TableField(exist = false)
     private String code;
+    
 
     public SMenu(Long id, Long parentId, String name, String url,String code, Integer sort) {
         super();

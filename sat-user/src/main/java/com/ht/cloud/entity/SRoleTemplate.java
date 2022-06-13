@@ -3,6 +3,7 @@ package com.ht.cloud.entity;
 import java.io.Serializable;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 
 import lombok.Data;
@@ -38,5 +39,10 @@ public class SRoleTemplate implements Serializable {
      */
     private String description;
 
+    /**
+     * 卫星ID集合
+     */
+    @TableField(exist = false)
+    private String satIds;
 
 }

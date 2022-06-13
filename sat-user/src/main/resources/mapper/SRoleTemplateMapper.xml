@@ -3,8 +3,9 @@
 <mapper namespace="com.ht.cloud.dao.mapper.SRoleTemplateMapper">
 		<select id="listPage" resultType="com.ht.cloud.entity.SRoleTemplate">
 	     select 
-		     	*
-		     from s_role_template
+		     	srt.*,
+		    	(select string_agg( distinct(satellite_id)||'',',') from r_role where template_id = (srt.id)) as satIds
+		     from s_role_template srt
 		     <where>
 			    <if test="query.name != null">
 		    	  	 name like '%'|| #{query.name} ||'%'

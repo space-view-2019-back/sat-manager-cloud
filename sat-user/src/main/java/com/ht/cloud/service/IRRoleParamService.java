@@ -19,6 +19,8 @@ public interface IRRoleParamService extends IService<RRoleParam> {
     List<String> getAssignInfoByRoleId(Long roleId);
 
     Set<String> getAssignInfoByUserId(Long userId,List<Long> satelliteIds);
+    
+    Set<String> getAssignInfoByUserId(Long userId,boolean onlySat,List<Long> satelliteIds);
 
     void deleteRoleParam(Long roleId);
 

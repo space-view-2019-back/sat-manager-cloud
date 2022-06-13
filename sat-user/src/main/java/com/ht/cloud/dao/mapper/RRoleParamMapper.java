@@ -21,23 +21,28 @@ import com.ht.cloud.entity.RRoleParam;
 public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
     
-    @Select("SELECT '@_' || rr.satellite_id || '_' || rrp.param_id"
+    @Select("SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
         + " FROM  r_role rr"
         + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
         + "WHERE rr.template_id = #{roleId} ")
     List<String> getAssignInfoByRoleId(@Param("roleId") Long roleId);
 
     
-    @Select({"<script> SELECT '@_' || rr.satellite_id || '_' || rrp.param_id"
-        + " FROM  r_role rr"
-        + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
-        + "WHERE rr.id in(select role_id from r_user_role where user_id = #{userId} and status = 1) "
-        + "and rr.satellite_id in "
-        + " <if test='null != satIds'> <foreach collection='satIds' item='id' open='(' separator=',' close=')'>"
-        + " #{id}"
-        + " </foreach></if> "
+    @Select({"<script> SELECT case when rrp.satellite_id  is not null then "
+        + " 'P_' || rrp.satellite_id || '_' || rrp.param_id "
+        + " else  'SAT' || rrp.satellite_id  end "
+        + " from  r_role_param rrp where  "
+        + " rrp.role_id in ( select role_id from r_user_role where user_id = #{userId} and status = 1)"
+        + " <if test='null != satIds'> "
+        + " and rrp.satellite_id in "
+            + "<foreach collection='satIds' item='id' open='(' separator=',' close=')'>"
+            + " #{id}"
+            + " </foreach></if> "
+        + " <if test='querySat'>"
+        + " and rrp.param_id is null"
+        + "</if> "
         + "</script>"})
-    Set<String> getAssignInfoByUserId(@Param("userId") Long userId,@Param("satIds") List<Long> satIds);
+    Set<String> getAssignInfoByUserId(@Param("userId") Long userId,@Param("querySat") Boolean querySat,@Param("satIds") List<Long> satIds);
 
 
     @Delete("delete from  r_role_param where"
