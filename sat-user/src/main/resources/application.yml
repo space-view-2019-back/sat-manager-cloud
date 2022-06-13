@@ -68,8 +68,14 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
+<<<<<<< HEAD
    configuration:
       default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
+=======
+  configuration:
+    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+>>>>>>> branch 'permission-dev' of https://e.coding.net/sathorizon/satmanager/sat-manager-cloud.git
 
 # RocketMQ配置
 rocketmq:

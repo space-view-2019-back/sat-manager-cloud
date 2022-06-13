@@ -1,9 +1,10 @@
 package com.ht.cloud.service;
 
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SUser;
 import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 /**
  * @program: sat-manager-cloud
@@ -14,6 +15,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient("sat-user")
 public interface UserFeignService {
-    @GetMapping("/user/loadByUsername")
-    SUser loadUserByUsername(@RequestParam String username);
+    @PostMapping("/user/login")
+    CommonResponse<SUser> login(@RequestBody SUser user);
 }

@@ -2,7 +2,6 @@ package com.ht.cloud.vo;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.bo.SCaretakerLogBO;
 import com.ht.cloud.bo.SServiceLogBO;
 import com.ht.cloud.bo.TelemetryInstructionBO;
 import com.ht.cloud.entity.SDingTalkLog;
@@ -66,10 +65,6 @@ public class QueryServiceLogVo {
      * 指令判读日志分页
      */
     private Page<TelemetryInstructionBO> telemeInsLogPage;
-    /**
-     * 值班日志分页
-     */
-    private Page<SCaretakerLogBO> caretakerLogPage;
     /**
      * 钉钉日志分页
      */

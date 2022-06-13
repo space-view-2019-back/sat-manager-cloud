@@ -37,7 +37,7 @@ import com.ht.cloud.service.IRUserPermissionService;
 import com.ht.cloud.service.ISMenuResourceService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.vo.SelectVo;
+import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
 
 import cn.hutool.core.bean.BeanUtil;
@@ -270,7 +270,7 @@ public class MenuController {
      * @return
      */
     @GetMapping("/getCatalogueList")
-    public CommonResponse<List<SelectVo>> getCatalogueList() {
+    public CommonResponse<List<SelectVO>> getCatalogueList() {
         return CommonResponse.success(menuService.getCatalogueList());
     }
     

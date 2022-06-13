@@ -4,6 +4,7 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.RocketMQService;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -29,9 +30,12 @@ public class ServiceUtil {
 
     @Autowired
     public IBParamService paramService;
+
     @Autowired
     public RocketMQService rocketMQService;
 
+    @Autowired
+    public RocketMQTemplate rocketMQTemplate;
 
     @PostConstruct
     public void init() {

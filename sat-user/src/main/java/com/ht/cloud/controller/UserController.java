@@ -2,9 +2,7 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
@@ -20,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alibaba.druid.util.StringUtils;
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -28,28 +25,24 @@ import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.dto.user.UserDTO;
-import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.entity.SRole;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
-import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.ISRoleService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.DingDingUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.DepartmentInfoVo;
-import com.ht.cloud.vo.SelectVo;
+import com.ht.cloud.vo.SelectVO;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.http.HttpUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -64,13 +57,9 @@ public class UserController {
     @Autowired
     private ISRoleService roleService;
 
-    @Autowired
-    private IDEnumerateService enumerateService;
-
-    
     @RequestMapping("/getPlatToken")
     public CommonResponse<Object> getPlatToken(HttpServletRequest request) {
-        DEnumerate reqEnumCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
+        /*DEnumerate reqEnumCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
         if(ObjectUtil.isEmpty(reqEnumCfg)) {
             return  CommonResponse.error("数据平台配置错误");
         }
@@ -91,7 +80,7 @@ public class UserController {
             return CommonResponse.success(jsonObj.getJSONObject("info").getString("token"));
         }catch (Exception e) {
            log.error(e.getMessage(),e);
-        }
+        }*/
         return  CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
     }
     
@@ -105,7 +94,7 @@ public class UserController {
     @GetMapping("/getUserInfo")
     public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
         /* 获取当前用户 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = null;
         SUser curUser = userService.lambdaQuery().select(SUser::getNickname,SUser::getUsername).eq(SUser::getId, userId).one();
         return CommonResponse.success(curUser);
     }
@@ -132,12 +121,12 @@ public class UserController {
      * 获取用户来源列表
      */
     @GetMapping(value = "/getUserSourceList")
-    public CommonResponse<List<SelectVo>> getUserSourceList() {
-        List<SelectVo> ret = new ArrayList<>();
+    public CommonResponse<List<SelectVO>> getUserSourceList() {
+        List<SelectVO> ret = new ArrayList<>();
         List<String> srcList =  userService.getUserSourceList();
         if(CollectionUtil.isNotEmpty(srcList)) {
             srcList.forEach(item->{
-               ret.add(new SelectVo(item, item)); 
+               ret.add(new SelectVO(item, item)); 
             });
         }
         return CommonResponse.success(ret);
@@ -170,7 +159,7 @@ public class UserController {
             this.userService.updateById(user);
         }
         /* 推送至日志MQ */
-        Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
+        Long operUserId = null;// 获取此时操作的用户ID
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);

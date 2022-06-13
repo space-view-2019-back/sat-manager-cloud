@@ -14,9 +14,8 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 
 @EnableFeignClients
 @EnableDiscoveryClient
-@SpringBootApplication(scanBasePackages = "com.ht.cloud")
+@SpringBootApplication
 public class SatAuthApplication {
-
     public static void main(String[] args) {
         SpringApplication.run(SatAuthApplication.class, args);
     }

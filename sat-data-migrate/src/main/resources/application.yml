@@ -151,11 +151,6 @@ spring:
         min-idle: 0
       shutdown-timeout: 100
 
-# 开启Feign Okhttp
-feign:
-  okhttp:
-    enabled: true
-
 # Mybatis Plus配置
 mybatis-plus:
   mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径

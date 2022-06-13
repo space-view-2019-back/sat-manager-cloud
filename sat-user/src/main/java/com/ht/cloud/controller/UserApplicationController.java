@@ -2,7 +2,6 @@ package com.ht.cloud.controller;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,32 +29,22 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BPermissionApplication;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RPermissionApplicationDetail;
-import com.ht.cloud.entity.RRole;
 import com.ht.cloud.entity.RRoleResource;
 import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.entity.RUserRole;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.PermissionApplyStatusEnum;
 import com.ht.cloud.enums.PermissionApplyTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
-import com.ht.cloud.service.IBConstellationService;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBPermissionApplicationService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRPermissionApplicationDetailService;
 import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRRolePermissionService;
 import com.ht.cloud.service.IRRoleResourceService;
 import com.ht.cloud.service.IRRoleService;
-import com.ht.cloud.service.IRUserParamPermissionService;
 import com.ht.cloud.service.IRUserPermissionService;
-import com.ht.cloud.service.IRUserRoleService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.vo.SelectVo;
 import com.ht.cloud.vo.VxeTableVO;
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -68,32 +57,15 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("userPermission")
 @RefreshScope
 public class UserApplicationController {
-    @Autowired
-    private IRedisService redisService;
 
     @Autowired
     private ISUserService userService;
 
     @Autowired
-    private IRUserRoleService userRoleService;
-
-    @Autowired
-    private IRRolePermissionService rolePermissionService;
-
-    @Autowired
     private IBParamService paramService;
 
     @Autowired
-    private ISMenuService menuService;
-
-    @Autowired
-    private IBConstellationService constellationService;
-
-    @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IRUserParamPermissionService userParamPermissionService;
 
     @Autowired
     private IBPackageService packageService;
@@ -125,7 +97,7 @@ public class UserApplicationController {
      */
     @PostMapping("/addApplyPermission")
     public CommonResponse<?> applyPermission(@Valid @RequestBody ApplyPermissionDTO dto,HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = null;
         Integer count =  permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
         if(count > 0) {
             return CommonResponse.error("存在未审批记录,请等待审批");
@@ -179,7 +151,7 @@ public class UserApplicationController {
      */
     @PostMapping("/queryUserList")
     public CommonResponse<?> queryUserApplyPermission(@RequestBody QueryUserPermissionDTO query,HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = null;
         query.setUserId(userId);
         return CommonResponse.success(permissionApplicationService.queryUserApplyPermission(query));
     }
@@ -218,7 +190,7 @@ public class UserApplicationController {
      */
     @PostMapping("/cancelApply")
     public CommonResponse<?> cancelApply(@RequestParam(required = true) Long id,HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = null;
         BPermissionApplication data =  permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, id)
             .eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).one();
         if(ObjectUtil.isEmpty(data)) {
@@ -369,7 +341,7 @@ public class UserApplicationController {
         Long userId = applyPermission.getApplyUserId();
         
         //用户申请角色参数
-        Map<Long,Integer> userApplyRoleMap = new HashMap<>();
+        /* Map<Long,Integer> userApplyRoleMap = new HashMap<>();
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyId).list()
             .forEach(item->{
                 userApplyRoleMap.put(item.getResourceId(), (ObjectUtil.isEmpty(item.getStatus())?1:item.getStatus()?2:3));
@@ -394,7 +366,7 @@ public class UserApplicationController {
         List<RUserRole> assignRoleList =  userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).eq(RUserRole::getStatus, UserStatusEnum.ENABLED).list();
         if(CollectionUtil.isNotEmpty(assignRoleList)) {
             retMap.put("assignRoles", assignRoleList.stream().map(item->item.getRoleId()).collect(Collectors.toList()));
-        }
+        }*/
         return CommonResponse.success(retMap);
     }
     

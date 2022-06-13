@@ -1,24 +1,8 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.FrameQualityData;
@@ -33,17 +17,20 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HWOBSUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.ThreadUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.File;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -169,7 +156,7 @@ public class TelemetryFrameController {
         Map<String, List<BFrameData>> insertTimeFrameDataList = frameDataList.stream()
                 .collect(Collectors.groupingBy(e -> DateUtil.formatByDefault(e.getInsertTime())));
         List<FrameQualityData> resultList = new ArrayList<>();
-        LocalDateTime firstOneTime = frameDataList.get(0).getInsertTime();
+        LocalDateTime firstOneTime = actualStartTime;
         LocalDateTime lastOneTime = frameDataList.get(frameDataList.size() - 1).getInsertTime();
         LocalDateTime currentTime = firstOneTime;
 
