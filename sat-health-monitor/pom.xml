@@ -12,31 +12,12 @@
     <artifactId>sat-health-monitor</artifactId>
 
     <dependencies>
-        <!-- Nacos Discovery -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
-        </dependency>
-        <!-- Nacos Config -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
-        </dependency>
-        <!-- Feign -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-openfeign</artifactId>
-        </dependency>
-        <!-- Feign Okhttp -->
-        <dependency>
-            <groupId>io.github.openfeign</groupId>
-            <artifactId>feign-okhttp</artifactId>
-        </dependency>
         <!-- Sat Common -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-common</artifactId>
         </dependency>
+
         <!-- Dynamic DataSource -->
         <dependency>
             <groupId>com.baomidou</groupId>
@@ -54,7 +35,8 @@
             <version>5.2.7</version>
         </dependency>
     </dependencies>
-     <build>
+
+    <build>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

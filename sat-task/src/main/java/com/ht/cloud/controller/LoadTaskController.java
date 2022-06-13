@@ -1,11 +1,18 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import javax.servlet.http.HttpServletRequest;
-
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.LoadAttributeBo;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BCaretakerPlanManaage;
+import com.ht.cloud.entity.BLoadParamInfo;
+import com.ht.cloud.entity.BLoadPlan;
+import com.ht.cloud.entity.BLoadTask;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.vo.SLoadPlanVo;
+import com.ht.cloud.vo.SLoadTaskVo;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
@@ -15,34 +22,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.LoadAttributeBo;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BCaretakerPlanManaage;
-import com.ht.cloud.entity.BLoadParamInfo;
-import com.ht.cloud.entity.BLoadPlan;
-import com.ht.cloud.entity.BLoadTask;
-import com.ht.cloud.enums.ApprovalStatusEnum;
-import com.ht.cloud.enums.DemandTypeEnum;
-import com.ht.cloud.enums.ErrorResponseEnum;
-import com.ht.cloud.enums.FunctionTypeEnum;
-import com.ht.cloud.enums.LoadPlanAttributeEnum;
-import com.ht.cloud.enums.LoadPlanStatusEnum;
-import com.ht.cloud.enums.LoadTaskAttributeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.IBCaretakerPlanManaageService;
-import com.ht.cloud.service.IBLoadParamInfoService;
-import com.ht.cloud.service.IBLoadPlanService;
-import com.ht.cloud.service.IBLoadTaskService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.vo.SLoadPlanVo;
-import com.ht.cloud.vo.SLoadTaskVo;
+import javax.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 
 @RestController
 @RequestMapping("/loadTask")
 public class LoadTaskController {
+    @Autowired
+    private SatAuthUserFeignService satAuthUserFeignService;
 
     @Autowired
     private IBLoadTaskService loadTaskService;
@@ -111,7 +101,7 @@ public class LoadTaskController {
         BeanUtils.copyProperties(data, etyInfo);
 
         //####创建人获取
-        etyInfo.setInsertBy(AuthUtil.getUserInfo(request).getId());
+        etyInfo.setInsertBy(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
         etyInfo.setInsertTime(LocalDateTime.now());
         etyInfo.setStatus(ApprovalStatusEnum.CONFIRM.getCode());
 
@@ -191,7 +181,7 @@ public class LoadTaskController {
             return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED);
         }
         etyInfo.setStatus(data.getStatus());
-        etyInfo.setUpdateBy(AuthUtil.getUserInfo(request).getId());
+        etyInfo.setUpdateBy(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
         etyInfo.setUpdateTime(LocalDateTime.now());
         BCaretakerPlanManaage planInfo = new BCaretakerPlanManaage();
         planInfo.setPlanId(etyInfo.getId());

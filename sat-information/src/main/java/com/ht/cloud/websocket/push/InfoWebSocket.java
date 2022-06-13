@@ -1,41 +1,25 @@
 package com.ht.cloud.websocket.push;
 
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import javax.websocket.OnClose;
-import javax.websocket.OnError;
-import javax.websocket.OnMessage;
-import javax.websocket.OnOpen;
-import javax.websocket.Session;
-import javax.websocket.server.PathParam;
-import javax.websocket.server.ServerEndpoint;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.context.annotation.Scope;
-import org.springframework.stereotype.Component;
-
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.WebSocketClientInfo;
-import com.ht.cloud.websocket.config.SatEndpointConfigure;
-
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+
+import javax.websocket.*;
+import javax.websocket.server.PathParam;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @program: SatManager
@@ -55,7 +39,8 @@ public class InfoWebSocket {
 
     // concurrent包的线程安全Map，用来存放每种消费类型客户端对应的infoWebSocketSet 集合
     private static ConcurrentHashMap<String, CopyOnWriteArraySet<InfoWebSocket>> webSocketMap =
-        new ConcurrentHashMap<>();
+            new ConcurrentHashMap<>();
+
     static {
         // 初始化Map
         for (WebSocketPushEnum enums : WebSocketPushEnum.values()) {
@@ -99,8 +84,7 @@ public class InfoWebSocket {
     /**
      * 收到客户端消息后调用的方法
      *
-     * @param message
-     *            客户端发送过来的消息
+     * @param message 客户端发送过来的消息
      */
     @OnMessage
     public void onMessage(String message, Session session) {
@@ -111,12 +95,12 @@ public class InfoWebSocket {
             sendMessage("message 格式错误");
             return;
         }
-        WebSocketPushEnum pushEnum =  WebSocketPushEnum.getEnum(info.getType());
+        WebSocketPushEnum pushEnum = WebSocketPushEnum.getEnum(info.getType());
         /* 来自WebSocket的心跳包，暂不进行打印或者处理 */
         if (!WebSocketPushEnum.HEART.equals(pushEnum)) {
             // 先移除掉之前的对象，避免重复添加到不同类型
-            if (StringUtils.isNotEmpty(clientInfo.getType())  && !clientInfo.getType().equals(info.getType())  
-                && ObjectUtils.isNotEmpty(getWebsocketSet())) {
+            if (StringUtils.isNotEmpty(clientInfo.getType()) && !clientInfo.getType().equals(info.getType())
+                    && ObjectUtils.isNotEmpty(getWebsocketSet())) {
                 getWebsocketSet().remove(this);
             }
             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
@@ -142,8 +126,8 @@ public class InfoWebSocket {
         }
         sendMessage("success");
     }
-    
-    
+
+
     private boolean handleOtherPush(WebSocketClientInfo info) {
         clientInfo.getParamsSet().clear();
         clientInfo.getParamsSet().add(info.getParams());
@@ -151,19 +135,19 @@ public class InfoWebSocket {
     }
 
     private boolean handleParamPush(WebSocketClientInfo info) {
-        if(WebSocketPushEnum.INSTRUCTION.getType().equals(info.getType()) || info.getClearParams()) {
+        if (WebSocketPushEnum.INSTRUCTION.getType().equals(info.getType()) || info.getClearParams()) {
             clientInfo.getParamsSet().clear();
-        }else {
+        } else {
             String[] parsms = info.getParams().split(SystemGlobalConstant.COMMA);
             if (null != parsms && parsms.length > 0) {
                 clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
-                try{
+                try {
                     final InfoWebSocket pushSocket = this;
-                    CachedThreadPoolSingleton.getInstance().execute(()->{
-                        pushLastParam(pushSocket,parsms);
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        pushLastParam(pushSocket, parsms);
                     });
-                }catch (Exception e) {
-                    log.info("首次推送参数数据失败",e);
+                } catch (Exception e) {
+                    log.info("首次推送参数数据失败", e);
                 }
             }
         }
@@ -171,14 +155,14 @@ public class InfoWebSocket {
     }
 
     private void pushLastParam(InfoWebSocket pushSocket, String[] parsms) {
-        Map<Object, Object> paramMap =  ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
+        Map<Object, Object> paramMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
         for (int index = 0; index < parsms.length; index++) {
-            String paramKey  = parsms[index];
-            if(!pushSocket.getSession().isOpen()) {
+            String paramKey = parsms[index];
+            if (!pushSocket.getSession().isOpen()) {
                 break;
             }
             Object dataObj = paramMap.get(paramKey);
-            if(null != dataObj) {
+            if (null != dataObj) {
                 sendMessage(dataObj.toString());
             }
         }
@@ -186,9 +170,9 @@ public class InfoWebSocket {
 
     private boolean handleUserPush(WebSocketClientInfo info) {
         try {
-            SUser user = AuthUtil.getUserInfo(info.getParams());
+            SUser user = ServiceUtil.util.satAuthUserFeignService.getUserInfo(info.getParams());
             clientInfo.getParamsSet().add(user.getId().toString());
-            log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
+            log.info("{} 用户ID=====》》》{}", user.getNickname(), user.getId());
         } catch (Exception e) {
             log.error("token 错误 !!!!!!!!");
             sendMessage("token 错误 !!!!!!!!");
@@ -208,9 +192,8 @@ public class InfoWebSocket {
 
     /**
      * 推送信息到客户端
-     * 
-     * @param message
-     *            信息内容
+     *
+     * @param message 信息内容
      */
     public void sendMessage(String message) {
         try {
@@ -242,8 +225,8 @@ public class InfoWebSocket {
             for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
                 WebSocketMessage message = messageList.get(index);
                 /*发送途中发现客户端断开连接,后面的直接跳过*/
-                if(!infoWebSocket.getSession().isOpen()
-                    || StringUtils.isEmpty(message.getContent())) {
+                if (!infoWebSocket.getSession().isOpen()
+                        || StringUtils.isEmpty(message.getContent())) {
                     break;
                 }
                 Set<String> paramSet = infoWebSocket.getClientInfo().getParamsSet();
@@ -258,7 +241,7 @@ public class InfoWebSocket {
 
     /**
      * 查询2个set是否有交集
-     * 
+     *
      * @param set1
      * @param set2
      * @return true or false

@@ -1,24 +1,8 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.RRolePermissionBO;
@@ -27,36 +11,17 @@ import com.ht.cloud.dto.UserRoleDTO;
 import com.ht.cloud.dto.role.QueryRoleDTO;
 import com.ht.cloud.dto.role.RoleAssignDTO;
 import com.ht.cloud.dto.role.RoleDTO;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RRole;
-import com.ht.cloud.entity.RRoleParam;
-import com.ht.cloud.entity.RRolePermission;
-import com.ht.cloud.entity.RRoleResource;
-import com.ht.cloud.entity.RUserRole;
-import com.ht.cloud.entity.SPermission;
-import com.ht.cloud.entity.SRole;
-import com.ht.cloud.entity.SRoleTemplate;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.UserStatusEnum;
-//import com.ht.cloud.lifecycle.RunAtStart;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRRolePermissionService;
-import com.ht.cloud.service.IRRoleResourceService;
-import com.ht.cloud.service.IRRoleService;
-import com.ht.cloud.service.IRUserRoleService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISRoleService;
-import com.ht.cloud.service.ISRoleTemplateService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.SelectVo;
-
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -330,11 +295,11 @@ public class RoleController {
         Map<Long,String>  roleMap  = allRoleList.stream().collect(Collectors.toMap(RRole::getTemplateId, RRole::getRoleName,(v1,v2)->v1));
         List<Long> headerIdList = roleGroupMap.keySet().stream().collect(Collectors.toList());
         headerIdList.sort(Comparator.comparing(a -> a));
-        List<SelectVo> allSelect = new ArrayList<>();
+        List<SelectVO> allSelect = new ArrayList<>();
         headerIdList.forEach(roleId->{
-            SelectVo mainSeVo = new SelectVo(roleMap.get(roleId),roleId.toString());
+            SelectVO mainSeVo = new SelectVO(roleMap.get(roleId), roleId.toString());
             roleGroupMap.get(roleId).forEach(item->{
-                mainSeVo.getChildren().add(new SelectVo(satMap.get(item.getSatelliteId()),"ROLE"+item.getId()));
+                mainSeVo.getChildren().add(new SelectVO(satMap.get(item.getSatelliteId()), "ROLE" + item.getId()));
             });
             allSelect.add(mainSeVo);
         });

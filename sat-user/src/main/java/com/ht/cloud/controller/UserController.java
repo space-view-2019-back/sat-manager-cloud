@@ -1,35 +1,11 @@
 package com.ht.cloud.controller;
 
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
-
-import org.apache.commons.beanutils.ConvertUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ZipUtil;
+import cn.hutool.crypto.digest.BCrypt;
 import com.alibaba.druid.util.StringUtils;
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -37,56 +13,31 @@ import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.dto.user.UserDTO;
-import com.ht.cloud.entity.BConstellation;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.DEnumerate;
-import com.ht.cloud.entity.RRolePermission;
-import com.ht.cloud.entity.RUserApplication;
-import com.ht.cloud.entity.RUserParamPermission;
-import com.ht.cloud.entity.RUserRole;
-import com.ht.cloud.entity.RUserSatellite;
-import com.ht.cloud.entity.RUserSubscribe;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.entity.SRole;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
-import com.ht.cloud.service.IBConstellationService;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRRolePermissionService;
-import com.ht.cloud.service.IRUserApplicationService;
-import com.ht.cloud.service.IRUserParamPermissionService;
-import com.ht.cloud.service.IRUserRoleService;
-import com.ht.cloud.service.IRUserSatelliteService;
-import com.ht.cloud.service.IRUserSubscribeService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISRoleService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.DingDingUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.lifecycle.RunAtStart;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DepartmentInfoVo;
-import com.ht.cloud.vo.SelectVo;
-
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
-import cn.hutool.crypto.digest.BCrypt;
-import cn.hutool.http.HttpUtil;
+import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.beanutils.ConvertUtils;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -94,7 +45,13 @@ import lombok.extern.slf4j.Slf4j;
 @RefreshScope
 public class UserController {
     @Autowired
+    private SatAuthUserFeignService satAuthUserFeignService;
+
+    @Autowired
     private IRedisService redisService;
+
+    @Autowired
+    private RocketMQTemplate rocketMQTemplate;
 
     @Autowired
     private ISUserService userService;
@@ -112,6 +69,12 @@ public class UserController {
     private IBParamService paramService;
 
     @Autowired
+    private ISServiceLogService logService;
+
+    @Autowired
+    private IBInstructionService instructionService;
+
+    @Autowired
     private ISMenuService menuService;
 
     @Autowired
@@ -127,53 +90,92 @@ public class UserController {
     private IBPackageService packageService;
 
     @Autowired
-    IRUserApplicationService userApplicationService;
+    private RunAtStart start;
 
     @Autowired
-    IRUserSatelliteService userSatelliteService;
+    private IRUserApplicationService userApplicationService;
 
     @Autowired
-    IDEnumerateService enumerateService;
+    private IRUserSatelliteService userSatelliteService;
 
     @Autowired
-    IRUserSubscribeService subscribeService;
+    private IDEnumerateService enumerateService;
+
+    @Autowired
+    private IRUserSubscribeService subscribeService;
 
     /**
      * 登录
      */
     @RequestMapping("/login")
-    public Object login(SUser user) {
-        List<SUser> userList = userService.lambdaQuery()
-                .eq(SUser::getUsername, user.getUsername())
-                .eq(SUser::getStatus, 1).list();
-        if (CollectionUtil.isEmpty(userList)) {
-            return CommonResponse.error("用户不存在或已被禁用！");
+    public CommonResponse<SUser> login(@RequestBody SUser user) {
+        /* 入参校验 */
+        String username = user.getUsername();
+        String password = user.getPassword();
+        if (ObjectUtil.isNull(username)) {
+            return CommonResponse.error("账户账号为空！");
         }
-        user.setId(userList.get(0).getId());
-        return userService.login(user);
+        if (ObjectUtil.isNull(password)) {
+            return CommonResponse.error("账户密码为空！");
+        }
+
+        /* 获取用户列表 */
+        List<SUser> userList = this.userService
+                .lambdaQuery()
+                .eq(SUser::getUsername, username)
+                .list();
+
+        /* 判断用户是否存在与用户状态 */
+        if (CollectionUtil.isEmpty(userList)) {
+            return CommonResponse.error("账户不存在！");
+        }
+        user = userList.get(0);
+        switch (user.getStatus()) {
+            case ENABLED:
+                // do nothing
+                break;
+            case DISABLED:
+                return CommonResponse.error("账户已被禁用！");
+            case RISKY:
+                return CommonResponse.error("账户处于高风险状态！");
+            case REVIEWING:
+                return CommonResponse.error("账户审核中！");
+            default:
+                return CommonResponse.error("账户状态异常！");
+        }
+
+        /* 校验用户密码 */
+        boolean isValid = BCrypt.checkpw(password, user.getPassword());
+        if (!isValid) {
+            return CommonResponse.error("用户密码错误！若遗忘密码请联系管理员！");
+        }
+
+        /* 记录用户登录日志 */
+        Long userId = user.getId();
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统");
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
+        rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+
+        /* 返回用户信息 */
+        user.setPassword("");
+        return CommonResponse.success(user);
     }
 
     /**
      * 创建新用户
      *
      * @param user 用户信息
-     * @return
      */
-    @RequestMapping(value = "/register", method = RequestMethod.POST)
+    @PostMapping(value = "/register")
     public CommonResponse<SUser> register(SUser user) {
-        user = userService.register(user);
-        if (user == null) {
-            return CommonResponse.error("用户创建失败，已存在用户名相同的用户！");
-        }
-        return CommonResponse.success(user);
+        return CommonResponse.success();
     }
-    
-    
+
     @RequestMapping("/getPlatToken")
     public CommonResponse<Object> getPlatToken(HttpServletRequest request) {
-        DEnumerate reqEnumCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
-        if(ObjectUtil.isEmpty(reqEnumCfg)) {
-            return  CommonResponse.error("数据平台配置错误");
+        /*DEnumerate reqEnumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
+        if (ObjectUtil.isEmpty(reqEnumCfg)) {
+            return CommonResponse.error("数据平台配置错误");
         }
         String roken = AuthUtil.getUserToken(request);
         //数据平台内置签名
@@ -190,13 +192,13 @@ public class UserController {
             String reqRet = HttpUtil.post(reqEnumCfg.getValue(), paramMap);
             JSONObject jsonObj = JSONObject.parseObject(reqRet);
             return CommonResponse.success(jsonObj.getJSONObject("info").getString("token"));
-        }catch (Exception e) {
-           log.error(e.getMessage(),e);
-        }
-        return  CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }*/
+        return CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
     }
-    
-    
+
+
     /**
      * 查询当前登录用户的信息
      *
@@ -206,8 +208,8 @@ public class UserController {
     @GetMapping("/getUserInfo")
     public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
         /* 获取当前用户 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
-        SUser curUser = userService.lambdaQuery().select(SUser::getNickname,SUser::getUsername).eq(SUser::getId, userId).one();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        SUser curUser = userService.lambdaQuery().select(SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
         return CommonResponse.success(curUser);
     }
 
@@ -219,7 +221,7 @@ public class UserController {
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
         return CommonResponse.success(userService.listPage(query));
     }
-    
+
     /**
      * 通过手机号获取部门信息
      */
@@ -228,17 +230,17 @@ public class UserController {
         //通过钉钉API用手机号获取到部门的信息
         return CommonResponse.success(DingDingUtil.dingUtil.getDingDingUserInfo(mobile));
     }
-    
+
     /**
      * 获取用户来源列表
      */
     @GetMapping(value = "/getUserSourceList")
-    public CommonResponse<List<SelectVo>> getUserSourceList() {
-        List<SelectVo> ret = new ArrayList<>();
-        List<String> srcList =  userService.getUserSourceList();
-        if(CollectionUtil.isNotEmpty(srcList)) {
-            srcList.forEach(item->{
-               ret.add(new SelectVo(item, item)); 
+    public CommonResponse<List<SelectVO>> getUserSourceList() {
+        List<SelectVO> ret = new ArrayList<>();
+        List<String> srcList = userService.getUserSourceList();
+        if (CollectionUtil.isNotEmpty(srcList)) {
+            srcList.forEach(item -> {
+                ret.add(new SelectVO(item, item));
             });
         }
         return CommonResponse.success(ret);
@@ -253,17 +255,17 @@ public class UserController {
         Long userId = operUser.getId();
         SUser user = new SUser();
         if (ObjectUtil.isEmpty(userId)) { // 新建用户
-            BeanUtil.copyProperties(operUser,user);
+            BeanUtil.copyProperties(operUser, user);
             user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
             user.setCreateTime(LocalDateTime.now());
             user.setStatus(UserStatusEnum.ENABLED);
             userService.save(user);
-        } else { 
-            user =  userService.getById(userId);
-            if(ObjectUtil.isEmpty(user)) {
+        } else {
+            user = userService.getById(userId);
+            if (ObjectUtil.isEmpty(user)) {
                 return CommonResponse.error("ID错误");
             }
-            BeanUtil.copyProperties(operUser,user,"password");
+            BeanUtil.copyProperties(operUser, user, "password");
             // 修改用户
             if (StrUtil.isNotEmpty(operUser.getPassword())) {
                 user.setPassword(new BCryptPasswordEncoder().encode(operUser.getPassword()));
@@ -271,7 +273,7 @@ public class UserController {
             this.userService.updateById(user);
         }
         /* 推送至日志MQ */
-        Long operUserId = AuthUtil.getUserInfo(request).getId();// 获取此时操作的用户ID
+        Long operUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();// 获取此时操作的用户ID
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
@@ -289,7 +291,7 @@ public class UserController {
         /* 删除用户 */
         userService.lambdaUpdate().eq(SUser::getId, userId).remove();
         //获取此时操作的用户ID
-        Long operUserId = AuthUtil.getUserInfo(request).getId();
+        Long operUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         UserLogInfoBO logInfo = new UserLogInfoBO(userId, user.getNickname(), LocalDateTime.now(), "删除成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, userId, null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
@@ -308,7 +310,7 @@ public class UserController {
     public CommonResponse resetPassword(String oldPassword, String newPassword, HttpServletRequest request) {
         // 先匹配旧密码是否正确
         // 不正确则返回信息,正确则加密新密码入库
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         boolean ifRight = BCrypt.checkpw(oldPassword, user.getPassword());
         if (ifRight) {
@@ -377,7 +379,7 @@ public class UserController {
      */
     @RequestMapping("/isPass")
     public CommonResponse<Object> isPass(HttpServletRequest request, String url) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<SMenu> menuList = menuService.getMenuByUserId(userId);
         /* 白名单用户直接放行 */
         String menuWhiteListJson = this.enumerateService.getValue("menuWhiteList");
@@ -420,7 +422,7 @@ public class UserController {
         SUser user = userService.getById(id);
         UserStatusEnum newStatus = UserStatusEnum.ENABLED.equals(user.getStatus()) ? UserStatusEnum.ENABLED : UserStatusEnum.DISABLED;
         userService.lambdaUpdate().eq(SUser::getId, id).set(SUser::getStatus, newStatus).update();
-        Long operUserId = AuthUtil.getUserInfo(request).getId();
+        Long operUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         UserLogInfoBO logInfo = new UserLogInfoBO(id, user.getNickname(), LocalDateTime.now(), "启用/禁用用户");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
@@ -434,7 +436,7 @@ public class UserController {
     @RequestMapping(value = "/queryAuthedSatelliteGroup")
     public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatelliteGroup(HttpServletRequest request) {
         /* 获取用户id */
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
 
         /* 获取用户拥有的卫星id权限 */
         Set<Long> satelliteIds = this.userParamPermissionService.lambdaQuery()
@@ -475,7 +477,7 @@ public class UserController {
     @PostMapping(value = "/queryAuthedParamGroup")
     public CommonResponse<?> queryAuthedParamGroup(HttpServletRequest request, Long satelliteId) {
         /* 获取用户拥有的参数权限 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Set<Long> authedParamIds = this.userParamPermissionService.lambdaQuery()
                 .eq(RUserParamPermission::getUserId, userId)
                 .eq(satelliteId != null, RUserParamPermission::getSatelliteId, satelliteId)
@@ -571,7 +573,7 @@ public class UserController {
      */
     @RequestMapping("/userapplication")
     public CommonResponse userapplication(String applicationStr, HttpServletRequest request) {
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserApplication> applications = JacksonUtil.jsonToList(applicationStr, RUserApplication.class);
         for (RUserApplication application : applications) {
             RUserApplication userApplication = new RUserApplication();
@@ -598,7 +600,7 @@ public class UserController {
             application.setExamineTime(LocalDateTime.now());
             application.setExamineDesc(desc);
             application.setStatus(status);
-            application.setExamineUserId(AuthUtil.getUserInfo(request).getId());
+            application.setExamineUserId(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
             //管理员通过,保存用户数据
             if (2 == status) {
                 //保存用户申请数据
@@ -621,7 +623,7 @@ public class UserController {
                 roleIds.forEach(roleId -> {
                     List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, application.getUserId()).eq(RUserRole::getRoleId, roleId)
 //                        .eq(RUserRole::getSatelliteId, application.getSatelliteId())
-                        .list();
+                            .list();
                     if (0 == userRoleList.size()) {
 //                        RUserRole userRole = new RUserRole();
 //                        userRole.setRoleId(roleId);

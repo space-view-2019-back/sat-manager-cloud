@@ -1,37 +1,24 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRUserPermissionService;
-import com.ht.cloud.service.ISRoleTemplateService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.vo.SelectVo;
+import com.ht.cloud.service.*;
+import com.ht.cloud.vo.SelectVO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/param")
@@ -92,8 +79,8 @@ public class ParamController {
         }
         if(ObjectUtil.isNotEmpty(roleId) && ObjectUtil.isNotEmpty(roleTemplateService.getById(roleId)) ) {
             queryRole = true;
-        } 
-        List<SelectVo> satelliteInfoSelect = new ArrayList<>();
+        }
+        List<SelectVO> satelliteInfoSelect = new ArrayList<>();
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
@@ -104,21 +91,21 @@ public class ParamController {
         List<Long>  satIdList =  satList.stream().map(item->item.getId()).collect(Collectors.toList());
         Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
-        idBSatelliteMap.forEach((satId,satEty)->{
-            List<BPackage> pckList =  satIdPkgsMap.get(satEty.getId());
-            if(CollectionUtil.isEmpty(pckList)) {
+        idBSatelliteMap.forEach((satId,satEty)-> {
+            List<BPackage> pckList = satIdPkgsMap.get(satEty.getId());
+            if (CollectionUtil.isEmpty(pckList)) {
                 return;
             }
-            Map<String,SelectVo> pckSelectMap = new HashMap<>();
-            SelectVo satVo =   new SelectVo(satEty.getCnName(),satEty.getId().toString());
+            Map<String, SelectVO> pckSelectMap = new HashMap<>();
+            SelectVO satVo = new SelectVO(satEty.getCnName(), satEty.getId().toString());
             Map<String, BPackage> pkgCodeBPkgMap = pckList.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
-            pckList.forEach(pckEty->{
-                SelectVo packVo =   new SelectVo(pckEty.getPkgCode()+pckEty.getPkgDesc(), pckEty.getId());
+            pckList.forEach(pckEty -> {
+                SelectVO packVo = new SelectVO(pckEty.getPkgCode() + pckEty.getPkgDesc(), pckEty.getId());
                 pckSelectMap.put(packVo.getLabel(), packVo);
                 satVo.getChildren().add(packVo);
             });
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
-            if(CollectionUtil.isEmpty(paramList)) {
+            if (CollectionUtil.isEmpty(paramList)) {
                 return;
             }
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
@@ -126,7 +113,7 @@ public class ParamController {
                 BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
                 if (bPackage == null) {
                     String label = pkgCode + "_未知包";
-                    SelectVo unPackVo =   new SelectVo(label, label);
+                    SelectVO unPackVo = new SelectVO(label, label);
                     pckSelectMap.put(unPackVo.getLabel(), unPackVo);
                     return unPackVo.getLabel();
                 }
@@ -143,7 +130,7 @@ public class ParamController {
                             }else if(userRemoveParamSet.contains(paramKey)) {
                                 status = 2;
                             }
-                            return new SelectVo(param.getParaCode()+param.getParaName(),paramKey,status);   
+                            return new SelectVO(param.getParaCode() + param.getParaName(), paramKey, status);
                         }).collect(Collectors.toList()));
                 }
             });

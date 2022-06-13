@@ -1,29 +1,8 @@
 package com.ht.cloud.controller;
 
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import javax.servlet.http.HttpServletRequest;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.Streams.ArrayCollector;
-import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ZipUtil;
 import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
@@ -33,40 +12,16 @@ import com.ht.cloud.bo.HttpMessage;
 import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BCaretakerPlanManaage;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.BProviderServiceNotify;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.SScheduleJob;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InsSendTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
-import com.ht.cloud.service.IBCaretakerPlanManaageService;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBProviderServiceNotifyService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISRoleService;
-import com.ht.cloud.service.ISScheduleJobService;
-import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
-import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatAuthUserFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.AuthUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanCustomBlockVo;
 import com.ht.cloud.vo.TaskPlanDetailVo;
@@ -74,11 +29,17 @@ import com.ht.cloud.vo.TaskPlanVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyDetailVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVo;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyVo;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.Streams.ArrayCollector;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
+import javax.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 测控计划Controller
@@ -87,6 +48,8 @@ import cn.hutool.core.util.ZipUtil;
 @RestController
 @RequestMapping("/telemetryPlan")
 public class TelemetryPlanController {
+    @Autowired
+    private SatAuthUserFeignService satAuthUserFeignService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
@@ -145,7 +108,7 @@ public class TelemetryPlanController {
         }
         // 从缓存中拿取所有的卫星缓存
         StringBuffer info = new StringBuffer();
-        Long curUserId = AuthUtil.getUserInfo(request).getId();
+        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
         Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
         List<SUser> userList = userService.getUserByRoleId(roleId);
@@ -154,7 +117,7 @@ public class TelemetryPlanController {
         for (int index = 0; index < taskPlanList.size(); index++) {
             TaskPlanVo taskPlan = taskPlanList.get(index);
             final int fIndex = index + 1;
-            BSatellite satellite  = satelliteService.getById(taskPlan.getSatelliteId());
+            BSatellite satellite = satelliteService.getById(taskPlan.getSatelliteId());
             if (null == satellite) {
                 info.append(String.format("序号：%s , 卫星ID错误【%s】\r\n", fIndex, taskPlan.getSatelliteId()));
                 continue;
@@ -348,12 +311,12 @@ public class TelemetryPlanController {
     @RequestMapping("/update")
     public CommonResponse<Object> update(HttpServletRequest request, @RequestBody TaskPlanVo taskPlan) {
         // 从缓存中拿取所有的卫星缓存
-        Long curUserId = AuthUtil.getUserInfo(request).getId();
+        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
         Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
         List<SUser> userList = userService.getUserByRoleId(roleId);
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
-        BSatellite satellite  = satelliteService.getById(taskPlan.getSatelliteId());
+        BSatellite satellite = satelliteService.getById(taskPlan.getSatelliteId());
         /*校验参数准确性*/
         if (null == satellite) {
             return CommonResponse.error((String.format("卫星ID错误【%s】", taskPlan.getSatelliteId())));
@@ -437,7 +400,7 @@ public class TelemetryPlanController {
         Long[] planIds = planList.stream().map(BTelemetryPlan::getId).collect(new ArrayCollector<Long>(Long.class));
         //移除旧过境通报任务
         removeScheduleJobByPlanId(planIds);
-        Long curUserId = AuthUtil.getUserInfo(request).getId();
+        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         BSatellite satellite = satelliteService.getById(ety.getSatelliteId());
         saveScheduleJob(ety, satellite, curUserId);
 
@@ -582,15 +545,15 @@ public class TelemetryPlanController {
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         return CommonResponse.success(dataList);
     }
-    
+
     @RequestMapping(value = "/getUploadInstructions", method = RequestMethod.POST)
     public CommonResponse<Object> getUploadInstructions(@RequestParam(required = true) Long satelliteId) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId,
-                    RTelemetryPlanInstruction::getDescription,
-                    RTelemetryPlanInstruction::getContent,
-                    RTelemetryPlanInstruction::getSendStatus,
-                    RTelemetryPlanInstruction::getSendDesc)
+                        RTelemetryPlanInstruction::getDescription,
+                        RTelemetryPlanInstruction::getContent,
+                        RTelemetryPlanInstruction::getSendStatus,
+                        RTelemetryPlanInstruction::getSendDesc)
                 .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
                 .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
@@ -620,7 +583,7 @@ public class TelemetryPlanController {
         boolean isCreate = ObjectUtil.isNull(planInsId);
 
         /* 设置指令操作人 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         planInstruction.setInsertUserId(userId);
 
         if (isCreate) {
@@ -664,48 +627,49 @@ public class TelemetryPlanController {
 
     /**
      * 保存数据上注指令
+     *
      * @param request
      * @param planInstruction
      * @return
      */
     @RequestMapping("/saveUploadInstruction")
     public CommonResponse<?> saveUploadInstructions(HttpServletRequest request, @RequestBody RTelemetryPlanInstruction planInstruction) {
-        if(ObjectUtil.isEmpty(planInstruction.getSatelliteId())) {
+        if (ObjectUtil.isEmpty(planInstruction.getSatelliteId())) {
             return CommonResponse.error("卫星ID必传");
         }
-        if(ObjectUtil.isEmpty(planInstruction.getInstructionId())) {
+        if (ObjectUtil.isEmpty(planInstruction.getInstructionId())) {
             return CommonResponse.error("指令ID必传");
         }
         BInstruction instruction = instructionService.getById(planInstruction.getInstructionId());
-        if(ObjectUtil.isEmpty(instruction)) {
-            return CommonResponse.error("指令不存在："+planInstruction.getInstructionId());
+        if (ObjectUtil.isEmpty(instruction)) {
+            return CommonResponse.error("指令不存在：" + planInstruction.getInstructionId());
         }
         /* 设置指令操作人 */
-        Long userId = AuthUtil.getUserInfo(request).getId();
+        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         planInstruction.setInsertUserId(userId);
         // 自动添加指令到头部
-        RTelemetryPlanInstruction lastIns  = this.planInstructionService.lambdaQuery()
+        RTelemetryPlanInstruction lastIns = this.planInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getSort)
-                .eq(RTelemetryPlanInstruction::getSatelliteId,planInstruction.getSatelliteId())
-                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
-                .eq(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.HANDLE_WAITING.getStatus())
+                .eq(RTelemetryPlanInstruction::getSatelliteId, planInstruction.getSatelliteId())
+                .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
+                .eq(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_WAITING.getStatus())
                 .orderByAsc(RTelemetryPlanInstruction::getSort)
                 .last("limit 1 offset 0")
                 .one();
         int lastSort = 0;
         if (ObjectUtil.isNotEmpty(lastIns)) {
-            lastSort =lastIns.getSort();
-        }else {
+            lastSort = lastIns.getSort();
+        } else {
             lastSort = planInstructionService.lambdaQuery()
-                .eq(RTelemetryPlanInstruction::getInstructionSendType,InsSendTypeEnum.UPLOAD_SEND.getType())
-                .eq(RTelemetryPlanInstruction::getSatelliteId,planInstruction.getSatelliteId())
-                .count();
+                    .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
+                    .eq(RTelemetryPlanInstruction::getSatelliteId, planInstruction.getSatelliteId())
+                    .count();
         }
         planInstruction.setInstructionType(instruction.getType());
         planInstruction.setDescription(instruction.getName());
         planInstruction.setContent(instruction.getContent());
         planInstruction.setInstructionId(instruction.getId());
-        this.planInstructionService.updateUploadInstructionSort(planInstruction.getSatelliteId(),lastSort);
+        this.planInstructionService.updateUploadInstructionSort(planInstruction.getSatelliteId(), lastSort);
         planInstruction.setSort(lastSort);
         planInstruction.setInsertTime(LocalDateTime.now());
         /* 创建圈次指令 */
@@ -716,7 +680,7 @@ public class TelemetryPlanController {
         this.planInstructionService.save(planInstruction);
         return CommonResponse.success();
     }
-    
+
     /**
      * 删除圈次指令
      *
@@ -726,7 +690,7 @@ public class TelemetryPlanController {
     public CommonResponse<?> removePlanIns(Long planInsId) {
         /* 获取原指令信息 */
         RTelemetryPlanInstruction planInstruction = this.planInstructionService.getById(planInsId);
-        if(ObjectUtil.isEmpty(planInstruction)) {
+        if (ObjectUtil.isEmpty(planInstruction)) {
             return CommonResponse.error("圈次指令不存在");
         }
         Integer sendStatus = planInstruction.getSendStatus();

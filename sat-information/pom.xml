@@ -10,38 +10,24 @@
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>sat-information</artifactId>
-    
+
     <properties>
         <orekit.version>10.2</orekit.version>
     </properties>
 
     <dependencies>
-        <!-- Nacos Discovery -->
+        <!-- Sat Common -->
         <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>sat-common</artifactId>
         </dependency>
-        <!-- Nacos Config -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
-        </dependency>
-        <!-- Feign -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-openfeign</artifactId>
-        </dependency>
-        <!-- Feign Okhttp -->
-        <dependency>
-            <groupId>io.github.openfeign</groupId>
-            <artifactId>feign-okhttp</artifactId>
-        </dependency>
+
         <!--WebSocket-->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
-        
+
         <dependency>
             <groupId>org.orekit</groupId>
             <artifactId>orekit</artifactId>
@@ -49,33 +35,21 @@
             <type>jar</type>
             <optional>false</optional>
         </dependency>
-        
-		<dependency>
-	      <groupId>com.jcraft</groupId>
-	      <artifactId>jsch</artifactId>
-	    </dependency>
-	    
-	    <!--用于生成图片  -->
-		<dependency>
-		    <groupId>org.jfree</groupId>
-		    <artifactId>jfreechart</artifactId>
-		    <version>1.0.19</version>
-		</dependency>
-		
-		<dependency>
-	    <groupId>commons-net</groupId>
-	    <artifactId>commons-net</artifactId>
-	    <version>3.6</version>
-	</dependency>
-		
-		 <!-- 2021-10-19 钉钉对接机器人 -->
+
+        <dependency>
+            <groupId>commons-net</groupId>
+            <artifactId>commons-net</artifactId>
+            <version>3.6</version>
+        </dependency>
+
+        <!-- 2021-10-19 钉钉对接机器人 -->
         <dependency>
             <groupId>com.aliyun</groupId>
             <artifactId>dingtalk</artifactId>
             <version>1.1.88</version>
         </dependency>
-		
- 		<!--钉钉工具包-->
+
+        <!--钉钉工具包-->
         <dependency>
             <groupId>com.taobao.top</groupId>
             <artifactId>top-api-sdk-dev</artifactId>
@@ -83,14 +57,8 @@
             <scope>system</scope>
             <systemPath>${pom.basedir}/src/main/resources/taobao-sdk-java-auto_1479188381469-20210207.jar</systemPath>
         </dependency>
-        
-        <!-- Sat Common -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>sat-common</artifactId>
-        </dependency>
-        
     </dependencies>
+
     <build>
         <plugins>
             <plugin>
