@@ -6,7 +6,6 @@ import com.ht.cloud.dao.mapper.SUserMapper;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.AuthFeignService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,9 +26,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Autowired
     SUserMapper userMapper;
-
-    @Autowired
-    AuthFeignService authFeignService;
 
     @Autowired
     IRedisService redisService;
