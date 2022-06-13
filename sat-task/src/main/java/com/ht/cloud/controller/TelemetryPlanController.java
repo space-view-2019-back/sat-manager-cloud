@@ -57,8 +57,6 @@ public class TelemetryPlanController {
     @Autowired
     private ISUserService userService;
     @Autowired
-    private IBCaretakerPlanManaageService caretakerPlanManageService;
-    @Autowired
     private IRedisService redisService;
     @Autowired
     private SatInstructionFeignService satInstructionFeignService;
@@ -193,15 +191,7 @@ public class TelemetryPlanController {
         telemetryPlanService.saveOrUpdate(ety);
         removeScheduleJobByPlanId(ety.getId());
         saveScheduleJob(ety, satellite, curUserId);
-        //手动指定运管人员
-        if (ObjectUtils.isNotEmpty(taskPlan.getCaretakerUserId())) {
-            BCaretakerPlanManaage addPlanMag = new BCaretakerPlanManaage();
-            addPlanMag.setCaretakerUserId(taskPlan.getCaretakerUserId());
-            addPlanMag.setPlanType(TaskTypeEnum.TELEMETRY_PLAN.getType());
-            addPlanMag.setPlanId(ety.getId());
-            addPlanMag.setSatelliteId(ety.getSatelliteId());
-            caretakerPlanManageService.manuallyAssignToCaretakerUser(addPlanMag);
-        }
+
         if (!CollectionUtils.isEmpty(taskPlan.getDetailList())) {
             List<Long> unRemoveInsId = new ArrayList<>();
             RTelemetryPlanInstruction lastIns = telemetryPlanInstructionService.lambdaQuery()
