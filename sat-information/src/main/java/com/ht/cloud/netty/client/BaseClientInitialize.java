@@ -38,7 +38,7 @@ public class BaseClientInitialize extends ChannelInitializer<SocketChannel> {
                 pipeline.addLast("handler", new DataTransmissionReceiveHandler(client));
             }else {
                 TelemetryReceiveHandler telReiveHandler =  new TelemetryReceiveHandler(client);
-                NettyHandlerFactory.putClient(client.getProviderTcp().getSatellite().getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getDesc(), telReiveHandler);
+                NettyHandlerFactory.putClient(client.getProviderTcp().getProviderId(),client.getProviderTcp().getSatellite().getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getDesc(), telReiveHandler);
                 pipeline.addLast("handler", new TelemetryReceiveHandler(client));
             }
         }

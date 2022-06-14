@@ -103,7 +103,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         if (null != dataInfo) {
             String redKey =
                     String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, satellite.getEnName(), InformationTypeEnum.TELEMETRY.getCode());
-            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 1L;
+            Long checkCount = ServiceUtil.util.redisService.incr(redKey, 1), countSzie = 6 * 10L;
             log.info("实时遥测 {} 出境计时 {} /{},开始时间为 {}, 当前时间 {}", satellite.getCnName(), checkCount, countSzie, dataInfo, DateUtil.formatByDefault(LocalDateTime.now()));
             if (checkCount >= countSzie) {
                 /* 减去十分钟才是真正的卫星出境时间 */

@@ -1,8 +1,8 @@
 package com.ht.cloud.netty.handler.receive;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -26,12 +26,13 @@ import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.NettyMessage;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * @program: SatManager
@@ -44,10 +45,9 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
 
     public DataTransmissionReceiveHandler(BaseClient client) {
         super(client);
-        this.telemetryReceiveHandler = NettyHandlerFactory.getClient(client.getProviderTcp().getSatellite().getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getDesc());
-
+        this.telemetryReceiveHandler = NettyHandlerFactory.getClient(client.getProviderTcp().getProviderId(),client.getProviderTcp().getSatellite().getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getDesc());
     }
-
+    
     public DataTransmissionReceiveHandler(BProviderTcp providerTcp, NettyServer server) {
         super(providerTcp);
     }
