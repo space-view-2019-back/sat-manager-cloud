@@ -31,13 +31,7 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
     IRedisService redisService;
     
     @Autowired
-    ISRoleService roleService;
-    
-    @Autowired
     IRUserRoleService userRoleService;
-    
-    @Autowired
-    IRRolePermissionService rolePermissionService;
     
     @Autowired
     ISMenuService menuService;

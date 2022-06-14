@@ -1,9 +1,23 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.crypto.digest.BCrypt;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
+
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.alibaba.druid.util.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
@@ -12,30 +26,26 @@ import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.dto.user.UserDTO;
-import com.ht.cloud.entity.SRole;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
-import com.ht.cloud.service.ISRoleService;
 import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.service.feign.SatAuthUserFeignService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DingDingUtil;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.DepartmentInfoVo;
 import com.ht.cloud.vo.SelectVO;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.spring.core.RocketMQTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.digest.BCrypt;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -50,10 +60,6 @@ public class UserController {
 
     @Autowired
     private ISUserService userService;
-
-    @Autowired
-    private ISRoleService roleService;
-
 
     /**
      * 登录
@@ -235,7 +241,8 @@ public class UserController {
      */
     @RequestMapping("/taskRemind")
     public CommonResponse<Object> taskRemind(@RequestParam Long satId, @RequestParam String satName) {
-        SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, "运管人员").one();
+        //!!!!!!!!!!!!!!!
+        /*SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, "运管人员").one();
         if (null == role) {
             return CommonResponse.error("未找到运管人员角色");
         }
@@ -255,6 +262,7 @@ public class UserController {
             msg.setMobileList(mList);
         }
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+        */
         return CommonResponse.success();
     }
 }

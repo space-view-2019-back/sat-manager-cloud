@@ -71,8 +71,6 @@ public class TelemetryPlanController {
     @Autowired
     private IRTelemetryPlanInstructionService planInstructionService;
     @Autowired
-    private ISRoleService roleService;
-    @Autowired
     private IBProviderServiceNotifyService providerServiceNotifyService;
     @Autowired
     private IBSatelliteService satelliteService;
@@ -108,7 +106,8 @@ public class TelemetryPlanController {
         StringBuffer info = new StringBuffer();
         Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
-        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+        //!!!!!!!!!!!!!!!
+        Long roleId = 1L;
         List<SUser> userList = userService.getUserByRoleId(roleId);
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         /*校验参数准确性*/
@@ -303,7 +302,9 @@ public class TelemetryPlanController {
         // 从缓存中拿取所有的卫星缓存
         Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
-        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+//        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
+        //!!!!!!!!!!!!!!!
+        Long roleId = 1L;
         List<SUser> userList = userService.getUserByRoleId(roleId);
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         BSatellite satellite = satelliteService.getById(taskPlan.getSatelliteId());

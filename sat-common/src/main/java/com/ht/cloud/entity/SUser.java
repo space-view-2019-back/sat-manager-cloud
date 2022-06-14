@@ -114,12 +114,6 @@ public class SUser implements Serializable {
     private List<Long> roleIdList;
 
     /**
-     * 用户拥有的角色
-     */
-    @TableField(exist = false)
-    private List<SRole> roleList;
-
-    /**
      * 用户拥有的参数id
      */
     @TableField(exist = false)
