@@ -16,7 +16,7 @@ spring:
           enabled: true
       routes:
         - id: websocket1
-          uri: "ws://127.0.0.1:30008/infoWebSocket" #websocket配置，直接地址使用方式1
+          uri: "wss://websocket.satmanager.qxsjcloud.com/infoWebSocket" #websocket配置，直接地址使用方式1
           predicates:
             - Path=/infoWebSocket/**
   redis:
