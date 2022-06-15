@@ -41,6 +41,12 @@
             <artifactId>oshi-core</artifactId>
             <version>5.7.0</version>
         </dependency>
+
+        <!-- netty-all -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-all</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

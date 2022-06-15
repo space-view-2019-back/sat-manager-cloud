@@ -1,11 +1,13 @@
 package com.ht.cloud.config.rocketmq;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
-import javax.annotation.PostConstruct;
-
+import cn.hutool.core.collection.CollectionUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.websocket.WebSocketSession;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -16,16 +18,9 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.websocket.WebSocketSession;
-import com.ht.cloud.websocket.push.InfoWebSocket;
-
-import cn.hutool.core.collection.CollectionUtil;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Component
@@ -36,7 +31,7 @@ public class WebSocketMsgConsumer {
 
     public void start() throws Exception {
         DefaultMQPushConsumer consumer =
-            new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
+                new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
         consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
@@ -64,17 +59,18 @@ public class WebSocketMsgConsumer {
                     try {
                         // 截取第一个字符串，判读是否为数组
                         if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-                            messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {});
+                            messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {
+                            });
                         } else {
                             WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
-                            if(null != message) {
+                            if (null != message) {
                                 messageList.add(message);
                             }
                         }
-                    }catch (Exception e) {
-                        log.error("存在推送错误的数据，跳过》》》",e);
-                     }
-                    if(CollectionUtil.isNotEmpty(messageList)) {
+                    } catch (Exception e) {
+                        log.error("存在推送错误的数据，跳过》》》", e);
+                    }
+                    if (CollectionUtil.isNotEmpty(messageList)) {
                         WebSocketSession.sendMessage(messageList);
                     }
                 }

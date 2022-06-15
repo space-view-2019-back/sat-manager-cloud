@@ -1,6 +1,7 @@
 package com.ht.cloud.satoken;
 
 import cn.dev33.satoken.context.SaHolder;
+import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.reactor.filter.SaReactorFilter;
 import cn.dev33.satoken.router.SaHttpMethod;
 import cn.dev33.satoken.router.SaRouter;
@@ -8,6 +9,7 @@ import cn.dev33.satoken.router.SaRouterStaff;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.RSAUtil;
@@ -36,7 +38,7 @@ public class SaTokenConfigure {
                 // 前置函数：在每次认证函数之前执行
                 .setBeforeAuth(obj -> {
                     // 允许跨域
-                    this.permitCors();
+                    this.allowCors();
                     // 允许预检
                     this.allowOptions();
                 })
@@ -46,7 +48,10 @@ public class SaTokenConfigure {
                     SaRouter.match("/sat-auth/user/login", "/sat-user/user/register")
                             .stop();
 
-                    // 登录校验 -- 拦截所有路由
+                    /* WebSocket鉴权 */
+                    SaRouter.match("/infoWebSocket/**", this::permitWebsocket);
+
+                    /* 登录校验 -- 拦截所有路由 */
                     SaRouter.match("/**", r -> {
                         /* 放行系统内部通过网关调用的请求 */
                         this.permitSystemRequest(r);
@@ -54,11 +59,32 @@ public class SaTokenConfigure {
                         /* 检查用户登录状态 */
                         StpUtil.checkLogin();
                     });
-
                 })
                 // 异常处理方法：每次setAuth函数出现异常时进入
                 .setError(e -> CommonResponse.error(SaResult.error(e.getMessage())))
                 ;
+    }
+
+    /**
+     * 允许WebSocket放行
+     */
+    private void permitWebsocket(SaRouterStaff r) {
+        SaRequest request = SaHolder.getRequest();
+        if (ObjectUtil.isNotNull(request.getHeader("Sec-WebSocket-Protocol"))) {
+            r.back();
+        }
+
+        String[] urlSplits = request.getRequestPath().replace("/infoWebSocket/", "").split("/");
+        /* 校验前端WebSocket传参是否有两个，链接格式：url/uuid/token */
+        if (urlSplits.length != 2) {
+            r.back();
+        }
+        /* 校验token正确性 */
+        Object loginId = StpUtil.getLoginIdByToken(urlSplits[1]);
+        if (ObjectUtil.isNull(loginId)) {
+            r.back();
+        }
+        r.stop();
     }
 
     /**
@@ -81,7 +107,7 @@ public class SaTokenConfigure {
     /**
      * 允许跨域
      */
-    private void permitCors() {
+    private void allowCors() {
         // 获取origin
         String origin = SaHolder.getRequest().getHeader("Origin");
         origin = StrUtil.isEmpty(origin) ? "*" : origin;
