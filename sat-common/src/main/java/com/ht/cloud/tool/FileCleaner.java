@@ -20,7 +20,7 @@ public class FileCleaner {
      */
     public static void main(String[] args) {
         String basePath = "D:\\WorkSpace\\ht\\sat-manager-cloud";
-        String fileRegex = ".*CaretakerLog.*";
+        String fileRegex = "JacksonConfig.*";
         List<File> files = FileUtil.listFilesDeeply(basePath, fileRegex);
 
         System.out.println(RegexUtil.test("CaretakerLogApproval", ".*CaretakerLogApproval.*"));

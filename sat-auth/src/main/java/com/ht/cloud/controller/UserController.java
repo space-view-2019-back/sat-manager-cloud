@@ -3,7 +3,7 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.stp.StpUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.service.UserFeignService;
+import com.ht.cloud.service.feign.SatUserUserFeignService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -24,14 +24,14 @@ import java.util.Map;
 public class UserController {
 
     @Autowired
-    private UserFeignService userService;
+    private SatUserUserFeignService satUserUserFeignService;
 
     /**
      * 用户登录
      */
     @PostMapping("/login")
     public CommonResponse<?> login(@RequestBody SUser user) {
-        CommonResponse<SUser> response = this.userService.login(user);
+        CommonResponse<SUser> response = this.satUserUserFeignService.login(user);
         if (!response.isStatus()) {
             return response;
         }

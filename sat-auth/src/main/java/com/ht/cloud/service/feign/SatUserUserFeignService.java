@@ -1,4 +1,4 @@
-package com.ht.cloud.service;
+package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SUser;
@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  **/
 
 @FeignClient("sat-user")
-public interface UserFeignService {
+public interface SatUserUserFeignService {
     @PostMapping("/user/login")
     CommonResponse<SUser> login(@RequestBody SUser user);
 }

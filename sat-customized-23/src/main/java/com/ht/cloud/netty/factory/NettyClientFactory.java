@@ -16,7 +16,7 @@ import java.util.List;
 public class NettyClientFactory {
 
     public static void startTcpClient() {
-        String isTestMode = ServiceUtil.serviceUtil.enumerateService.getValue("IsTestMode");
+        String isTestMode = ServiceUtil.serviceUtil.enumerateService.getByLabel("IsTestMode").getValue();
 
         List<BProviderTcp> tcpList = ServiceUtil.serviceUtil.providerTcpService.lambdaQuery()
                 .eq(BProviderTcp::getType, 3)

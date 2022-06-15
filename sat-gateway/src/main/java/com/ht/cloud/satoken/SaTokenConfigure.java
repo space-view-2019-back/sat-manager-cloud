@@ -4,9 +4,14 @@ import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.reactor.filter.SaReactorFilter;
 import cn.dev33.satoken.router.SaHttpMethod;
 import cn.dev33.satoken.router.SaRouter;
+import cn.dev33.satoken.router.SaRouterStaff;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import cn.hutool.core.io.resource.ResourceUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.utils.HttpUtil;
+import com.ht.cloud.utils.RSAUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,8 +48,13 @@ public class SaTokenConfigure {
 
                     // 登录校验 -- 拦截所有路由
                     SaRouter.match("/**", r -> {
+                        /* 放行系统内部通过网关调用的请求 */
+                        this.permitSystemRequest(r);
+
+                        /* 检查用户登录状态 */
                         StpUtil.checkLogin();
                     });
+
                 })
                 // 异常处理方法：每次setAuth函数出现异常时进入
                 .setError(e -> CommonResponse.error(SaResult.error(e.getMessage())))
@@ -52,19 +62,42 @@ public class SaTokenConfigure {
     }
 
     /**
+     * 允许系统内部通过网关调用的请求
+     */
+    private void permitSystemRequest(SaRouterStaff r) {
+        /* 判断有无系统内置密钥 */
+        String systemKey = SaHolder.getRequest().getHeader("systemKey");
+        if (StrUtil.isNotEmpty(systemKey)) {
+            String rsaPriKey = ResourceUtil.readUtf8Str("pri.key");
+            rsaPriKey = RSAUtil.extractPKCS8(rsaPriKey);
+            systemKey = RSAUtil.decryptByBin(systemKey, rsaPriKey);
+            if (HttpUtil.SYSTEM_ADMIN_KEY.equals(systemKey)) {
+                // 密钥验证正确，放行
+                r.stop();
+            }
+        }
+    }
+
+    /**
      * 允许跨域
      */
     private void permitCors() {
+        // 获取origin
+        String origin = SaHolder.getRequest().getHeader("Origin");
+        origin = StrUtil.isEmpty(origin) ? "*" : origin;
+
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
-                .setHeader("Access-Control-Allow-Origin", "*")
+                .setHeader("Access-Control-Allow-Origin", origin)
                 // 允许所有请求方式
                 .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE")
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "*");
+                .setHeader("Access-Control-Allow-Headers", "*")
+                // 允许将详情请求暴露给页面
+                .setHeader("Access-Control-Allow-Credentials", "true");
     }
 
     /**
