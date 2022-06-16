@@ -8,7 +8,7 @@ import com.ht.cloud.entity.BUserSequenceInstruction;
 import com.ht.cloud.entity.RUserSequence;
 import com.ht.cloud.service.IBUserSequenceInstructionService;
 import com.ht.cloud.service.IRUserSequenceService;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.StpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 public class UserSequenceController {
 
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     private IRUserSequenceService userSequenceService;
@@ -64,7 +64,7 @@ public class UserSequenceController {
         this.userSequenceInstructionService.saveBatch(userSequenceInstructions);
 
         /* 存储新的用户序列 */
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         userSequence.setId(userSequenceId);
         userSequence.setUserId(userId);
         userSequence.setInsertTime(LocalDateTime.now());
@@ -78,7 +78,7 @@ public class UserSequenceController {
      */
     @RequestMapping(value = "/list")
     public CommonResponse<List<RUserSequence>> list(Long satelliteId, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
 
         /* 获取用户对应卫星的指令序列 */
         List<RUserSequence> userSequences = this.userSequenceService

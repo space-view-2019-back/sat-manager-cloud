@@ -17,8 +17,8 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationDetailInfoVo;
 import com.ht.cloud.vo.TaskPlanCustomBlockVo;
@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/telemetryPlan")
 public class TelemetryPlanController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
@@ -101,7 +101,7 @@ public class TelemetryPlanController {
         }
         // 从缓存中拿取所有的卫星缓存
         StringBuffer info = new StringBuffer();
-        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long curUserId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
         //!!!!!!!!!!!!!!!
         Long roleId = 1L;
@@ -297,7 +297,7 @@ public class TelemetryPlanController {
     @RequestMapping("/update")
     public CommonResponse<Object> update(HttpServletRequest request, @RequestBody TaskPlanVo taskPlan) {
         // 从缓存中拿取所有的卫星缓存
-        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long curUserId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
 //        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
         //!!!!!!!!!!!!!!!
@@ -388,7 +388,7 @@ public class TelemetryPlanController {
         Long[] planIds = planList.stream().map(BTelemetryPlan::getId).collect(new ArrayCollector<Long>(Long.class));
         //移除旧过境通报任务
         removeScheduleJobByPlanId(planIds);
-        Long curUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long curUserId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         BSatellite satellite = satelliteService.getById(ety.getSatelliteId());
         saveScheduleJob(ety, satellite, curUserId);
 
@@ -571,7 +571,7 @@ public class TelemetryPlanController {
         boolean isCreate = ObjectUtil.isNull(planInsId);
 
         /* 设置指令操作人 */
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         planInstruction.setInsertUserId(userId);
 
         if (isCreate) {
@@ -633,7 +633,7 @@ public class TelemetryPlanController {
             return CommonResponse.error("指令不存在：" + planInstruction.getInstructionId());
         }
         /* 设置指令操作人 */
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         planInstruction.setInsertUserId(userId);
         // 自动添加指令到头部
         RTelemetryPlanInstruction lastIns = this.planInstructionService.lambdaQuery()

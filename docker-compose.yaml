@@ -1,14 +1,5 @@
 version: '2'
 services:
-  sat-auth:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-auth:latest
-    build:
-      context: ./sat-auth
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "300m"
-
   sat-data-transmission:
     image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-transmission:latest
     build:

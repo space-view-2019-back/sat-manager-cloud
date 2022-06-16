@@ -7,7 +7,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @RefreshScope
 public class SatelliteController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
     @Autowired
     IRedisService redisService;
     @Autowired
@@ -61,7 +61,7 @@ public class SatelliteController {
      */
     @RequestMapping(value = "/deleteInfo")
     public CommonResponse delete(Long[] bSatelliteIds, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         for (Long id : bSatelliteIds) {
             BSatellite satellite = satelliteService.getById(id);
             satelliteService.removeById(id);

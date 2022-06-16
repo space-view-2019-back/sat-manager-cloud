@@ -6,7 +6,7 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.StpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/planInstruction")
 public class TelemetryPlanInstructionController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     private IRTelemetryPlanInstructionService planInstructionService;
@@ -101,7 +101,7 @@ public class TelemetryPlanInstructionController {
             instruction.setTelemetryPlanId(planId);
             instruction.setUpdateTime(LocalDateTime.now());
             instruction.setInsertTime(LocalDateTime.now());
-            instruction.setInsertUserId(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+            instruction.setInsertUserId(satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
         }
         allInsList.addAll(planInstructions);
         allInsList.addAll(transmissionInsList);

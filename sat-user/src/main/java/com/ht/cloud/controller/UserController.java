@@ -1,51 +1,38 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
-
-import org.apache.rocketmq.spring.core.RocketMQTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.alibaba.druid.util.StringUtils;
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.dto.user.UserDTO;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
-import com.ht.cloud.utils.DingDingUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StpUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.service.feign.SatUserFeignService;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DepartmentInfoVo;
 import com.ht.cloud.vo.SelectVO;
-
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.crypto.digest.BCrypt;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -53,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 @RefreshScope
 public class UserController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     private RocketMQTemplate rocketMQTemplate;
@@ -65,7 +52,7 @@ public class UserController {
      * 登录
      */
     @RequestMapping("/login")
-    public CommonResponse<SUser> login(@RequestBody SUser user) {
+    public CommonResponse<Map<String, String>> login(@RequestBody SUser user) {
         /* 入参校验 */
         String username = user.getUsername();
         String password = user.getPassword();
@@ -113,9 +100,17 @@ public class UserController {
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 
-        /* 返回用户信息 */
+        /* 清空session用户密码 */
         user.setPassword("");
-        return CommonResponse.success(user);
+
+        /* 用户登录 */
+        StpUtil.login(user.getId());
+        StpUtil.getSession().set("userInfo", user);
+
+        /* 获取当前登录用户Token，并返还给前端 */
+        Map<String, String> tokenMap = new HashMap<>();
+        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
+        return CommonResponse.success(tokenMap);
     }
 
     /**
@@ -126,6 +121,24 @@ public class UserController {
     @PostMapping(value = "/register")
     public CommonResponse<SUser> register(SUser user) {
         return CommonResponse.success();
+    }
+
+    /**
+     * 用户登出
+     */
+    @PostMapping(value = "/logout")
+    public CommonResponse<?> logout() {
+        StpUtil.logout();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 获取当前登录用户的信息
+     */
+    @PostMapping(value = "/getUserInfo")
+    public SUser getUserInfo(@RequestParam("token") String token) {
+        Object loginId = StpUtil.getLoginIdByToken(token);
+        return StpUtil.getUserInfo(loginId);
     }
 
     @RequestMapping("/getPlatToken")
@@ -164,7 +177,7 @@ public class UserController {
     @GetMapping("/getUserInfo")
     public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
         /* 获取当前用户 */
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         SUser curUser = userService.lambdaQuery().select(SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
         return CommonResponse.success(curUser);
     }
@@ -229,7 +242,7 @@ public class UserController {
             this.userService.updateById(user);
         }
         /* 推送至日志MQ */
-        Long operUserId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();// 获取此时操作的用户ID
+        Long operUserId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();// 获取此时操作的用户ID
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);

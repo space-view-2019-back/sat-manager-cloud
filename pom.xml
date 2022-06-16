@@ -22,7 +22,6 @@
         <module>sat-satellite</module>
         <module>sat-data-transmission</module>
         <module>sat-mpg</module>
-        <module>sat-auth</module>
         <module>sat-instruction</module>
         <module>sat-log</module>
         <module>sat-data-migrate</module>

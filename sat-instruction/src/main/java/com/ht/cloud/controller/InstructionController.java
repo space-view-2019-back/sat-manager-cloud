@@ -21,8 +21,8 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
@@ -58,7 +58,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/instruction")
 public class InstructionController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
@@ -156,7 +156,7 @@ public class InstructionController {
      */
     @RequestMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
-        SUser user = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request));
+        SUser user = satUserFeignService.getUserInfo(StpUtil.getToken(request));
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
@@ -238,7 +238,7 @@ public class InstructionController {
                 return CommonResponse.success("当前卫星没有暂停，请先暂停！！");
             }
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
-            String desc = "用户【[" + satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动继续发送指令！！";
+            String desc = "用户【[" + satUserFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动继续发送指令！！";
             //由订阅确定是否继续发送给指令
             if (thread.getIsUploadFlag()) {
                 InstructionDataMessage sendData = new InstructionDataMessage();
@@ -290,7 +290,7 @@ public class InstructionController {
                     .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
                     .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus(), InstructionStatusEnum.REMOVE.getStatus()).update();
-            thread.stopThread("用户【[" + satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动中止发送指令！！");
+            thread.stopThread("用户【[" + satUserFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动中止发送指令！！");
             return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
@@ -528,7 +528,7 @@ public class InstructionController {
                     ety.setTaskId(telemetryPlanId);
                 }
                 ety.setSendType(2);
-                ety.setInsertUserId(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+                ety.setInsertUserId(satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
                 addList.add(ety);
             }
             if (dbPlanIns != null) {
@@ -769,7 +769,7 @@ public class InstructionController {
         ety.setDescription(dbIns.getName());
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
-        ety.setInsertUserId(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+        ety.setInsertUserId(satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
         ety.setInstructionSendType(insVo.getSendType());
         ety.setSort(sort);
         ety.setTelemetryPlanId(telemetryPlanId);
@@ -948,7 +948,7 @@ public class InstructionController {
         ety.setDescription(dataBlock.getDescription());
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
-        ety.setInsertUserId(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+        ety.setInsertUserId(satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId());
         ety.setInstructionSendType(InsSendTypeEnum.BLIND_SEND.getType());
         ety.setSort(sort);
         ety.setTelemetryPlanId(telemetryPlanId);
@@ -1185,7 +1185,7 @@ public class InstructionController {
         /* 入库r_telemetry_instruction表 */
         List<RTelemetryPlanInstruction> planInstructions = new ArrayList<>();
         LocalDateTime insertTime = LocalDateTime.now();
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
 
         // 自动添加指令到头部
         RTelemetryPlanInstruction lastIns = this.telemetryPlanInstructionService.lambdaQuery()

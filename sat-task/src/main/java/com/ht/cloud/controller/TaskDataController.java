@@ -20,7 +20,7 @@ import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.vo.SelectVO;
@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/taskData")
 public class TaskDataController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     private IBTaskDataService taskDataService;
@@ -257,7 +257,7 @@ public class TaskDataController {
         } else {
             handleInfo.setOptions(null);
         }
-        return taskDataService.handleTaskData(taskData, new TaskDataHandleDTO(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(), taskData.getId(), Arrays.asList(handleInfo)), parentEnum);
+        return taskDataService.handleTaskData(taskData, new TaskDataHandleDTO(satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(), taskData.getId(), Arrays.asList(handleInfo)), parentEnum);
     }
 
     /**

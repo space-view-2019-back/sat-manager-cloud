@@ -11,7 +11,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 @RefreshScope
 public class UserSubscribeController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
 
     @Autowired
     private IRUserSubscribeService userSubscribeService;
@@ -87,7 +87,7 @@ public class UserSubscribeController {
      */
     @RequestMapping(value = "/saveSubscribe")
     public CommonResponse saveOrUpdate(String subscribeCondition, Long groupId, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<BParam> bParams = JacksonUtil.jsonToList(subscribeCondition, BParam.class);
         List<String> paramNames = new ArrayList<>();
         for (BParam param : bParams) {
@@ -129,7 +129,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/subscribeSatellite")
     public CommonResponse subscribeSatellite(@RequestParam Long[] satellieIds, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
         //获取用户有权限的卫星id集合
         List<Long> satIds = new ArrayList<>();
@@ -205,7 +205,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/deleteParamSubscribe")
     public CommonResponse deleteParamSubscribe(@RequestParam Long[] paramIds, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         /*获取用户信息以及订阅参数信息,方便生成日志*/
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         List<String> paramNames = new ArrayList<>();
@@ -237,7 +237,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/deleteSatelliteSubscribe")
     public CommonResponse deleteSatelliteSubscribe(@RequestParam Long[] satelliteIds, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satelliteIds).remove();
         userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getSatelliteId, satelliteIds).remove();
         //刷新用户订阅信息redis缓存
@@ -272,7 +272,7 @@ public class UserSubscribeController {
     @RequestMapping("/querySubscribeInfo")
     public CommonResponse<Object> querySubscribeInfo(String queryCondition, HttpServletRequest request) {
         QueryParamBO queryParamBO = JacksonUtil.parseObject(queryCondition, QueryParamBO.class);
-        Long userId1 = Objects.requireNonNull(satAuthUserFeignService.getUserInfo(StpUtil.getToken(request))).getId();
+        Long userId1 = Objects.requireNonNull(satUserFeignService.getUserInfo(StpUtil.getToken(request))).getId();
         List<RUserRole> userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).eq(RUserRole::getRoleId, 1).list();
         List<Long> userIds = queryParamBO.getUserIds();
         List<Long> satIds = queryParamBO.getSatelliteIds();
@@ -456,7 +456,7 @@ public class UserSubscribeController {
      */
     @RequestMapping(value = "/viewSubscribe", method = {RequestMethod.POST})
     public CommonResponse<Object> viewSubscribe(Long messageId, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         RUserSubscribeMessage message = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getMessageId, messageId).eq(RUserSubscribeMessage::getUserId, userId).one();
         message.setReadTime(LocalDateTime.now());
         userSubscribeMessageService.saveOrUpdate(message);
@@ -515,7 +515,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/userUnreadMessage")
     public CommonResponse<IPage<RUserSubscribeBO>> userUnreadMessage(Long current, Long size, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Page<RUserSubscribeBO> page = new Page<>();
         page.setCurrent(current);
         page.setSize(size);
@@ -552,7 +552,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/satSubscribeConfig")
     public CommonResponse satSubscribeConfig(@RequestParam Long[] satelliteIds, Boolean isSatelliteInfo, Boolean isParamAlarm, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<Long> satIds = Arrays.asList(satelliteIds);
         List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satIds).list();
         for (RUserSatellite userSatellite : userSatellites) {
@@ -573,7 +573,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/paramSubscribeConfig")
     public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
         List<RUserSubscribe> userParams = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).in(paramIds.size() > 0, RUserSubscribe::getParamId, paramIds).list();
         userParams.forEach(userParam -> {
@@ -594,7 +594,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/subscribableSat")
     public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<Long> satIds = new ArrayList<>();
         List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
         if (userSatellites.size() == 0) {
@@ -634,7 +634,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/subscribableParam")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         Object obj = objMap.get(userId.toString());
         List<RUserSubscribe> userSubscribes = JacksonUtil.parseObject(obj.toString(), new TypeReference<List<RUserSubscribe>>() {
@@ -681,7 +681,7 @@ public class UserSubscribeController {
 
     //用户有权限订阅的卫星list
     private List<BSatellite> getsatelliteByUserRole(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
         List<BSatellite> satellites = new ArrayList<>();
         if (userRoleList.size() > 0) {
@@ -705,7 +705,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/allMessageRead")
     public CommonResponse allMessageRead(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.queryUserUnreadMessage(userId);
         if (0 < userSubscribeMessage.size()) {
             List<Long> subscribes = new ArrayList<>();
@@ -724,7 +724,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/deleteAllMessage")
     public CommonResponse deleteAllMessage(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).list();
         if (0 < userSubscribeMessage.size()) {
             List<Long> messageIds = new ArrayList<>();
@@ -746,7 +746,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/saveOrUpdateGroup")
     public CommonResponse saveOrUpdateGroup(String subscribeGroup, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         RUserSubscribeGroup userSubscribeGroup = JacksonUtil.parseObject(subscribeGroup, RUserSubscribeGroup.class);
         userSubscribeGroup.setUserId(userId);
         List<RUserSubscribeGroup> groups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).eq(RUserSubscribeGroup::getGroupName, userSubscribeGroup.getGroupName()).list();
@@ -806,7 +806,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/queryAllGroup")
     public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryAllGroup(HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Long, List<BPackage>> packageMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
         List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).list();
         for (RUserSubscribeGroup userSubscribeGroup : userSubscribeGroups) {
@@ -873,7 +873,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/queryGroupMsg")
     public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryGroupMsg(HttpServletRequest request, Long satelliteId) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery()
                 .eq(RUserSubscribeGroup::getUserId, userId)
                 .eq(RUserSubscribeGroup::getSatelliteId, satelliteId)
@@ -889,7 +889,7 @@ public class UserSubscribeController {
      */
     @RequestMapping("/unSubParam")
     public CommonResponse unSubParam(Long[] ids, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         for (Long id : ids) {
             userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getParamId, id).eq(RUserSubscribe::getUserId, userId).remove();
         }
@@ -902,7 +902,7 @@ public class UserSubscribeController {
     @RequestMapping("/queryLatestAndSubscribe")
     public CommonResponse<List<BParamData>> queryLatestAndSubscribe(HttpServletRequest request) {
         List<BParamData> subscribeData = new ArrayList<>();
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> dataMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();

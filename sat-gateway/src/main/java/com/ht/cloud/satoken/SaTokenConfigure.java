@@ -45,7 +45,7 @@ public class SaTokenConfigure {
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {
                     /* 放行公开接口 */
-                    SaRouter.match("/sat-auth/user/login", "/sat-user/user/register")
+                    SaRouter.match("/sat-user/user/login", "/sat-user/user/register")
                             .stop();
 
                     /* WebSocket鉴权 */
@@ -121,7 +121,7 @@ public class SaTokenConfigure {
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "*")
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type")
                 // 允许将详情请求暴露给页面
                 .setHeader("Access-Control-Allow-Credentials", "true");
     }

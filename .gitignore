@@ -10,7 +10,6 @@
 /sat-task/target
 /sat-telemetry/target
 /sat-user/target
-/sat-auth/target
 /sat-instruction/target
 /sat-log/target
 /sat-data-migrate/target

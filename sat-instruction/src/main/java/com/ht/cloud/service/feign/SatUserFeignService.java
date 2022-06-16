@@ -1,20 +1,19 @@
 package com.ht.cloud.service.feign;
 
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SUser;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * @program: sat-manager-cloud
- * @description:
+ * @description: sat-user feign service
  * @author: JiachengLai
- * @create: 2021-04-16
+ * @create: 2022-06-13
  **/
 
 @FeignClient("sat-user")
-public interface SatUserUserFeignService {
-    @PostMapping("/user/login")
-    CommonResponse<SUser> login(@RequestBody SUser user);
+public interface SatUserFeignService {
+    @PostMapping("/user/getUserInfo")
+    SUser getUserInfo(@RequestParam("token") String token);
 }

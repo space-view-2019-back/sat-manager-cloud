@@ -7,7 +7,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 @RefreshScope
 public class SatelliteStationController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
     @Autowired
     private IRSatelliteStationService satelliteStationService;
     @Autowired
@@ -52,7 +52,7 @@ public class SatelliteStationController {
     public CommonResponse saveOrUpdate(@RequestBody RSatelliteStation rSatelliteStation, HttpServletRequest request) {
         //检查数据库中是否有对应的关联,无则新增,有则修改
         //如果库中无对应的satellite和stationId,则返回,如果有则新增;
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
         Long satelliteId = rSatelliteStation.getSatelliteId();
         Long stationId = rSatelliteStation.getStationId();
@@ -81,7 +81,7 @@ public class SatelliteStationController {
     public CommonResponse<String> deleteSatelliteStation(String satelliteStation, HttpServletRequest request) {
         RSatelliteStation satelliteStation1 = JacksonUtil.parseObject(satelliteStation, RSatelliteStation.class);
         try {
-            Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+            Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
             SUser user = userService.lambdaQuery().eq(SUser::getId, userId).one();
             Long satelliteId = satelliteStation1.getSatelliteId();
             Long stationId = satelliteStation1.getStationId();

@@ -15,8 +15,8 @@ import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StpUtil;
@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 @RequestMapping("paramRule")
 public class ParamRuleController {
     @Autowired
-    private SatAuthUserFeignService satAuthUserFeignService;
+    private SatUserFeignService satUserFeignService;
     @Autowired
     private IBParamRuleService paramRuleService;
     @Autowired
@@ -402,7 +402,7 @@ public class ParamRuleController {
      */
     @RequestMapping("/subscribedParamRule")
     public CommonResponse<?> subscribedParamRule(Long[] paramIds, HttpServletRequest request) {
-        Long userId = satAuthUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         //获取用户想要查询的id集合
         List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));

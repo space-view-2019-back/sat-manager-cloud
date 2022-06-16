@@ -3,7 +3,6 @@ package com.ht.cloud.utils;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatAuthUserFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.service.feign.SatUserFeignService;
@@ -71,9 +70,6 @@ public class ServiceUtil {
 
     @Autowired
     public SatHealthMonitorFeignService satHealthMonitorFeignService;
-
-    @Autowired
-    public SatAuthUserFeignService satAuthUserFeignService;
 
     /**
      * 主要用于缓存TCP列表，做卫星离境检查
