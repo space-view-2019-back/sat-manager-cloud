@@ -2,14 +2,12 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
 import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HttpMessage;
-import com.ht.cloud.constant.GlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -36,7 +34,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -548,7 +545,7 @@ public class TelemetryPlanController {
                 .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
                 .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(dataList), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(dataList);
     }
 
     /**

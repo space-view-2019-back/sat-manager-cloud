@@ -3,7 +3,6 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -26,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -453,7 +451,7 @@ public class DataTransmissionTaskController {
             fileChannelDetailMap.put(fileName, channelNameChannelDetailMap);
         });
 
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(fileChannelDetailMap), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(fileChannelDetailMap);
     }
 
     @Data

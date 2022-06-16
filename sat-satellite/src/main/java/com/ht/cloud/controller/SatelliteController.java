@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.SatelliteLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -19,7 +18,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -216,7 +214,7 @@ public class SatelliteController {
             }
         });
 
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(constellationNameSatelliteInfoMap), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(constellationNameSatelliteInfoMap);
     }
 
     /**

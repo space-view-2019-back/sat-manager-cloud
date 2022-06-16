@@ -5,7 +5,6 @@ import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
 import cn.hutool.poi.excel.BigExcelWriter;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.StyleSet;
@@ -179,7 +178,7 @@ public class ParamDataController {
                 .sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
 
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(result);
     }
 
     /**
@@ -344,7 +343,7 @@ public class ParamDataController {
             });
         }
 
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(result), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(result);
     }
 
     /**
@@ -732,7 +731,7 @@ public class ParamDataController {
             });
         });
 
-        return CommonResponse.success(ZipUtil.gzip(JacksonUtil.toJsonString(paramIdDataMap), StandardCharsets.UTF_8.displayName()));
+        return CommonResponse.success(paramIdDataMap);
     }
 
     @RequestMapping("/migrateParamData")
