@@ -1,5 +1,8 @@
  package com.ht.cloud.vo;
 
+import java.util.List;
+
+import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.enums.InformationTypeEnum;
 
 import lombok.Data;
@@ -9,17 +12,18 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class NettyMessage {
     
-    private String tcpInfo; // 链路信息
-    private String satelliteName;  //卫星名称
-    private InformationTypeEnum typeEnum; // 信息类别
-    private String infoType; // 信息类别
-    private String sendSrc; // 发送方标识
-    private String sendTar; // 接收方标识
-    private String packageSeq; // 包序号配置
-    private String date; // 日期配置
-    private String time; // 时间配置
-    private Integer dataLength; // 数据域长度
-    private String telemetryData; // 数据内容
+    private String tcpInfo;                 // 链路信息
+    private String satelliteName;           //卫星名称
+    private InformationTypeEnum typeEnum;   // 信息类别
+    private String infoType;                // 信息类别
+    private String sendSrc;                 // 发送方标识
+    private String sendTar;                 // 接收方标识
+    private String packageSeq;              // 包序号配置
+    private String date;                    // 日期配置
+    private String time;                    // 时间配置
+    private Integer dataLength;             // 数据域长度
+    private String telemetryData;           // 遥测数据
+    private List<DataTransmissionMessageBO> transDatas;        // 数传数据
     private boolean isSuccessAck = false;
     private StringBuffer logBuffer = new StringBuffer();
     
@@ -28,4 +32,12 @@ public class NettyMessage {
         return "NettyMessage [tcpInfo=" + tcpInfo + ", satelliteName=" + satelliteName + ", typeEnum=" + typeEnum.getDesc()
              + "]";
     }
+
+    public NettyMessage(InformationTypeEnum typeEnum, String sendSrc, String telemetryData) {
+        super();
+        this.typeEnum = typeEnum;
+        this.sendSrc = sendSrc;
+        this.telemetryData = telemetryData;
+    }
+    
 }

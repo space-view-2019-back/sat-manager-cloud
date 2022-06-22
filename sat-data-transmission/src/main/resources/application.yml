@@ -19,7 +19,7 @@ spring:
       #基本属性
       # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
       url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-#      url: jdbc:postgresql://127.0.0.1:5432/satmanager_cloud
+      #      url: jdbc:postgresql://127.0.0.1:5432/satmanager_cloud
       username: ${PG_USER:sat-root}
       password: ${PG_PASS:QxsjCloud}
       #配置初始化大小/最小/最大
@@ -75,13 +75,15 @@ mybatis-plus:
   configuration:
     default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
 rocketmq:
   name-server: ${MQ_HOST:sat-mq-name-server-service}:${MQ_PORT:9876}
   #  name-server: 127.0.0.1:9876
   producer:
     group: sat-data-transmission
+
 logging:
-    level:
-        com:
-          obs:
-            services: ERROR
+  level:
+    com:
+      obs:
+        services: ERROR
