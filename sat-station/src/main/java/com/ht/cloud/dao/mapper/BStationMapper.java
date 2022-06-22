@@ -30,7 +30,7 @@ public interface BStationMapper extends BaseMapper<BStation> {
     @Select("SELECT receive_station_id from b_telemetry_plan  where  id = #{telemetryPlanId}")
     Long getStationId(@Param("telemetryPlanId") Long telemetryPlanId);
 
-    @Select("select array_to_string(array_agg(ur.id),',')"
+    @Select("select array_to_string(array_agg(ur.user_id),',')"
         + " from r_user_role ur where "
         + " ur.role_id in( select "
             + "distinct(rp.role_id) from "

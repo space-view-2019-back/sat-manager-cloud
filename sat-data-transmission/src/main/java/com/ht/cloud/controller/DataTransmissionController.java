@@ -218,8 +218,7 @@ public class DataTransmissionController {
 
     /**
      * 手动分包，处理逻辑
-     * 
-     * @param handleInfos
+     * @param handleConfig
      * @return
      */
     @RequestMapping(value = "/manualHandle")
@@ -236,8 +235,9 @@ public class DataTransmissionController {
             return CommonResponse.error("ID 错误");
         }
         taskDataService.updateGroupId(dataId,handleConfig.getGroupId());
-        if (ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfos, TaskDataTypeEnum.AIS_FILE.getType()))
-            && !Boolean.valueOf(CommonUtil.getOptionVal(handleInfo.getOptions(), TaskDataSubTypeEnum.AIS_OVERRIDE)) ) {
+        TaskDataHandleTypeDTO aisConfig = CommonUtil.getTaskDataHandleType(handleInfos, TaskDataTypeEnum.AIS_FILE.getType());
+        if (ObjectUtil.isNotEmpty(aisConfig)
+            && !Boolean.valueOf(CommonUtil.getOptionVal(aisConfig.getOptions(), TaskDataSubTypeEnum.AIS_OVERRIDE)) ) {
             log.info("AIS回放 {} ", taskData.getPath());
             BTaskData aisData = taskDataService.lambdaQuery().eq(BTaskData::getParentId,handleConfig.getDataId()).eq(BTaskData::getType,TaskDataTypeEnum.AIS_FILE).one();
             if(ObjectUtil.isNotEmpty(aisData) &&  HWOBSUtil.hasObjectMetadata(aisData.getPathConfig(),aisData.getPath())) {
@@ -256,10 +256,11 @@ public class DataTransmissionController {
         ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(new DataHandleInfo(taskData, reidsKey,taskTypeEnum, handleConfig)));
         return CommonResponse.success();
     }
-    
+
     /**
      * 手动处理渠道dat
-     * @param manualHandleChannelDat
+     * @param channelDatPath
+     * @param taskDataId
      * @return
      */
     @RequestMapping(value = "/manualHandleChannelDat")
