@@ -5,6 +5,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.AuthUtil;
 import com.ht.cloud.utils.RegexUtil;
@@ -28,7 +29,7 @@ import java.util.stream.Collectors;
 @Controller
 @RequestMapping("/planInstruction")
 public class TelemetryPlanInstructionController {
-	
+
     @Autowired
     private IRTelemetryPlanInstructionService planInstructionService;
 
@@ -49,7 +50,7 @@ public class TelemetryPlanInstructionController {
      */
     @ResponseBody
     @RequestMapping("/saveInstructionsBatch")
-    public CommonResponse<Object> saveInstructionsBatch(HttpServletRequest request,Long planId, String instructionsJson) {
+    public CommonResponse<Object> saveInstructionsBatch(HttpServletRequest request, Long planId, String instructionsJson) {
         if (planId == null) {
             return CommonResponse.validateError("指令所绑定圈次ID为空！");
         }
@@ -66,7 +67,7 @@ public class TelemetryPlanInstructionController {
         /* 筛选出数传任务指令，防止重复添加 */
         List<RTelemetryPlanInstruction> allInsList = new ArrayList<>(); // 最后入库的指令List
         List<RTelemetryPlanInstruction> transmissionInsList = instructionList.stream().filter(e ->
-                e.getTelemetryPlanId() != null && Integer.valueOf(1).equals(e.getInstructionType()))
+                        e.getTelemetryPlanId() != null && Integer.valueOf(1).equals(e.getInstructionType()))
                 .collect(Collectors.toList()); // 原已入库数传指令
         List<String> transmissionInsContentList = new ArrayList<>();
         if (CollectionUtil.isNotEmpty(transmissionInsList)) {
@@ -89,9 +90,9 @@ public class TelemetryPlanInstructionController {
             }
             Integer type = null;
             if (description.contains("指令块")) {
-                type = 3;
+                type = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType();
             } else if (description.contains("数据块")) {
-                type = 4;
+                type = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getType();
             }
             instruction.setInstructionType(type);
             instruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
