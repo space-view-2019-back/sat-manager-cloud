@@ -1,16 +1,12 @@
- package com.ht.cloud.config;
+package com.ht.cloud.config;
 
+import com.ht.cloud.bo.CommonResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import com.ht.cloud.bo.CommonResponse;
-
-import lombok.extern.slf4j.Slf4j;
-
 @ControllerAdvice
-@Slf4j
 public class GlobalExceptionHandler {
     
     @ResponseBody
@@ -22,7 +18,7 @@ public class GlobalExceptionHandler {
     @ResponseBody
     @ExceptionHandler(value = Exception.class)
     public  CommonResponse<Object> errorHandler(Exception e) {
-        log.error(e.getMessage(), e);
+        e.printStackTrace();
         return CommonResponse.error(e.getMessage());
     }
 

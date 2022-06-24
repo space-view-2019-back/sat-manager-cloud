@@ -941,4 +941,5 @@ public class UserSubscribeController {
         }
         return CommonResponse.success(subscribeData);
     }
+
 }

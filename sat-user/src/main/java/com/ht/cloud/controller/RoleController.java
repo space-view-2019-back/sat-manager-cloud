@@ -1,40 +1,24 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import javax.validation.Valid;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.role.QueryRoleDTO;
 import com.ht.cloud.dto.role.RoleAssignDTO;
 import com.ht.cloud.dto.role.RoleDTO;
-import com.ht.cloud.entity.RRole;
-import com.ht.cloud.entity.RRoleParam;
-import com.ht.cloud.entity.RRoleResource;
-import com.ht.cloud.entity.SRoleTemplate;
-import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRRoleResourceService;
-import com.ht.cloud.service.IRRoleService;
-import com.ht.cloud.service.ISRoleTemplateService;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.vo.VxeTableVO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
+import javax.validation.Valid;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/role")
@@ -42,16 +26,25 @@ public class RoleController {
     
     @Autowired
     private IRRoleService rRoleService;
-    
+
     @Autowired
     private ISRoleTemplateService roleTemplateService;
-    
+
     @Autowired
     private IRRoleResourceService roleResourceService;
-    
+
     @Autowired
     private IRRoleParamService roleParamService;
-    
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IRRoleService roleService;
+
+    @Autowired
+    private ISUserService userService;
+
     /**
      * 获取角色列表
      */
@@ -59,7 +52,7 @@ public class RoleController {
     public CommonResponse<Page<SRoleTemplate>> getUserListByPage(@RequestBody QueryRoleDTO query) {
         return CommonResponse.success(roleTemplateService.listPage(query));
     }
-    
+
     /**
      * 添加或者修改角色
      * @param role
@@ -70,7 +63,7 @@ public class RoleController {
         SRoleTemplate updateRole = new SRoleTemplate();
         BeanUtil.copyProperties(reqRole,updateRole);
         roleTemplateService.saveOrUpdate(updateRole);
-        return CommonResponse.success();
+        return CommonResponse.success(updateRole.getId());
     }
     
     
@@ -80,6 +73,7 @@ public class RoleController {
      * @return
      */
     @PostMapping(value = "/assignParams")
+    @Transactional
     public CommonResponse<?> assignParams(@Valid @RequestBody RoleAssignDTO assignDTO) {
         if(ObjectUtil.isEmpty(roleTemplateService.getById(assignDTO.getRoleId()))) {
             return CommonResponse.error("角色ID错误");
@@ -100,7 +94,7 @@ public class RoleController {
 
                 });
             addSatMap.forEach((satId, info) -> {
-                if (dbSatMap.containsKey(satId)) {
+                if (!dbSatMap.containsKey(satId)) {
                     addRoles.add(new RRole(assignDTO.getRoleId(), satId));
                 }
             });
@@ -133,15 +127,21 @@ public class RoleController {
             if (CollectionUtil.isNotEmpty(removeSatParamMap)) {
                 removeSatParamMap.forEach((satId,recIds)->{
                     roleParamService.lambdaUpdate().eq(RRoleParam::getRoleId, dbSatMap.get(satId))
-                    .eq(RRoleParam::getParamId, recIds).remove();
+                            .in(RRoleParam::getParamId, recIds).remove();
                 });
             }
         }
         if (CollectionUtil.isNotEmpty(assignDTO.getSatList())) {
             roleParamService.deleteRoleParam(assignDTO.getRoleId());
             List<RRoleParam> addEtyList = new ArrayList<>();
-            assignDTO.getSatList().forEach(satId->{
-                addEtyList.add(new RRoleParam(dbSatMap.get(satId),satId));
+            assignDTO.getSatList().forEach(satId-> {
+                Long rRoleId = dbSatMap.get(satId);
+                if (ObjectUtil.isEmpty(rRoleId)) {
+                    RRole addRole = new RRole(assignDTO.getRoleId(), satId);
+                    rRoleService.save(addRole);
+                    rRoleId = addRole.getId();
+                }
+                addEtyList.add(new RRoleParam(rRoleId, satId));
             });
             roleParamService.saveBatch(addEtyList);
         }
@@ -162,33 +162,12 @@ public class RoleController {
         List<RRole> dbRoles  = rRoleService.lambdaQuery().eq(RRole::getTemplateId, assignDTO.getRoleId()).list();
         Map<Long,Long> dbSatMap  = dbRoles.stream().collect(Collectors.toMap(RRole::getSatelliteId,RRole::getId));
         if (CollectionUtil.isNotEmpty(assignDTO.getAddList())) {
-            List<RRole> addRoles = new ArrayList<>();
-             
-            Map<Long,Long> addSatMap = new HashMap<>();
-            Map<Long,Long> recSatIdMap = new HashMap<>();
-            
-            assignDTO.getAddList().stream()
-                .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
-                    String[] idInfo = item.split("_");
-                    addSatMap.put(Long.parseLong(idInfo[1]), 1L);
-                    recSatIdMap.put(Long.parseLong(idInfo[2]), Long.parseLong(idInfo[1]));
-
-                });
-            addSatMap.forEach((satId, info) -> {
-                if (dbSatMap.containsKey(satId)) {
-                    addRoles.add(new RRole(assignDTO.getRoleId(), satId));
-                }
-            });
-            if (CollectionUtil.isNotEmpty(addRoles)) {
-                rRoleService.saveBatch(addRoles);
-                addRoles.forEach(role -> {
-                    dbSatMap.put(role.getSatelliteId(), role.getId());
-                });
-            }
             List<RRoleResource> addRoleResList = new ArrayList<>();
-            recSatIdMap.forEach((recId, satId) -> {
-                addRoleResList.add(new RRoleResource(dbSatMap.get(satId), recId));
-            });
+            assignDTO.getAddList().stream()
+                    .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
+                        String[] idInfo = item.split("_");
+                        addRoleResList.add(new RRoleResource(dbSatMap.get(Long.parseLong(idInfo[1])), Long.parseLong(idInfo[2])));
+                    });
             roleResourceService.saveBatch(addRoleResList);
         }
         
@@ -206,13 +185,54 @@ public class RoleController {
                     removeSatSet.add(Long.parseLong(idInfo[2]));
                 });
             if (CollectionUtil.isNotEmpty(removeSatRecMap)) {
-                removeSatRecMap.forEach((satId,recIds)->{
+                removeSatRecMap.forEach((satId, recIds) -> {
                     roleResourceService.lambdaUpdate().eq(RRoleResource::getRoleId, dbSatMap.get(satId))
-                    .eq(RRoleResource::getResourceId, recIds).remove();
+                            .in(RRoleResource::getResourceId, recIds).remove();
                 });
             }
         }
         return CommonResponse.success();
     }
-    
+
+
+    /**
+     * 获取用户角色分配信息
+     *
+     * @param userId
+     * @return
+     */
+    @GetMapping(value = "/getRoleAssignInfo")
+    public CommonResponse<?> getRoleAssignInfo(Long userId) {
+        Map<String, Object> retMap = new HashMap<>();
+        boolean isAddUser = true;
+        if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
+            isAddUser = false;
+        }
+        Map<Long, String> satMap = satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
+        List<RRole> allRoleList = rRoleService.getRoleList();
+        Map<Long, List<RRole>> roleGroupMap = allRoleList.stream().collect(Collectors.groupingBy(RRole::getTemplateId));
+        Map<Long, String> roleMap = allRoleList.stream().collect(Collectors.toMap(RRole::getTemplateId, RRole::getRoleName, (v1, v2) -> v1));
+        List<Long> headerIdList = roleGroupMap.keySet().stream().collect(Collectors.toList());
+        headerIdList.sort(Comparator.comparing(a -> a));
+        List<VxeTableVO> allSelect = new ArrayList<>();
+        headerIdList.forEach(roleId -> {
+            VxeTableVO mainSeVo = new VxeTableVO(roleMap.get(roleId), roleId.toString());
+            allSelect.add(mainSeVo);
+            roleGroupMap.get(roleId).forEach(item -> {
+                String perKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId());
+                VxeTableVO sub = new VxeTableVO(perKey, mainSeVo.getId(), satMap.get(item.getSatelliteId()));
+                allSelect.add(sub);
+            });
+        });
+        retMap.put("allRoles", allSelect);
+        retMap.put("assignRoles", new ArrayList<>());
+        if (!isAddUser) {
+            List<RRole> assignRoleList = roleService.getRoleAssignInfo(userId);
+            if (CollectionUtil.isNotEmpty(assignRoleList)) {
+                retMap.put("assignRoles", assignRoleList.stream().map(item -> String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList()));
+            }
+        }
+        return CommonResponse.success(retMap);
+    }
+
 }

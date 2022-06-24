@@ -1,16 +1,17 @@
- package com.ht.cloud.dto.user;
+package com.ht.cloud.dto.user;
 
-import javax.validation.constraints.NotBlank;
-
+import com.ht.cloud.enums.GenderEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotBlank;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class UserDTO {
-     
+
 
      /**
       * 主键-int8雪花算法
@@ -67,5 +68,17 @@ public class UserDTO {
       */
      @NotBlank(message = "部门不能为空")
      private String department;
+
+
+     /**
+      * 性别 0-未知 1-男 2-女
+      */
+     private GenderEnum gender = GenderEnum.UNKNOWN;
+
+
+     /**
+      * 来源，公司内部/23所/寰宇/空间中心等
+      */
+     private String source;
 
 }

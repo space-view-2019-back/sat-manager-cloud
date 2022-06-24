@@ -107,6 +107,13 @@ public class SUser implements Serializable {
     private UserStatusEnum status;
 
     /*====================================自定义参数==================================*/
+
+    @TableField(exist = false)
+    private String roleNames;
+
+    @TableField(exist = false)
+    private String satellites;
+
     /**
      * 用户拥有的角色id
      */

@@ -1,18 +1,18 @@
- package com.ht.cloud.dto.menu;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+package com.ht.cloud.dto.menu;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+
 @Data
- @AllArgsConstructor
- @NoArgsConstructor
- public class MenuDTO {
-    
-    
+@AllArgsConstructor
+@NoArgsConstructor
+public class MenuDTO {
+
+
     /**
      * 主键-雪花算法
      */
@@ -34,6 +34,13 @@ import lombok.NoArgsConstructor;
      */
     @NotBlank(message = "菜单URL不能为空")
     private String url;
+
+
+    /**
+     * 前端组件路径
+     */
+    @NotBlank(message = "前端组件路径不能为空")
+    private String component;
 
     /**
      * 菜单显示顺序

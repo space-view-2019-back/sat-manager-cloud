@@ -1,21 +1,20 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author wh
@@ -48,6 +47,11 @@ public class SMenu implements Serializable {
      * 菜单URL
      */
     private String url;
+
+    /**
+     * 前端组件路径
+     */
+    private String component;
 
     /**
      * 菜单显示顺序

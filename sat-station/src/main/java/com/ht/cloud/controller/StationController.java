@@ -339,12 +339,7 @@ public class StationController {
         if (null == telemetryPlanId
                 || null == stationId) {
             return CommonResponse.error("参数错误！！");
-        } else {
-
         }
-//        if(telemetryPlanId >1L) {
-//            return CommonResponse.error("参数错误！！");
-//        }
         BTelemetryPlan planInfo = telemetryPlanService.getById(telemetryPlanId);
         if (ObjectUtil.isEmpty(planInfo)) {
             return CommonResponse.error("圈次ID错误！！");
@@ -370,6 +365,7 @@ public class StationController {
             redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
             log.info("圈次#{},更新Redis信息为【{}】", telemetryPlanId, staInfo.getBitMark());
             pushStationMsg(planInfo, staInfo);
+            return CommonResponse.success(planInfo);
         } else {
             //不配，找最近的未过境圈次
             List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
@@ -388,6 +384,7 @@ public class StationController {
                     redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
                     log.info("圈次#{},更新即将过境Redis信息为【{}】", telemetryPlanId, staInfo.getBitMark());
                     pushStationMsg(planInfo, staInfo);
+                    return CommonResponse.success(planInfo);
                 } else {
                     return CommonResponse.error("与即将过境圈次不一致，切换失败");
                 }
@@ -395,15 +392,13 @@ public class StationController {
                 return CommonResponse.error("即将过境圈为空，切换失败");
             }
         }
-        log.info("圈次#{},切换至【{}】", telemetryPlanId, staInfo.getName());
-        return CommonResponse.success();
     }
 
     private String STATION_PORP_MSG = "圈次：%s, 遥控站点已切站至【%s】";
 
     private void pushStationMsg(BTelemetryPlan planInfo, BStation staInfo) {
         String msg = String.format(STATION_PORP_MSG, planInfo.getCode(), staInfo.getName());
-        log.info("提示信息==== >>>>>>>>>>>>>>" + msg);
+        log.info("圈次#{},切换至【{}】,并推送信息", planInfo.getId(), staInfo.getName());
         RUserMessage userMsg = new RUserMessage();
         userMsg.setId(1L);
         userMsg.setMsgType(1);
@@ -415,78 +410,6 @@ public class StationController {
                 new WebSocketMessage(WebSocketPushEnum.USER, stationService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
     }
-
-    /*@RequestMapping("/receiveInfo")
-    public CommonResponse<StationVo> receiveInfo(Long satelliteId,Long stationId, Long telemetryPlanId) {
-        StationVo ret = new StationVo();
-        if (null == satelliteId
-            || null == stationId) {
-            return CommonResponse.error("参数不全");
-        }
-        List<BProvider> pList  =   providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
-        String telemetryKey = null;
-        boolean isIng = false;
-        for (BProvider pro : pList) {
-            telemetryKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_SATELLITE_ID_TELEMETRY_PLAN,
-                    pro.getId(), satelliteId);
-            isIng = ObjectUtils.isNotEmpty(redisService.get(telemetryKey));
-        }
-        if (!isIng) {
-            // 没有过境 ，查询前后30分钟的数据
-            LocalDateTime now = DateUtil.nowWithoutMillisecond();
-            List<BTelemetryPlan> planList =
-                telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satelliteId)
-                    .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
-                    .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(30), now.plusMinutes(30))
-                    .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
-            if (CollectionUtils.isEmpty(planList)) {
-                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId)
-                    .isNotNull(BSatellite::getStationCatalogNumber).one();
-                BStation station =
-                    stationService.lambdaQuery().eq(BStation::getId, stationId).isNotNull(BStation::getBitMark).one();
-                if (null == station) {
-                    return CommonResponse.error("地面站不存在或标识配置错误，请检查");
-                }
-                 自主发送，创建圈次
-                BTelemetryPlan telemetryPlan = new BTelemetryPlan();
-                telemetryPlan.setScheduledStartTime(now);
-                telemetryPlan.setScheduledEndTime(now.plusMinutes(30));
-                telemetryPlan.setActualStartTime(now);
-                telemetryPlan.setIsAutoAdd(true);
-                telemetryPlan.setSatelliteId(satelliteId);
-                telemetryPlan.setCode(satellite.getEnName().toUpperCase() + "_" + DateUtil.format(now, "yyMMddHHmm"));
-                telemetryPlan.setUpdateTime(now);
-                telemetryPlan.setStatus(TaskStatusEnum.NORMAL.getStatus());
-                telemetryPlan.setIsAutoAdd(true);
-                telemetryPlan.setStation(station.getName().concat("_盲发"));
-                telemetryPlan.setStationId(stationId);
-                telemetryPlanService.save(telemetryPlan);
-                log.info("自动添加圈次", telemetryPlan.getId());
-                ret.setPlanInfo(telemetryPlan);
-            } else {
-                ret.setPlanInfo(planList.get(0));
-            }
-        }else {
-            //返回过境圈次信息
-            BTelemetryPlan planInfo =  telemetryPlanService.getById(Long.valueOf(telemetryKey));
-            ret.setPlanInfo(planInfo);
-            //最新地面站标识
-            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
-            Object ingStaId = redisService.get(statcionKey);
-            if (null != ingStaId) {
-                Long staId = stationService.getStationId(ingStaId.toString());
-                ret.setReceive(staId);
-            }
-            ingStaId = redisService.get(statcionKey.concat("send"));
-            if (null != ingStaId) {
-                Long staId = stationService.getStationId(ingStaId.toString());
-                ret.setSend(staId);
-            }
-        }
-        ret.setPlanned(ret.getPlanInfo().getStationId());
-        return CommonResponse.success(ret);
-    }*/
 
     /**
      * 删除秘钥

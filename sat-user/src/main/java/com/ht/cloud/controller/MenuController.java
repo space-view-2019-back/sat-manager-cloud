@@ -1,50 +1,26 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import javax.validation.Valid;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.menu.DeleteMenuDTO;
 import com.ht.cloud.dto.menu.MenuCatalogueDTO;
 import com.ht.cloud.dto.menu.MenuDTO;
 import com.ht.cloud.dto.menu.MenuResourceDTO;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RRoleResource;
-import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.entity.SMenuResource;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRRoleResourceService;
-import com.ht.cloud.service.IRUserPermissionService;
-import com.ht.cloud.service.ISMenuResourceService;
-import com.ht.cloud.service.ISMenuService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.service.*;
 import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
-import lombok.extern.slf4j.Slf4j;
+import javax.validation.Valid;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/menu")
@@ -70,57 +46,56 @@ public class MenuController {
     
     @Autowired
     private IRRoleParamService roleParamService;
-    
-    
+
+
     /**
      * 获取用户角色分配信息
+     *
      * @param userId
      * @return
      */
-    @PostMapping(value = "/getAssignInfo")
-    public CommonResponse<?> getAssignInfo(@RequestParam(name ="userId",required = false) Long userId,
-                        @RequestParam(name ="roleIds",required = false) List<Long> roleIds) {
-        if(CollectionUtil.isEmpty(roleIds)
-            && ObjectUtil.isEmpty(userId)) {
-            return CommonResponse.error("缺失必传参数");
-        }
-        
-        Map<String,Object> retMap = new HashMap<>();
-        boolean queryUser = false,queryRole=false;
-        
+    @PostMapping(value = "/getResourceAssignInfo")
+    public CommonResponse<?> getResourceAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
+                                                   @RequestParam(name = "roleIds", required = false) List<Long> roleIds,
+                                                   @RequestParam(name = "satelliteIds", required = false) List<Long> satelliteIds) {
+        Map<String, Object> retMap = new HashMap<>();
+        boolean queryUser = false, queryRole = false;
         Set<String> userRoleRecSet = new HashSet<>();
         Set<String> userSatSet = new HashSet<>();
-        Map<Long,Integer> userCheckRecMap = new HashMap<>();
-        List<BSatellite> satList = new ArrayList<>();
-        
-        if(ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId)) ) {
+        Map<Long, Integer> userCheckRecMap = new HashMap<>();
+        Set<BSatellite> satList = new HashSet<>();
+
+        if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
             queryUser = true;
             //用户拥有的资源权限
             userRoleRecSet = menuResourceService.getAssignInfoByUserId(userId);
             //用户拥有的卫星权限
-            userSatSet =roleParamService.getAssignInfoByUserId(userId, true, null);
+            userSatSet = roleParamService.getAssignInfoByUserId(userId, true, null);
             //用户自定义资源
-            putUserResourceInfo(userCheckRecMap,userRoleRecSet, userId, 0);
+            putUserResourceInfo(userCheckRecMap, userRoleRecSet, userId, UserPermissionTypeEnum.RESOURCE);
             //用户自定义卫星
-            putUserResourceInfo(userCheckRecMap,userSatSet, userId, 2);
-            List<Long> satIdList = userSatSet.stream().map(item->Long.valueOf(item)).collect(Collectors.toList());
+            putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.RESOURCE);
+            List<Long> satIdList = userSatSet.stream().filter(item -> SystemGlobalConstant.SAT.equals(item.substring(0, 3))).map(item -> Long.valueOf(item.substring(3))).collect(Collectors.toList());
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
         }
-        
-        if(CollectionUtil.isNotEmpty(roleIds)) {
+
+        if (CollectionUtil.isNotEmpty(roleIds)) {
             queryRole = true;
             satList.addAll(satelliteService.getAssignSatByRoleId(roleIds));
         }
-        List<VxeTableVO>  mainSelectVo = new ArrayList<>();
-        getMenuList(true).getInfo().forEach(mainMenu->{
-            VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(),mainMenu.getId().toString());
+        if (CollectionUtil.isNotEmpty(satelliteIds)) {
+            satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list());
+        }
+
+        List<VxeTableVO> mainSelectVo = new ArrayList<>();
+        getMenuList(true).getInfo().forEach(mainMenu -> {
+            VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());
             mainSelectVo.add(mainVo);
-            putSelectInfo(userCheckRecMap,satList, mainVo, mainMenu,mainSelectVo);
+            putSelectInfo(userCheckRecMap, satList, mainVo, mainMenu, mainSelectVo);
         });
-        
         retMap.put("allResource", mainSelectVo);
         retMap.put("assignResource", new ArrayList<>());
-        if(queryRole) {
+        if (queryRole) {
             retMap.put("assignResource", menuResourceService.getAssignResourceByRole(roleIds));
         }
         if(queryUser) {
@@ -128,49 +103,46 @@ public class MenuController {
         }
         return CommonResponse.success(retMap);
     }
-    
-    
-    private void putUserResourceInfo(Map<Long,Integer> userCheckRecMap,Set<String> srcSet,Long userId,int type) {
-        List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId,type,null);
+
+
+    public void putUserResourceInfo(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
+        List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);
         //拿自定义的角色参数
         userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
-        .forEach((modifyType,perList)->{
-            if(modifyType == 1) {
-                perList.forEach(perInfo->{
-                    putUserResourceId(userCheckRecMap, srcSet, perInfo, type);
+                .forEach((modifyType, perList) -> {
+                    perList.forEach(perInfo -> {
+                        putUserResourceId(userCheckRecMap, srcSet, perInfo, type);
+                    });
                 });
-            }else if(modifyType == 2) {
-                perList.forEach(perInfo->{
-                    putUserResourceId(userCheckRecMap, srcSet, perInfo, type);
-                });
-            }
-        });
     }
-    
-    private void putUserResourceId(Map<Long,Integer> userCheckRecMap,Set<String> srcSet,RUserPermission perInfo,int type) {
+
+    private void putUserResourceId(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, RUserPermission perInfo, UserPermissionTypeEnum type) {
         String key = null;
-        if(type == 3) {
-            key = String.format(SystemGlobalConstant.SELECT_ID_FMT,perInfo.getSatelliteId(),perInfo.getTypeDesc());
-        }else {
-            key = perInfo.getSatelliteId().toString();
+        if (!type.equals(UserPermissionTypeEnum.SATELLITE)) {
+            key = String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc());
+        } else {
+            key = SystemGlobalConstant.SAT.concat(perInfo.getSatelliteId().toString());
         }
-        if(perInfo.getModifyType() == 1) {
+        if (perInfo.getModifyType() == 1) {
             srcSet.add(key);
-        }else {
+        } else {
             srcSet.remove(key);
         }
-        userCheckRecMap.put(perInfo.getId(), perInfo.getModifyType());
+        userCheckRecMap.put(perInfo.getTypeDesc(), perInfo.getModifyType());
     }
-    
-    private void putSelectInfo(Map<Long,Integer> userCheckRecMap,List<BSatellite> satList ,VxeTableVO vo ,SMenu menu, List<VxeTableVO>  retList) {
-        menu.getChildren().forEach(subMenu->{
-            VxeTableVO subVo = new VxeTableVO(subMenu.getId().toString(),vo.getId(),subMenu.getName());  
+
+    public void putSelectInfo(Map<Long, Integer> userCheckRecMap, Set<BSatellite> satList, VxeTableVO vo, SMenu menu, List<VxeTableVO> retList) {
+        menu.getChildren().forEach(subMenu -> {
+            VxeTableVO subVo = new VxeTableVO(subMenu.getId().toString(), vo.getId(), subMenu.getName());
             retList.add(subVo);
-            if(menu.getType() == 2) {
-                satList.forEach(satInfo->{
-                    String paramKey =String.format(SystemGlobalConstant.SELECT_ID_FMT,satInfo.getId(),subVo.getId());
+            if (menu.getType() == 2) {
+                satList.forEach(satInfo -> {
+                    String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satInfo.getId(), subVo.getId());
                     Integer status = 0;
-                    retList.add(new VxeTableVO(paramKey,subVo.getId(),satInfo.getCnName(),status));
+                    if (userCheckRecMap.containsKey(subMenu.getId())) {
+                        status = userCheckRecMap.get(subMenu.getId());
+                    }
+                    retList.add(new VxeTableVO(paramKey, subVo.getId(), satInfo.getCnName(), status));
                 });
             }
             putSelectInfo(userCheckRecMap,satList,subVo, subMenu,retList);
@@ -191,29 +163,31 @@ public class MenuController {
         menuService.saveOrUpdate(addMenu);
         return CommonResponse.success();
     }
-    
-    
+
+
     /**
      * 添加或修改菜单
+     *
      * @param menu
      * @return
      */
     @PostMapping("/saveOrUpdateMenu")
-    public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuDTO menu) {
+    public CommonResponse<List<SMenu>> saveOrUpdateMenu(@Valid @RequestBody MenuDTO menu) {
         SMenu addMenu = new SMenu();
         BeanUtil.copyProperties(menu, addMenu);
         menuService.saveOrUpdate(addMenu);
         return CommonResponse.success();
     }
-    
-    
+
+
     /**
      * 添加或修改资源
+     *
      * @param menu
      * @return
      */
     @PostMapping("/saveOrUpdateResource")
-    public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuResourceDTO menu) {
+    public CommonResponse<List<SMenu>> saveOrUpdateResource(@Valid @RequestBody MenuResourceDTO menu) {
         SMenuResource addMenu = new SMenuResource();
         BeanUtil.copyProperties(menu, addMenu);
         menuResourceService.saveOrUpdate(addMenu);

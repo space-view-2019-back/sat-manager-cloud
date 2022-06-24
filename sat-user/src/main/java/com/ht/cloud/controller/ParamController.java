@@ -1,37 +1,25 @@
 package com.ht.cloud.controller;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRRoleParamService;
-import com.ht.cloud.service.IRUserPermissionService;
-import com.ht.cloud.service.ISRoleTemplateService;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.service.*;
 import com.ht.cloud.vo.VxeTableVO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/param")
@@ -42,6 +30,7 @@ public class ParamController {
     
     @Autowired
     private IBParamService paramService;
+
     @Autowired
     private IBPackageService packageService;
     
@@ -56,40 +45,44 @@ public class ParamController {
     
     @Autowired
     private IRUserPermissionService userPermissionService;
-    
+
     /**
      * 获取用户参数分配信息
+     *
      * @param userId
      * @return
      */
-    
+
     @PostMapping(value = "/getParamAssignInfo")
-    public CommonResponse<?> getRoleAssignInfo(@RequestParam(name ="userId",required = false) Long userId,
-        @RequestParam(name ="roleId",required = false) Long roleId,
-        @RequestParam(name ="satelliteIds",required = true) List<Long> satelliteIds) {
+    public CommonResponse<?> getParamAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
+                                                @RequestParam(name = "roleId", required = false) Long roleId,
+                                                @RequestParam(name = "satelliteIds", required = true) List<Long> satelliteIds) {
         Set<String> userRoleParamSet = new HashSet<>();
+        Map<Long, Integer> userCustomSatMap = new HashMap<>();
         Set<String> userAddParamSet = new HashSet<>();
         Set<String> userRemoveParamSet = new HashSet<>();
-        Map<String,Object> retMap = new HashMap<>();
-        boolean queryUser = false,queryRole=false;
-        if(ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId)) ) {
+        Map<String, Object> retMap = new HashMap<>();
+        boolean queryUser = false, queryRole = false;
+        if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
             queryUser = true;
-            Set<String> allRoleParamSet = roleParamService.getAssignInfoByUserId(userId,satelliteIds);
-            allRoleParamSet.stream().filter(item-> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).collect(Collectors.toSet());
-            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId,3,satelliteIds);
+            //用户角色参数
+            userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, satelliteIds).stream().filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).collect(Collectors.toSet());
+            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, UserPermissionTypeEnum.PARAM, satelliteIds);
             //拿自定义的角色参数
             userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
-            .forEach((modifyType,perList)->{
-                if(modifyType == 1) {
-                    perList.forEach(perInfo->{
-                        userAddParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT,perInfo.getSatelliteId(),perInfo.getTypeDesc()));
+                    .forEach((modifyType, perList) -> {
+                        if (modifyType == 1) {
+                            perList.forEach(perInfo -> {
+                                userAddParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                            });
+                        }
+                        if (modifyType == 2) {
+                            perList.forEach(perInfo -> {
+                                userRemoveParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                            });
+                        }
                     });
-                }if(modifyType == 2) {
-                    perList.forEach(perInfo->{
-                        userRemoveParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT,perInfo.getSatelliteId(),perInfo.getTypeDesc()));
-                    });
-                }
-            });
+            userCustomSatMap.putAll(userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list().stream().collect(Collectors.toMap(RUserPermission::getSatelliteId, RUserPermission::getModifyType)));
         }
         if(ObjectUtil.isNotEmpty(roleId) && ObjectUtil.isNotEmpty(roleTemplateService.getById(roleId)) ) {
             queryRole = true;
@@ -105,23 +98,28 @@ public class ParamController {
         List<Long>  satIdList =  satList.stream().map(item->item.getId()).collect(Collectors.toList());
         Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
-        idBSatelliteMap.forEach((satId,satEty)->{
+        idBSatelliteMap.forEach((satId,satEty) -> {
             String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
-            List<BPackage> pckList =  satIdPkgsMap.get(satEty.getId());
-            if(CollectionUtil.isEmpty(pckList)) {
+            List<BPackage> pckList = satIdPkgsMap.get(satEty.getId());
+            if (CollectionUtil.isEmpty(pckList)) {
                 return;
             }
-            Map<String,VxeTableVO> pckSelectMap = new HashMap<>();
-            VxeTableVO satVo =   new VxeTableVO(satEty.getCnName(),satKey);
+            Map<String, VxeTableVO> pckSelectMap = new HashMap<>();
+            VxeTableVO satVo = new VxeTableVO(satEty.getCnName(), satKey);
+            Integer satStatus = 0;
+            if (userCustomSatMap.containsKey(satId)) {
+                satStatus = userCustomSatMap.get(satId);
+            }
+            satVo.setStatus(satStatus);
             selectList.add(satVo);
-            pckList.forEach(pckEty->{
+            pckList.forEach(pckEty -> {
                 String changeId = String.format("%03d", pckSelectMap.size());
-                VxeTableVO packVo =   new VxeTableVO(satVo.getId()+changeId,satVo.getId(),pckEty.getPkgCode()+pckEty.getPkgDesc());
+                VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckEty.getPkgCode() + pckEty.getPkgDesc());
                 pckSelectMap.put(pckEty.getPkgCode(), packVo);
                 selectList.add(packVo);
             });
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
-            if(CollectionUtil.isEmpty(paramList)) {
+            if (CollectionUtil.isEmpty(paramList)) {
                 return;
             }
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
@@ -152,7 +150,6 @@ public class ParamController {
                 }
             });
         });
-        
         if (queryRole) {
             retMap.put("assignParams", roleParamService.getAssignInfoByRoleId(roleId));
         }

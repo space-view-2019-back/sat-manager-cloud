@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.vo.MenuVO;
 import com.ht.cloud.vo.SelectVO;
 
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.List;
  */
 public interface ISMenuService extends IService<SMenu> {
 
-    List<SMenu> getMenuByUserId(Long userId);
-
     List<SelectVO> getCatalogueList();
+
+    List<MenuVO> getAuthMenuList(Long userId);
 }

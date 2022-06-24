@@ -47,7 +47,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public List<String> getUserSourceList() {
-        // TODO Auto-generated method stub
          return userMapper.getUserSourceList();
     }
 }

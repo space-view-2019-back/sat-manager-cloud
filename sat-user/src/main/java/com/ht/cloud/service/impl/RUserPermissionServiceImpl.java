@@ -1,18 +1,19 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.dao.mapper.RUserPermissionMapper;
-import com.ht.cloud.service.IRUserPermissionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-
-import java.util.List;
-
+import com.ht.cloud.dao.mapper.RUserPermissionMapper;
+import com.ht.cloud.entity.RUserPermission;
+import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.service.IRUserPermissionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author wh
@@ -23,11 +24,17 @@ public class RUserPermissionServiceImpl extends ServiceImpl<RUserPermissionMappe
 
     @Autowired
     private RUserPermissionMapper userPermissionMapper;
-    
-    
+
+
     @Override
-    public List<RUserPermission> getAssignInfoByUserId(Long userId,Integer type,List<Long> satIds) {
-         return userPermissionMapper.getAssignInfoByUserId(userId,type,satIds);
+    public List<RUserPermission> getAssignInfoByUserId(Long userId, UserPermissionTypeEnum type, List<Long> satIds) {
+        return getAssignInfoByUserId(Arrays.asList(userId), type, satIds);
+    }
+
+    @Override
+    public List<RUserPermission> getAssignInfoByUserId(List<Long> userIds, UserPermissionTypeEnum type,
+                                                       List<Long> satIds) {
+        return userPermissionMapper.getAssignInfoByUserId(userIds, type.getType(), satIds);
     }
 
 }

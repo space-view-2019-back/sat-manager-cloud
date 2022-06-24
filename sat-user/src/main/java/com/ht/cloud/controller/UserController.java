@@ -4,17 +4,22 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.digest.BCrypt;
+import cn.hutool.http.HttpUtil;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.user.QueryUserDTO;
+import com.ht.cloud.dto.user.UseAssignDTO;
 import com.ht.cloud.dto.user.UserDTO;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.dto.user.UserStatusDTO;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
-import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DepartmentInfoVo;
@@ -29,10 +34,8 @@ import org.springframework.web.bind.annotation.*;
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -41,12 +44,22 @@ import java.util.Map;
 public class UserController {
     @Autowired
     private SatUserFeignService satUserFeignService;
-
     @Autowired
     private RocketMQTemplate rocketMQTemplate;
-
     @Autowired
     private ISUserService userService;
+    @Autowired
+    private ISMenuService menuService;
+    @Autowired
+    private IDEnumerateService enumerateService;
+    @Autowired
+    private IRRoleService rRoleService;
+    @Autowired
+    private IRUserRoleService userRoleService;
+    @Autowired
+    private IRUserPermissionService userPermissionService;
+    @Autowired
+    private IRRoleParamService roleParamService;
 
     /**
      * 登录
@@ -141,19 +154,44 @@ public class UserController {
         return StpUtil.getUserInfo(loginId);
     }
 
+    @GetMapping("/getUserInfo1")
+    public CommonResponse<Object> getUserInfo1(HttpServletRequest request) {
+        /* 获取当前用户 */
+        //!!!!!!!!!!!!!!!
+        Long userId = 1L;
+        SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
+        Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
+        userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
+                .forEach(item -> {
+                    if (item.getModifyType() == 1) {
+                        userRoleParamSet.add(item.getSatelliteId());
+                    } else {
+                        userRoleParamSet.remove(item.getSatelliteId());
+                    }
+                });
+        if (CollectionUtil.isNotEmpty(userRoleParamSet)) {
+            curUser.setSatellites(String.join(",", userRoleParamSet.stream().map(item -> item.toString()).collect(Collectors.toList())));
+        }
+        return CommonResponse.success(curUser);
+    }
+
     @RequestMapping("/getPlatToken")
     public CommonResponse<Object> getPlatToken(HttpServletRequest request) {
-        /*DEnumerate reqEnumCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
-        if(ObjectUtil.isEmpty(reqEnumCfg)) {
-            return  CommonResponse.error("数据平台配置错误");
+        DEnumerate reqEnumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
+        if (ObjectUtil.isEmpty(reqEnumCfg)) {
+            return CommonResponse.error("数据平台配置错误");
         }
-        String roken = AuthUtil.getUserToken(request);
         //数据平台内置签名
         String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
-        SUser user = userService.getById(AuthUtil.getUserInfo(roken).getId());
+        SUser user = satUserFeignService.getUserInfo(StpUtil.getToken(request));
+
+        Map<String, Object> userInfo = new HashMap<>();
+        userInfo.put("username", user.getUsername());
+        userInfo.put("isAdmin", user.getUsername());
+
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("nick_name", user.getNickname());
-        paramMap.put("token", roken);
+        paramMap.put("userInfo", JacksonUtil.toJsonString(userInfo));
         paramMap.put("sign", sign);
         paramMap.put("grant_type", "other_platfrom");
         paramMap.put("client_id", "sat_manager");
@@ -162,9 +200,9 @@ public class UserController {
             String reqRet = HttpUtil.post(reqEnumCfg.getValue(), paramMap);
             JSONObject jsonObj = JSONObject.parseObject(reqRet);
             return CommonResponse.success(jsonObj.getJSONObject("info").getString("token"));
-        }catch (Exception e) {
-           log.error(e.getMessage(),e);
-        }*/
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
         return CommonResponse.error("数据平台TOKEN获取失败，请稍后再试..");
     }
 
@@ -178,17 +216,65 @@ public class UserController {
     public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
         /* 获取当前用户 */
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        SUser curUser = userService.lambdaQuery().select(SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
+        SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
+        Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
+        userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
+                .forEach(item -> {
+                    if (item.getModifyType() == 1) {
+                        userRoleParamSet.add(item.getSatelliteId());
+                    } else {
+                        userRoleParamSet.remove(item.getSatelliteId());
+                    }
+                });
+        if (CollectionUtil.isNotEmpty(userRoleParamSet)) {
+            curUser.setSatellites(String.join(",", userRoleParamSet.stream().map(item -> item.toString()).collect(Collectors.toList())));
+        }
         return CommonResponse.success(curUser);
     }
 
+
+    /**
+     * 获取当前登录用户的菜单列表
+     *
+     * @param request
+     * @return
+     */
+    @GetMapping("/getAuthMenuList")
+    public CommonResponse<Object> getAuthMenuList(HttpServletRequest request) {
+        /* 获取当前用户 */
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        return CommonResponse.success(menuService.getAuthMenuList(userId));
+    }
 
     /**
      * 获取所有用户列表
      */
     @PostMapping(value = "/getUserListByPage")
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
-        return CommonResponse.success(userService.listPage(query));
+        Page<SUser> retPage = userService.listPage(query);
+        List<SUser> userList = retPage.getRecords();
+        List<Long> userIds = userList.stream().map(item -> item.getId()).collect(Collectors.toList());
+        Map<Long, List<RUserPermission>> userPerMap = userPermissionService.getAssignInfoByUserId(userIds, UserPermissionTypeEnum.SATELLITE, null).stream().collect(Collectors.groupingBy(RUserPermission::getUserId));
+        if (CollectionUtil.isNotEmpty(userPerMap)) {
+            userList.forEach(user -> {
+                List<RUserPermission> userPerList = userPerMap.get(user.getId());
+                if (CollectionUtil.isNotEmpty(userPerList)) {
+                    StringBuffer satBuffer = new StringBuffer();
+                    //自定义添加卫星
+                    userPerList.stream().filter(item -> item.getModifyType() == 1).forEach(item -> {
+                        satBuffer.append(",").append(item.getSatelliteId());
+                    });
+                    if (satBuffer.length() > 0) {
+                        if (StrUtil.isNotBlank(user.getSatellites())) {
+                            user.setSatellites(user.getSatellites().concat(satBuffer.toString()));
+                        } else {
+                            user.setSatellites(satBuffer.substring(1));
+                        }
+                    }
+                }
+            });
+        }
+        return CommonResponse.success(retPage);
     }
 
     /**
@@ -219,7 +305,7 @@ public class UserController {
      * 创建或更新用户
      */
     @PostMapping(value = "/saveOrUpdate")
-    public CommonResponse<Object> createOrUpdateUser(HttpServletRequest request, @Valid @RequestBody UserDTO operUser) {
+    public CommonResponse<Object> saveOrUpdate(HttpServletRequest request, @Valid @RequestBody UserDTO operUser) {
         /* 判断是否为新建用户 */
         Long userId = operUser.getId();
         SUser user = new SUser();
@@ -234,7 +320,7 @@ public class UserController {
             if (ObjectUtil.isEmpty(user)) {
                 return CommonResponse.error("ID错误");
             }
-            BeanUtil.copyProperties(operUser, user, "password");
+            BeanUtil.copyProperties(operUser, user, "password", "username");
             // 修改用户
             if (StrUtil.isNotEmpty(operUser.getPassword())) {
                 user.setPassword(new BCryptPasswordEncoder().encode(operUser.getPassword()));
@@ -278,4 +364,210 @@ public class UserController {
         */
         return CommonResponse.success();
     }
+
+    /**
+     * 修改用户状态
+     *
+     * @param id 用户id
+     */
+    @RequestMapping("/changeUserStatus")
+    public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto, HttpServletRequest request) {
+        SUser user = userService.getById(userDto.getUserId());
+        if (ObjectUtil.isEmpty(user)) {
+            return CommonResponse.error("ID错误");
+        }
+        boolean isUpdateSuccess = userService.lambdaUpdate().eq(SUser::getId, userDto.getUserId()).ne(SUser::getStatus, userDto.getStatus()).set(SUser::getStatus, userDto.getStatus()).update();
+        if (isUpdateSuccess) {
+            SUser operUser = satUserFeignService.getUserInfo(StpUtil.getToken(request));
+            UserLogInfoBO logInfo = new UserLogInfoBO(userDto.getUserId(), user.getNickname(), LocalDateTime.now(), "用户状态更改为==》" + userDto.getStatus().getDesc());
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUser.getId());
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+
+        }
+        return CommonResponse.success();
+    }
+
+    /**
+     * 为角色分配信息
+     *
+     * @param userId
+     * @return
+     */
+    @PostMapping(value = "/assignRoles")
+    public CommonResponse<?> assignRoles(@RequestBody UseAssignDTO assignInfo) {
+        if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
+            return CommonResponse.error("用户不存在");
+        }
+        if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
+            List<RRole> allRoleList = rRoleService.getRoleList();
+            Map<Long, RRole> roleMap = allRoleList.stream().collect(Collectors.toMap(RRole::getId, e -> e));
+            List<RUserRole> userRoleList = new ArrayList<>();
+            List<String> reqUserRoleList = assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).collect(Collectors.toList());
+            for (String item : reqUserRoleList) {
+                String[] idInfo = item.split("_");
+                Long satId = Long.parseLong(idInfo[1]), checkRoleId = Long.parseLong(idInfo[2]);
+                RRole roleEty = roleMap.get(checkRoleId);
+                if (ObjectUtil.isEmpty(roleEty) || roleEty.getSatelliteId() != satId) {
+                    return CommonResponse.error("角色ID错误" + item);
+                }
+                userRoleList.add(RUserRole.builder()
+                        .userId(assignInfo.getUserId())
+                        .status(UserStatusEnum.ENABLED)
+                        .roleId(checkRoleId).build()
+                );
+            }
+            userRoleService.saveBatch(userRoleList);
+        }
+
+        if (CollectionUtil.isNotEmpty(assignInfo.getRemoveList())) {
+            Set<Long> removeIdSet = new HashSet<>();
+            assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
+                String[] idInfo = item.split("_");
+                removeIdSet.add(Long.parseLong(idInfo[2]));
+            });
+            userRoleService.lambdaUpdate().eq(RUserRole::getUserId, assignInfo.getUserId()).in(RUserRole::getRoleId, removeIdSet).remove();
+        }
+        return CommonResponse.success();
+    }
+
+
+    private void checkResourceUserPermission(UserPermissionTypeEnum type, String itemKey, Set<Long> remvoeIdSet, List<RUserPermission> addList, Map<String, RUserPermission> srcMap, Long userId, Integer modifyType) {
+        RUserPermission checkPer = srcMap.get(itemKey);
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType() == modifyType) {
+            remvoeIdSet.add(checkPer.getId());
+        } else {
+            String[] idInfo = itemKey.split("_");
+            Long dataId = Long.parseLong(idInfo[2]), satId = Long.parseLong(idInfo[1]);
+            addList.add(RUserPermission.builder()
+                    .userId(userId)
+                    .modifyType(3 - modifyType)
+                    .satelliteId(satId)
+                    .type(type)
+                    .typeDesc(dataId).build());
+        }
+    }
+
+    private void checkRUserPermission(UserPermissionTypeEnum type, String item, Set<Long> remvoeIdSet, List<RUserPermission> addList, Map<Long, RUserPermission> srcMap, Long userId, Integer modifyType) {
+        //如果用户存在自定义移除的情况,只需要移除限制数据
+        String[] idInfo = item.split("_");
+        Long dataId = Long.parseLong(idInfo[2]), satId = Long.parseLong(idInfo[1]);
+        RUserPermission checkPer = srcMap.get(dataId);
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType() == modifyType) {
+            remvoeIdSet.add(checkPer.getId());
+        } else {
+            addList.add(RUserPermission.builder()
+                    .userId(userId)
+                    .modifyType(3 - modifyType)
+                    .satelliteId(satId)
+                    .type(type)
+                    .typeDesc(dataId).build());
+        }
+    }
+
+    /**
+     * 用户分配参数
+     *
+     * @param userId
+     * @return
+     */
+    @PostMapping(value = "/assignParams")
+    public CommonResponse<?> assignParams(@RequestBody UseAssignDTO assignInfo) {
+        if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
+            return CommonResponse.error("用户不存在");
+        }
+        Set<Long> remvoeIdSet = new HashSet<>();
+        Map<Long, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.PARAM).list().stream().collect(Collectors.toMap(RUserPermission::getTypeDesc, e -> e));
+        //添加
+        if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
+            List<RUserPermission> addList = new ArrayList<>();
+            assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
+                //如果用户存在自定义移除的情况,只需要移除限制数据
+                checkRUserPermission(UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), 2);
+            });
+            userPermissionService.saveBatch(addList);
+        }
+        if (CollectionUtil.isNotEmpty(assignInfo.getRemoveList())) {
+            List<RUserPermission> addList = new ArrayList<>();
+            assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
+                //如果用户存在自定义移除的情况,只需要移除限制数据
+                checkRUserPermission(UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), 1);
+            });
+            userPermissionService.saveBatch(addList);
+        }
+
+        if (CollectionUtil.isNotEmpty(assignInfo.getSatList())) {
+            List<RUserPermission> addList = new ArrayList<>();
+            //先移除自定义信息
+            userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).remove();
+            //获取角色卫星ID
+            Set<String> allRoleParamSet = roleParamService.getAssignInfoByUserId(assignInfo.getUserId(), true, null);
+            //卫星添加
+            assignInfo.getSatList().forEach(satId -> {
+                String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
+                if (!allRoleParamSet.contains(satKey)) {
+                    addList.add(RUserPermission.builder()
+                            .userId(assignInfo.getUserId())
+                            .modifyType(1)
+                            .satelliteId(satId)
+                            .type(UserPermissionTypeEnum.SATELLITE)
+                            .typeDesc(satId).build());
+                }
+            });
+            //卫星移除
+            allRoleParamSet.forEach(satKey -> {
+                Long satId = Long.parseLong(satKey.replaceAll(SystemGlobalConstant.SAT, ""));
+                if (!assignInfo.getSatList().contains(satId)) {
+                    addList.add(RUserPermission.builder()
+                            .userId(assignInfo.getUserId())
+                            .modifyType(2)
+                            .satelliteId(satId)
+                            .type(UserPermissionTypeEnum.SATELLITE)
+                            .typeDesc(satId).build());
+                }
+            });
+            userPermissionService.saveBatch(addList);
+        }
+        if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
+            userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
+        }
+        return CommonResponse.success();
+    }
+
+
+    /**
+     * 用户分配资源
+     *
+     * @param userId
+     * @return
+     */
+    @PostMapping(value = "/assignResource")
+    public CommonResponse<?> assignResource(@RequestBody UseAssignDTO assignInfo) {
+        if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
+            return CommonResponse.error("用户不存在");
+        }
+        Set<Long> remvoeIdSet = new HashSet<>();
+        Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.RESOURCE).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_ID_FMT, k.getSatelliteId(), k.getTypeDesc()), k -> k));
+        //添加
+        if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
+            List<RUserPermission> addList = new ArrayList<>();
+            assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
+                //如果用户存在自定义移除的情况,只需要移除限制数据
+                checkResourceUserPermission(UserPermissionTypeEnum.RESOURCE, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), 2);
+            });
+            userPermissionService.saveBatch(addList);
+        }
+        if (CollectionUtil.isNotEmpty(assignInfo.getRemoveList())) {
+            List<RUserPermission> addList = new ArrayList<>();
+            assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
+                //如果用户存在自定义移除的情况,只需要移除限制数据
+                checkResourceUserPermission(UserPermissionTypeEnum.RESOURCE, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), 1);
+            });
+            userPermissionService.saveBatch(addList);
+        }
+        if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
+            userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
+        }
+        return CommonResponse.success();
+    }
+
 }

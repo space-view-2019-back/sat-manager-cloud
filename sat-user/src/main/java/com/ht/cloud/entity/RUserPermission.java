@@ -1,22 +1,24 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-
+import com.ht.cloud.enums.UserPermissionTypeEnum;
+import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author wh
  * @since 2022-06-06
  */
 @Data
+@Builder
 @EqualsAndHashCode(callSuper = false)
 public class RUserPermission implements Serializable {
 
@@ -36,7 +38,7 @@ public class RUserPermission implements Serializable {
     /**
      * 1-资源 2-卫星 3-参数
      */
-    private Integer type;
+    private UserPermissionTypeEnum type;
 
     /**
      * 资源id/参数id

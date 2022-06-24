@@ -4,9 +4,15 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.SMenuMapper;
 import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IRUserRoleService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISMenuService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.MenuVO;
 import com.ht.cloud.vo.SelectVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -26,25 +32,18 @@ import java.util.stream.Collectors;
  */
 @Service
 public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements ISMenuService {
-    
+
     @Autowired
-    IRedisService redisService;
-    
+    private IRedisService redisService;
+
     @Autowired
-    IRUserRoleService userRoleService;
-    
+    private IRUserRoleService userRoleService;
+
     @Autowired
-    ISMenuService menuService;
+    private ISMenuService menuService;
     
     @Autowired
     private SMenuMapper menuMapper;
-
-
-    @Override
-    public  List<SMenu> getMenuByUserId(Long userId) {
-        List<SMenu> menu = menuMapper.getMenuByUserId(userId);
-        return menu;
-    }
 
     @Override
     public List<SelectVO> getCatalogueList() {
@@ -70,6 +69,33 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
             });
         }
     }
-    
+
+    @Override
+    public List<MenuVO> getAuthMenuList(Long userId) {
+        Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
+        if (ObjectUtil.isEmpty(redisObj)) {
+            List<MenuVO> authMenus = menuMapper.getAuthMenuList(userId);
+            Map<Long, List<MenuVO>> menuGroupMap = authMenus.stream().filter(item -> ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(MenuVO::getParentId));
+            List<MenuVO> retList = authMenus.stream().filter(item -> ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+            retList.forEach(mainItem -> {
+                putMenuList(menuGroupMap, mainItem);
+            });
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString(), JacksonUtil.toJsonString(retList));
+            return retList;
+        }
+        return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<MenuVO>>() {
+        });
+    }
+
+    private void putMenuList(Map<Long, List<MenuVO>> menuGroupMap, MenuVO menu) {
+        List<MenuVO> checkList = menuGroupMap.get(menu.getId());
+        if (CollectionUtil.isNotEmpty(checkList)) {
+            menu.setChildren(checkList);
+            checkList.stream().forEach(subMenu -> {
+                //递归嵌套
+                putMenuList(menuGroupMap, subMenu);
+            });
+        }
+    }
 }
 

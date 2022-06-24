@@ -1,49 +1,48 @@
- package com.ht.cloud.dto.permission;
+package com.ht.cloud.dto.permission;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
-
-import org.hibernate.validator.constraints.Range;
-
-import com.ht.cloud.enums.PermissionApplyTypeEnum;
-
+import com.ht.cloud.enums.PermissionApplyStatusEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class ApplyPermissionDTO {
-    
-    
+
     /**
-     * 申请类型，1-角色 2-卫星/参数 3-资源
+     * 申请ID
      */
-    @Range(min = 1,max = 3,message = "申请类型，1-角色 2-卫星/参数 3-资源")
-    private PermissionApplyTypeEnum applyType;
+    @NotNull(message = "申请ID不能为空")
+    private Long applyId;
 
 
     /**
-     * 申请描述
+     * 描述
      */
-    @NotBlank(message = "申请描述必填")
-    private String applyDesc;
+    @NotEmpty(message = "描述不能为空")
+    private String description;
 
     /**
-     * 申请参数
+     * 审批状态
      */
-    @NotEmpty(message = "申请参数必填")
-    private List<String> applyParamList;
-    
+    @NotNull(message = "审批状态{1 部分同意,2 同意,3拒绝}")
+    private PermissionApplyStatusEnum status;
+
     /**
-     * 卫星列表
+     * 同意列表
      */
-    private List<Long> satList = new ArrayList<>();
+    private List<String> applyList;
+
+    /**
+     * 拒绝列表
+     */
+    private List<String> rejectList;
 
 }

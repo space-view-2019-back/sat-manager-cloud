@@ -1,13 +1,14 @@
 package com.ht.cloud.service;
 
-import java.util.List;
-
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RUserPermission;
+import com.ht.cloud.enums.UserPermissionTypeEnum;
+
+import java.util.List;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author wh
@@ -15,6 +16,9 @@ import com.ht.cloud.entity.RUserPermission;
  */
 public interface IRUserPermissionService extends IService<RUserPermission> {
 
-    List<RUserPermission> getAssignInfoByUserId(Long userId,Integer type,List<Long> satIds);
+    List<RUserPermission> getAssignInfoByUserId(Long userId, UserPermissionTypeEnum type, List<Long> satIds);
+
+
+    List<RUserPermission> getAssignInfoByUserId(List<Long> userId, UserPermissionTypeEnum type, List<Long> satIds);
 
 }

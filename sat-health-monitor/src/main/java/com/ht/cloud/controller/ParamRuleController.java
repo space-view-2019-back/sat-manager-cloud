@@ -1,26 +1,22 @@
 package com.ht.cloud.controller;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.IBParamRuleService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("paramRule")
@@ -149,20 +145,6 @@ public class ParamRuleController {
      * @return
      */
     private CommonResponse<String> validateSatelliteStatus(Map<Long, Long> satMap){
-
-        for (Long satId : satMap.keySet()) {
-            String telemetryKey =
-                String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, satId);
-            Object objData = redisService.get(telemetryKey);
-            if (null != objData) {
-                Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satId.toString());
-                if(null != satObj) {
-                    BSatellite sat = JacksonUtil.parseObject(satObj.toString(), BSatellite.class);
-                    return CommonResponse.error(sat.getCnName()+" 正在过境，请稍后修改");
-                }
-                return CommonResponse.error("卫星正在过境，请稍后修改");
-            }
-        }
         return CommonResponse.success();
     }
 

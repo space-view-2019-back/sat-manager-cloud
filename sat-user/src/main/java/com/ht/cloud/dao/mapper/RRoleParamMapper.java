@@ -1,14 +1,13 @@
 package com.ht.cloud.dao.mapper;
 
-import java.util.List;
-import java.util.Set;
-
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.RRoleParam;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.RRoleParam;
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -22,23 +21,23 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
     
     @Select("SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
-        + " FROM  r_role rr"
-        + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
-        + "WHERE rr.template_id = #{roleId} ")
+            + " FROM  r_role rr"
+            + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
+            + "WHERE rr.template_id = #{roleId} and rrp.param_id is not null ")
     List<String> getAssignInfoByRoleId(@Param("roleId") Long roleId);
 
-    
-    @Select({"<script> SELECT case when rrp.satellite_id  is not null then "
-        + " 'P_' || rrp.satellite_id || '_' || rrp.param_id "
-        + " else  'SAT' || rrp.satellite_id  end "
-        + " from  r_role_param rrp where  "
-        + " rrp.role_id in ( select role_id from r_user_role where user_id = #{userId} and status = 1)"
-        + " <if test='null != satIds'> "
-        + " and rrp.satellite_id in "
+
+    @Select({"<script> SELECT case when rrp.param_id  is not null then "
+            + " 'P_' || rrp.satellite_id || '_' || rrp.param_id "
+            + " else  'SAT' || rrp.satellite_id  end "
+            + " from  r_role_param rrp where  "
+            + " rrp.role_id in ( select role_id from r_user_role where user_id = #{userId} and status = 1)"
+            + " <if test='null != satIds'> "
+            + " and rrp.satellite_id in "
             + "<foreach collection='satIds' item='id' open='(' separator=',' close=')'>"
             + " #{id}"
             + " </foreach></if> "
-        + " <if test='querySat'>"
+            + " <if test='querySat'>"
         + " and rrp.param_id is null"
         + "</if> "
         + "</script>"})
@@ -46,8 +45,8 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
 
     @Delete("delete from  r_role_param where"
-        + " role_id in (select id from r_role where template_id = 2)"
-        + " and param_id is null;")
+            + " role_id in (select id from r_role where template_id = #{roleId})"
+            + " and param_id is null;")
     void deleteRoleParam(@Param("roleId") Long roleId);
 
 }

@@ -7,19 +7,24 @@
 		     	id,
 				username,
 				nickname,
-				avatar,
-				gender,
-				source,
-				mobile,
-				telephone,
-				email,
-				department,
-				position,
-				create_time,
-				last_login_time,
-				status
-		     from s_user
-		     <where>
+		avatar,
+		gender,
+		source,
+		mobile,
+		telephone,
+		email,
+		department,
+		position,
+		create_time,
+		last_login_time,
+		status,
+		(select string_agg(srt.name,',') from s_role_template srt where srt.id in(
+		select distinct(rr.template_id) from r_role rr where rr.id in(
+		select rur.role_id from r_user_role rur where rur.user_id = su.id))) as roleNames,
+		(select string_agg(distinct(rr.satellite_id)||'',',') from r_role rr where rr.id in(
+		select rur.role_id from r_user_role rur where rur.user_id = su.id)) as satellites
+		from s_user su
+		<where>
 			    <if test="query.username != null">
 		    	  	 username like '%'|| #{query.fileName} ||'%'
 		        </if>

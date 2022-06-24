@@ -1,10 +1,9 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RRole;
 
 import java.util.List;
-
-import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
  * <p>
@@ -17,5 +16,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 public interface IRRoleService extends IService<RRole> {
 
     List<RRole> getRoleList();
+
+    List<RRole> getRoleAssignInfo(Long userId);
 
 }
