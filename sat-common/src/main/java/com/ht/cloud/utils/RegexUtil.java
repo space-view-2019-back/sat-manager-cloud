@@ -22,6 +22,23 @@ public class RegexUtil {
     }
 
     /**
+     * 获取所有符合给定正则的匹配结果
+     */
+    public static List<String> getAll(String regex, String data) {
+        Matcher matcher = getMatcher(regex, data);
+        List<String> all = new ArrayList<>();
+        while (matcher.find()) {
+            all.add(matcher.group());
+        }
+        return all;
+    }
+
+    public static void main(String[] args) {
+        List<String> all = getAll("param\\(.*?\\)", "param(xs012)+param(xs013)*+param(xs014)");
+        System.out.println(all);
+    }
+
+    /**
      * 判断是否全是中文字符
      */
     public static boolean isAllChineseCharacters(String data) {

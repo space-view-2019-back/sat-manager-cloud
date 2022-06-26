@@ -59,4 +59,21 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
         }
         return splitData;
     }
+
+    /**
+     * 删除字符串中的某字符
+     */
+    public static String deleteStr(String str, String delStr) {
+        return str.replace(delStr, "");
+    }
+
+    /**
+     * 删除字符串中的某字符
+     */
+    public static String deleteStr(String str, String... delStr) {
+        for (String del : delStr) {
+            str = str.replace(del, "");
+        }
+        return str;
+    }
 }

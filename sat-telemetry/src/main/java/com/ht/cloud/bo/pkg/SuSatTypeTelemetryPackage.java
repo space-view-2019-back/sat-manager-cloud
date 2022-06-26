@@ -101,14 +101,10 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 throw new RuntimeException("packageConfig中未配置星时基准时间");
             }
             /* 获取星时参数解析规则 */
-            String secondParamJson = ServiceUtil.serviceUtil.redisService.hGet(
-                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
-                    , satelliteTimeCode.asText()).toString();
-            String second = this.getRawValue(JacksonUtil.parseObject(secondParamJson, BParam.class));
-            String millisecondParamJson = ServiceUtil.serviceUtil.redisService.hGet(
-                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
-                    , satelliteTimeMillisecondCode.asText()).toString();
-            String millisecond = this.getRawValue(JacksonUtil.parseObject(millisecondParamJson, BParam.class));
+            BParam secondParam = ServiceUtil.serviceUtil.customRedisService.getBParam(satelliteId, satelliteTimeCode.asText());
+            String second = this.getRawValue(secondParam);
+            BParam millisecondParam = ServiceUtil.serviceUtil.customRedisService.getBParam(satelliteId, satelliteTimeMillisecondCode.asText());
+            String millisecond = this.getRawValue(millisecondParam);
             /* 获取当前星时 */
             LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
             LocalDateTime satelliteTime = baseLocalDateTime
@@ -454,27 +450,22 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         if (matcher.find()) {
             /* 若存在字母，则是基准电压是其他参数的值 */
             // 获取参数代号的对应参数
-            Object bParamJson = ServiceUtil.serviceUtil.redisService.hGet(
-                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), referenceVoltage);
-            if (ObjectUtil.isNull(bParamJson)) {
+            BParam matchedParam = ServiceUtil.serviceUtil.customRedisService.getBParam(satelliteId, referenceVoltage);
+            if (ObjectUtil.isNull(matchedParam)) {
                 log.error("{},参数{}温度解析异常，基准电压参数{}不存在！", satelliteCnName, paraCode, referenceVoltage);
                 return null;
             }
-            BParam matchedParam = JacksonUtil.parseObject(bParamJson.toString(), BParam.class);
             // 获取参数历史值
-            Object paramDataJson;
+            BParamData matchedParamData;
             if (this.isDelayed) {
-                paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
-                        RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, String.valueOf(matchedParam.getId()));
+                matchedParamData = ServiceUtil.serviceUtil.customRedisService.getDelayedBParamData(matchedParam);
             } else {
-                paramDataJson = ServiceUtil.serviceUtil.redisService.hGet(
-                        RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(matchedParam.getId()));
+                matchedParamData = ServiceUtil.serviceUtil.customRedisService.getBParamData(matchedParam);
             }
-            if (ObjectUtil.isNull(paramDataJson)) {
+            if (ObjectUtil.isNull(matchedParamData)) {
                 log.error("{},参数{}温度解析异常，基准电压参数{}无历史值！", satelliteCnName, paraCode, referenceVoltage);
                 return null;
             }
-            BParamData matchedParamData = JacksonUtil.parseObject(paramDataJson.toString(), BParamData.class);
             referenceVoltageValue = Double.parseDouble(matchedParamData.getParamValue().toString());
         } else {
             referenceVoltageValue = Double.parseDouble(referenceVoltage);

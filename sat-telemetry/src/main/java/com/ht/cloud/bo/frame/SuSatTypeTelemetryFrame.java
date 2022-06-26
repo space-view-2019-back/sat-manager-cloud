@@ -8,15 +8,12 @@ package com.ht.cloud.bo.frame;
  **/
 
 import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.ht.cloud.bo.FrameMessageBO;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -25,9 +22,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.rocketmq.client.producer.SendCallback;
-import org.apache.rocketmq.client.producer.SendResult;
-import org.apache.rocketmq.client.producer.SendStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -74,7 +68,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private List<SuSatTypeTelemetryPackage> delayedFixedPackages;   // 固定遥测包（延时）
     private List<SuSatTypeTelemetryPackage> packages;               // 帧数据域中包含的遥测数据包
 
-    private long satelliteId;                                       // 遥测帧所属卫星id
     private BSatellite satellite;                                   // 卫星id对应实体
     private BTelemetryFormat telemetryFormat;                       // 解析规则
     private ObjectNode frameConfig;                                 // 遥测帧配置
@@ -147,6 +140,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.extract();
         /* 数据解密及校验 */
         this.decryptAndVerify();
+        /* 检验遥测帧正确性 */
+        if (!this.isValid) {
+            // 校验不通过，抛弃
+            return;
+        }
         /* 构建BFrameData对象 */
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
@@ -156,11 +154,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setIsValid(this.isValid);
         frameData.setTelemetryPlanId(this.telemetryPlanId);
         frameData.setDeleteFlag(false);
-        /* 检验遥测帧正确性 */
-        if (!this.isValid) {
-            // 校验不通过，抛弃
-            return;
-        }
         /* 判断遥测帧连续性，并进行相应操作 */
         this.doIfContinuous();
         /* 判断当前帧帧数据域有无数据包 */
@@ -180,11 +173,23 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         paramDataList.addAll(0, fixedPackageDatas); // 将固定遥测的数据插到最前面
         /* 存储遥测帧 */
         Object satelliteTimeObj = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId), "satelliteTime");
-        frameData.setSatelliteTime(DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
+        frameData.setSatelliteTime(satelliteTime);
+        /* 解决循环引用问题 */
+        SuSatTypeTelemetryFrame preFrame = this.getPreFrame();
+        if (ObjectUtil.isNotNull(preFrame)) {
+            preFrame.setPreFrame(null);
+        }
+        /* 缓存当前帧到Redis */
+        this.cacheTelemetryFrame(this);
+        /* 缓存当前帧中的遥测参数到Redis */
+        this.cacheParamDataList(paramDataList);
+        /* 生成自定义参数 */
+        List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.telemetryPlanId, this.satelliteId, satelliteTime, this.frameInsertTime);
+        paramDataList.addAll(customizedParamDatas);
         /* 发送解析后数据到MQ中 */
         this.sendParamDataToMQ(frameData, paramDataList);
-        /* 缓存当前帧到Redis */
-        this.cacheTelemetryFrame();
+        /* 日志输出 */
         log.info("遥测帧解析耗时:{}ms", timer.interval());
     }
 
@@ -259,8 +264,14 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             default:
                 throw new RuntimeException("差错控制域所用数据类型错误！");
         }
-        this.calcCheckSumData = StrUtil.concat(true, this.frameHead, this.identificationCode
-                , this.fixedPackageData, this.frameCount, this.packageHeaderIndex, data);
+        this.calcCheckSumData = StrUtil.concat(
+                true,
+                this.frameHead,
+                this.identificationCode,
+                this.fixedPackageData,
+                this.frameCount,
+                this.packageHeaderIndex,
+                data);
     }
 
     @Override
@@ -393,17 +404,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     @Override
-    public void cacheTelemetryFrame() {
-        SuSatTypeTelemetryFrame preFrame = this.getPreFrame();
-        if (preFrame != null) {
-            preFrame.setPreFrame(null);
-        }
-        ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.satelliteId)
-                , "telemetryFrame", JacksonUtil.toJsonString(this));
-    }
-
-    @Override
     public void printTelemetryPackages() {
         List<SuSatTypeTelemetryPackage> outputPackages = new ArrayList<>();
         if (ObjectUtil.isNotNull(this.lastFramePackage)) {
@@ -494,7 +494,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 设置待解析遥测包 */
         List<SuSatTypeTelemetryPackage> unpackPackages = this.packages;
         if (this.skipDelayedPackage) {
-            unpackPackages = this.packages.stream().filter(e -> !e.isDelayed()).collect(Collectors.toList());
+            unpackPackages = this.packages
+                    .stream()
+                    .filter(e -> !e.isDelayed())
+                    .collect(Collectors.toList());
         }
 
         CountDownLatch countDownLatch = new CountDownLatch(unpackPackages.size());
@@ -508,31 +511,5 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         });
         countDownLatch.await();
         return paramDataList;
-    }
-
-    /**
-     * 将遥测参数发送到MQ用于健康判读与入库
-     *
-     * @param paramDataList 待发送的遥测参数List
-     */
-    @Override
-    public void sendParamDataToMQ(BFrameData frameData, List<BParamData> paramDataList) {
-        /* 按包发送遥测参数消息给健康判读所用MQ */
-        String message = JacksonUtil.toJsonString(new FrameMessageBO(frameData, paramDataList));
-        String hashKey = String.valueOf(IdUtil.getSnowflake(1, 1).nextId());
-        ServiceUtil.serviceUtil.rocketMQTemplate.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message, hashKey, new SendCallback() {
-            @Override
-            public void onSuccess(SendResult sendResult) {
-                //发送失败
-                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-                    log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
-                }
-            }
-
-            @Override
-            public void onException(Throwable throwable) {
-                log.error("遥测帧{}中遥测参数发送给健康判读微服务失败！", frame);
-            }
-        });
     }
 }

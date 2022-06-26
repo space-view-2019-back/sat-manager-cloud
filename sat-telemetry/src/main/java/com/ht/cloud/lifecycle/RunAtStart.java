@@ -58,19 +58,23 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IDEnumerateService enumerateService;
 
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
+
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
         this.cacheBSatellites();
         this.cacheBTelemetryFormats();
         this.cachePkgFlagBPkgMap();
-        this.cacheSatelliteIdBParamListMap();
+        this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
         this.cacheThermistor();
         this.cacheTemperatureRules();
         this.cacheFrameExpireTime();
+        this.cacheCustomizedParams();
     }
 
     /**
@@ -101,13 +105,16 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 缓存key-pkgCode value-bParams的Map
      */
-    private void cacheSatelliteIdBParamListMap() {
+    private void cacheSatellitePkgParamsMap() {
         List<BParam> allParams = paramService.list();
         Map<Long, List<BParam>> satelliteIdBParamsMap = allParams.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         satelliteIdBParamsMap.forEach((satelliteId, bParams) -> {
             Map<String, String> pkgCodeBParamJsonsMap = new HashMap<>();
-            bParams.stream().collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2)))
-                    .forEach((key, value) -> pkgCodeBParamJsonsMap.put(key, JacksonUtil.toJsonString(value)));
+            bParams.stream()
+                    .collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2)))
+                    .forEach((pkgCode, pkgParams) -> {
+                        pkgCodeBParamJsonsMap.put(pkgCode, JacksonUtil.toJsonString(pkgParams));
+                    });
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
         });
     }
@@ -204,5 +211,20 @@ public class RunAtStart implements ApplicationRunner {
             frameExpireTime = Integer.parseInt(enumerates.get(0).getValue());
         }
         ServiceUtil.serviceUtil.redisService.set(RedisGlobalConstant.STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME, frameExpireTime);
+    }
+
+    /**
+     * 缓存自定义遥测参数到redis
+     */
+    public void cacheCustomizedParams() {
+        Map<String, String> satIdCustomizedParamsMap = new HashMap<>();
+        this.customizedParamService
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId))
+                .forEach((satId, params) -> {
+                    satIdCustomizedParamsMap.put(satId.toString(), JacksonUtil.toJsonString(params));
+                });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS, satIdCustomizedParamsMap);
     }
 }
