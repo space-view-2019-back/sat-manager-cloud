@@ -1,13 +1,23 @@
 package com.ht.cloud.bo.frame;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.FrameMessageBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.CustomizedParamDataFactory;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * @program: sat_manager
@@ -16,7 +26,10 @@ import java.util.List;
  * @create: 2021-01-07
  **/
 @Slf4j
+@Data
 public abstract class BaseTelemetryFrame {
+    public long satelliteId; // 遥测帧所属卫星id
+
     /**
      * 遥测帧解包
      */
@@ -73,21 +86,70 @@ public abstract class BaseTelemetryFrame {
     public abstract void getTelemetryPackage();
 
     /**
-     * 缓存遥测帧数据
-     */
-    public abstract void cacheTelemetryFrame();
-
-    /**
      * 输出遥测帧解析出的遥测包
      */
     public abstract void printTelemetryPackages();
+
+    /**
+     * 生产自定义遥测参数
+     */
+    public List<BParamData> produceCustomizedParamDatas(
+            Long telemetryId, Long satelliteId,
+            LocalDateTime satelliteTime, LocalDateTime insertTime) {
+        List<BParamData> paramDatas = Collections.synchronizedList(new ArrayList<>());
+
+        /* 获取自定义遥测参数 */
+        List<BCustomizedParam> customizedParams = ServiceUtil.serviceUtil.customRedisService.getBCustomizedParams(satelliteId);
+        if (CollectionUtil.isEmpty(customizedParams)) {
+            return paramDatas;
+        }
+
+        /* 开始解析自定义遥测参数 */
+        CountDownLatch countDownLatch = new CountDownLatch(customizedParams.size());
+        customizedParams.forEach(param -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    BParamData paramData = CustomizedParamDataFactory.produce(telemetryId, param, satelliteTime, insertTime);
+                    if (ObjectUtil.isNotNull(paramData)) {
+                        paramDatas.add(paramData);
+                    }
+                } catch (Exception e) {
+                    log.error(String.format("自定义参数：[%s]%s解析失败！", param.getParaCode(), param.getParaName()), e);
+                } finally {
+                    countDownLatch.countDown();
+                }
+            });
+        });
+
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        return paramDatas;
+    }
+
+    /**
+     * 缓存遥测帧数据
+     */
+    public void cacheTelemetryFrame(BaseTelemetryFrame frame) {
+        ServiceUtil.serviceUtil.redisService.hSet(
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
+                "telemetryFrame",
+                JacksonUtil.toJsonString(frame));
+    }
 
     /**
      * 将遥测参数发送到MQ用于健康判读与入库
      *
      * @param paramDataList 待发送的遥测参数List
      */
-    public abstract void sendParamDataToMQ(BFrameData frameData, List<BParamData> paramDataList);
+    public void sendParamDataToMQ(BFrameData frameData, List<BParamData> paramDataList) {
+        /* 按包发送遥测参数消息给健康判读所用MQ */
+        String message = JacksonUtil.toJsonString(new FrameMessageBO(frameData, paramDataList));
+        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message);
+    }
 
     /**
      * 校验遥测帧是否重复
@@ -109,4 +171,17 @@ public abstract class BaseTelemetryFrame {
         return false;
     }
 
+    /**
+     * 缓存遥测参数数据到Redis
+     *
+     * @param paramDataList 被缓存的遥测参数List
+     */
+    public void cacheParamDataList(List<BParamData> paramDataList) {
+        if (CollectionUtil.isEmpty(paramDataList)) {
+            return;
+        }
+        Map<String, String> paramDataMapToRedis = new HashMap<>();
+        paramDataList.forEach(paramData -> paramDataMapToRedis.put(paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData)));
+        ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
+    }
 }

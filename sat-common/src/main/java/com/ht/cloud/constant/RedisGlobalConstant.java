@@ -66,11 +66,17 @@ public class RedisGlobalConstant {
      * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
      */
     public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
-    
+
     /**
      * 去重所用遥测帧过期时间
      */
     public static final String STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME = "SMC:TELEMETRY:CACHE:FRAMEEXPIRETIME";
+
+    /**
+     * 自定义遥测参数缓存
+     * field-satelliteId value-customizedParams
+     */
+    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
     /* ================== sat-information模块Redis Keys ======================= */
     /**
      * key-d_enumerate lable
@@ -115,9 +121,14 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
 
     /**
-     * key-server name INFORMATION 标示卫星是否正已经结束
+     * key-server name INFORMATION 标示卫星实时遥测是否正已经结束
      */
     public static String HASH_SMC_INFORMATION_TELEMETRY_END = "SMC:INFORMATION:TELEMETRY_END:%s";
+
+    /**
+     * key-server name INFORMATION 标示卫星实时数传是否正已经结束
+     */
+    public static String HASH_SMC_INFORMATION_DATA_TRANS_END = "SMC:INFORMATION:DATA_TRANS_END:%s";
 
     /**
      * key-server name INFORMATION 服务启动锁
@@ -137,14 +148,26 @@ public class RedisGlobalConstant {
     public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_MSG_COUNT = "SMC:INFORMATION:DINGTALKROBOT:MSGCOUNT:%s";
 
     /**
-     * key-server name INFORMATION 卫星没有可读数据时的统计
+     * key-server name INFORMATION 卫星没有可读数据时的统计  卫星英文名
      */
-    public static String STRING_SMC_INFORMATION_SERVER_COUNT = "SMC:INFORMATION:SERVERCOUNT:%s";
+    public static String STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY = "SMC:INFORMATION:SERVER_COUNT:TELEMETRY:%s";
+
+    /**
+     * key-server name INFORMATION 实时数传没有可读数据时的统计  卫星英文名
+     */
+    public static String STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS = "SMC:INFORMATION:SERVER_COUNT:DATAT_RANS:%s";
+
 
     /**
      * key-server name INFORMATION 供应商下卫星接收遥测标记
      */
-    public static String STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE:PROVIDER%s:SATELLITE%s";
+    public static String STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE_TELEMETRY:PROVIDER_%s:SATELLITE_%s";
+
+    /**
+     * key-server name INFORMATION 供应商下卫星接收数传标记
+     */
+    public static String STRING_SMC_INFORMATION_RECEIVE_DATA_TRANS_PROVIDER_SATELLITE = "SMC:INFORMATION:RECEIVE_DATA_TRANS:PROVIDER_%s:SATELLITE_%s";
+
 
     /**
      * key-server name INFORMATION 卫星使用的地面站标识
@@ -165,12 +188,23 @@ public class RedisGlobalConstant {
     /**
      * key-server name INFORMATION 卫星接受遥测帧开始时间
      */
-    public static String HASH_SMC_INFORMATION_SERVER_TIME = "SMC:INFORMATION:SERVERTIME:%s";
+    public static String HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY = "SMC:INFORMATION:SERVERTIME:TELEMETRY:%s";
+
+    /**
+     * key-server name INFORMATION 卫星接受遥测帧开始时间
+     */
+    public static String HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS = "SMC:INFORMATION:SERVERTIME:DATA_TRANS:%s";
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
-    public static String STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:%sTELEMETRYPLAN";
+    public static String STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN = "SMC:INFORMATION:SATELLITEID:TELEMETRYPLAN:%s";
+
+    /**
+     * SATELLITEID 卫星ID 存放当前卫星过境数传圈次
+     */
+    public static String HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS = "SMC:INFORMATION:SATELLITEID:DATA_TRANS";
+
 
     /**
      * 标识供应商下的卫星过境，主要用于寰宇切换密钥时的判断
@@ -201,6 +235,12 @@ public class RedisGlobalConstant {
      * 遥测数据缓存KEY
      */
     public static String LIST_SMC_INFORMATION_TELEMETRY_DATA = "SMC:INFORMATION:TELEMETRY_DATA:%s";
+
+    /**
+     * 实时数传数据缓存KEY
+     */
+    public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
+
 
     /*
      * ===================== sat-health-monitor模块Redis Keys========================================
@@ -274,9 +314,9 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_USER_USERPARAM = "SMC:USER:USERPARAM:USERID";
 
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
-    
+
     public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
-    
+
     /* =====================sat-satellite====================== */
 
 

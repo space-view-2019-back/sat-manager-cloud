@@ -20,5 +20,19 @@ public class DataHandleInfo {
      TaskDataTypeEnum taskTypeEnum;
 
      private TaskDataHandleDTO handleConfig;
+     
+     private String channelDatPath = null;
+     
+     private Long stationId = null;
+
+    public DataHandleInfo(BTaskData taskData, String redisKey, TaskDataTypeEnum taskTypeEnum,
+        TaskDataHandleDTO handleConfig) {
+        super();
+        this.taskData = taskData;
+        this.redisKey = redisKey;
+        this.taskTypeEnum = taskTypeEnum;
+        this.handleConfig = handleConfig;
+    }
+    
 
 }

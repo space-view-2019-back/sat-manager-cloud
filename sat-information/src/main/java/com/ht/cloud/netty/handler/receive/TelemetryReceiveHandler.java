@@ -1,10 +1,6 @@
 package com.ht.cloud.netty.handler.receive;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.apache.commons.lang3.StringUtils;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.TcpDataMessage;
@@ -21,17 +17,15 @@ import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
-
-import cn.hutool.core.util.ObjectUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -40,23 +34,22 @@ import lombok.extern.slf4j.Slf4j;
  * @create: 2020-01-14
  **/
 @Slf4j
-public class BaseReceiveHandler extends BaseHandler {
+public class TelemetryReceiveHandler extends BaseHandler {
 
-    public BaseReceiveHandler(BaseClient client) {
+    public TelemetryReceiveHandler(BaseClient client) {
         super(client);
     }
 
-    public BaseReceiveHandler(BProviderTcp providerTcp, NettyServer server) {
+    public TelemetryReceiveHandler(BProviderTcp providerTcp, NettyServer server) {
         super(providerTcp);
     }
     
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
-        SatProvider factory = client.getProviderFactory();
         switch (msg.getTypeEnum()) {
-            /*【心跳】和【小环比对】,【应答】不需要处理*/
             case HEARTBEAT:
             case SMALL_COMPARE:
+            case DATA_TRANS:
                 return;
             case ACK:
                 getClient().stationAck(msg.isSuccessAck());
@@ -64,20 +57,20 @@ public class BaseReceiveHandler extends BaseHandler {
             default:
                 break;
         }
+        SatProvider factory = client.getProviderFactory();
         client.setJobConnect(false);
-        // 重置计数
-        String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT, factory.getSatellite().getEnName());
+        String redCountKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.del(redCountKey);
 
         //标识接收活跃
-        String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_PROVIDER_SATELLITE, factory.getProvider().getEnName(), factory.getSatellite().getEnName());
+        String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE, factory.getProvider().getEnName(), factory.getSatellite().getEnName());
         ServiceUtil.util.redisService.set(receiveKey, "1", SatInfoGlobalConstant.PLAN_END_JUDGEMENT_TIME);
-
+        
         //遥测开始标记
         String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, factory.getSatellite().getEnName());
         /* 判读是否已经记录入境 */
         if (null == ServiceUtil.util.redisService.hGet(satEndKey, SatInfoGlobalConstant.START)) {
-            String redKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME, factory.getSatellite().getEnName());
+            String redKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, factory.getSatellite().getEnName());
             /* 卫星记录入境时间*/
             String redVal = DateUtil.formatByDefault(LocalDateTime.now());
             ServiceUtil.util.redisService.hSet(satEndKey, SatInfoGlobalConstant.START, true);
@@ -101,12 +94,12 @@ public class BaseReceiveHandler extends BaseHandler {
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION,factory.getSatellite().getId());
         ServiceUtil.util.redisService.set(statcionKey,msg.getSendSrc());
         /*查询当前圈次*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN,factory.getSatellite().getId());
         String telemetryId = ServiceUtil.util.redisService.get(telemetryKey).toString();
         
         String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryId);
-        Object satInfo = ServiceUtil.util.redisService.hGet(tStaKey,msg.getSendSrc());
-        StationInfo info = null;
+        Object satInfo = ServiceUtil.util.redisService.hGet(tStaKey, msg.getSendSrc());
+        StationInfo info;
         if (ObjectUtil.isEmpty(satInfo)) {
             info = new StationInfo(msg.getSendSrc(), LocalDateTime.now());
         } else {
@@ -120,7 +113,7 @@ public class BaseReceiveHandler extends BaseHandler {
         TcpDataMessage tcpData = new TcpDataMessage(factory.getSatellite().getId()
                 , msg.getTelemetryData(), Long.valueOf(ServiceUtil.util.redisService.get(telemetryKey).toString())
                 , LocalDateTime.now(), true, true, true);
-        ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+        ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         /* 遥测数据先缓存至Redis*/
         pushTelemetryDataToRedis(tcpData);
         /* 释放资源 */
@@ -162,7 +155,7 @@ public class BaseReceiveHandler extends BaseHandler {
         ServiceUtil.util.redisService.set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK,satellite.getId()),factory.getProviderTcp().getId());
         
         /*遥测圈次为空*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN,factory.getSatellite().getId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN,factory.getSatellite().getId());
         Object keyObj = ServiceUtil.util.redisService.get(telemetryKey);
         Long telemetryId = null;
         BTelemetryPlan currentPlan = null;

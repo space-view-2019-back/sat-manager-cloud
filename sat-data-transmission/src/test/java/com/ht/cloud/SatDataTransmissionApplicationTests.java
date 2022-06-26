@@ -84,8 +84,13 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void test() {
-        String source = "E:\\Download\\MD0101_21551832_SC_20220413_043403_00000_0001.dat";
+        String source = "E:\\Download\\test.dat";
         String output = "E:\\Download\\output\\";
-        dataTransmissionController.handleDataTransmissionFile(11L, null, source, output);
+        try {
+            new DataTransmissionDataHandler(11L, null, source, output)
+                    .handleFile();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }

@@ -1,6 +1,9 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendCallback;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
@@ -8,10 +11,7 @@ import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.JacksonUtil;
-
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
 
 /**
  * @author WangHuan
@@ -24,7 +24,15 @@ public class RocketMQServiceImpl implements RocketMQService {
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
 
-    private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
+    @Autowired
+    public RocketMQTemplate rocketMQOrderlyTemplate;
+
+    private final DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
+
+    @PostConstruct
+    public void init() {
+        rocketMQOrderlyTemplate.setMessageQueueSelector((mqs, msg, arg) -> mqs.get(0));
+    }
 
     @Override
     public void asyncSend(String destination, Object message) {
@@ -46,8 +54,13 @@ public class RocketMQServiceImpl implements RocketMQService {
     }
 
     @Override
+    public void syncSendOrderly(String destination, Object message) {
+        rocketMQOrderlyTemplate.syncSendOrderly(destination, JacksonUtil.toJsonString(message), orderlyIdGenerator.nextId(this).toString());
+    }
+
+    @Override
     public void asyncSendOrderly(String destination, Object message) {
-        rocketMQTemplate.asyncSendOrderly(destination, JacksonUtil.toJsonString(message),orderlyIdGenerator.nextId(this).toString(),new SendCallback() {
+        rocketMQTemplate.asyncSendOrderly(destination, JacksonUtil.toJsonString(message), orderlyIdGenerator.nextId(this).toString(), new SendCallback() {
             @Override
             public void onSuccess(SendResult sendResult) {
                 // 发送失败
@@ -55,6 +68,7 @@ public class RocketMQServiceImpl implements RocketMQService {
                     log.error(destination + "发送失败..." + sendResult.getMsgId());
                 }
             }
+
             @Override
             public void onException(Throwable e) {
                 log.error(e.getMessage(), e);

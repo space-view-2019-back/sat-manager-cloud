@@ -74,7 +74,8 @@ public class TcpServiceController {
             .eq(BProviderTcp::getIsDisable, false)
             .eq(null != satelliteId, BProviderTcp::getSatelliteId, satelliteId)
             .eq(null != providerId, BProviderTcp::getProviderId, providerId)
-            .ne(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_DATA.getType()).list();
+//            .ne(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_DATA.getType())
+            .list();
         tcpList.forEach(tcpInfo->{
             ProviderTcpTypeEnum typeEnum = ProviderTcpTypeEnum.getEnum(tcpInfo.getType());
             tcpInfo.setTypeDesc(typeEnum.getDesc());

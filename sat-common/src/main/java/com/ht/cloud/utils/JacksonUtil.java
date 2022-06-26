@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
@@ -35,6 +36,13 @@ public class JacksonUtil {
         return null;
     }
 
+    public static <T> T parseObject(Object json, Class<T> clazz) {
+        if (ObjectUtil.isNull(json)) {
+            return null;
+        }
+        return parseObject(json.toString(), clazz);
+    }
+
     public static <T> T parseObject(String json, TypeReference<T> valueTypeRef) {
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, valueTypeRef);
@@ -42,6 +50,16 @@ public class JacksonUtil {
             e.printStackTrace();
         }
         return null;
+    }
+
+    /**
+     * json 转 List<T>
+     */
+    public static <T> List<T> jsonToList(Object json, Class<T> clazz) {
+        if (ObjectUtil.isNull(json)) {
+            return null;
+        }
+        return jsonToList(json.toString(), clazz);
     }
 
     /**

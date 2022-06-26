@@ -352,7 +352,7 @@ public class StationController {
             return CommonResponse.error("站点ID错误！！");
         }
         /*查询当前圈次*/
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_ID_TELEMETRY_PLAN, planInfo.getSatelliteId());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, planInfo.getSatelliteId());
         Object telemetryInfo = redisService.get(telemetryKey);
         planInfo.setSendStationId(staInfo.getId());
         telemetryPlanService.saveOrUpdate(planInfo);
