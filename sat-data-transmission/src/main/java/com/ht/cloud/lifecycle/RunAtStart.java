@@ -1,18 +1,18 @@
 package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.FilePathTypeEnum;
-import com.ht.cloud.enums.TaskDataStatusEnum;
-import com.ht.cloud.enums.TaskDataTypeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
@@ -156,37 +156,42 @@ public class RunAtStart implements ApplicationRunner {
         LocalDateTime start = taskStartTime.minusMinutes(threshold), end = taskStartTime.plusMinutes(threshold);
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
-                .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
-                .eq(BDataTransmissionTask::getDatFileParseFlag,0)
+//                .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
+                .eq(BDataTransmissionTask::getDatFileParseFlag, 0)
                 .between(BDataTransmissionTask::getScheduledStartTime, start, end)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
-            log.error("{} 未匹配{}##{}到对应的数传记录", fileName, start, end);
+            log.error("{} 未匹配{}##{}到对应的数传记录,发送钉钉通知", fileName, start, end);
+            String dingMsg = LocalDateTimeUtil.formatNormal(start) + "到" + LocalDateTimeUtil.formatNormal(end) + "未匹配到数传记录,请留意！！！";
+            DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
+                    dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
+            ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
             return;
         }
         try {
-            List<TaskDataHandleTypeDTO> dbHandleTypes =  JacksonUtil.parseObject(satellite.getHandleDataConfig(),new TypeReference<List<TaskDataHandleTypeDTO>>() {} ); 
-            dbHandleTypes.sort((a,b)->a.getHandleType().compareTo(b.getHandleType()));
+            List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
+            });
+            dbHandleTypes.sort((a, b) -> a.getHandleType().compareTo(b.getHandleType()));
             dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
             /*任务数据入库*/
             BTaskData data = new BTaskData(
-                TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE,
-                fileName, obsObject.getMetadata().getContentLength(),
-                FilePathTypeEnum.OBS, "data-transmission-raw-data", obsObject.getObjectKey(),
-                TaskDataStatusEnum.WAITING,
-                LocalDateTime.now(), LocalDateTime.now(),
-                TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId(),
-                IdUtil.getSnowflake(0, 0).nextId());
+                    TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE,
+                    fileName, obsObject.getMetadata().getContentLength(),
+                    FilePathTypeEnum.OBS, "data-transmission-raw-data", obsObject.getObjectKey(),
+                    TaskDataStatusEnum.WAITING,
+                    LocalDateTime.now(), LocalDateTime.now(),
+                    TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTasks.get(0).getId(),
+                    IdUtil.getSnowflake(0, 0).nextId());
             data.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
             data.setSatelliteId(transmissionTasks.get(0).getSatelliteId());
             taskDataService.save(data);
-            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(),null, TaskDataStatusEnum.WAITING);
+            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.WAITING);
             log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
-            TaskDataHandleTypeDTO dataTransCfg =  dbHandleTypes.get(0);
-            dataTransCfg.setName(dataTransCfg.getName()+"_自动");
+            TaskDataHandleTypeDTO dataTransCfg = dbHandleTypes.get(0);
+            dataTransCfg.setName(dataTransCfg.getName() + "_自动");
             dataTransCfg.setSelected(Arrays.asList(data.getId()));
-            dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(),data.getId(), dbHandleTypes));
+            dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(), data.getId(), dbHandleTypes));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }

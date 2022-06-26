@@ -152,6 +152,7 @@ public class DataHandleThread extends Thread {
                     }
                     //是否未选中的类型
                     boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
+                    log.info("类型 {} 选中状态：{}",typeEnum.getDesc(),isSelelctHandly);
                     if (isPackHandly || isSelelctHandly) {
                         BTaskData data = ServiceUtil.serviceUtil.taskDataService.lambdaQuery().eq(BTaskData::getParentId, handleInfo.getHandleConfig().getDataId()).eq(BTaskData::getName, channeDatFile.getName()).one();
                         if (ObjectUtil.isEmpty(data)) {

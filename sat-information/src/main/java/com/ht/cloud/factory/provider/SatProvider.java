@@ -1,5 +1,11 @@
 package com.ht.cloud.factory.provider;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.apache.commons.lang3.StringUtils;
+
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.SecretKey;
@@ -10,15 +16,16 @@ import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.InformationSubTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class SatProvider extends BaseProvider {
@@ -268,9 +275,13 @@ public class SatProvider extends BaseProvider {
                     } else {
                         int telEndIndex = hexData.length() - providerConfig.getCodeOffset();
                         String telHexData = StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex);
-                        String splitHdr = StrUtil.subWithLength(telHexData, 0, 8);
-                        if (!SatInfoGlobalConstant.SPLIT_1ACFFC1D.equals(splitHdr)) {
-                            telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
+                        /**
+                         * 正常遥测帧不做处理
+                         * 异常遥测帧，头部追加1ACFFC1D，并移除后4字节
+                         * 2022-06-16
+                         */
+                        if(!TelemetryUtil.isSuccessFrame(telHexData, satellite.getSignCode())) {
+                        	telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }
                         msg.setTelemetryData(telHexData);
                     }

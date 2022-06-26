@@ -28,6 +28,7 @@
         <module>sat-customized-23</module>
         <module>sat-image-processor</module>
         <module>sat-orekit</module>
+        <module>sat-data-monitor</module>
     </modules>
 
     <parent>
