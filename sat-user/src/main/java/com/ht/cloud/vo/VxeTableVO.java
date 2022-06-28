@@ -39,6 +39,11 @@ public class VxeTableVO {
      */
     private Integer editStatus = 0;
 
+    /**
+     * 是否必填
+     */
+    private boolean required = false;
+
     public VxeTableVO(String name, String id) {
         super();
         this.id = id;

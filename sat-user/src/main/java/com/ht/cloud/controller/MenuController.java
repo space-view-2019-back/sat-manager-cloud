@@ -14,6 +14,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.MenuUtil;
 import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,6 +92,7 @@ public class MenuController {
         List<VxeTableVO> mainSelectVo = new ArrayList<>();
         getMenuList(true).getInfo().forEach(mainMenu -> {
             VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());
+            mainVo.setRequired(mainMenu.getSort() < 0);
             mainSelectVo.add(mainVo);
             putSelectInfo(userCheckRecMap, satList, mainVo, mainMenu, mainSelectVo);
         });
@@ -135,6 +137,7 @@ public class MenuController {
     public void putSelectInfo(Map<Long, Integer> userCheckRecMap, Set<BSatellite> satList, VxeTableVO vo, SMenu menu, List<VxeTableVO> retList) {
         menu.getChildren().forEach(subMenu -> {
             VxeTableVO subVo = new VxeTableVO(subMenu.getId().toString(), vo.getId(), subMenu.getName());
+            subVo.setRequired(subMenu.getSort() < 0);
             retList.add(subVo);
             if (menu.getType() == 2) {
                 satList.forEach(satInfo -> {
@@ -161,6 +164,7 @@ public class MenuController {
     public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuCatalogueDTO menu) {
         SMenu addMenu = new SMenu();
         BeanUtil.copyProperties(menu, addMenu);
+        addMenu.setParentId(ObjectUtil.isEmpty(menu.getParentId()) ? SystemGlobalConstant.TOP_MENU_ID : menu.getParentId());
         menuService.saveOrUpdate(addMenu);
         return CommonResponse.success();
     }
@@ -176,7 +180,13 @@ public class MenuController {
     public CommonResponse<List<SMenu>> saveOrUpdateMenu(@Valid @RequestBody MenuDTO menu) {
         SMenu addMenu = new SMenu();
         BeanUtil.copyProperties(menu, addMenu);
+        boolean isAdd = ObjectUtil.isEmpty(menu.getId());
+        addMenu.setParentId(ObjectUtil.isEmpty(menu.getParentId()) ? SystemGlobalConstant.TOP_MENU_ID : menu.getParentId());
         menuService.saveOrUpdate(addMenu);
+        if (isAdd) {
+            SMenuResource addRes = SMenuResource.builder().menuId(addMenu.getId()).code("display").name("页面访问").sort(-1).build();
+            menuResourceService.save(addRes);
+        }
         return CommonResponse.success();
     }
 
@@ -242,6 +252,8 @@ public class MenuController {
 
     /**
      * 获取目录列表
+     *
+     * @return
      */
     @GetMapping("/getCatalogueList")
     public CommonResponse<List<SelectVO>> getCatalogueList() {
@@ -253,9 +265,10 @@ public class MenuController {
     public CommonResponse<List<SMenu>> getMenuList(Boolean status) {
         List<SMenu> menuList = menuService.lambdaQuery().eq(ObjectUtil.isNotEmpty(status), SMenu::getStatus, status).list();
         List<SMenuResource> menuResourceList = menuResourceService.list();
-        Map<Long, List<SMenu>> menuGroupMap = menuList.stream().filter(item -> ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
+        Map<Long, List<SMenu>> menuGroupMap = menuList.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
         Map<Long, List<SMenuResource>> menuResourceGroupMap = menuResourceList.stream().collect(Collectors.groupingBy(SMenuResource::getMenuId));
-        List<SMenu> retList = menuList.stream().filter(item -> ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+        List<SMenu> retList = menuList.stream().filter(item -> MenuUtil.isRootParent(item.getParentId())).collect(Collectors.toList());
+        retList.sort(Comparator.comparing(item -> item.getSort()));
         retList.forEach(mainItem -> {
             //URL为空，类型为目录,否则为菜单
             mainItem.setType(StrUtil.isEmptyIfStr(mainItem.getUrl()) ? 1 : 2);
@@ -267,8 +280,9 @@ public class MenuController {
     @GetMapping("/getSelectMenuList")
     public CommonResponse<List<SMenu>> getSelectMenuList() {
         List<SMenu> menuList = menuService.lambdaQuery().list();
-        Map<Long, List<SMenu>> menuGroupMap = menuList.stream().filter(item -> ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
-        List<SMenu> retList = menuList.stream().filter(item -> ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+        Map<Long, List<SMenu>> menuGroupMap = menuList.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
+        List<SMenu> retList = menuList.stream().filter(item -> MenuUtil.isRootParent(item.getParentId())).collect(Collectors.toList());
+        retList.sort(Comparator.comparing(item -> item.getSort()));
         retList.forEach(mainItem -> {
             //URL为空，类型为目录,否则为菜单
             mainItem.setType(StrUtil.isEmptyIfStr(mainItem.getUrl()) ? 1 : 2);
@@ -282,24 +296,29 @@ public class MenuController {
         List<SMenu> checkList = menuGroupMap.get(menu.getId());
         if (CollectionUtil.isNotEmpty(checkList)) {
             menu.setChildren(checkList);
+            checkList.sort(Comparator.comparing(item -> item.getSort()));
             checkList.stream().forEach(subMenu -> {
                 subMenu.setParentIds(new ArrayList<>(menu.getParentIds()));
                 subMenu.getParentIds().add(menu.getId());
                 subMenu.setType(StrUtil.isEmptyIfStr(subMenu.getUrl()) ? 1 : 2);
-                //递归嵌套
-                if (isMenu) {
-                    List<SMenuResource> menuResourceList = menuResourceGroupMap.get(subMenu.getId());
-                    if (CollectionUtil.isNotEmpty(menuResourceList)) {
-                        menuResourceList.forEach(menuResource -> {
-                            SMenu recMen = new SMenu(menuResource.getId(), menuResource.getMenuId(), menuResource.getName(), menuResource.getInterfaceUrl(), menuResource.getCode(), menuResource.getSort());
-                            recMen.setParentIds(new ArrayList<>(subMenu.getParentIds()));
-                            recMen.getParentIds().add(subMenu.getId());
-                            subMenu.getChildren().add(recMen);
-                        });
-                    }
-                }
                 putMenuList(menuGroupMap, menuResourceGroupMap, subMenu, isMenu);
             });
+        }
+        putResourceList(menuResourceGroupMap, menu);
+    }
+
+    private void putResourceList(Map<Long, List<SMenuResource>> menuResourceGroupMap, SMenu subMenu) {
+        if (CollectionUtil.isNotEmpty(menuResourceGroupMap)) {
+            List<SMenuResource> menuResourceList = menuResourceGroupMap.get(subMenu.getId());
+            if (CollectionUtil.isNotEmpty(menuResourceList)) {
+                menuResourceList.forEach(menuResource -> {
+                    SMenu recMen = new SMenu(menuResource.getId(), menuResource.getMenuId(), menuResource.getName(), menuResource.getInterfaceUrl(), menuResource.getCode(), menuResource.getSort());
+                    recMen.setParentIds(new ArrayList<>(subMenu.getParentIds()));
+                    recMen.getParentIds().add(subMenu.getId());
+                    subMenu.getChildren().add(recMen);
+                });
+                subMenu.getChildren().sort(Comparator.comparing(item -> item.getSort()));
+            }
         }
     }
 

@@ -1,18 +1,19 @@
- package com.ht.cloud.dto.menu;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+package com.ht.cloud.dto.menu;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+
 @Data
- @AllArgsConstructor
- @NoArgsConstructor
- public class MenuResourceDTO {
-    
-    
+@AllArgsConstructor
+@NoArgsConstructor
+public class MenuResourceDTO {
+
+
     /**
      * 主键-雪花算法
      */
@@ -46,6 +47,7 @@ import lombok.NoArgsConstructor;
      * 资源显示顺序
      */
     @NotNull(message = "菜单显示顺序不能为空")
+    @Min(value = 1, message = "顺序最小为1")
     private Integer sort;
     
 }

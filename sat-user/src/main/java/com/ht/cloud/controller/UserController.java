@@ -191,6 +191,28 @@ public class UserController {
         return CommonResponse.success(getUserInfo(token));
     }
 
+    @GetMapping("/getUserInfo1")
+    public CommonResponse<Object> getUserInfo1(HttpServletRequest request) {
+        /* 获取当前用户
+        //!!!!!!!!!!!!!!!
+        Long userId = 1L;
+        SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
+        Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
+        userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
+                .forEach(item -> {
+                    if (item.getModifyType() == 1) {
+                        userRoleParamSet.add(item.getSatelliteId());
+                    } else {
+                        userRoleParamSet.remove(item.getSatelliteId());
+                    }
+                });
+        if (CollectionUtil.isNotEmpty(userRoleParamSet)) {
+            curUser.setSatellites(String.join(",", userRoleParamSet.stream().map(item -> item.toString()).collect(Collectors.toList())));
+        }
+        */
+        return CommonResponse.success();
+    }
+
     @RequestMapping("/getPlatToken")
     public CommonResponse<Object> getPlatToken(HttpServletRequest request) {
         DEnumerate reqEnumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "PLAT_TOKEN_REQ_URL").one();
@@ -383,6 +405,10 @@ public class UserController {
 
     /**
      * 修改用户状态
+     *
+     * @param userDto
+     * @param request
+     * @return
      */
     @RequestMapping("/changeUserStatus")
     public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto, HttpServletRequest request) {
@@ -403,6 +429,9 @@ public class UserController {
 
     /**
      * 为角色分配信息
+     *
+     * @param assignInfo
+     * @return
      */
     @PostMapping(value = "/assignRoles")
     public CommonResponse<?> assignRoles(@RequestBody UseAssignDTO assignInfo) {
@@ -418,7 +447,7 @@ public class UserController {
                 String[] idInfo = item.split("_");
                 Long satId = Long.parseLong(idInfo[1]), checkRoleId = Long.parseLong(idInfo[2]);
                 RRole roleEty = roleMap.get(checkRoleId);
-                if (ObjectUtil.isEmpty(roleEty) || !roleEty.getSatelliteId().equals(satId)) {
+                if (ObjectUtil.isEmpty(roleEty) || roleEty.getSatelliteId() != satId) {
                     return CommonResponse.error("角色ID错误" + item);
                 }
                 userRoleList.add(RUserRole.builder()
@@ -444,7 +473,7 @@ public class UserController {
 
     private void checkResourceUserPermission(UserPermissionTypeEnum type, String itemKey, Set<Long> remvoeIdSet, List<RUserPermission> addList, Map<String, RUserPermission> srcMap, Long userId, Integer modifyType) {
         RUserPermission checkPer = srcMap.get(itemKey);
-        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType().equals(modifyType)) {
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType() == modifyType) {
             remvoeIdSet.add(checkPer.getId());
         } else {
             String[] idInfo = itemKey.split("_");
@@ -463,7 +492,7 @@ public class UserController {
         String[] idInfo = item.split("_");
         Long dataId = Long.parseLong(idInfo[2]), satId = Long.parseLong(idInfo[1]);
         RUserPermission checkPer = srcMap.get(dataId);
-        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType().equals(modifyType)) {
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType() == modifyType) {
             remvoeIdSet.add(checkPer.getId());
         } else {
             addList.add(RUserPermission.builder()
@@ -477,6 +506,9 @@ public class UserController {
 
     /**
      * 用户分配参数
+     *
+     * @param assignInfo
+     * @return
      */
     @PostMapping(value = "/assignParams")
     public CommonResponse<?> assignParams(@RequestBody UseAssignDTO assignInfo) {
@@ -544,6 +576,9 @@ public class UserController {
 
     /**
      * 用户分配资源
+     *
+     * @param assignInfo
+     * @return
      */
     @PostMapping(value = "/assignResource")
     public CommonResponse<?> assignResource(@RequestBody UseAssignDTO assignInfo) {

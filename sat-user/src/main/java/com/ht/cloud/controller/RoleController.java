@@ -151,7 +151,8 @@ public class RoleController {
     
     /**
      * 角色资源分配
-     * @param userId
+     *
+     * @param assignDTO
      * @return
      */
     @PostMapping(value = "/assignResource")

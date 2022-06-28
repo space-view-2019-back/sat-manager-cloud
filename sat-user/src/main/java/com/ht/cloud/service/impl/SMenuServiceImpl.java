@@ -12,6 +12,7 @@ import com.ht.cloud.service.IRUserRoleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MenuUtil;
 import com.ht.cloud.vo.MenuVO;
 import com.ht.cloud.vo.SelectVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,16 +42,14 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
 
     @Autowired
     private ISMenuService menuService;
-    
-    @Autowired
-    private SMenuMapper menuMapper;
+
 
     @Override
     public List<SelectVO> getCatalogueList() {
         List<SelectVO> ret = new ArrayList<>();
         List<SMenu> menuList = list();
-        Map<Long, List<SMenu>> subMenuList = menuList.stream().filter(item -> ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
-        menuList.stream().filter(item -> ObjectUtil.isEmpty(item.getParentId()) && StrUtil.isEmpty(item.getUrl())).forEach(mainItem -> {
+        Map<Long, List<SMenu>> subMenuList = menuList.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));
+        menuList.stream().filter(item -> MenuUtil.isRootParent(item.getParentId()) && StrUtil.isEmpty(item.getUrl())).forEach(mainItem -> {
             SelectVO mainVo = new SelectVO(mainItem.getName(), mainItem.getId().toString());
             putCatalogueList(subMenuList, mainVo, mainItem);
             ret.add(mainVo);
@@ -59,7 +58,7 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
     }
 
     private void putCatalogueList(Map<Long, List<SMenu>> menuGoupList, SelectVO selectVo, SMenu menu) {
-        List<SMenu> checkList = menuGoupList.get(menu.getParentId());
+        List<SMenu> checkList = menuGoupList.get(menu.getId());
         if (CollectionUtil.isNotEmpty(checkList)) {
             checkList.stream().forEach(subMenu -> {
                 SelectVO subVo = new SelectVO(subMenu.getName(), subMenu.getId().toString());
@@ -74,9 +73,9 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
     public List<MenuVO> getAuthMenuList(Long userId) {
         Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
         if (ObjectUtil.isEmpty(redisObj)) {
-            List<MenuVO> authMenus = menuMapper.getAuthMenuList(userId);
-            Map<Long, List<MenuVO>> menuGroupMap = authMenus.stream().filter(item -> ObjectUtil.isNotEmpty(item.getParentId())).collect(Collectors.groupingBy(MenuVO::getParentId));
-            List<MenuVO> retList = authMenus.stream().filter(item -> ObjectUtil.isEmpty(item.getParentId())).collect(Collectors.toList());
+            List<MenuVO> authMenus = menuService.getAuthMenuList(userId);
+            Map<Long, List<MenuVO>> menuGroupMap = authMenus.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(MenuVO::getParentId));
+            List<MenuVO> retList = authMenus.stream().filter(item -> MenuUtil.isRootParent(item.getParentId())).collect(Collectors.toList());
             retList.forEach(mainItem -> {
                 putMenuList(menuGroupMap, mainItem);
             });
