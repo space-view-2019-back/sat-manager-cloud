@@ -17,6 +17,7 @@ import com.ht.cloud.dto.user.UserDTO;
 import com.ht.cloud.dto.user.UserStatusDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
@@ -116,6 +117,28 @@ public class UserController {
         /* 清空session用户密码 */
         user.setPassword("");
 
+        /* 查询用户权限 */
+        /* 获取用户角色 */
+        Set<Long> roleIds = userService.getRoleIds(userId);
+        user.setRoleIds(roleIds);
+        /* 获取用户拥有权限的卫星 */
+        Set<Long> satelliteIds = userService.getSatelliteIds(userId, roleIds);
+        user.setSatellites(StrUtil.join(",", satelliteIds));
+        /* 获取用户资源 */
+        List<SMenuResource> menuResources = userService.getMenuResources(userId);
+        user.setMenuResources(menuResources);
+        /* 获取用户菜单 */
+        List<SMenu> menus = userService.getMenus(menuResources);
+        /* 获取用户树 */
+        // 获取所有的Menu
+        Map<Long, SMenu> idMenuMap = menuService.lambdaQuery()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(SMenu::getId, e -> e));
+        List<SMenu> menuTrees = userService.getMenuTrees(menus, idMenuMap);
+        user.setMenuTrees(menuTrees);
+        // 获取用户路由
+
         /* 用户登录 */
         StpUtil.login(user.getId());
         StpUtil.getSession().set("userInfo", user);
@@ -154,25 +177,13 @@ public class UserController {
         return StpUtil.getUserInfo(loginId);
     }
 
-    @GetMapping("/getUserInfo1")
-    public CommonResponse<Object> getUserInfo1(HttpServletRequest request) {
-        /* 获取当前用户 */
-        //!!!!!!!!!!!!!!!
-        Long userId = 1L;
-        SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
-        Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
-        userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
-                .forEach(item -> {
-                    if (item.getModifyType() == 1) {
-                        userRoleParamSet.add(item.getSatelliteId());
-                    } else {
-                        userRoleParamSet.remove(item.getSatelliteId());
-                    }
-                });
-        if (CollectionUtil.isNotEmpty(userRoleParamSet)) {
-            curUser.setSatellites(String.join(",", userRoleParamSet.stream().map(item -> item.toString()).collect(Collectors.toList())));
-        }
-        return CommonResponse.success(curUser);
+    /**
+     * 获取当前登录用户的信息
+     */
+    @PostMapping(value = "/getUserDetail")
+    public CommonResponse<SUser> getUserDetail(HttpServletRequest request) {
+        String token = StpUtil.getToken(request);
+        return CommonResponse.success(getUserInfo(token));
     }
 
     @RequestMapping("/getPlatToken")
@@ -220,7 +231,7 @@ public class UserController {
         Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
         userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
                 .forEach(item -> {
-                    if (item.getModifyType() == 1) {
+                    if (UserPermissionModifyTypeEnum.ADD.equals(item.getModifyType())) {
                         userRoleParamSet.add(item.getSatelliteId());
                     } else {
                         userRoleParamSet.remove(item.getSatelliteId());
@@ -261,9 +272,9 @@ public class UserController {
                 if (CollectionUtil.isNotEmpty(userPerList)) {
                     StringBuffer satBuffer = new StringBuffer();
                     //自定义添加卫星
-                    userPerList.stream().filter(item -> item.getModifyType() == 1).forEach(item -> {
-                        satBuffer.append(",").append(item.getSatelliteId());
-                    });
+                    userPerList.stream()
+                            .filter(item -> UserPermissionModifyTypeEnum.ADD.equals(item.getModifyType()))
+                            .forEach(item -> satBuffer.append(",").append(item.getSatelliteId()));
                     if (satBuffer.length() > 0) {
                         if (StrUtil.isNotBlank(user.getSatellites())) {
                             user.setSatellites(user.getSatellites().concat(satBuffer.toString()));
@@ -367,8 +378,6 @@ public class UserController {
 
     /**
      * 修改用户状态
-     *
-     * @param id 用户id
      */
     @RequestMapping("/changeUserStatus")
     public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto, HttpServletRequest request) {
@@ -389,9 +398,6 @@ public class UserController {
 
     /**
      * 为角色分配信息
-     *
-     * @param userId
-     * @return
      */
     @PostMapping(value = "/assignRoles")
     public CommonResponse<?> assignRoles(@RequestBody UseAssignDTO assignInfo) {
@@ -407,7 +413,7 @@ public class UserController {
                 String[] idInfo = item.split("_");
                 Long satId = Long.parseLong(idInfo[1]), checkRoleId = Long.parseLong(idInfo[2]);
                 RRole roleEty = roleMap.get(checkRoleId);
-                if (ObjectUtil.isEmpty(roleEty) || roleEty.getSatelliteId() != satId) {
+                if (ObjectUtil.isEmpty(roleEty) || !roleEty.getSatelliteId().equals(satId)) {
                     return CommonResponse.error("角色ID错误" + item);
                 }
                 userRoleList.add(RUserRole.builder()
@@ -433,14 +439,14 @@ public class UserController {
 
     private void checkResourceUserPermission(UserPermissionTypeEnum type, String itemKey, Set<Long> remvoeIdSet, List<RUserPermission> addList, Map<String, RUserPermission> srcMap, Long userId, Integer modifyType) {
         RUserPermission checkPer = srcMap.get(itemKey);
-        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType() == modifyType) {
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType().equals(modifyType)) {
             remvoeIdSet.add(checkPer.getId());
         } else {
             String[] idInfo = itemKey.split("_");
             Long dataId = Long.parseLong(idInfo[2]), satId = Long.parseLong(idInfo[1]);
             addList.add(RUserPermission.builder()
                     .userId(userId)
-                    .modifyType(3 - modifyType)
+                    .modifyType(UserPermissionModifyTypeEnum.getEnum(3 - modifyType))
                     .satelliteId(satId)
                     .type(type)
                     .typeDesc(dataId).build());
@@ -452,12 +458,12 @@ public class UserController {
         String[] idInfo = item.split("_");
         Long dataId = Long.parseLong(idInfo[2]), satId = Long.parseLong(idInfo[1]);
         RUserPermission checkPer = srcMap.get(dataId);
-        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType() == modifyType) {
+        if (ObjectUtil.isNotEmpty(checkPer) && checkPer.getModifyType().getType().equals(modifyType)) {
             remvoeIdSet.add(checkPer.getId());
         } else {
             addList.add(RUserPermission.builder()
                     .userId(userId)
-                    .modifyType(3 - modifyType)
+                    .modifyType(UserPermissionModifyTypeEnum.getEnum(3 - modifyType))
                     .satelliteId(satId)
                     .type(type)
                     .typeDesc(dataId).build());
@@ -466,9 +472,6 @@ public class UserController {
 
     /**
      * 用户分配参数
-     *
-     * @param userId
-     * @return
      */
     @PostMapping(value = "/assignParams")
     public CommonResponse<?> assignParams(@RequestBody UseAssignDTO assignInfo) {
@@ -507,7 +510,7 @@ public class UserController {
                 if (!allRoleParamSet.contains(satKey)) {
                     addList.add(RUserPermission.builder()
                             .userId(assignInfo.getUserId())
-                            .modifyType(1)
+                            .modifyType(UserPermissionModifyTypeEnum.ADD)
                             .satelliteId(satId)
                             .type(UserPermissionTypeEnum.SATELLITE)
                             .typeDesc(satId).build());
@@ -519,7 +522,7 @@ public class UserController {
                 if (!assignInfo.getSatList().contains(satId)) {
                     addList.add(RUserPermission.builder()
                             .userId(assignInfo.getUserId())
-                            .modifyType(2)
+                            .modifyType(UserPermissionModifyTypeEnum.REMOVE)
                             .satelliteId(satId)
                             .type(UserPermissionTypeEnum.SATELLITE)
                             .typeDesc(satId).build());
@@ -536,9 +539,6 @@ public class UserController {
 
     /**
      * 用户分配资源
-     *
-     * @param userId
-     * @return
      */
     @PostMapping(value = "/assignResource")
     public CommonResponse<?> assignResource(@RequestBody UseAssignDTO assignInfo) {

@@ -14,9 +14,9 @@ import javax.annotation.PostConstruct;
  **/
 
 @Component
-public class ServiceUtil {
+public class BaseServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil serviceUtil;
+    public static BaseServiceUtil serviceUtil;
 
     @Autowired
     public ICustomRedisService customRedisService;
@@ -27,6 +27,6 @@ public class ServiceUtil {
     }
 
     public static ICustomRedisService getCustomRedisService() {
-        return ServiceUtil.serviceUtil.customRedisService;
+        return BaseServiceUtil.serviceUtil.customRedisService;
     }
 }

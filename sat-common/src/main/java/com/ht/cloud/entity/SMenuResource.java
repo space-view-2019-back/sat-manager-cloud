@@ -1,16 +1,16 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author wh
@@ -47,10 +47,13 @@ public class SMenuResource implements Serializable {
      * 资源对应的后端接口，可填写多个接口，接口间以,分割
      */
     private String interfaceUrl;
-    
+
     /**
      * 资源显示顺序
      */
     private Integer sort;
+
+    @TableField(exist = false)
+    private Long satelliteId;
 
 }

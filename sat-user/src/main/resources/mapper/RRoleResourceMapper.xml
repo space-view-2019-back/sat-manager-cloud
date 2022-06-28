@@ -1,5 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RRoleResourceMapper">
+    <select id="getRoleMenuResources" resultType="com.ht.cloud.entity.SMenuResource">
+        SELECT
+         mr.*,r.satellite_id
+        FROM
+            r_role r,
+            r_role_resource rr,
+            s_menu_resource mr
+        WHERE
+            rr.role_id IN
+            <foreach collection="roleIds" item="roleId" separator="," open="(" close=")">
+                #{roleId}
+            </foreach>
+            AND rr.resource_id = mr."id"
+            AND r.ID = rr.role_id
+    </select>
 
+    <select id="getRoleMenus" resultType="com.ht.cloud.entity.SMenu">
+        SELECT
+            m.*
+        FROM
+            s_menu m
+        WHERE
+            M.ID IN (
+                SELECT
+                    DISTINCT mr.menu_id
+                FROM
+                    r_role_resource rr,
+                     s_menu_resource mr
+                WHERE
+                    rr.role_id IN
+                        <foreach collection="roleIds" item="roleId" separator="," open="(" close=")">
+                            #{roleId}
+                        </foreach>
+                    AND
+                    rr.resource_id = mr."id"
+            )
+            AND status = TRUE
+    </select>
 </mapper>

@@ -1,14 +1,20 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.RRoleResource;
-import com.ht.cloud.dao.mapper.RRoleResourceMapper;
-import com.ht.cloud.service.IRRoleResourceService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RRoleResourceMapper;
+import com.ht.cloud.entity.RRoleResource;
+import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.service.IRRoleResourceService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author wh
@@ -17,4 +23,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class RRoleResourceServiceImpl extends ServiceImpl<RRoleResourceMapper, RRoleResource> implements IRRoleResourceService {
 
+    @Autowired
+    private RRoleResourceMapper roleResourceMapper;
+
+    @Override
+    public List<SMenuResource> getRoleMenuResources(Set<Long> roleIds) {
+        return roleResourceMapper.getRoleMenuResources(roleIds);
+    }
+
+    @Override
+    public List<SMenu> getRoleMenus(Set<Long> roleIds) {
+        return roleResourceMapper.getRoleMenus(roleIds);
+    }
 }

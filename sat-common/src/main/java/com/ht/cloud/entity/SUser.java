@@ -115,26 +115,32 @@ public class SUser implements Serializable {
     private String satellites;
 
     /**
-     * 用户拥有的角色id
+     * 用户角色id
      */
     @TableField(exist = false)
-    private List<Long> roleIdList;
+    private Set<Long> roleIds;
 
     /**
-     * 用户拥有的参数id
+     * 用户菜单
      */
     @TableField(exist = false)
-    private List<Long> paramIdList;
+    private List<SMenu> menus;
 
     /**
-     * 用户拥有的菜单
+     * 用户菜单
      */
     @TableField(exist = false)
-    private Set<Long> menuIdSet;
+    private List<SMenu> menuTrees;
 
     /**
-     * 用户拥有的权限编码
+     * 用户资源
      */
     @TableField(exist = false)
-    private Set<String> permissionCodeSet;
+    private List<SMenuResource> menuResources;
+
+    /**
+     * 用户路由
+     */
+    private List<SMenu> routers;
+
 }

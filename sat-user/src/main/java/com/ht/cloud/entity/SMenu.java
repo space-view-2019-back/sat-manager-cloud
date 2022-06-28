@@ -3,7 +3,6 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -72,25 +71,26 @@ public class SMenu implements Serializable {
      * 菜单状态，true-启用 false-停用
      */
     private Boolean status;
-    
+
     /**
      * 外链状态，true-是 false-不是
      */
     private Boolean external;
-    
+
     /**
      * 是否与卫星关联
      */
     private Boolean satelliteRelated;
-    
-    
+
+    /**
+     * 子菜单
+     */
     @TableField(exist = false)
-    @JsonManagedReference
     private List<SMenu> children = new ArrayList<>();
-    
+
     @TableField(exist = false)
-    private List<Long> parentIds = new ArrayList<>();;
-    
+    private List<Long> parentIds = new ArrayList<>();
+
     /**
      * 1 目录
      * 2 菜单
@@ -98,15 +98,15 @@ public class SMenu implements Serializable {
      */
     @TableField(exist = false)
     private int type;
-    
+
     /**
      * 资源标识
      */
     @TableField(exist = false)
     private String code;
-    
 
-    public SMenu(Long id, Long parentId, String name, String url,String code, Integer sort) {
+
+    public SMenu(Long id, Long parentId, String name, String url, String code, Integer sort) {
         super();
         this.id = id;
         this.parentId = parentId;
@@ -116,5 +116,5 @@ public class SMenu implements Serializable {
         this.type = 3;
         this.code = code;
     }
-    
+
 }

@@ -61,6 +61,8 @@
         <poi-ooxml.version>5.2.2</poi-ooxml.version>
         <sa-token.version>1.30.0</sa-token.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
+        <netty-all.version>4.1.72.Final</netty-all.version>
+        <aviator.version>5.3.1</aviator.version>
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
     </properties>
 
@@ -157,6 +159,12 @@
             <groupId>com.jcraft</groupId>
             <artifactId>jsch</artifactId>
         </dependency>
+        <!-- aviator -->
+        <dependency>
+            <groupId>com.googlecode.aviator</groupId>
+            <artifactId>aviator</artifactId>
+            <version>${aviator.version}</version>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -241,6 +249,7 @@
             <dependency>
                 <groupId>io.netty</groupId>
                 <artifactId>netty-all</artifactId>
+                <version>${netty-all.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

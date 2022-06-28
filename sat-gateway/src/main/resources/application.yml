@@ -16,8 +16,8 @@ spring:
           enabled: true
       routes:
         - id: websocket1
-          uri: "wss://backend.satmanager.qxsjcloud.com/infoWebSocket"
-          # uri: "ws://127.0.0.1:7000/infoWebSocket"
+          uri: "ws://139.9.38.49.com:30000/infoWebSocket"
+          #          uri: "ws://127.0.0.1:30008/infoWebSocket"
           predicates:
             - Path=/infoWebSocket/**
   redis:

@@ -71,6 +71,9 @@ public class ServiceUtil {
     @Autowired
     public SatHealthMonitorFeignService satHealthMonitorFeignService;
 
+    @Autowired
+    public IBDataTransmissionTaskService dataTransmissionTaskService;
+
     /**
      * 主要用于缓存TCP列表，做卫星离境检查
      */

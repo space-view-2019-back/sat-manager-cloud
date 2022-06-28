@@ -4,7 +4,7 @@ import com.googlecode.aviator.annotation.Function;
 import com.googlecode.aviator.annotation.Import;
 import com.googlecode.aviator.annotation.ImportScope;
 import com.ht.cloud.service.ICustomRedisService;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.BaseServiceUtil;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -27,7 +27,7 @@ public class FormulaParser {
      */
     @Function(rename = "param")
     public static Double getParamDataValue(Long satelliteId, String paramCode) {
-        ICustomRedisService customRedisService = ServiceUtil.getCustomRedisService();
+        ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
         return customRedisService.getParamValue(satelliteId, paramCode);
     }
 

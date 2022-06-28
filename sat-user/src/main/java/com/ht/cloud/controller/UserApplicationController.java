@@ -12,6 +12,7 @@ import com.ht.cloud.dto.permission.QueryUserPermissionDTO;
 import com.ht.cloud.dto.permission.ShowApplyPermissionDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.PermissionApplyStatusEnum;
+import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
@@ -216,7 +217,7 @@ public class UserApplicationController {
                         List<RUserPermission> addParamlist = new ArrayList<>();
                         dtlList.forEach(item -> {
                             boolean isParam = ObjectUtil.isNotEmpty(item.getResourceId());
-                            addParamlist.add(RUserPermission.builder().modifyType(1).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
+                            addParamlist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
                         });
                         userPermissionService.saveBatch(addParamlist);
                         break;
@@ -231,7 +232,7 @@ public class UserApplicationController {
                         //RESOURCE
                         List<RUserPermission> addResourcelist = new ArrayList<>();
                         dtlList.forEach(item -> {
-                            addResourcelist.add(RUserPermission.builder().modifyType(1).satelliteId(item.getSatelliteId()).typeDesc(item.getResourceId()).userId(appData.getApplyUserId()).type(UserPermissionTypeEnum.RESOURCE).build());
+                            addResourcelist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(item.getResourceId()).userId(appData.getApplyUserId()).type(UserPermissionTypeEnum.RESOURCE).build());
                         });
                         userPermissionService.saveBatch(addResourcelist);
                         break;
@@ -275,7 +276,7 @@ public class UserApplicationController {
         //拿自定义的角色参数
         userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
                 .forEach((modifyType, perList) -> {
-                    if (modifyType == 1) {
+                    if (UserPermissionModifyTypeEnum.ADD.equals(modifyType)) {
                         perList.forEach(perInfo -> {
                             if (type.equals(UserPermissionTypeEnum.PARAM)) {
                                 srcSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
@@ -284,7 +285,7 @@ public class UserApplicationController {
                             }
                         });
                     }
-                    if (modifyType == 2) {
+                    if (UserPermissionModifyTypeEnum.REMOVE.equals(modifyType)) {
                         perList.forEach(perInfo -> {
                             if (type.equals(UserPermissionTypeEnum.PARAM)) {
                                 srcSet.remove(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));

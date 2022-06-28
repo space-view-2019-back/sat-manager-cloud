@@ -3,7 +3,6 @@ package com.ht.cloud.vo;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -53,7 +52,6 @@ public class MenuVO {
     private Boolean hidden;
 
     @TableField(exist = false)
-    @JsonManagedReference
     private List<MenuVO> children = new ArrayList<>();
 
 }
