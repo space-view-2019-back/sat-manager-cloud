@@ -50,7 +50,8 @@ public class CommonResponse<T> {
     /**
      * gzip阈值，
      */
-    private static final Long GZIP_THRESHOLD = 1024 * 1024 * 1L;
+    // private static final Long GZIP_THRESHOLD = 1024 * 1024 * 1L;
+    private static final Long GZIP_THRESHOLD = 1L;
 
     public CommonResponse(boolean status, String code, String msg, T info) {
         this.status = status;

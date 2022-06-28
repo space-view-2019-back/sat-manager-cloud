@@ -6,6 +6,7 @@ import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.entity.SMenu;
 import com.ht.cloud.entity.SMenuResource;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.vo.RouterVO;
 
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,11 @@ public interface ISUserService extends IService<SUser> {
      * 获取用户菜单树
      */
     List<SMenu> getMenuTrees(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap);
+
+    /**
+     * 获取用户路由
+     */
+    List<RouterVO> getRouters(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap);
 
     /**
      * 获取用户资源（角色资源+用户申请资源）

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.enums.GenderEnum;
 import com.ht.cloud.enums.UserStatusEnum;
+import com.ht.cloud.vo.RouterVO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -141,6 +142,7 @@ public class SUser implements Serializable {
     /**
      * 用户路由
      */
-    private List<SMenu> routers;
+    @TableField(exist = false)
+    private List<RouterVO> routers;
 
 }

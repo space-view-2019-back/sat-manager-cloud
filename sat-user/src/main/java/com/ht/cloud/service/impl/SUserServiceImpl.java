@@ -12,13 +12,11 @@ import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.vo.RouterVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -144,7 +142,15 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public List<SMenu> getMenuTrees(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap) {
         /* 组装MenuTrees */
         List<SMenu> parentMenuList = new ArrayList<>();
-        Map<Long, List<SMenu>> parentIdMenusMap = userMenus.stream().collect(Collectors.groupingBy(SMenu::getParentId));
+        Map<Long, List<SMenu>> parentIdMenusMap = new HashMap<>();
+        userMenus.stream()
+                .collect(Collectors.groupingBy(SMenu::getParentId))
+                .forEach((parentId, children) -> {
+                    List<SMenu> sortedChildren = children.stream()
+                            .sorted(Comparator.comparing(SMenu::getSort))
+                            .collect(Collectors.toList());
+                    parentIdMenusMap.put(parentId, sortedChildren);
+                });
         parentIdMenusMap.forEach((parentMenuId, childrenMenu) -> {
             if (!SystemGlobalConstant.TOP_MENU_ID.equals(parentMenuId)) {
                 SMenu parentMenu = idsMenuMap.get(parentMenuId);
@@ -161,6 +167,53 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             return parentMenuList;
         }
         return getMenuTrees(parentMenuList, idsMenuMap);
+    }
+
+    @Override
+    public List<RouterVO> getRouters(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap) {
+        List<SMenu> normalMenus = new ArrayList<>();
+        List<SMenu> layoutMenus = new ArrayList<>();
+
+        /* 菜单分类 */
+        for (SMenu userMenu : userMenus) {
+            /* 外链不生成路由 */
+            if (userMenu.getExternal()) {
+                continue;
+            }
+            if (userMenu.getHidden()) {
+                normalMenus.add(userMenu);
+            } else {
+                layoutMenus.add(userMenu);
+            }
+        }
+
+        /*  构建路由 */
+        List<RouterVO> routers = new ArrayList<>();
+        normalMenus.forEach(normalMenu -> {
+            RouterVO routerVO = new RouterVO();
+            routerVO.setName(normalMenu.getName());
+            routerVO.setPath(normalMenu.getUrl());
+            routerVO.setComponent(normalMenu.getComponent());
+            routers.add(routerVO);
+        });
+        // 构建layout
+        RouterVO layoutRouter = new RouterVO();
+        layoutRouter.setName("layout");
+        layoutRouter.setPath("/");
+        layoutRouter.setComponent("system/layout/Layout");
+        layoutRouter.setRedirect("/dashboard");
+        List<RouterVO> layoutChildren = new ArrayList<>();
+        layoutMenus.forEach(layoutMenu -> {
+            RouterVO routerVO = new RouterVO();
+            routerVO.setName(layoutMenu.getName());
+            routerVO.setPath(layoutMenu.getUrl());
+            routerVO.setComponent(layoutMenu.getComponent());
+            layoutChildren.add(routerVO);
+        });
+        layoutRouter.setChildren(layoutChildren);
+        routers.add(layoutRouter);
+
+        return routers;
     }
 
     @Override

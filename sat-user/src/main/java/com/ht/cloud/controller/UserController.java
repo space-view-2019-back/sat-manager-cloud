@@ -24,6 +24,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DepartmentInfoVo;
+import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -135,10 +136,14 @@ public class UserController {
                 .list()
                 .stream()
                 .collect(Collectors.toMap(SMenu::getId, e -> e));
-        List<SMenu> menuTrees = userService.getMenuTrees(menus, idMenuMap);
+        List<SMenu> displayMenus = menus.stream()
+                .filter(e -> !e.getHidden())
+                .collect(Collectors.toList());
+        List<SMenu> menuTrees = userService.getMenuTrees(displayMenus, idMenuMap);
         user.setMenuTrees(menuTrees);
-        // 获取用户路由
-
+        /* 获取用户路由 */
+        List<RouterVO> routers = userService.getRouters(menus, idMenuMap);
+        user.setRouters(routers);
         /* 用户登录 */
         StpUtil.login(user.getId());
         StpUtil.getSession().set("userInfo", user);
