@@ -11,6 +11,7 @@ import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.RSAUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -39,6 +40,8 @@ public class SaTokenConfigure {
                 .setBeforeAuth(obj -> {
                     // 允许跨域
                     this.allowCors();
+                    // 标记来自前端的请求
+                    this.markSystemRequest();
                     // 允许预检
                     this.allowOptions();
                 })
@@ -121,9 +124,19 @@ public class SaTokenConfigure {
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type")
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,SystemTag")
                 // 允许将详情请求暴露给页面
                 .setHeader("Access-Control-Allow-Credentials", "true");
+    }
+
+    /**
+     * 标记来自前端的请求
+     */
+    private void markSystemRequest() {
+        String systemTag = SaHolder.getRequest().getHeader("SystemTag");
+        if (ObjectUtil.isNotNull(systemTag) && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag)) {
+            SaHolder.getResponse().setHeader("SystemTag", SystemGlobalConstant.SYSTEM_TAG);
+        }
     }
 
     /**

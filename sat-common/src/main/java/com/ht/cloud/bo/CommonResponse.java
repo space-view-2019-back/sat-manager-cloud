@@ -1,7 +1,6 @@
 package com.ht.cloud.bo;
 
 import cn.dev33.satoken.util.SaResult;
-import cn.hutool.core.util.ZipUtil;
 import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
@@ -43,15 +42,15 @@ public class CommonResponse<T> {
     private T info;
 
     /**
-     * 是否gzip压缩
+     * 是否需要gzip压缩
      */
-    private boolean gzipped = false;
+    private Boolean gzipped = false;
 
     /**
      * gzip阈值，
      */
-    // private static final Long GZIP_THRESHOLD = 1024 * 1024 * 1L;
-    private static final Long GZIP_THRESHOLD = 1L;
+    private static final Long GZIP_THRESHOLD = 1024 * 1024 * 1L;
+    // private static final Long GZIP_THRESHOLD = 1L;
 
     public CommonResponse(boolean status, String code, String msg, T info) {
         this.status = status;
@@ -78,8 +77,6 @@ public class CommonResponse<T> {
         int dataSize = dataJson.getBytes(StandardCharsets.UTF_8).length;
         if (dataSize > GZIP_THRESHOLD) {
             response.setGzipped(true);
-            byte[] gzippedData = ZipUtil.gzip(dataJson, StandardCharsets.UTF_8.displayName());
-            response.setInfo((T) gzippedData);
         }
         return response;
     }

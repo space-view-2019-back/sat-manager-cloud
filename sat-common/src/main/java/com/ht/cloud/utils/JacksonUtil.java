@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ht.cloud.factory.ObjectMapperSingleton;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * @program: sat_manager
@@ -63,6 +65,21 @@ public class JacksonUtil {
     }
 
     /**
+     * json 转 Set<T>
+     */
+    public static <T> Set<T> jsonToSet(String json, Class<T> clazz) {
+        Set<T> set = null;
+        ObjectMapper mapper = ObjectMapperSingleton.getInstance();
+        try {
+            JavaType t = mapper.getTypeFactory().constructParametricType(Set.class, clazz);
+            set = mapper.readValue(json, t);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return set;
+    }
+
+    /**
      * json 转 List<T>
      */
     public static <T> List<T> jsonToList(String json, Class<T> clazz) {
@@ -75,5 +92,20 @@ public class JacksonUtil {
             e.printStackTrace();
         }
         return list;
+    }
+
+    /**
+     * json 转 Map<K, V>
+     */
+    public static <K, V> Map<K, V> jsonToMap(String json, Class<K> keyClazz, Class<V> valueClazz) {
+        Map<K, V> map = null;
+        ObjectMapper mapper = ObjectMapperSingleton.getInstance();
+        try {
+            JavaType t = mapper.getTypeFactory().constructParametricType(Map.class, keyClazz, valueClazz);
+            map = mapper.readValue(json, t);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return map;
     }
 }

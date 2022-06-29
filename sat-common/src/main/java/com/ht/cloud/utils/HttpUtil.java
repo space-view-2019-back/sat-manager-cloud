@@ -3,14 +3,11 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.ZipUtil;
 import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import com.ht.cloud.bo.CommonResponse;
 import lombok.AllArgsConstructor;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.HashMap;
 
 /**
@@ -79,15 +76,8 @@ public class HttpUtil extends cn.hutool.http.HttpUtil {
             if (!commonResponse.isStatus()) {
                 return commonResponse;
             }
-            /* 成功响应，判断是否gzip压缩过 */
-            Object data = commonResponse.getInfo();
-            if (commonResponse.isGzipped()) {
-                byte[] gzipData = Base64.getDecoder().decode(data.toString());
-                String dataJson = ZipUtil.unGzip(gzipData, StandardCharsets.UTF_8.displayName());
-                return JacksonUtil.parseObject(dataJson, clazz);
-            } else {
-                return JacksonUtil.parseObject(JacksonUtil.toJsonString(data), clazz);
-            }
+            /* 成功响应，直接返回info */
+            return JacksonUtil.parseObject(JacksonUtil.toJsonString(commonResponse.getInfo()), clazz);
         }
 
         /* 处理响应是其他对象的情况 */

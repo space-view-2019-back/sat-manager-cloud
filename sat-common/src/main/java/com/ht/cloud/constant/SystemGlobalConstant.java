@@ -2,6 +2,11 @@ package com.ht.cloud.constant;
 
 public class SystemGlobalConstant {
     /**
+     * 系统标签
+     */
+    public static final String SYSTEM_TAG = "SatManager";
+
+    /**
      * 最顶层 父菜单的menuId
      */
     public static final Long TOP_MENU_ID = 0L;
