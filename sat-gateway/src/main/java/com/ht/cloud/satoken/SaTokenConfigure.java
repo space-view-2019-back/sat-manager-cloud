@@ -13,6 +13,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.utils.HttpUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RSAUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -63,8 +64,8 @@ public class SaTokenConfigure {
                         StpUtil.checkLogin();
                     });
                 })
-                // 异常处理方法：每次setAuth函数出现异常时进入
-                .setError(e -> CommonResponse.error(SaResult.error(e.getMessage())))
+                // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
+                .setError(e -> JacksonUtil.toJsonString(CommonResponse.error(SaResult.error(e.getMessage()))))
                 ;
     }
 
