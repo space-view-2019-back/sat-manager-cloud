@@ -65,7 +65,10 @@ public class SaTokenConfigure {
                     });
                 })
                 // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
-                .setError(e -> JacksonUtil.toJsonString(CommonResponse.error(SaResult.error(e.getMessage()))))
+                .setError(e -> {
+                    log.error("sa-token错误：" + e.getMessage());
+                    return JacksonUtil.toJsonString(CommonResponse.error(SaResult.error(e.getMessage())));
+                })
                 ;
     }
 

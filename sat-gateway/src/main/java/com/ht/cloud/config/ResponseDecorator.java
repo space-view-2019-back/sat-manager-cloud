@@ -1,5 +1,6 @@
 package com.ht.cloud.config;
 
+import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ZipUtil;
 import com.ht.cloud.bo.CommonResponse;
@@ -78,7 +79,7 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
         if (commonResponse.getGzipped()) {
             String infoJson = JacksonUtil.toJsonString(commonResponse.getInfo());
             byte[] gzippedInfo = ZipUtil.gzip(infoJson, StandardCharsets.UTF_8.displayName());
-            commonResponse.setInfo(gzippedInfo);
+            commonResponse.setInfo(Base64.encode(gzippedInfo));
             return JacksonUtil.toJsonString(commonResponse);
         }
 
