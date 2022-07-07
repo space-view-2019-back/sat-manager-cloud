@@ -180,7 +180,7 @@ public class BDataTransmissionTask implements Serializable {
     /**
      * 码速率
      */
-    private String codeRate;
+    private Integer codeRate;
 
     /**
      * 各虚拟信道连续性质量详情（总帧数、连续帧数、不连续帧数）
