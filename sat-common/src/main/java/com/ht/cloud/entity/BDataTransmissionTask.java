@@ -169,6 +169,18 @@ public class BDataTransmissionTask implements Serializable {
      * 最近更新时间
      */
     private LocalDateTime updateTime;
+    
+    
+    /**
+     * 值班日志
+     */
+    private String dutyLog;
+    
+    
+    /**
+     * 码速率
+     */
+    private String codeRate;
 
     /**
      * 各虚拟信道连续性质量详情（总帧数、连续帧数、不连续帧数）
