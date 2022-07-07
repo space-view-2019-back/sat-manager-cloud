@@ -92,7 +92,7 @@ public class DataHandleThread extends Thread {
             CommonResponse<Object> handleRet = CommonResponse.error("");
             //@@@@
             try {
-                handleRet = ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(handleInfo.getTaskData().getSatelliteId(), null, downloadPath, channelDatPath);
+                handleRet = ServiceUtil.serviceUtil.dataTransmissionController.handleDataTransmissionFile(handleInfo.getTaskData().getSatelliteId(), handleInfo.getTaskData().getTaskId(), downloadPath, channelDatPath);
             } catch (Exception e) {
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, e.getMessage());
                 log.error(e.getMessage(), e);
@@ -213,7 +213,7 @@ public class DataHandleThread extends Thread {
                 analysisCanTelemetryFrame(taskData, handleInfo.getHandleConfig(), satellite, filePath);
             } else if (typeEnum.equals(TaskDataTypeEnum.AIS_FILE)) {
                 //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
-                String aisFileName = taskData.getName().substring(0, taskData.getName().length() - 4) + "_AIS.dat";
+                String aisFileName = channeDatFile.getParentFile().getName() + "_AIS.dat";
                 String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
                 HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channeDatFile);
                 pushInfo.setSroucePath(bucketFilePath);

@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -54,48 +55,53 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      */
     @Override
     public HealthCheckResult healthCheck(Boolean isAssociated, Long satelliteId
-            , BParam param, BParamData paramData, List<BParamRule> paramRuleList) {
-        HealthCheckResult healthCheckResult = new HealthCheckResult(paramData);
-        for (BParamRule paramRule : paramRuleList) {
-            /* 若参数只用于关联判断，在非关联计算中，应该直接跳过*/
-            if (!isAssociated && paramRule.getIsAssociated()) {
-                continue;
-            }
-            /* 若常规判断正常，则进行关联判断 */
-            boolean hasAssociatedRule = StrUtil.isNotBlank(paramRule.getAssociateRuleId());
-            if (hasAssociatedRule) {
-                if (!combineCheck(paramData, param, satelliteId, paramRule.getAssociateRuleId())) {
-                    continue;
-                }
-            }
-            RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
-            if (null == ruleType) {
-                pushRuleCfgErrorMsg(satelliteId, paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
-                continue;
-            }
-            switch (ruleType) {
-                case THRESHOLD:// 超出阈值1
-                    healthCheckResult.addCheckDetail(checkThreshold(param, paramData, paramRule));
-                    break;
-                case DESC_NORMAL:// 状态正确2
-                case DESC_ERROR:// 状态不正确3
-                    healthCheckResult.addCheckDetail(checkStatus(param, paramData, paramRule));
-                    break;
-                case NO_CHANGE_OVER_TIME: // 随时间无变化4
-                case DECREASE_WITH_TIME:// 随时间递减5
-                case INCREASE_WITH_TIME:// 随时间递增6
-                    healthCheckResult.addCheckDetail(checkChange(param, paramData, paramRule));
-                    break;
-                case COMBINE_CHECK:// 联合计算7
-                    healthCheckResult.addCheckDetail(checkCombineAlgorithm(param, paramData, paramRule));
-                    break;
-                case RANGE_CHANGE:// 范围变化9:
-                    healthCheckResult.addCheckDetail(checkRangeChange(param, paramData, paramRule));
-                default:
-            }
-        }
-        return healthCheckResult;
-    }
+			, BParam param, BParamData paramData, List<BParamRule> paramRuleList) {
+		HealthCheckResult healthCheckResult = new HealthCheckResult(paramData);
+		for (BParamRule paramRule : paramRuleList) {
+			/* 若参数只用于关联判断，在非关联计算中，应该直接跳过 */
+			if (!isAssociated && paramRule.getIsAssociated()) {
+				continue;
+			}
+			RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
+			if (null == ruleType) {
+				pushRuleCfgErrorMsg(satelliteId, paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
+				continue;
+			}
+			HealthCheckDetail checkDetail = null;
+			switch (ruleType) {
+				case THRESHOLD:// 超出阈值1
+					checkDetail = checkThreshold(param, paramData, paramRule);
+					break;
+				case DESC_NORMAL:// 状态正确2
+				case DESC_ERROR:// 状态不正确3
+					checkDetail = checkStatus(param, paramData, paramRule);
+					break;
+				case NO_CHANGE_OVER_TIME: // 随时间无变化4
+				case DECREASE_WITH_TIME:// 随时间递减5
+				case INCREASE_WITH_TIME:// 随时间递增6
+					checkDetail = checkChange(param, paramData, paramRule);
+					break;
+				case COMBINE_CHECK:// 联合计算7
+					checkDetail = checkCombineAlgorithm(param, paramData, paramRule);
+					break;
+				case RANGE_CHANGE:// 范围变化9:
+					checkDetail = checkRangeChange(param, paramData, paramRule);
+				default:
+			}
+			healthCheckResult.addCheckDetail(checkDetail);
+			/* 若常规判断正常，则进行关联判断 */
+			if (ObjectUtil.isEmpty(checkDetail)) {
+				if (StrUtil.isNotBlank(paramRule.getAssociateRuleId())) {
+					List<HealthCheckDetail> assCheckResult = combineCheck(paramData, paramRule.getAssociateRuleId());
+					if (CollectionUtil.isNotEmpty(assCheckResult)) {
+						healthCheckResult.getCheckDtlList().addAll(assCheckResult);
+					}
+				}
+			}
+		}
+		return healthCheckResult;
+	}
+            
 
     /**
      * 推送判读规则错误信息到钉钉
@@ -114,47 +120,54 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 
     /**
      * 关联判断，满足前置条件时，才报警
+     * @param currData
+     * @param associatedRuleId
+     * @return
      */
-    private Boolean combineCheck(BParamData currData, BParam param, Long satelliteId, String associatedRuleId) {
-        HealthCheckResult combineCheckResult = new HealthCheckResult(null);
+    private List<HealthCheckDetail> combineCheck(BParamData currData, String associatedRuleId) {
+        List<HealthCheckDetail> checkDtlList = new ArrayList<>();
         String[] paramRuleIds = associatedRuleId.split(",");
-        Long telemetryPlanId = currData.getTelemetryPlanId();
+        Long telemetryPlanId = currData.getTelemetryPlanId(),satelliteId = currData.getSatelliteId();
         for (String ruleId : paramRuleIds) {
             Object ruleObj = ServiceUtil.util.getParamRuleEtyCache().get(ruleId);
             if (null == ruleObj) {
                 pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
-                return false;
+                checkDtlList.add(new HealthCheckDetail());
+                break;
             }
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
                 pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则解析错误", Long.valueOf(ruleId));
                 log.error("参数规则解析错误，请检查{}, JSON STR=>{}", ruleId, ruleObj);
-                return false;
-            }
-            BParamData bParamData = getHistoryData(telemetryPlanId, param);
-            if (bParamData == null) {
-                combineCheckResult.addCheckDetail(new HealthCheckDetail());
-                continue;
-            }
-            /*星时误差超过70,直接判断为校验失败*/
-            long invSecond =  Math.abs(LocalDateTimeUtil.between(bParamData.getSatelliteTime(), currData.getSatelliteTime()).getSeconds());
-            if(invSecond > 70) {
-                log.info("{} 星时误差超过70S",param.getParaCode());
-                return false;
+                checkDtlList.add(new HealthCheckDetail());
+                break;
             }
             // 获取对应的参数信息
             BParam ruleParam = JacksonUtil.parseObject(redisService
                     .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
                     .toString(), BParam.class);
-            List<BParamRule> paramRuleList = new ArrayList<>();
-            paramRuleList.add(paramRule);
-            HealthCheckResult checkRet = healthCheck(true, satelliteId, ruleParam, bParamData, paramRuleList);
+            BParamData bParamData = getHistoryData(telemetryPlanId, ruleParam);
+            if (bParamData == null) {
+                checkDtlList.add(new HealthCheckDetail());
+                break;
+            }
+            /*星时误差超过70,直接判断为校验失败*/
+            long invSecond =  Math.abs(LocalDateTimeUtil.between(bParamData.getSatelliteTime(), currData.getSatelliteTime()).getSeconds());
+            if(invSecond > 70) {
+                String errorMsgFmt = "%s 关联判读星时误差超过70S [%s~%s] => %s";
+                log.info("{}",String.format(errorMsgFmt,ruleParam.getParaCode(),LocalDateTimeUtil.formatNormal(bParamData.getSatelliteTime()),LocalDateTimeUtil.formatNormal(currData.getSatelliteTime()),invSecond));
+                checkDtlList.add(new HealthCheckDetail());
+                break;
+            }
+            //递归判断
+            HealthCheckResult checkRet = healthCheck(true, satelliteId, ruleParam, bParamData, Arrays.asList(paramRule));
             if (CollectionUtil.isNotEmpty(checkRet.getCheckDtlList())) {
-                return false;
+                checkDtlList.addAll(checkRet.getCheckDtlList());
+                break;
             }
         }
-        return combineCheckResult.getCheckDtlList().isEmpty();
+        return checkDtlList;
     }
 
     /**
