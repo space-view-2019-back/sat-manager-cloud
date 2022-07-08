@@ -4,6 +4,7 @@ package com.ht.cloud.controller;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -298,7 +299,9 @@ public class ParamRuleController {
                                                        @RequestParam(value = "name", required = false) String name,
                                                        @RequestParam(value = "code", required = false) String code,
                                                        Long current, Long size) {
-        QueryParamRuleDto query = new QueryParamRuleDto(StrUtil.isEmpty(name) ?null:"%"+name+"%",StrUtil.isEmpty(code) ?null:"%"+code+"%", satelliteId, null,null);
+        //这种情况可能有父节点
+    	boolean isQueryCode = StrUtil.isNotEmpty(name) || StrUtil.isNotEmpty(code);
+    	QueryParamRuleDto query = new QueryParamRuleDto(StrUtil.isEmpty(name) ?null:"%"+name+"%",StrUtil.isEmpty(code) ?null:"%"+code+"%", satelliteId, null,null);
         List<BParamRule> dataList = paramRuleService.queryParamRule(query);
         if(CollectionUtil.isNotEmpty(dataList)) {
             Set<Long> assSetIds = new HashSet<>();
@@ -314,6 +317,17 @@ public class ParamRuleController {
                    assSetIds.addAll(item.getAssociateRules().stream().map(ety->ety.getId()).collect(Collectors.toList()));
                 }
             });
+            if(isQueryCode) {
+            	Map<Long,BParamRule> queryRootMap = new HashMap<>();
+            	dataList.forEach(item->{
+            		paramRuleService.queryParamRule(new QueryParamRuleDto(item.getSatelliteId(), "%"+item.getId()+"%")).forEach(queryItem->{
+            			queryItem.setAssociateRules(Arrays.asList(item));
+            			queryRootMap.put(queryItem.getId(), queryItem);
+            			assSetIds.add(item.getId());
+            		});
+            	});
+            	dataList.addAll(queryRootMap.values());
+            }
             Iterator<BParamRule> iterator = dataList.iterator();  
             while(iterator.hasNext()){  
                 BParamRule rule = iterator.next();  
