@@ -93,6 +93,9 @@
 		<if test="query.ruleId != null">
 			and bpr.id in (${query.ruleId})
 		</if>
+		<if test="query.associateRuleId != null">
+			and bpr.associate_rule_id like #{query.associateRuleId}
+		</if>
 		order by bp.para_code desc
 		<!-- ${ew.customSqlSegment} -->
     </select>

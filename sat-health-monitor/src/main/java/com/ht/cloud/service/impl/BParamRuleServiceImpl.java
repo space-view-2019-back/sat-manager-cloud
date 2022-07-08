@@ -1,8 +1,13 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -13,19 +18,25 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BParamRule;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.RuleTypeEnum;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.service.IBParamRuleService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRUserMessageService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.ParamValidateUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>
@@ -56,12 +67,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     @Override
     public HealthCheckResult healthCheck(Boolean isAssociated, Long satelliteId
 			, BParam param, BParamData paramData, List<BParamRule> paramRuleList) {
+    	
 		HealthCheckResult healthCheckResult = new HealthCheckResult(paramData);
 		for (BParamRule paramRule : paramRuleList) {
-			/* 若参数只用于关联判断，在非关联计算中，应该直接跳过 */
-			if (!isAssociated && paramRule.getIsAssociated()) {
-				continue;
-			}
 			RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
 			if (null == ruleType) {
 				pushRuleCfgErrorMsg(satelliteId, paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
@@ -88,15 +96,19 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 					checkDetail = checkRangeChange(param, paramData, paramRule);
 				default:
 			}
-			healthCheckResult.addCheckDetail(checkDetail);
-			/* 若常规判断正常，则进行关联判断 */
-			if (ObjectUtil.isEmpty(checkDetail)) {
-				if (StrUtil.isNotBlank(paramRule.getAssociateRuleId())) {
-					List<HealthCheckDetail> assCheckResult = combineCheck(paramData, paramRule.getAssociateRuleId());
-					if (CollectionUtil.isNotEmpty(assCheckResult)) {
-						healthCheckResult.getCheckDtlList().addAll(assCheckResult);
+			/*主规则异常，有被关联规则不报警 */
+			if (StrUtil.isNotBlank(paramRule.getAssociateRuleId())){
+				/* 若主规则判断正常，则进行关联判断 */
+				if (ObjectUtil.isEmpty(checkDetail)) {
+					/* 被关联规则异常，第一个不满足条件的规则报警 */
+					HealthCheckResult assCheckResult = combineCheck(paramData, paramRule.getAssociateRuleId());
+					if (CollectionUtil.isNotEmpty(assCheckResult.getCheckDtlList())) {
+						healthCheckResult.setParamData(assCheckResult.getParamData());
+						healthCheckResult.getCheckDtlList().addAll(assCheckResult.getCheckDtlList());
 					}
 				}
+			}else {
+				healthCheckResult.addCheckDetail(checkDetail);
 			}
 		}
 		return healthCheckResult;
@@ -124,8 +136,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @param associatedRuleId
      * @return
      */
-    private List<HealthCheckDetail> combineCheck(BParamData currData, String associatedRuleId) {
-        List<HealthCheckDetail> checkDtlList = new ArrayList<>();
+    private HealthCheckResult combineCheck(BParamData currData, String associatedRuleId) {
+    	HealthCheckResult checkResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
         Long telemetryPlanId = currData.getTelemetryPlanId(),satelliteId = currData.getSatelliteId();
         for (String ruleId : paramRuleIds) {
@@ -133,14 +145,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             if (null == ruleObj) {
                 pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
-                checkDtlList.add(new HealthCheckDetail());
+                checkResult.addCheckDetail(new HealthCheckDetail());
                 break;
             }
             BParamRule paramRule = JacksonUtil.parseObject(ruleObj.toString(), BParamRule.class);
             if (null == paramRule) {
                 pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则解析错误", Long.valueOf(ruleId));
                 log.error("参数规则解析错误，请检查{}, JSON STR=>{}", ruleId, ruleObj);
-                checkDtlList.add(new HealthCheckDetail());
+                checkResult.addCheckDetail(new HealthCheckDetail());
                 break;
             }
             // 获取对应的参数信息
@@ -148,8 +160,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
                     .toString(), BParam.class);
             BParamData bParamData = getHistoryData(telemetryPlanId, ruleParam);
+            checkResult.setParamData(bParamData);
             if (bParamData == null) {
-                checkDtlList.add(new HealthCheckDetail());
+            	checkResult.addCheckDetail(new HealthCheckDetail());
                 break;
             }
             /*星时误差超过70,直接判断为校验失败*/
@@ -157,17 +170,17 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             if(invSecond > 70) {
                 String errorMsgFmt = "%s 关联判读星时误差超过70S [%s~%s] => %s";
                 log.info("{}",String.format(errorMsgFmt,ruleParam.getParaCode(),LocalDateTimeUtil.formatNormal(bParamData.getSatelliteTime()),LocalDateTimeUtil.formatNormal(currData.getSatelliteTime()),invSecond));
-                checkDtlList.add(new HealthCheckDetail());
+                checkResult.addCheckDetail(new HealthCheckDetail());
                 break;
             }
             //递归判断
             HealthCheckResult checkRet = healthCheck(true, satelliteId, ruleParam, bParamData, Arrays.asList(paramRule));
             if (CollectionUtil.isNotEmpty(checkRet.getCheckDtlList())) {
-                checkDtlList.addAll(checkRet.getCheckDtlList());
+            	checkResult.getCheckDtlList().addAll(checkRet.getCheckDtlList());
                 break;
             }
         }
-        return checkDtlList;
+        return  checkResult;
     }
 
     /**

@@ -318,13 +318,13 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
                             JacksonUtil.toJsonString(checkResult), paramId, satelliteId);
                     serviceLogListToPush.add(logInfo);
-
+                    
                     /* 需要推送钉钉和用户消息,则生成对应的消息 */
                     for (HealthCheckDetail checkDtl : checkResult.getCheckDtlList()) {
                         if(ObjectUtil.isNotEmpty(checkDtl.getParamRule())){
                             Long paramRuleId = checkDtl.getParamRule().getId();
                             Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                            String currentRawValue = paramData.getRawValue();
+                            String currentRawValue = checkResult.getParamData().getRawValue();
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
