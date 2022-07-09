@@ -66,6 +66,10 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 StringBuffer subSqlBuff = new StringBuffer();
                 for (BParamData bParamData : saveList) {
+                    if (ObjectUtil.isNull(bParamData)) {
+                        latch.countDown();
+                        continue;
+                    }
                     subSqlBuff.append(getSaveOneSql(bParamData));
                 }
                 sqlBuff.append(subSqlBuff);
@@ -77,17 +81,13 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     }
 
     @Override
-    public void saveBatch(List<BParamData> paramDataList) {
+    public void saveBatch(List<BParamData> paramDataList) throws Exception {
         if (CollectionUtil.isEmpty(paramDataList)) {
             log.error("TD批量入库函数传入List为空！");
             return;
         }
-        try {
-            String saveBatchSql = this.getSaveBatchSql(paramDataList);
-            this.jdbcTemplate.execute(saveBatchSql);
-        } catch (Exception e) {
-            log.error("TD批量入库异常！", e);
-        }
+        String saveBatchSql = this.getSaveBatchSql(paramDataList);
+        this.jdbcTemplate.execute(saveBatchSql);
     }
 
     @Override
