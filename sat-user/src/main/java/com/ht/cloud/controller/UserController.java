@@ -55,13 +55,23 @@ public class UserController {
     @Autowired
     private IDEnumerateService enumerateService;
     @Autowired
-    private IRRoleService rRoleService;
+    private IRRoleService roleService;
     @Autowired
     private IRUserRoleService userRoleService;
     @Autowired
     private IRUserPermissionService userPermissionService;
     @Autowired
     private IRRoleParamService roleParamService;
+    @Autowired
+    private IBConstellationService constellationService;
+    @Autowired
+    private IBSatelliteService satelliteService;
+    @Autowired
+    private IRUserSubscribeService userSubscribeService;
+    @Autowired
+    private IBPackageService packageService;
+    @Autowired
+    private ISRoleTemplateService roleTemplateService;
 
     /**
      * 登录
@@ -125,6 +135,9 @@ public class UserController {
         /* 获取用户拥有权限的卫星 */
         Set<Long> satelliteIds = userService.getSatelliteIds(userId, roleIds);
         user.setSatellites(StrUtil.join(",", satelliteIds));
+        /* 获取用户参数权限 */
+        List<BParam> params = userService.getParams(userId, roleIds);
+        user.setParams(params);
         /* 获取用户资源 */
         List<SMenuResource> menuResources = userService.getMenuResources(userId);
         user.setMenuResources(menuResources);
@@ -142,7 +155,7 @@ public class UserController {
         List<SMenu> menuTrees = userService.getMenuTrees(displayMenus, idMenuMap);
         user.setMenuTrees(menuTrees);
         /* 获取用户路由 */
-        List<RouterVO> routers = userService.getRouters(menus, idMenuMap);
+        List<RouterVO> routers = userService.getRouters(menus, menuResources, idMenuMap);
         user.setRouters(routers);
         /* 用户登录 */
         StpUtil.login(user.getId());
@@ -189,28 +202,6 @@ public class UserController {
     public CommonResponse<SUser> getUserDetail(HttpServletRequest request) {
         String token = StpUtil.getToken(request);
         return CommonResponse.success(getUserInfo(token));
-    }
-
-    @GetMapping("/getUserInfo1")
-    public CommonResponse<Object> getUserInfo1(HttpServletRequest request) {
-        /* 获取当前用户
-        //!!!!!!!!!!!!!!!
-        Long userId = 1L;
-        SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
-        Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
-        userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
-                .forEach(item -> {
-                    if (item.getModifyType() == 1) {
-                        userRoleParamSet.add(item.getSatelliteId());
-                    } else {
-                        userRoleParamSet.remove(item.getSatelliteId());
-                    }
-                });
-        if (CollectionUtil.isNotEmpty(userRoleParamSet)) {
-            curUser.setSatellites(String.join(",", userRoleParamSet.stream().map(item -> item.toString()).collect(Collectors.toList())));
-        }
-        */
-        return CommonResponse.success();
     }
 
     @RequestMapping("/getPlatToken")
@@ -439,7 +430,7 @@ public class UserController {
             return CommonResponse.error("用户不存在");
         }
         if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
-            List<RRole> allRoleList = rRoleService.getRoleList();
+            List<RRole> allRoleList = roleService.getRoleList();
             Map<Long, RRole> roleMap = allRoleList.stream().collect(Collectors.toMap(RRole::getId, e -> e));
             List<RUserRole> userRoleList = new ArrayList<>();
             List<String> reqUserRoleList = assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).collect(Collectors.toList());
@@ -610,4 +601,164 @@ public class UserController {
         return CommonResponse.success();
     }
 
+
+    /**
+     * 查询用户拥有权限的的星座卫星信息
+     *
+     * @param menuId 可选，若传入，则传入对应页面用户拥有权限的星座卫星信息
+     */
+    @RequestMapping(value = "/queryAuthedSatelliteGroup")
+    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatelliteGroup(HttpServletRequest request, Long menuId) {
+        /* 获取用户拥有权限的卫星 */
+        SUser user = getUserDetail(request).getInfo();
+        Set<Long> satelliteIds = new HashSet<>();
+        if (ObjectUtil.isNull(menuId)) {
+            // 若未传入页面信息，则查询用户拥有权限的卫星
+            for (String e : Arrays.asList(user.getSatellites().split(","))) {
+                satelliteIds.add(Long.parseLong(e));
+            }
+        } else {
+            // 若传入页面信息，则查询对应页面用户拥有权限的卫星
+            satelliteIds = user.getMenuResources()
+                    .stream()
+                    .filter(e -> menuId.equals(e.getMenuId()) && "display".equals(e.getCode()))
+                    .map(SMenuResource::getSatelliteId)
+                    .collect(Collectors.toSet());
+        }
+
+        if (CollectionUtil.isEmpty(satelliteIds)) {
+            return CommonResponse.error("用户不存在已授权卫星！");
+        }
+
+        /* 获取一个 key-星座id，value-星座名称的Map */
+        Map<Long, String> constellationIdConstellationNameMap = constellationService.list()
+                .stream()
+                .collect(Collectors.toMap(BConstellation::getId, BConstellation::getConstellationName));
+
+        /* 获取用户拥有权限的卫星 */
+        List<BSatellite> satellites = this.satelliteService
+                .lambdaQuery()
+                .in(BSatellite::getId, satelliteIds)
+                .orderByAsc(BSatellite::getConstellationId, BSatellite::getId)
+                .list();
+
+        satellites.forEach(satellite -> {
+            satellite.setConstellation(constellationIdConstellationNameMap.get(satellite.getConstellationId()));
+        });
+
+        /* key-星座名称 value-星座下的BSatellite对象List 的Map */
+        Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
+                .collect(Collectors.groupingBy(BSatellite::getConstellation));
+
+        return CommonResponse.success(constellationSatellitesMap);
+    }
+
+    /**
+     * 获取用户拥有权限的遥测包信息和参数信息
+     *
+     * @param satelliteId 卫星id
+     * @return key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map
+     */
+    @PostMapping(value = "/queryAuthedParamGroup")
+    public CommonResponse<?> queryAuthedParamGroup(HttpServletRequest request, Long satelliteId) {
+        /* 获取用户拥有的参数权限 */
+        SUser user = getUserDetail(request).getInfo();
+        List<BParam> params = user.getParams();
+        if (ObjectUtil.isNotNull(satelliteId)) {
+            params = params.stream()
+                    .filter(e -> satelliteId.equals(e.getSatelliteId()))
+                    .collect(Collectors.toList());
+        }
+
+        if (CollectionUtil.isEmpty(params)) {
+            return CommonResponse.error("用户不存在已授权参数！");
+        }
+
+        /*获取用户已经订阅的参数*/
+        Set<Long> userSubscribes = userSubscribeService.lambdaQuery()
+                .eq(RUserSubscribe::getUserId, user.getId())
+                .list()
+                .stream()
+                .map(RUserSubscribe::getParamId)
+                .collect(Collectors.toSet());
+        for (BParam param : params) {
+            Long id = param.getId();
+            if (userSubscribes.contains(id)) {
+                param.setIsSubscribed(true);
+            } else {
+                param.setIsSubscribed(false);
+            }
+        }
+        Comparator<BParam> bySub = Comparator.comparing(BParam::getIsSubscribed, Comparator.reverseOrder());
+        Comparator<BParam> byCode = Comparator.comparing(BParam::getParaCode);
+        Collections.sort(params, bySub.thenComparing(byCode));
+        Map<Long, List<BParam>> satelliteIdBParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+        Map<Long, List<BPackage>> satIdBPkgsMap = this.packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+
+        /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
+        Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
+        satelliteIdBParamsMap.forEach((satId, bParams) -> {
+            List<BPackage> packages = satIdBPkgsMap.get(satId);
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+            Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
+                String pkgCode = e.getParaCode().substring(0, 2);
+                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                if (bPackage == null) {
+                    e.setPackageName(pkgCode + "_未知包");
+                    return pkgCode + "_未知包";
+                }
+                e.setPackageName(pkgCode + bPackage.getPkgDesc());
+                return pkgCode + bPackage.getPkgDesc();
+            }));
+
+            /* Map根据遥测包名排序 */
+            Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
+            pkgNameBParamsMap.entrySet().stream().sorted(
+                            Map.Entry.comparingByKey())
+                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+
+            result.put(satId, sortedPkgNameBParamsMap);
+        });
+
+        return CommonResponse.success(result);
+    }
+
+
+    @PostMapping(value = "/getUsersByRoleName")
+    public CommonResponse<?> getUsersByRoleName(Long satelliteId, String roleName) {
+        /* 查询角色模板 */
+        List<SRoleTemplate> roleTemplates = this.roleTemplateService.lambdaQuery()
+                .eq(SRoleTemplate::getName, roleName)
+                .list();
+        if (CollectionUtil.isEmpty(roleTemplates)) {
+            return CommonResponse.error(String.format("角色[%s]不存在！", roleName));
+        }
+        SRoleTemplate roleTemplate = roleTemplates.get(0);
+
+        /* 查询角色模板对应卫星的角色 */
+        List<RRole> roles = this.roleService.lambdaQuery()
+                .eq(RRole::getTemplateId, roleTemplate.getId())
+                .eq(RRole::getSatelliteId, satelliteId)
+                .list();
+        if (CollectionUtil.isEmpty(roles)) {
+            return CommonResponse.error(String.format("id为[%s]的卫星[%s]不存在角色！", satelliteId, roleName));
+        }
+        RRole role = roles.get(0);
+        /* 查询角色用户id */
+        Set<Long> userIds = this.userRoleService.lambdaQuery()
+                .eq(RUserRole::getRoleId, role.getId())
+                .eq(RUserRole::getStatus, UserStatusEnum.ENABLED)
+                .list()
+                .stream()
+                .map(RUserRole::getUserId)
+                .collect(Collectors.toSet());
+        /* 查询角色用户 */
+        List<SUser> users = this.userService.lambdaQuery()
+                .select(SUser::getId, SUser::getNickname)
+                .in(SUser::getId, userIds)
+                .eq(SUser::getStatus, UserStatusEnum.ENABLED)
+                .list();
+        return CommonResponse.success(users);
+    }
 }

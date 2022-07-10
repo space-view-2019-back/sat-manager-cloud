@@ -80,7 +80,7 @@ public class SMenu implements Serializable {
     /**
      * 是否与卫星关联
      */
-    private Boolean satelliteRelated;
+    private Boolean satelliteRelated = false;
 
     /**
      * 子菜单

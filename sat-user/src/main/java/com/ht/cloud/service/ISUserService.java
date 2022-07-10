@@ -3,6 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.dto.user.QueryUserDTO;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.SMenu;
 import com.ht.cloud.entity.SMenuResource;
 import com.ht.cloud.entity.SUser;
@@ -56,11 +57,20 @@ public interface ISUserService extends IService<SUser> {
 
     /**
      * 获取用户路由
+     *
+     * @param idsMenuMap 菜单id-菜单对象Map
+     * @parma userMenus 用户菜单
+     * @parma userResources 用户拥有的资源
      */
-    List<RouterVO> getRouters(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap);
+    List<RouterVO> getRouters(List<SMenu> userMenus, List<SMenuResource> userResources, Map<Long, SMenu> idsMenuMap);
 
     /**
      * 获取用户资源（角色资源+用户申请资源）
      */
     List<SMenuResource> getMenuResources(Long userId);
+
+    /**
+     * 获取用户参数（角色参数+用户申请参数）
+     */
+    List<BParam> getParams(Long userId, Set<Long> roleIds);
 }

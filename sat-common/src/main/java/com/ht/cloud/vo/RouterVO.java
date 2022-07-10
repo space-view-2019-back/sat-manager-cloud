@@ -3,6 +3,7 @@ package com.ht.cloud.vo;
 import lombok.Data;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud-per
@@ -40,7 +41,10 @@ public class RouterVO {
     private List<RouterVO> children;
 
     /**
-     * 菜单资源
+     * 路由元信息，含有
+     * Boolean satelliteRelated 页面是否进行卫星资源分组
+     * Map<String, Integer> resourceCodeMap 路由底下拥有的资源编号
+     * Long menuId 当前页面菜单id
      */
-    private List<String> menuResources;
+    private Map<String, Object> meta;
 }

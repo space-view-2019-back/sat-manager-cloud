@@ -49,6 +49,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     private ISMenuService menuService;
 
     @Autowired
+    private IBParamService paramService;
+
+    @Autowired
     private SUserMapper userMapper;
 
     @Override
@@ -170,9 +173,33 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public List<RouterVO> getRouters(List<SMenu> userMenus, Map<Long, SMenu> idsMenuMap) {
+    public List<RouterVO> getRouters(List<SMenu> userMenus, List<SMenuResource> userResources, Map<Long, SMenu> idsMenuMap) {
         List<SMenu> normalMenus = new ArrayList<>();
         List<SMenu> layoutMenus = new ArrayList<>();
+
+        /* 分组用户资源 */
+        Map<Long, Map<String, Integer>> menuIdSatResMap = new HashMap<>();
+        // 根据菜单id分组
+        Map<Long, List<SMenuResource>> menuIdResourcesMap = userResources.stream()
+                .collect(Collectors.groupingBy(SMenuResource::getMenuId));
+        // 根据卫星id与资源名构建Map
+        menuIdResourcesMap.forEach((menuId, resources) -> {
+            SMenu menu = idsMenuMap.get(menuId);
+            if (ObjectUtil.isNull(menu)) {
+                return;
+            }
+            Map<String, Integer> satResMap = new HashMap<>();
+            resources.forEach(resource -> {
+                String resCode = resource.getCode();
+                if (menu.getSatelliteRelated()) {
+                    Long satelliteId = resource.getSatelliteId();
+                    satResMap.put(String.format("%s_%s", satelliteId, resCode), 1);
+                } else {
+                    satResMap.put(resCode, 1);
+                }
+            });
+            menuIdSatResMap.put(menuId, satResMap);
+        });
 
         /* 菜单分类 */
         for (SMenu userMenu : userMenus) {
@@ -194,6 +221,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             routerVO.setName(normalMenu.getName());
             routerVO.setPath(normalMenu.getUrl());
             routerVO.setComponent(normalMenu.getComponent());
+            /* 设置路由元信息 */
+            Map<String, Object> meta = new HashMap<>();
+            meta.put("satelliteRelated", normalMenu.getSatelliteRelated());
+            meta.put("resourceCodeMap", menuIdSatResMap.get(normalMenu.getId()));
+            meta.put("menuId", normalMenu.getId());
+            routerVO.setMeta(meta);
             routers.add(routerVO);
         });
         // 构建layout
@@ -208,6 +241,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             routerVO.setName(layoutMenu.getName());
             routerVO.setPath(layoutMenu.getUrl());
             routerVO.setComponent(layoutMenu.getComponent());
+            /* 设置路由元信息 */
+            Map<String, Object> meta = new HashMap<>();
+            meta.put("satelliteRelated", layoutMenu.getSatelliteRelated());
+            meta.put("resourceCodeMap", menuIdSatResMap.get(layoutMenu.getId()));
+            meta.put("menuId", layoutMenu.getId());
+            routerVO.setMeta(meta);
             layoutChildren.add(routerVO);
         });
         layoutRouter.setChildren(layoutChildren);
@@ -227,6 +266,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 .eq(RUserPermission::getUserId, userId)
                 .eq(RUserPermission::getType, UserPermissionTypeEnum.RESOURCE)
                 .list();
+        // 区分要新增与移除的资源
         List<RUserPermission> userAddResources = new ArrayList<>();
         List<RUserPermission> userRemoveResources = new ArrayList<>();
         userResources.forEach(userResource -> {
@@ -257,7 +297,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
         // 删除资源
         if (CollectionUtil.isNotEmpty(userRemoveResources)) {
-            Set<String> resourceIdSatIdSet = userAddResources.stream()
+            Set<String> resourceIdSatIdSet = userRemoveResources.stream()
                     .map(e -> String.format("%s_%s", e.getTypeDesc(), e.getSatelliteId()))
                     .collect(Collectors.toSet());
             menuResources = menuResources.stream()
@@ -269,5 +309,37 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
 
         return menuResources;
+    }
+
+    @Override
+    public List<BParam> getParams(Long userId, Set<Long> roleIds) {
+        /* 查询角色参数 */
+        Set<Long> paramIds = roleParamService.lambdaQuery()
+                .in(RRoleParam::getRoleId, roleIds)
+                .list()
+                .stream()
+                .map(RRoleParam::getParamId)
+                .collect(Collectors.toSet());
+
+        /* 查询用户申请的参数 */
+        userPermissionService.lambdaQuery()
+                .eq(RUserPermission::getUserId, userId)
+                .eq(RUserPermission::getType, UserPermissionTypeEnum.PARAM)
+                .list()
+                .forEach(item -> {
+                    switch (item.getModifyType()) {
+                        case ADD:
+                            paramIds.add(item.getSatelliteId());
+                            break;
+                        case REMOVE:
+                            paramIds.remove(item.getSatelliteId());
+                            break;
+                        default:
+                    }
+                });
+
+        return paramService.lambdaQuery()
+                .in(BParam::getId, paramIds)
+                .list();
     }
 }

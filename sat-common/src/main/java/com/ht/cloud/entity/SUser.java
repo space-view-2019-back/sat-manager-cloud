@@ -112,8 +112,17 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private String roleNames;
 
+    /**
+     * 用户卫星id
+     */
     @TableField(exist = false)
     private String satellites;
+
+    /**
+     * 用户参数
+     */
+    @TableField(exist = false)
+    private List<BParam> params;
 
     /**
      * 用户角色id
