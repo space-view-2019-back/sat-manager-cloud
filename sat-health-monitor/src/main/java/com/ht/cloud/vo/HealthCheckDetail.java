@@ -14,6 +14,7 @@ public class HealthCheckDetail {
     private RuleTypeEnum errorEnum;
     private String message;
     private BParamRule paramRule;
+    private BParamData paramData;
 
     public HealthCheckDetail(BParamData paramData,RuleTypeEnum errorEnum, String message, BParamRule paramRule) {
         this.errorEnum = errorEnum;
@@ -21,6 +22,13 @@ public class HealthCheckDetail {
         this.paramRule = paramRule;
         if(null != paramData && null != errorEnum) {
             paramData.setErrorFlag(errorEnum.getType().shortValue());
+            this.paramData = paramData;
         }
     }
+
+	public HealthCheckDetail(BParamData paramData) {
+		super();
+		this.paramData = paramData;
+	}
+    
 }

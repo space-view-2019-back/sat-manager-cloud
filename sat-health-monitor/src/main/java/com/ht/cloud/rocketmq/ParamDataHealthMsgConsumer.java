@@ -324,7 +324,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         if(ObjectUtil.isNotEmpty(checkDtl.getParamRule())){
                             Long paramRuleId = checkDtl.getParamRule().getId();
                             Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                            String currentRawValue = checkResult.getParamData().getRawValue();
+                            String currentRawValue = checkDtl.getParamData().getRawValue();
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
