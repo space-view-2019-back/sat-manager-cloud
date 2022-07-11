@@ -128,7 +128,25 @@ public class UserController {
         /* 清空session用户密码 */
         user.setPassword("");
 
-        /* 查询用户权限 */
+        /* 获取用户权限 */
+        this.refreshPermission(userId);
+
+        /* 用户登录 */
+        StpUtil.login(userId);
+
+        /* 获取当前登录用户Token，并返还给前端 */
+        Map<String, String> tokenMap = new HashMap<>();
+        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
+        return CommonResponse.success(tokenMap);
+    }
+
+    /**
+     * 刷新用户权限
+     */
+    @PostMapping(value = "/refreshPermission")
+    public CommonResponse<?> refreshPermission(Long userId) {
+        SUser user = this.userService.getById(userId);
+        user.setPassword("");
         /* 获取用户角色 */
         Set<Long> roleIds = userService.getRoleIds(userId);
         user.setRoleIds(roleIds);
@@ -157,14 +175,8 @@ public class UserController {
         /* 获取用户路由 */
         List<RouterVO> routers = userService.getRouters(menus, menuResources, idMenuMap);
         user.setRouters(routers);
-        /* 用户登录 */
-        StpUtil.login(user.getId());
         StpUtil.getSession().set("userInfo", user);
-
-        /* 获取当前登录用户Token，并返还给前端 */
-        Map<String, String> tokenMap = new HashMap<>();
-        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
-        return CommonResponse.success(tokenMap);
+        return CommonResponse.success();
     }
 
     /**
