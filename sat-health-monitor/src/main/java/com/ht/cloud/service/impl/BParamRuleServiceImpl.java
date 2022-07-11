@@ -103,7 +103,6 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
 					/* 被关联规则异常，第一个不满足条件的规则报警 */
 					HealthCheckResult assCheckResult = combineCheck(paramData, paramRule.getAssociateRuleId());
 					if (CollectionUtil.isNotEmpty(assCheckResult.getCheckDtlList())) {
-						healthCheckResult.setParamData(assCheckResult.getParamData());
 						healthCheckResult.getCheckDtlList().addAll(assCheckResult.getCheckDtlList());
 					}
 				}
@@ -159,9 +158,16 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             BParam ruleParam = JacksonUtil.parseObject(redisService
                     .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
                     .toString(), BParam.class);
-            BParamData bParamData = getHistoryData(telemetryPlanId, ruleParam);
-            checkResult.setParamData(bParamData);
+            //拿当前帧的遥测参数
+            Object curParamDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_LIVE, ruleParam.getId().toString());
+            if(ObjectUtil.isEmpty(curParamDataObj)) {
+            	log.error("参数获取失败{}",ruleParam.getId());
+            	checkResult.addCheckDetail(new HealthCheckDetail());
+                break;
+            }
+            BParamData bParamData = JacksonUtil.parseObject(curParamDataObj.toString(), BParamData.class);
             if (bParamData == null) {
+            	log.error("参数获取失败{}",ruleParam.getId());
             	checkResult.addCheckDetail(new HealthCheckDetail());
                 break;
             }
@@ -170,7 +176,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             if(invSecond > 70) {
                 String errorMsgFmt = "%s 关联判读星时误差超过70S [%s~%s] => %s";
                 log.info("{}",String.format(errorMsgFmt,ruleParam.getParaCode(),LocalDateTimeUtil.formatNormal(bParamData.getSatelliteTime()),LocalDateTimeUtil.formatNormal(currData.getSatelliteTime()),invSecond));
-                checkResult.addCheckDetail(new HealthCheckDetail());
+                checkResult.addCheckDetail(new HealthCheckDetail(bParamData));
                 break;
             }
             //递归判断
