@@ -43,6 +43,9 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
     @Autowired
     private ISMenuService menuService;
 
+    @Autowired
+    private SMenuMapper menuMapper;
+
 
     @Override
     public List<SelectVO> getCatalogueList() {
@@ -73,7 +76,7 @@ public class SMenuServiceImpl extends ServiceImpl<SMenuMapper, SMenu> implements
     public List<MenuVO> getAuthMenuList(Long userId) {
         Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_USER_MENU, userId.toString());
         if (ObjectUtil.isEmpty(redisObj)) {
-            List<MenuVO> authMenus = menuService.getAuthMenuList(userId);
+            List<MenuVO> authMenus = menuMapper.getAuthMenuList(userId);
             Map<Long, List<MenuVO>> menuGroupMap = authMenus.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(MenuVO::getParentId));
             List<MenuVO> retList = authMenus.stream().filter(item -> MenuUtil.isRootParent(item.getParentId())).collect(Collectors.toList());
             retList.forEach(mainItem -> {

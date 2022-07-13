@@ -68,8 +68,4 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
         return JacksonUtil.parseObject(obj.toString(), BStation.class);
     }
 
-    @Override
-    public String getSendDirectlyUser() {
-         return stationMapper.getSendDirectlyUser();
-    }
 }

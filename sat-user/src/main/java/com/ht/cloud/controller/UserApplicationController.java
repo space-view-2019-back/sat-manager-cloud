@@ -16,6 +16,8 @@ import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatUserFeignService;
+import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.vo.VxeTableVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,6 +81,12 @@ public class UserApplicationController {
     @Autowired
     private MenuController menuController;
 
+    @Autowired
+    private SatUserFeignService satUserFeignService;
+
+    @Autowired
+    private UserController userController;
+
     /**
      * 用户申请 角色/资源/参数
      *
@@ -88,8 +96,7 @@ public class UserApplicationController {
      */
     @PostMapping("/addApplyPermission")
     public CommonResponse<?> addApplyPermission(@Valid @RequestBody AddApplyPermissionDTO dto, HttpServletRequest request) {
-        //!!!!!!!!!!!!!!!
-        Long userId = 1L;
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         Integer count = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
         if (count > 0) {
             return CommonResponse.error("存在未审批记录,请等待审批");
@@ -163,7 +170,7 @@ public class UserApplicationController {
      */
     @PostMapping("/queryUserList")
     public CommonResponse<?> queryUserApplyPermission(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
-        Long userId = null;
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         query.setUserId(userId);
         return CommonResponse.success(permissionApplicationService.queryUserApplyPermission(query));
     }
@@ -185,7 +192,7 @@ public class UserApplicationController {
      * 同意申请
      */
     @PostMapping("/applyPermission")
-    public CommonResponse<?> applyPermission(@Valid @RequestBody ApplyPermissionDTO query) {
+    public CommonResponse<?> applyPermission(@Valid @RequestBody ApplyPermissionDTO query, HttpServletRequest request) {
         BPermissionApplication appData = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, query.getApplyId()).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).one();
         if (ObjectUtil.isEmpty(appData)) {
             return CommonResponse.error("记录不存在或已审批");
@@ -241,11 +248,13 @@ public class UserApplicationController {
                         .in(RPermissionApplicationDetail::getId, approveList).set(RPermissionApplicationDetail::getStatus, true).update();
             }
         }
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         appData.setHandleTime(LocalDateTime.now());
-        appData.setHandleUserId(1L);
+        appData.setHandleUserId(userId);
         appData.setHandleDesc(query.getDescription());
         appData.setHandleStatus(query.getStatus());
         permissionApplicationService.updateById(appData);
+        userController.refreshPermission(appData.getApplyUserId());
         return CommonResponse.success();
     }
 
@@ -259,8 +268,7 @@ public class UserApplicationController {
      */
     @PostMapping("/cancelApply")
     public CommonResponse<?> cancelApply(@RequestParam(required = true) Long id, HttpServletRequest request) {
-        //!!!!!!!!!!
-        Long userId = 1L;
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         BPermissionApplication data = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, id)
                 .eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).one();
         if (ObjectUtil.isEmpty(data)) {

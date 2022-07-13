@@ -241,6 +241,13 @@ public class BSatellite implements Serializable {
     @TableField(exist = false)
     private Boolean isSatelliteInfoReminder;
 
+
+    /**
+     * 是否输出辅助文件
+     */
+    @TableField(exist = false)
+    private Boolean outAssistData = false;
+
     /**
      * 卫星关联的机器人列表
      */

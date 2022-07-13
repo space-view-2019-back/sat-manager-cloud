@@ -46,7 +46,7 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
     @Delete("delete from  r_role_param where"
             + " role_id in (select id from r_role where template_id = #{roleId})"
-            + " and param_id is null;")
+            + " and param_id is null")
     void deleteRoleParam(@Param("roleId") Long roleId);
 
 }

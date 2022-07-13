@@ -89,6 +89,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Set<Long> getSatelliteIds(long userId, Set<Long> roleIds) {
+        if (CollectionUtil.isEmpty(roleIds)) {
+            return new HashSet<>();
+        }
         Set<Long> satelliteIds = roleParamService.lambdaQuery()
                 .select(RRoleParam::getSatelliteId)
                 .in(RRoleParam::getRoleId, roleIds)
@@ -130,6 +133,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public List<SMenu> getMenus(List<SMenuResource> menuResources) {
+        if (CollectionUtil.isEmpty(menuResources)) {
+            return new ArrayList<>();
+        }
         Set<Long> menuIds = menuResources
                 .stream()
                 .map(SMenuResource::getMenuId)
@@ -313,6 +319,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public List<BParam> getParams(Long userId, Set<Long> roleIds) {
+        if (CollectionUtil.isEmpty(roleIds)) {
+            return new ArrayList<>();
+        }
         /* 查询角色参数 */
         Set<Long> paramIds = roleParamService.lambdaQuery()
                 .in(RRoleParam::getRoleId, roleIds)
@@ -341,5 +350,35 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         return paramService.lambdaQuery()
                 .in(BParam::getId, paramIds)
                 .list();
+    }
+
+    @Override
+    public Set<Long> getUserIdByResource(String resourceCode) {
+        List<SMenuResource> resourceList = menuResourceService.lambdaQuery().eq(SMenuResource::getCode, resourceCode).list();
+        if (CollectionUtil.isNotEmpty(resourceList)) {
+            Long resourceId = resourceList.get(0).getId();
+            Set<Long> userIdSet = new HashSet<>();
+            List<Long> roleIdList = roleResourceService.lambdaQuery().eq(RRoleResource::getResourceId, resourceId).list().stream().map(item -> item.getRoleId()).collect(Collectors.toList());
+            if (CollectionUtil.isNotEmpty(resourceList)) {
+                userIdSet.addAll(userRoleService.lambdaQuery().in(RUserRole::getRoleId, roleIdList).list().stream().map(item -> item.getUserId()).collect(Collectors.toSet()));
+            }
+            userPermissionService.lambdaQuery()
+                    .eq(RUserPermission::getTypeDesc, resourceId)
+                    .eq(RUserPermission::getType, UserPermissionTypeEnum.PARAM)
+                    .list()
+                    .forEach(item -> {
+                        switch (item.getModifyType()) {
+                            case ADD:
+                                userIdSet.add(item.getSatelliteId());
+                                break;
+                            case REMOVE:
+                                userIdSet.remove(item.getSatelliteId());
+                                break;
+                            default:
+                        }
+                    });
+            return userIdSet;
+        }
+        return new HashSet<>();
     }
 }

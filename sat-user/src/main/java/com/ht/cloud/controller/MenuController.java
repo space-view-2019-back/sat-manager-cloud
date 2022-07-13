@@ -49,7 +49,6 @@ public class MenuController {
     @Autowired
     private IRRoleParamService roleParamService;
 
-
     /**
      * 获取用户角色分配信息
      *
@@ -78,7 +77,9 @@ public class MenuController {
             //用户自定义卫星
             putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.RESOURCE);
             List<Long> satIdList = userSatSet.stream().filter(item -> SystemGlobalConstant.SAT.equals(item.substring(0, 3))).map(item -> Long.valueOf(item.substring(3))).collect(Collectors.toList());
-            satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
+            if (CollectionUtil.isNotEmpty(satIdList)) {
+                satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
+            }
         }
 
         if (CollectionUtil.isNotEmpty(roleIds)) {
