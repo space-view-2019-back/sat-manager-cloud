@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -98,9 +99,9 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allMenu = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allMenu.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
-        Map<String,String> userSubScribeMap = new HashMap<>();
+        Map<String, String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            userSubScribeMap.put(uId.toString(),paramList.toString());
+            userSubScribeMap.put(uId.toString(), paramList.toString());
         });
         redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
@@ -165,9 +166,9 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allSubscribe = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allSubscribe.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
-        Map<String,String> userSubScribeMap = new HashMap<>();
+        Map<String, String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            userSubScribeMap.put(uId.toString(),paramList.toString());
+            userSubScribeMap.put(uId.toString(), paramList.toString());
 
         });
         redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
@@ -201,9 +202,9 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allUserPara = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).eq(RUserSubscribe::getIsParamErrorAlarm, true).list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getParamId));
-        Map<String,String> userSubScribeMap = new HashMap<>();
+        Map<String, String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            userSubScribeMap.put(uId.toString(),paramList.toString());
+            userSubScribeMap.put(uId.toString(), paramList.toString());
         });
         redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
@@ -226,9 +227,9 @@ public class UserSubscribeController {
         //刷新用户订阅信息redis缓存
         List<RUserSubscribe> allUserPara = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
-        Map<String,String> userSubscribeMap = new HashMap<>();
+        Map<String, String> userSubscribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
-            userSubscribeMap.put(uId.toString(),paramList.toString());
+            userSubscribeMap.put(uId.toString(), paramList.toString());
         });
         redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubscribeMap);
@@ -618,7 +619,7 @@ public class UserSubscribeController {
     @RequestMapping("/subscribableParam")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
         Long userId = AuthUtil.getUserInfo(request).getId();
-        Map<Object,Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
+        Map<Object, Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         Object obj = objMap.get(userId.toString());
         List<RUserSubscribe> userSubscribes = JacksonUtil.parseObject(obj.toString(), new TypeReference<List<RUserSubscribe>>() {
         });
@@ -632,7 +633,7 @@ public class UserSubscribeController {
 //            else {
 //                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
 //            }
-            if (null != param){
+            if (null != param) {
                 param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
                 param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
                 Object satelliteObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE, param.getSatelliteId().toString());
@@ -646,7 +647,7 @@ public class UserSubscribeController {
                 if (null != paramRuleObj) {
                     List<BParamRule> paramRules = JacksonUtil.parseObject(paramRuleObj.toString(), new TypeReference<List<BParamRule>>() {
                     });
-                    if (paramRules.size()>0){
+                    if (paramRules.size() > 0) {
                         List<String> paramRuleDescs = new ArrayList<>();
                         for (BParamRule paramRule : paramRules) {
                             paramRuleDescs.add(paramRule.getRuleDesc());
@@ -655,7 +656,7 @@ public class UserSubscribeController {
                     }
                 }
                 params.add(param);
-            }else {
+            } else {
 //                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
             }
         });
@@ -826,7 +827,7 @@ public class UserSubscribeController {
                         }
                     }
                     params.add(param);
-                }else {
+                } else {
 //                    userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
                 }
             }
@@ -884,42 +885,21 @@ public class UserSubscribeController {
      */
     @RequestMapping("/queryLatestAndSubscribe")
     public CommonResponse<List<BParamData>> queryLatestAndSubscribe(HttpServletRequest request) {
-        List<BParamData> subscribeData = new ArrayList<>();
         Long userId = AuthUtil.getUserInfo(request).getId();
-        Map<Object, Object> dataMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
-        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        Map<Object, Object> paramIdParamDataMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
+        Map<Object, Object> paramIdParamMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
+        List<BParamData> subscribeData = new ArrayList<>();
         for (RUserSubscribe userSubscribe : userSubscribes) {
-            Object paramObj = paramMap.get(userSubscribe.getParamId().toString());
-            BParam param;
-            if (null != paramObj) {
-                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            } else {
-                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
+            Object paramObj = paramIdParamMap.get(userSubscribe.getParamId().toString());
+            Object paramDataObj = paramIdParamDataMap.get(userSubscribe.getParamId().toString());
+            if (ObjectUtil.isNull(paramObj) || ObjectUtil.isNull(paramDataObj)) {
+                continue;
             }
-            Object obj = dataMap.get(userSubscribe.getParamId().toString());
-            BParamData paramData = new BParamData();
-            if (null != obj) {
-                paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
-            }
-            if (null != param && null != paramData) {
-                paramData.setParaCode(param.getParaCode());
-                paramData.setParaName(param.getParaName());
-                subscribeData.add(paramData);
-            }
-        }
-        for (int i = 0; i < 50; i++) {
-            String[] keys = dataMap.keySet().toArray(new String[0]);
-            Random random = new Random();
-            String randomKey = keys[random.nextInt(keys.length)];
-            Object paramObj = paramMap.get(randomKey);
             BParam param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            Object obj = dataMap.get(randomKey);
-            BParamData paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
-            if (null != param) {
-                paramData.setParaCode(param.getParaCode());
-                paramData.setParaName(param.getParaName());
-            }
+            BParamData paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+            paramData.setParaCode(param.getParaCode());
+            paramData.setParaName(param.getParaName());
             subscribeData.add(paramData);
         }
         return CommonResponse.success(subscribeData);
