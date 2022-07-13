@@ -207,10 +207,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             if (userMenu.getExternal()) {
                 continue;
             }
-            if (userMenu.getHidden()) {
-                normalMenus.add(userMenu);
-            } else {
+            if (userMenu.getLayoutContent()) {
                 layoutMenus.add(userMenu);
+            } else {
+                normalMenus.add(userMenu);
             }
         }
 
