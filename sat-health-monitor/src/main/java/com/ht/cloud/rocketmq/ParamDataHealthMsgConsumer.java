@@ -5,7 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.FrameMessageBO;
+import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -99,20 +99,20 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             /* 从mq中获取FrameMessageBO */
-            FrameMessageBO frameMessageBO = JacksonUtil.parseObject(new String(list.get(0).getBody()), FrameMessageBO.class);
-            if (ObjectUtil.isNull(frameMessageBO)) {
+            HealthCheckMessageBO healthCheckMessageBO = JacksonUtil.parseObject(new String(list.get(0).getBody()), HealthCheckMessageBO.class);
+            if (ObjectUtil.isNull(healthCheckMessageBO)) {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
 
             /* 仅校验parmaDataList即可 */
-            List<BParamData> paramDataList = frameMessageBO.getParamDataList();
+            List<BParamData> paramDataList = healthCheckMessageBO.getParamDataList();
             if (CollectionUtil.isEmpty(paramDataList)) {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
 
             /* 处理paramDataList */
             try {
-                this.handleParamDataList(frameMessageBO);
+                this.handleParamDataList(healthCheckMessageBO);
             } catch (Exception e) {
                 log.error("健康判读异常!", e);
                 return ConsumeOrderlyStatus.SUCCESS;
@@ -126,11 +126,11 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     /**
      * MQ中ParamDataList处理
      *
-     * @param frameMessageBO 遥测数据MQ信息对象体
+     * @param healthCheckMessageBO 遥测数据MQ信息对象体
      */
-    public void handleParamDataList(FrameMessageBO frameMessageBO) {
-        BFrameData frameData = frameMessageBO.getFrameData();
-        List<BParamData> paramDataList = frameMessageBO.getParamDataList();
+    public void handleParamDataList(HealthCheckMessageBO healthCheckMessageBO) {
+        BFrameData frameData = healthCheckMessageBO.getFrameData();
+        List<BParamData> paramDataList = healthCheckMessageBO.getParamDataList();
 
         /* 计算当前帧插入时间与实遥星时之间的差值,第一个参数值一定是实时遥测的YY001 */
         BParamData baseRealTimeParam = paramDataList.get(0);

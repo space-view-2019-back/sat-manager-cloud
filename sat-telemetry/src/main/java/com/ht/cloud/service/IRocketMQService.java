@@ -7,9 +7,5 @@ package com.ht.cloud.service;
  * @create: 2022-06-19
  **/
 public interface IRocketMQService {
-    void asyncSend(String destination, Object message);
-
     void syncSendOrderly(String destination, Object message);
-
-    void asyncSendOrderly(String destination, Object message);
 }

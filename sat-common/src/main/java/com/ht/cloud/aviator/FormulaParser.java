@@ -28,7 +28,7 @@ public class FormulaParser {
     @Function(rename = "param")
     public static Double getParamDataValue(Long satelliteId, String paramCode) {
         ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
-        return customRedisService.getParamValue(satelliteId, paramCode);
+        return customRedisService.getTelemetryParamValue(satelliteId, paramCode);
     }
 
     /**

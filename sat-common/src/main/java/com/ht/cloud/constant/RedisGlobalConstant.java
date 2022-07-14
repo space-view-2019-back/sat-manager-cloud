@@ -77,10 +77,14 @@ public class RedisGlobalConstant {
      * field-satelliteId value-customizedParams
      */
     public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
+
+    /**
+     * 遥测参数历史值缓存（用于组装自定义参数）
+     */
+    public static final String HASH_SMC_TELEMETRY_PARAMDATA_PARAMID = "SMC:TELEMETRY:PARAMDATA:PARAMID";
     /* ================== sat-information模块Redis Keys ======================= */
     /**
      * key-d_enumerate lable
-     * <p>
      * value - d_enumerate
      */
     public static String HASH_SMC_INFORMATION_DENUMERATE_LABLE = "SMC:INFORMATION:DENUMERATE:LABLE:%S";
@@ -241,11 +245,9 @@ public class RedisGlobalConstant {
      */
     public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
 
-
     /*
      * ===================== sat-health-monitor模块Redis Keys========================================
      */
-
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:DELAYED";

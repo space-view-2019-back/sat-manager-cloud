@@ -1,11 +1,9 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BCustomizedParam;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.exception.ParamDataNullException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -66,4 +64,39 @@ public interface ICustomRedisService extends IRedisService {
      * 获取遥测参数工程值严格模式，值为空直接抛异常
      */
     Double getParamValueStrictly(Long satelliteId, String paramCode) throws ParamDataNullException;
+
+    /**
+     * 获取遥测解析BParamData（自定义遥测参数组装时使用，在遥测解析时置入）
+     */
+    BParamData getTelemetryParamData(Long paramId);
+
+    /**
+     * 获取遥测解析BParamData（自定义遥测参数组装时使用，在遥测解析时置入）
+     */
+    BParamData getTelemetryParamData(Long satelliteId, String paramCode);
+
+    /**
+     * 获取遥测解析参数工程值（自定义遥测参数组装时使用，在遥测解析时置入）
+     */
+    Double getTelemetryParamValue(Long satelliteId, String paramCode);
+
+    /**
+     * 获取遥测解析参数工程值（自定义遥测参数组装时使用，在遥测解析时置入）
+     */
+    Double getTelemetryParamValueStrictly(Long satelliteId, String paramCode) throws ParamDataNullException;
+
+    /**
+     * 获取遥测帧解析规则
+     */
+    BTelemetryFormat getTelemetryFormat(Long satelliteId);
+
+    /**
+     * 根据遥测包代号获取遥测包参数
+     */
+    List<BParam> getPkgParams(Long satelliteId, String pkgCode);
+
+    /**
+     * 获取卫星实遥星时
+     */
+    LocalDateTime getSatelliteTime(Long satelliteId);
 }

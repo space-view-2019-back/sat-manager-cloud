@@ -12,12 +12,6 @@
     <artifactId>sat-common</artifactId>
 
     <dependencies>
-        <!--springboot-web-->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-
         <!-- Postgresql数据库驱动 -->
         <dependency>
             <groupId>org.postgresql</groupId>

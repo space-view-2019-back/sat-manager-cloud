@@ -2,11 +2,10 @@ package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.FrameMessageBO;
+import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BCustomizedParam;
-import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
@@ -16,8 +15,12 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -28,7 +31,15 @@ import java.util.concurrent.CountDownLatch;
 @Slf4j
 @Data
 public abstract class BaseTelemetryFrame {
-    public long satelliteId; // 遥测帧所属卫星id
+    /**
+     * 遥测帧所属卫星id
+     */
+    public Long satelliteId;
+
+    /**
+     * 遥测帧所属卫星中文名
+     */
+    public String satelliteCnName;
 
     /**
      * 遥测帧解包
@@ -43,7 +54,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 有时候无法判断数据到底是加密的还是解密的，需要配合校验数据正确性才能判断出来
      */
-    public abstract void decryptAndVerify();
+    public abstract Boolean decryptAndVerify();
 
     /**
      * 遥测帧解扰（去双字节异或加扰处理等）
@@ -91,6 +102,11 @@ public abstract class BaseTelemetryFrame {
     public abstract void printTelemetryPackages();
 
     /**
+     * 解析遥测包
+     */
+    public abstract HealthCheckMessageBO unpackPackages();
+
+    /**
      * 生产自定义遥测参数
      */
     public List<BParamData> produceCustomizedParamDatas(
@@ -99,7 +115,7 @@ public abstract class BaseTelemetryFrame {
         List<BParamData> paramDatas = Collections.synchronizedList(new ArrayList<>());
 
         /* 获取自定义遥测参数 */
-        List<BCustomizedParam> customizedParams = ServiceUtil.serviceUtil.customRedisService.getBCustomizedParams(satelliteId);
+        List<BCustomizedParam> customizedParams = ServiceUtil.getCustomRedisService().getBCustomizedParams(satelliteId);
         if (CollectionUtil.isEmpty(customizedParams)) {
             return paramDatas;
         }
@@ -141,14 +157,12 @@ public abstract class BaseTelemetryFrame {
     }
 
     /**
-     * 将遥测参数发送到MQ用于健康判读与入库
+     * 发送健康判读消息
      *
-     * @param paramDataList 待发送的遥测参数List
+     * @param frameMessage 用于健康判读的参数/遥测帧消息
      */
-    public void sendParamDataToMQ(BFrameData frameData, List<BParamData> paramDataList) {
-        /* 按包发送遥测参数消息给健康判读所用MQ */
-        String message = JacksonUtil.toJsonString(new FrameMessageBO(frameData, paramDataList));
-        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, message);
+    public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
+        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, frameMessage);
     }
 
     /**
@@ -172,7 +186,7 @@ public abstract class BaseTelemetryFrame {
     }
 
     /**
-     * 缓存遥测参数数据到Redis
+     * 缓存遥测参数数据到Redis（用于组装自定义遥测参数）
      *
      * @param paramDataList 被缓存的遥测参数List
      */
@@ -180,8 +194,11 @@ public abstract class BaseTelemetryFrame {
         if (CollectionUtil.isEmpty(paramDataList)) {
             return;
         }
-        Map<String, String> paramDataMapToRedis = new HashMap<>();
-        paramDataList.forEach(paramData -> paramDataMapToRedis.put(paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData)));
-        ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
+        Map<String, String> paramDataMapToRedis = paramDataList.stream()
+                .collect(Collectors.toMap(
+                        e -> e.getParamId().toString(),
+                        JacksonUtil::toJsonString,
+                        (e1, e2) -> e2));
+        ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_PARAMDATA_PARAMID, paramDataMapToRedis);
     }
 }

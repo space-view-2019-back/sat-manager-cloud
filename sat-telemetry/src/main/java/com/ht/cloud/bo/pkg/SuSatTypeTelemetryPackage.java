@@ -1,5 +1,6 @@
 package com.ht.cloud.bo.pkg;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -62,8 +63,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
     /* 自定义参数 */
     private boolean isDelayed;                  // 是否是延遥,true-延时 false-实时
-    private BPackage bPackage;                  // 对应的遥测包
+    private BPackage pkg;                       // 对应的遥测包
     private String satelliteCnName;             // 卫星中文名
+
     @JsonIgnore
     private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
     List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
@@ -75,14 +77,11 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     public List<BParamData> unpack(LocalDateTime paramInsertTime) {
         /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
         long satelliteId = this.frame.getSatelliteId();
-        Object pkgParams = ServiceUtil.serviceUtil.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), this.bPackage.getPkgCode());
-        if (pkgParams == null) {
-            log.error("{},无此类型包（{}）参数", satelliteCnName, this.bPackage.getPkgCode());
+        List<BParam> params = ServiceUtil.getCustomRedisService().getPkgParams(satelliteId, this.pkg.getPkgCode());
+        if (CollectionUtil.isEmpty(params)) {
+            log.error("{},无此类型包（{}）参数", satelliteCnName, this.pkg.getPkgCode());
             return new ArrayList<>();
         }
-        List<BParam> params = JacksonUtil.parseObject(pkgParams.toString(), new TypeReference<List<BParam>>() {
-        });
 
         /* 如果是固定遥测包，且所解析参数为星时，则将最新星时放到Redis中备用 */
         if (this.packageType.equals(this.frame.getFixedPackageCode())) {
@@ -307,8 +306,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     String getParamValueDesc(BParam param, Double paramValue) {
         ProcIdTypeEnum procId = ProcIdTypeEnum.getEnumByType(param.getProcId());
         /* 根据描述值类型来进行处理 */
-        if (procId == ProcIdTypeEnum.DESCRIPTION
-                || (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
+        if (procId == ProcIdTypeEnum.DESCRIPTION ||
+                (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
             return this.handleDescriptionType(param, paramValue.longValue());
         } else {
             /* 若值中有科学计数e */

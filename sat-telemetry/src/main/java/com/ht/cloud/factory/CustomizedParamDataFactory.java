@@ -12,6 +12,8 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.InvocationTargetException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 /**
@@ -95,8 +97,18 @@ public class CustomizedParamDataFactory {
             return null;
         }
 
+        /* 格式化返回结果 */
+        String paramValueStr = new BigDecimal(paramValue)
+                .setScale(4, RoundingMode.HALF_DOWN)
+                .toString(); // 保留到4位小数点
+        /* 若值无小数，则去掉.0  */
+        if (paramValueStr.endsWith(".0000")) {
+            paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
+        }
+        /* 非描述类型直接加个单位 */
+        paramValueStr = StrUtil.concat(true, paramValueStr, param.getParaUnit());
+
         /* 生产BParamData */
-        String paramValueStr = paramValue.toString();
         BParamData paramData = new BParamData();
         paramData.setRawValue(paramValueStr);
         paramData.setParamValue(paramValue);
