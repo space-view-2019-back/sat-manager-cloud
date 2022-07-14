@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -128,7 +129,28 @@ public class UserController {
         /* 清空session用户密码 */
         user.setPassword("");
 
-        /* 查询用户权限 */
+        /* 用户登录 */
+        StpUtil.login(userId);
+
+        /* 获取用户权限 */
+        this.refreshPermission(userId);
+
+        /* 获取当前登录用户Token，并返还给前端 */
+        Map<String, String> tokenMap = new HashMap<>();
+        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
+        return CommonResponse.success(tokenMap);
+    }
+
+    /**
+     * 刷新用户权限
+     */
+    @PostMapping(value = "/refreshPermission")
+    public CommonResponse<?> refreshPermission(Long userId) {
+        SUser user = this.userService.getById(userId);
+        if (ObjectUtil.isNull(user)) {
+            throw new RuntimeException(String.format("刷新权限的用户[%s]不存在", userId));
+        }
+        user.setPassword("");
         /* 获取用户角色 */
         Set<Long> roleIds = userService.getRoleIds(userId);
         user.setRoleIds(roleIds);
@@ -157,14 +179,10 @@ public class UserController {
         /* 获取用户路由 */
         List<RouterVO> routers = userService.getRouters(menus, menuResources, idMenuMap);
         user.setRouters(routers);
-        /* 用户登录 */
-        StpUtil.login(user.getId());
-        StpUtil.getSession().set("userInfo", user);
-
-        /* 获取当前登录用户Token，并返还给前端 */
-        Map<String, String> tokenMap = new HashMap<>();
-        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
-        return CommonResponse.success(tokenMap);
+        /* 更新session */
+        SaSession session = StpUtil.getSessionByLoginId(userId, true);
+        session.set("userInfo", user);
+        return CommonResponse.success();
     }
 
     /**

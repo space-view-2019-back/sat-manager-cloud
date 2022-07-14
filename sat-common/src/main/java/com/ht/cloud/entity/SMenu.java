@@ -48,6 +48,11 @@ public class SMenu implements Serializable {
     private String url;
 
     /**
+     * 前端组件路径
+     */
+    private String component;
+
+    /**
      * 菜单显示顺序
      */
     private Integer sort;
@@ -75,15 +80,21 @@ public class SMenu implements Serializable {
     /**
      * 是否与卫星关联
      */
-    private Boolean satelliteRelated;
+    private Boolean satelliteRelated = false;
 
+    /**
+     * 是否layout内容
+     */
+    private Boolean layoutContent = false;
 
+    /**
+     * 子菜单
+     */
     @TableField(exist = false)
     private List<SMenu> children = new ArrayList<>();
 
     @TableField(exist = false)
     private List<Long> parentIds = new ArrayList<>();
-    ;
 
     /**
      * 1 目录
