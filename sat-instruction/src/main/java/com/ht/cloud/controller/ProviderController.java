@@ -100,12 +100,6 @@ public class ProviderController {
             log.error("{} satelliteCatlogNum 不存在",satelliteCatlogNum);
             return CommonResponse.error("satelliteCatlogNum 不存在");
         }
-        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
-        Object objData = redisService.get(telemetryKey);
-        if (ObjectUtils.isEmpty(objData)) {
-            log.error("圈次未过境");
-            return CommonResponse.success();
-        }
         LocalDateTime reqTime =  DATE_2000_01_01.plusDays(sendDate).plusSeconds(sendTime);
         log.info("时间换算为{}",reqTime);
         

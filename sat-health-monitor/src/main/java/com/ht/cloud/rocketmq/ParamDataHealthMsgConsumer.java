@@ -148,9 +148,17 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<String> paramDataListToTD = Collections.synchronizedList(new LinkedList<>());// 入库TD的遥测参数
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         Map<String, String> paramDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的历史数据
+        Map<String, String> liveParamDataMapToRedis = new HashMap<>();                          // 批量放入redis的实时数据
         Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
+        
+        /* 先缓存每帧的参数数据，为后面的参数判读规则调整做准备 */
+        paramDataList.stream().filter(item -> !item.getDelayFlag()).forEach(paramData -> {
+            liveParamDataMapToRedis.put(String.valueOf(paramData.getParamId()),JacksonUtil.toJsonString(paramData));
+        });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_LIVE, liveParamDataMapToRedis);
+        
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
@@ -310,20 +318,22 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
                             JacksonUtil.toJsonString(checkResult), paramId, satelliteId);
                     serviceLogListToPush.add(logInfo);
-
+                    
                     /* 需要推送钉钉和用户消息,则生成对应的消息 */
                     for (HealthCheckDetail checkDtl : checkResult.getCheckDtlList()) {
-                        Long paramRuleId = checkDtl.getParamRule().getId();
-                        Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                        String currentRawValue = paramData.getRawValue();
-                        if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
-                            /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
-                            String errorFmt = "判断[%s]错误";
-                            userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                            this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
-                            log.error(checkDtl.getMessage());
-                        } else {
-                            // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
+                        if(ObjectUtil.isNotEmpty(checkDtl.getParamRule())){
+                            Long paramRuleId = checkDtl.getParamRule().getId();
+                            Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
+                            String currentRawValue = checkDtl.getParamData().getRawValue();
+                            if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
+                                /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
+                                String errorFmt = "判断[%s]错误";
+                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
+                                this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
+                                log.error(checkDtl.getMessage());
+                            } else {
+                                // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
+                            }
                         }
                     }
                 } catch (Exception e) {

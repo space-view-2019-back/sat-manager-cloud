@@ -166,6 +166,11 @@ public class BSatellite implements Serializable {
      * 文件数据处理配置
      */
     private String handleDataConfig;
+    
+    /**
+     * 码速率配置
+     */
+    private String codeRateConfig;
 
     /**
      * 基准时间

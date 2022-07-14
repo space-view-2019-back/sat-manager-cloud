@@ -18,7 +18,7 @@ public interface ITDBParamDataService {
      *
      * @param paramDataList 批量插入的数据
      */
-    void saveBatch(List<BParamData> paramDataList);
+    void saveBatch(List<BParamData> paramDataList) throws Exception;
 
     /**
      * 参数表分区

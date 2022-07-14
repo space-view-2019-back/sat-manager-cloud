@@ -162,10 +162,11 @@ public class RunAtStart implements ApplicationRunner {
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
-            log.error("{} 未匹配{}##{}到对应的数传记录,发送钉钉通知", fileName, start, end);
-            String dingMsg = LocalDateTimeUtil.formatNormal(start) + "到" + LocalDateTimeUtil.formatNormal(end) + "未匹配到数传记录,请留意！！！";
-            DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
-                    dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
+        	 String dingMsgFmt = "数传文件:%s,%s到%s未匹配到数传记录,请留意！！！";
+             String dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));
+             log.error(dingMsg);
+             DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName() + " " + DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
+                     dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
             ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
             return;
         }

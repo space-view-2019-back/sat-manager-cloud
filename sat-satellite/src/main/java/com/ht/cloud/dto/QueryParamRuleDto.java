@@ -32,6 +32,9 @@ public class QueryParamRuleDto extends Page<BParamRule>{
 	
 	@JsonProperty( access = JsonProperty.Access.WRITE_ONLY)
     private String fakeId;
+	
+	@JsonProperty( access = JsonProperty.Access.WRITE_ONLY)
+    private String associateRuleId;
 
     public QueryParamRuleDto(Long satelliteId, String ruleId,String fakeId) {
         super(1, 9999);
@@ -48,5 +51,11 @@ public class QueryParamRuleDto extends Page<BParamRule>{
         this.ruleId = ruleId;
         this.fakeId = fakeId;
     }
+
+	public QueryParamRuleDto(Long satelliteId, String associateRuleId) {
+		super();
+		this.satelliteId = satelliteId;
+		this.associateRuleId = associateRuleId;
+	}
 
 }
