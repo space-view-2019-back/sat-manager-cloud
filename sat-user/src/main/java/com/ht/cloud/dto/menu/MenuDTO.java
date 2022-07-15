@@ -63,11 +63,17 @@ public class MenuDTO {
     private Boolean hidden;
 
     /**
+     * 是否layout内容
+     */
+    @NotNull(message = "是否layout内容")
+    private Boolean layoutContent;
+
+    /**
      * 菜单状态，true-启用 false-停用
      */
     @NotNull(message = "菜单状态不能为空")
     private Boolean status;
-    
+
     /**
      * 外链状态，true-是 false-不是
      */

@@ -378,6 +378,11 @@ public class RedisGlobalConstant {
      */
     public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
 
+    /**
+     * TIFF图像生成状态
+     */
+    public static String HASH_SMC_IMAGE_SATELLITE_PRODUCE = "SMC:IMAGE:SATELLITE_PRODUCE:%s:%s";
+
 
     /* ======================= sat-migrate ========================= */
     /**

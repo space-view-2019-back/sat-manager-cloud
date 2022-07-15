@@ -108,7 +108,6 @@ public class MenuController {
         return CommonResponse.success(retMap);
     }
 
-
     public void putUserResourceInfo(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
         List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);
         //拿自定义的角色参数
