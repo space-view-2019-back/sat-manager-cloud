@@ -20,12 +20,12 @@ import java.util.Set;
 public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
     
-    @Select("SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
+    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
             + " FROM  r_role rr"
             + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
             + "WHERE rr.template_id in" +
-            "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
-            "and rrp.param_id is not null ")
+            "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'> #{id} </foreach>" +
+            "and rrp.param_id is not null </script>")
     List<String> getAssignInfoByRoleIds(@Param("roleIds") List<Long> roleIds);
 
 
