@@ -22,6 +22,11 @@ import java.util.List;
 @NoArgsConstructor
 public class HealthCheckMessageBO {
     /**
+     * 卫星id
+     */
+    private Long satelliteId;
+
+    /**
      * 遥测帧数据（传递用于遥测帧星时校准后入库）
      */
     private BFrameData frameData;

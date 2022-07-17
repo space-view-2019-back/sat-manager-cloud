@@ -46,7 +46,7 @@ public interface ICustomRedisService extends IRedisService {
     BParamData getBParamData(Long paramId);
 
     /**
-     * 获取延遥BParamData
+     * 获取延遥BParamData（主要用于计算延遥的关联计算参数，例如温度）
      */
     BParamData getDelayedBParamData(BParam param);
 

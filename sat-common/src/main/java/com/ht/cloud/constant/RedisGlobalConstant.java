@@ -82,6 +82,7 @@ public class RedisGlobalConstant {
      * 遥测参数历史值缓存（用于组装自定义参数）
      */
     public static final String HASH_SMC_TELEMETRY_PARAMDATA_PARAMID = "SMC:TELEMETRY:PARAMDATA:PARAMID";
+
     /* ================== sat-information模块Redis Keys ======================= */
     /**
      * key-d_enumerate lable
@@ -245,18 +246,19 @@ public class RedisGlobalConstant {
      */
     public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
 
-    /*
-     * ===================== sat-health-monitor模块Redis Keys========================================
+    /* ===================== sat-health-monitor模块Redis Keys======================================== */
+    /**
+     * 实时遥测参数数据缓存（原有Redis数据）
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:PRE";
+
+    /**
+     * 实时遥测参数数据缓存（新进数据）
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:DELAYED";
 
-    /**
-     * 实时参数缓存KEY
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_LIVE = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:LIVE";
-    
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:RANGECHECK";
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
@@ -295,9 +297,8 @@ public class RedisGlobalConstant {
      * field-subscribeId value-CheckSubscribe
      */
     public static final String HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID = "SMC:HEALTHMONITOR:CHECKSUBSCRIBE:SUBSCRIBEID";
-    /*
-     * ===================== sat-data-transmission模块Redis Keys ========================================
-     */
+
+    /* ===================== sat-data-transmission模块Redis Keys ======================================== */
     /**
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */

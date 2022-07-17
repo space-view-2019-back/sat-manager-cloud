@@ -162,6 +162,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     paramData.setNeedHealthCheck(this.frame.getNeedHealthCheck());
                     paramData.setNeedCorrectTime(this.frame.getNeedCorrectTime());
                     paramData.setNeedPushByWebSocket(this.frame.getNeedPushByWebSocket());
+                    paramData.setParam(bParam);
                     paramData.setDeleteFlag(false);
 
                     /* MQ发送给健康判断微服务 */

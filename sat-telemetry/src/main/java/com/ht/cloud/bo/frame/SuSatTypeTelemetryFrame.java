@@ -520,6 +520,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 组装FrameMessageBO */
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();
+        frameMsg.setSatelliteId(this.satelliteId);
         frameMsg.setParamDataList(paramDataList);
         frameMsg.setDelayedParamDataList(delayedParamDataList);
         frameMsg.setSatelliteTime(this.satelliteTime);

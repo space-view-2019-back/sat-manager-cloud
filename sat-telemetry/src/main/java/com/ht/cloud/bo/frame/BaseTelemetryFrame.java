@@ -1,6 +1,7 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -9,6 +10,7 @@ import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
@@ -194,11 +196,15 @@ public abstract class BaseTelemetryFrame {
         if (CollectionUtil.isEmpty(paramDataList)) {
             return;
         }
+
+        /* 数据转为Redis存储格式 */
         Map<String, String> paramDataMapToRedis = paramDataList.stream()
                 .collect(Collectors.toMap(
                         e -> e.getParamId().toString(),
                         JacksonUtil::toJsonString,
                         (e1, e2) -> e2));
+
+        /* 更新Redis */
         ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_PARAMDATA_PARAMID, paramDataMapToRedis);
     }
 }
