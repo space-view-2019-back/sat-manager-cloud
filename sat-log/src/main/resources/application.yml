@@ -50,7 +50,8 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
-#  configuration:
+  configuration:
+    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 # RocketMQ配置
 rocketmq:
