@@ -81,15 +81,12 @@ public class MenuController {
                 satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
             }
         }
-
         if (CollectionUtil.isNotEmpty(roleIds)) {
             queryRole = true;
-            satList.addAll(satelliteService.getAssignSatByRoleId(roleIds));
         }
         if (CollectionUtil.isNotEmpty(satelliteIds)) {
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list());
         }
-
         List<VxeTableVO> mainSelectVo = new ArrayList<>();
         getMenuList(true).getInfo().forEach(mainMenu -> {
             VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());
@@ -98,13 +95,10 @@ public class MenuController {
             putSelectInfo(userCheckRecMap, satList, mainVo, mainMenu, mainSelectVo);
         });
         retMap.put("allResource", mainSelectVo);
-        retMap.put("assignResource", new ArrayList<>());
         if (queryRole) {
-            retMap.put("assignResource", menuResourceService.getAssignResourceByRole(roleIds));
+            userRoleRecSet.addAll(menuResourceService.getAssignResourceByRole(roleIds, satelliteIds));
         }
-        if (queryUser) {
-            retMap.put("assignResource", new ArrayList<>(userRoleRecSet));
-        }
+        retMap.put("assignResource", new ArrayList<>(userRoleRecSet));
         return CommonResponse.success(retMap);
     }
 

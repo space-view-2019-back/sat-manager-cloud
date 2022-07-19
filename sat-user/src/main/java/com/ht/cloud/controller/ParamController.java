@@ -56,7 +56,7 @@ public class ParamController {
 
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<?> getParamAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
-                                                @RequestParam(name = "roleId", required = false) Long roleId,
+                                                @RequestParam(name = "roleIds", required = false) List<Long> roleIds,
                                                 @RequestParam(name = "satelliteIds", required = true) List<Long> satelliteIds) {
         Set<String> userRoleParamSet = new HashSet<>();
         Map<Long, Integer> userCustomSatMap = new HashMap<>();
@@ -91,7 +91,7 @@ public class ParamController {
                     .stream()
                     .collect(Collectors.toMap(RUserPermission::getSatelliteId, e -> e.getModifyType().getType())));
         }
-        if (ObjectUtil.isNotEmpty(roleId) && ObjectUtil.isNotEmpty(roleTemplateService.getById(roleId))) {
+        if (CollectionUtil.isNotEmpty(roleIds)) {
             queryRole = true;
         }
         List<VxeTableVO> selectList = new ArrayList<>();
@@ -158,13 +158,14 @@ public class ParamController {
             });
         });
         if (queryRole) {
-            retMap.put("assignParams", roleParamService.getAssignInfoByRoleId(roleId));
+            userRoleParamSet.addAll(roleParamService.getAssignInfoByRoleIds(roleIds));
         }
         if (queryUser) {
             userRoleParamSet.removeAll(userRemoveParamSet);
             userRoleParamSet.addAll(userAddParamSet);
             retMap.put("assignParams", new ArrayList<>(userRoleParamSet));
         }
+        retMap.put("assignParams", new ArrayList<>(userRoleParamSet));
         retMap.put("allParams", selectList);
         return CommonResponse.success(retMap);
     }

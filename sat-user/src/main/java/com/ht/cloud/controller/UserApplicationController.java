@@ -97,7 +97,7 @@ public class UserApplicationController {
     @PostMapping("/addApplyPermission")
     public CommonResponse<?> addApplyPermission(@Valid @RequestBody AddApplyPermissionDTO dto, HttpServletRequest request) {
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        Integer count = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
+        Integer count = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
         if (count > 0) {
             return CommonResponse.error("存在未审批记录,请等待审批");
         }
@@ -139,7 +139,7 @@ public class UserApplicationController {
         permissionApplicationService.save(perApp);
 
         List<RPermissionApplicationDetail> addEtyList = new ArrayList<>();
-
+        Set<Long> satList = new HashSet<>();
         dto.getApplyParamList().stream()
                 .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
                     String[] idInfo = item.split("_");
@@ -148,11 +148,13 @@ public class UserApplicationController {
                     ety.setSatelliteId(Long.parseLong(idInfo[1]));
                     ety.setResourceId(Long.parseLong(idInfo[2]));
                     addEtyList.add(ety);
+                    satList.add(ety.getSatelliteId());
                 });
-        if (CollectionUtil.isNotEmpty(dto.getSatList())) {
-            dto.getSatList().forEach(item -> {
+        if (CollectionUtil.isNotEmpty(satList)) {
+            satList.forEach(item -> {
                 RPermissionApplicationDetail ety = new RPermissionApplicationDetail();
                 ety.setPermissionApplicationId(perApp.getId());
+                ety.setResourceId(item);
                 ety.setSatelliteId(item);
                 addEtyList.add(ety);
             });
@@ -218,13 +220,20 @@ public class UserApplicationController {
             if (CollectionUtil.isNotEmpty(approveList)) {
                 List<RPermissionApplicationDetail> dtlList = permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, query.getApplyId())
                         .in(RPermissionApplicationDetail::getId, approveList).list();
-
+                Set<Long> satList = dtlList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet());
+                List<RPermissionApplicationDetail> satDtlList = permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, query.getApplyId())
+                        .in(RPermissionApplicationDetail::getResourceId, satList).isNull(RPermissionApplicationDetail::getStatus).list();
                 switch (appData.getApplyType()) {
                     case PARAM_SATELLITE:
                         List<RUserPermission> addParamlist = new ArrayList<>();
                         dtlList.forEach(item -> {
-                            boolean isParam = ObjectUtil.isNotEmpty(item.getResourceId());
+                            boolean isParam = true;
                             addParamlist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
+                        });
+                        satDtlList.forEach(item -> {
+                            boolean isParam = false;
+                            addParamlist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
+                            approveList.add(item.getId());
                         });
                         userPermissionService.saveBatch(addParamlist);
                         break;
@@ -350,7 +359,7 @@ public class UserApplicationController {
         Map<Long, RPermissionApplicationDetail> userApplySatMap = new HashMap<>();
 
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list().forEach(item -> {
-            if (ObjectUtil.isEmpty(item.getResourceId())) {
+            if (item.getResourceId().equals(item.getSatelliteId())) {
                 userApplySatMap.put(item.getSatelliteId(), item);
             } else {
                 userApplyParamMap.put(item.getResourceId(), item);

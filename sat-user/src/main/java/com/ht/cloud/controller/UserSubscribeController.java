@@ -925,20 +925,6 @@ public class UserSubscribeController {
                 subscribeData.add(paramData);
             }
         }
-        for (int i = 0; i < 50; i++) {
-            String[] keys = dataMap.keySet().toArray(new String[0]);
-            Random random = new Random();
-            String randomKey = keys[random.nextInt(keys.length)];
-            Object paramObj = paramMap.get(randomKey);
-            BParam param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            Object obj = dataMap.get(randomKey);
-            BParamData paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
-            if (null != param) {
-                paramData.setParaCode(param.getParaCode());
-                paramData.setParaName(param.getParaName());
-            }
-            subscribeData.add(paramData);
-        }
         return CommonResponse.success(subscribeData);
     }
 

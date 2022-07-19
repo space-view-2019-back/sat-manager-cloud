@@ -1,15 +1,14 @@
 package com.ht.cloud.service.impl;
 
-import java.util.List;
-import java.util.Set;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SMenuResourceMapper;
 import com.ht.cloud.entity.SMenuResource;
 import com.ht.cloud.service.ISMenuResourceService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -24,15 +23,20 @@ public class SMenuResourceServiceImpl extends ServiceImpl<SMenuResourceMapper, S
 
     @Autowired
     private SMenuResourceMapper menuResourceMapper;
-    
+
     @Override
     public List<String> getAssignResourceByRole(List<Long> roleIds) {
-         return menuResourceMapper.getAssignResourceByRole(roleIds);
+        return menuResourceMapper.getAssignResourceByRole(roleIds);
+    }
+
+    @Override
+    public List<String> getAssignResourceByRole(List<Long> roleIds, List<Long> satIds) {
+        return menuResourceMapper.getAssignResourceByRoleSatellite(roleIds, satIds);
     }
 
     @Override
     public Set<String> getAssignInfoByUserId(Long userId) {
-         return menuResourceMapper.getAssignResourceByUser(userId);
+        return menuResourceMapper.getAssignResourceByUser(userId);
     }
 
 }
