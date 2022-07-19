@@ -168,9 +168,24 @@ public class RoleController {
             }
         }
         if (CollectionUtil.isNotEmpty(assignDTO.getSatList())) {
-            roleParamService.deleteRoleParam(assignDTO.getRoleId());
+            List<RRole> dbRoleList = rRoleService.lambdaQuery().eq(RRole::getTemplateId, assignDTO.getRoleId()).list();
+            if (CollectionUtil.isNotEmpty(dbRoleList)) {
+                List<Long> removeRoleIds = new ArrayList<>();
+                dbRoleList.forEach(roleInfo -> {
+                    //过来的ID，不在数据库里面，默认直接删除
+                    if (!assignDTO.getSatList().contains(roleInfo.getSatelliteId())) {
+                        removeRoleIds.add(roleInfo.getId());
+                    }
+                });
+                if (CollectionUtil.isNotEmpty(removeRoleIds)) {
+                    rRoleService.lambdaUpdate().in(RRole::getId, removeRoleIds).remove();
+                    roleParamService.lambdaUpdate().in(RRoleParam::getRoleId, removeRoleIds).isNotNull(RRoleParam::getParamId).remove();
+                    roleResourceService.lambdaUpdate().in(RRoleResource::getRoleId, removeRoleIds).remove();
+                }
+            }
+            roleParamService.deleteRoleSatParam(assignDTO.getRoleId());
             List<RRoleParam> addEtyList = new ArrayList<>();
-            assignDTO.getSatList().forEach(satId-> {
+            assignDTO.getSatList().forEach(satId -> {
                 Long rRoleId = dbSatMap.get(satId);
                 if (ObjectUtil.isEmpty(rRoleId)) {
                     RRole addRole = new RRole(assignDTO.getRoleId(), satId);
@@ -206,11 +221,7 @@ public class RoleController {
                         String[] idInfo = item.split("_");
                         addRoleResList.add(new RRoleResource(dbSatMap.get(Long.parseLong(idInfo[1])), Long.parseLong(idInfo[2])));
                     });
-            try {
-                roleResourceService.saveBatch(addRoleResList);
-            } catch (Exception e) {
-                System.out.println("111111111");
-            }
+            roleResourceService.saveBatch(addRoleResList);
         }
 
         if (CollectionUtil.isNotEmpty(assignDTO.getRemoveList())) {

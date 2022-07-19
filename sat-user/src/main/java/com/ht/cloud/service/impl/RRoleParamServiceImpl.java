@@ -42,9 +42,9 @@ public class RRoleParamServiceImpl extends ServiceImpl<RRoleParamMapper, RRolePa
     }
 
     @Override
-    public void deleteRoleParam(Long roleId) {
-        roleParamMapper.deleteRoleParam(roleId);
-         
+    public void deleteRoleSatParam(Long roleId) {
+        roleParamMapper.deleteRoleSatParam(roleId);
+
     }
 
     @Override
