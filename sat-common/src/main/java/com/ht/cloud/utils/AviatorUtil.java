@@ -1,7 +1,7 @@
 package com.ht.cloud.utils;
 
 import com.googlecode.aviator.AviatorEvaluator;
-import com.ht.cloud.aviator.FormulaParser;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -13,12 +13,23 @@ import java.util.Set;
  * @create: 2022-06-23
  **/
 
+@Slf4j
 public class AviatorUtil {
-    /* 初始化时导入自定义静态方法 */
-    static {
+
+    /**
+     * AviatorUtil是否已被初始化
+     */
+    public static Boolean initialized = false;
+
+    /**
+     * 初始化AviatorUtil
+     */
+    public static void init(Class FormulaParserClazz) {
         try {
-            AviatorEvaluator.importFunctions(FormulaParser.class);
+            AviatorEvaluator.importFunctions(FormulaParserClazz);
+            initialized = true;
         } catch (Exception e) {
+            log.error("AviatorUtil初始化失败！", e);
         }
     }
 
@@ -26,6 +37,7 @@ public class AviatorUtil {
      * 执行表达式，返回Double值
      */
     public static Double executeDouble(String exp) {
+        validateInit();
         return (Double) AviatorEvaluator.execute(exp);
     }
 
@@ -33,6 +45,7 @@ public class AviatorUtil {
      * 执行某星表达式，返回Double值
      */
     public static Double executeDouble(Long satelliteId, String exp) {
+        validateInit();
         return executeDouble(insertSatelliteId(satelliteId, exp));
     }
 
@@ -40,6 +53,7 @@ public class AviatorUtil {
      * 执行表达式，返回Boolean值
      */
     public static Boolean executeBoolean(String exp) {
+        validateInit();
         return (Boolean) AviatorEvaluator.execute(exp);
     }
 
@@ -47,6 +61,7 @@ public class AviatorUtil {
      * 执行某星表达式，返回Boolean值
      */
     public static Boolean executeBoolean(Long satelliteId, String exp) {
+        validateInit();
         return executeBoolean(insertSatelliteId(satelliteId, exp));
     }
 
@@ -63,5 +78,14 @@ public class AviatorUtil {
             exp = exp.replaceAll(replaceReg, replacement);
         }
         return exp;
+    }
+
+    /**
+     * 预检初始化情况
+     */
+    public static void validateInit() {
+        if (!initialized) {
+            throw new RuntimeException("AviatorUtil未使用init()进行初始化操作！");
+        }
     }
 }

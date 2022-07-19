@@ -66,26 +66,6 @@ public interface ICustomRedisService extends IRedisService {
     Double getParamValueStrictly(Long satelliteId, String paramCode) throws ParamDataNullException;
 
     /**
-     * 获取遥测解析BParamData（自定义遥测参数组装时使用，在遥测解析时置入）
-     */
-    BParamData getTelemetryParamData(Long paramId);
-
-    /**
-     * 获取遥测解析BParamData（自定义遥测参数组装时使用，在遥测解析时置入）
-     */
-    BParamData getTelemetryParamData(Long satelliteId, String paramCode);
-
-    /**
-     * 获取遥测解析参数工程值（自定义遥测参数组装时使用，在遥测解析时置入）
-     */
-    Double getTelemetryParamValue(Long satelliteId, String paramCode);
-
-    /**
-     * 获取遥测解析参数工程值（自定义遥测参数组装时使用，在遥测解析时置入）
-     */
-    Double getTelemetryParamValueStrictly(Long satelliteId, String paramCode) throws ParamDataNullException;
-
-    /**
      * 获取遥测帧解析规则
      */
     BTelemetryFormat getTelemetryFormat(Long satelliteId);

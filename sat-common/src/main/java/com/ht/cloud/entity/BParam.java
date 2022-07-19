@@ -3,6 +3,9 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.enums.ParamValueTypeEnum;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -40,14 +43,14 @@ public class BParam implements Serializable, Cloneable {
     private String paraName;
 
     /**
-     * 工程值类型(1-无符号整型 2-有符号整型 3-浮点 4-双精度)
+     * 工程值类型
      */
-    private Integer paraValueType;
+    private ParamValueTypeEnum paraValueType;
 
     /**
-     * 源码值类型(65-浮点 66-双精度 68-无符号整型 69-有符号整型)
+     * 源码值类型
      */
-    private Integer rawValueType;
+    private RawValueTypeEnum rawValueType;
 
     /**
      * 字节长度
@@ -65,9 +68,9 @@ public class BParam implements Serializable, Cloneable {
     private String paraMask;
 
     /**
-     * 处理方法(67-补码 68-双精度 69-曲线 70-浮点 77-描述 82-直读 84-温度 87-外挂处理 88-补码曲线)
+     * 处理方法
      */
-    private Integer procId;
+    private ProcIdTypeEnum procId;
 
     /**
      * 处理描述
@@ -98,7 +101,7 @@ public class BParam implements Serializable, Cloneable {
      * 参数所属卫星id
      */
     private Long satelliteId;
-    
+
     /**
      * 健康状态判读时是否与上一圈比较
      */

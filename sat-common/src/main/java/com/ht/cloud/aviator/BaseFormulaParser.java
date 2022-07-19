@@ -12,15 +12,14 @@ import java.util.List;
 
 /**
  * @program: sat-manager-cloud
- * @description: Aviator工具类
+ * @description: Aviator公式解析器
  * @author: JiachengLai
  * @create: 2022-06-23
  **/
 
 @Component
 @Import(scopes = {ImportScope.Static}, ns = "$")
-public class FormulaParser {
-
+public class BaseFormulaParser {
     /**
      * 获取某星遥测参数当前值
      * 表达式示例：$.param(8,XS012)
@@ -28,7 +27,7 @@ public class FormulaParser {
     @Function(rename = "param")
     public static Double getParamDataValue(Long satelliteId, String paramCode) {
         ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
-        return customRedisService.getTelemetryParamValue(satelliteId, paramCode);
+        return customRedisService.getParamValue(satelliteId, paramCode);
     }
 
     /**
@@ -87,5 +86,4 @@ public class FormulaParser {
         /* 判断是否模加 */
         return null;
     }
-
 }

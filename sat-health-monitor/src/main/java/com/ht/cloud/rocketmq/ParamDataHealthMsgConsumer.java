@@ -144,6 +144,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 处理遥测帧入库 */
         BFrameData frameData = healthCheckMessage.getFrameData();
+        if (ObjectUtil.isNull(frameData)) {
+            return;
+        }
         List<BParamData> paramDataList = healthCheckMessage.getParamDataList();
         if (CollectionUtil.isNotEmpty(paramDataList)) {
             // 判断实遥参数是否被校时，若被校时则遥测帧使用校时时间
@@ -160,6 +163,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
      */
     private void handleParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
         List<BParamData> paramDataList = healthCheckMessage.getParamDataList();
+        if (CollectionUtil.isEmpty(paramDataList)) {
+            return;
+        }
 
         /* 获取当前帧的卫星 */
         Long satelliteId = healthCheckMessage.getSatelliteId();
@@ -310,6 +316,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
      */
     private void handleDelayedParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
         List<BParamData> delayedParamDataList = healthCheckMessage.getDelayedParamDataList();
+        if (CollectionUtil.isEmpty(delayedParamDataList)) {
+            return;
+        }
 
         /* 获取当前帧的卫星 */
         Long satelliteId = healthCheckMessage.getSatelliteId();

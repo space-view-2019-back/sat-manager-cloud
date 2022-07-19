@@ -10,7 +10,8 @@ import lombok.Setter;
 @AllArgsConstructor
 public enum CustomizedParamHandleTypeEnum {
     FORMULA(1, "公式解析"),
-    FUNCTION(2, "函数解析");
+    FUNCTION(2, "函数解析"),
+    PROTOCOL(3, "协议解析");
 
     @Setter
     @EnumValue

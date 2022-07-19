@@ -74,7 +74,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private BTelemetryFormat telemetryFormat;                       // 解析规则
     private ObjectNode frameConfig;                                 // 遥测帧配置
     private ObjectNode packageConfig;                               // 遥测包配置
-    private int packageHeaderLength;                                // 遥测包主导头Bin长度
+    private Integer packageHeaderLength;                                // 遥测包主导头Bin长度
 
     private Long telemetryPlanId;                                   // 遥测帧对应的遥测圈次id
 
@@ -118,7 +118,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.telemetryFormat = ServiceUtil.getCustomRedisService().getTelemetryFormat(satelliteId);
 
         /* 输出解析日志 */
-        log.info("{}开始解析遥测帧{}", this.satelliteCnName, frame);
+        log.info("卫星[{}]开始遥测帧解析[{}]", this.satelliteCnName, frame);
 
         /* 获取配置 */
         this.frameConfig = JacksonUtil.parseObject(this.telemetryFormat.getFrameConfig(), ObjectNode.class);
@@ -137,6 +137,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void unpack() throws Exception {
         TimeInterval timer = DateUtil.timer();
+        TimeInterval timer0 = DateUtil.timer();
         /* 校验遥测帧是否重复 */
         if (super.isDuplicated(this.satelliteId, this.frame)) {
             log.info("{}遥测帧{}重复，已抛弃！", satellite.getCnName(), frame);
@@ -144,6 +145,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
         /* 提取数据 */
         this.extract();
+
         /* 数据解密及校验 */
         this.isValid = this.decryptAndVerify();
         if (!this.isValid) {
@@ -155,7 +157,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.doIfContinuous();
 
         /* 判断当前帧帧数据域有无数据包 */
-        if (!this.isPackageDataEmpty()) {
+        if (!this.checkPackageDataEmpty()) {
             // 遥测帧拆包
             this.getTelemetryPackage();
         }
@@ -164,25 +166,28 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.printTelemetryPackages();
 
         /* 遥测包解析 */
+        timer0.restart();
         HealthCheckMessageBO frameMessage = this.unpackPackages();
+        log.info(String.format("遥测包解析:%s ms", timer0.intervalMs()));
 
         /* 缓存当前帧到Redis，作为下一帧遥测帧的上一帧遥测帧信息 */
-        // 避免循环引用问题
         SuSatTypeTelemetryFrame preFrame = this.getPreFrame();
         if (ObjectUtil.isNotNull(preFrame)) {
+            // 避免循环引用问题
             preFrame.setPreFrame(null);
         }
         this.cacheTelemetryFrame(this);
 
-        /* 缓存当前帧中的遥测参数到Redis(用于自定义参数解析，仅缓存实时遥测参数) */
-        this.cacheParamDataList(frameMessage.getParamDataList());
-
         /* 生成自定义参数（全为实时遥测） */
+        timer0.restart();
         List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.telemetryPlanId, this.satelliteId, satelliteTime, this.frameInsertTime);
         frameMessage.getParamDataList().addAll(customizedParamDatas);
+        log.info(String.format("生产自定义参数:%s ms", timer0.intervalMs()));
 
         /* 发送解析后数据到MQ中 */
+        timer0.restart();
         this.sendHealthCheckMessage(frameMessage);
+        log.info(String.format("发送健康判读:%s ms", timer0.intervalMs()));
 
         /* 日志输出 */
         log.info("遥测帧解析耗时:{}ms", timer.interval());
@@ -276,7 +281,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     @Override
-    public boolean isContinuous() {
+    public Boolean checkContinuous() {
         /* 获取上一帧数据 */
         Object preFrameJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
         if (preFrameJson == null || StrUtil.isEmpty(preFrameJson.toString())) {
@@ -299,7 +304,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void doIfContinuous() {
         /* 如果遥测帧连续 */
-        if (this.isContinuous()) {
+        if (this.checkContinuous()) {
             String preFrameRemainingData = this.preFrame.getRemainingData();
             if (StrUtil.isNotEmpty(preFrameRemainingData)
                     && StrUtil.isNotEmpty(preFrameRemainingData.replaceAll("10101010", ""))) {
@@ -314,7 +319,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     @Override
-    public boolean isPackageDataEmpty() {
+    public Boolean checkPackageDataEmpty() {
         JsonNode emptyFramePackageHeaderIndex = this.frameConfig.get("空帧主导头(bin)");
         if (emptyFramePackageHeaderIndex.isNull()) {
             throw new RuntimeException("未设置空帧主导头(bin)！");
@@ -412,7 +417,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 .map(e -> (e.isDelayed() ? "延时" : "实时") + e.getPkg().getPkgDesc())
                 .collect(Collectors.toList());
 
-        log.info("{}帧{}拆包成功，共拆出{}个包：{}", this.satelliteCnName, this.frame, pkgDescList.size(), pkgDescList);
+        log.info("卫星[{}]拆包成功，共拆出[{}]个包：{}", this.satelliteCnName, pkgDescList.size(), pkgDescList);
     }
 
     /**

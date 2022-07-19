@@ -63,8 +63,7 @@ public class ParamRuleController {
     /**
      * 新增或修改参数判读规则
      *
-     * @param paramRule 规则实体
-     * @return success
+     * @param bParamRule 规则实体
      */
     @RequestMapping("saveOrUpdateParamRule")
     public CommonResponse<?> saveOrUpdateParamRule(@RequestBody BParamRule bParamRule) {
@@ -447,7 +446,7 @@ public class ParamRuleController {
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
                 rule.setParamProcDesc(param.getProcDesc());
-                rule.setProcId(param.getProcId());
+                rule.setProcId(param.getProcId().getType());
             }
             rule.setIsParamSubscribed(intersection.contains(rule.getParamId()));
         }
@@ -466,7 +465,7 @@ public class ParamRuleController {
                 rule.setParaCode(param.getParaCode());
                 rule.setParaName(param.getParaName());
                 rule.setParamProcDesc(param.getProcDesc());
-                rule.setProcId(param.getProcId());
+                rule.setProcId(param.getProcId().getType());
             }
             rule.setParamId(diff);
             rule.setIsParamSubscribed(subscribeParamIds.contains(diff));
@@ -496,7 +495,7 @@ public class ParamRuleController {
                         paramRule.setParaCode(param.getParaCode());
                         paramRule.setParaName(param.getParaName());
                         paramRule.setParamProcDesc(param.getProcDesc());
-                        paramRule.setProcId(param.getProcId());
+                        paramRule.setProcId(param.getProcId().getType());
                     }
                 }
                 rule.setAssociateRules(rules1);

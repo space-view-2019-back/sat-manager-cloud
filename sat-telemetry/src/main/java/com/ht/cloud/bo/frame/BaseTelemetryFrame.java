@@ -1,7 +1,6 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -10,7 +9,6 @@ import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
@@ -20,9 +18,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -81,7 +77,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 判断遥测帧连续性
      */
-    public abstract boolean isContinuous();
+    public abstract Boolean checkContinuous();
 
     /**
      * 当遥测帧连续时进行操作
@@ -91,7 +87,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 判断帧数据域中是否无数据包WebSocketMessage
      */
-    public abstract boolean isPackageDataEmpty();
+    public abstract Boolean checkPackageDataEmpty();
 
     /**
      * 获取遥测帧中遥测包
@@ -151,11 +147,17 @@ public abstract class BaseTelemetryFrame {
     /**
      * 缓存遥测帧数据
      */
-    public void cacheTelemetryFrame(BaseTelemetryFrame frame) {
+    public void cacheTelemetryFrame(SuSatTypeTelemetryFrame frame) {
+        /* 仅仅缓存需要使用的字段提升性能 */
+        SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
+        cacheFrame.setFrameCount(frame.getFrameCount());
+        cacheFrame.setRemainingData(frame.getRemainingData());
+        cacheFrame.setFrameInsertTime(frame.getFrameInsertTime());
+
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
                 "telemetryFrame",
-                JacksonUtil.toJsonString(frame));
+                JacksonUtil.toJsonString(cacheFrame));
     }
 
     /**
@@ -185,26 +187,5 @@ public abstract class BaseTelemetryFrame {
         /* 记录已解析帧 */
         ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame, 1, frameExpireTime);
         return false;
-    }
-
-    /**
-     * 缓存遥测参数数据到Redis（用于组装自定义遥测参数）
-     *
-     * @param paramDataList 被缓存的遥测参数List
-     */
-    public void cacheParamDataList(List<BParamData> paramDataList) {
-        if (CollectionUtil.isEmpty(paramDataList)) {
-            return;
-        }
-
-        /* 数据转为Redis存储格式 */
-        Map<String, String> paramDataMapToRedis = paramDataList.stream()
-                .collect(Collectors.toMap(
-                        e -> e.getParamId().toString(),
-                        JacksonUtil::toJsonString,
-                        (e1, e2) -> e2));
-
-        /* 更新Redis */
-        ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_PARAMDATA_PARAMID, paramDataMapToRedis);
     }
 }

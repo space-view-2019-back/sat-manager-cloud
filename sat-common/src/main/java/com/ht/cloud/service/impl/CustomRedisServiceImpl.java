@@ -89,36 +89,6 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
     }
 
     @Override
-    public BParamData getTelemetryParamData(Long paramId) {
-        Object paramDataObj = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_PARAMDATA_PARAMID, String.valueOf(paramId));
-        return JacksonUtil.parseObject(paramDataObj, BParamData.class);
-    }
-
-    @Override
-    public BParamData getTelemetryParamData(Long satelliteId, String paramCode) {
-        BParam param = getBParam(satelliteId, paramCode.toUpperCase());
-        return getTelemetryParamData(param.getId());
-    }
-
-    @Override
-    public Double getTelemetryParamValue(Long satelliteId, String paramCode) {
-        BParamData paramData = getTelemetryParamData(satelliteId, paramCode);
-        if (ObjectUtil.isNull(paramData)) {
-            return null;
-        }
-        return paramData.getParamValue();
-    }
-
-    @Override
-    public Double getTelemetryParamValueStrictly(Long satelliteId, String paramCode) throws ParamDataNullException {
-        Double paramValue = getTelemetryParamValue(satelliteId, paramCode);
-        if (ObjectUtil.isNull(paramValue)) {
-            throw new ParamDataNullException(satelliteId, paramCode);
-        }
-        return paramValue;
-    }
-
-    @Override
     public BTelemetryFormat getTelemetryFormat(Long satelliteId) {
         Object telemetryFormatJson = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, String.valueOf(satelliteId));
         return JacksonUtil.parseObject(telemetryFormatJson, BTelemetryFormat.class);

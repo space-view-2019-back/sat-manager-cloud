@@ -78,11 +78,6 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
 
-    /**
-     * 遥测参数历史值缓存（用于组装自定义参数）
-     */
-    public static final String HASH_SMC_TELEMETRY_PARAMDATA_PARAMID = "SMC:TELEMETRY:PARAMDATA:PARAMID";
-
     /* ================== sat-information模块Redis Keys ======================= */
     /**
      * key-d_enumerate lable
