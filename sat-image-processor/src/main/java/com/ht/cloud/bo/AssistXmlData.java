@@ -1,19 +1,18 @@
- package com.ht.cloud.bo;
-
-import java.math.BigDecimal;
-
-import org.springframework.data.annotation.Transient;
+package com.ht.cloud.bo;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Transient;
+
+import java.util.List;
 
 @Data
 @NoArgsConstructor
 public class AssistXmlData {
-    
+
     @Transient
     private String xmlName;
-    
+
     private String taskID;
     private String satellite;
     private String orbitalAltitude;
@@ -51,17 +50,14 @@ public class AssistXmlData {
     private String RAAN;
     private String argumentofPeriapsis;
     private String meanAnomaly;
-    private String positioningStatus;
+    private String positionStatus;
     private String attitudeType1;
     private String roll;
     private String pitch;
     private String yaw;
-    private String attitudeType2 ;
-    private String starSensor;
-    private String Q4;
-    private String Q1;
-    private String Q2;
-    private String Q3;
+    private String attitudeType2;
+    @Transient
+    private List<AssistSensorData> sensorList;
     private String SolarAzimuth;
     private String SolarElevation;
     private String SatelliteAzimuth;
@@ -92,12 +88,52 @@ public class AssistXmlData {
         this.wavelength = "450, 490, 570, 625, 680, 710, 745, 865";
         this.FWHM = "30, 30, 30, 30, 20, 18, 25, 50";
         this.satellitePositionMode = "GNSS";
-        this.positioningStatus = "normal positioning";
+        this.positionStatus = "normal positioning";
         this.attitudeType1 = "Euler Angle private";
         this.attitudeType2 = "Quater";
         this.orbitalElements = "Mean";
     }
-    
+
+    public void initHN01(String satelliteName) {
+        this.satellite = satelliteName;
+        this.orbitalAltitude = "500.0";
+        this.timeType = "UTC";
+        this.productLevel = "L1A";
+        this.productType = "GEOTIFF";
+        this.dataBits = "12";
+        this.bands = "NIR";
+        this.imageGSD = "5.0";
+        this.widthInPixels = "23360";
+        this.heightInPixels = "23360";
+        this.wavelength = "830";
+        this.FWHM = "120";
+        this.satellitePositionMode = "GNSS";
+        this.positionStatus = "normal positioning";
+        this.attitudeType1 = "Euler Angle";
+        this.attitudeType2 = "Quarter";
+        this.orbitalElements = "Mean";
+    }
+
+    public void initHN02(String satelliteName) {
+        this.satellite = satelliteName;
+        this.orbitalAltitude = "500.0";
+        this.timeType = "UTC";
+        this.productLevel = "L1A";
+        this.productType = "GEOTIFF";
+        this.dataBits = "12";
+        this.bands = "Bayer RGB";
+        this.imageGSD = "1.53";
+        this.widthInPixels = "7920";
+        this.heightInPixels = "7920";
+        this.wavelength = "640, 535, 455";
+        this.FWHM = "120, 110, 110";
+        this.satellitePositionMode = "GNSS";
+        this.positionStatus = "normal positioning";
+        this.attitudeType1 = "Euler Angle";
+        this.attitudeType2 = "Quarter";
+        this.orbitalElements = "Mean";
+    }
+
     public void initMd() {
         this.satellite = "MD";
         this.orbitalAltitude = "499.70";
@@ -112,7 +148,7 @@ public class AssistXmlData {
         this.wavelength = "450, 490, 570, 625, 680, 710, 745, 865";
         this.FWHM = "30, 30, 30, 30, 20, 18, 25, 50";
         this.satellitePositionMode = "GNSS";
-        this.positioningStatus = "normal positioning";
+        this.positionStatus = "normal positioning";
         this.attitudeType1 = "Euler Angle private";
         this.attitudeType2 = "Quater";
         this.orbitalElements = "Mean";

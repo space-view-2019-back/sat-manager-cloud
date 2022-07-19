@@ -1,22 +1,22 @@
- package com.ht.cloud.bo;
-
-import java.io.File;
+package com.ht.cloud.bo;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.io.File;
 
 @Data
 @NoArgsConstructor
 public class BandTiffInfo {
 
     private String tiffName;
-    
+
     private String outPath;
-    
+
     private String folder;
-    
+
     private String subFolder;
-    
+
     private Integer width;
     
     private Integer height;

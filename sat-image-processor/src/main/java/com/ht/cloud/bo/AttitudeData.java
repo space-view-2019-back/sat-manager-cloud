@@ -1,21 +1,22 @@
- package com.ht.cloud.bo;
+package com.ht.cloud.bo;
+
+import lombok.*;
 
 import java.math.BigDecimal;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-
 @Data
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor
-@EqualsAndHashCode(callSuper=false)
-public class AttitudeData extends BaseData{
+@EqualsAndHashCode(callSuper = false)
+public class AttitudeData extends BaseData {
 
     private String satellite_second;
     private String satellite_ms;
     private String angularVelX;
     private String angularVelY;
     private String angularVelZ;
+    private String angularVelS;
     private String roll;
     private String pitch;
     private String yaw;

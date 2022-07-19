@@ -1,25 +1,24 @@
- package com.ht.cloud.util;
+package com.ht.cloud.util;
+
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.http.HttpRequest;
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.Method;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SatHttpUtil;
+import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.http.Method;
-import lombok.extern.slf4j.Slf4j;
-
 @Slf4j
 public class PythonHttpUtil {
-    
-    static private String HTTP_URL="http://127.0.0.1:8711/";
-    
+
+    static private String HTTP_URL = "http://127.0.0.1:8711/";
+
     public static void initReqUrl(String url) {
         HTTP_URL = url;
     }
@@ -44,31 +43,50 @@ public class PythonHttpUtil {
     public static BigDecimal linalgNorm(BigDecimal[] arrayInfo) {
         Map<String, Object> param = new HashMap<>();
         param.put("arrayInfo", arrayInfo);
-        return executJson("linalgNorm", param,BigDecimal.class);
-    } 
-    
-    
-    public static BigDecimal [][] eci2ecef(BigDecimal utcTime) {
+        return executJson("linalgNorm", param, BigDecimal.class);
+    }
+
+
+    public static BigDecimal[][] eci2ecef(BigDecimal utcTime) {
         Map<String, Object> param = new HashMap<>();
         param.put("utcTime", utcTime.toString());
         return executJson("eci2ecef", param, BigDecimal[][].class);
     }
-    
-    public static BigDecimal[] ecef2geodetic(BigDecimal x,BigDecimal y,BigDecimal z) {
+
+    /**
+     * WGS84地心直角坐标系到WGS84地理坐标系转换
+     *
+     * @param x
+     * @param y
+     * @param z
+     * @return
+     */
+    public static BigDecimal[] ecef2geodetic(BigDecimal x, BigDecimal y, BigDecimal z) {
         Map<String, Object> param = new HashMap<>();
         param.put("x", x);
         param.put("y", y);
         param.put("z", z);
         return executJson("ecef2geodetic", param, BigDecimal[].class);
     }
-    
-    public static double [] calcTransform(BigDecimal[] latLonList,int width) {
+
+    /**
+     * WGS84大地坐标系到WGS84空间直角坐标系转换
+     *
+     * @param position
+     */
+    public static BigDecimal[] geodetic2ecef(BigDecimal[] position) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("arrayInfo", position);
+        return executJson("geodetic2ecef", param, BigDecimal[].class);
+    }
+
+    public static double[] calcTransform(BigDecimal[] latLonList, int width) {
         Map<String, Object> param = new HashMap<>();
         param.put("width", width);
         param.put("latInfo", latLonList);
         return executJson("calcTransform", param, double[].class);
     }
-    
+
     public static <T> T executJson(String path, Object jsonParamObj, Class<T> classType) {
         TimeInterval timer = DateUtil.timer();
         Method reqMethod = Method.POST;
@@ -90,10 +108,14 @@ public class PythonHttpUtil {
                 log.error("参数解析异常");
             }
         } else {
-            log.error("接口返回失败#{}",httpRequest.getUrl());
+            log.error("接口返回失败#{}", httpRequest.getUrl());
         }
         return null;
     }
-    
-     
+
+    public static BigDecimal[] averageQuaternions(BigDecimal[][] arrayInfo) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("arrayInfo", arrayInfo);
+        return executJson("averageQuaternions", param, BigDecimal[].class);
+    }
 }

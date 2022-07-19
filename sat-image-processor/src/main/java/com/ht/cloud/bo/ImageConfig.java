@@ -1,9 +1,13 @@
  package com.ht.cloud.bo;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Data
+ @Data
+ @Builder
+ @AllArgsConstructor
  @NoArgsConstructor
  public class ImageConfig {
     

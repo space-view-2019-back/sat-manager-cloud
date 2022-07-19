@@ -1,18 +1,22 @@
- package com.ht.cloud.handle;
+package com.ht.cloud.handle;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.PrintWriter;
-import java.lang.reflect.Field;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import cn.hutool.core.io.FileUtil;
+import com.ht.cloud.bo.*;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.util.MatUtil;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.gdal.gdal.gdal;
+import org.opencv.core.*;
+import org.opencv.imgcodecs.Imgcodecs;
+import org.opencv.imgproc.Imgproc;
+import org.springframework.data.annotation.Transient;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -21,48 +25,23 @@ import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-
-import org.gdal.gdal.gdal;
-import org.opencv.core.Core;
-import org.opencv.core.CvType;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfDouble;
-import org.opencv.core.Size;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-import org.springframework.data.annotation.Transient;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-
-import com.ht.cloud.bo.AssistCacheData;
-import com.ht.cloud.bo.AssistXmlData;
-import com.ht.cloud.bo.AttitudeData;
-import com.ht.cloud.bo.BandDataInfo;
-import com.ht.cloud.bo.BandTiffInfo;
-import com.ht.cloud.bo.CameraData;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.GnssData;
-import com.ht.cloud.bo.ImageConfig;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.util.MatUtil;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
-
-import cn.hutool.core.io.FileUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.io.*;
+import java.lang.reflect.Field;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
-public class MD1ImageProcessor extends ImageProcessor{
-    
-    public MD1ImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
-        super(satellite,fileInfo);
+public class MD1ImageProcessor extends ImageProcessor {
+
+    public MD1ImageProcessor(BSatellite satellite, DataTransFileInfo fileInfo) {
+        super(satellite, fileInfo);
     }
-    
+
     //波段号,存储每个数据包的波段数据
-    private Map<Integer,BandDataInfo> bandDataMap = new HashMap<>();
+    private Map<Integer, BandDataInfo> bandDataMap = new HashMap<>();
     
     private ImageConfig imageConfig;
     
@@ -471,18 +450,6 @@ public class MD1ImageProcessor extends ImageProcessor{
         return data;
     }
     
-    
-    private  BigDecimal transToBigDecimal(String hexVal) {
-        try {
-            Long l = Long.parseLong(hexVal, 16);
-            /* 若值中有科学计数e */
-            BigDecimal bigDecimal = BigDecimal.valueOf(Float.intBitsToFloat(l.intValue()));
-            return bigDecimal.setScale(6, BigDecimal.ROUND_HALF_DOWN);
-        } catch (Exception e) {
-            log.info(hexVal,e);
-        }
-        throw new RuntimeException("error");
-    }
     private  GnssData generateGnssData(String hexData,String imgHexData) {
         GnssData data = new GnssData();
         try {
@@ -525,18 +492,6 @@ public class MD1ImageProcessor extends ImageProcessor{
         data.setYawVel(transToFloat(StrUtil.subWithLength(hexData, 38*2,4*2)));
         data.setAttitude_mode(HexUtil.hex2Bin(StrUtil.subWithLength(hexData, 42*2,1*2)));
         return data;
-    }
-    
-    private  String transToFloat(String hexVal) {
-        try {
-            Long l = Long.parseLong(hexVal, 16);
-            /* 若值中有科学计数e */
-            BigDecimal bigDecimal = new BigDecimal(Float.intBitsToFloat(l.intValue()));
-            return bigDecimal.setScale(6, BigDecimal.ROUND_HALF_DOWN).toString();
-        } catch (Exception e) {
-            log.info(hexVal,e);
-        }
-        throw new RuntimeException("error");
     }
     
     private  CameraData generateCameraFile(String cameraData) {

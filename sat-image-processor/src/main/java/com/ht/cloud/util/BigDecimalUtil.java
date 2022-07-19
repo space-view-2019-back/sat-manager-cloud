@@ -1,13 +1,13 @@
- package com.ht.cloud.util;
-
-import java.math.BigDecimal;
+package com.ht.cloud.util;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.math.BigDecimal;
+
 @Slf4j
 public class BigDecimalUtil {
-    
-    static int SAVE_POINT= 32;
+
+    static int SAVE_POINT = 32;
 
     /**
      * b1 == b2
@@ -45,25 +45,34 @@ public class BigDecimalUtil {
     public static boolean gt(BigDecimal b1,BigDecimal b2) {
         return b1.compareTo(b2) == 1;
     }
+
     /**
      * b1 '>=' b2
+     *
      * @param b1
      * @param b2
      * @return
      */
-    public static boolean ge(BigDecimal b1,BigDecimal b2) {
+    public static boolean ge(BigDecimal b1, BigDecimal b2) {
         return b1.compareTo(b2) > -1;
     }
-    
+
+    /**
+     * 方法返回返回 num 的 pow 次幂（ 次方 ）
+     *
+     * @param num
+     * @param pow
+     * @return
+     */
     public static BigDecimal pow(BigDecimal num, int pow) {
-        return BigDecimal.valueOf(Math.pow(num.doubleValue(),pow)).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
+        return BigDecimal.valueOf(Math.pow(num.doubleValue(), pow)).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
     }
-    
+
     public static BigDecimal sqrt(BigDecimal num) {
         return BigDecimal.valueOf(Math.sqrt(num.doubleValue())).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
     }
-    
-    
+
+
     public static BigDecimal acos(BigDecimal num) {
         return BigDecimal.valueOf(Math.acos(num.doubleValue())).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
     }
@@ -82,23 +91,31 @@ public class BigDecimalUtil {
          }
          return sum;
      }
-     
-     public static BigDecimal add(BigDecimal b1,Number b2) {
-         if(b2 instanceof Integer) {
-             return b1.add(BigDecimal.valueOf(b2.intValue()));
-         }
-         return b1.add(BigDecimal.valueOf(b2.doubleValue()));
-     }
-     
-     public static BigDecimal subtract(BigDecimal b1,BigDecimal b2) {
-         return b1.subtract(b2);
-     }
-     
-     public static BigDecimal divide(BigDecimal b1,BigDecimal b2) {
-         try {
-             return b1.divide(b2,SAVE_POINT, BigDecimal.ROUND_HALF_UP);
-         }catch (Exception e) {
-            log.error("参数错误，请留意 {}  {}",b1.toString(),b2.toString());
+
+    public static BigDecimal add(BigDecimal b1, Number b2) {
+        if (b2 instanceof Integer) {
+            return b1.add(BigDecimal.valueOf(b2.intValue()));
+        }
+        return b1.add(BigDecimal.valueOf(b2.doubleValue()));
+    }
+
+    public static BigDecimal subtract(BigDecimal b1, BigDecimal b2) {
+        return b1.subtract(b2).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
+    }
+
+    public static BigDecimal subtract(BigDecimal... nums) {
+        BigDecimal total = nums[0];
+        for (int index = 1; index < nums.length - 1; index++) {
+            total = total.subtract(nums[index]).setScale(SAVE_POINT, BigDecimal.ROUND_HALF_UP);
+        }
+        return total;
+    }
+
+    public static BigDecimal divide(BigDecimal b1, BigDecimal b2) {
+        try {
+            return b1.divide(b2, SAVE_POINT, BigDecimal.ROUND_HALF_UP);
+        } catch (Exception e) {
+            log.error("参数错误，请留意 {}  {}", b1.toString(), b2.toString());
             return b1;
         }
      }

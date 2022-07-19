@@ -13,8 +13,6 @@ public class ReleaseGeoInfo {
     
     private String releasePath;
     
-    private String releaseFile;
-    
     private String absolutePath;
 
 }

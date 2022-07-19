@@ -1,17 +1,16 @@
 package com.ht.cloud.bo;
 
 
-import java.math.BigDecimal;
-
+import lombok.*;
 import org.springframework.data.annotation.Transient;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
+import java.math.BigDecimal;
 
 @Data
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor
-@EqualsAndHashCode(callSuper=false)
+@EqualsAndHashCode(callSuper = false)
 public class GnssData extends BaseData{
 
     private String cameraR_pushT;
@@ -35,6 +34,7 @@ public class GnssData extends BaseData{
     private String imageR_latitude;
     private String imageL_longitude;
     private String imageL_latitude;
+
     @Transient
     private String checkKey;
     

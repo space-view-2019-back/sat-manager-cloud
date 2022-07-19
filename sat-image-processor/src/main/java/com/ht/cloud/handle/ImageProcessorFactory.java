@@ -11,10 +11,10 @@ public class ImageProcessorFactory {
                 return new XmuImageProcessorFIle(satellite, fileInfo);
             case "MD1":
                 return new MD1ImageProcessor(satellite, fileInfo);
-//            case "HN01":
-//                return new Hn01ImageProcessor(satellite, fileInfo);
-//            case "HN02":
-//                return new Hn02ImageProcessor(satellite, fileInfo);
+            case "HN01":
+                return new Hn01ImageProcessor(satellite, fileInfo);
+            case "HN02":
+                return new Hn02ImageProcessor(satellite, fileInfo);
             default:
                 break;
         }

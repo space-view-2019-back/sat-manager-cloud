@@ -13,8 +13,7 @@ from astropy.time import Time
 from sklearn import linear_model
 
 # 实例化api，把当前这个python文件当作一个服务，__name__代表当前这个python文件
-api = flask.Flask(__name__)
-
+api = flask.Flask("ApiServer")
 
 # WGS84地心直角坐标系到WGS84地理坐标系转换
 @api.route('/ecef2geodetic', methods=['post'])
@@ -24,14 +23,14 @@ def ecef2geodetic():
         x = float(reqJson.get('x'))
         y = float(reqJson.get('y'))
         z = float(reqJson.get('z'))
-        print(x,y,z)
+        print(x, y, z)
         wgs84 = pm.Ellipsoid('wgs84')
         ren = pm.ecef2geodetic(x, y, z, ell=wgs84)
         if math.isnan(ren[0]) or math.isnan(ren[1]) or math.isnan(ren[2]):
-            return json.dumps([0.01,0.01,0.01])
+            return json.dumps([0.01, 0.01, 0.01])
         return json.dumps(ren)
     except:
-        return json.dumps([0.01,0.01,0.01])
+        return json.dumps([0.01, 0.01, 0.01])
 
 
 # 最小二乘法估计--岭回归算法
@@ -91,11 +90,13 @@ def calcSolarInfo():
         'satelliteElevation': satelliteElevation
     })
 
+
 @api.route('/linalgNorm', methods=['post'])
 def linalgNorm():
     reqJson = flask.request.json
     arrayInfo = reqJson.get('arrayInfo')
     return json.dumps(np.linalg.norm(arrayInfo))
+
 
 @api.route('/eci2ecef', methods=['post'])
 # J2000地心惯性协议坐标系到WGS84地心直角坐标系转换
@@ -136,11 +137,49 @@ def calcTransform():
         a4 = 0.001
         a5 = 0.001
     return json.dumps([a0, a1, a2, a3, a4, a5])
-    
-@api.route('/check', methods=['post','get'])
+
+
+# WGS84大地坐标系到WGS84空间直角坐标系转换
+@api.route('/geodetic2ecef', methods=['post'])
+def geodetic2ecef():
+    reqJson = flask.request.json
+    position = reqJson.get('arrayInfo')
+    if position is None:
+        return json.dumps(np.array([0.0, 0.0, 0.0]))
+    lat, lon, alt = position
+    wgs84 = pm.Ellipsoid('wgs84')
+    x, y, z = pm.geodetic2ecef(lat, lon, alt, ell=wgs84, deg=True)
+    return json.dumps(np.array([x, y, z]))
+
+
+# 四元数平均
+@api.route('/averageQuaternions', methods=['post'])
+def averageQuaternions():
+    # Number of quaternions to average
+    reqJson = flask.request.json
+    Q = np.array(reqJson.get('arrayInfo'))
+    M = Q.shape[0]
+    A = np.zeros((4, 4))
+    for i in range(0, M):
+        q = Q[i, :]
+        # multiply q with its transposed version q' and add A
+        A = np.outer(q, q) + A
+    # scale
+    A = (1.0 / M) * A
+    # compute eigenvalues and -vectors
+    eigenValues, eigenVectors = np.linalg.eig(A)
+    # Sort by largest eigenvalue
+    eigenVectors = eigenVectors[:, eigenValues.argsort()[::-1]]
+    # return the real part of the largest eigenvector (has only real part)
+    ret = np.real(eigenVectors[:, 0]);
+    return json.dumps(ret.tolist())
+
+
+@api.route('/check', methods=['post', 'get'])
 def check():
     return "ok"
 
 
 if __name__ == '__main__':
-    api.run(port=8798, debug=True, host='0.0.0.0')  # 启动服务
+    api.config['DEBUG'] = True
+    api.run(port=8711, debug=True, host='0.0.0.0')  # 启动服务

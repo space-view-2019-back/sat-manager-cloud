@@ -1,20 +1,15 @@
 package com.ht.cloud.util;
 
-import java.io.File;
-
-import javax.annotation.PostConstruct;
-
+import com.ht.cloud.service.*;
+import lombok.extern.slf4j.Slf4j;
 import org.opencv.core.Core;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.PostConstruct;
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -24,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
  **/
 
 @Slf4j
-@Component
+@Component("image-serviceUtil")
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil instance;
@@ -37,28 +32,33 @@ public class ServiceUtil {
 
     @Autowired
     public IDEnumerateService enumerateService;
-    
+
     @Autowired
     public IBTaskDataService taskDataService;
-    
+
     @Autowired
     public RocketMQService rocketMQService;
-    
+
     public String tempPath = "";
-    
+
+    /**
+     * 辐射定标参数 KEY-卫星ID+数据源渠道+指定列命
+     */
+    private Map<String, double[]> radiometricDataMap = new HashMap<>();
+
     @PostConstruct
     public void init() {
         instance = this;
         initTempPath();
     }
-    
+
     private void initTempPath() {
         try {
             File tempFile = File.createTempFile("test", ".dat");
             tempPath= tempFile.getParent();
             tempFile.deleteOnExit();
-        }catch (Exception e) {
-           log.error(e.getMessage(),e);
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
         }
     }
 
@@ -66,13 +66,19 @@ public class ServiceUtil {
         return ServiceUtil.instance.redisService;
     }
 
+    public static Map<String, double[]> getRadiometricDataMap() {
+        return ServiceUtil.instance.radiometricDataMap;
+    }
+
     public static IDEnumerateService getEnumerateService() {
         return ServiceUtil.instance.enumerateService;
     }
-    
+
     public static void loadOpencv() {
         /*打印java.library.path，用于opencv 构建镜像*/
-        log.info("library==>>>>>>>>>>{}",System.getProperty("java.library.path"));
+        log.info("library==>>>>>>>>>>{}", System.getProperty("java.library.path"));
         System.loadLibrary(Core.NATIVE_LIBRARY_NAME);
     }
+
+
 }

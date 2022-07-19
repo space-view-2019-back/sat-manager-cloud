@@ -1,12 +1,11 @@
- package com.ht.cloud.bo;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import org.gdal.gdal.Dataset;
+package com.ht.cloud.bo;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.gdal.gdal.Dataset;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -15,7 +14,7 @@ public class BandDataInfo {
     private StringBuffer content = new StringBuffer();
 
     private Integer row = 0;
-    
+
     private Integer startRow = 0;
     
     private boolean isStart = false;
@@ -31,25 +30,27 @@ public class BandDataInfo {
     private Dataset dataset;
     
     private BandDataInfo copyBandData;
-    
+
     private CameraData cameraData;
-    
+
     private BandTiffInfo tiffInfo;
-    
+
 //    private BandDataInfo oldBandData;
-    
+
     private boolean isAdd = false;
-    
+
     private List<double[]> dataList = null;
-    
+
+    private List<short[]> sDataList = new ArrayList<>();
+
     private List<String> hexDataList = new ArrayList<>();
-    
-//    private double[][] dataArray = null;
-    
+
+    private double[][] dataArray = null;
+
     public Integer getBandRow() {
         return content.length() / (tiffInfo.getWidth() * 4);
     }
-    
+
     public void appendContent(String content) {
         if(isStart) {
             this.content.append(content);
