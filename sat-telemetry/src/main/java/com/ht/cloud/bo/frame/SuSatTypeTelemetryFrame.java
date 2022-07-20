@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -180,7 +181,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 生成自定义参数（全为实时遥测） */
         timer0.restart();
-        List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.telemetryPlanId, this.satelliteId, satelliteTime, this.frameInsertTime);
+        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                false, satelliteTime, frameInsertTime, frameInsertTime,
+                telemetryPlanId, needCorrectTime, needHealthCheck, needPushByWebSocket, null);
+        List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.satellite, paramDataConfig);
         frameMessage.getParamDataList().addAll(customizedParamDatas);
         log.info(String.format("生产自定义参数:%s ms", timer0.intervalMs()));
 

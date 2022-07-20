@@ -3,6 +3,7 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
@@ -106,26 +107,31 @@ public class BParam implements Serializable, Cloneable {
      * 健康状态判读时是否与上一圈比较
      */
     private Boolean isCompareWithPrevious;
+
     /**
      * 参数所属卫星
      */
     @TableField(exist = false)
     private String satelliteName;
+
     /**
      * 是否订阅参数报警
      */
     @TableField(exist = false)
     private Boolean isParamErrorAlarm;
+
     /**
      * 是否订阅规则变更
      */
     @TableField(exist = false)
     private Boolean isParamRuleReminder;
+
     /**
      * 参数错误计数
      */
     @TableField(exist = false)
     private Integer errorCount;
+
     /**
      * 参数范围
      */
@@ -149,4 +155,38 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableField(exist = false)
     private Boolean isSubscribed;
+
+    /**
+     * 用户自定义参数
+     */
+    @TableField(exist = false)
+    private BCustomizedParam customizedParam;
+
+    /**
+     * 将BCustomizedParam对象转换为BParam对象
+     */
+    public static BParam convertBCustomizedParam(BCustomizedParam customizedParam) {
+        Long satelliteId = customizedParam.getSatelliteId();
+        String paraCode = customizedParam.getParaCode();
+        BParam param = new BParam();
+        try {
+            /* 如果是协议类型参数校验handleDesc字段数据正确性 */
+            if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(customizedParam.getHandleType())) {
+                param = BCustomizedParam.validateProtocolHandleDesc(customizedParam);
+            }
+        } catch (Exception e) {
+            // 补全报错讯息
+            throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satelliteId, paraCode, e.getMessage()));
+        }
+
+        /* 补全缺失字段 */
+        param.setId(customizedParam.getId());
+        param.setParaCode(paraCode);
+        param.setParaName(customizedParam.getParaName());
+        param.setParaUnit(customizedParam.getParaUnit());
+        param.setSatelliteId(satelliteId);
+        param.setIsCompareWithPrevious(customizedParam.getIsCompareWithPrevious());
+        param.setCustomizedParam(customizedParam);
+        return param;
+    }
 }

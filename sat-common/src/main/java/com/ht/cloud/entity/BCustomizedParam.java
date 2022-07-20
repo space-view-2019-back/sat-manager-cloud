@@ -1,8 +1,14 @@
 package com.ht.cloud.entity;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.ParamValueTypeEnum;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -39,7 +45,7 @@ public class BCustomizedParam implements Serializable {
     private String paraName;
 
     /**
-     * 解析类型，1-公式 2-函数
+     * 解析类型
      */
     private CustomizedParamHandleTypeEnum handleType;
 
@@ -73,5 +79,50 @@ public class BCustomizedParam implements Serializable {
      */
     private Boolean isCompareWithPrevious;
 
+    /**
+     * 校验协议类型自定义参数的handleDesc字段是否完整
+     */
+    public static BParam validateProtocolHandleDesc(BCustomizedParam customizedParam) throws Exception {
+        if (!CustomizedParamHandleTypeEnum.PROTOCOL.equals(customizedParam.getHandleType())) {
+            throw new RuntimeException("自定义参数类型不为协议解析！");
+        }
 
+        String handleDesc = customizedParam.getHandleDesc();
+        if (StrUtil.isEmpty(handleDesc)) {
+            throw new RuntimeException("自定义参数handleDesc不能为空！");
+        }
+        BParam param = JacksonUtil.parseObject(handleDesc, BParam.class);
+        RawValueTypeEnum rawValueType = param.getRawValueType();
+        if (ObjectUtil.isNull(rawValueType)) {
+            throw new RuntimeException("rawValueType字段不能为空！");
+        }
+        ParamValueTypeEnum paraValueType = param.getParaValueType();
+        if (ObjectUtil.isNull(paraValueType)) {
+            throw new RuntimeException("paraValueType字段不能为空！");
+        }
+        Integer paraLen = param.getParaLen();
+        if (ObjectUtil.isNull(paraLen)) {
+            throw new RuntimeException("paraLen字段不能为空！");
+        }
+        Integer paraOffset = param.getParaOffset();
+        if (ObjectUtil.isNull(paraOffset)) {
+            throw new RuntimeException("paraOffset字段不能为空！");
+        }
+        String paraMask = param.getParaMask();
+        if (ObjectUtil.isNull(paraMask)) {
+            throw new RuntimeException("paraMask字段不能为空！");
+        }
+        if (!paraMask.startsWith("0x")) {
+            throw new RuntimeException("paraMask字段格式错误！");
+        }
+        ProcIdTypeEnum procId = param.getProcId();
+        if (ObjectUtil.isNull(procId)) {
+            throw new RuntimeException("procId字段不能为空！");
+        }
+        String procDesc = param.getProcDesc();
+        if (ObjectUtil.isNull(procDesc)) {
+            throw new RuntimeException("procDesc字段不能为空！");
+        }
+        return param;
+    }
 }

@@ -96,25 +96,10 @@ public class ProtocolParam {
      * @param paramDataConfig 生成BParamData对象的配置
      */
     public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, ParamDataConfig paramDataConfig) throws Exception {
-        String paraCode = customizedParam.getParaCode();
+        /* 将BCustomizedParam转换为BParam */
+        BParam param = BParam.convertBCustomizedParam(customizedParam);
 
-        /* 将自定义参数转为遥测参数 */
-        String handleDesc = customizedParam.getHandleDesc();
-        // 校验handleDesc是否完整
-        BParam param;
-        try {
-            param = validateHandleDesc(handleDesc);
-        } catch (Exception e) {
-            // 补全报错讯息
-            throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satellite.getCnName(), paraCode, e.getMessage()));
-        }
-        // 补全缺失字段
-        param.setId(customizedParam.getId());
-        param.setParaCode(paraCode);
-        param.setParaName(customizedParam.getParaName());
-        param.setParaUnit(customizedParam.getParaUnit());
-        param.setIsCompareWithPrevious(customizedParam.getIsCompareWithPrevious());
-
+        /* 构建ProtocolParam */
         ProtocolParam protocolParam = make(satellite, param, packageData, paramDataConfig);
         protocolParam.setCustomizedParam(customizedParam);
         return protocolParam;
@@ -132,7 +117,7 @@ public class ProtocolParam {
         /* 提取rawValue */
         String rawValue;
         try {
-            rawValue = getRawValue(packageData, param.getParaLen(), param.getParaOffset(), param.getParaMask());
+            rawValue = getRawValue(packageData, 2, param.getParaLen(), param.getParaOffset(), param.getParaMask());
         } catch (Exception e) {
             // 补全报错讯息
             throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satellite.getCnName(), param.getParaCode(), e.getMessage()));
@@ -199,19 +184,29 @@ public class ProtocolParam {
         }
     }
 
-    public static String getRawValue(String data, BParam param) throws Exception {
-        return getRawValue(data, param.getParaLen(), param.getParaOffset(), param.getParaMask());
+    /**
+     * 获取参数二进制源码值
+     *
+     * @param data     原始数据
+     * @param dataType 1-二进制 2-十六进制
+     * @param param    遥测参数
+     * @return 源码值（十六进制）
+     */
+    public static String getRawValue(String data, Integer dataType, BParam param) throws Exception {
+        return getRawValue(data, dataType, param.getParaLen(), param.getParaOffset(), param.getParaMask());
     }
 
     /**
      * 获取参数二进制源码值
      *
      * @param data       原始数据
+     * @param dataType   1-二进制 2-十六进制
      * @param paraLen    参数字节长度
      * @param paraOffset 参数字节偏移量
      * @param paraMask   参数掩码值
+     * @return 源码值（十六进制）
      */
-    public static String getRawValue(String data, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
+    public static String getRawValue(String data, Integer dataType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
         if (paraLen == 0 || StrUtil.isEmpty(paraMask)) {
             throw new RuntimeException(String.format(
                     "paraLen不能为0，且paraMask不能为空！[paraLen:%s，paraMask:%s]",
@@ -223,17 +218,27 @@ public class ProtocolParam {
         int paraMaskLength = paraMask.length();
 
         /* 根据值和掩码得出值 */
-        String valueBin = StrUtil.subWithLength(data, paraOffset << 3, paraLen << 3);
+        String rawValue = null;
+        if (dataType.equals(1)) {
+            rawValue = StrUtil.subWithLength(data, paraOffset << 3, paraLen << 3);
+        } else if (dataType.equals(2)) {
+            rawValue = StrUtil.subWithLength(data, paraOffset << 1, paraLen << 1);
+        }
 
-        if (StrUtil.isEmpty(valueBin)) {
+        if (StrUtil.isEmpty(rawValue)) {
             throw new RuntimeException(String.format(
                     "截取源码错误，请检查参数解析规则！[data:%s，paraLen:%s，paraOffset:%s，paraMask:%s]",
                     data, paraLen, paraOffset, paraMask));
         }
 
-        Long valueLong = Long.parseLong(valueBin, 2);
+        Long rawValueLong = null;
+        if (dataType.equals(1)) {
+            rawValueLong = Long.parseLong(rawValue, 2);
+        } else if (dataType.equals(2)) {
+            rawValueLong = Long.parseLong(rawValue, 16);
+        }
         Long paraMaskLong = Long.parseLong(paraMask, 16);
-        long tempResultLong = valueLong & paraMaskLong;
+        long tempResultLong = rawValueLong & paraMaskLong;
 
         /* 根据掩码值中末尾0的个数获得源码二进制值所占位 */
         String paraMaskBinStr = HexUtil.toFixedLengthBinString(paraMaskLong, paraMaskLength << 2);// 掩码值的二进制字符串
@@ -562,45 +567,6 @@ public class ProtocolParam {
             }
         }
         return paramValue.toString();
-    }
-
-    /**
-     * 校验自定义参数的handleDesc字段是否完整
-     */
-    private static BParam validateHandleDesc(String handleDesc) {
-        BParam param = JacksonUtil.parseObject(handleDesc, BParam.class);
-        RawValueTypeEnum rawValueType = param.getRawValueType();
-        if (ObjectUtil.isNull(rawValueType)) {
-            throw new RuntimeException("rawValueType字段不能为空！");
-        }
-        ParamValueTypeEnum paraValueType = param.getParaValueType();
-        if (ObjectUtil.isNull(paraValueType)) {
-            throw new RuntimeException("paraValueType字段不能为空！");
-        }
-        Integer paraLen = param.getParaLen();
-        if (ObjectUtil.isNull(paraLen)) {
-            throw new RuntimeException("paraLen字段不能为空！");
-        }
-        Integer paraOffset = param.getParaOffset();
-        if (ObjectUtil.isNull(paraOffset)) {
-            throw new RuntimeException("paraOffset字段不能为空！");
-        }
-        String paraMask = param.getParaMask();
-        if (ObjectUtil.isNull(paraMask)) {
-            throw new RuntimeException("paraMask字段不能为空！");
-        }
-        if (!paraMask.startsWith("0x")) {
-            throw new RuntimeException("paraMask字段格式错误！");
-        }
-        ProcIdTypeEnum procId = param.getProcId();
-        if (ObjectUtil.isNull(procId)) {
-            throw new RuntimeException("procId字段不能为空！");
-        }
-        String procDesc = param.getProcDesc();
-        if (ObjectUtil.isNull(procDesc)) {
-            throw new RuntimeException("procDesc字段不能为空！");
-        }
-        return param;
     }
 
     /**

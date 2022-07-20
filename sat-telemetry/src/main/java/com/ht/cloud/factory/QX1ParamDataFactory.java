@@ -3,7 +3,9 @@ package com.ht.cloud.factory;
 import com.ht.cloud.bo.orbit.GPSData;
 import com.ht.cloud.bo.orbit.OrbitElement;
 import com.ht.cloud.bo.orbit.OrbitParam;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BCustomizedParam;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.utils.*;
 
@@ -18,8 +20,8 @@ import java.time.LocalDateTime;
  **/
 
 public class QX1ParamDataFactory extends CustomizedParamDataFactory {
-    public QX1ParamDataFactory(Long telemetryId, BCustomizedParam param, LocalDateTime satelliteTime, LocalDateTime insertTime) {
-        super(telemetryId, param, satelliteTime, insertTime);
+    public QX1ParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
+        super(satellite, param, paramDataConfig);
     }
 
     /**
@@ -49,10 +51,10 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
     private double produceEu(int index) throws ParamDataNullException {
         /* 以下基准时间和参数均为QX-1的 */
         LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = this.getSatelliteTime().minusHours(8); // 星时UTC
+        LocalDateTime satelliteTime = this.getParamDataConfig().getSatelliteTime().minusHours(8); // 星时UTC
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 
-        Long satelliteId = this.getSatelliteId();
+        Long satelliteId = this.getSatellite().getId();
         Float za031 = CacheUtil.getParamValueStrictly(satelliteId, "ZA031").floatValue();
         Float za032 = CacheUtil.getParamValueStrictly(satelliteId, "ZA032").floatValue();
         Float za033 = CacheUtil.getParamValueStrictly(satelliteId, "ZA033").floatValue();

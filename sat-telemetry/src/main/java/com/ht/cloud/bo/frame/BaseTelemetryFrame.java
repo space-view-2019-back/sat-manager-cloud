@@ -3,10 +3,13 @@ package com.ht.cloud.bo.frame;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.JacksonUtil;
@@ -14,7 +17,6 @@ import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -107,9 +109,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 生产自定义遥测参数
      */
-    public List<BParamData> produceCustomizedParamDatas(
-            Long telemetryId, Long satelliteId,
-            LocalDateTime satelliteTime, LocalDateTime insertTime) {
+    public List<BParamData> produceCustomizedParamDatas(BSatellite satellite, ProtocolParam.ParamDataConfig paramDataConfig) {
         List<BParamData> paramDatas = Collections.synchronizedList(new ArrayList<>());
 
         /* 获取自定义遥测参数 */
@@ -122,8 +122,13 @@ public abstract class BaseTelemetryFrame {
         CountDownLatch countDownLatch = new CountDownLatch(customizedParams.size());
         customizedParams.forEach(param -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
+                if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(param.getHandleType())) {
+                    countDownLatch.countDown();
+                    return;
+                }
+
                 try {
-                    BParamData paramData = CustomizedParamDataFactory.produce(telemetryId, param, satelliteTime, insertTime);
+                    BParamData paramData = CustomizedParamDataFactory.produce(satellite, param, paramDataConfig);
                     if (ObjectUtil.isNotNull(paramData)) {
                         paramDatas.add(paramData);
                     }

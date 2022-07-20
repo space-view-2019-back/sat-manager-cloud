@@ -123,7 +123,15 @@ public class RunAtStart implements ApplicationRunner {
      * 缓存key-paraCode value-bParam的Map
      */
     private void cacheParaCodeBParamMap() {
-        Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+        /* 查询所有的遥测参数 */
+        List<BParam> params = paramService.list();
+        /* 查询用户自定义参数并将其转换为BParam */
+        this.customizedParamService.list()
+                .forEach(customizedParam -> {
+                    params.add(BParam.convertBCustomizedParam(customizedParam));
+                });
+
+        Map<Long, List<BParam>> satelliteIdBParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         satelliteIdBParamsMap.forEach((satelliteId, bParams) -> {
             Map<String, String> paraCodeBParamMap = new HashMap<>();
             bParams.forEach(param -> {

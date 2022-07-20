@@ -162,9 +162,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         }
         /* 获取星时参数解析规则 */
         BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode.asText());
-        String second = ProtocolParam.getRawValue(this.packageData, secondParam);
+        String second = ProtocolParam.getRawValue(this.packageData, 1, secondParam);
         BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode.asText());
-        String millisecond = ProtocolParam.getRawValue(this.packageData, millisecondParam);
+        String millisecond = ProtocolParam.getRawValue(this.packageData, 1, millisecondParam);
         /* 获取当前星时 */
         LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
         LocalDateTime satelliteTime = baseLocalDateTime
