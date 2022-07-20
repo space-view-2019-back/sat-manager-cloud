@@ -1,8 +1,14 @@
 package com.ht.cloud.bo;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class ReceiveInfos {
 
     /**
@@ -12,14 +18,18 @@ public class ReceiveInfos {
     /**
      * 过境总数
      */
-    private Integer totalCount;
+    private Integer totalCount = 0;
     /**
      * 已过境计划数
      */
-    private Integer passedCount;
+    private Integer passedCount = 0;
+
     /**
      * 未过境计划数
      */
-    private Integer remainedCount;
+    private Integer remainedCount = 0;
 
+    public ReceiveInfos(String stationName) {
+        this.stationName = stationName;
+    }
 }
