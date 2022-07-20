@@ -49,7 +49,6 @@ public class MenuController {
     @Autowired
     private IRRoleParamService roleParamService;
 
-
     /**
      * 获取用户角色分配信息
      *
@@ -78,17 +77,16 @@ public class MenuController {
             //用户自定义卫星
             putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.RESOURCE);
             List<Long> satIdList = userSatSet.stream().filter(item -> SystemGlobalConstant.SAT.equals(item.substring(0, 3))).map(item -> Long.valueOf(item.substring(3))).collect(Collectors.toList());
-            satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
+            if (CollectionUtil.isNotEmpty(satIdList)) {
+                satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
+            }
         }
-
         if (CollectionUtil.isNotEmpty(roleIds)) {
             queryRole = true;
-            satList.addAll(satelliteService.getAssignSatByRoleId(roleIds));
         }
         if (CollectionUtil.isNotEmpty(satelliteIds)) {
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list());
         }
-
         List<VxeTableVO> mainSelectVo = new ArrayList<>();
         getMenuList(true).getInfo().forEach(mainMenu -> {
             VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());
@@ -97,16 +95,12 @@ public class MenuController {
             putSelectInfo(userCheckRecMap, satList, mainVo, mainMenu, mainSelectVo);
         });
         retMap.put("allResource", mainSelectVo);
-        retMap.put("assignResource", new ArrayList<>());
         if (queryRole) {
-            retMap.put("assignResource", menuResourceService.getAssignResourceByRole(roleIds));
+            userRoleRecSet.addAll(menuResourceService.getAssignResourceByRole(roleIds, satelliteIds));
         }
-        if (queryUser) {
-            retMap.put("assignResource", new ArrayList<>(userRoleRecSet));
-        }
+        retMap.put("assignResource", new ArrayList<>(userRoleRecSet));
         return CommonResponse.success(retMap);
     }
-
 
     public void putUserResourceInfo(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
         List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);

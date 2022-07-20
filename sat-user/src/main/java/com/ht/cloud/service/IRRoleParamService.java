@@ -1,14 +1,14 @@
 package com.ht.cloud.service;
 
-import java.util.List;
-import java.util.Set;
-
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RRoleParam;
 
+import java.util.List;
+import java.util.Set;
+
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author wh
@@ -18,10 +18,13 @@ public interface IRRoleParamService extends IService<RRoleParam> {
 
     List<String> getAssignInfoByRoleId(Long roleId);
 
-    Set<String> getAssignInfoByUserId(Long userId,List<Long> satelliteIds);
-    
-    Set<String> getAssignInfoByUserId(Long userId,boolean onlySat,List<Long> satelliteIds);
+    List<String> getAssignInfoByRoleIds(List<Long> roleIds);
 
-    void deleteRoleParam(Long roleId);
+    Set<String> getAssignInfoByUserId(Long userId, List<Long> satelliteIds);
+
+    Set<String> getAssignInfoByUserId(Long userId, boolean onlySat, List<Long> satelliteIds);
+
+    void deleteRoleSatParam(Long roleId);
+
 
 }

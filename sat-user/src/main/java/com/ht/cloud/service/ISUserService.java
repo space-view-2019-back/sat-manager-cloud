@@ -73,4 +73,12 @@ public interface ISUserService extends IService<SUser> {
      * 获取用户参数（角色参数+用户申请参数）
      */
     List<BParam> getParams(Long userId, Set<Long> roleIds);
+
+    /**
+     * 根据资源代号，获取对应的用户
+     *
+     * @param resourceCode
+     * @return
+     */
+    Set<Long> getUserIdByResource(String resourceCode);
 }

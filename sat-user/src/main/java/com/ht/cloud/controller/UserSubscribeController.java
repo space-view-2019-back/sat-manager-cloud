@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -135,7 +134,7 @@ public class UserSubscribeController {
         //获取用户有权限的卫星id集合
         List<Long> satIds = new ArrayList<>();
         for (RUserRole userRole : userRoleList) {
-            // satIds.add(userRole.getSatelliteId());
+//            satIds.add(userRole.getSatelliteId());
         }
         //用户想要订阅的卫星id集合
         List<Long> satIdss = new ArrayList<Long>();
@@ -902,23 +901,31 @@ public class UserSubscribeController {
      */
     @RequestMapping("/queryLatestAndSubscribe")
     public CommonResponse<List<BParamData>> queryLatestAndSubscribe(HttpServletRequest request) {
-        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        Map<Object, Object> paramIdParamDataMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
-        Map<Object, Object> paramIdParamMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         List<BParamData> subscribeData = new ArrayList<>();
+        Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Map<Object, Object> dataMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
+        Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
         for (RUserSubscribe userSubscribe : userSubscribes) {
-            Object paramObj = paramIdParamMap.get(userSubscribe.getParamId().toString());
-            Object paramDataObj = paramIdParamDataMap.get(userSubscribe.getParamId().toString());
-            if (ObjectUtil.isNull(paramObj) || ObjectUtil.isNull(paramDataObj)) {
-                continue;
+            Object paramObj = paramMap.get(userSubscribe.getParamId().toString());
+            BParam param;
+            if (null != paramObj) {
+                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+            } else {
+                param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
             }
-            BParam param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            BParamData paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
-            paramData.setParaCode(param.getParaCode());
-            paramData.setParaName(param.getParaName());
-            subscribeData.add(paramData);
+            Object obj = dataMap.get(userSubscribe.getParamId().toString());
+            BParamData paramData = new BParamData();
+            if (null != obj) {
+                paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
+            }
+            if (null != param && null != paramData) {
+                paramData.setParaCode(param.getParaCode());
+                paramData.setParaName(param.getParaName());
+                subscribeData.add(paramData);
+            }
         }
         return CommonResponse.success(subscribeData);
     }
+
 }

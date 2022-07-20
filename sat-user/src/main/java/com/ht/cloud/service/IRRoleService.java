@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RRole;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -18,5 +19,14 @@ public interface IRRoleService extends IService<RRole> {
     List<RRole> getRoleList();
 
     List<RRole> getRoleAssignInfo(Long userId);
+
+
+    /**
+     * 获取角色模板ID下所有的用户ID
+     *
+     * @param templateId
+     * @return
+     */
+    Set<Long> getUserIdByTemplateId(Long templateId);
 
 }

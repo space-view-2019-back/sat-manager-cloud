@@ -9,6 +9,7 @@ import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.UserLogInfoBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -17,10 +18,8 @@ import com.ht.cloud.dto.user.UseAssignDTO;
 import com.ht.cloud.dto.user.UserDTO;
 import com.ht.cloud.dto.user.UserStatusDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
-import com.ht.cloud.enums.UserPermissionTypeEnum;
-import com.ht.cloud.enums.UserStatusEnum;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
@@ -185,6 +184,24 @@ public class UserController {
         return CommonResponse.success();
     }
 
+
+    @PostMapping(value = "/refreshPermissionByRole")
+    public CommonResponse<?> refreshPermissionByRole(Long templateId) {
+        roleService.getUserIdByTemplateId(templateId).forEach(userId -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                refreshPermission(userId);
+            });
+        });
+        return CommonResponse.success();
+    }
+
+
+    @PostMapping(value = "/getUserIdByResource")
+    public Set<Long> getUserIdByResource(String resourceCode) {
+        return userService.getUserIdByResource(resourceCode);
+    }
+
+
     /**
      * 创建新用户
      *
@@ -232,12 +249,16 @@ public class UserController {
         String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
         SUser user = satUserFeignService.getUserInfo(StpUtil.getToken(request));
 
+        SRoleTemplate roleTemplate = roleTemplateService.lambdaQuery().eq(SRoleTemplate::getName, "管理员").one();
+        if (ObjectUtil.isEmpty(roleTemplate)) {
+            return CommonResponse.error("获取管理员ID失败");
+        }
         Map<String, Object> userInfo = new HashMap<>();
         userInfo.put("username", user.getUsername());
-        userInfo.put("isAdmin", user.getUsername());
+        userInfo.put("isAdmin", !roleService.getUserIdByTemplateId(roleTemplate.getId()).isEmpty());
+        userInfo.put("nickName", user.getUsername());
 
         Map<String, Object> paramMap = new HashMap<>();
-        paramMap.put("nick_name", user.getNickname());
         paramMap.put("userInfo", JacksonUtil.toJsonString(userInfo));
         paramMap.put("sign", sign);
         paramMap.put("grant_type", "other_platfrom");
@@ -259,8 +280,8 @@ public class UserController {
      * @param request 请求
      * @return 用户信息
      */
-    @GetMapping("/getUserInfo")
-    public CommonResponse<Object> getUserInfo(HttpServletRequest request) {
+    @GetMapping("/getUserInfos")
+    public CommonResponse<Object> getUserInfos(HttpServletRequest request) {
         /* 获取当前用户 */
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
         SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
@@ -290,7 +311,8 @@ public class UserController {
     public CommonResponse<Object> getAuthMenuList(HttpServletRequest request) {
         /* 获取当前用户 */
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        return CommonResponse.success(menuService.getAuthMenuList(userId));
+        SaSession session = StpUtil.getSessionByLoginId(userId, true);
+        return CommonResponse.success(((SUser) session.get("userInfo")).getMenuTrees());
     }
 
     /**
@@ -379,7 +401,7 @@ public class UserController {
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
-        return CommonResponse.success();
+        return CommonResponse.success(user.getId());
     }
 
     /**
@@ -387,28 +409,17 @@ public class UserController {
      */
     @RequestMapping("/taskRemind")
     public CommonResponse<Object> taskRemind(@RequestParam Long satId, @RequestParam String satName) {
-        //!!!!!!!!!!!!!!!
-        /*SRole role = roleService.lambdaQuery().eq(SRole::getRoleName, "运管人员").one();
-        if (null == role) {
-            return CommonResponse.error("未找到运管人员角色");
-        }
-        List<SUser> userList = userService.getUser(role.getId());
-        if (CollectionUtil.isEmpty(userList)) {
-            return CommonResponse.error("未配置运管人员");
-        }
-        DingTalkMessage msg = new DingTalkMessage(satId, satName, "已无圈次任务，请注意添加",
-                DingTalkLogEnum.TASK_REMIND.getValue());
-        List<String> mList = new ArrayList<>();
-        for (SUser sUser : userList) {
-            if (!StringUtils.isEmpty(sUser.getMobile())) {
-                mList.add(sUser.getMobile());
+        SRoleTemplate roleTemplate = roleTemplateService.lambdaQuery().eq(SRoleTemplate::getName, "运管专员").one();
+        if (ObjectUtil.isNotEmpty(roleTemplate)) {
+            Set<Long> userIds = roleService.getUserIdByTemplateId(roleTemplate.getId());
+            List<String> userList = userService.lambdaQuery().in(SUser::getId, userIds).list().stream().filter(item -> StrUtil.isNotBlank(item.getMobile())).map(item -> item.getMobile()).collect(Collectors.toList());
+            DingTalkMessage msg = new DingTalkMessage(satId, satName, "已无圈次任务，请注意添加",
+                    DingTalkLogEnum.TASK_REMIND.getValue());
+            if (CollectionUtil.isNotEmpty(userList)) {
+                msg.setMobileList(userList);
             }
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
         }
-        if (CollectionUtil.isNotEmpty(mList)) {
-            msg.setMobileList(mList);
-        }
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
-        */
         return CommonResponse.success();
     }
 
@@ -476,6 +487,7 @@ public class UserController {
             });
             userRoleService.lambdaUpdate().eq(RUserRole::getUserId, assignInfo.getUserId()).in(RUserRole::getRoleId, removeIdSet).remove();
         }
+        refreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 
@@ -579,6 +591,7 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
             userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
         }
+        refreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 
@@ -616,6 +629,7 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
             userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
         }
+        refreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 

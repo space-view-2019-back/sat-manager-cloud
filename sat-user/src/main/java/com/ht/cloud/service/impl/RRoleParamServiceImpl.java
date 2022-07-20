@@ -1,15 +1,15 @@
 package com.ht.cloud.service.impl;
 
-import java.util.List;
-import java.util.Set;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RRoleParamMapper;
 import com.ht.cloud.entity.RRoleParam;
 import com.ht.cloud.service.IRRoleParamService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -22,24 +22,29 @@ import com.ht.cloud.service.IRRoleParamService;
 @Service
 public class RRoleParamServiceImpl extends ServiceImpl<RRoleParamMapper, RRoleParam> implements IRRoleParamService {
 
-    
+
     @Autowired
     private RRoleParamMapper roleParamMapper;
-    
+
     @Override
     public List<String> getAssignInfoByRoleId(Long roleId) {
-         return roleParamMapper.getAssignInfoByRoleId(roleId);
+        return roleParamMapper.getAssignInfoByRoleIds(Arrays.asList(roleId));
     }
 
     @Override
-    public Set<String> getAssignInfoByUserId(Long userId,List<Long> satelliteIds) {
-         return roleParamMapper.getAssignInfoByUserId(userId,false,satelliteIds);
+    public List<String> getAssignInfoByRoleIds(List<Long> roleIds) {
+        return roleParamMapper.getAssignInfoByRoleIds(roleIds);
     }
 
     @Override
-    public void deleteRoleParam(Long roleId) {
-        roleParamMapper.deleteRoleParam(roleId);
-         
+    public Set<String> getAssignInfoByUserId(Long userId, List<Long> satelliteIds) {
+        return roleParamMapper.getAssignInfoByUserId(userId, false, satelliteIds);
+    }
+
+    @Override
+    public void deleteRoleSatParam(Long roleId) {
+        roleParamMapper.deleteRoleSatParam(roleId);
+
     }
 
     @Override

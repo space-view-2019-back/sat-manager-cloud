@@ -12,6 +12,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.StationVo;
 import lombok.extern.slf4j.Slf4j;
@@ -24,10 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,6 +61,9 @@ public class StationController {
 
     @Autowired
     private RocketMQService rocketMQService;
+
+    @Autowired
+    private SatUserFeignService userFeignService;
 
     /**
      * 获取satellite
@@ -405,10 +406,14 @@ public class StationController {
         userMsg.setLabel("站点切换");
         userMsg.setMessage(msg);
         userMsg.setTitle(userMsg.getLabel());
-        //推送给发令权限相关人员
-        WebSocketMessage msgInfo =
-                new WebSocketMessage(WebSocketPushEnum.USER, stationService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
-        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+
+        Set<Long> userIdSet = userFeignService.getUserIdByResource("stationManage");
+        if (CollectionUtil.isNotEmpty(userIdSet)) {
+            //推送给发令权限相关人员
+            WebSocketMessage msgInfo =
+                    new WebSocketMessage(WebSocketPushEnum.USER, ArrayUtil.join(userIdSet, ","), JacksonUtil.toJsonString(userMsg));
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+        }
     }
 
     /**
