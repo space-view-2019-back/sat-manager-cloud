@@ -63,7 +63,7 @@ public class MenuController {
         boolean queryUser = false, queryRole = false;
         Set<String> userRoleRecSet = new HashSet<>();
         Set<String> userSatSet = new HashSet<>();
-        Map<Long, Integer> userCheckRecMap = new HashMap<>();
+        Map<String, Integer> userCheckRecMap = new HashMap<>();
         Set<BSatellite> satList = new HashSet<>();
 
         if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
@@ -102,7 +102,7 @@ public class MenuController {
         return CommonResponse.success(retMap);
     }
 
-    public void putUserResourceInfo(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
+    public void putUserResourceInfo(Map<String, Integer> userCheckRecMap, Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
         List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);
         //拿自定义的角色参数
         userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
@@ -113,7 +113,7 @@ public class MenuController {
                 });
     }
 
-    private void putUserResourceId(Map<Long, Integer> userCheckRecMap, Set<String> srcSet, RUserPermission perInfo, UserPermissionTypeEnum type) {
+    private void putUserResourceId(Map<String, Integer> userCheckRecMap, Set<String> srcSet, RUserPermission perInfo, UserPermissionTypeEnum type) {
         String key = null;
         if (!type.equals(UserPermissionTypeEnum.SATELLITE)) {
             key = String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc());
@@ -125,10 +125,10 @@ public class MenuController {
         } else {
             srcSet.remove(key);
         }
-        userCheckRecMap.put(perInfo.getTypeDesc(), perInfo.getModifyType().getType());
+        userCheckRecMap.put(key, perInfo.getModifyType().getType());
     }
 
-    public void putSelectInfo(Map<Long, Integer> userCheckRecMap, Set<BSatellite> satList, VxeTableVO vo, SMenu menu, List<VxeTableVO> retList) {
+    public void putSelectInfo(Map<String, Integer> userCheckRecMap, Set<BSatellite> satList, VxeTableVO vo, SMenu menu, List<VxeTableVO> retList) {
         menu.getChildren().forEach(subMenu -> {
             VxeTableVO subVo = new VxeTableVO(subMenu.getId().toString(), vo.getId(), subMenu.getName());
             subVo.setRequired(subMenu.getSort() < 0);
@@ -137,8 +137,8 @@ public class MenuController {
                 satList.forEach(satInfo -> {
                     String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satInfo.getId(), subVo.getId());
                     Integer status = 0;
-                    if (userCheckRecMap.containsKey(subMenu.getId())) {
-                        status = userCheckRecMap.get(subMenu.getId());
+                    if (userCheckRecMap.containsKey(paramKey)) {
+                        status = userCheckRecMap.get(paramKey);
                     }
                     retList.add(new VxeTableVO(paramKey, subVo.getId(), satInfo.getCnName(), status));
                 });

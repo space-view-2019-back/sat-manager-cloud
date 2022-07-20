@@ -20,6 +20,8 @@ public interface IRRoleParamService extends IService<RRoleParam> {
 
     List<String> getAssignInfoByRoleIds(List<Long> roleIds);
 
+    Set<String> getAssignByRRoleIds(List<Long> roleIds);
+
     Set<String> getAssignInfoByUserId(Long userId, List<Long> satelliteIds);
 
     Set<String> getAssignInfoByUserId(Long userId, boolean onlySat, List<Long> satelliteIds);

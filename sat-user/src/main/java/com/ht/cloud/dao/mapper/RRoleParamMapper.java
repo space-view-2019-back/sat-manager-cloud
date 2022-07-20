@@ -19,7 +19,7 @@ import java.util.Set;
  */
 public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
-    
+
     @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
             + " FROM  r_role rr"
             + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
@@ -27,6 +27,14 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
             "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'> #{id} </foreach>" +
             "and rrp.param_id is not null </script>")
     List<String> getAssignInfoByRoleIds(@Param("roleIds") List<Long> roleIds);
+
+    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
+            + " FROM  r_role rr"
+            + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
+            + "WHERE rr.id in" +
+            "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'> #{id} </foreach>" +
+            "</script>")
+    Set<String> getAssignByRRoleIds(@Param("roleIds") List<Long> roleIds);
 
 
     @Select({"<script> SELECT case when rrp.param_id  is not null then "

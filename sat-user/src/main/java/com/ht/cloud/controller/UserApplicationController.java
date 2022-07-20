@@ -520,7 +520,7 @@ public class UserApplicationController {
                 });
         Set<String> userRoleRecSet = new HashSet<>();
         Set<String> userSatSet = new HashSet<>();
-        Map<Long, Integer> userCheckRecMap = new HashMap<>();
+        Map<String, Integer> userCheckRecMap = new HashMap<>();
         Set<BSatellite> satList = new HashSet<>();
         if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
             //用户拥有的资源权限

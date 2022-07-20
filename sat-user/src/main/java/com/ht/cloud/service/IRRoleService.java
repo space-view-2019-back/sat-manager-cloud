@@ -29,4 +29,7 @@ public interface IRRoleService extends IService<RRole> {
      */
     Set<Long> getUserIdByTemplateId(Long templateId);
 
+
+    boolean isAdmin(Long userId);
+
 }
