@@ -167,7 +167,6 @@ public class MenuController {
     /**
      * 添加或修改菜单
      *
-     * @param menu
      * @return
      */
     @PostMapping("/saveOrUpdateMenu")
@@ -309,6 +308,7 @@ public class MenuController {
                     SMenu recMen = new SMenu(menuResource.getId(), menuResource.getMenuId(), menuResource.getName(), menuResource.getInterfaceUrl(), menuResource.getCode(), menuResource.getSort());
                     recMen.setParentIds(new ArrayList<>(subMenu.getParentIds()));
                     recMen.getParentIds().add(subMenu.getId());
+                    recMen.setRequire(menuResource.isRequire());
                     subMenu.getChildren().add(recMen);
                 });
                 subMenu.getChildren().sort(Comparator.comparing(item -> item.getSort()));
