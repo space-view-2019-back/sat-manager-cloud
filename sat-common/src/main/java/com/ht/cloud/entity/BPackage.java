@@ -87,4 +87,11 @@ public class BPackage implements Serializable {
         pkg.setCustomizedPackage(customizedPackage);
         return pkg;
     }
+
+    public String getPackageCode(){
+        if(null == customizedPackage){
+            return pkgCode;
+        }
+        return customizedPackage.getId().toString();
+    }
 }

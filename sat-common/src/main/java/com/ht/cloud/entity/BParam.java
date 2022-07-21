@@ -182,6 +182,7 @@ public class BParam implements Serializable, Cloneable {
         /* 补全缺失字段 */
         param.setId(customizedParam.getId());
         param.setParaCode(paraCode);
+        param.setIsSubscribed(false);
         param.setParaName(customizedParam.getParaName());
         param.setParaUnit(customizedParam.getParaUnit());
         param.setSatelliteId(satelliteId);

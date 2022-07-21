@@ -74,6 +74,10 @@ public class UserController {
     private IBPackageService packageService;
     @Autowired
     private ISRoleTemplateService roleTemplateService;
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
 
     /**
      * 登录
@@ -729,16 +733,18 @@ public class UserController {
         /* 获取用户拥有的参数权限 */
         SUser user = getUserDetail(request).getInfo();
         List<BParam> params = user.getParams();
+        List<Long> userSatList = null;
         if (ObjectUtil.isNotNull(satelliteId)) {
             params = params.stream()
                     .filter(e -> satelliteId.equals(e.getSatelliteId()))
                     .collect(Collectors.toList());
+            userSatList = Arrays.asList(satelliteId);
+        }else{
+            userSatList = StrUtil.split(user.getSatellites(),",").stream().map(item->Long.parseLong(item)).collect(Collectors.toList());
         }
-
         if (CollectionUtil.isEmpty(params)) {
             return CommonResponse.error("用户不存在已授权参数！");
         }
-
         /*获取用户已经订阅的参数*/
         Set<Long> userSubscribes = userSubscribeService.lambdaQuery()
                 .eq(RUserSubscribe::getUserId, user.getId())
@@ -754,38 +760,62 @@ public class UserController {
                 param.setIsSubscribed(false);
             }
         }
+        final List<BPackage> allPackages = this.packageService.list();
+        customizedPackageService.lambdaQuery().eq(BCustomizedPackage::getUserId,user.getId()).in(BCustomizedPackage::getSatelliteId,userSatList).list().forEach(item->{
+            allPackages.add(BPackage.convertBCustomizedPackage(item));
+        });
+        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, user.getId()).in(BCustomizedParam::getSatelliteId, userSatList).list();
+        for (BCustomizedParam item : customizedParamList) {
+            params.add(BParam.convertBCustomizedParam(item));
+        }
         Comparator<BParam> bySub = Comparator.comparing(BParam::getIsSubscribed, Comparator.reverseOrder());
         Comparator<BParam> byCode = Comparator.comparing(BParam::getParaCode);
         Collections.sort(params, bySub.thenComparing(byCode));
         Map<Long, List<BParam>> satelliteIdBParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
-        Map<Long, List<BPackage>> satIdBPkgsMap = this.packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        Map<Long, List<BPackage>> satIdBPkgsMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         Map<Long, Map<String, List<BParam>>> result = new HashMap<>();
         satelliteIdBParamsMap.forEach((satId, bParams) -> {
             List<BPackage> packages = satIdBPkgsMap.get(satId);
-            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
-
+            Map<String,String> packNameMaps = new HashMap<>();
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPackageCode, e -> e));
             Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
-                String pkgCode = e.getParaCode().substring(0, 2);
-                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
-                if (bPackage == null) {
-                    e.setPackageName(pkgCode + "_未知包");
-                    return pkgCode + "_未知包";
+                String packageName = null,pckId = null;
+                if(ObjectUtil.isNotEmpty(e.getCustomizedParam())){
+                    BPackage bPackage = pkgCodeBPkgMap.get(e.getCustomizedParam().getCustomizedPackageId().toString());
+                    packageName = bPackage.getPkgCode()+ "_" + bPackage.getPkgDesc();
+                    pckId = "1_"+   packageName;
+                }else{
+                    String pkgCode = e.getParaCode().substring(0, 2);
+                    BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                    if (bPackage == null) {
+                        packageName = pkgCode + "_未知包";
+                    }else{
+                        packageName = pkgCode + bPackage.getPkgDesc();
+                    }
+                    pckId = "0_" + packageName;
                 }
-                e.setPackageName(pkgCode + bPackage.getPkgDesc());
-                return pkgCode + bPackage.getPkgDesc();
+                packNameMaps.put(pckId,packageName);
+                e.setPackageName(packageName);
+                return  packageName;
             }));
-
+            List<String> packList = packNameMaps.keySet().stream().sorted((a,b)->{
+                String aSort = a.substring(0,1),bSort = b.substring(0,1);
+                if(aSort.equals(bSort)){
+                   return a.substring(2).compareTo(b.substring(2));
+                }
+                return aSort.compareTo(bSort);
+            }).collect(Collectors.toList());
             /* Map根据遥测包名排序 */
             Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
-            pkgNameBParamsMap.entrySet().stream().sorted(
-                            Map.Entry.comparingByKey())
-                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+            packList.forEach(item->{
+                String pckCode = item.substring(2);
+                sortedPkgNameBParamsMap.put(pckCode,pkgNameBParamsMap.get(pckCode));
 
+            });
             result.put(satId, sortedPkgNameBParamsMap);
         });
-
         return CommonResponse.success(result);
     }
 
