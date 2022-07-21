@@ -45,6 +45,9 @@ public class ServiceUtil {
     public RocketMQService rocketMQService;
 
     @Autowired
+    public IBCustomizedParamService customizedParamService;
+
+    @Autowired
     public IRedisService redisService;
 
     @Autowired

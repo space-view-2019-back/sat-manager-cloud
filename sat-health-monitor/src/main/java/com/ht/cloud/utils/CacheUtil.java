@@ -2,6 +2,8 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BCustomizedParam;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamRule;
 
 import java.util.ArrayList;
@@ -72,12 +74,16 @@ public class CacheUtil {
     }
 
     /**
-     * 缓存所有参数信息,key-paramId value-paramJson
+     * 缓存所有参数信息和自定义参数信息
+     * ,key-paramId value-paramJson
      */
     public static void initParamIdParamJsonMap() {
         Map<String, String> paramIdParamJsonMap = ServiceUtil.util.paramService.list()
                 .stream().collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
         ServiceUtil.util.redisService.del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         ServiceUtil.util.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
+        ServiceUtil.util.customizedParamService.list().forEach(item->{
+            paramIdParamJsonMap.put(item.getId().toString(),JacksonUtil.toJsonString(BParam.convertBCustomizedParam(item)));
+        });
     }
 }
