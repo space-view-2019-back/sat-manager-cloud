@@ -90,7 +90,6 @@ public class MenuController {
         List<VxeTableVO> mainSelectVo = new ArrayList<>();
         getMenuList(true).getInfo().forEach(mainMenu -> {
             VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());
-            mainVo.setRequired(mainMenu.getSort() < 0);
             mainSelectVo.add(mainVo);
             putSelectInfo(userCheckRecMap, satList, mainVo, mainMenu, mainSelectVo);
         });
@@ -131,7 +130,9 @@ public class MenuController {
     public void putSelectInfo(Map<String, Integer> userCheckRecMap, Set<BSatellite> satList, VxeTableVO vo, SMenu menu, List<VxeTableVO> retList) {
         menu.getChildren().forEach(subMenu -> {
             VxeTableVO subVo = new VxeTableVO(subMenu.getId().toString(), vo.getId(), subMenu.getName());
-            subVo.setRequired(subMenu.getSort() < 0);
+            if(subMenu.getType() == 3){
+                subVo.setRequired(subMenu.getRequire());
+            }
             retList.add(subVo);
             if (menu.getType() == 2) {
                 satList.forEach(satInfo -> {
