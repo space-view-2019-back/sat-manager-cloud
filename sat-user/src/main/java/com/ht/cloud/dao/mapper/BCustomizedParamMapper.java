@@ -1,0 +1,16 @@
+package com.ht.cloud.dao.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BCustomizedParam;
+
+/**
+ * <p>
+ *  Mapper 接口
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2022-07-21
+ */
+public interface BCustomizedParamMapper extends BaseMapper<BCustomizedParam> {
+
+}
