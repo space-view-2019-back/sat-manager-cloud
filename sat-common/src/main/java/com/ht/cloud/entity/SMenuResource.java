@@ -56,6 +56,12 @@ public class SMenuResource implements Serializable {
      */
     private Integer sort;
 
+
+    /**
+     *
+     */
+    private boolean require;
+
     @TableField(exist = false)
     private Long satelliteId;
 

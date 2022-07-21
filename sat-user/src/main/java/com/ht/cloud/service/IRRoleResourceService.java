@@ -26,4 +26,6 @@ public interface IRRoleResourceService extends IService<RRoleResource> {
      * 获取角色菜单
      */
     List<SMenu> getRoleMenus(Set<Long> roleIds);
+
+    Set<String> getAssignByRRoleIds(List<Long> collect);
 }

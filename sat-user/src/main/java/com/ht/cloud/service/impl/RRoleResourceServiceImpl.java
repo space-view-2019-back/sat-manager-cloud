@@ -35,4 +35,10 @@ public class RRoleResourceServiceImpl extends ServiceImpl<RRoleResourceMapper, R
     public List<SMenu> getRoleMenus(Set<Long> roleIds) {
         return roleResourceMapper.getRoleMenus(roleIds);
     }
+
+    @Override
+    public Set<String> getAssignByRRoleIds(List<Long> roleIds) {
+        return roleResourceMapper.getAssignByRRoleIds(roleIds);
+    }
+
 }

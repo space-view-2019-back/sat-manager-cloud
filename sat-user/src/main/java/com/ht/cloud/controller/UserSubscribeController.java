@@ -12,10 +12,7 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatUserFeignService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -79,6 +76,9 @@ public class UserSubscribeController {
     @Autowired
     private IBPackageService packageService;
 
+    @Autowired
+    private IRRoleService roleService;
+
     /**
      * 用户订阅参数信息
      *
@@ -129,43 +129,31 @@ public class UserSubscribeController {
      */
     @RequestMapping("/subscribeSatellite")
     public CommonResponse subscribeSatellite(@RequestParam Long[] satellieIds, HttpServletRequest request) {
+        if (ArrayUtil.isEmpty(satellieIds)) {
+            return CommonResponse.error("satellieIds必传");
+        }
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
         //获取用户有权限的卫星id集合
-        List<Long> satIds = new ArrayList<>();
-        for (RUserRole userRole : userRoleList) {
-//            satIds.add(userRole.getSatelliteId());
-        }
-        //用户想要订阅的卫星id集合
-        List<Long> satIdss = new ArrayList<Long>();
-        for (Long satellieId : satellieIds) {
-            satIdss.add(satellieId);
-        }
-        //取交集入库 取差集返回错误消息
-        List<Long> intersection = satIdss.stream().filter(item -> satIds.contains(item)).collect(Collectors.toList());
-        List<RUserSatellite> userSatellites = new ArrayList<>();
-        intersection.forEach(satelliteId -> {
-            RUserSatellite userSatellite1 = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satelliteId).eq(RUserSatellite::getUserId, userId).one();
-            if (null != userSatellite1) {
-                return;
+        Set<Long> satIds = userService.getSatelliteIds(userId);
+        for (Long satId : satellieIds) {
+            if (!satIds.contains(satId)) {
+                return CommonResponse.error("缺失卫星权限:" + satId);
             }
-            RUserSatellite userSatellite = new RUserSatellite();
-            userSatellite.setUserId(userId);
-            userSatellite.setSatelliteId(satelliteId);
-            userSatellite.setIsSatelliteInfoReminder(true);
-            userSatellites.add(userSatellite);
-        });
-        userSatelliteService.saveBatch(userSatellites);
-        List<Long> reduce1 = satIdss.stream().filter(item -> !satIds.contains(item)).collect(Collectors.toList());
-        if (reduce1.size() > 0) {
-            List<String> list = new ArrayList<>();
-            reduce1.forEach(satelliteId -> {
-                BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
-                list.add(satellite.getCnName());
-            });
-            return CommonResponse.error("用户没有订阅卫星: " + list.toString() + "的权限");
         }
-        return CommonResponse.success(" success ");
+        Map<Long, RUserSatellite> userSatelliteMap = userSatelliteService.lambdaQuery().in(RUserSatellite::getSatelliteId, satellieIds).eq(RUserSatellite::getUserId, userId).list().stream().collect(Collectors.toMap(item -> item.getSatelliteId(), e -> e));
+        List<RUserSatellite> addUserSatList = new ArrayList<>();
+        for (Long satelliteId : satellieIds) {
+            if (!userSatelliteMap.containsKey(userSatelliteMap)) {
+                RUserSatellite userSatellite = new RUserSatellite();
+                userSatellite.setUserId(userId);
+                userSatellite.setSatelliteId(satelliteId);
+                userSatellite.setIsParamErrorAlarm(true);
+                userSatellite.setIsSatelliteInfoReminder(true);
+                addUserSatList.add(userSatellite);
+            }
+        }
+        userSatelliteService.saveBatch(addUserSatList);
+        return CommonResponse.success("  ");
     }
 
     /**
@@ -185,7 +173,6 @@ public class UserSubscribeController {
         Map<String, String> userSubScribeMap = new HashMap<>();
         userParamMap.forEach((uId, paramList) -> {
             userSubScribeMap.put(uId.toString(), paramList.toString());
-
         });
         redisService.del(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM, userSubScribeMap);
@@ -273,7 +260,7 @@ public class UserSubscribeController {
     public CommonResponse<Object> querySubscribeInfo(String queryCondition, HttpServletRequest request) {
         QueryParamBO queryParamBO = JacksonUtil.parseObject(queryCondition, QueryParamBO.class);
         Long userId1 = Objects.requireNonNull(satUserFeignService.getUserInfo(StpUtil.getToken(request))).getId();
-        List<RUserRole> userRole = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId1).eq(RUserRole::getRoleId, 1).list();
+        boolean isAdmin = roleService.isAdmin(userId1);
         List<Long> userIds = queryParamBO.getUserIds();
         List<Long> satIds = queryParamBO.getSatelliteIds();
         List<Long> paramIds = queryParamBO.getParamIds();
@@ -282,7 +269,7 @@ public class UserSubscribeController {
             //首先判断目前登录的人员是否是管理员身份
             /*判断是否有卫星id*/
             if (null != satIds && satIds.size() > 0) {
-                if (userRole.size() > 0) {
+                if (isAdmin) {
                     //通过satId获取所有用户订阅
                     Map<Long, Map<Long, List<RUserSubscribe>>> userSubscribe = new HashMap<>();
                     if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
@@ -319,7 +306,7 @@ public class UserSubscribeController {
             } else {
                 Map<Long, Map<Long, List<RUserSubscribe>>> userSubscribeMap = new HashMap<>();
                 //如果是管理员登录,则查看其他用户的订阅信息,如果是普通用户,仅可以查看自己的订阅信息
-                if (userRole.size() > 0) {
+                if (isAdmin) {
                     if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                         for (Long userId : userIds) {
                             Map<Long, Map<Long, List<RUserSubscribe>>> maps = generateParamMap(userId);
@@ -337,7 +324,7 @@ public class UserSubscribeController {
             }
         } else if (queryParamBO.getQueryType() == 2) {
             /*用户订阅卫星信息*/
-            if (userRole.size() > 0) {
+            if (isAdmin) {
                 //管理员
                 if (CollectionUtil.isNotEmpty(userIds) && userIds.size() > 0) {
                     Map<Long, List<BSatellite>> userSatMap = new HashMap<>();
@@ -378,7 +365,7 @@ public class UserSubscribeController {
             /*查询卫星或参数被订阅情况,仅支持管理员操作*/
             /*卫星id不为空,但是paramId为空,仅查询卫星被订阅信息*/
             //此功能仅支持管理员操作
-            if (userRole.size() > 0) {
+            if (isAdmin) {
                 if (CollectionUtil.isNotEmpty(satIds) && satIds.size() > 0 && null == paramIds || paramIds.size() == 0) {
                     Map<Long, List<SUser>> satUserMap = new HashMap<>();
                     List<Long> satelliteIds = queryParamBO.getSatelliteIds();
@@ -682,22 +669,7 @@ public class UserSubscribeController {
     //用户有权限订阅的卫星list
     private List<BSatellite> getsatelliteByUserRole(HttpServletRequest request) {
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        List<RUserRole> userRoleList = userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).list();
-        List<BSatellite> satellites = new ArrayList<>();
-        if (userRoleList.size() > 0) {
-            userRoleList.forEach(userRole -> {
-//                BSatellite satellite = satelliteService.lambdaQuery().eq(null != userRole.getSatelliteId(), BSatellite::getId, userRole.getSatelliteId()).one();
-//                if (null != satellite) {
-//                    BConstellation constellation = constellationService.lambdaQuery().eq(BConstellation::getId, satellite.getConstellationId()).one();
-//                    satellite.setConstellation(constellation.getConstellationName());
-//                    satellites.add(satellite);
-//                }
-            });
-            satellites.stream().sorted(Comparator.comparing(BSatellite::getCnName)).collect(Collectors.toList());
-            return satellites;
-        } else {
-            return satellites;
-        }
+        return satelliteService.lambdaQuery().in(BSatellite::getId, userService.getSatelliteIds(userId)).list();
     }
 
     /**

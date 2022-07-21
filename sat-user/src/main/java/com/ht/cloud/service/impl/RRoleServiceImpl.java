@@ -1,12 +1,15 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RRoleMapper;
 import com.ht.cloud.entity.RRole;
 import com.ht.cloud.entity.RUserRole;
+import com.ht.cloud.entity.SRoleTemplate;
 import com.ht.cloud.service.IRRoleService;
 import com.ht.cloud.service.IRUserRoleService;
+import com.ht.cloud.service.ISRoleTemplateService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +35,9 @@ public class RRoleServiceImpl extends ServiceImpl<RRoleMapper, RRole> implements
     @Autowired
     private IRUserRoleService userRoleService;
 
+    @Autowired
+    private ISRoleTemplateService roleTemplateService;
+
     @Override
     public List<RRole> getRoleList() {
         return roleMapper.getRoleList();
@@ -52,6 +58,20 @@ public class RRoleServiceImpl extends ServiceImpl<RRoleMapper, RRole> implements
             }
         }
         return new HashSet<>();
+    }
+
+    @Override
+    public boolean isAdmin(Long userId) {
+        SRoleTemplate roleTemplate = roleTemplateService.lambdaQuery().eq(SRoleTemplate::getName, "管理员").one();
+        if (ObjectUtil.isEmpty(roleTemplate)) {
+            return false;
+        }
+        List<RRole> roleList = lambdaQuery().eq(RRole::getTemplateId, roleTemplate.getId()).list();
+        if (CollectionUtil.isNotEmpty(roleList)) {
+            List<RUserRole> userRoleList = this.userRoleService.lambdaQuery().eq(RUserRole::getUserId, userId).in(RUserRole::getRoleId, roleList.stream().map(item -> item.getId()).collect(Collectors.toList())).list();
+            return CollectionUtil.isNotEmpty(userRoleList);
+        }
+        return false;
     }
 
 }

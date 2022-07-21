@@ -32,7 +32,7 @@
 		    	  	 status = #{query.status}
 		        </if>
 		     </where>
-		order by username desc
+		order by id desc
 	</select>
 
 </mapper>

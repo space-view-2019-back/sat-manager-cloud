@@ -110,6 +110,8 @@ public class SMenu implements Serializable {
     @TableField(exist = false)
     private String code;
 
+    @TableField(exist = false)
+    private Boolean require;
 
     public SMenu(Long id, Long parentId, String name, String url, String code, Integer sort) {
         super();
