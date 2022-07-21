@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.google.common.collect.Lists;
@@ -216,6 +217,9 @@ public class PlanAndStatusController {
         }
         Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         Map<Long, BStation> stationMap = getStationInfo(satelliteIds, stationIds);
+        if(CollectionUtil.isEmpty(stationMap)){
+            return CommonResponse.success();
+        }
         List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getActualStartTime, BDataTransmissionTask::getActualEndTime, BDataTransmissionTask::getScheduledStartTime, BDataTransmissionTask::getScheduledEndTime)
                 .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
@@ -243,7 +247,10 @@ public class PlanAndStatusController {
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
-        return stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+       if(CollectionUtil.isEmpty(queryStaList)){
+           return null;
+       }
+       return stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
     }
 
     /**
@@ -270,6 +277,9 @@ public class PlanAndStatusController {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
         Map<Long, BStation> stationMap = getStationInfo(satelliteIds, stationIds);
+        if(CollectionUtil.isEmpty(stationMap)){
+            return CommonResponse.success();
+        }
         List<BDataTransmissionTask> dataTaskList = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getDatFileParseFlag)
                 .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
@@ -377,6 +387,9 @@ public class PlanAndStatusController {
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
+        if(CollectionUtil.isEmpty(queryStaList)){
+            return CommonResponse.success();
+        }
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
         Map<Long, String> providerMap = providerService.lambdaQuery().select(BProvider::getName, BProvider::getId).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e.getName()));
         Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
