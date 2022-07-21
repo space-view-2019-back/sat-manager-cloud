@@ -544,12 +544,25 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(assignInfo.getSatList())) {
             List<RUserPermission> addList = new ArrayList<>();
             //获取角色卫星ID
-            Set<String> allRoleParamSet = roleParamService.getAssignInfoByUserId(assignInfo.getUserId(), true, null);
+            Set<String> userSatSet = roleParamService.getAssignInfoByUserId(assignInfo.getUserId(), true, null);
             //卫星添加
             Map<Long, RUserPermission> satMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list().stream().collect(Collectors.toMap(k -> k.getSatelliteId(), k -> k));
+            satMap.forEach((key, item) -> {
+                String satKey = SystemGlobalConstant.SAT.concat(item.getSatelliteId().toString());
+                switch (item.getModifyType()) {
+                    case ADD:
+                        userSatSet.add(satKey);
+                        break;
+                    case REMOVE:
+                        userSatSet.remove(satKey);
+                        break;
+                    default:
+                }
+            });
             assignInfo.getSatList().forEach(satId -> {
                 String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
-                if (!allRoleParamSet.contains(satKey) && !satMap.containsKey(satId)) {
+                //用户有权限，不做操作
+                if (!userSatSet.contains(satKey)) {
                     addList.add(RUserPermission.builder()
                             .userId(assignInfo.getUserId())
                             .modifyType(UserPermissionModifyTypeEnum.ADD)
@@ -559,41 +572,50 @@ public class UserController {
                 }
             });
             Set<Long> moveSatId = new HashSet<>();
-            //卫星移除
-            allRoleParamSet.forEach(satKey -> {
+            userSatSet.forEach(satKey -> {
                 Long satId = Long.parseLong(satKey.replaceAll(SystemGlobalConstant.SAT, ""));
+                //存在卫星移除的情况
                 if (!assignInfo.getSatList().contains(satId)) {
-                    moveSatId.add(satId);
+                    RUserPermission userPermission = satMap.get(satId);
+                    //如果权限是自定义增加的，直接移除当前卫星所有自定义的信息
+                    if (ObjectUtil.isEmpty(userPermission) ||
+                            (ObjectUtil.isNotEmpty(userPermission) && UserPermissionModifyTypeEnum.ADD.equals(userPermission.getModifyType()))) {
+                        moveSatId.add(satId);
+                    }
                 }
             });
             if (CollectionUtil.isNotEmpty(moveSatId)) {
                 //全部移除掉
                 userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getSatelliteId, moveSatId).remove();
-                userRoleList.forEach(roleInfo -> {
-                    addList.add(RUserPermission.builder()
-                            .userId(assignInfo.getUserId())
-                            .modifyType(UserPermissionModifyTypeEnum.REMOVE)
-                            .satelliteId(roleInfo.getSatelliteId())
-                            .type(UserPermissionTypeEnum.SATELLITE)
-                            .typeDesc(roleInfo.getSatelliteId()).build());
-                });
-                Map<Long, RRole> roleMap = userRoleList.stream().filter(item -> moveSatId.contains(item.getSatelliteId())).collect(Collectors.toMap(RRole::getId, e -> e));
-                roleResourceService.lambdaQuery().in(RRoleResource::getRoleId, roleMap.keySet()).list().forEach(item -> {
-                    addList.add(RUserPermission.builder()
-                            .userId(assignInfo.getUserId())
-                            .modifyType(UserPermissionModifyTypeEnum.REMOVE)
-                            .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
-                            .type(UserPermissionTypeEnum.RESOURCE)
-                            .typeDesc(item.getResourceId()).build());
-                });
-                roleParamService.lambdaQuery().in(RRoleParam::getRoleId, roleMap.keySet()).list().forEach(item -> {
-                    addList.add(RUserPermission.builder()
-                            .userId(assignInfo.getUserId())
-                            .modifyType(UserPermissionModifyTypeEnum.REMOVE)
-                            .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
-                            .type(UserPermissionTypeEnum.PARAM)
-                            .typeDesc(item.getParamId()).build());
-                });
+                List<RRole> moveRoleList = userRoleList.stream().filter(item -> moveSatId.contains(item.getSatelliteId())).collect(Collectors.toList());
+                if (CollectionUtil.isNotEmpty(moveRoleList)) {
+                    moveRoleList.forEach(roleInfo -> {
+                        //包含移除的卫星ID
+                        addList.add(RUserPermission.builder()
+                                .userId(assignInfo.getUserId())
+                                .modifyType(UserPermissionModifyTypeEnum.REMOVE)
+                                .satelliteId(roleInfo.getSatelliteId())
+                                .type(UserPermissionTypeEnum.SATELLITE)
+                                .typeDesc(roleInfo.getSatelliteId()).build());
+                        Map<Long, RRole> roleMap = moveRoleList.stream().collect(Collectors.toMap(RRole::getId, e -> e));
+                        roleResourceService.lambdaQuery().in(RRoleResource::getRoleId, roleMap.keySet()).list().forEach(item -> {
+                            addList.add(RUserPermission.builder()
+                                    .userId(assignInfo.getUserId())
+                                    .modifyType(UserPermissionModifyTypeEnum.REMOVE)
+                                    .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
+                                    .type(UserPermissionTypeEnum.RESOURCE)
+                                    .typeDesc(item.getResourceId()).build());
+                        });
+                        roleParamService.lambdaQuery().in(RRoleParam::getRoleId, roleMap.keySet()).list().forEach(item -> {
+                            addList.add(RUserPermission.builder()
+                                    .userId(assignInfo.getUserId())
+                                    .modifyType(UserPermissionModifyTypeEnum.REMOVE)
+                                    .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
+                                    .type(UserPermissionTypeEnum.PARAM)
+                                    .typeDesc(item.getParamId()).build());
+                        });
+                    });
+                }
             }
             userPermissionService.saveBatch(addList);
         }

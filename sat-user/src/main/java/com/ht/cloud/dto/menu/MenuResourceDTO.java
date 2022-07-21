@@ -42,12 +42,14 @@ public class MenuResourceDTO {
      */
     @NotBlank(message = "资源接口不能为空")
     private String interfaceUrl;
-    
+
     /**
      * 资源显示顺序
      */
     @NotNull(message = "菜单显示顺序不能为空")
     @Min(value = 1, message = "顺序最小为1")
     private Integer sort;
-    
+
+    private boolean require = false;
+
 }
