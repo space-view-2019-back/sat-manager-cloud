@@ -58,46 +58,87 @@
     </select>
     
      <select id="queryParamRule" resultType="com.ht.cloud.entity.BParamRule">
-        select 
-			bpr.id ,
-	        <choose>
-	            <when test="query.fakeId != null">
-	                #{query.fakeId} as fake_id,
-	            </when>
-	            <otherwise>
-	                bpr.id / 1000 as fake_id,
-	            </otherwise>
-	        </choose>
-			bp.para_code,
-			bp.proc_id,
-			bp.proc_desc as paramProcDesc,
-			bp.para_name,
-			bpr.rule_type,
-			bpr.rule_desc,
-			bpr.error_range,
-			bpr.param_id,
-			bpr.is_associated,
-			bpr.associate_rule_id,
-			bpr.satellite_id,
-			bpr.status
-		from  b_param_rule bpr 
-		INNER JOIN b_param bp
-		on bp.id = bpr.param_id
-		<if test="query.name != null">
-			and bp.para_name like #{query.name}
-		</if>
-		<if test="query.code != null">
-			and bp.para_code like #{query.code}
-		</if>
-		where bpr.satellite_id = #{query.satelliteId}
-		<if test="query.ruleId != null">
-			and bpr.id in (${query.ruleId})
-		</if>
-		<if test="query.associateRuleId != null">
-			and bpr.associate_rule_id like #{query.associateRuleId}
-		</if>
-		order by bp.para_code desc
-		<!-- ${ew.customSqlSegment} -->
+         select tmp.* from (
+            select
+                bpr.id ,
+                <choose>
+                    <when test="query.fakeId != null">
+                        #{query.fakeId} as fake_id,
+                    </when>
+                    <otherwise>
+                        bpr.id / 1000 as fake_id,
+                    </otherwise>
+                </choose>
+                bp.para_code,
+                bp.proc_id,
+                bp.proc_desc as paramProcDesc,
+                bp.para_name,
+                bpr.rule_type,
+                bpr.rule_desc,
+                bpr.error_range,
+                bpr.param_id,
+                bpr.is_associated,
+                bpr.associate_rule_id,
+                bpr.satellite_id,
+                bpr.status
+            from  b_param_rule bpr
+            INNER JOIN b_param bp
+            on bp.id = bpr.param_id
+            <if test="query.name != null">
+                and bp.para_name like #{query.name}
+            </if>
+            <if test="query.code != null">
+                and bp.para_code like #{query.code}
+            </if>
+            where bpr.satellite_id = #{query.satelliteId}
+            <if test="query.ruleId != null">
+                and bpr.id in (${query.ruleId})
+            </if>
+            <if test="query.associateRuleId != null">
+                and bpr.associate_rule_id like #{query.associateRuleId}
+            </if>
+
+            union all
+
+             select
+             bpr.id ,
+             <choose>
+                 <when test="query.fakeId != null">
+                     #{query.fakeId} as fake_id,
+                 </when>
+                 <otherwise>
+                     bpr.id / 1000 as fake_id,
+                 </otherwise>
+             </choose>
+             bp.para_code,
+             0 as proc_id,
+             '' as paramProcDesc,
+             bp.para_name,
+             bpr.rule_type,
+             bpr.rule_desc,
+             bpr.error_range,
+             bpr.param_id,
+             bpr.is_associated,
+             bpr.associate_rule_id,
+             bpr.satellite_id,
+             bpr.status
+             from  b_param_rule bpr
+             INNER JOIN b_customized_param bp
+             on bp.id = bpr.param_id
+             <if test="query.name != null">
+                 and bp.para_name like #{query.name}
+             </if>
+             <if test="query.code != null">
+                 and bp.para_code like #{query.code}
+             </if>
+             where bpr.satellite_id = #{query.satelliteId}
+             <if test="query.ruleId != null">
+                 and bpr.id in (${query.ruleId})
+             </if>
+             <if test="query.associateRuleId != null">
+                 and bpr.associate_rule_id like #{query.associateRuleId}
+             </if>
+         ) tmp  order by tmp.para_code desc
     </select>
     
 </mapper>

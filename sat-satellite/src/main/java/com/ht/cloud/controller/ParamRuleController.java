@@ -45,6 +45,8 @@ public class ParamRuleController {
     @Autowired
     private IBParamService paramService;
     @Autowired
+    private IBCustomizedParamService customizedParamService;
+    @Autowired
     private IRedisService redisService;
     @Autowired
     private IRUserSubscribeService subscribeService;
@@ -80,7 +82,11 @@ public class ParamRuleController {
         }
         BParam cachParam = paramService.getById(bParamRule.getParamId());
         if (ObjectUtil.isEmpty(cachParam)) {
-            return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
+            BCustomizedParam customizedParam = customizedParamService.getById(bParamRule.getParamId());
+            if (ObjectUtil.isEmpty(customizedParam)) {
+                return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
+            }
+            cachParam =  BParam.convertBCustomizedParam(customizedParam);
         }
         result = checkParamRule(bParamRule);
         if (!result.isStatus()) {
@@ -98,7 +104,10 @@ public class ParamRuleController {
                 for (BParamRule associateRule : bParamRule.getAssociateRules()) {
                     BParam checkParam = paramService.getById(associateRule.getParamId());
                     if (ObjectUtil.isEmpty(checkParam)) {
-                        return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
+                        BCustomizedParam customizedParam = customizedParamService.getById(associateRule.getParamId());
+                        if (ObjectUtil.isEmpty(customizedParam)) {
+                            return CommonResponse.error(associateRule.getParaCode() + " 不存在，请检查....");
+                        }
                     }
                     result = checkParamRule(associateRule);
                     if (!result.isStatus()) {
@@ -321,7 +330,7 @@ public class ParamRuleController {
     }
 
     /**
-     * @param satMap
+     * @param satId
      * @return
      */
     private CommonResponse<String> validateSatelliteStatus(Long satId) {
