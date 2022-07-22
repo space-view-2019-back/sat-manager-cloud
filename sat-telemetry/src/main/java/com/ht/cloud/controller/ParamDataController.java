@@ -12,11 +12,18 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
@@ -48,27 +55,32 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/paramData")
 public class ParamDataController {
+    @Autowired
+    private IBParamService paramService;
 
     @Autowired
-    IBParamService paramService;
+    private IBSatelliteService satelliteService;
 
     @Autowired
-    IBSatelliteService satelliteService;
+    private IBParamDataService paramDataService;
 
     @Autowired
-    IBParamDataService paramDataService;
+    private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
-    IBTelemetryPlanService telemetryPlanService;
+    private InstructionFeignService instructionFeignService;
 
     @Autowired
-    InstructionFeignService instructionFeignService;
+    private ITDBParamDataService tdParamDataService;
 
     @Autowired
-    ITDBParamDataService tdParamDataService;
+    private IBCustomizedPackageService customizedPackageService;
 
     @Autowired
-    IRedisService redisService;
+    private IBCustomizedParamService customizedParamService;
+
+    @Autowired
+    private IRedisService redisService;
 
     /**
      * 获取参数的最新数据
@@ -773,6 +785,78 @@ public class ParamDataController {
                 .eq(BParamData::getTelemetryPlanId, planId)
                 .remove();
         return CommonResponse.success();
+    }
+
+    /**
+     * 解析协议类型自定义包
+     *
+     * @param satelliteId 卫星id
+     * @param packageName 自定义包名称
+     * @param packageData 自定义包数据（Hex）
+     * @param planId      圈次id
+     */
+    @RequestMapping("/handleCustomizedPackage")
+    public void handleCustomizedPackage(Long satelliteId, String packageName, String packageData, Long planId) {
+        BSatellite satellite = this.satelliteService.getById(satelliteId);
+
+        /* 查询自定义包 */
+        BCustomizedPackage customizedPackage = this.customizedPackageService.lambdaQuery()
+                .eq(BCustomizedPackage::getSatelliteId, satelliteId)
+                .eq(BCustomizedPackage::getPkgDesc, packageName)
+                .one();
+
+        /* 校验自定义包timeConfig字段 */
+        if (ObjectUtil.isNull(customizedPackage.getTimeConfigObj())) {
+            throw new RuntimeException("自定义包timeConfig字段为空或格式错误！");
+        }
+
+        /* 根据自定义包查询包内自定义参 */
+        List<BCustomizedParam> customizedParams = this.customizedParamService.lambdaQuery()
+                .eq(BCustomizedParam::getCustomizedPackageId, customizedPackage.getId())
+                .eq(BCustomizedParam::getHandleType, CustomizedParamHandleTypeEnum.PROTOCOL)
+                .orderByAsc(BCustomizedParam::getParaCode)
+                .list();
+
+        /* 解析自定义包 */
+        LocalDateTime now = LocalDateTime.now();
+
+        List<BParamData> paramDatas = new ArrayList<>();
+        customizedParams.forEach(customizedParam -> {
+            BCustomizedPackage.TimeConfig timeConfigObj = customizedPackage.getTimeConfigObj();
+            try {
+                String second = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getSecondLen(), timeConfigObj.getSecondOffset(), timeConfigObj.getSecondMask());
+                String millisecond = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getMillisecondLen(), timeConfigObj.getMillisecondOffset(), timeConfigObj.getMillisecondMask());
+                /* 获取当前星时 */
+                LocalDateTime satelliteTime = timeConfigObj.getBaseTime()
+                        .plusSeconds(Long.parseLong(second, 16))
+                        .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
+
+                /* 生成遥测参数数据配置 */
+                ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                        false, satelliteTime, now, now, planId,
+                        false, false, true,
+                        ObjectUtil.isNull(customizedParam.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL
+                );
+
+                /* 解析协议类型自定义参数 */
+                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam, packageData, NumberSystemEnum.HEX, paramDataConfig);
+                BParamData paramData = protocolParam.unpack();
+                paramDatas.add(paramData);
+
+                /* 缓存数据 */
+                CacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
+
+                /* 发送数据到MQ */
+                HealthCheckMessageBO healthCheckMessage = new HealthCheckMessageBO();
+                healthCheckMessage.setSatelliteId(satelliteId);
+                healthCheckMessage.setParamDataList(Collections.singletonList(paramData));
+                healthCheckMessage.setSatelliteTime(satelliteTime);
+                healthCheckMessage.setFrameInsertTime(now);
+                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, healthCheckMessage);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
     }
 
     /**

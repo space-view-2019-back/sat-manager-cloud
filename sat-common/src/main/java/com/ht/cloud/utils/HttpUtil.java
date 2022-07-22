@@ -65,7 +65,7 @@ public class HttpUtil extends cn.hutool.http.HttpUtil {
         }
 
         /* 处理void类型响应 */
-        if (ObjectUtil.isNull(response)) {
+        if (StrUtil.isEmpty(response)) {
             return null;
         }
 

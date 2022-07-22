@@ -248,6 +248,28 @@ public class CalculateUtil {
     }
 
     /**
+     * 计算累加校验和
+     *
+     * @param hexData 计算内容，十六进制
+     */
+    public static String getSumForHex(String hexData) {
+        int len = hexData.length();
+
+        int index = 0;
+        int total = 0;
+        while (index < len) {
+            // 按字节累加
+            String s = hexData.substring(index, index + 2);
+            total += Integer.parseInt(s, 16);
+            index += 2;
+        }
+
+        /*取低1字节*/
+        int mod = total & 0xFF;
+        return HexUtil.toFixedLengthHexString(mod, 2);
+    }
+
+    /**
      * 根据2对xy求解出y=kx+b中的k和b
      */
     public static double[] getConstantsFromLinearEquation(double x1, double y1, double x2, double y2) {

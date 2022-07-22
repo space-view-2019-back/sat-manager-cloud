@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
@@ -90,17 +91,18 @@ public class ProtocolParam {
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
-     * @param satellite       对应卫星
-     * @param customizedParam 用户自定义解析参数
-     * @param packageData     遥测包数据
-     * @param paramDataConfig 生成BParamData对象的配置
+     * @param satellite         对应卫星
+     * @param customizedParam   用户自定义解析参数
+     * @param packageData       遥测包数据
+     * @param packageDataSystem 遥测包进制类型
+     * @param paramDataConfig   生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, NumberSystemEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
         /* 将BCustomizedParam转换为BParam */
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
         /* 构建ProtocolParam */
-        ProtocolParam protocolParam = make(satellite, param, packageData, paramDataConfig);
+        ProtocolParam protocolParam = make(satellite, param, packageData, packageDataSystem, paramDataConfig);
         protocolParam.setCustomizedParam(customizedParam);
         return protocolParam;
     }
@@ -108,19 +110,31 @@ public class ProtocolParam {
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
-     * @param satellite       对应卫星
-     * @param packageData     遥测包数据
-     * @param param           遥测参数
-     * @param paramDataConfig 生成BParamData对象的配置
+     * @param satellite         对应卫星
+     * @param packageData       遥测包数据
+     * @param param             遥测参数
+     * @param packageDataSystem 遥测包进制类型
+     * @param paramDataConfig   生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param, String packageData, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BParam param, String packageData, NumberSystemEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
         /* 提取rawValue */
         String rawValue;
+        Integer paraLen = param.getParaLen();
+        Integer paraOffset = param.getParaOffset();
+        String paraMask = param.getParaMask();
         try {
-            rawValue = getRawValue(packageData, 2, param.getParaLen(), param.getParaOffset(), param.getParaMask());
+            rawValue = extractRawValue(packageData, packageDataSystem, paraLen, paraOffset, paraMask);
+        } catch (NumberFormatException e) {
+            // 补全报错讯息
+            throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取位置超出遥测包长度！请检查参数规则是否正确！paraLen：[%s],paraOffset：[%s]，paraMask：[%s]",
+                    satellite.getCnName(), param.getParaCode(),
+                    paraLen, paraOffset, paraMask));
         } catch (Exception e) {
             // 补全报错讯息
-            throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satellite.getCnName(), param.getParaCode(), e.getMessage()));
+            throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取异常！paraLen：[%s],paraOffset：[%s]，paraMask：[%s]，原因：[%s]",
+                    satellite.getCnName(), param.getParaCode(),
+                    paraLen, paraOffset, paraMask,
+                    e.getMessage()));
         }
 
         /* 构造ProtocolParam */
@@ -187,26 +201,26 @@ public class ProtocolParam {
     /**
      * 获取参数二进制源码值
      *
-     * @param data     原始数据
-     * @param dataType 1-二进制 2-十六进制
-     * @param param    遥测参数
+     * @param data           原始数据
+     * @param dataSystemType 数据进制类型
+     * @param param          遥测参数
      * @return 源码值（十六进制）
      */
-    public static String getRawValue(String data, Integer dataType, BParam param) throws Exception {
-        return getRawValue(data, dataType, param.getParaLen(), param.getParaOffset(), param.getParaMask());
+    public static String extractRawValue(String data, NumberSystemEnum dataSystemType, BParam param) throws Exception {
+        return extractRawValue(data, dataSystemType, param.getParaLen(), param.getParaOffset(), param.getParaMask());
     }
 
     /**
      * 获取参数二进制源码值
      *
-     * @param data       原始数据
-     * @param dataType   1-二进制 2-十六进制
-     * @param paraLen    参数字节长度
-     * @param paraOffset 参数字节偏移量
-     * @param paraMask   参数掩码值
+     * @param data           原始数据
+     * @param dataSystemType 数据进制类型
+     * @param paraLen        参数字节长度
+     * @param paraOffset     参数字节偏移量
+     * @param paraMask       参数掩码值
      * @return 源码值（十六进制）
      */
-    public static String getRawValue(String data, Integer dataType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
+    public static String extractRawValue(String data, NumberSystemEnum dataSystemType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
         if (paraLen == 0 || StrUtil.isEmpty(paraMask)) {
             throw new RuntimeException(String.format(
                     "paraLen不能为0，且paraMask不能为空！[paraLen:%s，paraMask:%s]",
@@ -218,25 +232,19 @@ public class ProtocolParam {
         int paraMaskLength = paraMask.length();
 
         /* 根据值和掩码得出值 */
-        String rawValue = null;
-        if (dataType.equals(1)) {
-            rawValue = StrUtil.subWithLength(data, paraOffset << 3, paraLen << 3);
-        } else if (dataType.equals(2)) {
-            rawValue = StrUtil.subWithLength(data, paraOffset << 1, paraLen << 1);
-        }
-
-        if (StrUtil.isEmpty(rawValue)) {
-            throw new RuntimeException(String.format(
-                    "截取源码错误，请检查参数解析规则！[data:%s，paraLen:%s，paraOffset:%s，paraMask:%s]",
-                    data, paraLen, paraOffset, paraMask));
-        }
-
+        String rawValue;
         Long rawValueLong = null;
-        if (dataType.equals(1)) {
-            rawValueLong = Long.parseLong(rawValue, 2);
-        } else if (dataType.equals(2)) {
-            rawValueLong = Long.parseLong(rawValue, 16);
+        switch (dataSystemType) {
+            case BIN:
+                rawValue = StrUtil.subWithLength(data, paraOffset << 3, paraLen << 3);
+                rawValueLong = Long.parseLong(rawValue, 2);
+                break;
+            case HEX:
+                rawValue = StrUtil.subWithLength(data, paraOffset << 1, paraLen << 1);
+                rawValueLong = Long.parseLong(rawValue, 16);
+                break;
         }
+
         Long paraMaskLong = Long.parseLong(paraMask, 16);
         long tempResultLong = rawValueLong & paraMaskLong;
 
