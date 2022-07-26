@@ -113,10 +113,9 @@ public class UserApplicationController {
                     satSet.add(Long.parseLong(idInfo[1]));
                     idSet.add(Long.parseLong(idInfo[2]));
                 });
-        if(CollectionUtil.isNotEmpty(idSet)){
+        if(CollectionUtil.isEmpty(idSet)){
             return CommonResponse.error("必须选中申请参数");
         }
-
         switch (dto.getApplyType()) {
             case ROLE:
                 checkCount = rRoleService.lambdaQuery().in(RRole::getId, idSet).count();
@@ -242,7 +241,7 @@ public class UserApplicationController {
                             addParamlist.add(RUserPermission.builder()
                                     .modifyType(UserPermissionModifyTypeEnum.ADD)
                                     .satelliteId(item.getSatelliteId())
-                                    .typeDesc(null).userId(appData.getApplyUserId())
+                                    .typeDesc(item.getResourceId()).userId(appData.getApplyUserId())
                                     .type(item.isCustomized() ? UserPermissionTypeEnum.CUSTOMIZED_PARAM : UserPermissionTypeEnum.PARAM)
                                     .build());
                         });
@@ -250,7 +249,7 @@ public class UserApplicationController {
                             addParamlist.add(RUserPermission.builder()
                                     .modifyType(UserPermissionModifyTypeEnum.ADD)
                                     .satelliteId(item.getSatelliteId())
-                                    .typeDesc( item.getResourceId())
+                                    .typeDesc(null)
                                     .userId(appData.getApplyUserId())
                                     .type(UserPermissionTypeEnum.SATELLITE)
                                     .build());
