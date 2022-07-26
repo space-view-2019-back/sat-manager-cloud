@@ -146,6 +146,15 @@ public class UserController {
         return CommonResponse.success(tokenMap);
     }
 
+
+    @PostMapping(value = "/asyncRefreshPermission")
+    public CommonResponse<?> asyncRefreshPermission(Long userId){
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            refreshPermission(userId);
+        });
+       return CommonResponse.success();
+    }
+
     /**
      * 刷新用户权限
      */
@@ -488,7 +497,7 @@ public class UserController {
             });
             userRoleService.lambdaUpdate().eq(RUserRole::getUserId, assignInfo.getUserId()).in(RUserRole::getRoleId, removeIdSet).remove();
         }
-        refreshPermission(assignInfo.getUserId());
+        asyncRefreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 
@@ -527,13 +536,13 @@ public class UserController {
         List<RRole> userRoleList = roleService.getRoleAssignInfo(assignInfo.getUserId());
         Set<String> roleParamSet = roleParamService.getAssignByRRoleIds(userRoleList.stream().map(item -> item.getId()).collect(Collectors.toList()));
         Set<Long> remvoeIdSet = new HashSet<>();
-        Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.PARAM).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_ID_FMT, k.getSatelliteId(), k.getTypeDesc()), k -> k));
+        Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getType, Arrays.asList(UserPermissionTypeEnum.PARAM,UserPermissionTypeEnum.CUSTOMIZED_PARAM)).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, k.getSatelliteId(), k.getTypeDesc(),UserPermissionTypeEnum.CUSTOMIZED_PARAM.equals(k.getType())), k -> k));
         //添加
         if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
                 //如果用户存在自定义移除的情况,只需要移除限制数据
-                checkUserPermission(roleParamSet, UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.REMOVE);
+                checkUserPermission(roleParamSet,  Boolean.valueOf(item.split("_")[3])  ? UserPermissionTypeEnum.CUSTOMIZED_PARAM:UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.REMOVE);
             });
             userPermissionService.saveBatch(addList);
         }
@@ -541,7 +550,7 @@ public class UserController {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
                 //如果用户存在自定义移除的情况,只需要移除限制数据
-                checkUserPermission(roleParamSet, UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.ADD);
+                checkUserPermission(roleParamSet, Boolean.valueOf(item.split("_")[3])  ? UserPermissionTypeEnum.CUSTOMIZED_PARAM:UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.ADD);
             });
             userPermissionService.saveBatch(addList);
         }
@@ -626,7 +635,7 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
             userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
         }
-        refreshPermission(assignInfo.getUserId());
+        asyncRefreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 
@@ -645,7 +654,7 @@ public class UserController {
         List<RRole> userRoleList = roleService.getRoleAssignInfo(assignInfo.getUserId());
         Set<String> roleResourceSet = roleResourceService.getAssignByRRoleIds(userRoleList.stream().map(item -> item.getId()).collect(Collectors.toList()));
         Set<Long> remvoeIdSet = new HashSet<>();
-        Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.RESOURCE).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_ID_FMT, k.getSatelliteId(), k.getTypeDesc()), k -> k));
+        Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.RESOURCE).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, k.getSatelliteId(), k.getTypeDesc()), k -> k));
         //添加
         if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
             List<RUserPermission> addList = new ArrayList<>();
@@ -666,7 +675,7 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(remvoeIdSet)) {
             userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getId, remvoeIdSet).remove();
         }
-        refreshPermission(assignInfo.getUserId());
+        asyncRefreshPermission(assignInfo.getUserId());
         return CommonResponse.success();
     }
 
@@ -752,18 +761,21 @@ public class UserController {
                 .stream()
                 .map(RUserSubscribe::getParamId)
                 .collect(Collectors.toSet());
+        Set<String> paramsPckSet = new HashSet<>();
+        Set<Long> cusPckSet = new HashSet<>();
         for (BParam param : params) {
-            Long id = param.getId();
-            if (userSubscribes.contains(id)) {
-                param.setIsSubscribed(true);
-            } else {
-                param.setIsSubscribed(false);
+            param.setIsSubscribed(userSubscribes.contains(param.getId()));
+            paramsPckSet.add(param.getParaCode().substring(0,2));
+            if(ObjectUtil.isNotEmpty(param.getCustomizedParam())){
+                cusPckSet.add(param.getCustomizedParam().getCustomizedPackageId());
             }
         }
-        final List<BPackage> allPackages = this.packageService.list();
-        customizedPackageService.lambdaQuery().eq(BCustomizedPackage::getUserId,user.getId()).in(BCustomizedPackage::getSatelliteId,userSatList).list().forEach(item->{
+        final List<BPackage> allPackages = this.packageService.list().stream().filter(item->paramsPckSet.contains(item.getPackageCode())).collect(Collectors.toList());
+
+        customizedPackageService.lambdaQuery().eq(BCustomizedPackage::getUserId,user.getId()).in(BCustomizedPackage::getSatelliteId,userSatList).or(CollectionUtil.isNotEmpty(cusPckSet), cus->cus.in(BCustomizedPackage::getId,cusPckSet)).list().forEach(item->{
             allPackages.add(BPackage.convertBCustomizedPackage(item));
         });
+
         List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, user.getId()).in(BCustomizedParam::getSatelliteId, userSatList).list();
         for (BCustomizedParam item : customizedParamList) {
             params.add(BParam.convertBCustomizedParam(item));
@@ -812,7 +824,6 @@ public class UserController {
             packList.forEach(item->{
                 String pckCode = item.substring(2);
                 sortedPkgNameBParamsMap.put(pckCode,pkgNameBParamsMap.get(pckCode));
-
             });
             result.put(satId, sortedPkgNameBParamsMap);
         });

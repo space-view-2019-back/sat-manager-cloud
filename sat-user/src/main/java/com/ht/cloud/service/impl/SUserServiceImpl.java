@@ -52,6 +52,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     private IBParamService paramService;
 
     @Autowired
+    private IBCustomizedParamService customizedParamService;
+
+    @Autowired
     private SUserMapper userMapper;
 
     @Override
@@ -322,34 +325,54 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         if (CollectionUtil.isEmpty(roleIds)) {
             return new ArrayList<>();
         }
-        /* 查询角色参数 */
-        Set<Long> paramIds = roleParamService.lambdaQuery()
+
+        List<RRoleParam> roleParamList = roleParamService.lambdaQuery()
                 .in(RRoleParam::getRoleId, roleIds)
-                .list()
-                .stream()
+                .list();
+
+        /* 查询角色系统参数 */
+        Set<Long> paramIds = roleParamList.stream().filter(item -> !item.isCustomized())
+                .map(RRoleParam::getParamId)
+                .collect(Collectors.toSet());
+        /* 查询角色自定义参数 */
+        Set<Long> cusParamIds = roleParamList.stream().filter(item -> item.isCustomized())
                 .map(RRoleParam::getParamId)
                 .collect(Collectors.toSet());
 
         /* 查询用户申请的参数 */
         userPermissionService.lambdaQuery()
                 .eq(RUserPermission::getUserId, userId)
-                .eq(RUserPermission::getType, UserPermissionTypeEnum.PARAM)
+                .in(RUserPermission::getType, Arrays.asList(UserPermissionTypeEnum.PARAM,UserPermissionTypeEnum.CUSTOMIZED_PARAM))
                 .list()
                 .forEach(item -> {
+                    boolean isParam = UserPermissionTypeEnum.PARAM.equals(item.getType());
                     switch (item.getModifyType()) {
                         case ADD:
-                            paramIds.add(item.getSatelliteId());
+                            if (isParam) {
+                                paramIds.add(item.getTypeDesc());
+                            } else {
+                                cusParamIds.add(item.getTypeDesc());
+                            }
                             break;
                         case REMOVE:
-                            paramIds.remove(item.getSatelliteId());
+                            if (isParam) {
+                                paramIds.remove(item.getTypeDesc());
+                            } else {
+                                cusParamIds.remove(item.getTypeDesc());
+                            }
                             break;
                         default:
                     }
                 });
-
-        return paramService.lambdaQuery()
+        List<BParam> paramList = paramService.lambdaQuery()
                 .in(BParam::getId, paramIds)
                 .list();
+        if(CollectionUtil.isNotEmpty(cusParamIds)){
+            customizedParamService.lambdaQuery().in(BCustomizedParam::getId, cusParamIds).list().forEach(item -> {
+                paramList.add(BParam.convertBCustomizedParam(item));
+            });
+        }
+        return paramList;
     }
 
     @Override

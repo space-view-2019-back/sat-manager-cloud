@@ -48,5 +48,8 @@ public class RPermissionApplicationDetail implements Serializable {
      */
     private Long satelliteId;
 
-
+    /**
+     * 是否为自定义参数
+     */
+    private boolean customized;
 }

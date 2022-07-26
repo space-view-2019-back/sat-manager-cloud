@@ -21,8 +21,10 @@ public interface RUserPermissionMapper extends BaseMapper<RUserPermission> {
             + "select * from r_user_permission where user_id in"
             + " <foreach collection='userIds' item='id' open='(' separator=',' close=')'> "
             + " #{id}"
-            + " </foreach>"
-            + "and type = #{type}"
+            + " </foreach>" +
+            "and type in" +
+            "<foreach collection='types' item='id' open='(' separator=',' close=')'> #{id}" +
+            "</foreach>"
             + " <if test='null != satIds'>"
             + " and satellite_id in  "
             + " <foreach collection='satIds' item='id' open='(' separator=',' close=')'>"
@@ -30,6 +32,6 @@ public interface RUserPermissionMapper extends BaseMapper<RUserPermission> {
             + "</foreach> "
             + "</if> "
             + "</script>"})
-    List<RUserPermission> getAssignInfoByUserId(@Param("userIds") List<Long> userIds, @Param("type") Integer type, @Param("satIds") List<Long> satIds);
+    List<RUserPermission> getAssignInfoByUserId(@Param("userIds") List<Long> userIds, @Param("types") List<Integer > types , @Param("satIds") List<Long> satIds);
 
 }

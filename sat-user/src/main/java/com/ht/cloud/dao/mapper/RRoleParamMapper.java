@@ -20,7 +20,7 @@ import java.util.Set;
 public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
 
 
-    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
+    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id || '_' || rrp.customized"
             + " FROM  r_role rr"
             + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
             + "WHERE rr.template_id in" +
@@ -28,17 +28,17 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
             "and rrp.param_id is not null </script>")
     List<String> getAssignInfoByRoleIds(@Param("roleIds") List<Long> roleIds);
 
-    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id"
+    @Select("<script> SELECT 'P_' || rr.satellite_id || '_' || rrp.param_id || '_' || rrp.customized"
             + " FROM  r_role rr"
             + "    INNER JOIN r_role_param rrp ON rrp.role_id = rr.ID "
             + "WHERE rr.id in" +
             "<foreach collection='roleIds' item='id' open='(' separator=',' close=')'> #{id} </foreach>" +
-            "</script>")
+            " and rrp.param_id is not null </script>")
     Set<String> getAssignByRRoleIds(@Param("roleIds") List<Long> roleIds);
 
 
     @Select({"<script> SELECT case when rrp.param_id  is not null then "
-            + " 'P_' || rrp.satellite_id || '_' || rrp.param_id "
+            + " 'P_' || rrp.satellite_id || '_' || rrp.param_id || '_' || rrp.customized"
             + " else  'SAT' || rrp.satellite_id  end "
             + " from  r_role_param rrp where  "
             + " rrp.role_id in ( select role_id from r_user_role where user_id = #{userId} and status = 1)"

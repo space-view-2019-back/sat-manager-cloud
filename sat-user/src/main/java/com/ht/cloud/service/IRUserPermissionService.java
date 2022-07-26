@@ -18,7 +18,8 @@ public interface IRUserPermissionService extends IService<RUserPermission> {
 
     List<RUserPermission> getAssignInfoByUserId(Long userId, UserPermissionTypeEnum type, List<Long> satIds);
 
-
     List<RUserPermission> getAssignInfoByUserId(List<Long> userId, UserPermissionTypeEnum type, List<Long> satIds);
+
+    List<RUserPermission> getAssignInfoByUserId(List<Long> userId, List<UserPermissionTypeEnum> types, List<Long> satIds);
 
 }

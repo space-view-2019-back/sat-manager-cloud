@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -34,7 +35,13 @@ public class RUserPermissionServiceImpl extends ServiceImpl<RUserPermissionMappe
     @Override
     public List<RUserPermission> getAssignInfoByUserId(List<Long> userIds, UserPermissionTypeEnum type,
                                                        List<Long> satIds) {
-        return userPermissionMapper.getAssignInfoByUserId(userIds, type.getType(), satIds);
+        return getAssignInfoByUserId(userIds, Arrays.asList(type), satIds);
+    }
+
+    @Override
+    public List<RUserPermission> getAssignInfoByUserId(List<Long> userIds,List<UserPermissionTypeEnum>  types,
+                                                       List<Long> satIds) {
+        return userPermissionMapper.getAssignInfoByUserId(userIds, types.stream().map(item->item.getType()).collect(Collectors.toList()), satIds);
     }
 
 }

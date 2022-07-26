@@ -11,10 +11,7 @@ import com.ht.cloud.dto.permission.ApplyPermissionDTO;
 import com.ht.cloud.dto.permission.QueryUserPermissionDTO;
 import com.ht.cloud.dto.permission.ShowApplyPermissionDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.PermissionApplyStatusEnum;
-import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
-import com.ht.cloud.enums.UserPermissionTypeEnum;
-import com.ht.cloud.enums.UserStatusEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatUserFeignService;
 import com.ht.cloud.utils.StpUtil;
@@ -87,6 +84,12 @@ public class UserApplicationController {
     @Autowired
     private UserController userController;
 
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
+
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
+
     /**
      * 用户申请 角色/资源/参数
      *
@@ -147,16 +150,22 @@ public class UserApplicationController {
                     ety.setPermissionApplicationId(perApp.getId());
                     ety.setSatelliteId(Long.parseLong(idInfo[1]));
                     ety.setResourceId(Long.parseLong(idInfo[2]));
+                    if(PermissionApplyTypeEnum.PARAM_SATELLITE.equals(dto.getApplyType()) && idInfo.length == 4){
+                        ety.setCustomized(Boolean.valueOf(idInfo[3]));
+                    }
                     addEtyList.add(ety);
                     satList.add(ety.getSatelliteId());
                 });
         if (CollectionUtil.isNotEmpty(satList)) {
+            Set<Long> userSatSet =  userService.getSatelliteIds(userId);
             satList.forEach(item -> {
-                RPermissionApplicationDetail ety = new RPermissionApplicationDetail();
-                ety.setPermissionApplicationId(perApp.getId());
-                ety.setResourceId(item);
-                ety.setSatelliteId(item);
-                addEtyList.add(ety);
+                if(!userSatSet.contains(item)){
+                    RPermissionApplicationDetail ety = new RPermissionApplicationDetail();
+                    ety.setPermissionApplicationId(perApp.getId());
+                    ety.setResourceId(item);
+                    ety.setSatelliteId(item);
+                    addEtyList.add(ety);
+                }
             });
         }
         permissionApplicationDetailService.saveBatch(addEtyList);
@@ -185,8 +194,8 @@ public class UserApplicationController {
      * @param request
      * @return
      */
-    @PostMapping("/queryAllUserList")
-    public CommonResponse<?> queryAllUserList(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
+    @PostMapping("/queryUserApplyPermissionList")
+    public CommonResponse<?> queryUserApplyPermissionList(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
         return CommonResponse.success(permissionApplicationService.queryUserApplyPermission(query));
     }
 
@@ -219,7 +228,7 @@ public class UserApplicationController {
             List<Long> approveList = query.getApplyList().stream().filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).map(item -> Long.parseLong(item.split("_")[2])).collect(Collectors.toList());
             if (CollectionUtil.isNotEmpty(approveList)) {
                 List<RPermissionApplicationDetail> dtlList = permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, query.getApplyId())
-                        .in(RPermissionApplicationDetail::getId, approveList).list();
+                        .in(RPermissionApplicationDetail::getId, approveList).or().list();
                 Set<Long> satList = dtlList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet());
                 List<RPermissionApplicationDetail> satDtlList = permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, query.getApplyId())
                         .in(RPermissionApplicationDetail::getResourceId, satList).isNull(RPermissionApplicationDetail::getStatus).list();
@@ -227,12 +236,21 @@ public class UserApplicationController {
                     case PARAM_SATELLITE:
                         List<RUserPermission> addParamlist = new ArrayList<>();
                         dtlList.forEach(item -> {
-                            boolean isParam = true;
-                            addParamlist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
+                            addParamlist.add(RUserPermission.builder()
+                                    .modifyType(UserPermissionModifyTypeEnum.ADD)
+                                    .satelliteId(item.getSatelliteId())
+                                    .typeDesc(null).userId(appData.getApplyUserId())
+                                    .type(item.isCustomized() ? UserPermissionTypeEnum.CUSTOMIZED_PARAM : UserPermissionTypeEnum.PARAM)
+                                    .build());
                         });
                         satDtlList.forEach(item -> {
-                            boolean isParam = false;
-                            addParamlist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(!isParam ? null : item.getResourceId()).userId(appData.getApplyUserId()).type(!isParam ? UserPermissionTypeEnum.SATELLITE : UserPermissionTypeEnum.PARAM).build());
+                            addParamlist.add(RUserPermission.builder()
+                                    .modifyType(UserPermissionModifyTypeEnum.ADD)
+                                    .satelliteId(item.getSatelliteId())
+                                    .typeDesc( item.getResourceId())
+                                    .userId(appData.getApplyUserId())
+                                    .type(UserPermissionTypeEnum.SATELLITE)
+                                    .build());
                             approveList.add(item.getId());
                         });
                         userPermissionService.saveBatch(addParamlist);
@@ -263,7 +281,7 @@ public class UserApplicationController {
         appData.setHandleDesc(query.getDescription());
         appData.setHandleStatus(query.getStatus());
         permissionApplicationService.updateById(appData);
-        userController.refreshPermission(appData.getApplyUserId());
+        userController.asyncRefreshPermission(appData.getApplyUserId());
         return CommonResponse.success();
     }
 
@@ -287,7 +305,6 @@ public class UserApplicationController {
         return CommonResponse.success();
     }
 
-
     private void putUserParamsInfo(Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
         List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);
         //拿自定义的角色参数
@@ -296,7 +313,7 @@ public class UserApplicationController {
                     if (UserPermissionModifyTypeEnum.ADD.equals(modifyType)) {
                         perList.forEach(perInfo -> {
                             if (type.equals(UserPermissionTypeEnum.PARAM)) {
-                                srcSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                                srcSet.add(String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc(),type.equals(UserPermissionTypeEnum.CUSTOMIZED_PARAM)));
                             } else {
                                 srcSet.add(perInfo.getSatelliteId().toString());
                             }
@@ -305,7 +322,7 @@ public class UserApplicationController {
                     if (UserPermissionModifyTypeEnum.REMOVE.equals(modifyType)) {
                         perList.forEach(perInfo -> {
                             if (type.equals(UserPermissionTypeEnum.PARAM)) {
-                                srcSet.remove(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                                srcSet.remove(String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc(),type.equals(UserPermissionTypeEnum.CUSTOMIZED_PARAM)));
                             } else {
                                 srcSet.remove(perInfo.getSatelliteId().toString());
                             }
@@ -366,16 +383,26 @@ public class UserApplicationController {
             }
         });
         satelliteIds.addAll(userApplySatMap.keySet());
-        /* 根据卫星ID对param进行分组 */
-        Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
+        final List<BParam> allParamList = paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
                 .in(ArrayUtil.isNotEmpty(satelliteIds), BParam::getSatelliteId, satelliteIds)
-                .orderByAsc(BParam::getParaCode).list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+                .orderByAsc(BParam::getParaCode).list();
+
         List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).list();
         Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(item -> item.getId()).collect(Collectors.toList());
-        Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        final List<BPackage> allPackages = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list();
+        customizedPackageService.lambdaQuery().isNull(BCustomizedPackage::getUserId).in(BCustomizedPackage::getSatelliteId,satIdList).list().forEach(item->{
+            allPackages.add(BPackage.convertBCustomizedPackage(item));
+        });
+        Map<Long, List<BPackage>> satIdPkgsMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
+        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().isNull(BCustomizedParam::getUserId).in(BCustomizedParam::getSatelliteId, satIdList).list();
+        for (BCustomizedParam item : customizedParamList) {
+            allParamList.add(BParam.convertBCustomizedParam(item));
+        }
+        /* 根据卫星ID对param进行分组 */
+        Map<Long, List<BParam>> satelliteIdBParamsMap = allParamList.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         idBSatelliteMap.forEach((satId, satEty) -> {
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
             if (CollectionUtil.isEmpty(paramList)) {
@@ -386,62 +413,84 @@ public class UserApplicationController {
             if (CollectionUtil.isEmpty(pckList)) {
                 return;
             }
-            Map<String, VxeTableVO> allTableMap = new HashMap<>();
             VxeTableVO satVo = new VxeTableVO(satEty.getCnName(), satKey);
-            allTableMap.put(satKey, satVo);
             allTableList.add(satVo);
+            Map<String,String> packNameMaps = new HashMap<>();
             if (userApplySatMap.containsKey(satId)) {
                 RPermissionApplicationDetail satDtal = userApplySatMap.get(satId);
                 satVo.setStatus(getAppPerDetailStatus(satDtal));
-                satVo.setAliasId(String.format(SystemGlobalConstant.SELECT_ID_FMT, 0, satDtal.getId()));
+                satVo.setAliasId(String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, 0, satDtal.getId()));
             }
             Map<String, Boolean> packTableMap = new HashMap<>();
             List<VxeTableVO> pckTableList = new ArrayList<>();
+            Map<String, VxeTableVO> pckSelectMap = new HashMap<>();
+
             pckList.forEach(pckEty -> {
-                String changeId = String.format("%03d", allTableMap.size());
-                VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckEty.getPkgCode() + pckEty.getPkgDesc());
-                allTableMap.put(pckEty.getPkgCode(), packVo);
-                pckTableList.add(packVo);
+                String changeId = String.format("%03d", pckSelectMap.size());
+                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "_":"";
+                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "1_":"0_";
+                String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
+                VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
+                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()));
+                pckSelectMap.put(pckEty.getPackageCode(), packVo);
+                packNameMaps.put(sort+pckName,pckEty.getPackageCode());
             });
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
-                String pkgCode = e.getParaCode().substring(0, 2);
-                VxeTableVO bPackage = allTableMap.get(pkgCode);
-                if (bPackage == null) {
-                    String label = pkgCode + "_未知包";
-                    String changeId = String.format("%03d", allTableMap.size());
-                    VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
-                    allTableMap.put(pkgCode, unPackVo);
-                    pckTableList.add(unPackVo);
+                //自定义包
+                if(ObjectUtil.isNotEmpty(e.getCustomizedParam())){
+                    return e.getCustomizedParam().getCustomizedPackageId().toString();
+                }else{
+                    String pkgCode = e.getParaCode().substring(0, 2);
+                    VxeTableVO bPackage = pckSelectMap.get(pkgCode);
+                    if (bPackage == null) {
+                        String label = pkgCode + "_未知包";
+                        String changeId = String.format("%03d", pckSelectMap.size());
+                        VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
+                        pckSelectMap.put(pkgCode, unPackVo);
+                        packNameMaps.put("0_"+label,pkgCode);
+                    }
+                    return pkgCode;
                 }
-                return pkgCode;
             }));
+            packNameMaps.keySet().stream().sorted((a,b)->{
+                String aSort = a.substring(0,1),bSort = b.substring(0,1);
+                if(aSort.equals(bSort)){
+                    return a.substring(2).compareTo(b.substring(2));
+                }
+                return aSort.compareTo(bSort);
+            }).forEach(curPck->{
+                allTableList.add(pckSelectMap.get(packNameMaps.get(curPck)));
+            });
             List<VxeTableVO> paramTableList = new ArrayList<>();
             pkgNameBParamsMap.forEach((pckKey, params) -> {
-                VxeTableVO pckTable = allTableMap.get(pckKey);
-                VxeTableVO satTable = allTableMap.get(pckTable.getParentId());
+                VxeTableVO pckTable = pckSelectMap.get(pckKey);
                 if (CollectionUtil.isNotEmpty(params)) {
                     paramTableList.addAll(params.stream().filter(param -> {
                         if (userApplyParamMap.containsKey(param.getId())) {
                             return true;
                         }
-                        String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satId, param.getId());
+                        String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(),ObjectUtil.isNotEmpty(param.getCustomizedParam()));
                         if (userRoleParamSet.contains(paramKey)) {
                             return true;
                         }
                         return false;
                     }).map(
                             param -> {
-                                String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satId, param.getId()), aliasId = null;
+                                boolean isCustomizedParam  = ObjectUtil.isNotEmpty(param.getCustomizedParam());
+                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(),isCustomizedParam), aliasId = null;
                                 Integer status = 0;
                                 if (userApplyParamMap.containsKey(param.getId())) {
                                     RPermissionApplicationDetail detail = userApplyParamMap.get(param.getId());
                                     status = getAppPerDetailStatus(detail);
-                                    aliasId = String.format(SystemGlobalConstant.SELECT_ID_FMT, 0, detail.getId());
+                                    aliasId = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, 0, detail.getId(),ObjectUtil.isNotEmpty(param.getCustomizedParam()));
                                     pckTable.setStatus(status);
-                                    satTable.setStatus(status);
+                                    satVo.setStatus(status);
                                 }
                                 packTableMap.put(pckTable.getId(), true);
-                                return new VxeTableVO(paramKey, aliasId, pckTable.getId(), param.getParaCode() + "_" + param.getParaName(), status);
+                                VxeTableVO paramVo = new VxeTableVO(paramKey, aliasId, pckTable.getId(), param.getParaCode() + "_" + param.getParaName(), status);
+//                                paramVo.setCustomized(isCustomizedParam);
+                                paramVo.setCustomized(false);
+                                return paramVo;
                             }).collect(Collectors.toList()));
                 }
             });
@@ -463,7 +512,7 @@ public class UserApplicationController {
         Map<String, Object> retMap = new HashMap<>();
         Long userId = applyPermission.getApplyUserId();
         //用户已经拥有的角色
-        List<String> assignRoleList = roleService.getRoleAssignInfo(userId).stream().map(item -> String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList());
+        List<String> assignRoleList = roleService.getRoleAssignInfo(userId).stream().map(item -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList());
         //用户申请角色参数
         Map<Long, RPermissionApplicationDetail> userApplyRoleMap = new HashMap<>();
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list()
@@ -483,13 +532,12 @@ public class UserApplicationController {
             VxeTableVO mainSeVo = new VxeTableVO(roleMap.get(roleId), roleId.toString());
             allSelect.add(mainSeVo);
             roleGroupMap.get(roleId).forEach(item -> {
-                String perKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId()), aliasId = null;
-                ;
+                String perKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId()), aliasId = null;
                 Integer status = 0;
                 if (userApplyRoleMap.containsKey(item.getId())) {
                     RPermissionApplicationDetail detail = userApplyRoleMap.get(item.getId());
                     status = getAppPerDetailStatus(detail);
-                    aliasId = String.format(SystemGlobalConstant.SELECT_ID_FMT, 0, detail.getId());
+                    aliasId = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, 0, detail.getId());
                     mainSeVo.setStatus(status);
                     showTableIdSet.add(perKey);
                     showTableIdSet.add(mainSeVo.getId());
@@ -515,7 +563,7 @@ public class UserApplicationController {
         Map<String, RPermissionApplicationDetail> userApplyResourceMap = new HashMap<>();
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list()
                 .forEach(item -> {
-                    String perKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getResourceId());
+                    String perKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getResourceId());
                     userApplyResourceMap.put(perKey, item);
                 });
         Set<String> userRoleRecSet = new HashSet<>();
@@ -546,7 +594,7 @@ public class UserApplicationController {
             if (userApplyResourceMap.containsKey(item.getId())) {
                 RPermissionApplicationDetail detail = userApplyResourceMap.get(item.getId());
                 item.setStatus(getAppPerDetailStatus(detail));
-                item.setAliasId(String.format(SystemGlobalConstant.SELECT_ID_FMT, 0, detail.getId()));
+                item.setAliasId(String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, 0, detail.getId()));
                 setResourceStatus(vxeTableMap, item.getParentId(), item.getStatus());
             }
         });

@@ -45,6 +45,11 @@ public class RRoleParam implements Serializable {
      */
     private Long paramId;
 
+    /**
+     * 是否为自定义参数
+     */
+    private boolean customized;
+
     public RRoleParam(Long roleId, Long satelliteId, Long paramId) {
         super();
         this.roleId = roleId;

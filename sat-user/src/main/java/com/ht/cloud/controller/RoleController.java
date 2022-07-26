@@ -121,13 +121,15 @@ public class RoleController {
             
             Map<Long,Long> addSatMap = new HashMap<>();
             Map<Long,Long> paramSatIdMap = new HashMap<>();
-            
+            Map<Long,Boolean> paramTypeMap = new HashMap<>();
+
             assignDTO.getAddList().stream()
                 .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
                     String[] idInfo = item.split("_");
-                    addSatMap.put(Long.parseLong(idInfo[1]), 1L);
-                    paramSatIdMap.put(Long.parseLong(idInfo[2]), Long.parseLong(idInfo[1]));
-
+                    Long paramId = Long.parseLong(idInfo[2]),satId = Long.parseLong(idInfo[1]);
+                    addSatMap.put(satId, 1L);
+                    paramSatIdMap.put(paramId,satId);
+                    paramTypeMap.put(paramId,Boolean.parseBoolean(idInfo[3]));
                 });
             addSatMap.forEach((satId, info) -> {
                 if (!dbSatMap.containsKey(satId)) {
@@ -142,7 +144,9 @@ public class RoleController {
             }
             List<RRoleParam> addEtyList = new ArrayList<>();
             paramSatIdMap.forEach((recId, satId) -> {
-                addEtyList.add(new RRoleParam(dbSatMap.get(satId),satId, recId));
+                RRoleParam addEty =  new RRoleParam(dbSatMap.get(satId),satId, recId);
+                addEty.setCustomized(paramTypeMap.get(recId));
+                addEtyList.add(addEty);
             });
             roleParamService.saveBatch(addEtyList);
         }
@@ -273,7 +277,7 @@ public class RoleController {
             VxeTableVO mainSeVo = new VxeTableVO(roleMap.get(roleId), roleId.toString());
             allSelect.add(mainSeVo);
             roleGroupMap.get(roleId).forEach(item -> {
-                String perKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId());
+                String perKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId());
                 VxeTableVO sub = new VxeTableVO(perKey, mainSeVo.getId(), satMap.get(item.getSatelliteId()));
                 allSelect.add(sub);
             });
@@ -283,7 +287,7 @@ public class RoleController {
         if (!isAddUser) {
             List<RRole> assignRoleList = roleService.getRoleAssignInfo(userId);
             if (CollectionUtil.isNotEmpty(assignRoleList)) {
-                retMap.put("assignRoles", assignRoleList.stream().map(item -> String.format(SystemGlobalConstant.SELECT_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList()));
+                retMap.put("assignRoles", assignRoleList.stream().map(item -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList()));
             }
         }
         return CommonResponse.success(retMap);

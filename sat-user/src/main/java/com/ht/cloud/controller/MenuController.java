@@ -75,7 +75,7 @@ public class MenuController {
             //用户自定义资源
             putUserResourceInfo(userCheckRecMap, userRoleRecSet, userId, UserPermissionTypeEnum.RESOURCE);
             //用户自定义卫星
-            putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.RESOURCE);
+            putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.SATELLITE);
             List<Long> satIdList = userSatSet.stream().filter(item -> SystemGlobalConstant.SAT.equals(item.substring(0, 3))).map(item -> Long.valueOf(item.substring(3))).collect(Collectors.toList());
             if (CollectionUtil.isNotEmpty(satIdList)) {
                 satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());
@@ -115,7 +115,7 @@ public class MenuController {
     private void putUserResourceId(Map<String, Integer> userCheckRecMap, Set<String> srcSet, RUserPermission perInfo, UserPermissionTypeEnum type) {
         String key = null;
         if (!type.equals(UserPermissionTypeEnum.SATELLITE)) {
-            key = String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc());
+            key = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc());
         } else {
             key = SystemGlobalConstant.SAT.concat(perInfo.getSatelliteId().toString());
         }
@@ -136,7 +136,7 @@ public class MenuController {
             retList.add(subVo);
             if (menu.getType() == 2) {
                 satList.forEach(satInfo -> {
-                    String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satInfo.getId(), subVo.getId());
+                    String paramKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, satInfo.getId(), subVo.getId());
                     Integer status = 0;
                     if (userCheckRecMap.containsKey(paramKey)) {
                         status = userCheckRecMap.get(paramKey);

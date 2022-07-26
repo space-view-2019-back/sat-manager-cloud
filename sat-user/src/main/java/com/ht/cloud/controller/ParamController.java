@@ -5,10 +5,7 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RUserPermission;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.service.*;
@@ -47,6 +44,12 @@ public class ParamController {
     @Autowired
     private IRUserPermissionService userPermissionService;
 
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
+
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
+
     /**
      * 获取用户参数分配信息
      *
@@ -68,18 +71,18 @@ public class ParamController {
             queryUser = true;
             //用户角色参数
             userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, satelliteIds).stream().filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).collect(Collectors.toSet());
-            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, UserPermissionTypeEnum.PARAM, satelliteIds);
+            List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId( Arrays.asList(userId),  Arrays.asList(UserPermissionTypeEnum.PARAM,UserPermissionTypeEnum.CUSTOMIZED_PARAM), satelliteIds);
             //拿自定义的角色参数
             userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
                     .forEach((modifyType, perList) -> {
                         if (UserPermissionModifyTypeEnum.ADD.equals(modifyType)) {
                             perList.forEach(perInfo -> {
-                                userAddParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                                userAddParamSet.add(String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc(),UserPermissionTypeEnum.CUSTOMIZED_PARAM.equals(perInfo.getType())));
                             });
                         }
                         if (UserPermissionModifyTypeEnum.REMOVE.equals(modifyType)) {
                             perList.forEach(perInfo -> {
-                                userRemoveParamSet.add(String.format(SystemGlobalConstant.SELECT_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc()));
+                                userRemoveParamSet.add(String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, perInfo.getSatelliteId(), perInfo.getTypeDesc(),UserPermissionTypeEnum.CUSTOMIZED_PARAM.equals(perInfo.getType())));
                             });
                         }
                     });
@@ -95,16 +98,26 @@ public class ParamController {
             queryRole = true;
         }
         List<VxeTableVO> selectList = new ArrayList<>();
-        /* 根据卫星ID对param进行分组 */
-        Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
+        final List<BParam> allParamList =  paramService.lambdaQuery()
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
                 .in(ArrayUtil.isNotEmpty(satelliteIds), BParam::getSatelliteId, satelliteIds)
-                .orderByAsc(BParam::getParaCode).list().stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+                .orderByAsc(BParam::getParaCode).list();
         List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).list();
         Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(BSatellite::getId).collect(Collectors.toList());
-        Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 
+        final List<BPackage> allPackages = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list();
+        customizedPackageService.lambdaQuery().isNull(BCustomizedPackage::getUserId).in(BCustomizedPackage::getSatelliteId,satIdList).list().forEach(item->{
+            allPackages.add(BPackage.convertBCustomizedPackage(item));
+        });
+        Map<Long, List<BPackage>> satIdPkgsMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().isNull(BCustomizedParam::getUserId).in(BCustomizedParam::getSatelliteId, satIdList).list();
+
+        for (BCustomizedParam item : customizedParamList) {
+            allParamList.add(BParam.convertBCustomizedParam(item));
+        }
+        /* 根据卫星ID对param进行分组 */
+        Map<Long, List<BParam>> satelliteIdBParamsMap = allParamList.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         idBSatelliteMap.forEach((satId, satEty) -> {
             String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
             List<BPackage> pckList = satIdPkgsMap.get(satEty.getId());
@@ -119,40 +132,63 @@ public class ParamController {
             }
             satVo.setStatus(satStatus);
             selectList.add(satVo);
+            Map<String,String> packNameMaps = new HashMap<>();
             pckList.forEach(pckEty -> {
                 String changeId = String.format("%03d", pckSelectMap.size());
-                VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckEty.getPkgCode() + pckEty.getPkgDesc());
-                pckSelectMap.put(pckEty.getPkgCode(), packVo);
-                selectList.add(packVo);
+                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "_":"";
+                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "1_":"0_";
+                String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
+                VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
+                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()));
+                pckSelectMap.put(pckEty.getPackageCode(), packVo);
+                packNameMaps.put(sort+pckName,pckEty.getPackageCode());
             });
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
             if (CollectionUtil.isEmpty(paramList)) {
                 return;
             }
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
-                String pkgCode = e.getParaCode().substring(0, 2);
-                VxeTableVO bPackage = pckSelectMap.get(pkgCode);
-                if (bPackage == null) {
-                    String label = pkgCode + "_未知包";
-                    String changeId = String.format("%03d", pckSelectMap.size());
-                    VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
-                    pckSelectMap.put(pkgCode, unPackVo);
-                    selectList.add(unPackVo);
+                //自定义包
+                if(ObjectUtil.isNotEmpty(e.getCustomizedParam())){
+                    return e.getCustomizedParam().getCustomizedPackageId().toString();
+                }else{
+                    String pkgCode = e.getParaCode().substring(0, 2);
+                    VxeTableVO bPackage = pckSelectMap.get(pkgCode);
+                    if (bPackage == null) {
+                        String label = pkgCode + "_未知包";
+                        String changeId = String.format("%03d", pckSelectMap.size());
+                        VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
+                        pckSelectMap.put(pkgCode, unPackVo);
+                        packNameMaps.put("0_"+label,pkgCode);
+                    }
+                    return pkgCode;
                 }
-                return pkgCode;
             }));
+            packNameMaps.keySet().stream().sorted((a,b)->{
+                String aSort = a.substring(0,1),bSort = b.substring(0,1);
+                if(aSort.equals(bSort)){
+                    return a.substring(2).compareTo(b.substring(2));
+                }
+                return aSort.compareTo(bSort);
+            }).forEach(curPck->{
+                selectList.add(pckSelectMap.get(packNameMaps.get(curPck)));
+            });
             pkgNameBParamsMap.forEach((pckKey, params) -> {
                 if (CollectionUtil.isNotEmpty(params)) {
                     selectList.addAll(params.stream().map(
                             param -> {
-                                String paramKey = String.format(SystemGlobalConstant.SELECT_ID_FMT, satId, param.getId());
+                                VxeTableVO pckVo =  pckSelectMap.get(pckKey);
+                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(),pckVo.isCustomized());
                                 Integer status = 0;
                                 if (userAddParamSet.contains(paramKey)) {
                                     status = 1;
                                 } else if (userRemoveParamSet.contains(paramKey)) {
                                     status = 2;
                                 }
-                                return new VxeTableVO(paramKey, pckSelectMap.get(pckKey).getId(), param.getParaCode() + "_" + param.getParaName(), status);
+                                VxeTableVO paramVo = new VxeTableVO(paramKey, pckVo.getId(), param.getParaCode() + "_" + param.getParaName(), status);
+//                                paramVo.setCustomized(pckVo.isCustomized());
+                                paramVo.setCustomized(false);
+                                return paramVo;
                             }).collect(Collectors.toList()));
                 }
             });

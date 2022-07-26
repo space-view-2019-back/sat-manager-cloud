@@ -12,7 +12,8 @@ public enum UserPermissionTypeEnum {
 
     RESOURCE(1, "资源"),
     SATELLITE(2, "卫星"),
-    PARAM(3, "参数");
+    PARAM(3, "参数"),
+    CUSTOMIZED_PARAM(4, "自定义参数"),;
 
     @Setter
     @EnumValue

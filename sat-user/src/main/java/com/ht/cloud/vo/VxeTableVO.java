@@ -44,6 +44,11 @@ public class VxeTableVO {
      */
     private boolean required = false;
 
+    /**
+     * 是否为自定义参数
+     */
+    private boolean customized = false;
+
     public VxeTableVO(String name, String id) {
         super();
         this.id = id;
