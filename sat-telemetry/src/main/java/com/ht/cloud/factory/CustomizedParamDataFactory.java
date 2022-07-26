@@ -35,7 +35,7 @@ public class CustomizedParamDataFactory {
      * @param param           自定义参数
      * @param paramDataConfig 遥测数据生成配置
      */
-    protected CustomizedParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
+    public CustomizedParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
         this.satellite = satellite;
         this.param = param;
         this.paramDataConfig = paramDataConfig;

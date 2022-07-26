@@ -13,6 +13,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * <p>
@@ -78,6 +80,32 @@ public class BCustomizedParam implements Serializable {
      * 健康状态判读时是否与上一圈比较
      */
     private Boolean isCompareWithPrevious;
+
+    /**
+     * 将BParam对象转换为BCustomizedParam对象
+     */
+    public static BCustomizedParam convertBParam(BParam param) {
+        Map<String, Object> handleDescMap = new LinkedHashMap<>();
+        handleDescMap.put("rawValueType", param.getRawValueType());
+        handleDescMap.put("paraValueType", param.getParaValueType());
+        handleDescMap.put("paraOffset", param.getParaOffset());
+        handleDescMap.put("paraLen", param.getParaLen());
+        handleDescMap.put("paraMask", param.getParaMask());
+        handleDescMap.put("procId", param.getProcId());
+        handleDescMap.put("procDesc", param.getProcDesc());
+
+        BCustomizedParam customizedParam = new BCustomizedParam();
+        customizedParam.setId(param.getId());
+        customizedParam.setParaCode(param.getParaCode());
+        customizedParam.setParaName(param.getParaName());
+        customizedParam.setHandleType(CustomizedParamHandleTypeEnum.PROTOCOL);
+        customizedParam.setHandleDesc(JacksonUtil.toJsonString(handleDescMap));
+        customizedParam.setParaUnit(param.getParaUnit());
+        customizedParam.setSatelliteId(param.getSatelliteId());
+        customizedParam.setCustomizedPackageId(null);
+        customizedParam.setIsCompareWithPrevious(param.getIsCompareWithPrevious());
+        return customizedParam;
+    }
 
     /**
      * 校验协议类型自定义参数的handleDesc字段是否完整

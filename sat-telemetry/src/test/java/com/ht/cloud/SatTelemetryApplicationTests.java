@@ -9,7 +9,9 @@ import com.ht.cloud.bo.orbit.OrbitParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -28,6 +30,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -52,6 +56,9 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private IBParamService paramService;
+
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
 
     @Autowired
     private IBParamDataService paramDataService;
@@ -192,10 +199,10 @@ public class SatTelemetryApplicationTests {
         config.setFilePath("E:\\Download\\气象CAN遥测帧.dat");
         config.setTelemetryPlanId(1514840777177522177L);
         config.setInsertTime(LocalDateTime.now());
-        config.setInterval(0);
+        config.setInterval(1000);
         config.setNeedCorrectTime(false);
         config.setNeedHealthCheck(false);
-        config.setNeedPushByWebSocket(false);
+        config.setNeedPushByWebSocket(true);
         config.setSkipDelayedPackage(false);
         telemetryFrameController.playBackByDat(config);
         JacksonUtil.toJsonString(config);
@@ -265,6 +272,32 @@ public class SatTelemetryApplicationTests {
     @Test
     public void testQueryFrameQualityData() {
         telemetryFrameController.queryFrameQualityData(8L, 1533630304870952962L);
+        System.out.println();
+    }
+
+    @Test
+    public void convert() {
+        List<BCustomizedParam> customizedParams = new ArrayList<>();
+
+        AtomicInteger count = new AtomicInteger(1);
+        this.paramService.lambdaQuery()
+                .eq(BParam::getSatelliteId, 12)
+                .likeRight(BParam::getParaCode, "ZZ")
+                .orderByAsc(BParam::getParaCode)
+                .list()
+                .stream()
+                .filter(e -> {
+                    int num = Integer.parseInt(e.getParaCode().substring(2));
+                    return num >= 60 && num <= 88;
+                })
+                .collect(Collectors.toList())
+                .forEach((e) -> {
+                    BCustomizedParam customizedParam = BCustomizedParam.convertBParam(e);
+                    customizedParam.setParaCode("SE" + StrUtil.padPre(count.getAndIncrement() + "", 3, '0'));
+                    customizedParams.add(customizedParam);
+                });
+
+        // this.customizedParamService.saveBatch(customizedParams);
         System.out.println();
     }
 }

@@ -113,7 +113,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
      * 解析数传文件此字段才有值
      */
     private String datFilePath;
-    
+
     public DataTransmissionDataHandler(Long satelliteId, Long taskId, String outputPath) {
         super(satelliteId, taskId);
         this.outputPath = outputPath;
@@ -493,6 +493,25 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             }
         });
 
+        /* HN-02自动去抽取CAN中辅助数据并进行解析 */
+        if (this.satelliteId.equals(13L)) {
+            String backendUrl = ServiceUtil.serviceUtil.enumerateService.getValue("BACKEND_URL");
+            /* 提取辅助数据 */
+            List<String> ancillaryDataList = extractHN2AncillaryData(new File(this.outputPath + "CAN数据.dat"));
+            /* 解析辅助数据 */
+            ancillaryDataList.forEach(ancillaryData -> {
+                Map<String, Object> paramMap = new HashMap<>();
+                paramMap.put("satelliteId", 13L);
+                paramMap.put("packageName", "星敏广播包");
+                paramMap.put("packageData", ancillaryData);
+                paramMap.put("planId", this.dataTransmissionTaskId);
+                HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
+                        String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", backendUrl),
+                        JacksonUtil.toJsonString(paramMap),
+                        null);
+            });
+        }
+
         /* 保存帧质量数据 */
         final String[] virtualChannelQualityDetail = {JacksonUtil.toJsonString(this.virtualChannelQualityInfoMap)};
         this.virtualChannelCodeNameMap.forEach((code, name) -> {
@@ -514,6 +533,42 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         // 连续性日志入库
         ServiceUtil.serviceUtil.dataTransmissionFrameLogService.saveBatch(frameLogs);
 
+    }
+
+    /**
+     * 提取HN02星辅助数据
+     */
+    public static List<String> extractHN2AncillaryData(File canFile) {
+        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
+        String regex = "(0146000F002C46)(.*?)(0146000F2B).{4}";
+        List<String> dataList = RegexUtil.getAll(regex, canHexData);
+        List<String> ancillaryDataList = new ArrayList<>();
+
+        /* 拆分辅助数据 */
+        dataList.forEach(data -> {
+            StringBuilder frameSB = new StringBuilder();
+            /* 按16字节拆分，每帧去掉前四字节仲裁场与有效数据场第一字节帧序号，及去掉后4字节 */
+            StrUtil.splitByFixLength(data, 32).forEach(frame -> {
+                if (frame.length() != 32) {
+                    frameSB.append(frame.substring(10));
+                } else {
+                    frameSB.append(frame, 10, 24);
+                }
+            });
+            /* 截取掉首帧有效数据场中的帧头2C */
+            String ancillaryData = frameSB.substring(2);
+
+            /* 验证校验和 */
+            int sumIndex = ancillaryData.length() - 2;
+            String sum = ancillaryData.substring(sumIndex);
+            String calcSum = CalculateUtil.getSumForHex(ancillaryData.substring(0, sumIndex));
+            if (sum.equals(calcSum)) {
+                /* 去除Title(46) */
+                ancillaryDataList.add(ancillaryData.substring(2));
+            }
+        });
+
+        return ancillaryDataList;
     }
 
     /**

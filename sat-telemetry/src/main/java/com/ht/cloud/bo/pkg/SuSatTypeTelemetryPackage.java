@@ -11,6 +11,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
@@ -118,7 +119,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                             this.isDelayed, satelliteTime, paramInsertTime, frameInsertTime,
                             telemetryPlanId, needCorrectTime, needHealthCheck, needPushByWebSocket, saveDataSource);
 
-                    ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, paramDataConfig);
+                    ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
                     BParamData paramData = protocolParam.unpack();
 
                     if (ObjectUtil.isNotNull(paramData)) {
@@ -162,9 +163,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         }
         /* 获取星时参数解析规则 */
         BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode.asText());
-        String second = ProtocolParam.getRawValue(this.packageData, 1, secondParam);
+        String second = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, secondParam);
         BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode.asText());
-        String millisecond = ProtocolParam.getRawValue(this.packageData, 1, millisecondParam);
+        String millisecond = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, millisecondParam);
         /* 获取当前星时 */
         LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
         LocalDateTime satelliteTime = baseLocalDateTime
