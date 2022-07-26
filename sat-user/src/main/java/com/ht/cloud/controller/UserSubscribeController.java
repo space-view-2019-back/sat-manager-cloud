@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -779,23 +780,25 @@ public class UserSubscribeController {
     @RequestMapping("/queryAllGroup")
     public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryAllGroup(HttpServletRequest request) {
         Long userId = satUserFeignService.getUserInfo(StpUtil.getToken(request)).getId();
-        Map<Long, List<BPackage>> packageMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
         List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).list();
-        for (RUserSubscribeGroup userSubscribeGroup : userSubscribeGroups) {
-            Long groupId = userSubscribeGroup.getId();
-            List<RUserSubscribe> userSubscribes = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getGroupId, groupId).list();
+        if(CollectionUtil.isEmpty(userSubscribeGroups)){
+            return CommonResponse.success();
+        }
+        Set<Long> satIds = userSubscribeGroups.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet());
+        Set<Long> groupIds = userSubscribeGroups.stream().map(item->item.getId()).collect(Collectors.toSet());
+        Map<Long,BSatellite> satMap = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list().stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+        Map<Long,RUserSubscribeGroup> userGroups =  userSubscribeGroups.stream().collect(Collectors.toMap(e->e.getId(),e->e));
+        Map<Long,List<RUserSubscribe>> userSubGroups= userSubscribeService.lambdaQuery().in(RUserSubscribe::getGroupId, groupIds).list().stream().collect(Collectors.groupingBy(RUserSubscribe::getGroupId));
+        Map<String,BPackage> packageMap = packageService.lambdaQuery().in(BPackage::getSatelliteId,satIds).list().stream().collect(Collectors.toMap(e->e.getPkgCode()+e.getSatelliteId(),e->e));
+        userSubGroups.forEach((groupId,groupInfo)->{
             List<BParam> params = new ArrayList<>();
-            for (RUserSubscribe userSubscribe : userSubscribes) {
+            groupInfo.forEach(userSubscribe->{
                 BParam param = new BParam();
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, userSubscribe.getParamId().toString());
-                if (null != obj) {
+                if (ObjectUtil.isNotEmpty(obj)) {
                     param = JacksonUtil.parseObject(obj.toString(), BParam.class);
                 }
-//                else {
-//                    param = paramService.lambdaQuery().eq(BParam::getId, userSubscribe.getParamId()).one();
-//                }
-                if (null != param) {
-                    BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, param.getSatelliteId()).one();
+                if (ObjectUtil.isNotEmpty(param)) {
                     param.setIsSubscribed(true);
                     param.setIsCompareWithPrevious(null);
                     Object logObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, userSubscribe.getParamId().toString());
@@ -806,21 +809,17 @@ public class UserSubscribeController {
                     } else {
                         param.setErrorCount(0);
                     }
-                    param.setSatelliteName(satellite.getCnName());
-                    String paraCode = param.getParaCode().substring(0, 2);
-                    List<BPackage> packages = packageMap.get(param.getSatelliteId());
-                    for (BPackage aPackage : packages) {
-                        if (paraCode.equals(aPackage.getPkgCode())) {
-                            param.setPackageName(aPackage.getPkgCode() + aPackage.getPkgDesc());
-                        }
+                    param.setSatelliteName(satMap.get(param.getSatelliteId()).getCnName());
+                    String paraCode = param.getParaCode().substring(0, 2)+param.getSatelliteId();
+                    BPackage aPackage =  packageMap.get(paraCode);
+                    if(ObjectUtil.isNotEmpty(aPackage)){
+                        param.setPackageName(aPackage.getPkgCode() + aPackage.getPkgDesc());
                     }
                     params.add(param);
-                } else {
-//                    userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
                 }
-            }
-            userSubscribeGroup.setParams(params);
-        }
+            });
+            userGroups.get(groupId).setParams(params);
+        });
         Map<Long, List<RUserSubscribeGroup>> map = userSubscribeGroups.stream().collect(Collectors.groupingBy(RUserSubscribeGroup::getSatelliteId));
         return CommonResponse.success(map);
     }
