@@ -196,6 +196,7 @@ public class UserController {
         /* 更新session */
         SaSession session = StpUtil.getSessionByLoginId(userId, true);
         session.set("userInfo", user);
+        log.info("{} refreshPermission ==>> {} ",user.getUsername(),user.getSatellites());
         return CommonResponse.success();
     }
 

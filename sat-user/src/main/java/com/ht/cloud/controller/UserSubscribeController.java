@@ -793,7 +793,7 @@ public class UserSubscribeController {
         userSubGroups.forEach((groupId,groupInfo)->{
             List<BParam> params = new ArrayList<>();
             groupInfo.forEach(userSubscribe->{
-                BParam param = new BParam();
+                BParam param = null;
                 Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, userSubscribe.getParamId().toString());
                 if (ObjectUtil.isNotEmpty(obj)) {
                     param = JacksonUtil.parseObject(obj.toString(), BParam.class);

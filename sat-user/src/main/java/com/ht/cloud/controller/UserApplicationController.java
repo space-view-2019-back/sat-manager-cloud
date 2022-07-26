@@ -113,6 +113,9 @@ public class UserApplicationController {
                     satSet.add(Long.parseLong(idInfo[1]));
                     idSet.add(Long.parseLong(idInfo[2]));
                 });
+        if(CollectionUtil.isNotEmpty(idSet)){
+            return CommonResponse.error("必须选中申请参数");
+        }
 
         switch (dto.getApplyType()) {
             case ROLE:
@@ -591,6 +594,7 @@ public class UserApplicationController {
         });
         Map<String, VxeTableVO> vxeTableMap = mainSelectVo.stream().collect(Collectors.toMap(VxeTableVO::getId, e -> e));
         mainSelectVo.forEach(item -> {
+            item.setStatus(0);
             if (userApplyResourceMap.containsKey(item.getId())) {
                 RPermissionApplicationDetail detail = userApplyResourceMap.get(item.getId());
                 item.setStatus(getAppPerDetailStatus(detail));
