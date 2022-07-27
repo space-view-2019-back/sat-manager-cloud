@@ -388,6 +388,9 @@ public class UserController {
         Long userId = operUser.getId();
         SUser user = new SUser();
         if (ObjectUtil.isEmpty(userId)) { // 新建用户
+            if (CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getUsername, operUser.getUsername()).list())) {
+                return CommonResponse.error("用户名已存在");
+            }
             BeanUtil.copyProperties(operUser, user);
             user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
             user.setCreateTime(LocalDateTime.now());
@@ -608,23 +611,24 @@ public class UserController {
                                 .satelliteId(roleInfo.getSatelliteId())
                                 .type(UserPermissionTypeEnum.SATELLITE)
                                 .typeDesc(roleInfo.getSatelliteId()).build());
-                        Map<Long, RRole> roleMap = moveRoleList.stream().collect(Collectors.toMap(RRole::getId, e -> e));
-                        roleResourceService.lambdaQuery().in(RRoleResource::getRoleId, roleMap.keySet()).list().forEach(item -> {
-                            addList.add(RUserPermission.builder()
-                                    .userId(assignInfo.getUserId())
-                                    .modifyType(UserPermissionModifyTypeEnum.REMOVE)
-                                    .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
-                                    .type(UserPermissionTypeEnum.RESOURCE)
-                                    .typeDesc(item.getResourceId()).build());
-                        });
-                        roleParamService.lambdaQuery().in(RRoleParam::getRoleId, roleMap.keySet()).list().forEach(item -> {
-                            addList.add(RUserPermission.builder()
-                                    .userId(assignInfo.getUserId())
-                                    .modifyType(UserPermissionModifyTypeEnum.REMOVE)
-                                    .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
-                                    .type(UserPermissionTypeEnum.PARAM)
-                                    .typeDesc(item.getParamId()).build());
-                        });
+
+                    });
+                    Map<Long, RRole> roleMap = moveRoleList.stream().collect(Collectors.toMap(RRole::getId, e -> e));
+                    roleResourceService.lambdaQuery().in(RRoleResource::getRoleId, roleMap.keySet()).list().forEach(item -> {
+                        addList.add(RUserPermission.builder()
+                                .userId(assignInfo.getUserId())
+                                .modifyType(UserPermissionModifyTypeEnum.REMOVE)
+                                .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
+                                .type(UserPermissionTypeEnum.RESOURCE)
+                                .typeDesc(item.getResourceId()).build());
+                    });
+                    roleParamService.lambdaQuery().in(RRoleParam::getRoleId, roleMap.keySet()).list().forEach(item -> {
+                        addList.add(RUserPermission.builder()
+                                .userId(assignInfo.getUserId())
+                                .modifyType(UserPermissionModifyTypeEnum.REMOVE)
+                                .satelliteId(roleMap.get(item.getRoleId()).getSatelliteId())
+                                .type(UserPermissionTypeEnum.PARAM)
+                                .typeDesc(item.getParamId()).build());
                     });
                 }
             }
@@ -677,6 +681,10 @@ public class UserController {
         return CommonResponse.success();
     }
 
+    @PostMapping(value = "/checkUser")
+    public CommonResponse<?> checkUser(@RequestParam("username") String username) {
+        return CommonResponse.success(CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getUsername, username).list()));
+    }
 
     /**
      * 查询用户拥有权限的的星座卫星信息

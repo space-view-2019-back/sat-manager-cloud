@@ -100,9 +100,7 @@ public class TelemetryPlanController {
         StringBuffer info = new StringBuffer();
         Long curUserId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
-        //!!!!!!!!!!!!!!!
-        Long roleId = 1L;
-        List<SUser> userList = userService.getUserByRoleId(roleId);
+        List<SUser> userList = userService.getUserByRoleName("运管人员",taskPlanList.get(0).getSatelliteId());
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         /*校验参数准确性*/
         for (int index = 0; index < taskPlanList.size(); index++) {
@@ -295,12 +293,6 @@ public class TelemetryPlanController {
     public CommonResponse<Object> update(HttpServletRequest request, @RequestBody TaskPlanVO taskPlan) {
         // 从缓存中拿取所有的卫星缓存
         Long curUserId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        //先找出所有运管人员
-//        Long roleId = roleService.getRoleIdByName(GlobalConstant.MAINTAIN_ROLE_NAME);
-        //!!!!!!!!!!!!!!!
-        Long roleId = 1L;
-        List<SUser> userList = userService.getUserByRoleId(roleId);
-        Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         BSatellite satellite = satelliteService.getById(taskPlan.getSatelliteId());
         /*校验参数准确性*/
         if (null == satellite) {
@@ -310,6 +302,10 @@ public class TelemetryPlanController {
         if (null == taskTypeEnum) {
             return CommonResponse.error(String.format("任务类型不匹配【%s】", taskPlan.getTaskType()));
         }
+        //先找出所有运管人员
+        List<SUser> userList = userService.getUserByRoleName("运管人员",taskPlan.getSatelliteId());
+        Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
+
         List<StationDetailInfoVO> stationDetailList = stationService.getStationDetailInfo(taskPlan.getReceiveStationId());
         HashSet<String> functions = new HashSet<>();
         stationDetailList.forEach(detail -> {

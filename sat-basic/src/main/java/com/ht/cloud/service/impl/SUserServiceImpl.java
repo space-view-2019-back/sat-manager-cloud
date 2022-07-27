@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -299,7 +300,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     .collect(Collectors.toMap(SMenuResource::getId, e -> e));
             for (RUserPermission userAddResource : userAddResources) {
                 Long resourceId = userAddResource.getTypeDesc();
-                SMenuResource menuResource = idMenuResourceMap.get(resourceId);
+                SMenuResource menuResource = SerializationUtils.clone(idMenuResourceMap.get(resourceId));
                 menuResource.setSatelliteId(userAddResource.getSatelliteId());
                 menuResources.add(menuResource);
             }
@@ -403,6 +404,11 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             return userIdSet;
         }
         return new HashSet<>();
+    }
+
+    @Override
+    public List<SUser> getUserByRoleName(String roleName, Long satelliteId) {
+        return userMapper.getUserByRoleName(roleName,satelliteId);
     }
 
     @Override

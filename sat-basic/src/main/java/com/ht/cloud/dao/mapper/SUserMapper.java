@@ -26,4 +26,6 @@ public interface SUserMapper extends BaseMapper<SUser> {
 
     List<SUser> getUserByRoleId(@Param("roleId") Long roleId);
 
+    List<SUser> getUserByRoleName(@Param("roleName") String roleName,@Param("satelliteId") Long satelliteId);
+
 }
