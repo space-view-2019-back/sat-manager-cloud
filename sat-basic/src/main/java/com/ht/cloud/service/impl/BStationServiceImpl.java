@@ -1,0 +1,80 @@
+package com.ht.cloud.service.impl;
+
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.dao.mapper.BStationMapper;
+import com.ht.cloud.entity.BStation;
+import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.StationDetailInfoVO;
+import com.ht.cloud.vo.StationVO;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author wh
+ * @since 2021-03-26
+ */
+@Slf4j
+@Service
+public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> implements IBStationService {
+
+    private Map<Long, BStation> staMap = Collections.synchronizedMap(new HashMap<>());
+
+    @Autowired
+    private BStationMapper stationMapper;
+
+    @Autowired
+    private IRedisService redisService;
+
+    @Override
+    public List<StationVO> list(Long satelliteId) {
+        return stationMapper.list(satelliteId);
+    }
+
+    @Override
+    public BStation getStationByCache(String bitMark) {
+        Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark);
+        if (ObjectUtil.isEmpty(obj)) {
+            BStation statcion = lambdaQuery().eq(BStation::getBitMark, bitMark).one();
+            if (ObjectUtil.isEmpty(statcion)) {
+                log.info("地面站标识未配置，请留意。。{}", bitMark);
+                return new BStation();
+            }
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, bitMark, JacksonUtil.toJsonString(statcion));
+            return statcion;
+        }
+        return JacksonUtil.parseObject(obj.toString(), BStation.class);
+    }
+
+    /**
+     * 获取地面站支持的功能
+     */
+    @Override
+    public List<StationDetailInfoVO> getStationDetailInfo(Long stationId) {
+        return stationMapper.getStationDetailInfo(stationId);
+    }
+
+    @Override
+    public BStation getStation(Long id) {
+        BStation ety = staMap.get(id);
+        if (ObjectUtil.isEmpty(ety)) {
+            ety = getById(id);
+            staMap.put(id, ety);
+            return ety;
+        }
+        return ety;
+    }
+}

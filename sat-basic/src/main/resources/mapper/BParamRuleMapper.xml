@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BParamRuleMapper">
+    <resultMap id="ruleMap" type="com.ht.cloud.entity.BParamRule">
+        <id property="id" column="id"/>
+        <result property="paramId" column="param_id"/>
+        <result property="ruleType" column="rule_type"/>
+        <result property="ruleDesc" column="rule_desc"/>
+        <result property="associateRuleId" column="associate_rule_id"/>
+        <result property="errorRange" column="error_range"/>
+        <result property="satelliteId" column="satellite_id"/>
+        <result property="isAssociated" column="is_associated"/>
+        <result property="status" column="status"/>
+        <association property="associateRules" column="associate_rule_id" columnPrefix=","
+                     select="selectAssociateRule"/>
+    </resultMap>
+
+    <select id="selectAssociateRule" parameterType="list">
+        <if test="#{id} != null and #{id}.size() != 0">
+            select * from b_param_rule where id in
+            <foreach item="id" collection="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="queryParamRule" resultType="com.ht.cloud.entity.BParamRule">
+        select tmp.* from (
+        select
+        bpr.id ,
+        <choose>
+            <when test="query.fakeId != null">
+                #{query.fakeId} as fake_id,
+            </when>
+            <otherwise>
+                bpr.id / 1000 as fake_id,
+            </otherwise>
+        </choose>
+        bp.para_code,
+        bp.proc_id,
+        bp.proc_desc as paramProcDesc,
+        bp.para_name,
+        bpr.rule_type,
+        bpr.rule_desc,
+        bpr.error_range,
+        bpr.param_id,
+        bpr.is_associated,
+        bpr.associate_rule_id,
+        bpr.satellite_id,
+        bpr.status
+        from b_param_rule bpr
+        INNER JOIN b_param bp
+        on bp.id = bpr.param_id
+        <if test="query.name != null">
+            and bp.para_name like #{query.name}
+        </if>
+        <if test="query.code != null">
+            and bp.para_code like #{query.code}
+        </if>
+        where bpr.satellite_id = #{query.satelliteId}
+        <if test="query.ruleId != null">
+            and bpr.id in (${query.ruleId})
+        </if>
+        <if test="query.associateRuleId != null">
+            and bpr.associate_rule_id like #{query.associateRuleId}
+        </if>
+
+        union all
+
+        select
+        bpr.id ,
+        <choose>
+            <when test="query.fakeId != null">
+                #{query.fakeId} as fake_id,
+            </when>
+            <otherwise>
+                bpr.id / 1000 as fake_id,
+            </otherwise>
+        </choose>
+        bp.para_code,
+        0 as proc_id,
+        '' as paramProcDesc,
+        bp.para_name,
+        bpr.rule_type,
+        bpr.rule_desc,
+        bpr.error_range,
+        bpr.param_id,
+        bpr.is_associated,
+        bpr.associate_rule_id,
+        bpr.satellite_id,
+        bpr.status
+        from b_param_rule bpr
+        INNER JOIN b_customized_param bp
+        on bp.id = bpr.param_id
+        <if test="query.name != null">
+            and bp.para_name like #{query.name}
+        </if>
+        <if test="query.code != null">
+            and bp.para_code like #{query.code}
+        </if>
+        where bpr.satellite_id = #{query.satelliteId}
+        <if test="query.ruleId != null">
+            and bpr.id in (${query.ruleId})
+        </if>
+        <if test="query.associateRuleId != null">
+            and bpr.associate_rule_id like #{query.associateRuleId}
+        </if>
+        ) tmp order by tmp.para_code desc
+    </select>
+</mapper>

@@ -8,6 +8,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -40,7 +41,7 @@ public class BStation implements Serializable {
     private String enName;
 
     /**
-     * 地面站运营商名称
+     * 地面站运营商ID
      */
     private Long providerId;
 
@@ -100,12 +101,27 @@ public class BStation implements Serializable {
     private String description;
 
     /**
-     * 地面站字节标识
+     * 地面站位标识
      */
     private String bitMark;
 
+    /**
+     * 是否有卫星过境
+     */
+    private Boolean isPassing;
+    /**
+     * 当前地面站仰角
+     */
+    @TableField(exist = false)
+    private Double currentElevation;
 
     /*========================以下为自定义参数========================*/
+    /**
+     * 是否需要站点详情
+     */
+    @TableField(exist = false)
+    private Boolean needStationDetails;
+
     /**
      * 站点详情信息
      */
@@ -123,6 +139,18 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private Double minElevation;
+
+    /**
+     * 站点拥有的频段
+     */
+    @TableField(exist = false)
+    private Set<String> frequencyChannels;
+
+    /**
+     * 站点包含的所有功能
+     */
+    @TableField(exist = false)
+    private Set<String> functions;
 
     /**
      * 可见性分析时所用最高仰角
@@ -143,4 +171,15 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private Boolean connectionStatus;
+
+    /**
+     * 链路状态
+     */
+    @TableField(exist = false)
+    private Boolean linkStatus;
+    /**
+     * 供应商名字
+     */
+    @TableField(exist = false)
+    private String providerName;
 }

@@ -1,18 +1,14 @@
 <component name="ProjectRunConfigurationManager">
     <configuration default="false" name="startAll" type="CompoundRunConfigurationType">
+        <toRun name="SatBasicApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatGatewayApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatTelemetryApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatTaskApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatSatelliteApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatDataMigrateApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatUserApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInformationApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInstructionApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatHealthMonitorApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatStationApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatOrekitApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatDataTransmissionApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatGatewayApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatLogApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatDataMigrateApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatOrekitApplication" type="SpringBootApplicationConfigurationType"/>
         <method v="2"/>
     </configuration>
 </component>

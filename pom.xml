@@ -11,19 +11,15 @@
 
     <!-- Child Modules -->
     <modules>
+        <module>mybatis-plus-generator</module>
         <module>sat-common</module>
+        <module>sat-basic</module>
         <module>sat-gateway</module>
-        <module>sat-task</module>
-        <module>sat-user</module>
         <module>sat-information</module>
         <module>sat-telemetry</module>
         <module>sat-health-monitor</module>
-        <module>sat-station</module>
-        <module>sat-satellite</module>
         <module>sat-data-transmission</module>
-        <module>sat-mpg</module>
         <module>sat-instruction</module>
-        <module>sat-log</module>
         <module>sat-data-migrate</module>
         <module>sat-customized-23</module>
         <module>sat-image-processor</module>
