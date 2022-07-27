@@ -3,9 +3,9 @@ package com.ht.cloud.utils;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
-import com.ht.cloud.service.feign.SatUserFeignService;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -63,7 +63,7 @@ public class ServiceUtil {
 
     /*===================open feign 服务调用==========================*/
     @Autowired
-    public SatUserFeignService satUserFeignService;
+    public SatBasicFeignService satBasicFeignService;
 
     @Autowired
     public SatTelemetryFeignService satTelemetryFeignService;

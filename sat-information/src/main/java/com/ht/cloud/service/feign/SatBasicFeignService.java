@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestParam;
  * @create: 2022-06-13
  **/
 
-@FeignClient("sat-user")
-public interface SatUserFeignService {
+@FeignClient("sat-basic")
+public interface SatBasicFeignService {
     @PostMapping("/user/getUserInfo")
     SUser getUserInfo(@RequestParam("token") String token);
 

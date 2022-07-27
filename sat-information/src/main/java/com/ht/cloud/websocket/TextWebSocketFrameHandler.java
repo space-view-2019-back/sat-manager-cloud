@@ -115,7 +115,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
 
     private boolean handleUserPush(WebSocketClientInfo info, Channel channel) {
         try {
-            SUser user = ServiceUtil.util.satUserFeignService.getUserInfo(info.getParams());
+            SUser user = ServiceUtil.util.satBasicFeignService.getUserInfo(info.getParams());
             clientInfo.getParamsSet().add(user.getId().toString());
 //             log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
         } catch (Exception e) {
