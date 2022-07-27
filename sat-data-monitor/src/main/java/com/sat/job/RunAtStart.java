@@ -28,7 +28,7 @@ import java.util.concurrent.Executors;
 public class RunAtStart implements ApplicationRunner {
 
     private List<SatelliteConfig> handleSatelliteList = new ArrayList<>();
-    private String DEF_DATE_REG = "20\\d{2}([|_]?)[0-1][0-9](.*?)\\d{2}(.*?)\\d{2}(.*?)\\d{2}(.*?)\\d{2}(.*?)";
+    private String DEF_DATE_REG = "202\\d{1}([|_]?)[0-1][0-9](.*?)\\d{2}(.*?)\\d{2}(.*?)\\d{2}(.*?)\\d{2}(.*?)";
     private Map<String, String> stationMap = new HashMap<>();
     private ExecutorService newCachedThreadPool = Executors.newCachedThreadPool();
     private ExecutorService newSingleThreadPool = Executors.newSingleThreadExecutor();

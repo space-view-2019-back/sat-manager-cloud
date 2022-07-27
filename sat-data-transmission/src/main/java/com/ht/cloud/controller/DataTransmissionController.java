@@ -149,17 +149,12 @@ public class DataTransmissionController {
                 transmissionTask = transmissionTasks.get(0);
                 taskId = transmissionTask.getId();
                 transmissionTask.setActualStartTime(taskStartTime);
-                this.dataTransmissionTaskService.lambdaUpdate()
-                        .eq(BDataTransmissionTask::getId, taskId)
-                        .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
-                        .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(30))
-                        .set(BDataTransmissionTask::getActualDuration, 1800)
-                        .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
-                        .update();
+                updateDataTaskTime(taskId, taskStartTime);
             }
         } else {
             /* 这种情况是解实时数传帧 */
             transmissionTask = this.dataTransmissionTaskService.getById(taskId);
+            updateDataTaskTime(taskId, taskStartTime);
         }
 
         /* 将datFile状态置为解析中 */
@@ -214,6 +209,16 @@ public class DataTransmissionController {
         retMap.put("dataId", transmissionTask.getId());
         retMap.put("stationId", station.getId());
         return CommonResponse.success(retMap);
+    }
+    
+    private void updateDataTaskTime(Long taskId,LocalDateTime taskStartTime){
+        this.dataTransmissionTaskService.lambdaUpdate()
+                .eq(BDataTransmissionTask::getId, taskId)
+                .set(BDataTransmissionTask::getActualStartTime, taskStartTime)
+                .set(BDataTransmissionTask::getActualEndTime, taskStartTime.plusMinutes(30))
+                .set(BDataTransmissionTask::getActualDuration, 1800)
+                .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
+                .update();
     }
 
     /**
