@@ -35,10 +35,11 @@ spring:
     password: qxsjcloud
     lettuce:
       pool:
-        max-wait: 10000
-        max-idle: 8
+        max-wait: -1
         max-active: 8
-    timeout: 5000
+        max-idle: 8
+        min-idle: 0
+      shutdown-timeout: 100
 
 feign:
   okhttp:
