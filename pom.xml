@@ -25,6 +25,9 @@
         <module>sat-image-processor</module>
         <module>sat-orekit</module>
         <module>sat-data-monitor</module>
+        <module>xxl-job-admin</module>
+        <module>xxl-job-core</module>
+        <module>xxl-job-executor</module>
     </modules>
 
     <parent>
@@ -57,6 +60,7 @@
         <poi-ooxml.version>5.2.2</poi-ooxml.version>
         <sa-token.version>1.30.0</sa-token.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
+        <xxl-job-core.version>2.3.1-SNAPSHOT</xxl-job-core.version>
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.3.1</aviator.version>
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
@@ -170,6 +174,11 @@
                 <groupId>com.ht.cloud</groupId>
                 <artifactId>sat-common</artifactId>
                 <version>${sat-common.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>xxl-job-core</artifactId>
+                <version>${xxl-job-core.version}</version>
             </dependency>
             <!--Spring Cloud 相关依赖-->
             <dependency>
