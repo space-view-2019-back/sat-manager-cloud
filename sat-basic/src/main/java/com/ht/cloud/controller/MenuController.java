@@ -87,6 +87,8 @@ public class MenuController {
         if (CollectionUtil.isNotEmpty(satelliteIds)) {
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list());
         }
+        satList.stream().sorted(Comparator.comparing(BSatellite::getId));
+
         List<VxeTableVO> mainSelectVo = new ArrayList<>();
         getMenuList(true).getInfo().forEach(mainMenu -> {
             VxeTableVO mainVo = new VxeTableVO(mainMenu.getName(), mainMenu.getId().toString());

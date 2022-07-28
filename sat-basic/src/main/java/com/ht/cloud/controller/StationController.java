@@ -70,39 +70,40 @@ public class StationController {
         if (null == station) {
             station = new BStation();
         }
-        Boolean status = station.getStatus();
-        Long providerId = station.getProviderId();
-        String name = station.getName();
         /* 获取地面站信息 */
-        List<BStation> stations =
-                stationService.lambdaQuery().eq(providerId != null, BStation::getProviderId, providerId)
-                        .like(null != name, BStation::getName, name).orderByAsc(BStation::getId).list();
+        List<BStation> stations = stationService.lambdaQuery().eq(ObjectUtil.isNotNull(station.getProviderId()), BStation::getProviderId, station.getProviderId())
+                        .like(StrUtil.isNotBlank(station.getName()), BStation::getName, station.getName()).orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();
-        /* 获取地面站频段和功能信息 */
-        stations.forEach(item -> {
-            List<RStationDetail> details =
-                    stationDetailService.lambdaQuery().eq(RStationDetail::getStationId, item.getId())
-                            .eq(status != null, RStationDetail::getIsEnabled, status).list();
-            if (CollectionUtil.isEmpty(details)) {
-                return;
-            }
-            HashSet<String> frequencyChannels = new HashSet<>();
-            HashSet<String> functions = new HashSet<>();
-            BProvider provider = providerService.lambdaQuery().eq(BProvider::getId, item.getProviderId()).one();
-            if (null != provider) {
-                item.setProviderName(provider.getName());
-            }
-            details.forEach(detail -> {
-                String frequencyChannel = detail.getFrequencyChannel();
-                String function = detail.getFunction();
-                frequencyChannels.addAll(Arrays.asList(frequencyChannel.split("\\|")));
-                functions.addAll(Arrays.asList(function.split("\\|")));
+        if(CollectionUtil.isNotEmpty(stations)) {
+            List<Long> staionIds = stations.stream().map(item -> item.getId()).collect(Collectors.toList());
+            Set<Long> proIds = stations.stream().map(item -> item.getProviderId()).collect(Collectors.toSet());
+            Map<Long, BProvider> providerMap = providerService.lambdaQuery().in(BProvider::getId, proIds).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
+            Map<Long, List<RStationDetail>> staionDetailMap = stationDetailService.lambdaQuery().in(RStationDetail::getStationId, staionIds)
+                    .eq(ObjectUtil.isNotNull(station.getStatus()), RStationDetail::getIsEnabled, station.getStatus()).list().stream().collect(Collectors.groupingBy(RStationDetail::getStationId));
+            /* 获取地面站频段和功能信息 */
+            stations.forEach(item -> {
+                List<RStationDetail> details = staionDetailMap.get(item.getId());
+                if (CollectionUtil.isEmpty(details)) {
+                    return;
+                }
+                HashSet<String> frequencyChannels = new HashSet<>();
+                HashSet<String> functions = new HashSet<>();
+                BProvider provider = providerMap.get(item.getProviderId());
+                if (ObjectUtil.isNotEmpty(provider)) {
+                    item.setProviderName(provider.getName());
+                }
+                details.forEach(detail -> {
+                    String frequencyChannel = detail.getFrequencyChannel();
+                    String function = detail.getFunction();
+                    frequencyChannels.addAll(Arrays.asList(frequencyChannel.split("\\|")));
+                    functions.addAll(Arrays.asList(function.split("\\|")));
+                });
+                item.setFrequencyChannels(frequencyChannels);
+                item.setFunctions(functions);
+                item.setStationDetails(details);
+                retStaList.add(item);
             });
-            item.setFrequencyChannels(frequencyChannels);
-            item.setFunctions(functions);
-            item.setStationDetails(details);
-            retStaList.add(item);
-        });
+        }
         return CommonResponse.success(retStaList);
     }
 

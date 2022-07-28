@@ -277,7 +277,7 @@ public class RoleController {
         headerIdList.forEach(roleId -> {
             VxeTableVO mainSeVo = new VxeTableVO(roleMap.get(roleId), roleId.toString());
             allSelect.add(mainSeVo);
-            roleGroupMap.get(roleId).forEach(item -> {
+            roleGroupMap.get(roleId).stream().sorted(Comparator.comparing(RRole::getSatelliteId)).forEach(item -> {
                 String perKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId());
                 VxeTableVO sub = new VxeTableVO(perKey, mainSeVo.getId(), satMap.get(item.getSatelliteId()));
                 allSelect.add(sub);

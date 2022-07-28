@@ -365,7 +365,7 @@ public class UserApplicationController {
                 .in(ArrayUtil.isNotEmpty(satelliteIds), BParam::getSatelliteId, satelliteIds)
                 .orderByAsc(BParam::getParaCode).list();
 
-        List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).list();
+        List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).orderByAsc(BSatellite::getId).list();
         Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(item -> item.getId()).collect(Collectors.toList());
         final List<BPackage> allPackages = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list();
@@ -508,7 +508,7 @@ public class UserApplicationController {
         headerIdList.forEach(roleId -> {
             VxeTableVO mainSeVo = new VxeTableVO(roleMap.get(roleId), roleId.toString());
             allSelect.add(mainSeVo);
-            roleGroupMap.get(roleId).forEach(item -> {
+            roleGroupMap.get(roleId).stream().sorted(Comparator.comparing(RRole::getSatelliteId)).forEach(item -> {
                 String perKey = String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId()), aliasId = null;
                 Integer status = 0;
                 if (userApplyRoleMap.containsKey(item.getId())) {

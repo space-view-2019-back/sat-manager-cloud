@@ -102,7 +102,7 @@ public class ParamController {
                 .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
                 .in(ArrayUtil.isNotEmpty(satelliteIds), BParam::getSatelliteId, satelliteIds)
                 .orderByAsc(BParam::getParaCode).list();
-        List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).list();
+        List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).orderByAsc(BSatellite::getId).list();
         Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(BSatellite::getId).collect(Collectors.toList());
 
@@ -118,7 +118,8 @@ public class ParamController {
         }
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = allParamList.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
-        idBSatelliteMap.forEach((satId, satEty) -> {
+        satList.forEach(satEty->{
+            Long satId = satEty.getId();
             String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
             List<BPackage> pckList = satIdPkgsMap.get(satEty.getId());
             if (CollectionUtil.isEmpty(pckList)) {
