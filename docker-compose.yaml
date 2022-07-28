@@ -80,3 +80,12 @@ services:
       driver: "json-file"
       options:
         max-size: "300m"
+
+  sat-data-migrate:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-migrate:latest
+    build:
+      context: ./sat-data-migrate
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
