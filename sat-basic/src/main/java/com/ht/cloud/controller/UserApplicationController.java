@@ -85,7 +85,10 @@ public class UserApplicationController {
                 .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
                     String[] idInfo = item.split("_");
                     satSet.add(Long.parseLong(idInfo[1]));
-                    idSet.add(Long.parseLong(idInfo[2]));
+                    //跳过对自定义参数的判断
+                    if(!Boolean.valueOf(idInfo[3])){
+                        idSet.add(Long.parseLong(idInfo[2]));
+                    }
                 });
         if (CollectionUtil.isEmpty(idSet)) {
             return CommonResponse.error("必须选中申请参数");
