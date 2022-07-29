@@ -93,8 +93,7 @@ public class UserApplicationController {
         if (CollectionUtil.isEmpty(satSet)) {
             return CommonResponse.error("必须选中申请参数");
         }
-
-        if(CollectionUtil.isNotEmpty(satSet)){
+        if(CollectionUtil.isNotEmpty(idSet)){
             switch (dto.getApplyType()) {
                 case ROLE:
                     checkCount = roleService.lambdaQuery().in(RRole::getId, idSet).count();
@@ -114,7 +113,6 @@ public class UserApplicationController {
                 return CommonResponse.error("申请参数ID错误，请检查");
             }
         }
-
         BPermissionApplication perApp = new BPermissionApplication();
         perApp.setApplyTime(LocalDateTime.now());
         perApp.setApplyUserId(userId);
