@@ -7,6 +7,8 @@ import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.PGBParam;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBCustomizedParamService;
+import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.service.IPGBParamService;
 import com.ht.cloud.service.ITDBParamDataService;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
 
     @Autowired
     private IPGBParamService pgParamService;
+
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
 
     @Autowired
     private TDBParamDataMapper tdParamDataMapper;
@@ -94,6 +99,14 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public void partition() {
         log.info("TD数据库：b_param_data表开始分区...");
         List<PGBParam> paramDataList = pgParamService.list();
+
+        customizedParamService.list().forEach(bCustomizedParam -> {
+            PGBParam param = new PGBParam();
+            param.setSatelliteId(bCustomizedParam.getSatelliteId());
+            param.setId(bCustomizedParam.getId());
+            paramDataList.add(param);
+        });
+
         int paramDataNum = paramDataList.size();
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
         CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
