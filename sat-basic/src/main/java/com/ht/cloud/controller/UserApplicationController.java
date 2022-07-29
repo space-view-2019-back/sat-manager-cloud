@@ -90,27 +90,29 @@ public class UserApplicationController {
                         idSet.add(Long.parseLong(idInfo[2]));
                     }
                 });
-        if (CollectionUtil.isEmpty(idSet)) {
+        if (CollectionUtil.isEmpty(satSet)) {
             return CommonResponse.error("必须选中申请参数");
         }
 
-        switch (dto.getApplyType()) {
-            case ROLE:
-                checkCount = roleService.lambdaQuery().in(RRole::getId, idSet).count();
-                break;
-            case PARAM_SATELLITE:
-                checkCount = paramService.lambdaQuery().in(BParam::getId, idSet).count();
-                break;
-            default:
-                //资源类型 = 菜单+资源
-                int resourceCount = menuResourceService.lambdaQuery().in(SMenuResource::getId, idSet).count();
-                int menuCount = menuService.lambdaQuery().in(SMenu::getId, idSet).count();
-                checkCount = resourceCount + menuCount;
-                break;
-        }
-
-        if (checkCount != idSet.size()) {
-            return CommonResponse.error("申请参数ID错误，请检查");
+        if(CollectionUtil.isNotEmpty(satSet)){
+            switch (dto.getApplyType()) {
+                case ROLE:
+                    checkCount = roleService.lambdaQuery().in(RRole::getId, idSet).count();
+                    break;
+                case PARAM_SATELLITE:
+                    checkCount = paramService.lambdaQuery().in(BParam::getId, idSet).count();
+                    break;
+                default:
+                    //资源类型 = 菜单+资源
+                    int resourceCount = menuResourceService.lambdaQuery().in(SMenuResource::getId, idSet).count();
+                    int menuCount = menuService.lambdaQuery().in(SMenu::getId, idSet).count();
+                    checkCount = resourceCount + menuCount;
+                    break;
+            }
+            if (checkCount != idSet.size()) {
+                log.error("申请参数ID错误 ,申请数量 {} =》》数据库数量{}",idSet.size(),checkCount);
+                return CommonResponse.error("申请参数ID错误，请检查");
+            }
         }
 
         BPermissionApplication perApp = new BPermissionApplication();
