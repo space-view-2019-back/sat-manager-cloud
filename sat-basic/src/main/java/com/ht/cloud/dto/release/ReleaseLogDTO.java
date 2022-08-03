@@ -1,15 +1,10 @@
 package com.ht.cloud.dto.release;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.enums.TaskDataStatusEnum;
-import com.ht.cloud.enums.TaskDataTypeEnum;
 import lombok.Data;
 
 import javax.validation.constraints.NotBlank;
-import java.time.LocalDateTime;
-
+import javax.validation.constraints.NotNull;
+import java.time.LocalDate;
 
 
 @Data
@@ -27,15 +22,15 @@ public class ReleaseLogDTO {
     private String title;
 
     /**
-     * 标题
-     */
-    @NotBlank(message = "标题不能为空")
-    private String version;
-
-    /**
      * 内容
      */
     @NotBlank(message = "内容不能为空")
     private String content;
+
+    /**
+     * 发布时间
+     */
+    @NotNull(message = "发布时间不能为空")
+    private LocalDate releaseTime;
 
 }

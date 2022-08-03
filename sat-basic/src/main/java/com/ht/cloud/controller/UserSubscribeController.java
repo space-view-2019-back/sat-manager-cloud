@@ -512,7 +512,7 @@ public class UserSubscribeController {
             if(ObjectUtil.isEmpty(releaseLog)){
                 return CommonResponse.error("消息ID错误");
             }
-            RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getTitle,releaseLog.getTitle()).eq(RUserMessage::getInsertTime,releaseLog.getReleaseTime()).last("limit 1 offset 0").one();
+            RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getTitle,releaseLog.getTitle()).eq(RUserMessage::getInsertTime,releaseLog.getUpdateTime()).last("limit 1 offset 0").one();
             if(ObjectUtil.isEmpty(userMessage)){
                 return CommonResponse.error("版本不存在");
             }

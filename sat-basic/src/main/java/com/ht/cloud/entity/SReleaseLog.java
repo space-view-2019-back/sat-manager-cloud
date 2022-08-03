@@ -59,7 +59,7 @@ public class SReleaseLog implements Serializable {
     /**
      * 发布时间
      */
-    private LocalDateTime releaseTime;
+    private LocalDate releaseTime;
 
     /**
      * 发布人
@@ -72,6 +72,4 @@ public class SReleaseLog implements Serializable {
     @TableField(exist = false)
     private String aliasId;
 
-    @TableField(exist = false)
-    private LocalDate releaseDate;
 }

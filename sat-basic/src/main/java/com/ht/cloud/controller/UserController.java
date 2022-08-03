@@ -90,6 +90,9 @@ public class UserController {
     private IBPermissionApplicationService permissionApplicationService;
     @Autowired
     private IRPermissionApplicationDetailService permissionApplicationDetailService;
+    @Autowired
+    private ISReleaseLogService releaseLogService;
+
 
 
     /**
@@ -167,11 +170,12 @@ public class UserController {
             if (ObjectUtil.isNotEmpty(userMessage)) {
                 RUserSubscribeMessage userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).eq(RUserSubscribeMessage::getMessageId, userMessage.getId()).isNull(RUserSubscribeMessage::getReadTime).orderByAsc(RUserSubscribeMessage::getInsertTime).last("limit 1 offset 0").one();
                 if (ObjectUtil.isNotEmpty(userSubscribeMessage)) {
+                    SReleaseLog dbLog = releaseLogService.lambdaQuery().eq(SReleaseLog::getTitle,userMessage.getTitle()).eq(SReleaseLog::getUpdateTime,userMessage.getInsertTime()).orderByDesc(SReleaseLog::getUpdateTime).last("limit 1 offset 0").one();
                     SReleaseLog pushLog = new SReleaseLog();
                     pushLog.setAliasId(String.valueOf(userSubscribeMessage.getId()));
-                    pushLog.setReleaseDate(userMessage.getInsertTime().toLocalDate());
-                    pushLog.setContent(userMessage.getMessage());
-                    pushLog.setTitle(userMessage.getTitle());
+                    pushLog.setReleaseTime(dbLog.getReleaseTime());
+                    pushLog.setContent(dbLog.getContent());
+                    pushLog.setTitle(dbLog.getTitle());
                     Set<String> targetSet = Stream.of(userId).map(String::valueOf).collect(Collectors.toSet());
                     String pushInfo = JacksonUtil.toJsonString(pushLog);
                     WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG, targetSet, pushInfo);

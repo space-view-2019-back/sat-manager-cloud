@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.WebSocketMessage;
@@ -63,7 +62,7 @@ public class ReleaseLogController {
         SReleaseLog log = new SReleaseLog();
         if(ObjectUtil.isNotEmpty(dto.getId())){
             log=  releaseLogService.getById(dto.getId());
-            if(ObjectUtil.isEmpty(log) || ObjectUtil.isNotEmpty(log.getReleaseTime())){
+            if(ObjectUtil.isEmpty(log) || ObjectUtil.isNotEmpty(log.getReleaseUserId())){
                 return CommonResponse.error("ID错误");
             }
         }else{
@@ -72,6 +71,7 @@ public class ReleaseLogController {
         }
         log.setUpdateTime(LocalDateTime.now());
         log.setContent(dto.getContent());
+        log.setReleaseTime(dto.getReleaseTime());
         log.setTitle(dto.getTitle());
         releaseLogService.saveOrUpdate(log);
         return CommonResponse.success();
@@ -97,8 +97,7 @@ public class ReleaseLogController {
         if(ObjectUtil.isEmpty(log)){
             return CommonResponse.error("ID不存在");
         }
-        log.setReleaseTime(LocalDateTime.now());
-        log.setUpdateTime(log.getReleaseTime());
+        log.setUpdateTime(LocalDateTime.now());
         log.setReleaseUserId(StpUtil.getLoginIdAsLong());
         releaseLogService.updateById(log);
         asyncPushMessage(log);
@@ -107,7 +106,7 @@ public class ReleaseLogController {
 
     private void asyncPushMessage(SReleaseLog log){
         CachedThreadPoolSingleton.getInstance().execute(()->{
-            LocalDateTime now = log.getReleaseTime();
+            LocalDateTime now = log.getUpdateTime();
             RUserMessage userMessage = new RUserMessage();
             userMessage.setMessage("系统更新：详情请查看系统更新日志");
             userMessage.setTitle(log.getTitle());
@@ -133,7 +132,7 @@ public class ReleaseLogController {
             userSubscribeMessageService.saveBatch(userSubscribeMessageList);
             SReleaseLog pushLog = new SReleaseLog();
             pushLog.setAliasId("R"+log.getId());
-            pushLog.setReleaseDate(log.getReleaseTime().toLocalDate());
+            pushLog.setReleaseTime(log.getReleaseTime());
             pushLog.setContent(log.getContent());
             pushLog.setTitle(log.getTitle());
             String pushInfo = JacksonUtil.toJsonString(pushLog);
