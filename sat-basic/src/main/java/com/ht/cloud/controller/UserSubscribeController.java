@@ -52,6 +52,8 @@ public class UserSubscribeController {
     private IRRoleService roleService;
     @Autowired
     private UserController userController;
+    @Autowired
+    private ISReleaseLogService releaseLogService;
 
     /**
      * 用户订阅参数信息
@@ -496,6 +498,44 @@ public class UserSubscribeController {
         userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, messageIds).remove();
         userSubscribeMessageService.saveBatch(userSubscribes);
         return CommonResponse.success("success");
+    }
+
+    /**
+     * 用户设置消息已读
+     */
+    @RequestMapping("/readMessage")
+    public CommonResponse<?> readMessage(@RequestParam("messageId") String messageId) {
+        //后台发布推送
+        Long userMessageId = null,queryMessageId = null;
+        if("R".equals(messageId.substring(0,1))){
+            SReleaseLog releaseLog =  releaseLogService.getById(Long.valueOf(messageId.substring(1)));
+            if(ObjectUtil.isEmpty(releaseLog)){
+                return CommonResponse.error("消息ID错误");
+            }
+            RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getTitle,releaseLog.getTitle()).eq(RUserMessage::getInsertTime,releaseLog.getReleaseTime()).last("limit 1 offset 0").one();
+            if(ObjectUtil.isEmpty(userMessage)){
+                return CommonResponse.error("版本不存在");
+            }
+            userMessageId = userMessage.getId();
+            queryMessageId = null;
+        }else{
+            try{
+                queryMessageId = Long.valueOf(messageId);
+            }catch (Exception e){
+                return CommonResponse.error("消息ID错误");
+            }
+        }
+        //用户登录推送
+        RUserSubscribeMessage message =  userSubscribeMessageService.lambdaQuery()
+                .eq(ObjectUtil.isNotEmpty(queryMessageId), RUserSubscribeMessage::getId,queryMessageId)
+                .eq(ObjectUtil.isNotEmpty(userMessageId), RUserSubscribeMessage::getMessageId,userMessageId)
+                .last("limit 1 offset 0").one();
+        if(ObjectUtil.isEmpty(message) || ObjectUtil.isNotEmpty(message.getReadTime())){
+            return CommonResponse.error("消息ID错误");
+        }
+        message.setReadTime(LocalDateTime.now());
+        userSubscribeMessageService.updateById(message);
+        return CommonResponse.success();
     }
 
     /**

@@ -86,7 +86,7 @@ public class UserApplicationController {
                     String[] idInfo = item.split("_");
                     satSet.add(Long.parseLong(idInfo[1]));
                     //跳过对自定义参数的判断
-                    if(!Boolean.valueOf(idInfo[3])){
+                    if(idInfo.length != 4 || !Boolean.valueOf(idInfo[3])){
                         idSet.add(Long.parseLong(idInfo[2]));
                     }
                 });

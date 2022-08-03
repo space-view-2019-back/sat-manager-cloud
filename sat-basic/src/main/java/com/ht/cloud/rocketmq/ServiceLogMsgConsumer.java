@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import java.util.LinkedList;
+import java.util.concurrent.ExecutionException;
 
 
 @Slf4j
@@ -51,6 +52,7 @@ public class ServiceLogMsgConsumer {
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, "*");
 
         consumer.setMessageListener((MessageListenerConcurrently) (msgs, context) -> {
+
             for (Message msg : msgs) {
                 // 空消息不做处理
                 if (null == msg) {
@@ -60,12 +62,16 @@ public class ServiceLogMsgConsumer {
                 log.info("ServiceLogMsgConsumer 接收到日志{}", msgBody);
                 LinkedList<SServiceLog> messageList = new LinkedList<>();
                 //截取第一个字符串，判读是否为数组
-                if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-                    messageList = JacksonUtil.parseObject(msgBody, new TypeReference<LinkedList<SServiceLog>>() {
-                    });
-                } else {
-                    SServiceLog message = JacksonUtil.parseObject(msgBody, SServiceLog.class);
-                    messageList.add(message);
+                try{
+                    if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<LinkedList<SServiceLog>>() {
+                        });
+                    } else {
+                        SServiceLog message = JacksonUtil.parseObject(msgBody, SServiceLog.class);
+                        messageList.add(message);
+                    }
+                }catch (Exception e){
+                        log.error("parseObject ERROR {}",e.getMessage());
                 }
                 LinkedList<SServiceLog> saveLogs = new LinkedList<>();
                 for (int index = 0, msgLength = messageList.size(); index < msgLength; index++) {
@@ -81,6 +87,7 @@ public class ServiceLogMsgConsumer {
                     serviceLogService.saveBatch(saveLogs);
                 }
             }
+
             return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
         });
         consumer.start();

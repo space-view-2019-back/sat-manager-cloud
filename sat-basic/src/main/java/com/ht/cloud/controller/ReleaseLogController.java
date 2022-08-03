@@ -1,0 +1,147 @@
+package com.ht.cloud.controller;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.release.QueryReleaseLogDTO;
+import com.ht.cloud.dto.release.ReleaseLogDTO;
+import com.ht.cloud.entity.RUserMessage;
+import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.entity.SReleaseLog;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 两行数相关Controller
+ */
+@Slf4j
+@RestController
+@RequestMapping("releaseLog")
+public class ReleaseLogController {
+    
+    @Autowired
+    private ISReleaseLogService releaseLogService;
+
+    @Autowired
+    private ISUserService userService;
+
+    @Autowired
+    private IRUserMessageService userMessageService;
+
+    @Autowired
+    private IRUserSubscribeMessageService userSubscribeMessageService ;
+
+    @Autowired
+    private RocketMQService rocketMQService;
+
+
+    @RequestMapping(value = "/saveOrUpdate")
+    public CommonResponse<?> saveOrUpdate(@Valid @RequestBody ReleaseLogDTO dto) {
+        SReleaseLog log = new SReleaseLog();
+        if(ObjectUtil.isNotEmpty(dto.getId())){
+            log=  releaseLogService.getById(dto.getId());
+            if(ObjectUtil.isEmpty(log) || ObjectUtil.isNotEmpty(log.getReleaseTime())){
+                return CommonResponse.error("ID错误");
+            }
+        }else{
+            log.setInsertTime(LocalDateTime.now());
+            log.setInsertUserId(StpUtil.getLoginIdAsLong());
+        }
+        log.setUpdateTime(LocalDateTime.now());
+        log.setContent(dto.getContent());
+        log.setTitle(dto.getTitle());
+        releaseLogService.saveOrUpdate(log);
+        return CommonResponse.success();
+    }
+
+
+    @RequestMapping(value = "/listPage")
+    public CommonResponse<?> listPage( @RequestBody QueryReleaseLogDTO dto) {
+        dto.setContent(StrUtil.isBlank(dto.getContent())?null:dto.getContent());
+        dto.setTitle(StrUtil.isBlank(dto.getTitle())?null:dto.getTitle());
+        return CommonResponse.success(releaseLogService.listPage(dto));
+    }
+
+    @RequestMapping(value = "/remove")
+    public CommonResponse<?> remove( @RequestParam("id") Long id) {
+        releaseLogService.removeById(id);
+        return CommonResponse.success();
+    }
+
+    @RequestMapping(value = "/push")
+    public CommonResponse<?> push(@RequestParam("id") Long id) {
+        SReleaseLog log =  releaseLogService.getById(id);
+        if(ObjectUtil.isEmpty(log)){
+            return CommonResponse.error("ID不存在");
+        }
+        log.setReleaseTime(LocalDateTime.now());
+        log.setUpdateTime(log.getReleaseTime());
+        log.setReleaseUserId(StpUtil.getLoginIdAsLong());
+        releaseLogService.updateById(log);
+        asyncPushMessage(log);
+        return CommonResponse.success("用户信息推送中");
+    }
+
+    private void asyncPushMessage(SReleaseLog log){
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            LocalDateTime now = log.getReleaseTime();
+            RUserMessage userMessage = new RUserMessage();
+            userMessage.setMessage("系统更新：详情请查看系统更新日志");
+            userMessage.setTitle(log.getTitle());
+            userMessage.setType(1);
+            userMessage.setInsertTime(now);
+            userMessage.setLabel("系统更新");
+            userMessageService.save(userMessage);
+            List<RUserSubscribeMessage> userSubscribeMessageList = new ArrayList<>();
+            List<SUser> userList = userService.list();
+            List<String> userIds = new ArrayList<>();
+            userList.forEach(user->{
+                RUserSubscribeMessage subscribeMessage = new RUserSubscribeMessage();
+                subscribeMessage.setMessageId(userMessage.getId());
+                subscribeMessage.setInsertTime(now);
+                subscribeMessage.setUserId(user.getId());
+                userSubscribeMessageList.add(subscribeMessage);
+                //在线的用户，直接推送信息
+                if (ObjectUtil.isNotEmpty(user.getLastLoginTime())
+                        && ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
+                    userIds.add(String.valueOf(user.getId()));
+                }
+            });
+            userSubscribeMessageService.saveBatch(userSubscribeMessageList);
+            SReleaseLog pushLog = new SReleaseLog();
+            pushLog.setAliasId("R"+log.getId());
+            pushLog.setReleaseDate(log.getReleaseTime().toLocalDate());
+            pushLog.setContent(log.getContent());
+            pushLog.setTitle(log.getTitle());
+            String pushInfo = JacksonUtil.toJsonString(pushLog);
+             CollectionUtil.split(userIds,100).forEach(pushIds->{
+                 WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG,pushIds.stream().collect(Collectors.toSet()), pushInfo);
+                 rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
+             });
+        });
+    }
+
+}

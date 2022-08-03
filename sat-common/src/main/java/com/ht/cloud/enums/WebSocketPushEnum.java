@@ -31,7 +31,11 @@ public enum WebSocketPushEnum {
     /**
      * 推送参数判读规则变更信息
      */
-    PARAM_RULE("paramRule","参数判读规则");
+    PARAM_RULE("paramRule","参数判读规则"),
+    /**
+     * 推送版本日志
+     */
+    RELEASE_LOG("releaseLog","版本日志");;
 
     private String type;
 

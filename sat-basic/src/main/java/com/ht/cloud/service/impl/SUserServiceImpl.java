@@ -93,18 +93,17 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public Set<Long> getSatelliteIds(long userId, Set<Long> roleIds) {
-        if (CollectionUtil.isEmpty(roleIds)) {
-            return new HashSet<>();
+        Set<Long> satelliteIds = new HashSet<>();
+        if (CollectionUtil.isNotEmpty(roleIds)) {
+            satelliteIds.addAll(roleParamService.lambdaQuery()
+                    .select(RRoleParam::getSatelliteId)
+                    .in(RRoleParam::getRoleId, roleIds)
+                    .isNull(RRoleParam::getParamId)
+                    .list()
+                    .stream()
+                    .map(RRoleParam::getSatelliteId)
+                    .collect(Collectors.toSet()));
         }
-        Set<Long> satelliteIds = roleParamService.lambdaQuery()
-                .select(RRoleParam::getSatelliteId)
-                .in(RRoleParam::getRoleId, roleIds)
-                .isNull(RRoleParam::getParamId)
-                .list()
-                .stream()
-                .map(RRoleParam::getSatelliteId)
-                .collect(Collectors.toSet());
-
         userPermissionService.lambdaQuery()
                 .eq(RUserPermission::getUserId, userId)
                 .eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE)
@@ -269,8 +268,11 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public List<SMenuResource> getMenuResources(Long userId) {
         Set<Long> roleIds = getRoleIds(userId);
         /* 获取角色资源 */
-        List<SMenuResource> menuResources = roleResourceService.getRoleMenuResources(roleIds);
-
+        List<SMenuResource> menuResources = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(roleIds)) {
+            List<SMenuResource> roleMenuResources = roleResourceService.getRoleMenuResources(roleIds);
+            menuResources.addAll(roleMenuResources);
+        }
         /* 获取用户资源 */
         List<RUserPermission> userResources = userPermissionService.lambdaQuery()
                 .eq(RUserPermission::getUserId, userId)
@@ -286,7 +288,6 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 userRemoveResources.add(userResource);
             }
         });
-
         /* 基于角色资源移除或新增资源 */
         // 新增资源
         if (CollectionUtil.isNotEmpty(userAddResources)) {
@@ -317,29 +318,34 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     })
                     .collect(Collectors.toList());
         }
-
         return menuResources;
     }
 
     @Override
     public List<BParam> getParams(Long userId, Set<Long> roleIds) {
-        if (CollectionUtil.isEmpty(roleIds)) {
-            return new ArrayList<>();
+        Set<Long> paramIds = new HashSet<>();
+        Set<Long> cusParamIds = new HashSet<>();
+        if (CollectionUtil.isNotEmpty(roleIds)) {
+            List<RRoleParam> roleParamList = roleParamService.lambdaQuery()
+                    .in(RRoleParam::getRoleId, roleIds)
+                    .list();
+            if (CollectionUtil.isNotEmpty(roleParamList)) {
+                /* 查询角色系统参数 */
+                Set<Long> userParamIds = roleParamList.stream().filter(item -> !item.isCustomized())
+                        .map(RRoleParam::getParamId)
+                        .collect(Collectors.toSet());
+                if (CollectionUtil.isNotEmpty(userParamIds)) {
+                    paramIds.addAll(userParamIds);
+                }
+                /* 查询角色自定义参数 */
+                Set<Long> userCusParamIds = roleParamList.stream().filter(item -> item.isCustomized())
+                        .map(RRoleParam::getParamId)
+                        .collect(Collectors.toSet());
+                if (CollectionUtil.isNotEmpty(userCusParamIds)) {
+                    cusParamIds.addAll(userCusParamIds);
+                }
+            }
         }
-
-        List<RRoleParam> roleParamList = roleParamService.lambdaQuery()
-                .in(RRoleParam::getRoleId, roleIds)
-                .list();
-
-        /* 查询角色系统参数 */
-        Set<Long> paramIds = roleParamList.stream().filter(item -> !item.isCustomized())
-                .map(RRoleParam::getParamId)
-                .collect(Collectors.toSet());
-        /* 查询角色自定义参数 */
-        Set<Long> cusParamIds = roleParamList.stream().filter(item -> item.isCustomized())
-                .map(RRoleParam::getParamId)
-                .collect(Collectors.toSet());
-
         /* 查询用户申请的参数 */
         userPermissionService.lambdaQuery()
                 .eq(RUserPermission::getUserId, userId)
@@ -365,15 +371,18 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         default:
                     }
                 });
-        List<BParam> paramList = paramService.lambdaQuery()
-                .in(BParam::getId, paramIds)
-                .list();
+        List<BParam> retParamList = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(paramIds)) {
+            retParamList.addAll(paramService.lambdaQuery()
+                    .in(BParam::getId, paramIds)
+                    .list());
+        }
         if (CollectionUtil.isNotEmpty(cusParamIds)) {
             customizedParamService.lambdaQuery().in(BCustomizedParam::getId, cusParamIds).list().forEach(item -> {
-                paramList.add(BParam.convertBCustomizedParam(item));
+                retParamList.add(BParam.convertBCustomizedParam(item));
             });
         }
-        return paramList;
+        return retParamList;
     }
 
     @Override
@@ -408,7 +417,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Override
     public List<SUser> getUserByRoleName(String roleName, Long satelliteId) {
-        return userMapper.getUserByRoleName(roleName,satelliteId);
+        return userMapper.getUserByRoleName(roleName, satelliteId);
     }
 
     @Override

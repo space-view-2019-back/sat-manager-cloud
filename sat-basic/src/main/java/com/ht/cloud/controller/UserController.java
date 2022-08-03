@@ -11,12 +11,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.UserLogInfoBO;
+import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.dto.user.QueryUserDTO;
-import com.ht.cloud.dto.user.UseAssignDTO;
-import com.ht.cloud.dto.user.UserDTO;
-import com.ht.cloud.dto.user.UserStatusDTO;
+import com.ht.cloud.dto.user.*;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -37,6 +35,7 @@ import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @RestController
@@ -75,6 +74,23 @@ public class UserController {
     private IBCustomizedPackageService customizedPackageService;
     @Autowired
     private IBCustomizedParamService customizedParamService;
+    @Autowired
+    private IRUserMessageService userMessageService;
+    @Autowired
+    private IRUserSubscribeMessageService userSubscribeMessageService;
+    @Autowired
+    private IRUserSubscribeGroupService userSubscribeGroupService;
+    @Autowired
+    private IRUserSatelliteService userSatelliteService;
+    @Autowired
+    private RocketMQService rocketMQService;
+    @Autowired
+    private ISMenuResourceService menuResourceService;
+    @Autowired
+    private IBPermissionApplicationService permissionApplicationService;
+    @Autowired
+    private IRPermissionApplicationDetailService permissionApplicationDetailService;
+
 
     /**
      * 登录
@@ -136,11 +152,33 @@ public class UserController {
 
         /* 获取用户权限 */
         this.refreshPermission(userId);
-
+        /* 更新登录时间 */
+        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
         /* 获取当前登录用户Token，并返还给前端 */
         Map<String, String> tokenMap = new HashMap<>();
         tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
+        asyncPushReleaseLog(userId);
         return CommonResponse.success(tokenMap);
+    }
+
+    private void asyncPushReleaseLog(Long userId) {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getLabel, "系统更新").orderByDesc(RUserMessage::getInsertTime).last("limit 1 offset 0").one();
+            if (ObjectUtil.isNotEmpty(userMessage)) {
+                RUserSubscribeMessage userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).eq(RUserSubscribeMessage::getMessageId, userMessage.getId()).isNull(RUserSubscribeMessage::getReadTime).orderByAsc(RUserSubscribeMessage::getInsertTime).last("limit 1 offset 0").one();
+                if (ObjectUtil.isNotEmpty(userSubscribeMessage)) {
+                    SReleaseLog pushLog = new SReleaseLog();
+                    pushLog.setAliasId(String.valueOf(userSubscribeMessage.getId()));
+                    pushLog.setReleaseDate(userMessage.getInsertTime().toLocalDate());
+                    pushLog.setContent(userMessage.getMessage());
+                    pushLog.setTitle(userMessage.getTitle());
+                    Set<String> targetSet = Stream.of(userId).map(String::valueOf).collect(Collectors.toSet());
+                    String pushInfo = JacksonUtil.toJsonString(pushLog);
+                    WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG, targetSet, pushInfo);
+                    rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
+                }
+            }
+        });
     }
 
 
@@ -216,12 +254,42 @@ public class UserController {
 
 
     /**
-     * 创建新用户
-     *
-     * @param user 用户信息
+     * 注册用户
      */
     @PostMapping(value = "/register")
-    public CommonResponse<SUser> register(SUser user) {
+    public CommonResponse<?> register(@Valid @RequestBody RegUserDTO dto) {
+        List<SUser> userList = userService.lambdaQuery().eq(SUser::getUsername, dto.getUsername()).or(item -> item.eq(SUser::getMobile, dto.getMobile())).list();
+        if (CollectionUtil.isNotEmpty(userList)) {
+            return CommonResponse.error("用户" + dto.getUsername() + ",手机号：" + dto.getMobile() + "已存在");
+        }
+        SUser user = new SUser();
+        BeanUtil.copyProperties(dto, user);
+        user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
+        user.setCreateTime(LocalDateTime.now());
+        user.setStatus(UserStatusEnum.REVIEWING);
+        userService.save(user);
+        return CommonResponse.success();
+    }
+
+    @PostMapping(value = "/remove")
+    public CommonResponse<?> remove(@RequestParam("userId") Long userId) {
+        SUser user = userService.getById(userId);
+        if (ObjectUtil.isEmpty(user)) {
+            return CommonResponse.error("userId错误");
+        }
+        StpUtil.logout(userId);
+        userRoleService.lambdaUpdate().eq(RUserRole::getUserId, userId).remove();
+        userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, userId).remove();
+        userService.lambdaUpdate().eq(SUser::getId, userId).remove();
+        userSubscribeMessageService.lambdaUpdate().eq(RUserSubscribeMessage::getUserId, userId).remove();
+        userSubscribeGroupService.lambdaUpdate().eq(RUserSubscribeGroup::getUserId, userId).remove();
+        userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).remove();
+        List<BPermissionApplication> permissionApplicationList = permissionApplicationService.lambdaQuery().select(BPermissionApplication::getId).eq(BPermissionApplication::getApplyUserId, userId).list();
+        if (CollectionUtil.isNotEmpty(permissionApplicationList)) {
+            List<Long> removePerIds = permissionApplicationList.stream().map(item -> item.getId()).collect(Collectors.toList());
+            permissionApplicationService.lambdaUpdate().in(BPermissionApplication::getId, removePerIds).remove();
+            permissionApplicationDetailService.lambdaUpdate().in(RPermissionApplicationDetail::getPermissionApplicationId, removePerIds).remove();
+        }
         return CommonResponse.success();
     }
 
@@ -231,6 +299,19 @@ public class UserController {
     @PostMapping(value = "/logout")
     public CommonResponse<?> logout() {
         StpUtil.logout();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 强制注销用户
+     */
+    @PostMapping(value = "/userLogout")
+    public CommonResponse<?> userLogout(@RequestParam("userId") Long userId) {
+        SUser user = userService.getById(userId);
+        if (ObjectUtil.isEmpty(user)) {
+            return CommonResponse.error("ID错误");
+        }
+        StpUtil.logout(userId);
         return CommonResponse.success();
     }
 
@@ -332,26 +413,30 @@ public class UserController {
         List<SUser> userList = retPage.getRecords();
         List<Long> userIds = userList.stream().map(item -> item.getId()).collect(Collectors.toList());
         Map<Long, List<RUserPermission>> userPerMap = userPermissionService.getAssignInfoByUserId(userIds, UserPermissionTypeEnum.SATELLITE, null).stream().collect(Collectors.groupingBy(RUserPermission::getUserId));
-        if (CollectionUtil.isNotEmpty(userPerMap)) {
-            userList.forEach(user -> {
-                List<RUserPermission> userPerList = userPerMap.get(user.getId());
-                if (CollectionUtil.isNotEmpty(userPerList)) {
-                    Set<Long> satIds = new HashSet<>();
-                    if (StrUtil.isNotBlank(user.getSatellites())) {
-                        satIds.addAll(Arrays.asList(user.getSatellites().split(",")).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList()));
-                    }
-                    //自定义添加卫星
-                    userPerList.stream().forEach(item -> {
-                        if (UserPermissionModifyTypeEnum.ADD.equals(item.getModifyType())) {
-                            satIds.add(item.getSatelliteId());
-                        } else {
-                            satIds.remove(item.getSatelliteId());
-                        }
-                    });
-                    user.setSatellites(StrUtil.join(",", satIds));
+        //设置在线状态
+        userList.forEach(user -> {
+            if (ObjectUtil.isNotEmpty(user.getLastLoginTime())
+                    && ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
+                user.setOnLine(true);
+            }
+            List<RUserPermission> userPerList = userPerMap.get(user.getId());
+            if (CollectionUtil.isNotEmpty(userPerList)) {
+                Set<Long> satIds = new HashSet<>();
+                if (StrUtil.isNotBlank(user.getSatellites())) {
+                    satIds.addAll(Arrays.asList(user.getSatellites().split(",")).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList()));
                 }
-            });
-        }
+                //自定义添加卫星
+                userPerList.stream().forEach(item -> {
+                    if (UserPermissionModifyTypeEnum.ADD.equals(item.getModifyType())) {
+                        satIds.add(item.getSatelliteId());
+                    } else {
+                        satIds.remove(item.getSatelliteId());
+                    }
+                });
+                user.setSatellites(StrUtil.join(",", satIds));
+            }
+        });
+        userList.sort(Comparator.comparing(SUser::isOnLine).reversed().thenComparing(SUser::getUsername));
         return CommonResponse.success(retPage);
     }
 
@@ -359,7 +444,7 @@ public class UserController {
      * 通过手机号获取部门信息
      */
     @GetMapping(value = "/getUserDepartmentInfo")
-    public CommonResponse<DepartmentInfoVO> getUserSourceList(@RequestParam(name = "mobile") String mobile) {
+    public CommonResponse<DepartmentInfoVO> getUserDepartmentInfo(@RequestParam(name = "mobile") String mobile) {
         //通过钉钉API用手机号获取到部门的信息
         return CommonResponse.success(DingDingUtil.dingUtil.getDingDingUserInfo(mobile));
     }
@@ -388,7 +473,7 @@ public class UserController {
         Long userId = operUser.getId();
         SUser user = new SUser();
         if (ObjectUtil.isEmpty(userId)) { // 新建用户
-            if (CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getUsername, operUser.getUsername()).list())) {
+            if (CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getUsername, operUser.getUsername()).or(item -> item.eq(SUser::getMobile, operUser.getMobile())).list())) {
                 return CommonResponse.error("用户名已存在");
             }
             BeanUtil.copyProperties(operUser, user);
@@ -454,7 +539,31 @@ public class UserController {
             UserLogInfoBO logInfo = new UserLogInfoBO(userDto.getUserId(), user.getNickname(), LocalDateTime.now(), "用户状态更改为==》" + userDto.getStatus().getDesc());
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUser.getId());
             ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
-
+            if (!UserStatusEnum.ENABLED.equals(userDto.getStatus())) {
+                StpUtil.logout(userDto.getUserId());
+            }
+            if(UserStatusEnum.ENABLED.equals(userDto.getStatus())
+                && UserStatusEnum.REVIEWING.equals(user.getStatus())){
+                List<BSatellite> satelliteList = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getStatus, true).list();
+                List<RUserPermission> addUserPerList = new ArrayList<>();
+                    satelliteList.forEach(satellite -> {
+                        addUserPerList.add(RUserPermission.builder()
+                                .userId(user.getId())
+                                .type(UserPermissionTypeEnum.SATELLITE)
+                                .modifyType(UserPermissionModifyTypeEnum.ADD)
+                                .satelliteId(satellite.getId())
+                                .typeDesc(satellite.getId()).build());
+                        menuResourceService.lambdaQuery().select(SMenuResource::getId).eq(SMenuResource::isRequire, true).list().forEach(menuResource -> {
+                        addUserPerList.add(RUserPermission.builder()
+                                .userId(user.getId())
+                                .type(UserPermissionTypeEnum.RESOURCE)
+                                .modifyType(UserPermissionModifyTypeEnum.ADD)
+                                .satelliteId(satellite.getId())
+                                .typeDesc(menuResource.getId()).build());
+                    });
+                });
+                userPermissionService.saveBatch(addUserPerList);
+            }
         }
         return CommonResponse.success();
     }
@@ -684,6 +793,11 @@ public class UserController {
     @PostMapping(value = "/checkUser")
     public CommonResponse<?> checkUser(@RequestParam("username") String username) {
         return CommonResponse.success(CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getUsername, username).list()));
+    }
+
+    @PostMapping(value = "/checkMobile")
+    public CommonResponse<?> checkMobile(@RequestParam("mobile") String mobile) {
+        return CommonResponse.success(CollectionUtil.isNotEmpty(userService.lambdaQuery().eq(SUser::getMobile, mobile).list()));
     }
 
     /**

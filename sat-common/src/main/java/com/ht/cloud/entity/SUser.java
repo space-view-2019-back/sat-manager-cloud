@@ -154,4 +154,10 @@ public class SUser implements Serializable {
     @TableField(exist = false)
     private List<RouterVO> routers;
 
+    /**
+     * 在线状态
+     */
+    @TableField(exist = false)
+    private boolean onLine = false;
+
 }
