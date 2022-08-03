@@ -168,7 +168,7 @@ public class UserController {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getLabel, "系统更新").orderByDesc(RUserMessage::getInsertTime).last("limit 1 offset 0").one();
             if (ObjectUtil.isNotEmpty(userMessage)) {
-                RUserSubscribeMessage userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).eq(RUserSubscribeMessage::getMessageId, userMessage.getId()).isNull(RUserSubscribeMessage::getReadTime).orderByAsc(RUserSubscribeMessage::getInsertTime).last("limit 1 offset 0").one();
+                RUserSubscribeMessage userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).eq(RUserSubscribeMessage::getMessageId, userMessage.getId()).isNull(RUserSubscribeMessage::getReadTime).orderByDesc(RUserSubscribeMessage::getInsertTime).last("limit 1 offset 0").one();
                 if (ObjectUtil.isNotEmpty(userSubscribeMessage)) {
                     SReleaseLog dbLog = releaseLogService.lambdaQuery().eq(SReleaseLog::getTitle,userMessage.getTitle()).eq(SReleaseLog::getUpdateTime,userMessage.getInsertTime()).orderByDesc(SReleaseLog::getUpdateTime).last("limit 1 offset 0").one();
                     SReleaseLog pushLog = new SReleaseLog();
@@ -179,6 +179,7 @@ public class UserController {
                     Set<String> targetSet = Stream.of(userId).map(String::valueOf).collect(Collectors.toSet());
                     String pushInfo = JacksonUtil.toJsonString(pushLog);
                     WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG, targetSet, pushInfo);
+                    ThreadUtil.safeSleep(3000);
                     rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
                 }
             }
