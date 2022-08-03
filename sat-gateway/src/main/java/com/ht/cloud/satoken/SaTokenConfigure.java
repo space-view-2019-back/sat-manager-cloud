@@ -49,7 +49,12 @@ public class SaTokenConfigure {
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {
                     /* 放行公开接口 */
-                    SaRouter.match("/sat-basic/user/login", "/sat-basic/user/register")
+                    SaRouter.match("/sat-basic/user/login",
+                                    "/sat-basic/user/register",
+                                    "/sat-basic/user/getUserDepartmentInfo",
+                                    "/sat-basic/user/getUserSourceList",
+                                    "/sat-basic/user/checkMobile",
+                                    "/sat-basic/user/checkUser")
                             .stop();
 
                     /* WebSocket鉴权 */
