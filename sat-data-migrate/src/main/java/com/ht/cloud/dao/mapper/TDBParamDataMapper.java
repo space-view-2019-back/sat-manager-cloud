@@ -13,7 +13,7 @@ import org.apache.ibatis.annotations.Param;
  */
 @DS("tdMaster")
 public interface TDBParamDataMapper {
-    void createChildTable(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
-
     void createSTable();
+
+    void createChildTable(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
 }

@@ -7,8 +7,7 @@ import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.PGBParam;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IBCustomizedParamService;
-import com.ht.cloud.service.ICustomRedisService;
+import com.ht.cloud.service.IPGBCustomizedParamService;
 import com.ht.cloud.service.IPGBParamService;
 import com.ht.cloud.service.ITDBParamDataService;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +39,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     private IPGBParamService pgParamService;
 
     @Autowired
-    private IBCustomizedParamService customizedParamService;
+    private IPGBCustomizedParamService pgCustomizedParamService;
 
     @Autowired
     private TDBParamDataMapper tdParamDataMapper;
@@ -98,22 +97,22 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public void partition() {
         log.info("TD数据库：b_param_data表开始分区...");
-        List<PGBParam> paramDataList = pgParamService.list();
+        List<PGBParam> paramList = pgParamService.list();
 
-        customizedParamService.list().forEach(bCustomizedParam -> {
+        pgCustomizedParamService.list().forEach(bCustomizedParam -> {
             PGBParam param = new PGBParam();
             param.setSatelliteId(bCustomizedParam.getSatelliteId());
             param.setId(bCustomizedParam.getId());
-            paramDataList.add(param);
+            paramList.add(param);
         });
 
-        int paramDataNum = paramDataList.size();
+        int paramDataNum = paramList.size();
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
         CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
         for (int i = 0; i < paramDataNum; i++) {
             int finalI = i;
             fixedThreadPool.execute(() -> {
-                PGBParam param = paramDataList.get(finalI);
+                PGBParam param = paramList.get(finalI);
                 Long paramId = param.getId();
                 Long satelliteId = param.getSatelliteId();
                 try {
@@ -136,5 +135,32 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public void createSTable() {
         this.tdParamDataMapper.createSTable();
+    }
+
+    @Override
+    public void partition(List<BParamData> paramDataList) {
+        int paramDataNum = paramDataList.size();
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
+        CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
+        for (int i = 0; i < paramDataNum; i++) {
+            int finalI = i;
+            fixedThreadPool.execute(() -> {
+                BParamData paramData = paramDataList.get(finalI);
+                Long paramId = paramData.getParamId();
+                Long satelliteId = paramData.getSatelliteId();
+                try {
+                    tdParamDataMapper.createChildTable(satelliteId, paramId);
+                    log.info("TD数据库：已创建表名为b_param_data_{}_{}的分区", satelliteId, paramId);
+                } catch (Exception e) {
+                    log.error("TD数据库：创建表名为b_param_data_" + satelliteId + "_" + paramId + "的分区失败！", e);
+                }
+                countDownLatch.countDown();
+            });
+        }
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
     }
 }

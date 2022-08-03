@@ -16,6 +16,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -124,6 +125,15 @@ public class RunAtStart implements ApplicationRunner {
                     fixedThreadPool.execute(() -> {
                         try {
                             this.tdParamDataService.saveBatch(dataToSave);
+                        } catch (UncategorizedSQLException e) {
+                            log.error("Redis—TD同步服务：数据批量入库异常！存在参数未分区！");
+                            String cause = e.getCause().getMessage();
+                            /* 如果表不存在则自动建表 */
+                            if (cause.contains("Table does not exist")) {
+                                // 根据卫星建立超级表
+                                this.tdParamDataService.partition(dataToSave);
+                            }
+                            isSaveSuccess.set(false);
                         } catch (Exception e) {
                             isSaveSuccess.set(false);
                             log.error("Redis—TD同步服务：数据批量入库异常！", e);
