@@ -40,18 +40,12 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
             // 先移除掉之前的对象，避免重复添加到不同类型
             if (StringUtils.isNotEmpty(clientInfo.getType())
                     && !clientInfo.getType().equals(info.getType())) {
-//                 CopyOnWriteArraySet<Channel> channelMap = WebSocketSession.getWebSocketMap().get(clientInfo.getType());
-//                 for (Channel channel : channelMap) {
-//                    if(channel.id().asLongText().equals(ctx.channel().id().asLongText())) {
-//                        channelMap.remove(channel);
-//                    }
-//                 }
                 WebSocketSession.getWebSocketMap().get(clientInfo.getType()).remove(clientInfo);
             }
-//             log.info("用户" + clientInfo.getClientId() + "发送过来的消息为：" + message);
             boolean isSuccess = false;
             switch (pushEnum) {
                 case USER:
+                case RELEASE_LOG:
                     // 用户类型，需解析订阅
                     isSuccess = handleUserPush(info, ctx.channel());
                     break;
@@ -117,7 +111,6 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
         try {
             SUser user = ServiceUtil.util.satBasicFeignService.getUserInfo(info.getParams());
             clientInfo.getParamsSet().add(user.getId().toString());
-//             log.info("{} 用户ID=====》》》{}", user.getNickname(),user.getId());
         } catch (Exception e) {
             log.error("token 错误 !!!!!!!!");
             WebSocketSession.sendMessage(channel, "token 错误 !!!!!!!!");
