@@ -204,7 +204,7 @@ public class StationController {
     @RequestMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */
-        stationService.lambdaUpdate().in(BStation::getId, id);
+        stationService.lambdaUpdate().in(BStation::getId, id).remove();
         /* 删除站点详情 */
         stationDetailService.lambdaUpdate().in(RStationDetail::getStationId, id).remove();
         satelliteStationService.lambdaUpdate().in(RSatelliteStation::getStationId, id).remove();
