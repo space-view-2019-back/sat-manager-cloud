@@ -1,0 +1,38 @@
+package com.ht.cloud.dto.user;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotNull;
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class UseAssignDTO {
+
+
+    /**
+     * 用户ID
+     */
+    @NotNull(message = "用户ID不能为空")
+    private Long userId;
+
+    /**
+     * 卫星列表
+     */
+    private List<Long> satList = new ArrayList<>();
+
+    /**
+     * 添加列表
+     */
+    private List<String> addList = new ArrayList<>();
+
+    /**
+     * 移除列表
+     */
+    private List<String> removeList = new ArrayList<>();
+
+}

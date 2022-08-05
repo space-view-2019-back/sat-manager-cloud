@@ -170,7 +170,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                     if (planCount == 0) {
                         try {
                             //提醒运管人员排布任务；
-                            ServiceUtil.util.satUserFeignService.taskRemind(satellite.getId(), satellite.getCnName());
+                            ServiceUtil.util.satBasicFeignService.taskRemind(satellite.getId(), satellite.getCnName());
                         } catch (Exception e) {
                             log.info(e.getMessage(), e);
                         }
@@ -369,7 +369,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             }
             try {
                 /* 通知 user模块，遥测结束 */
-                ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(),
+                ServiceUtil.util.satBasicFeignService.pushUserSatelliteMsg(satellite.getId(),
                         satellite.getCnName().concat(StringUtils.SPACE).concat(title),
                         "结束时间：".concat(DateUtil.formatByDefault(now)));
             } catch (Exception e) {

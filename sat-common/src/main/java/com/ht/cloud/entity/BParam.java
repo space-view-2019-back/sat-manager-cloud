@@ -3,6 +3,10 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.ParamValueTypeEnum;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -40,14 +44,14 @@ public class BParam implements Serializable, Cloneable {
     private String paraName;
 
     /**
-     * 工程值类型(1-无符号整型 2-有符号整型 3-浮点 4-双精度)
+     * 工程值类型
      */
-    private Integer paraValueType;
+    private ParamValueTypeEnum paraValueType;
 
     /**
-     * 源码值类型(65-浮点 66-双精度 68-无符号整型 69-有符号整型)
+     * 源码值类型
      */
-    private Integer rawValueType;
+    private RawValueTypeEnum rawValueType;
 
     /**
      * 字节长度
@@ -65,9 +69,9 @@ public class BParam implements Serializable, Cloneable {
     private String paraMask;
 
     /**
-     * 处理方法(67-补码 68-双精度 69-曲线 70-浮点 77-描述 82-直读 84-温度 87-外挂处理 88-补码曲线)
+     * 处理方法
      */
-    private Integer procId;
+    private ProcIdTypeEnum procId;
 
     /**
      * 处理描述
@@ -98,31 +102,36 @@ public class BParam implements Serializable, Cloneable {
      * 参数所属卫星id
      */
     private Long satelliteId;
-    
+
     /**
      * 健康状态判读时是否与上一圈比较
      */
     private Boolean isCompareWithPrevious;
+
     /**
      * 参数所属卫星
      */
     @TableField(exist = false)
     private String satelliteName;
+
     /**
      * 是否订阅参数报警
      */
     @TableField(exist = false)
     private Boolean isParamErrorAlarm;
+
     /**
      * 是否订阅规则变更
      */
     @TableField(exist = false)
     private Boolean isParamRuleReminder;
+
     /**
      * 参数错误计数
      */
     @TableField(exist = false)
     private Integer errorCount;
+
     /**
      * 参数范围
      */
@@ -146,4 +155,39 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableField(exist = false)
     private Boolean isSubscribed;
+
+    /**
+     * 用户自定义参数
+     */
+    @TableField(exist = false)
+    private BCustomizedParam customizedParam;
+
+    /**
+     * 将BCustomizedParam对象转换为BParam对象
+     */
+    public static BParam convertBCustomizedParam(BCustomizedParam customizedParam) {
+        Long satelliteId = customizedParam.getSatelliteId();
+        String paraCode = customizedParam.getParaCode();
+        BParam param = new BParam();
+        try {
+            /* 如果是协议类型参数校验handleDesc字段数据正确性 */
+            if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(customizedParam.getHandleType())) {
+                param = BCustomizedParam.validateProtocolHandleDesc(customizedParam);
+            }
+        } catch (Exception e) {
+            // 补全报错讯息
+            throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satelliteId, paraCode, e.getMessage()));
+        }
+
+        /* 补全缺失字段 */
+        param.setId(customizedParam.getId());
+        param.setParaCode(paraCode);
+        param.setIsSubscribed(false);
+        param.setParaName(customizedParam.getParaName());
+        param.setParaUnit(customizedParam.getParaUnit());
+        param.setSatelliteId(satelliteId);
+        param.setIsCompareWithPrevious(customizedParam.getIsCompareWithPrevious());
+        param.setCustomizedParam(customizedParam);
+        return param;
+    }
 }

@@ -1,0 +1,162 @@
+package com.ht.cloud.satoken;
+
+import cn.dev33.satoken.context.SaHolder;
+import cn.dev33.satoken.context.model.SaRequest;
+import cn.dev33.satoken.reactor.filter.SaReactorFilter;
+import cn.dev33.satoken.router.SaHttpMethod;
+import cn.dev33.satoken.router.SaRouter;
+import cn.dev33.satoken.router.SaRouterStaff;
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.util.SaResult;
+import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.utils.HttpUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.RSAUtil;
+import com.ht.cloud.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: Sa-Token配置类
+ * @author: JiachengLai
+ * @create: 2022-06-10
+ **/
+@Slf4j
+@Configuration
+public class SaTokenConfigure {
+    /**
+     * 注册Sa-Token全局过滤器
+     */
+    @Bean
+    public SaReactorFilter getSaReactorFilter() {
+        return new SaReactorFilter()
+                // 拦截地址
+                .addInclude("/**")
+                // 前置函数：在每次认证函数之前执行
+                .setBeforeAuth(obj -> {
+                    // 允许跨域
+                    this.allowCors();
+                    // 标记来自前端的请求
+                    this.markSystemRequest();
+                    // 允许预检
+                    this.allowOptions();
+                })
+                // 鉴权方法：每次访问进入
+                .setAuth(obj -> {
+                    /* 放行公开接口 */
+                    SaRouter.match("/sat-basic/user/login",
+                                    "/sat-basic/user/register",
+                                    "/sat-basic/user/getUserDepartmentInfo",
+                                    "/sat-basic/user/getUserSourceList",
+                                    "/sat-basic/user/checkMobile",
+                                    "/sat-basic/user/checkUser")
+                            .stop();
+
+                    /* WebSocket鉴权 */
+                    SaRouter.match("/infoWebSocket/**", this::permitWebsocket);
+
+                    /* 登录校验 -- 拦截所有路由 */
+                    SaRouter.match("/**", r -> {
+                        /* 放行系统内部通过网关调用的请求 */
+                        this.permitSystemRequest(r);
+
+                        /* 检查用户登录状态 */
+                        StpUtil.checkLogin();
+                    });
+                })
+                // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
+                .setError(e -> {
+                    log.error("sa-token错误：" + e.getMessage());
+                    return JacksonUtil.toJsonString(CommonResponse.error(SaResult.error(e.getMessage())));
+                })
+                ;
+    }
+
+    /**
+     * 允许WebSocket放行
+     */
+    private void permitWebsocket(SaRouterStaff r) {
+        SaRequest request = SaHolder.getRequest();
+        if (ObjectUtil.isNotNull(request.getHeader("Sec-WebSocket-Protocol"))) {
+            r.back();
+        }
+
+        String[] urlSplits = request.getRequestPath().replace("/infoWebSocket/", "").split("/");
+        /* 校验前端WebSocket传参是否有两个，链接格式：url/uuid/token */
+        if (urlSplits.length != 2) {
+            r.back();
+        }
+        /* 校验token正确性 */
+        Object loginId = StpUtil.getLoginIdByToken(urlSplits[1]);
+        if (ObjectUtil.isNull(loginId)) {
+            r.back();
+        }
+        r.stop();
+    }
+
+    /**
+     * 允许系统内部通过网关调用的请求
+     */
+    private void permitSystemRequest(SaRouterStaff r) {
+        /* 判断有无系统内置密钥 */
+        String systemKey = SaHolder.getRequest().getHeader("systemKey");
+        if (StrUtil.isNotEmpty(systemKey)) {
+            String rsaPriKey = ResourceUtil.readUtf8Str("pri.key");
+            rsaPriKey = RSAUtil.extractPKCS8(rsaPriKey);
+            systemKey = RSAUtil.decryptByBin(systemKey, rsaPriKey);
+            if (HttpUtil.SYSTEM_ADMIN_KEY.equals(systemKey)) {
+                // 密钥验证正确，放行
+                r.stop();
+            }
+        }
+    }
+
+    /**
+     * 允许跨域
+     */
+    private void allowCors() {
+        // 获取origin
+        String origin = SaHolder.getRequest().getHeader("Origin");
+        origin = StrUtil.isEmpty(origin) ? "*" : origin;
+
+        // 设置跨域响应头
+        SaHolder.getResponse()
+                // 允许指定域访问跨域资源
+                .setHeader("Access-Control-Allow-Origin", origin)
+                // 允许所有请求方式
+                .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE")
+                // 有效时间
+                .setHeader("Access-Control-Max-Age", "3600")
+                // 允许的header参数
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,SystemTag")
+                // 允许将详情请求暴露给页面
+                .setHeader("Access-Control-Allow-Credentials", "true");
+    }
+
+    /**
+     * 标记来自前端的请求
+     */
+    private void markSystemRequest() {
+        String systemTag = SaHolder.getRequest().getHeader("SystemTag");
+        if (ObjectUtil.isNotNull(systemTag) && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag)) {
+            SaHolder.getResponse().setHeader("SystemTag", SystemGlobalConstant.SYSTEM_TAG);
+        }
+    }
+
+    /**
+     * 允许预检
+     */
+    private void allowOptions() {
+        // 如果是预检请求，则立即返回到前端
+        SaRouter.match(SaHttpMethod.OPTIONS)
+                .free(r -> {
+                    // do nothing
+                })
+                .back();
+    }
+}

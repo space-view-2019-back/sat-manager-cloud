@@ -65,6 +65,7 @@ public class InstructionTemplateController {
         List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
                 .eq(ObjectUtil.isNotEmpty(satelliteId), BInstructionTemplate::getSatelliteId, satelliteId)
                 .eq(ObjectUtil.isNotEmpty(templateType), BInstructionTemplate::getType, templateType)
+                .orderByAsc(BInstructionTemplate::getSort)
                 .list();
         /* 获取指令模板的具体详情 */
         instructionTemplates.forEach(instructionTemplate -> {

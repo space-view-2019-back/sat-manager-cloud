@@ -68,4 +68,34 @@ public class BPackage implements Serializable {
      */
     @TableField(exist = false)
     private Boolean isParamSubscribe;
+
+    /**
+     * 自定义包
+     */
+    @TableField(exist = false)
+    private BCustomizedPackage customizedPackage;
+
+    @TableField(exist = false)
+    private int sort = 0;
+
+    /**
+     * 将BCustomizedPackage对象转换为BPackage对象
+     */
+    public static BPackage convertBCustomizedPackage(BCustomizedPackage customizedPackage) {
+        BPackage pkg = new BPackage();
+        pkg.setId(customizedPackage.getId().toString());
+        pkg.setPkgCode(customizedPackage.getPkgCode());
+        pkg.setPkgDesc(customizedPackage.getPkgDesc());
+        pkg.setSatelliteId(customizedPackage.getSatelliteId());
+        pkg.setCustomizedPackage(customizedPackage);
+        pkg.setSort(1);
+        return pkg;
+    }
+
+    public String getPackageCode(){
+        if(null == customizedPackage){
+            return pkgCode;
+        }
+        return customizedPackage.getId().toString();
+    }
 }

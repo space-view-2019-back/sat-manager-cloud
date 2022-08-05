@@ -21,12 +21,17 @@ public interface ITDBParamDataService {
     void saveBatch(List<BParamData> paramDataList) throws Exception;
 
     /**
+     * 创建超级表
+     */
+    void createSTable();
+
+    /**
      * 参数表分区
      */
     void partition();
 
     /**
-     * 创建超级表
+     * 参数表分区
      */
-    void createSTable();
+    void partition(List<BParamData> paramDataList);
 }

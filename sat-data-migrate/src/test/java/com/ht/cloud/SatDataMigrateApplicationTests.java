@@ -1,7 +1,6 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -19,9 +18,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -69,19 +70,10 @@ public class SatDataMigrateApplicationTests {
     private IPGBInstructionService pgBInstructionService;
 
     @Autowired
-    private IPGOldBParamService pgOldBParamService;
-
-    @Autowired
-    private IPGBParamRuleService pgBParamRuleService;
-
-    @Autowired
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
     private ITDBParamDataService tdParamDataService;
-
-    @Autowired
-    private IPGOldBParamDataService pgOldParamDataService;
 
     @Autowired
     private IPGBParamDataService pgParamDataService;
@@ -140,57 +132,6 @@ public class SatDataMigrateApplicationTests {
             redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataJsonListToMigrate.toArray());
         }
         log.info("PG—TD迁移服务：卫星{}迁移数据已迁移完成...", satelliteCnName);
-    }
-
-    @Test
-    public void oldPgParamDataToTd() {
-        List<PGOldBParam> pgOldBParams = pgOldBParamService.list();
-        Map<String, PGOldBParam> idPGOldBParamMap = pgOldBParams.stream().collect(Collectors.toMap(PGOldBParam::getId, e -> e));
-        Map<String, PGBParam> combineIdPGBParamMap = pgBParamService.list().stream().collect(Collectors.toMap(e -> e.getSatelliteId() + "_" + e.getParaCode(), e -> e));
-
-        LocalDateTime startTime = DateUtil.toLocalDateTime("2021-01-01 00:00:00");
-        // LocalDateTime startTime = DateUtil.toLocalDateTime("2021-04-24 00:00:00");
-        LocalDateTime targetTime = DateUtil.toLocalDateTime("2022-02-18 00:00:00");
-        while (startTime.isBefore(targetTime)) {
-            List<PGOldBParamData> paramDataList = pgOldParamDataService.lambdaQuery()
-                    .eq(PGOldBParamData::getSatelliteId, 4)
-                    .between(PGOldBParamData::getInsertTime, startTime, startTime.plusDays(1))
-                    .list();
-            List<String> tdParamDataJsonList = new ArrayList<>();
-            for (PGOldBParamData pgOldBParamData : paramDataList) {
-                BParamData paramData = new BParamData();
-                paramData.setId(pgOldBParamData.getId());
-                paramData.setRawValue(pgOldBParamData.getRawValue());
-                if (ObjectUtil.isNotNull(pgOldBParamData.getParaValue()) && !("源码值类型翻译异常！").equals(pgOldBParamData.getParaValue())) {
-                    paramData.setParamValue(Double.valueOf(pgOldBParamData.getParaValue()));
-                    if (paramData.getParamValue().isNaN()) {
-                        paramData.setParamValue(null);
-                    }
-                }
-                paramData.setParamValueDetail(pgOldBParamData.getParaValueDetail());
-                paramData.setDelayFlag(pgOldBParamData.getDelayFlag().equals(0));
-                paramData.setErrorFlag(Short.valueOf(pgOldBParamData.getErrorFlag().toString()));
-                paramData.setSatelliteTime(pgOldBParamData.getSatelliteTime());
-                paramData.setSatelliteTimestamp(Timestamp.valueOf(pgOldBParamData.getSatelliteTime()));
-                paramData.setInsertTime(pgOldBParamData.getInsertTime());
-                paramData.setInsertTimestamp(Timestamp.valueOf(pgOldBParamData.getInsertTime()));
-                paramData.setSatelliteId(Long.valueOf(pgOldBParamData.getSatelliteId()));
-                paramData.setTelemetryPlanId(null);
-                paramData.setDeleteFlag(false);
-
-                PGOldBParam pgOldBParam = idPGOldBParamMap.get(pgOldBParamData.getParamId());
-                PGBParam pgbParam = combineIdPGBParamMap.get(pgOldBParam.getSatelliteId() + "_" + pgOldBParam.getParaCode());
-                paramData.setParamId(pgbParam.getId());
-                tdParamDataJsonList.add(JacksonUtil.toJsonString(paramData));
-            }
-            if (CollectionUtil.isNotEmpty(tdParamDataJsonList)) {
-                redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, tdParamDataJsonList.toArray());
-                ThreadUtil.safeSleep(10000);
-            }
-
-            log.info("当前日期:{}", DateUtil.formatByDefault(startTime));
-            startTime = startTime.plusDays(1);
-        }
     }
 
     @Test
@@ -424,68 +365,5 @@ public class SatDataMigrateApplicationTests {
             pgBInstructionList.add(pgBInstruction);
         });
         pgBInstructionService.saveBatch(pgBInstructionList);
-    }
-
-    /**
-     * 迁移判读参数规则
-     */
-    @Test
-    public void migrateBParamRule() {
-        final Long satelliteId = 2L;
-        List<PGOldBParam> pgOldBParams = this.pgOldBParamService.lambdaQuery()
-                .eq(PGOldBParam::getSatelliteId, satelliteId)
-                .in(PGOldBParam::getWatcherType, Arrays.asList(1, 2, 3, 4))
-                .list();
-        Map<String, Long> pgNewParamCodeParamIdMap = this.pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list()
-                .stream().collect(Collectors.toMap(PGBParam::getParaCode, PGBParam::getId));
-        List<PGBParamRule> pgBParamRules = new ArrayList<>();
-        pgOldBParams.forEach(pgOldBParam -> {
-            String pgOldParamOld = pgOldBParam.getParaCode();
-            String pgOldWatcherDesc = pgOldBParam.getWatcherDesc();
-            PGBParamRule pgBParamRule = new PGBParamRule();
-            Integer ruleType = null;
-            String ruleDesc = null;
-            switch (pgOldBParam.getWatcherType()) {
-                case 1:
-                    Double minValue = pgOldBParam.getMinValue();
-                    Double maxValue = pgOldBParam.getMaxValue();
-                    ruleType = 1;
-                    ruleDesc = minValue + "," + maxValue;
-                    break;
-                case 2: {
-                    ruleType = 2;
-                    String[] split = pgOldWatcherDesc.split("\\|");
-                    ruleDesc = String.join(",", split);
-                }
-                break;
-                case 3: {
-                    ruleType = 3;
-                    String[] split = pgOldWatcherDesc.split("\\|");
-                    ruleDesc = String.join(",", split);
-                }
-                break;
-                case 4:
-                    switch (Integer.parseInt(pgOldWatcherDesc)) {
-                        case -1: // 随时间递减
-                            ruleType = 5;
-                            break;
-                        case 0: // 随时间不变
-                            ruleType = 4;
-                            break;
-                        case 1: // 随时间递增
-                            ruleType = 6;
-                            break;
-                    }
-                    break;
-            }
-            pgBParamRule.setParamId(pgNewParamCodeParamIdMap.get(pgOldParamOld));
-            pgBParamRule.setRuleType(ruleType);
-            pgBParamRule.setRuleDesc(ruleDesc);
-            pgBParamRule.setSatelliteId(satelliteId);
-            pgBParamRule.setStatus(true);
-            pgBParamRules.add(pgBParamRule);
-        });
-        this.pgBParamRuleService.lambdaUpdate().eq(PGBParamRule::getSatelliteId, satelliteId).remove();
-        this.pgBParamRuleService.saveBatch(pgBParamRules);
     }
 }

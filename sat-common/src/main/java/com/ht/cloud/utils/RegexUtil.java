@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * @program: SatManager
+ * @program: sat-manager-cloud
  * @description:
  * @author: JiachengLai
  * @create: 2019-12-31
@@ -19,6 +19,23 @@ public class RegexUtil {
     public static Matcher getMatcher(String regex, String data) {
         Pattern pattern = Pattern.compile(regex);
         return pattern.matcher(data);
+    }
+
+    /**
+     * 获取所有符合给定正则的匹配结果
+     */
+    public static List<String> getAll(String regex, String data) {
+        Matcher matcher = getMatcher(regex, data);
+        List<String> all = new ArrayList<>();
+        while (matcher.find()) {
+            all.add(matcher.group());
+        }
+        return all;
+    }
+
+    public static void main(String[] args) {
+        List<String> all = getAll("param\\(.*?\\)", "param(xs012)+param(xs013)*+param(xs014)");
+        System.out.println(all);
     }
 
     /**
@@ -64,5 +81,15 @@ public class RegexUtil {
             posList.add(matcher.start());
         }
         return posList;
+    }
+
+    /**
+     * 测试数据是否符合规则
+     *
+     * @param data  待测试数据
+     * @param regex 正则表达式
+     */
+    public static Boolean test(String data, String regex) {
+        return getMatcher(regex, data).matches();
     }
 }

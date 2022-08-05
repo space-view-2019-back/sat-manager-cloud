@@ -3,47 +3,49 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import com.ht.cloud.enums.UserStatusEnum;
+import lombok.*;
 
 import java.io.Serializable;
-import java.util.List;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
- * @author
- * @since 2021-04-09
+ * @author wh
+ * @since 2022-05-26
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class RUserRole implements Serializable {
 
+    @TableField(exist = false)
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键-int8雪花算法
+     * 主键-雪花算法
      */
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
-     * 用户ID
+     * 用户id，对应s_user表
      */
     private Long userId;
 
     /**
-     * 角色ID
+     * 角色id，对应r_role表
      */
     private Long roleId;
-    /**
-     * 卫星ID
-     */
-    private Long satelliteId;
 
-    @TableField (exist = false)
-    List<SRole> roleList;
+    /**
+     * 用户角色状态，1-正常 2-审核中
+     */
+    private UserStatusEnum status;
+
 
 }

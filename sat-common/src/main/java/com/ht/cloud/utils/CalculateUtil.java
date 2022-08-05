@@ -59,8 +59,7 @@ public class CalculateUtil {
 
         return decryptedDataSB.toString();
     }
-    
-    
+
     /**
      * 十六进制字符串多字节异或
      *
@@ -76,28 +75,28 @@ public class CalculateUtil {
         int stepLen = xorKey.length();// 被字节异或字符串长度
 
         String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
-        Long xorValue1 = Long.parseLong(tripleXorHexValue.substring(0,8), 16),
-             xorValue2 = Long.parseLong(tripleXorHexValue.substring(8), 16);
+        Long xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, 8), 16),
+                xorValue2 = Long.parseLong(tripleXorHexValue.substring(8), 16);
         while (index < len) {
             if (index + stepLen > len) {
                 if (index == len) {
                     continue;
                 }
                 stepLen = (len - index);
-                if(stepLen > 8) {
+                if (stepLen > 8) {
                     xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, 8), 16);
                     xorValue2 = Long.parseLong(tripleXorHexValue.substring(8, stepLen), 16);
-                }else {
+                } else {
                     xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
                 }
             }
             // 截取需要计算的字节字符串
             String calcByte = xorContent.substring(index, index + stepLen);
-            if(stepLen > 8) {
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0,8), 16) ^ xorValue1, 8));
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(8), 16) ^ xorValue2, stepLen-8));
-            }else {
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0,stepLen), 16) ^ xorValue1, 8));
+            if (stepLen > 8) {
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0, 8), 16) ^ xorValue1, 8));
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(8), 16) ^ xorValue2, stepLen - 8));
+            } else {
+                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0, stepLen), 16) ^ xorValue1, 8));
             }
             index += stepLen;
         }
@@ -224,6 +223,50 @@ public class CalculateUtil {
         /*取低2字节*/
         int mod = total & 0xFFFF;
         return HexUtil.toFixedLengthBinString(mod, 16);
+    }
+
+    /**
+     * 计算累加校验和
+     *
+     * @param hexData 计算内容，十六进制
+     */
+    public static String getCheckSumForHex(String hexData) {
+        int len = hexData.length();
+
+        int index = 0;
+        int total = 0;
+        while (index < len) {
+            // 双字节累加
+            String s = hexData.substring(index, index + 4);
+            total += Integer.parseInt(s, 16);
+            index += 4;
+        }
+
+        /*取低2字节*/
+        int mod = total & 0xFFFF;
+        return HexUtil.toFixedLengthHexString(mod, 4);
+    }
+
+    /**
+     * 计算累加校验和
+     *
+     * @param hexData 计算内容，十六进制
+     */
+    public static String getSumForHex(String hexData) {
+        int len = hexData.length();
+
+        int index = 0;
+        int total = 0;
+        while (index < len) {
+            // 按字节累加
+            String s = hexData.substring(index, index + 2);
+            total += Integer.parseInt(s, 16);
+            index += 2;
+        }
+
+        /*取低1字节*/
+        int mod = total & 0xFF;
+        return HexUtil.toFixedLengthHexString(mod, 2);
     }
 
     /**

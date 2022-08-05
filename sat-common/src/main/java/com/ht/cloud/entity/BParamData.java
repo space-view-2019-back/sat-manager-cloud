@@ -1,12 +1,14 @@
 package com.ht.cloud.entity;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.ht.cloud.utils.DateUtil;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.*;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
@@ -110,6 +112,12 @@ public class BParamData implements Serializable {
     private Boolean needPushByWebSocket = true;
 
     /**
+     * 入库数据源，数据默认入TD
+     */
+    @TableField(exist = false)
+    private SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+
+    /**
      * 数据对应的遥测参数
      */
     @TableField(exist = false)
@@ -176,5 +184,36 @@ public class BParamData implements Serializable {
     public void setInsertTimestamp(Timestamp insertTimestamp) {
         this.insertTimestamp = insertTimestamp;
         this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+    }
+
+    @AllArgsConstructor
+    public enum SaveDataSource {
+        NONE(1, "不入库"),
+        TD_ENGINE(2, "TD数据库"),
+        POSTGRE_SQL(3, "PG数据库");
+
+        @Setter
+        @EnumValue
+        private Integer type;
+
+        @Getter
+        @Setter
+        private String desc;
+
+        @JsonCreator
+        public static SaveDataSource getEnumByType(Integer type) {
+            SaveDataSource[] enums = SaveDataSource.values();
+            for (SaveDataSource temp : enums) {
+                if (temp.type.equals(type)) {
+                    return temp;
+                }
+            }
+            return null;
+        }
+
+        @JsonValue
+        public Integer getType() {
+            return type;
+        }
     }
 }

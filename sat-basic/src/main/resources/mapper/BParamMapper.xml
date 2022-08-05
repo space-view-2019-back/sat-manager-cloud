@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BParamMapper">
+    <select id="queryBySatellites" resultType="com.ht.cloud.entity.BParam">
+        select b_param.*,b_satellite.cn_name as satelliteName from b_param,b_satellite
+        <where>
+            b_param.satellite_id = b_satellite.id
+            <if test="#{0} != null and #{0}.size() != 0">
+                and b_satellite.id in
+                <foreach item="satelliteIds" collection="satelliteIds" open="(" separator="," close=")">
+                    #{satelliteIds}
+                </foreach>
+            </if>
+        </where>
+    </select>
+</mapper>
