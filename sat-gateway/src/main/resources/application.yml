@@ -16,7 +16,7 @@ spring:
           enabled: true
       routes:
         - id: websocket1
-          uri: "ws://139.9.38.49.com:30000/infoWebSocket"
+          uri: "ws://sat-information:30008/infoWebSocket"
           #          uri: "ws://127.0.0.1:30008/infoWebSocket"
           predicates:
             - Path=/infoWebSocket/**

@@ -32,6 +32,6 @@ COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
 
 # 改为每个微服务对应的端口
-EXPOSE 8090
+EXPOSE 8061
 
 CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher

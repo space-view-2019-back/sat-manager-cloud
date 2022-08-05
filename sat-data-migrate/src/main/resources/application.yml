@@ -78,7 +78,7 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
-          url: jdbc:TAOS://master1.tdengine.qxsjcloud.com/satmanager_cloud
+          url: jdbc:TAOS://master1.tdengine.qxsjcloud.com:6030/satmanager_cloud
           username: root
           password: taosdata
           charset: UTF-8

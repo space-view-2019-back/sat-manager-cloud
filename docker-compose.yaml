@@ -89,3 +89,21 @@ services:
       driver: "json-file"
       options:
         max-size: "300m"
+
+  sat-image-processor:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-image-processor:latest
+    build:
+      context: ./sat-image-processor
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  sat-python-api:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-python-api:latest
+    build:
+      context: ./sat-image-processor/src/main/resources/python
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300"
