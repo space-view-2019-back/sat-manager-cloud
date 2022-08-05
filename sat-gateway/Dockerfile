@@ -10,7 +10,7 @@ RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 FROM openjdk:8-jre
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom"
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
 
 # 改为每个微服务对应的名字
 WORKDIR sat-gateway

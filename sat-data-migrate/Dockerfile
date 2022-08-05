@@ -11,8 +11,8 @@ FROM openjdk:8-jre
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
-ENV TD_GZ=2.6.0.6-Linux-x64.tar.gz
-ENV TD_VER=2.6.0.6
+ENV TD_GZ=2.4.0.5-Linux-x64.tar.gz
+ENV TD_VER=2.4.0.5
 
 
 # 安装tdengine-client
@@ -21,7 +21,7 @@ RUN wget https://www.taosdata.com/assets-download/TDengine-client-$TD_GZ && \
     cd  TDengine-client-$TD_VER && \
     chmod +x install_client.sh && \
     ./install_client.sh && \
-    echo -e "\nfirstEp        tdmaster:6030 \nlocale                en_US.UTF-8 \ncharset               UTF-8\ntimezone              Asia/Shanghai (CST, +0800)" > /etc/taos/taos.cfg \
+    echo -e "\nfirstEp        master1.tdengine.qxsjcloud.com:6030 \nlocale                en_US.UTF-8 \ncharset               UTF-8\ntimezone              Asia/Shanghai (CST, +0800)" > /etc/taos/taos.cfg \
 
 # 改为每个微服务对应的名字
 WORKDIR sat-data-migrate
@@ -32,6 +32,6 @@ COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
 
 # 改为每个微服务对应的端口
-EXPOSE 8061
+EXPOSE 8090
 
 CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher
