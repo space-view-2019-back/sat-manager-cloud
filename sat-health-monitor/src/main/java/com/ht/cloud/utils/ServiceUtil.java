@@ -45,7 +45,13 @@ public class ServiceUtil {
     public RocketMQService rocketMQService;
 
     @Autowired
+    public IBCustomizedParamService customizedParamService;
+
+    @Autowired
     public IRedisService redisService;
+
+    @Autowired
+    public ICustomRedisService customRedisService;
 
     private volatile Map<Object, Object> paramRuleEtyMap;
 
@@ -115,5 +121,9 @@ public class ServiceUtil {
             this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         }
         return paramMap;
+    }
+
+    public static ICustomRedisService getCustomRedisService() {
+        return ServiceUtil.util.customRedisService;
     }
 }

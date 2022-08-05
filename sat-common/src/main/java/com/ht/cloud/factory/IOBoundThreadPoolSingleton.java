@@ -1,0 +1,47 @@
+package com.ht.cloud.factory;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * @program: sat_manager_cloud
+ * @description: I/O密集型自定义线程池枚举单例，（线程数=逻辑核心数2N）
+ * @author: JiachengLai
+ * @create: 2022-07-14
+ **/
+
+public class IOBoundThreadPoolSingleton {
+    private IOBoundThreadPoolSingleton() {
+    }
+
+    private enum SingletonEnum {
+        /**
+         * 实例
+         */
+        INSTANCE;
+
+        private final ExecutorService instance;
+
+        SingletonEnum() {
+            /* 获取逻辑核心数 */
+            final Integer cpuCoreNum = Runtime.getRuntime().availableProcessors();
+            /* 构建线程池 */
+            instance = new ThreadPoolExecutor(
+                    cpuCoreNum << 1,
+                    cpuCoreNum << 1,
+                    0L,
+                    TimeUnit.MILLISECONDS,
+                    new LinkedBlockingQueue<>());
+        }
+
+        private ExecutorService getInstance() {
+            return instance;
+        }
+    }
+
+    public static ExecutorService getInstance() {
+        return SingletonEnum.INSTANCE.getInstance();
+    }
+}

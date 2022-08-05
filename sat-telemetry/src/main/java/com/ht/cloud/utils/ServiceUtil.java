@@ -1,7 +1,9 @@
 package com.ht.cloud.utils;
 
 import com.ht.cloud.service.IBTelemetryFormatService;
+import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.IRocketMQService;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -27,10 +29,20 @@ public class ServiceUtil {
     public IRedisService redisService;
 
     @Autowired
+    public ICustomRedisService customRedisService;
+
+    @Autowired
     public RocketMQTemplate rocketMQTemplate;
+
+    @Autowired
+    public IRocketMQService rocketMQService;
 
     @PostConstruct
     public void init() {
         serviceUtil = this;
+    }
+
+    public static ICustomRedisService getCustomRedisService() {
+        return ServiceUtil.serviceUtil.customRedisService;
     }
 }

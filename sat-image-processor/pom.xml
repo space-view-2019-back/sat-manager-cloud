@@ -12,141 +12,127 @@
     <artifactId>sat-image-processor</artifactId>
 
 
-	<properties>
+    <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <geotools.version>27-SNAPSHOT</geotools.version>
     </properties>
-    
-    <dependencies>
-        <!-- Nacos Discovery -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
-        </dependency>
-        <!-- Nacos Config -->
-        <dependency>
-            <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
-        </dependency>
-        
-         <dependency>
-	      <groupId>junit</groupId>
-	      <artifactId>junit</artifactId>
-	    </dependency>
-        <!-- Feign -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-openfeign</artifactId>
-        </dependency>
-        
-        <!--opencv-->
-        <dependency>
-            <groupId>org.opencv</groupId>
-    		<artifactId>opencv</artifactId>
-            <version>4.5.3</version>
-            <scope>system</scope>
-            <systemPath>${pom.basedir}/src/main/resources/opencv/linux/opencv-453.jar</systemPath>
-            <!-- <systemPath>${pom.basedir}/src/main/resources/opencv/windows/opencv-453.jar</systemPath> -->
-        </dependency>
-        
-        <!--GDAL-->
-        <dependency>
-            <groupId>org.gdal</groupId>
-    		<artifactId>gdal</artifactId>
-            <version>4.5.3</version>
-            <scope>system</scope>
-  			<systemPath>${pom.basedir}/src/main/resources/gdal/gdal.jar</systemPath>
-        </dependency>
-        
-		<dependency>
-		    <groupId>commons-net</groupId>
-		    <artifactId>commons-net</artifactId>
-		    <version>3.6</version>
-		</dependency>
-        
-		<!-- geotools -->
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-shapefile</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-geojson</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-cql</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-ysld</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-epsg-hsql</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-epsg-extension</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<!-- https://mvnrepository.com/artifact/org.geotools/gt-main -->
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-main</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-opengis</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-xml</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
-		<dependency>
-		    <groupId>org.geotools</groupId>
-		    <artifactId>gt-referencing</artifactId>
-		    <version>${geotools.version}</version>
-		</dependency>
 
-        <!-- Feign Okhttp -->
-        <dependency>
-            <groupId>io.github.openfeign</groupId>
-            <artifactId>feign-okhttp</artifactId>
-        </dependency>
-        
+    <dependencies>
         <!-- Sat Common -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>sat-common</artifactId>
         </dependency>
-	    
+
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+        </dependency>
+
+        <!--opencv-->
+        <dependency>
+            <groupId>org.opencv</groupId>
+            <artifactId>opencv</artifactId>
+            <version>4.5.3</version>
+            <scope>system</scope>
+            <systemPath>${pom.basedir}/src/main/resources/opencv/linux/opencv-453.jar</systemPath>
+            <!-- <systemPath>${pom.basedir}/src/main/resources/opencv/windows/opencv-453.jar</systemPath> -->
+        </dependency>
+
+        <!--GDAL-->
+        <dependency>
+            <groupId>org.gdal</groupId>
+            <artifactId>gdal</artifactId>
+            <version>4.5.3</version>
+            <scope>system</scope>
+            <systemPath>${pom.basedir}/src/main/resources/gdal/gdal.jar</systemPath>
+        </dependency>
+
+        <dependency>
+            <groupId>commons-net</groupId>
+            <artifactId>commons-net</artifactId>
+            <version>3.6</version>
+        </dependency>
+
+        <!-- geotools -->
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-shapefile</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-geojson</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-cql</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-ysld</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-epsg-hsql</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-epsg-extension</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <!-- https://mvnrepository.com/artifact/org.geotools/gt-main -->
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-main</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-opengis</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-xml</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-referencing</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
     </dependencies>
-    
-   <repositories>
-      <repository>
-        <id>osgeo</id>
-        <name>OSGeo Release Repository</name>
-        <url>https://repo.osgeo.org/repository/release/</url>
-        <snapshots><enabled>false</enabled></snapshots>
-        <releases><enabled>true</enabled></releases>
-      </repository>
-      <repository>
-        <id>osgeo-snapshot</id>
-        <name>OSGeo Snapshot Repository</name>
-        <url>https://repo.osgeo.org/repository/snapshot/</url>
-        <snapshots><enabled>true</enabled></snapshots>
-        <releases><enabled>false</enabled></releases>
-      </repository>
+
+    <repositories>
+        <repository>
+            <id>osgeo</id>
+            <name>OSGeo Release Repository</name>
+            <url>https://repo.osgeo.org/repository/release/</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+        </repository>
+        <repository>
+            <id>osgeo-snapshot</id>
+            <name>OSGeo Snapshot Repository</name>
+            <url>https://repo.osgeo.org/repository/snapshot/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+        </repository>
     </repositories>
+
     <build>
         <plugins>
             <plugin>

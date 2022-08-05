@@ -13,6 +13,6 @@ import com.ht.cloud.entity.DEnumerate;
  */
 public interface IDEnumerateService extends IService<DEnumerate> {
 
-    String getValue(String labelName);
+    DEnumerate getByLabel(String labelName);
 
 }

@@ -1,15 +1,15 @@
 package com.ht.cloud.entity;
 
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -56,6 +56,5 @@ public class BTelemetryFormat implements Serializable {
      * 对应的b_satellite表id
      */
     private Long satelliteId;
-
 
 }

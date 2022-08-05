@@ -1,7 +1,11 @@
 package com.ht.cloud.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.Setter;
 
 /**
  * 用户状态Enum
@@ -9,14 +13,33 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum UserStatusEnum {
-    /**
-     * 启用
-     */
-    ENABLED(1),
-    /**
-     * 禁用
-     */
-    DISABLED(2);
+    
+    DISABLED(0, "禁用"),
+    ENABLED(1, "正常"),
+    REVIEWING(2, "审核中"),
+    RISKY(3, "风险");
 
-    private Integer status;
+    @Setter
+    @EnumValue
+    private Integer type;
+
+    @Getter
+    @Setter
+    private String desc;
+
+    @JsonCreator
+    public static UserStatusEnum getEnumByType(Integer type) {
+        UserStatusEnum[] enums = UserStatusEnum.values();
+        for (UserStatusEnum temp : enums) {
+            if (temp.type.equals(type)) {
+                return temp;
+            }
+        }
+        return null;
+    }
+
+    @JsonValue
+    public Integer getType() {
+        return type;
+    }
 }

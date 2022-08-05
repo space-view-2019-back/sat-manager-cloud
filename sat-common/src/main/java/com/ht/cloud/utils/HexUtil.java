@@ -11,7 +11,7 @@ import java.math.BigInteger;
  **/
 
 public class HexUtil extends cn.hutool.core.util.HexUtil {
-    
+
     /**
      * hex To byte array double[].
      */
@@ -19,13 +19,13 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         hexString = hexString.toLowerCase();
         final double[] intArray = new double[hexString.length() / 2];
         int index = 0;
-        for (int i = 0; i < hexString.length(); i = i+2) {
-            intArray[index] = hexToInt(hexString.substring(i,i+2));
-            index ++;
+        for (int i = 0; i < hexString.length(); i = i + 2) {
+            intArray[index] = hexToInt(hexString.substring(i, i + 2));
+            index++;
         }
         return intArray;
     }
-    
+
     /**
      * hex To byte array byte[].
      */
@@ -33,18 +33,18 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         hexString = hexString.toLowerCase();
         final double[] intArray = new double[hexString.length() / 4];
         int index = 0;
-        for (int i = 0; i < hexString.length(); i = i+4) {
-            intArray[intArray.length-index-1] = hexToInt(hexString.substring(i,i+4));
-            index ++;
+        for (int i = 0; i < hexString.length(); i = i + 4) {
+            intArray[intArray.length - index - 1] = hexToInt(hexString.substring(i, i + 4));
+            index++;
         }
         return intArray;
     }
-    
+
     /**
      * 16进制字符串转2进制字符串
      */
     public static String hex2Bin(String hex) {
-        String[] dictionary = {
+        final String[] dictionary = {
                 "0000", "0001", "0010", "0011",
                 "0100", "0101", "0110", "0111",
                 "1000", "1001", "1010", "1011",
@@ -52,13 +52,15 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         };
         StringBuilder stringBuilder = new StringBuilder();
         for (char c : hex.toCharArray()) {
-            int index = 16;
+            int index;
             if (c >= 'A' && c <= 'F') {
-                index = c - 'A' + 10;
+                index = c - 55; // c - 'A' + 10
             } else if (c >= '0' && c <= '9') {
                 index = c - '0';
             } else if (c >= 'a' && c <= 'f') {
-                index = c - 'a' + 10;
+                index = c - 87; // c - 'a' + 10
+            } else {
+                throw new RuntimeException("错误的十六进制字符：" + c);
             }
             stringBuilder.append(dictionary[index]);
         }
@@ -205,13 +207,13 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         }
         return byteArray;
     }
-    
+
     /**
      * 十六进制转倒叙byte数组
      */
     public static byte[] hexToFlipBytes(String hexString) {
         hexString = hexString.toLowerCase();
-        int index = 0,byteLength = hexString.length() >> 1;
+        int index = 0, byteLength = hexString.length() >> 1;
         final byte[] byteArray = new byte[byteLength];
         for (int i = 0; i < hexString.length(); i++) {
             if (index > hexString.length() - 1) {
@@ -219,7 +221,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             }
             byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
             byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
-            byteArray[byteLength-i-1] = (byte) (highDit << 4 | lowDit);
+            byteArray[byteLength - i - 1] = (byte) (highDit << 4 | lowDit);
             index += 2;
         }
         return byteArray;

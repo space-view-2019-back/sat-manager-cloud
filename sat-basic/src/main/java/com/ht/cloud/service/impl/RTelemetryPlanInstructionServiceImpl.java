@@ -1,0 +1,30 @@
+package com.ht.cloud.service.impl;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+/**
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2020-09-01
+ */
+@Service
+public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetryPlanInstructionMapper, RTelemetryPlanInstruction> implements IRTelemetryPlanInstructionService {
+
+    @Autowired
+    private RTelemetryPlanInstructionMapper telemetryPlanInstructionMapper;
+
+
+    @Override
+    public void updateUploadInstructionSort(Long satelliteId, Integer sort) {
+        telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId, sort);
+    }
+
+}

@@ -6,10 +6,10 @@ import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.orbit.GPSData;
 import com.ht.cloud.bo.orbit.OrbitElement;
 import com.ht.cloud.bo.orbit.OrbitParam;
-import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -24,11 +24,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -55,6 +58,9 @@ public class SatTelemetryApplicationTests {
     private IBParamService paramService;
 
     @Autowired
+    private IBCustomizedParamService customizedParamService;
+
+    @Autowired
     private IBParamDataService paramDataService;
 
     @Autowired
@@ -65,11 +71,12 @@ public class SatTelemetryApplicationTests {
 
     public static void main(String[] args) {
         /* 以下基准时间和参数均为QX-1的 */
-        LocalDateTime satelliteTime = DateUtil.toLocalDateTime("2022-04-25 00:00:04").minusHours(8); // 星时UTC
-        double gpsTime = 167587204; // GPS时间 YS001
-        Float[] Qbi = new Float[]{0.4560f, 0.7735f, -0.1590f, 0.4104f}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        Float[] gpsR = new Float[]{4410423.7657f, 3202378.8477f, 4223818.6629f}; // YS003-YS005
-        Float[] gpsV = new Float[]{4688.8599f, 1370f, -5918.3399f}; // YS006-YS008
+        LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime("2022-06-15 10:20:27").minusHours(8); // 星时UTC
+        double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
+        Float[] Qbi = new Float[]{0.7204f, 0.4361f, -0.3465f, 0.4130f}; // 闭环使用四元数Qbi(ZA031~ZA034)
+        Float[] gpsR = new Float[]{-3610633.3000f, 4822004.8000f, 3277614.3000f}; // YS003-YS005
+        Float[] gpsV = new Float[]{-915.3090f, 3838.9560f, -6616.0220f}; // YS006-YS008
 
         /* 计算各种儒略日 */
         final double dT_UTCTAI = 37;
@@ -121,6 +128,13 @@ public class SatTelemetryApplicationTests {
         System.out.println("QOI：" + Arrays.toString(Qoi));
         System.out.println("Qerr：" + Arrays.toString(Qerr));
         System.out.println("EU：" + Arrays.toString(EU));
+    }
+
+    @Test
+    public void testA() throws IllegalAccessException, NoSuchMethodException {
+        // Double aDouble = AviatorUtil.executeDouble(1L, "$.param('xs012')");
+        Double aDouble = AviatorUtil.executeDouble(1L, "$.isIn('xs012',seq.array(java.lang.Long,2,3,4,5))");
+        System.out.println();
     }
 
     @Test
@@ -181,27 +195,17 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
-        config.setSatelliteId(12L);
-        config.setFilePath("E:\\Download\\HN-1A_00_212953_20220511_MY100_TM.dat");
+        config.setSatelliteId(8L);
+        config.setFilePath("E:\\Download\\气象CAN遥测帧.dat");
         config.setTelemetryPlanId(1514840777177522177L);
         config.setInsertTime(LocalDateTime.now());
-        config.setInterval(0);
+        config.setInterval(1000);
         config.setNeedCorrectTime(false);
         config.setNeedHealthCheck(false);
-        config.setNeedPushByWebSocket(false);
+        config.setNeedPushByWebSocket(true);
         config.setSkipDelayedPackage(false);
         telemetryFrameController.playBackByDat(config);
         JacksonUtil.toJsonString(config);
-    }
-
-
-    @Test
-    public void calcTemperature() {
-        BParam bParam = new BParam();
-        bParam.setSatelliteId(9L);
-        bParam.setParaCode("NH015");
-        Double aDouble = new SuSatTypeTelemetryPackage().handleTemperature(bParam, 193.0);
-        log.info(aDouble.toString());
     }
 
     @Test
@@ -263,5 +267,37 @@ public class SatTelemetryApplicationTests {
         CommonResponse<?> commonResponse = this.paramDataController.queryForTable(condition);
 
         log.info(commonResponse.toString());
+    }
+
+    @Test
+    public void testQueryFrameQualityData() {
+        telemetryFrameController.queryFrameQualityData(8L, 1533630304870952962L);
+        System.out.println();
+    }
+
+    @Test
+    public void convert() {
+        List<BCustomizedParam> customizedParams = new ArrayList<>();
+
+        AtomicInteger count = new AtomicInteger(1);
+        this.paramService.lambdaQuery()
+                .eq(BParam::getSatelliteId, 12)
+                .likeRight(BParam::getParaCode, "ZZ")
+                .orderByAsc(BParam::getParaCode)
+                .list()
+                .stream()
+                .filter(e -> {
+                    int num = Integer.parseInt(e.getParaCode().substring(2));
+                    return num >= 60 && num <= 88;
+                })
+                .collect(Collectors.toList())
+                .forEach((e) -> {
+                    BCustomizedParam customizedParam = BCustomizedParam.convertBParam(e);
+                    customizedParam.setParaCode("SE" + StrUtil.padPre(count.getAndIncrement() + "", 3, '0'));
+                    customizedParams.add(customizedParam);
+                });
+
+        // this.customizedParamService.saveBatch(customizedParams);
+        System.out.println();
     }
 }

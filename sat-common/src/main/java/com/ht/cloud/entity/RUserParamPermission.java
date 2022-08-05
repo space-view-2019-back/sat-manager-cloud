@@ -1,7 +1,5 @@
 package com.ht.cloud.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -13,7 +11,7 @@ import java.io.Serializable;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-06-10
+ * @since 2021-08-31
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -24,7 +22,6 @@ public class RUserParamPermission implements Serializable {
     /**
      * 主键-int8雪花算法
      */
-    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -41,4 +38,6 @@ public class RUserParamPermission implements Serializable {
      * 卫星id，对应b_satellite表
      */
     private Long satelliteId;
+
+
 }

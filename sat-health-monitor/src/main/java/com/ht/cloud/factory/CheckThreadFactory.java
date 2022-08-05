@@ -3,17 +3,15 @@ package com.ht.cloud.factory;
 import cn.hutool.core.lang.Dict;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.expression.ExpressionUtil;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
 import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -149,33 +147,21 @@ public class CheckThreadFactory {
      */
     public static void onCheckSuccess(CheckSubscribe subscribe) throws Exception {
         log.info("规则判读线程“{}”，判读成功，触发callback！", subscribe.getDescription());
-        final String token = "qxsjAdmin@2021";
         String backendUrl = ServiceUtil.util.enumerateService.getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
         String callbackParam = subscribe.getCallbackParam();
-        String response = "";
+        Object response = null;
 
         switch (subscribe.getCallbackType()) {
             case FORM:
-                response = HttpRequest
-                        .post(backendUrl)
-                        .header("Authorization", token)
-                        .form((HashMap<String, Object>) JacksonUtil.parseObject(callbackParam, HashMap.class))
-                        .execute()
-                        .body();
+                response = HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM, backendUrl, callbackParam, null);
                 break;
             case JSON:
-                response = HttpRequest
-                        .post(backendUrl)
-                        .header("Authorization", token)
-                        .header(Header.CONTENT_TYPE, "application/json; charset=UTF-8")
-                        .body(callbackParam)
-                        .execute()
-                        .body();
+                response = HttpUtil.requestByGateway(HttpUtil.RequestType.POST_JSON, backendUrl, callbackParam, null);
                 break;
             default:
                 // do nothing
         }
-        log.info("规则判读线程“{}”，callback触发成功！返回内容:{}", subscribe.getDescription(), response);
+        log.info("规则判读线程“{}”，callback触发成功！返回内容:{}", subscribe.getDescription(), JacksonUtil.toJsonString(response));
     }
 
     /**

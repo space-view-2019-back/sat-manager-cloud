@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.apache.tomcat.jni.Local;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -45,6 +47,9 @@ public class RUserMessage implements Serializable {
      * 消息体
      */
     private String message;
+
+    private LocalDateTime insertTime = LocalDateTime.now();
+
     /**
      * 消息标签
      */

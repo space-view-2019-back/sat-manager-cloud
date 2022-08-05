@@ -225,7 +225,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
         }
         try {
             /* 通知 user模块，遥测开始 */
-            ServiceUtil.util.satUserFeignService.pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
+            ServiceUtil.util.satBasicFeignService.pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
         } catch (Exception e) {
             log.info(e.getMessage(), e);
         }

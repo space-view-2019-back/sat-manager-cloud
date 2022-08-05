@@ -1,10 +1,13 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.DEnumerateMapper;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IDEnumerateService;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * <p>
@@ -18,9 +21,15 @@ import org.springframework.stereotype.Service;
 public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumerate> implements IDEnumerateService {
 
     @Override
-    public String getValue(String labelName) {
-        return this.lambdaQuery().eq(DEnumerate::getStatus, 1)
-                .eq(DEnumerate::getLabel, labelName).one().getValue();
+    public DEnumerate getByLabel(String labelName) {
+        List<DEnumerate> list = this.lambdaQuery()
+                .eq(DEnumerate::getLabel, labelName)
+                .eq(DEnumerate::getStatus, 1)
+                .list();
+        if (CollectionUtil.isEmpty(list)) {
+            return null;
+        }
+        return list.get(0);
     }
 
 }
