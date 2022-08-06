@@ -11,6 +11,7 @@ import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import reactor.core.publisher.Flux;
@@ -38,6 +39,13 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
         if (body instanceof Flux) {
             Flux<DataBuffer> fluxBody = (Flux<DataBuffer>) body;
 
+            /* 如果不是application/json类型数据，则可能为二进制数据直接返回 */
+            HttpHeaders responseHeaders = getDelegate().getHeaders();
+            List<String> contentType = responseHeaders.get("Content-Type");
+            if (!"application/json".equals(contentType.get(0))) {
+                return super.writeWith(body);
+            }
+
             return super.writeWith(fluxBody.buffer().map(dataBuffers -> {
                 DataBufferFactory dataBufferFactory = new DefaultDataBufferFactory();
                 DataBuffer join = dataBufferFactory.join(dataBuffers);
@@ -49,13 +57,13 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 String bodyStr = new String(content, StandardCharsets.UTF_8);
 
                 /* 修改响应体 */
-                List<String> systemTag = getDelegate().getHeaders().get("SystemTag");
+                List<String> systemTag = responseHeaders.get("SystemTag");
                 if (CollectionUtil.isNotEmpty(systemTag) && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
                     /* 仅有来自前端页面的请求才进行gzip压缩 */
                     bodyStr = modifyBody(bodyStr);
                 }
 
-                getDelegate().getHeaders().setContentLength(bodyStr.getBytes().length);
+                responseHeaders.setContentLength(bodyStr.getBytes().length);
                 return bufferFactory().wrap(bodyStr.getBytes());
             }));
         }
