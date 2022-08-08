@@ -177,7 +177,10 @@ public class UserController {
                     pushLog.setContent(dbLog.getContent());
                     pushLog.setTitle(dbLog.getTitle());
                     Set<String> targetSet = Stream.of(userId).map(String::valueOf).collect(Collectors.toSet());
-                    String pushInfo = JacksonUtil.toJsonString(pushLog);
+                    RUserMessage pushMsg = new RUserMessage();
+                    pushMsg.setMsgType(3);
+                    pushMsg.setMessage(JacksonUtil.toJsonString(pushLog));
+                    String pushInfo = JacksonUtil.toJsonString(pushMsg);
                     WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG, targetSet, pushInfo);
                     ThreadUtil.safeSleep(3000);
                     rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
@@ -414,8 +417,14 @@ public class UserController {
      */
     @PostMapping(value = "/getUserListByPage")
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
+        if(CollectionUtil.isEmpty(query.getRoleIds())){
+            query.setRoleIds(null);
+        }
         Page<SUser> retPage = userService.listPage(query);
         List<SUser> userList = retPage.getRecords();
+        if(CollectionUtil.isEmpty(userList)){
+            return CommonResponse.success(retPage);
+        }
         List<Long> userIds = userList.stream().map(item -> item.getId()).collect(Collectors.toList());
         Map<Long, List<RUserPermission>> userPerMap = userPermissionService.getAssignInfoByUserId(userIds, UserPermissionTypeEnum.SATELLITE, null).stream().collect(Collectors.groupingBy(RUserPermission::getUserId));
         //设置在线状态

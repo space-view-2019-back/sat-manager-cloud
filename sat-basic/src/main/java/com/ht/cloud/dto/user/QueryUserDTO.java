@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -23,9 +25,12 @@ public class QueryUserDTO extends Page<SUser> {
      * 用户账号
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String username;
+    private String nickname;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Integer status;
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<Long> roleIds;
 
 }

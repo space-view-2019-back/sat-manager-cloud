@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RRoleResourceMapper;
 import com.ht.cloud.entity.RRoleResource;
@@ -8,6 +9,7 @@ import com.ht.cloud.service.IRRoleResourceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -32,7 +34,10 @@ public class RRoleResourceServiceImpl extends ServiceImpl<RRoleResourceMapper, R
 
     @Override
     public Set<String> getAssignByRRoleIds(List<Long> roleIds) {
-        return roleResourceMapper.getAssignByRRoleIds(roleIds);
+        if(CollectionUtil.isNotEmpty(roleIds)){
+            return roleResourceMapper.getAssignByRRoleIds(roleIds);
+        }
+       return new HashSet<>();
     }
 
 }
