@@ -175,7 +175,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.error("{}netty异常，{}", this.client.getProviderTcp().getTcpDesc(), cause);
+        log.error(this.client.getProviderTcp().getTcpDesc() + "netty异常", cause);
     }
 
     @Override

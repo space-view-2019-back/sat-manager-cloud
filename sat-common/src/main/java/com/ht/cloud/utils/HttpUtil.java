@@ -71,13 +71,7 @@ public class HttpUtil extends cn.hutool.http.HttpUtil {
 
         /* 处理响应是CommonResponse的情况 */
         if (CommonResponse.testJson(response)) {
-            CommonResponse<?> commonResponse = JacksonUtil.parseObject(response, CommonResponse.class);
-            /* 失败响应，直接返回 */
-            if (!commonResponse.isStatus()) {
-                return commonResponse;
-            }
-            /* 成功响应，直接返回info */
-            return JacksonUtil.parseObject(JacksonUtil.toJsonString(commonResponse.getInfo()), clazz);
+            return JacksonUtil.parseObject(response, CommonResponse.class);
         }
 
         /* 处理响应是其他对象的情况 */
