@@ -368,9 +368,17 @@ public class DataTransmissionTaskController {
         }
 
         /* 添加指令到测控圈次指令表中 */
+        Long telemetryPlanId = task.getTelemetryPlanId();
         ArrayList<RTelemetryPlanInstruction> telemetryPlanInstructions = new ArrayList<>();
         List<String> instructionList = (List<String>) response.getInfo();
         List<BBlockCategory> blockCategoryList = instructionTemplate.getBlockCategoryList();
+
+        List<RTelemetryPlanInstruction> planInstructions = telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .orderByDesc(RTelemetryPlanInstruction::getSort)
+                .list();
+        int insSort = CollectionUtil.isEmpty(planInstructions) ? 0 : planInstructions.get(0).getSort();
+
         for (int i = 0, size = instructionList.size(); i < size; i++) {
             BBlockCategory blockCategory = blockCategoryList.get(i);
             /* 获取指令类型 */
@@ -387,16 +395,16 @@ public class DataTransmissionTaskController {
             RTelemetryPlanInstruction planInstruction = new RTelemetryPlanInstruction();
             planInstruction.setInstructionType(insType);
             planInstruction.setContent(instructionList.get(i));
-            planInstruction.setSort(i + 1);
+            planInstruction.setSort(++insSort);
             planInstruction.setDescription(String.format("%s数传任务_%s", task.getCode(), blockCategory.getName()));
             planInstruction.setSendStatus(0);
             planInstruction.setInsertTime(now);
-            planInstruction.setUpdateTime(now);
-            planInstruction.setTelemetryPlanId(task.getTelemetryPlanId());
+            planInstruction.setTelemetryPlanId(telemetryPlanId);
             planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
             planInstruction.setTaskId(task.getId());
             planInstruction.setSendType(1);
             planInstruction.setInstructionSendType(1);
+            planInstruction.setSatelliteId(satelliteId);
             telemetryPlanInstructions.add(planInstruction);
         }
 
