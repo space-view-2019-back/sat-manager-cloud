@@ -71,7 +71,7 @@ public class FramePlayBackConfig {
     Boolean needPushByWebSocket;
 
     /**
-     * 是否跳过延遥解析
+     * 是否跳过延遥解析（can数据跳过延遥包解析）
      */
     Boolean skipDelayedPackage = false;
     

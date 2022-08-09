@@ -62,6 +62,7 @@ public class RUserMessage implements Serializable {
      * 消息类型
      * 1 - 文本信息
      * 2 - 地面站信息
+     * 3 - 版本信息
      */
     @TableField(exist = false)
     private Integer msgType;

@@ -63,11 +63,18 @@
         select rur.role_id from r_user_role rur where rur.user_id = su.id)) as satellites
         from s_user su
         <where>
-            <if test="query.username != null">
-                username like '%'|| #{query.fileName} ||'%'
+            <if test="query.nickname != null">
+               and nickname like '%'|| #{query.nickname} ||'%'
             </if>
             <if test="query.status != null">
-                status = #{query.status}
+              and  status = #{query.status}
+            </if>
+            <if test="query.roleIds != null">
+              and  su.id in( select distinct(user_id) from r_user_role where role_id in
+                <foreach collection='query.roleIds' item='id' open='(' separator=',' close=')'>
+                    #{id}
+                </foreach>
+                )
             </if>
         </where>
         order by id desc

@@ -12,6 +12,7 @@ import com.ht.cloud.dto.role.RoleDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,6 +59,29 @@ public class RoleController {
     @PostMapping(value = "/getRoleListByPage")
     public CommonResponse<Page<SRoleTemplate>> getUserListByPage(@RequestBody QueryRoleDTO query) {
         return CommonResponse.success(roleTemplateService.listPage(query));
+    }
+
+    /**
+     * 角色卫星列表
+     *
+     * @return
+     */
+    @PostMapping(value = "/roleSatelliteList")
+    public CommonResponse<?> roleSatelliteList() {
+        List<RRole> allRoleList = rRoleService.getRoleList();
+        Set<Long> satIds = allRoleList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet());
+        Map<Long, String> satMap = satelliteService.lambdaQuery().in(BSatellite::getId,satIds).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
+        Map<Long, List<RRole>> roleGroupMap = allRoleList.stream().collect(Collectors.groupingBy(RRole::getTemplateId));
+        Map<Long, String> roleMap = allRoleList.stream().collect(Collectors.toMap(RRole::getTemplateId, RRole::getRoleName, (v1, v2) -> v1));
+        List<SelectVO> retList = new ArrayList<>();
+        roleMap.keySet().stream().sorted().forEach(roleId->{
+            SelectVO mainVo = new SelectVO(roleMap.get(roleId),roleId.toString());
+            roleGroupMap.get(roleId).stream().sorted(Comparator.comparing(RRole::getSatelliteId)).forEach(roleDtl->{
+                mainVo.getChildren().add(new SelectVO(satMap.get(roleDtl.getSatelliteId()),roleDtl.getId().toString()));
+            });
+            retList.add(mainVo);
+        });
+        return CommonResponse.success(retList);
     }
 
     /**

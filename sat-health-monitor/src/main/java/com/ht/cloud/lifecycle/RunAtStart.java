@@ -1,8 +1,5 @@
 package com.ht.cloud.lifecycle;
 
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -26,19 +23,13 @@ import org.springframework.stereotype.Component;
 @Order(1)
 public class RunAtStart implements ApplicationRunner {
     @Autowired
-    private IBParamDataService paramDataService;
-    @Autowired
-    private IBSatelliteService satelliteService;
-    @Autowired
     private IRUserSubscribeService userParamService;
-    @Autowired
-    private IBParamService paramService;
 
     @Override
     public void run(ApplicationArguments args) {
         /*对应缓存写入内存*/
         ServiceUtil.util.getParamRulesCache();
-        ServiceUtil.util.getParamIdParamCache();
+        ServiceUtil.util.cacheParamIdBParamMap();
         ServiceUtil.util.getParamRuleEtyCache();
         ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();

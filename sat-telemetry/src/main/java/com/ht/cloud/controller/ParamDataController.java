@@ -65,9 +65,6 @@ public class ParamDataController {
     private IBParamDataService paramDataService;
 
     @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-    @Autowired
     private InstructionFeignService instructionFeignService;
 
     @Autowired
@@ -116,7 +113,6 @@ public class ParamDataController {
                     .eq(BParamData::getInsertTime, newestParamData.getInsertTime())
                     .list().get(0);
             Long paramId = paramData.getParamId();
-
             paramData.setParam(idBParamMap.get(paramId));
             paramDataList.add(paramData);
         });
@@ -852,7 +848,7 @@ public class ParamDataController {
                 healthCheckMessage.setParamDataList(Collections.singletonList(paramData));
                 healthCheckMessage.setSatelliteTime(satelliteTime);
                 healthCheckMessage.setFrameInsertTime(now);
-                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, healthCheckMessage);
+                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
             } catch (Exception e) {
                 e.printStackTrace();
             }
