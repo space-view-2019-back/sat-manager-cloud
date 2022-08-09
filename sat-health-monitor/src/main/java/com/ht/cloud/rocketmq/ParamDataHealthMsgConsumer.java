@@ -203,13 +203,15 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
         /* 将Redis中现有值存起来，并将新进值放入Redis */
-        // 存入现有值为之前值
-        Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<String, Object>((Map) redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID));
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
-        // 转换当前值
-        Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
-        // 存入当前值到Redis
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+        if (paramDataList.get(0).getNeedHealthCheck()) {
+            // 存入现有值为之前值
+            Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<String, Object>((Map) redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID));
+            redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
+            // 转换当前值
+            Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
+            // 存入当前值到Redis
+            redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+        }
 
         /* 数据处理 */
         int paramDataSize = paramDataList.size();

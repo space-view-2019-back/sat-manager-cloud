@@ -99,7 +99,7 @@ public class ServiceUtil {
         if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
             synchronized (ServiceUtil.class) {
                 CacheUtil.initRuleIdRuleJsonsMap();
-                return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
+                this.paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
             }
         }
         return paramRuleEtyMap;
