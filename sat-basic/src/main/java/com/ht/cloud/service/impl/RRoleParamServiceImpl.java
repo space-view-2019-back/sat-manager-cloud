@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RRoleParamMapper;
 import com.ht.cloud.entity.RRoleParam;
@@ -7,6 +8,7 @@ import com.ht.cloud.service.IRRoleParamService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -30,7 +32,10 @@ public class RRoleParamServiceImpl extends ServiceImpl<RRoleParamMapper, RRolePa
 
     @Override
     public Set<String> getAssignByRRoleIds(List<Long> roleIds) {
-        return roleParamMapper.getAssignByRRoleIds(roleIds);
+        if(CollectionUtil.isNotEmpty(roleIds)){
+            return roleParamMapper.getAssignByRRoleIds(roleIds);
+        }
+        return new HashSet<>();
     }
 
     @Override

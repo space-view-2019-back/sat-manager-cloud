@@ -108,7 +108,7 @@ public class ReleaseLogController {
         CachedThreadPoolSingleton.getInstance().execute(()->{
             LocalDateTime now = log.getUpdateTime();
             RUserMessage userMessage = new RUserMessage();
-            userMessage.setMessage("系统更新：详情请查看系统更新日志");
+            userMessage.setMessage(log.getContent());
             userMessage.setTitle(log.getTitle());
             userMessage.setType(1);
             userMessage.setInsertTime(now);
@@ -135,9 +135,12 @@ public class ReleaseLogController {
             pushLog.setReleaseTime(log.getReleaseTime());
             pushLog.setContent(log.getContent());
             pushLog.setTitle(log.getTitle());
-            String pushInfo = JacksonUtil.toJsonString(pushLog);
+            RUserMessage pushMsg = new RUserMessage();
+            pushMsg.setMsgType(3);
+            pushMsg.setMessage(JacksonUtil.toJsonString(pushLog));
+            String pushInfo = JacksonUtil.toJsonString(pushMsg);
              CollectionUtil.split(userIds,100).forEach(pushIds->{
-                 WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG,pushIds.stream().collect(Collectors.toSet()), pushInfo);
+                 WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.USER,pushIds.stream().collect(Collectors.toSet()), pushInfo);
                  rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMessage);
              });
         });

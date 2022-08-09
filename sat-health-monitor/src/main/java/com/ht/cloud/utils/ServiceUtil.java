@@ -3,6 +3,8 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @program: sat-manager-cloud
@@ -53,11 +56,12 @@ public class ServiceUtil {
     @Autowired
     public ICustomRedisService customRedisService;
 
+    private static Map<Long, BParam> paramIdBParamMap;
+
+
     private volatile Map<Object, Object> paramRuleEtyMap;
 
     private volatile Map<Object, Object> satelliteMap;
-
-    private volatile Map<Object, Object> paramMap;
 
     private volatile Map<Object, Object> paramRulesMap;
 
@@ -95,7 +99,7 @@ public class ServiceUtil {
         if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
             synchronized (ServiceUtil.class) {
                 CacheUtil.initRuleIdRuleJsonsMap();
-                return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
+                this.paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
             }
         }
         return paramRuleEtyMap;
@@ -115,12 +119,27 @@ public class ServiceUtil {
     /**
      * 从缓存中拿取所有的参数缓存
      */
-    public Map<Object, Object> getParamIdParamCache() {
-        if (CollectionUtil.isEmpty(this.paramMap)) {
-            CacheUtil.initParamIdParamJsonMap();
-            this.paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        }
-        return paramMap;
+    public void cacheParamIdBParamMap() {
+        Map<Long, BParam> paramIdBParamMap = new ConcurrentHashMap<>();
+        redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID)
+                .forEach((paramIdStr, bParamJson) -> {
+                    paramIdBParamMap.put(Long.valueOf(paramIdStr.toString()), JacksonUtil.parseObject(bParamJson.toString(), BParam.class));
+                });
+        this.paramIdBParamMap = paramIdBParamMap;
+    }
+
+    /**
+     * 根据参数id获取参数
+     */
+    public static BParam getBParam(Long paramId) {
+        return paramIdBParamMap.get(paramId);
+    }
+
+    /**
+     * 根据参数id获取参数
+     */
+    public static BParam getBParam(BParamData paramData) {
+        return paramIdBParamMap.get(paramData.getParamId());
     }
 
     public static ICustomRedisService getCustomRedisService() {
