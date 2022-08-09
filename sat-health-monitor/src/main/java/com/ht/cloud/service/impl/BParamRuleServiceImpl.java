@@ -416,15 +416,15 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                     MarkdownUtil.LINE_BREAK +
                     String.format("变化：%s->%s", preValueDisplay, currentValueDisplay);
             checkResult = new HealthCheckDetail(paramData, RuleTypeEnum.COMBINE_CHECK, msg, paramRule);
-            log.info("从{}[圈次{}]->{}[圈次{}]，状态异常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
+            // log.info("从{}[圈次{}]->{}[圈次{}]，状态异常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
         } else {
-            log.info("从{}[圈次{}]->{}[圈次{}]，状态正常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
+            // log.info("从{}[圈次{}]->{}[圈次{}]，状态正常", preValueDisplay, preParamData.getTelemetryPlanId(), currentValueDisplay, paramData.getTelemetryPlanId());
         }
 
         /* 若判读结果显示异常，记录当前数据并直接判读结果 */
         if (ObjectUtil.isNotNull(checkResult)) {
             redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(paramData));
-            log.info("更新当前值{}[圈次{}]到rangeCheck", currentValue, paramData.getTelemetryPlanId());
+            // log.info("更新当前值{}[圈次{}]到rangeCheck", currentValue, paramData.getTelemetryPlanId());
         }
 
         return checkResult;
@@ -484,7 +484,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(preParamData));
             }
         }
-        log.info("rangCheckRedis->{}[圈次{}]", preParamData.getParamValue(), preParamData.getTelemetryPlanId());
+        // log.info("rangCheckRedis->{}[圈次{}]", preParamData.getParamValue(), preParamData.getTelemetryPlanId());
         return preParamData;
     }
 }

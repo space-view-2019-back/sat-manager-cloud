@@ -35,7 +35,9 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @program: sat-manager-cloud
@@ -47,6 +49,9 @@ import java.util.concurrent.CountDownLatch;
 @Component
 @Order(2)
 public class ParamDataHealthMsgConsumer implements ApplicationRunner {
+    @Autowired
+    IBSatelliteService satelliteService;
+
     @Autowired
     private RocketMQProperties properties;
 
@@ -70,19 +75,27 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        try {
-            this.startConsumer();
-        } catch (Exception e) {
-            log.error("健康判读异常!", e);
-        }
+        satelliteService.lambdaQuery()
+                .eq(BSatellite::getStatus, true)
+                .list()
+                .forEach(satellite -> {
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        try {
+                            this.startConsumer(satellite);
+                            log.info(String.format("[%s]星健康判读消费器启动成功！", satellite.getCnName()));
+                        } catch (Exception e) {
+                            log.error(String.format("[%s]星健康判读消费器启动失败！", satellite.getCnName()), e);
+                        }
+                    });
+                });
     }
 
     /***
      * rocketMq健康判读消费类
      */
-    public void startConsumer() throws Exception {
-        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
-                RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP);
+    public void startConsumer(BSatellite satellite) throws Exception {
+        String satelliteId = satellite.getId().toString();
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP.concat(satelliteId));
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
@@ -90,14 +103,14 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
         consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, "*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgs, consumeConcurrentlyContext) -> {
             ConsumeOrderlyStatus status;
             try {
                 status = this.consume(msgs);
             } catch (Exception e) {
                 status = ConsumeOrderlyStatus.SUCCESS;
-                log.error("健康判读信息消费失败！", e);
+                log.error(String.format("[%s]星健康判读消息消费失败！", satellite.getCnName()), e);
             }
             return status;
         });
@@ -115,7 +128,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /* 从mq中获取FrameMessageBO */
         HealthCheckMessageBO healthCheckMessageBO;
         try {
-            healthCheckMessageBO = JacksonUtil.parseObject(new String(msgs.get(0).getBody()), HealthCheckMessageBO.class);
+            String message = new String(msgs.get(0).getBody());
+            healthCheckMessageBO = JacksonUtil.parseObject(message, HealthCheckMessageBO.class);
         } catch (Exception e) {
             throw new RuntimeException("参数健康判读消息体反序列化失败！");
         }
@@ -155,7 +169,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 frameData.setSatelliteTime(correctedSatelliteTime);
             }
         }
-        this.tdFrameDataService.save(frameData);
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            this.tdFrameDataService.save(frameData);
+        });
     }
 
     /**
@@ -181,7 +197,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /* 生成数据存储Collection */
         List<String> paramDataListToPG = Collections.synchronizedList(new LinkedList<>());// 入库PG的遥测参数
         List<String> paramDataListToTD = Collections.synchronizedList(new LinkedList<>());// 入库TD的遥测参数
-        Map<String, String> paramDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的历史数据
+        Map<String, String> paramDataMapToRedis = new ConcurrentHashMap<>(); // 批量放入redis的历史数据
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
@@ -202,8 +218,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     /* 获取参数信息 */
-                    BParam param = paramData.getParam();
                     Long paramId = paramData.getParamId();
+                    BParam param = ServiceUtil.getBParam(paramId);
                     String paramIdStr = paramId.toString();
 
                     /* 星时校准 */
@@ -290,7 +306,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         }
                     }
                 } catch (Exception e) {
-                    log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常", satellite.getCnName(), paramData.getParam().getParaCode()), e);
+                    log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
                 } finally {
                     countDownLatch.countDown();
                 }
@@ -298,17 +314,17 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }
 
         /* 等待多线程执行完毕 */
-        countDownLatch.await();
+        countDownLatch.await(30, TimeUnit.SECONDS);
 
         /* 数据统一处理 */
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         CachedThreadPoolSingleton.getInstance().execute(() -> {
+            this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
+            this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
             this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
-            this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
+            this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         });
-        this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
-        this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
     }
 
     /**
@@ -350,7 +366,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     /* 获取参数信息 */
-                    BParam param = paramData.getParam();
                     Long paramId = paramData.getParamId();
                     String paramIdStr = paramId.toString();
 
@@ -361,7 +376,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         } catch (Exception e) {
                             // 抛出校时异常数据直接丢弃
                             log.error("延时遥测校时异常！", e);
-                            countDownLatch.countDown();
                             return;
                         }
                     }
@@ -377,7 +391,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     delayedParamDataMapToRedis.put(paramIdStr, paramDataJson);
                 } catch (Exception e) {
-                    log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), paramData.getParam().getParaCode()), e);
+                    log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
                 } finally {
                     countDownLatch.countDown();
                 }
@@ -385,7 +399,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }
 
         /* 等待多线程执行完毕 */
-        countDownLatch.await();
+        countDownLatch.await(30, TimeUnit.SECONDS);
 
         /* 数据统一处理 */
         this.cacheDelayedParamDataList(delayedParamDataMapToRedis);// 缓存延时历史参数值到Redis
@@ -409,7 +423,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             log.info("实时遥测{}已进行星时校准,原:{},当前:{}",
-                    paramData.getParam().getParaCode(),
+                    ServiceUtil.getBParam(paramData).getParaCode(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );
@@ -451,7 +465,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             log.info("延时遥测{}已进行星时校准,原:{},当前:{}",
-                    paramData.getParam().getParaCode(),
+                    ServiceUtil.getBParam(paramData).getParaCode(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );

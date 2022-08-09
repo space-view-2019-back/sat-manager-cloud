@@ -187,7 +187,6 @@ public class ProtocolParam {
             paramData.setNeedCorrectTime(paramDataConfig.getNeedCorrectTime());
             paramData.setNeedPushByWebSocket(paramDataConfig.getNeedPushByWebSocket());
             paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());
-            paramData.setParam(this.param);
             paramData.setDeleteFlag(false);
             return paramData;
         } catch (Exception e) {

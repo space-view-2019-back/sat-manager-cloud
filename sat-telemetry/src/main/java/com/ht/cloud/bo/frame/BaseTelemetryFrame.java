@@ -171,7 +171,8 @@ public abstract class BaseTelemetryFrame {
      * @param frameMessage 用于健康判读的参数/遥测帧消息
      */
     public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
-        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG, frameMessage);
+        String satelliteId = frameMessage.getSatelliteId().toString();
+        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
     }
 
     /**

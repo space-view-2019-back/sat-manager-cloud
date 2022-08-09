@@ -50,7 +50,7 @@ public class SatHealthMonitorApplicationTests {
         String paramIdStr = paramId.toString();
 
         /* 获取参数 */
-        BParam param = JacksonUtil.parseObject(ServiceUtil.util.getParamIdParamCache().get(paramIdStr).toString(), BParam.class);// 获取对应的参数信息
+        BParam param = ServiceUtil.util.getBParam(paramId);// 获取对应的参数信息
 
         /* 获取规则 */
         Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
