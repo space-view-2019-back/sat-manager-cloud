@@ -222,8 +222,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
             Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
             preParamDataJsonList.forEach(paramDataJson -> {
-                BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
-                preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
+                if (ObjectUtil.isNotNull(paramDataJson)) {
+                    BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
+                    preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
+                }
             });
             redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
             log.info("将Redis中当前值存入RedisPre耗时{}ms", timeInterval.intervalMs("1"));
