@@ -80,6 +80,11 @@ public interface IRedisService {
     void hSet(String key, String hashKey, Object value);
 
     /**
+     * 批量获取Hash结构中的属性
+     */
+    List<Object> hGetBatch(String key, List<Object> hashKey);
+
+    /**
      * 直接获取整个Hash结构
      */
     Map<Object, Object> hGetAll(String key);
