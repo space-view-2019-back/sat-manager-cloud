@@ -87,6 +87,11 @@ public class RedisServiceImpl implements IRedisService {
     }
 
     @Override
+    public List<Object> hGetBatch(String key, List<Object> hashKey) {
+        return redisTemplate.opsForHash().multiGet(key, hashKey);
+    }
+
+    @Override
     public Map<Object, Object> hGetAll(String key) {
         return redisTemplate.opsForHash().entries(key);
     }

@@ -1,6 +1,7 @@
 package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CheckSubscribe;
@@ -38,6 +39,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -150,11 +152,18 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
      * @param healthCheckMessage 遥测数据MQ信息对象体
      */
     public void handleMessage(HealthCheckMessageBO healthCheckMessage) throws Exception {
+        TimeInterval timeInterval = new TimeInterval();
+        timeInterval.start("0");
+
         /* 实时遥测健康判读 */
+        timeInterval.start("1");
         this.handleParamDataList(healthCheckMessage);
+        log.info("实时遥测消费耗时{}ms", timeInterval.intervalMs("1"));
 
         /* 延时遥测健康判读 */
+        timeInterval.start("2");
         handleDelayedParamDataList(healthCheckMessage);
+        log.info("延时遥测消费耗时{}ms", timeInterval.intervalMs("2"));
 
         /* 处理遥测帧入库 */
         BFrameData frameData = healthCheckMessage.getFrameData();
@@ -172,12 +181,15 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             this.tdFrameDataService.save(frameData);
         });
+        log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
+        log.info("==================================================");
     }
 
     /**
      * 处理实时遥测参数
      */
     private void handleParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
+        TimeInterval timeInterval = new TimeInterval();
         List<BParamData> paramDataList = healthCheckMessage.getParamDataList();
         if (CollectionUtil.isEmpty(paramDataList)) {
             return;
@@ -205,12 +217,24 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /* 将Redis中现有值存起来，并将新进值放入Redis */
         if (paramDataList.get(0).getNeedHealthCheck()) {
             // 存入现有值为之前值
-            Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<String, Object>((Map) redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID));
+            timeInterval.start("1");
+            List<Object> paramIds = new ArrayList<>(paramDataList.stream().map(e -> e.getParamId().toString()).collect(Collectors.toList()));
+            List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
+            Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
+            preParamDataJsonList.forEach(paramDataJson -> {
+                BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
+                preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
+            });
             redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
+            log.info("将Redis中当前值存入RedisPre耗时{}ms", timeInterval.intervalMs("1"));
             // 转换当前值
+            timeInterval.start("2");
             Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
+            log.info("实时遥测参数转换Redis存储格式耗时{}ms", timeInterval.intervalMs("2"));
             // 存入当前值到Redis
+            timeInterval.start("3");
             redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+            log.info("将当前值存储RedisCurrent耗时{}ms", timeInterval.intervalMs("3"));
         }
 
         /* 数据处理 */
