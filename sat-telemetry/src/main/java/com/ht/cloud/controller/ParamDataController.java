@@ -643,7 +643,7 @@ public class ParamDataController {
                             row.add(paramData.getParamValueDetail());
                         }
                         if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
-                            row.add(timeType == 1 ? DateUtil.formatByDefault(paramData.getInsertTime()) : DateUtil.formatByDefault(paramData.getSatelliteTime()));
+                            row.add(timeType == 1 ? DateUtil.format(paramData.getInsertTime(), "yyyy-MM-dd HH:mm:ss.SSS") : DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"));
                         }
                     }
                 }
