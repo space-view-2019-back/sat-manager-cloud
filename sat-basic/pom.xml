@@ -93,6 +93,7 @@
                     <layers>
                         <enabled>true</enabled>
                     </layers>
+                    <includeSystemScope>true</includeSystemScope>
                 </configuration>
             </plugin>
             <!-- Docker maven plugin -->
