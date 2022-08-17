@@ -28,6 +28,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -156,10 +157,10 @@ public class RunAtStart implements ApplicationRunner {
         LocalDateTime start = taskStartTime.minusMinutes(threshold), end = taskStartTime.plusMinutes(threshold);
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
-//                .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
+                .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
                 .eq(BDataTransmissionTask::getDatFileParseFlag, 0)
                 .between(BDataTransmissionTask::getScheduledStartTime, start, end)
-                .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
+                .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
             String dingMsgFmt = "数传文件:%s,%s到%s未匹配到数传记录,请留意！！！";
@@ -173,9 +174,15 @@ public class RunAtStart implements ApplicationRunner {
         try {
             List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
             });
-            dbHandleTypes.sort((a, b) -> a.getHandleType().compareTo(b.getHandleType()));
+            dbHandleTypes.sort(Comparator.comparing(TaskDataHandleTypeDTO::getHandleType));
             dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
             BDataTransmissionTask curTask = transmissionTasks.get(0);
+            if (transmissionTasks.size() > 1) {
+                curTask = transmissionTasks.stream()
+                        .sorted(Comparator.comparing((e1) -> Math.abs(Duration.between(e1.getScheduledStartTime(), taskStartTime).getSeconds())))
+                        .collect(Collectors.toList())
+                        .get(0);
+            }
             /*任务数据入库*/
             BTaskData data = new BTaskData(
                     TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE,
