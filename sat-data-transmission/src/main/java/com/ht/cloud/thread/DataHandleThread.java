@@ -218,6 +218,7 @@ public class DataHandleThread extends Thread {
                 HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channeDatFile);
                 pushInfo.setSroucePath(bucketFilePath);
                 pushInfo.setOutPath(filePath);
+                pushInfo.setSatelliteId(satellite.getId());
                 ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
                 channeDatFile.delete();
                 ServiceUtil.serviceUtil.taskDataService.lambdaUpdate()
