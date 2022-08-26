@@ -29,10 +29,7 @@ public class TelemetryFrameFactory {
         try {
             return (BaseTelemetryFrame) Class.forName(String.format("com.ht.cloud.bo.frame.%sTelemetryFrame", frameType))
                     .getConstructor(Long.class, String.class, Long.class, LocalDateTime.class, Boolean.class, Boolean.class, Boolean.class, Boolean.class)
-                    .newInstance(satelliteId, message.getMessage(),
-                            message.getTelemetryPlanId(), message.getInsertTime(),
-                            message.getNeedCorrectTime(), message.getNeedHealthCheck(), message.getNeedPushByWebSocket(),
-                            message.getSkipDelayedPackage());
+                    .newInstance(satelliteId, message.getMessage(), message.getParseConfig());
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
         }

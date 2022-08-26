@@ -1,12 +1,16 @@
 package com.ht.cloud;
 
 import cn.hutool.core.date.TimeInterval;
+import com.googlecode.aviator.AviatorEvaluator;
+import com.googlecode.aviator.AviatorEvaluatorInstance;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.orbit.GPSData;
 import com.ht.cloud.bo.orbit.OrbitElement;
 import com.ht.cloud.bo.orbit.OrbitParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.BCustomizedParam;
@@ -15,6 +19,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -68,6 +74,22 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private ITDBFrameDataService tdFrameDataService;
+
+    protected AviatorEvaluatorInstance instance = AviatorEvaluator.newInstance();
+
+    @Test
+    public void testSend() {
+        String frameMessage = FileUtil.readString("E:\\test.json", StandardCharsets.UTF_8);
+        HealthCheckMessageBO healthCheckMessageBO = JacksonUtil.parseObject(frameMessage, HealthCheckMessageBO.class);
+        // healthCheckMessageBO.getParamDataList().forEach(paramData -> paramData.setParam(null));
+        // healthCheckMessageBO.getDelayedParamDataList().forEach(paramData -> paramData.setParam(null));
+        // String s = JacksonUtil.toJsonString(healthCheckMessageBO);
+        while (true) {
+            String satelliteId = "7";
+            ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), healthCheckMessageBO);
+            ThreadUtil.safeSleep(10);
+        }
+    }
 
     public static void main(String[] args) {
         /* 以下基准时间和参数均为QX-1的 */
@@ -156,14 +178,10 @@ public class SatTelemetryApplicationTests {
         while (true) {
             String frame = "1ACFFC1DB41C126D3FC801BA5EFA1B0064F91B00362009E16C5709D4620809D709D709D709D709D709184698169816D77928091409D709C7DBE109923FB59850C5287D0067D73E3749D709D7091B8971135701D6E9D709D7093F05A1092F99D628C309E26C5709D4620809D709D709D709D709D709984698169816D77D28091F09D709DDE0CC09B798AF6F5F3DCC9DD709D709D709D709D709D7090E098123720BD700D724D70E592E648E6EF19D7E790100F156FE781E6D09D744EF7DDF39EE45D722772ED709DD03DC01B245D739E58DC1090519835DC28C525F5C855C6EB06F526CB16C518F528DD7042F06D729D70BAA2300B2D9FE92F287742709D7092742BE0FA8F6A8F6DFB1CB63D51BC51BC509C3E0CC095C0D261D24C0CDBCD726D6722AE1D75C5709D709D709D5F629F62CF62E5692E531B62A398BF62A09D4F69609D709D76A737BFBF672F518F4ED09D709D709D709D77CA37DF709D709D709D719D709628E557B5D89C8617F430406CF375694835AFAE2042AF9FF2EF62A0FC618ED163D1DF63FC8E3D7E3D2ED3B06D70955FB121B3452FF0258775B09D769D709D70DDDC51709B709D7095109C89AD709D709D709D709D709D7090E098F23720BD700D727D70E470E658E67F1BC7E7D0184FE6BFE711E3009D734FFFDD130E3298411D709D709DD03DC01B245D738E48DC0090519825DC28C525F5C855C5D31";
             FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(1L, LocalDateTime.now());
             config.setSatelliteId(12L);
-            config.setTelemetryPlanId(1L);
-            config.setInsertTime(LocalDateTime.now());
             config.setHexData(frame);
-            config.setNeedCorrectTime(true);
-            config.setNeedHealthCheck(true);
-            config.setNeedPushByWebSocket(true);
-            config.setSkipDelayedPackage(false);
+            config.setParseConfig(parseConfig);
             telemetryFrameController.playBackByString(config);
 
             Scanner scanner = new Scanner(System.in);
@@ -179,31 +197,25 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackObsDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTime.now(),
+                false, false, false, false);
         config.setSatelliteId(8L);
         config.setBucketName("data-transmission-output-data");
         config.setObsFilePath("QX1/CAN数据/telemetry_frame/canTelemetryFrame_1512352303003205632_20220415083450_01.dat");
-        config.setTelemetryPlanId(1514840777177522177L);
-        config.setInsertTime(LocalDateTime.now());
+        config.setParseConfig(parseConfig);
         config.setInterval(0);
-        config.setNeedCorrectTime(false);
-        config.setNeedHealthCheck(false);
-        config.setNeedPushByWebSocket(false);
-        config.setSkipDelayedPackage(false);
         JacksonUtil.toJsonString(config);
     }
 
     @Test
     public void playBackDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTime.now(),
+                false, false, true, false);
         config.setSatelliteId(8L);
         config.setFilePath("E:\\Download\\气象CAN遥测帧.dat");
-        config.setTelemetryPlanId(1514840777177522177L);
-        config.setInsertTime(LocalDateTime.now());
+        config.setParseConfig(parseConfig);
         config.setInterval(1000);
-        config.setNeedCorrectTime(false);
-        config.setNeedHealthCheck(false);
-        config.setNeedPushByWebSocket(true);
-        config.setSkipDelayedPackage(false);
         telemetryFrameController.playBackByDat(config);
         JacksonUtil.toJsonString(config);
     }

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.*;
 
 import java.io.Serializable;
@@ -94,22 +95,10 @@ public class BParamData implements Serializable {
     private Long telemetryPlanId;
 
     /**
-     * 是否需要进行星时校准
+     * 遥测解析配置
      */
     @TableField(exist = false)
-    private Boolean needCorrectTime = true;
-
-    /**
-     * 是否需要健康判读
-     */
-    @TableField(exist = false)
-    private Boolean needHealthCheck = true;
-
-    /**
-     * 是否需要WebSocket推送
-     */
-    @TableField(exist = false)
-    private Boolean needPushByWebSocket = true;
+    TelemetryParseConfig parseConfig;
 
     /**
      * 入库数据源，数据默认入TD
@@ -122,13 +111,6 @@ public class BParamData implements Serializable {
      */
     @TableField(exist = false)
     private BParam param;
-
-    /**
-     * 数据对应的遥测帧的插入时间
-     */
-    @TableField(exist = false)
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime frameDataInsertTime;
 
     /**
      * 参数名

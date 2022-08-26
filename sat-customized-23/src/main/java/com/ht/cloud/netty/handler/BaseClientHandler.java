@@ -11,6 +11,7 @@ import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.netty.cache.NettyCacheUtil;
 import com.ht.cloud.netty.client.BaseClient;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -144,15 +145,12 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                 /* 实时遥测帧数据发送到遥测微服务解析 */
                 log.info("{}数传帧{}中含有遥测帧,准备发送到遥测解析微服务...", this.client.getProviderTcp().getTcpDesc(), frame);
                 FramePlayBackConfig config = new FramePlayBackConfig();
+                TelemetryParseConfig parseConfig = new TelemetryParseConfig(NettyCacheUtil.getCurrentTask(satelliteId).getId(), LocalDateTime.now(),
+                        true, true, true, false);
                 config.setSatelliteId(satelliteId);
                 config.setHexData(frame);
-                config.setTelemetryPlanId(NettyCacheUtil.getCurrentTask(satelliteId).getId());
-                config.setInsertTime(LocalDateTime.now());
+                config.setParseConfig(parseConfig);
                 config.setInterval(0);
-                config.setNeedPushByWebSocket(true);
-                config.setNeedHealthCheck(true);
-                config.setNeedCorrectTime(true);
-                config.setSkipDelayedPackage(false);
                 CommonResponse<Object> response = ServiceUtil.serviceUtil.gateWayService.playBackString(config);
                 if (response.isStatus()) {
                     log.info("{}数传帧{}中遥测帧成功发送到遥测解析微服务！！！", this.client.getProviderTcp().getTcpDesc(), frame);

@@ -21,6 +21,7 @@ import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -297,14 +298,12 @@ public class DataTransmissionController {
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tmxxFrameDatFile);
 
             FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
             config.setSatelliteId(satelliteId);
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
-            config.setTelemetryPlanId(taskId);
-            config.setInsertTime(transmissionTask.getActualStartTime());
+            config.setParseConfig(parseConfig);
             config.setInterval(30);
-            config.setNeedCorrectTime(true);
-            config.setSkipDelayedPackage(true);
             ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
             tmxxFrameDatFile.delete();
         } catch (Exception e) {
@@ -570,14 +569,12 @@ public class DataTransmissionController {
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tmxxFrameDatFile);
 
             FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
             config.setSatelliteId(satelliteId);
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
-            config.setTelemetryPlanId(taskId);
-            config.setInsertTime(transmissionTask.getActualStartTime());
+            config.setParseConfig(parseConfig);
             config.setInterval(30);
-            config.setNeedCorrectTime(true);
-            config.setSkipDelayedPackage(true);
             ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
             tmxxFrameDatFile.delete();
         } catch (Exception e) {

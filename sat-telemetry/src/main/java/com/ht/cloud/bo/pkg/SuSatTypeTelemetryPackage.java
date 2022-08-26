@@ -16,6 +16,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -103,11 +104,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         final CountDownLatch latch = new CountDownLatch(bParamListLength);
 
         // 提取一些参数解析公共配置
-        LocalDateTime frameInsertTime = this.frame.getFrameInsertTime();
-        Long telemetryPlanId = this.frame.getTelemetryPlanId();
-        Boolean needHealthCheck = this.frame.getNeedHealthCheck();
-        Boolean needCorrectTime = this.frame.getNeedCorrectTime();
-        Boolean needPushByWebSocket = this.frame.getNeedPushByWebSocket();
+        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
         BParamData.SaveDataSource saveDataSource = BParamData.SaveDataSource.TD_ENGINE;
 
         for (int i = 0; i < bParamListLength; i++) {
@@ -116,8 +113,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 BParam bParam = params.get(finalI);
                 try {
                     ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                            this.isDelayed, satelliteTime, paramInsertTime, frameInsertTime,
-                            telemetryPlanId, needCorrectTime, needHealthCheck, needPushByWebSocket, saveDataSource);
+                            this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
                     ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
                     BParamData paramData = protocolParam.unpack();

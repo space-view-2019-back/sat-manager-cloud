@@ -14,6 +14,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -23,8 +24,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * @program: sat_manager
- * @description: 遥测帧接口
+ * @program: sat-manager-cloud
+ * @description: 遥测帧对象公共父类
  * @author: JiachengLai
  * @create: 2021-01-07
  **/
@@ -34,12 +35,17 @@ public abstract class BaseTelemetryFrame {
     /**
      * 遥测帧所属卫星id
      */
-    public Long satelliteId;
+    protected Long satelliteId;
 
     /**
      * 遥测帧所属卫星中文名
      */
-    public String satelliteCnName;
+    protected String satelliteCnName;
+
+    /**
+     * 遥测帧解析配置
+     */
+    protected TelemetryParseConfig parseConfig;
 
     /**
      * 遥测帧解包
@@ -47,59 +53,9 @@ public abstract class BaseTelemetryFrame {
     public abstract void unpack() throws Exception;
 
     /**
-     * 根据正则提取字段
-     */
-    public abstract void extract();
-
-    /**
-     * 有时候无法判断数据到底是加密的还是解密的，需要配合校验数据正确性才能判断出来
-     */
-    public abstract Boolean decryptAndVerify();
-
-    /**
-     * 遥测帧解扰（去双字节异或加扰处理等）
-     */
-    public abstract void decrypt();
-
-    /**
-     * 校验数据正确性
-     */
-    public abstract boolean verify();
-
-    /**
-     * 获取用于计算checkSum的数据
-     */
-    public abstract void getCalcCheckSumData();
-
-    /**
-     * 计算checkSum确认数据完整性正确性
-     */
-    public abstract void calcCheckSum();
-
-    /**
-     * 判断遥测帧连续性
-     */
-    public abstract Boolean checkContinuous();
-
-    /**
-     * 当遥测帧连续时进行操作
-     */
-    public abstract void doIfContinuous();
-
-    /**
-     * 判断帧数据域中是否无数据包WebSocketMessage
-     */
-    public abstract Boolean checkPackageDataEmpty();
-
-    /**
-     * 获取遥测帧中遥测包
-     */
-    public abstract void getTelemetryPackage();
-
-    /**
      * 输出遥测帧解析出的遥测包
      */
-    public abstract void printTelemetryPackages();
+    public abstract void printPackages();
 
     /**
      * 解析遥测包
@@ -157,7 +113,7 @@ public abstract class BaseTelemetryFrame {
         SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
         cacheFrame.setFrameCount(frame.getFrameCount());
         cacheFrame.setRemainingData(frame.getRemainingData());
-        cacheFrame.setFrameInsertTime(frame.getFrameInsertTime());
+        cacheFrame.setParseConfig(frame.getParseConfig());
 
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),

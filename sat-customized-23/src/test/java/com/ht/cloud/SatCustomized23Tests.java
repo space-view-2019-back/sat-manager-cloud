@@ -2,6 +2,7 @@ package com.ht.cloud;
 
 import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.FtpMode;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
@@ -12,6 +13,7 @@ import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.io.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -44,6 +47,22 @@ public class SatCustomized23Tests {
 
     @Autowired
     private DataTransmissionController dataTransmissionController;
+
+    @Test
+    public void test() {
+        FramePlayBackConfig config = new FramePlayBackConfig();
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(8L, LocalDateTime.now(), true, true, true, false);
+        config.setSatelliteId(8L);
+        config.setHexData("1ACFFC1DB5130A86B7DA036F3AC3F00001080039C0F000010B034F000FDB96E74A43057D0DF2CAE9EF02D305D7191946D73D98AFB74E27C9174AD70957BF2809D70977A977A977F65789D789578957895789576FD709D6F9A1D8DD8C01E647E84296489648964809C4CEF109FFF65E85C908D6085D0958015A00CA9B449B454BC676A374BF6E518F516ED108D60BD7A91714D709E51DD7A4349AD73BF82CBFAE74AD73944A94D709CD547FA17912F700D500DE528C5DE76AFF5C7910F706DA028D30FD48FD33FE1DD773B96FD1E1B109D3CEF009E70CD70A28F7D708D70ED71B28F78EEFD9FC3394F9EE4EF7D821E02ED7082894D7095ACBD70A28F7D708D70ED71B28F7DC0AD72D00B2D7493B3DCC1B4D31954E091380E9D16D847CD7452F90D674582FF517E502D610E9168603DD17C913DC08D837C258DD03D709D709D709D709D709D709D7C9D709C7098709CBF32709DDE6D70BE309D7BFD7BC3737D74500A4D723F309A7D4B709D40D4E09D7C93708D709C6A1D709D709D709D7098009D709D709D709D709D709D709D709D70998D10309E80B704D96A328D7A003DDF1B7094E89F79945090F0BCD0FF731D74B9439E54488A28C77AE0B260FD7C3D709D709D709D709D709D709190351BE0D09E409CF07C709CEC01B09C7B7383239A5F722017BD176D175271D271DD71126ABD719D6E9F7F62849C7F6280957F6E424");
+        config.setParseConfig(parseConfig);
+        config.setInterval(0);
+        CommonResponse<Object> response = ServiceUtil.serviceUtil.gateWayService.playBackString(config);
+        if (response.isStatus()) {
+            log.info("{}数传帧{}中遥测帧成功发送到遥测解析微服务！！！");
+        } else {
+            log.error("{}数传帧{}中遥测帧送到遥测解析微服务失败！原因：{}");
+        }
+    }
 
     @Test
     public void testFtpUpload() {
@@ -102,14 +121,15 @@ public class SatCustomized23Tests {
     @Test
     public void playBackObsDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                1514840777177522177L,
+                DateUtil.toLocalDateTime("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"),
+                true, true, true, false);
         config.setSatelliteId(13L);
         config.setBucketName("qxsjcloud");
         config.setObsFilePath("test/02/M&RR_MZ1_遥测_20220412233238_20220412233629.dat");
-        config.setTelemetryPlanId(1514840777177522177L);
-        config.setInsertTime(DateUtil.toLocalDateTime("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"));
+        config.setParseConfig(parseConfig);
         config.setInterval(0);
-        config.setNeedCorrectTime(true);
-        config.setSkipDelayedPackage(false);
         ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
 
     }

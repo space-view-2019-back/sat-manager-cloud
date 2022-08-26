@@ -27,6 +27,7 @@ import com.ht.cloud.service.feign.SatDataTransFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -65,7 +66,6 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     public IPage<BTaskData> listPaging(Page<BTaskData> page, LambdaQueryWrapper<BTaskData> wrapper) {
         return this.taskDataMapper.listPaging(page, wrapper);
     }
-
 
     @Override
     public CommonResponse<?> handleTaskData(BTaskData taskData, TaskDataHandleDTO handleInfo, TaskDataTypeEnum parentEnum) {
@@ -113,13 +113,15 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
         config.setObsFilePath(taskData.getPath());
         config.setBucketName(taskData.getPathConfig());
         config.setSatelliteId(taskData.getSatelliteId());
-        config.setTelemetryPlanId(telPlan.getId());
-
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
-        config.setNeedPushByWebSocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)));
-        config.setNeedHealthCheck(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)));
-        config.setNeedCorrectTime(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)));
-        config.setInsertTime(LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"));
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                telPlan.getId(),
+                LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"),
+                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)),
+                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)),
+                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)),
+                false);
+        config.setParseConfig(parseConfig);
         config.setInterval(Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)));
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFeignService.playBackObsDat(config);

@@ -21,6 +21,7 @@ import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -152,7 +153,7 @@ public class DataHandleThread extends Thread {
                     }
                     //是否未选中的类型
                     boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
-                    log.info("类型 {} 选中状态：{}",typeEnum.getDesc(),isSelelctHandly);
+                    log.info("类型 {} 选中状态：{}", typeEnum.getDesc(), isSelelctHandly);
                     if (isPackHandly || isSelelctHandly) {
                         BTaskData data = ServiceUtil.serviceUtil.taskDataService.lambdaQuery().eq(BTaskData::getParentId, handleInfo.getHandleConfig().getDataId()).eq(BTaskData::getName, channeDatFile.getName()).one();
                         if (ObjectUtil.isEmpty(data)) {
@@ -322,14 +323,12 @@ public class DataHandleThread extends Thread {
         if (needPlayBackCanData) {
             /* 调用数据解析功能,按文件回放*/
             FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(dataTransmissionTask.getId(), dataTransmissionTask.getActualStartTime(),
+                    true, false, false, true);
             config.setSatelliteId(satellite.getId());
             config.setFilePath(canTelemetryFrameFile.getPath());
-            config.setTelemetryPlanId(dataTransmissionTask.getId());
-            config.setInsertTime(dataTransmissionTask.getActualStartTime());
+            config.setParseConfig(parseConfig);
             config.setInterval(30);
-            config.setNeedCorrectTime(true);
-            config.setNeedPushByWebSocket(false);
-            config.setSkipDelayedPackage(true);
             config.setRemoveSourceFile(true);
             ServiceUtil.serviceUtil.satTelemetryFeignService.playBackByDat(config);
         }

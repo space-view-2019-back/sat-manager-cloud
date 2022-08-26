@@ -9,6 +9,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -134,22 +135,20 @@ public class CustomizedParamDataFactory {
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
         /* 生产BParamData */
+        TelemetryParseConfig parseConfig = this.paramDataConfig.getParseConfig();
         BParamData paramData = new BParamData();
         paramData.setRawValue(paramValueDetail);
         paramData.setParamValue(paramValue);
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setDelayFlag(false);
         paramData.setSatelliteTime(this.paramDataConfig.getSatelliteTime());
-        paramData.setInsertTime(this.paramDataConfig.getInsertTime());
+        paramData.setInsertTime(parseConfig.getFrameInsertTime());
         paramData.setParamId(this.param.getId());
         paramData.setSatelliteId(this.satellite.getId());
-        paramData.setTelemetryPlanId(this.paramDataConfig.getTelemetryPlanId());
-        paramData.setNeedCorrectTime(this.paramDataConfig.getNeedCorrectTime());
-        paramData.setNeedHealthCheck(this.paramDataConfig.getNeedHealthCheck());
-        paramData.setNeedPushByWebSocket(this.paramDataConfig.getNeedPushByWebSocket());
+        paramData.setTelemetryPlanId(parseConfig.getTelemetryPlanId());
         paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL);
         paramData.setParam(param);
-        paramData.setFrameDataInsertTime(this.paramDataConfig.getFrameDataInsertTime());
+        paramData.setParseConfig(parseConfig);
         paramData.setParaName(this.param.getParaName());
         paramData.setParaCode(this.param.getParaCode());
         paramData.setDeleteFlag(false);

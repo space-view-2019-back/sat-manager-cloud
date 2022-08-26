@@ -24,6 +24,7 @@ import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
@@ -828,9 +829,9 @@ public class ParamDataController {
                         .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
 
                 /* 生成遥测参数数据配置 */
+                TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, now, false, false, true, false);
                 ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                        false, satelliteTime, now, now, planId,
-                        false, false, true,
+                        false, satelliteTime, telemetryParseConfig,
                         ObjectUtil.isNull(customizedParam.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL
                 );
 

@@ -9,6 +9,7 @@ import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -172,20 +173,18 @@ public class ProtocolParam {
             String paramValueDetail = getParamValueDetail(this.param, paramValue);
 
             /* 构建BParamData对象 */
+            TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();
             BParamData paramData = new BParamData();
             paramData.setRawValue(rawValue);
             paramData.setParamValue(paramValue);
             paramData.setParamValueDetail(paramValueDetail);
             paramData.setDelayFlag(delayFlag);
             paramData.setSatelliteTime(paramDataConfig.getSatelliteTime());
-            paramData.setInsertTime(paramDataConfig.getInsertTime());
+            paramData.setInsertTime(parseConfig.getFrameInsertTime());
             paramData.setParamId(this.param.getId());
             paramData.setSatelliteId(this.satellite.getId());
-            paramData.setTelemetryPlanId(paramDataConfig.getTelemetryPlanId());
-            paramData.setFrameDataInsertTime(paramDataConfig.getFrameDataInsertTime());
-            paramData.setNeedHealthCheck(paramDataConfig.getNeedHealthCheck());
-            paramData.setNeedCorrectTime(paramDataConfig.getNeedCorrectTime());
-            paramData.setNeedPushByWebSocket(paramDataConfig.getNeedPushByWebSocket());
+            paramData.setTelemetryPlanId(parseConfig.getTelemetryPlanId());
+            paramData.setParseConfig(parseConfig);
             paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());
             paramData.setDeleteFlag(false);
             return paramData;
@@ -595,34 +594,9 @@ public class ProtocolParam {
         private LocalDateTime satelliteTime;
 
         /**
-         * 数据预设的入库时间
+         * 遥测解析配置
          */
-        private LocalDateTime insertTime;
-
-        /**
-         * 数据对应遥测帧入库时间
-         */
-        private LocalDateTime frameDataInsertTime;
-
-        /**
-         * 测控圈次id
-         */
-        private Long telemetryPlanId;
-
-        /**
-         * 是否需要进行星时校准
-         */
-        private Boolean needCorrectTime;
-
-        /**
-         * 是否需要健康判读
-         */
-        private Boolean needHealthCheck;
-
-        /**
-         * 是否需要WebSocket推送
-         */
-        private Boolean needPushByWebSocket;
+        private TelemetryParseConfig parseConfig;
 
         /**
          * 入库数据源
