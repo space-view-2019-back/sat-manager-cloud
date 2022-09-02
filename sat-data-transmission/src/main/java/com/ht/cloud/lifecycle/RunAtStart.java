@@ -66,12 +66,16 @@ public class RunAtStart implements ApplicationRunner {
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
+    private IBFileHistoryService historyService;
+
+    @Autowired
     private DataTransmissionController dataTransmissionController;
 
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         this.initHandleQueue();
+        historyService.clearFtpFileLock();
     }
 
     private void initHandleQueue() {
@@ -95,6 +99,11 @@ public class RunAtStart implements ApplicationRunner {
                     satIdBDataTransmissionFrameConfigsMap.put(String.valueOf(satId), JacksonUtil.toJsonString(bDataTransmissionFrameConfigs));
                 });
         ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, satIdBDataTransmissionFrameConfigsMap);
+    }
+
+    @Scheduled(cron = "0 0/1 * * * ?")
+    public void scanFtpFile() {
+        historyService.scanFtpFile();
     }
 
     @Scheduled(cron = "0 0/1 * * * ?")

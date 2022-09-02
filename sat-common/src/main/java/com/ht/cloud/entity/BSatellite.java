@@ -178,6 +178,11 @@ public class BSatellite implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime baseTime;
 
+    /**
+     * 轨道周期（毫秒）
+     */
+    private Long orbitalPeriod;
+
     /*====================自定义参数=========================*/
 
     /**
