@@ -126,11 +126,6 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
 
     /**
-     * key btle id 据 id 获取对应的tle的对象
-     */
-    public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
-
-    /**
      * key-server name INFORMATION 标示卫星实时遥测是否正已经结束
      */
     public static String HASH_SMC_INFORMATION_TELEMETRY_END = "SMC:INFORMATION:TELEMETRY_END:%s";

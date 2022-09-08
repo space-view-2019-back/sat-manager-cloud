@@ -13,6 +13,7 @@ import org.orekit.data.DirectoryCrawler;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.TopocentricFrame;
+import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.rugged.utils.ExtendedEllipsoid;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
@@ -134,6 +135,17 @@ public class OrekitUtil {
         pointSolarInfo.setAzimuth(FastMath.toDegrees(localFrame.getAzimuth(sunPosition, itrf, referenceDate)));
 
         return pointSolarInfo;
+    }
+
+    /**
+     * 获取两行数时间
+     *
+     * @param tleLine1 两行数行1
+     * @param tleLine2 两行数行2
+     */
+    public static LocalDateTime getTleTime(String tleLine1, String tleLine2) {
+        TLE tle = new TLE(tleLine1, tleLine2);
+        return OrekitUtil.toLocalDateTime(tle.getDate()).plusHours(8);
     }
 
     public static void main(String[] args) {

@@ -24,7 +24,6 @@ import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TleUtil;
 import com.ht.cloud.websocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -226,21 +225,6 @@ public class RunAtStart implements ApplicationRunner {
             }
         }
     }
-
-    /**
-     * 临时更新Tle信息，后面通过微服务调用接口
-     */
-    @Scheduled(cron = "0 0 * * * ?")
-    public void tmpRefreshTleInfo() {
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            try {
-                TleUtil.getLatestTleData();
-            } catch (Exception e) {
-                log.error(e.getMessage(), e);
-            }
-        });
-    }
-
 
     /**
      * 校验卫星是否结束遥测接收
