@@ -80,6 +80,20 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
+     * 二进制字符串转Integer
+     */
+    public static Integer bin2Int(String bin) {
+        return Integer.parseInt(bin, 2);
+    }
+
+    /**
+     * 二进制字符串转Long
+     */
+    public static Long bin2Long(String bin) {
+        return Long.parseLong(bin, 2);
+    }
+
+    /**
      * 将正数转为指定长度的十六进制字符串，长度不够则前面补0
      */
     public static String toFixedLengthHexString(Number num, Integer length) {
@@ -301,5 +315,18 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             charArray[c4i] = c2;
         }
         return new String(charArray);
+    }
+
+    /**
+     * 十六进制字符串转Long
+     */
+    public static Long parseMask(String mask) {
+        if (mask.startsWith("0x")) {
+            mask = mask.substring(2);
+        }
+        /* 解决0x30这种情况，先转2进制再去0 */
+        String binStr = Long.toBinaryString(Long.decode(mask.toUpperCase())).replaceAll("0", "");
+        /* MaskHex转换后+1才是最大值 */
+        return Long.parseLong(binStr, 2) + 1;
     }
 }

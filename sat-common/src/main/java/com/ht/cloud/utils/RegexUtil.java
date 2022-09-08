@@ -90,6 +90,6 @@ public class RegexUtil {
      * @param regex 正则表达式
      */
     public static Boolean test(String data, String regex) {
-        return getMatcher(regex, data).matches();
+        return getMatcher(regex, data).find();
     }
 }

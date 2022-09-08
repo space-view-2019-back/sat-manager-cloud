@@ -18,11 +18,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
     /**
-     * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
-     */
-    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTELEMETRYFORMAT";
-
-    /**
      * key-satelliteId field-pkgFlag value-bPkgJson
      */
     public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";

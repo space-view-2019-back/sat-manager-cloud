@@ -38,6 +38,11 @@ public abstract class BaseTelemetryFrame {
     protected Long satelliteId;
 
     /**
+     * 遥测帧所属卫星
+     */
+    protected BSatellite satellite;
+
+    /**
      * 遥测帧所属卫星中文名
      */
     protected String satelliteCnName;
@@ -46,6 +51,16 @@ public abstract class BaseTelemetryFrame {
      * 遥测帧解析配置
      */
     protected TelemetryParseConfig parseConfig;
+
+    /**
+     * 遗留给下一帧的数据域
+     */
+    protected String leftData;
+
+    /**
+     * 帧计数
+     */
+    protected Long frameCount;
 
     /**
      * 遥测帧解包
@@ -61,6 +76,11 @@ public abstract class BaseTelemetryFrame {
      * 解析遥测包
      */
     public abstract HealthCheckMessageBO unpackPackages();
+
+    /**
+     * 校验帧连续性
+     */
+    public abstract void verifyContinuity();
 
     /**
      * 生产自定义遥测参数
@@ -108,17 +128,47 @@ public abstract class BaseTelemetryFrame {
     /**
      * 缓存遥测帧数据
      */
-    public void cacheTelemetryFrame(SuSatTypeTelemetryFrame frame) {
+    public void cacheTelemetryFrame(BaseTelemetryFrame frame) {
         /* 仅仅缓存需要使用的字段提升性能 */
         SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
         cacheFrame.setFrameCount(frame.getFrameCount());
-        cacheFrame.setRemainingData(frame.getRemainingData());
+        cacheFrame.setLeftData(frame.getLeftData());
         cacheFrame.setParseConfig(frame.getParseConfig());
 
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
                 "telemetryFrame",
                 JacksonUtil.toJsonString(cacheFrame));
+    }
+
+    /**
+     * 缓存遥测帧数据
+     */
+    public Object getTelemetryFrame(Long satelliteId) {
+        return ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
+    }
+
+    /**
+     * 缓存遥测帧数据（延时）
+     */
+    public void cacheDelayedTelemetryFrame(BaseTelemetryFrame frame) {
+        /* 仅仅缓存需要使用的字段提升性能 */
+        SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
+        cacheFrame.setFrameCount(frame.getFrameCount());
+        cacheFrame.setLeftData(frame.getLeftData());
+        cacheFrame.setParseConfig(frame.getParseConfig());
+
+        ServiceUtil.serviceUtil.redisService.hSet(
+                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
+                "delayedTelemetryFrame",
+                JacksonUtil.toJsonString(cacheFrame));
+    }
+
+    /**
+     * 缓存遥测帧数据（延时）
+     */
+    public Object getDelayTelemetryFrame(Long satelliteId) {
+        return ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "delayedTelemetryFrame");
     }
 
     /**

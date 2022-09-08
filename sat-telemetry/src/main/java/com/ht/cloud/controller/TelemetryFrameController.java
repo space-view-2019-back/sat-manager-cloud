@@ -215,12 +215,11 @@ public class TelemetryFrameController {
         Long satelliteId = config.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
 
-        String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
-        Matcher matcher = RegexUtil.getMatcher(regex, StrUtil.deleteWhitespace(hexData.toUpperCase()));
-
+        String frameRegex = (String) satellite.getTelemetryParseConfig("遥测帧正则", String.class);
+        Matcher matcher = RegexUtil.getMatcher(frameRegex, HexUtil.hex2Bin(hexData));
         List<String> telemetryFrameList = new ArrayList<>();
         while (matcher.find()) {
-            telemetryFrameList.add(matcher.group());
+            telemetryFrameList.add(HexUtil.bin2Hex(matcher.group()));
         }
 
         if (CollectionUtil.isEmpty(telemetryFrameList)) {

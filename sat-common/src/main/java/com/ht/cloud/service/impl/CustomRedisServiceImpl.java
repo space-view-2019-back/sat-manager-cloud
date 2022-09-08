@@ -3,7 +3,10 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BCustomizedParam;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.utils.DateUtil;
@@ -89,12 +92,6 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
     }
 
     @Override
-    public BTelemetryFormat getTelemetryFormat(Long satelliteId) {
-        Object telemetryFormatJson = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, String.valueOf(satelliteId));
-        return JacksonUtil.parseObject(telemetryFormatJson, BTelemetryFormat.class);
-    }
-
-    @Override
     public List<BParam> getPkgParams(Long satelliteId, String pkgCode) {
         Object pkgParams = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCode);
         if (ObjectUtil.isNull(pkgParams)) {
@@ -107,6 +104,15 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
     @Override
     public LocalDateTime getSatelliteTime(Long satelliteId) {
         Object satelliteTimeObj = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "satelliteTime");
+        if (ObjectUtil.isNull(satelliteTimeObj)) {
+            return null;
+        }
+        return DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
+    }
+
+    @Override
+    public LocalDateTime getDelayedSatelliteTime(Long satelliteId) {
+        Object satelliteTimeObj = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "delayedSatelliteTime");
         if (ObjectUtil.isNull(satelliteTimeObj)) {
             return null;
         }

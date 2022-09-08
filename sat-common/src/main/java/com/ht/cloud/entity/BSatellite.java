@@ -1,15 +1,18 @@
 package com.ht.cloud.entity;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -20,7 +23,6 @@ import java.util.List;
  * @since 2021-04-01
  */
 @Data
-@EqualsAndHashCode(callSuper = false)
 public class BSatellite implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -161,12 +163,12 @@ public class BSatellite implements Serializable {
      * 指令方式字
      */
     private String instructionMethodCodeMap;
-    
+
     /**
      * 文件数据处理配置
      */
     private String handleDataConfig;
-    
+
     /**
      * 码速率配置
      */
@@ -179,9 +181,9 @@ public class BSatellite implements Serializable {
     private LocalDateTime baseTime;
 
     /**
-     * 轨道周期（毫秒）
+     * 遥测解析配置
      */
-    private Long orbitalPeriod;
+    private String telemetryParseConfig;
 
     /*====================自定义参数=========================*/
 
@@ -264,21 +266,51 @@ public class BSatellite implements Serializable {
     @TableField(exist = false)
     private List<Long> robotIds;
 
+    /**
+     * 遥测解析配置Map
+     */
+    @TableField(exist = false)
+    private Map<String, String> telemetryParseConfigMap;
+
+    @SuppressWarnings(value = "unchecked")
+    public void setTelemetryParseConfig(String telemetryParseConfig) {
+        this.telemetryParseConfig = telemetryParseConfig;
+        this.telemetryParseConfigMap = (Map<String, String>) JacksonUtil.parseObject(telemetryParseConfig, Map.class);
+    }
+
+    public Object getTelemetryParseConfig(String key, Class<?> clazz) {
+        String value = this.telemetryParseConfigMap.get(key);
+        if (ObjectUtil.isNull(value)) {
+            throw new RuntimeException(String.format("卫星遥测解析配置未设置[%s]！", key));
+        }
+
+        if (clazz.equals(Integer.class)) {
+            return Integer.parseInt(value);
+        } else if (clazz.equals(Long.class)) {
+            return Long.parseLong(value);
+        } else if (clazz.equals(LocalDateTime.class)) {
+            return DateUtil.toLocalDateTime(value);
+        }
+        return value;
+    }
+
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
+        if (this == obj) {
             return true;
-        if (obj == null)
+        }
+        if (obj == null) {
             return false;
-        if (getClass() != obj.getClass())
+        }
+        if (getClass() != obj.getClass()) {
             return false;
+        }
         BSatellite other = (BSatellite) obj;
         if (id == null) {
-            if (other.id != null)
-                return false;
-        } else if (!id.equals(other.id))
-            return false;
-        return true;
+            return other.id == null;
+        } else {
+            return id.equals(other.id);
+        }
     }
 
     @Override
