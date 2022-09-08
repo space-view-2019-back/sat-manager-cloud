@@ -91,6 +91,16 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
 
     /**
+     * FTP扫描表级锁 key ftp——id
+     */
+    public static final String STRING_SMC_COMMON_SCAN_FTP_LOCK = "SMC:COMMON:SCAN_FTP:LOCK:%s";
+
+    /**
+     * FTP扫描文件锁 key fileName
+     */
+    public static final String STRING_SMC_COMMON_FTP_FILE_LOCK = "SMC:COMMON:FTP_FILE:LOCK:%s";
+
+    /**
      * key-b_satellite id value - b_satellite
      */
     public static String HASH_SMC_COMMON_STATION = "SMC:COMMON:STATION";
@@ -298,6 +308,8 @@ public class RedisGlobalConstant {
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
+
+
 
     /**
      * 分包队列redis
