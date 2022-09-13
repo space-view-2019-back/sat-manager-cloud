@@ -14,6 +14,7 @@ import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.DataTransmissionTaskEditVO;
@@ -46,6 +47,13 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/dataTransmissionTask")
 public class DataTransmissionTaskController {
+
+    @Autowired
+    private ISUserService userService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
+
     @Autowired
     private IBSatelliteService satelliteService;
 
@@ -63,9 +71,6 @@ public class DataTransmissionTaskController {
 
     @Autowired
     private IBProviderService providerService;
-
-    @Autowired
-    private ISUserService userService;
 
     @Autowired
     private IBInstructionTemplateService instructionTemplateService;
@@ -95,6 +100,7 @@ public class DataTransmissionTaskController {
      * @param taskEditVO 数传任务
      */
     @PostMapping("/update")
+    @SuppressWarnings(value = "unchecked")
     public CommonResponse<?> update(@RequestBody DataTransmissionTaskEditVO taskEditVO) {
         BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
@@ -122,6 +128,22 @@ public class DataTransmissionTaskController {
         task.setScheduledDuration((int) Duration.between(scheduledStartTime, scheduledEndTime).getSeconds());
         task.setUpdateTime(now);
         task.setInstructionConfig(JacksonUtil.toJsonString(templateOptions));
+
+        /* 设置任务圈号 */
+        Integer periodNumOffset = satellite.getPeriodNumOffset();
+        if (ObjectUtil.isNotNull(periodNumOffset)) {
+            String backendUrl = String.format("%s/sat-orekit/propagate/propagatePeriodNumber", enumerateService.getValue("BACKEND_URL"));
+            Map<String, String> paramsMap = new HashMap<String, String>() {{
+                put("satelliteId", satelliteId.toString());
+                put("taskStartTime", DateUtil.formatByDefault(scheduledStartTime));
+            }};
+            CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
+                    HttpUtil.RequestType.POST_FORM,
+                    backendUrl,
+                    JacksonUtil.toJsonString(paramsMap),
+                    null);
+            task.setPeriodNum(Integer.parseInt(response.getInfo().toString()));
+        }
 
         // 判断是否有测控圈次，无则清空任务指令数据
         BInstructionTemplate instructionTemplate = taskEditVO.getInstructionTemplate();
@@ -163,14 +185,14 @@ public class DataTransmissionTaskController {
         }
 
         /* 如果是更新任务 */
-        BDataTransmissionTask originTask = this.dataTransmissionTaskService.getById(taskId);
-        Long originTelemetryId = originTask.getTelemetryPlanId();
+        BDataTransmissionTask oldDataTransmissionTask = this.dataTransmissionTaskService.getById(taskId);
+        Long originTelemetryId = oldDataTransmissionTask.getTelemetryPlanId();
 
         // 若之前已有测控圈次，且现在无需生成指令
         if (ObjectUtil.isNotNull(originTelemetryId) && ObjectUtil.isNull(instructionTemplate)) {
             // 判断之前的测控圈次是否已经过境了
-            BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
-            if (ObjectUtil.isNull(oldPlan.getActualStartTime())) {
+            BTelemetryPlan oldTelemetryPlan = this.telemetryPlanService.getById(originTelemetryId);
+            if (ObjectUtil.isNull(oldTelemetryPlan.getActualStartTime())) {
                 // 未过境，删除原有任务指令，直接更新任务
                 this.removeTaskInstructions(taskId);
                 this.dataTransmissionTaskService.updateCompletely(task);
@@ -209,8 +231,8 @@ public class DataTransmissionTaskController {
         BTelemetryPlan oldPlan = this.telemetryPlanService.getById(originTelemetryId);
         /* 需要生成指令 */
         // 指令模板及配置有变化
-        String originInsConfig = StrUtil.isEmpty(originTask.getInstructionConfig()) ? "{}" : originTask.getInstructionConfig();
-        if (!instructionTemplateId.equals(originTask.getInstructionTemplateId())
+        String originInsConfig = StrUtil.isEmpty(oldDataTransmissionTask.getInstructionConfig()) ? "{}" : oldDataTransmissionTask.getInstructionConfig();
+        if (!instructionTemplateId.equals(oldDataTransmissionTask.getInstructionTemplateId())
                 || !JacksonUtil.toJsonString(templateOptions).equals(originInsConfig)) {
             // 判断之前的测控圈次是否已经过境了
             if (ObjectUtil.isNotNull(oldPlan.getActualStartTime())) {
@@ -224,8 +246,10 @@ public class DataTransmissionTaskController {
             return CommonResponse.success();
         }
         // 指令模板及配置无变化
-        if (originTelemetryId.equals(telemetryPlanId)) {
-            // 新旧圈次是同一圈，不生成新指令直接返回
+        if (originTelemetryId.equals(telemetryPlanId) &&
+                task.getScheduledStartTime().isEqual(oldDataTransmissionTask.getScheduledStartTime()) &&
+                task.getScheduledEndTime().isEqual(oldDataTransmissionTask.getScheduledEndTime())) {
+            // 新旧圈次是同一圈且数传任务时间未发生改变，不生成新指令直接返回
             this.dataTransmissionTaskService.updateCompletely(task);
             return CommonResponse.success();
         } else {

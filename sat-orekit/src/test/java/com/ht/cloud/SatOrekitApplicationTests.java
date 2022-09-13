@@ -1,10 +1,18 @@
 package com.ht.cloud;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.GeoJson;
 import com.ht.cloud.bo.Location;
 import com.ht.cloud.controller.OrekitController;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTleService;
+import com.ht.cloud.utils.AscendingNodeUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.OrekitUtil;
@@ -28,9 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Locale;
+import java.util.*;
 
 /**
  * @program: sat-manager-cloud
@@ -47,6 +53,105 @@ public class SatOrekitApplicationTests {
 
     @Autowired
     private OrekitController orekitController;
+
+    @Autowired
+    private IBTleService tleService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    /**
+     * 地面站提供任务与圈号对应Excel与系统生成圈号对比，得出偏移量置入b_satellite
+     */
+    @Test
+    public void checkPeriodNum() throws Exception {
+        Long satelliteId = 13L;
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        Integer periodNumOffset = satellite.getPeriodNumOffset();
+        if (ObjectUtil.isNull(satellite.getPeriodNumOffset())) {
+            throw new RuntimeException(String.format("卫星[%s]未设置与地面站的轨道周期计数偏差", satelliteId));
+        }
+
+        ExcelReader reader = ExcelUtil.getReader("E:\\Download\\海南02星.xls");
+        for (Map<String, Object> data : reader.readAll()) {
+            LocalDateTime scheduleStartTime = DateUtil.toLocalDateTime(data.get("跟踪开始时间").toString());
+            int num = Integer.parseInt(data.get("圈号").toString());
+
+            /* 寻找最近两行 */
+            BTle bTle = tleService.getLatest(satelliteId, scheduleStartTime);
+
+            /* 寻找两行时间最近的升交点赤经 */
+            LocalDateTime tleTime = OrekitUtil.getTleTime(bTle);
+            LocalDateTime startTime = tleTime.minusMinutes(100);
+            List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(bTle, startTime, tleTime);
+            if (CollectionUtil.isEmpty(ascendingNodeTimes)) {
+                throw new RuntimeException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
+            }
+
+            /* 计算给定时间的轨道周期 */
+            // 设置基准时间、基准周期、轨道周期纳秒
+            LocalDateTime baseTime = ascendingNodeTimes.get(0);
+            int basePeriodNum = bTle.getTotalOrbitalPeriod();
+            Long orbitalPeriodNanoSec = bTle.getOrbitalPeriod();
+            int tempPeriodNum = guessPeriodNumber(scheduleStartTime, baseTime, basePeriodNum, orbitalPeriodNanoSec);
+
+            int guessPeriodNum = (tempPeriodNum + periodNumOffset);
+            if (guessPeriodNum == num) {
+                log.info("猜测成功！猜测轨道周期数{}，实际轨道周期数{}", guessPeriodNum, num);
+            } else {
+                log.info("猜测失败！猜测轨道周期数{}，实际轨道周期数{}", guessPeriodNum, num);
+            }
+        }
+    }
+
+    /**
+     * 推测给定时间轨道周期数
+     *
+     * @param guessTime             给定时间
+     * @param passAscendingNodeTime 最近的过升交点时间
+     * @param periodNum             轨道周期数
+     * @param orbitalPeriodNanoSec  轨道周期（纳秒）
+     */
+    public static Integer guessPeriodNumber(LocalDateTime guessTime,
+                                            LocalDateTime passAscendingNodeTime, Integer periodNum, Long orbitalPeriodNanoSec) {
+        boolean positiveSearch = !guessTime.isBefore(passAscendingNodeTime);
+
+        LocalDateTime start = null;
+        LocalDateTime end;
+        int guessPeriodNum = periodNum;
+        while (true) {
+            if (positiveSearch) {
+                if (ObjectUtil.isNull(start)) {
+                    start = passAscendingNodeTime;
+                } else {
+                    start = start.plusNanos(orbitalPeriodNanoSec);
+                }
+                end = start.plusNanos(orbitalPeriodNanoSec);
+            } else {
+                if (ObjectUtil.isNull(start)) {
+                    start = passAscendingNodeTime.minusNanos(orbitalPeriodNanoSec);
+                } else {
+                    start = start.minusNanos(orbitalPeriodNanoSec);
+                }
+                end = start.plusNanos(orbitalPeriodNanoSec);
+            }
+
+            if (!positiveSearch) {
+                guessPeriodNum--;
+            }
+            log.info("当前周期数[{}]，开始时间[{}]，结束时间[{}]", guessPeriodNum, DateUtil.formatByDefault(start), DateUtil.formatByDefault(end));
+            if ((start.isBefore(guessTime) || start.isEqual(guessTime)) &&
+                    (end.isAfter(guessTime) || end.isEqual(guessTime))) {
+                break;
+            }
+
+            if (positiveSearch) {
+                guessPeriodNum++;
+            }
+        }
+        log.info("推导完毕，推测轨道周期为[{}]", guessPeriodNum);
+        return guessPeriodNum;
+    }
 
     @Test
     public void test() {

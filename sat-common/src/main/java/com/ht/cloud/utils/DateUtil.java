@@ -258,6 +258,20 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return result;
     }
 
+    /**
+     * utc时间转北京时间
+     */
+    public static LocalDateTime utcTimeToBeijingTime(LocalDateTime utcTime) {
+        return utcTime.plusHours(8);
+    }
+
+    /**
+     * 北京时间转UTC时间
+     */
+    public static LocalDateTime beijingTimeToUtcTime(LocalDateTime beijingTime) {
+        return beijingTime.minusHours(8);
+    }
+
     public static void main(String[] args) {
         LocalDateTime start = toLocalDateTime("2022-04-15 06:12:34");
         LocalDateTime end = toLocalDateTime("2022-04-30 07:56:12");

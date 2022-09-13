@@ -185,6 +185,11 @@ public class BSatellite implements Serializable {
      */
     private String telemetryParseConfig;
 
+    /**
+     * 与地面站的轨道周期计数偏差
+     */
+    private Integer periodNumOffset;
+
     /*====================自定义参数=========================*/
 
     /**
