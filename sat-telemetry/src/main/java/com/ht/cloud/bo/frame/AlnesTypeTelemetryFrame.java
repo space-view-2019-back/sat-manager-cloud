@@ -168,10 +168,11 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         String data = this.frameBin.substring(32);
 
         /* 数据解扰 */
+        // 设置移位寄存器初始值
+        String[] registerStatus = this.satellite.getTelemetryParseConfig("初始移位寄存器", String.class).toString().split(",");
         LinkedList<Integer> register = new LinkedList<>();
-        // 移位寄存器初始值
-        for (int i = 0; i < 8; i++) {
-            register.offer(1);
+        for (String status : registerStatus) {
+            register.offer(Integer.parseInt(status));
         }
         // 生成异或随机多项式
         String polynomial = (String) this.satellite.getTelemetryParseConfig("伪随机数序列多项式", String.class);
