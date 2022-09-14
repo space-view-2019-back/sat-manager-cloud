@@ -145,6 +145,8 @@ public class StationController {
                 item.setStationId(stationId);
             });
         }
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, station.getId().toString(), JacksonUtil.toJsonString(station));
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, station.getBitMark(), JacksonUtil.toJsonString(station));
         stationDetailService.lambdaUpdate().eq(RStationDetail::getStationId, stationId).remove();
         stationDetailService.saveBatch(stationDetails);
         return CommonResponse.success();

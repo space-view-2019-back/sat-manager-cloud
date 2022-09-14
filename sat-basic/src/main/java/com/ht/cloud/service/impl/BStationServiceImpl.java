@@ -31,8 +31,6 @@ import java.util.Map;
 @Service
 public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> implements IBStationService {
 
-    private Map<Long, BStation> staMap = Collections.synchronizedMap(new HashMap<>());
-
     @Autowired
     private BStationMapper stationMapper;
 
@@ -69,12 +67,15 @@ public class BStationServiceImpl extends ServiceImpl<BStationMapper, BStation> i
 
     @Override
     public BStation getStation(Long id) {
-        BStation ety = staMap.get(id);
-        if (ObjectUtil.isEmpty(ety)) {
-            ety = getById(id);
-            staMap.put(id, ety);
-            return ety;
+        Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString());
+        if (ObjectUtil.isEmpty(obj)) {
+            BStation statcion = getById(id);
+            if (ObjectUtil.isEmpty(statcion)) {
+                return new BStation();
+            }
+            redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_STATION, id.toString(), JacksonUtil.toJsonString(statcion));
+            return statcion;
         }
-        return ety;
+        return JacksonUtil.parseObject(obj.toString(), BStation.class);
     }
 }
