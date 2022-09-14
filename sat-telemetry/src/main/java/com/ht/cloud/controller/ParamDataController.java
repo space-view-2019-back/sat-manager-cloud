@@ -42,7 +42,10 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -170,17 +173,17 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         Integer paramType = queryCondition.getParamType();
         Integer timeType = queryCondition.getTimeType();
-        List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
-        paramDataList = paramDataList.stream().collect(
-                Collectors.collectingAndThen(
-                        Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime()))), ArrayList::new)
-        );
+        List<BParamData> distinctParamDatas = new ArrayList<>();
+        paramDatas.stream()
+                .filter(distinctByKey(o -> o.getParamId() + "_" + o.getSatelliteTime()))
+                .forEach(distinctParamDatas::add);
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
-        paramDataList.stream()
+        distinctParamDatas.stream()
                 .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
                 .entrySet()
                 .stream()
@@ -213,20 +216,19 @@ public class ParamDataController {
         Integer timeType = queryCondition.getTimeType();
         Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
         List<Map<String, Object>> result = new ArrayList<>();
-        List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
         if (timeType == 1) {
             /* 根据星时与参数名去重 */
-            paramDataList = paramDataList.stream().collect(
-                    Collectors.collectingAndThen(
-                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime()))))
-                            , ArrayList::new
-                    )
-            );
+            List<BParamData> distinctParamDatas = new ArrayList<>();
+            paramDatas.stream()
+                    .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))
+                    .forEach(distinctParamDatas::add);
+            paramDatas = distinctParamDatas;
 
             /* 获取指令日志信息 */
-            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
-                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
+            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+                LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
+                LocalDateTime insLogEndTime = paramDatas.get(paramDatas.size() - 1).getSatelliteTime().plusMinutes(1);
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                 /* 将指令日志封装为BParamData对象 */
@@ -256,13 +258,13 @@ public class ParamDataController {
                         }
                         bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
                     }
-                    paramDataList.add(bParamData);
+                    paramDatas.add(bParamData);
                 }
             }
 
             /* 指令根据星时分组 */
             Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-            paramDataList.stream()
+            paramDatas.stream()
                     .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
                     .entrySet()
                     .stream()
@@ -285,16 +287,17 @@ public class ParamDataController {
             });
 
         } else if (timeType == 2) {
-            /* 根据星时与参数名去重 */
-            paramDataList = paramDataList.stream().collect(
-                    Collectors.collectingAndThen(
-                            Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getInsertTime())))), ArrayList::new)
-            );
+            /* 根据插入时间与参数名去重 */
+            List<BParamData> distinctParamDatas = new ArrayList<>();
+            paramDatas.stream()
+                    .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getInsertTime())))
+                    .forEach(distinctParamDatas::add);
+            paramDatas = distinctParamDatas;
 
             /* 获取指令日志信息 */
-            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
-                LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
+            if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+                LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
+                LocalDateTime insLogEndTime = paramDatas.get(paramDatas.size() - 1).getSatelliteTime().plusMinutes(1);
                 List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                 /* 将指令日志封装为BParamData对象 */
@@ -324,13 +327,13 @@ public class ParamDataController {
                         }
                         bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
                     }
-                    paramDataList.add(bParamData);
+                    paramDatas.add(bParamData);
                 }
             }
 
             /* 指令根据插入时间分组 */
             Map<String, List<BParamData>> insertTimeBParamDataListMap = new LinkedHashMap<>();
-            paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
+            paramDatas.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
                     .entrySet().stream().sorted(Map.Entry.comparingByKey())
                     .forEachOrdered(e -> insertTimeBParamDataListMap.put(e.getKey(), e.getValue()));
 
@@ -453,19 +456,20 @@ public class ParamDataController {
 
             /* 历史数据查询 */
             List<Map<String, Object>> result = new ArrayList<>();
-            List<BParamData> paramDataList = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimes[0], searchTimes[1]);
+            List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimes[0], searchTimes[1]);
 
             if (timeType == 1) {
                 /* 根据星时与参数名去重 */
-                paramDataList = paramDataList.stream().collect(
-                        Collectors.collectingAndThen(
-                                Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))), ArrayList::new)
-                );
+                List<BParamData> distinctParamDatas = new ArrayList<>();
+                paramDatas.stream()
+                        .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))
+                        .forEach(distinctParamDatas::add);
+                paramDatas = distinctParamDatas;
 
                 /* 获取指令日志信息 */
-                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                    LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
-                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
+                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+                    LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
+                    LocalDateTime insLogEndTime = paramDatas.get(paramDatas.size() - 1).getSatelliteTime().plusMinutes(1);
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                     /* 将指令日志封装为BParamData对象 */
@@ -495,13 +499,13 @@ public class ParamDataController {
                             }
                             bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
                         }
-                        paramDataList.add(bParamData);
+                        paramDatas.add(bParamData);
                     }
                 }
 
                 /* 指令根据星时分组 */
                 Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-                paramDataList.stream()
+                paramDatas.stream()
                         .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
                         .entrySet()
                         .stream()
@@ -526,16 +530,17 @@ public class ParamDataController {
                 });
 
             } else if (timeType == 2) {
-                /* 根据星时与参数名去重 */
-                paramDataList = paramDataList.stream().collect(
-                        Collectors.collectingAndThen(
-                                Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getInsertTime()))), ArrayList::new)
-                );
+                /* 根据插入时间与参数名去重 */
+                List<BParamData> distinctParamDatas = new ArrayList<>();
+                paramDatas.stream()
+                        .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getInsertTime())))
+                        .forEach(distinctParamDatas::add);
+                paramDatas = distinctParamDatas;
 
                 /* 获取指令日志信息 */
-                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDataList)) {
-                    LocalDateTime insLogStartTime = paramDataList.get(0).getSatelliteTime().minusMinutes(1);
-                    LocalDateTime insLogEndTime = paramDataList.get(paramDataList.size() - 1).getSatelliteTime().plusMinutes(1);
+                if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
+                    LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
+                    LocalDateTime insLogEndTime = paramDatas.get(paramDatas.size() - 1).getSatelliteTime().plusMinutes(1);
                     List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
                     /* 将指令日志封装为BParamData对象 */
@@ -565,13 +570,13 @@ public class ParamDataController {
                             }
                             bParamData.setParamValueDetail(bParamData.getParamValueDetail() + planInstruction.getDescription() + "," + insLog.getNewDesc() + "<br/>");
                         }
-                        paramDataList.add(bParamData);
+                        paramDatas.add(bParamData);
                     }
                 }
 
                 /* 指令根据插入时间分组 */
                 Map<String, List<BParamData>> insertTimeBParamDataListMap = new LinkedHashMap<>();
-                paramDataList.stream()
+                paramDatas.stream()
                         .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getInsertTime())))
                         .entrySet()
                         .stream()
@@ -709,21 +714,13 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         Integer paramType = queryCondition.getParamType();
         Integer timeType = queryCondition.getTimeType();
-        List<BParamData> paramDataList = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
-        paramDataList = paramDataList.stream().collect(
-                Collectors.collectingAndThen(
-                        Collectors.toCollection(() -> new TreeSet<>(Comparator.comparing(o -> o.getParamId() + "_" + o.getSatelliteTime()))), ArrayList::new)
-        );
-
-        /* 指令根据星时分组 */
-        Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
-        paramDataList.stream().collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
-                .entrySet()
-                .stream()
-                .sorted(Map.Entry.comparingByKey())
-                .forEachOrdered(e -> satTimeBParamDataListMap.put(e.getKey(), e.getValue()));
+        List<BParamData> distinctParamDatas = new ArrayList<>();
+        paramDatas.stream()
+                .filter(distinctByKey(o -> o.getParamId() + "_" + o.getSatelliteTime()))
+                .forEach(distinctParamDatas::add);
 
         /* 处理为前端Table显示专用格式
          *  {
@@ -732,15 +729,23 @@ public class ParamDataController {
          *  }
          *  */
         Map<String, List<Object[]>> paramIdDataMap = new HashMap<>();
-        satTimeBParamDataListMap.forEach((satelliteTime, paraDataList) -> {
-            paraDataList.forEach(paraData -> {
-                String paramId = paraData.getParamId().toString();
-                paramIdDataMap.computeIfAbsent(paramId, k -> new ArrayList<>());
-                paramIdDataMap.get(paramId).add(new Object[]{paraData.getSatelliteTime(), paraData.getParamValue(), paraData.getParamValueDetail()});
-            });
+        distinctParamDatas.forEach(paramData -> {
+            String paramId = paramData.getParamId().toString();
+            paramIdDataMap.computeIfAbsent(paramId, k -> new ArrayList<>());
+            paramIdDataMap.get(paramId).add(new Object[]{paramData.getSatelliteTime(), paramData.getParamValue(), paramData.getParamValueDetail()});
         });
 
         return CommonResponse.success(paramIdDataMap);
+    }
+
+    /**
+     * 对象去重断言
+     */
+    private static <T> Predicate<T> distinctByKey(Function<? super T, ?> keyExtractor) {
+        Map<Object, Boolean> seen = new ConcurrentHashMap<>();
+        //putIfAbsent方法添加键值对，如果map集合中没有该key对应的值，则直接添加，并返回null，如果已经存在对应的值，则依旧为原来的值。
+        //如果返回null表示添加数据成功(不重复)，不重复(null==null :TRUE)
+        return t -> seen.putIfAbsent(keyExtractor.apply(t), Boolean.TRUE) == null;
     }
 
     @RequestMapping("/migrateParamData")
