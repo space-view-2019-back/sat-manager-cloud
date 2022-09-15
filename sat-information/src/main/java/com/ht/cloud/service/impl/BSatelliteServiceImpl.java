@@ -271,11 +271,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         }
         if (null != retObj && retObj.isStatus() && !(retObj.getInfo() instanceof List)) {
             JSONObject retJson = JSONObject.parseObject(JacksonUtil.toJsonString(retObj.getInfo()));
-            if (retJson.containsKey("totalCount")) {
+            if (retJson.containsKey("allTotalCount")) {
                 Long emptyCount = retJson.getLong("emptyCount"),
                         rightCount = retJson.getLong("rightCount"),
                         wrongCount = retJson.getLong("errorCount"),
-                        totoal = retJson.getLong("totalCount");
+                        allTotalCount = retJson.getLong("allTotalCount");
 
                 StringBuffer content = new StringBuffer();
                 content.append("#### " + telemetryPlanId + "圈次统计").append("\n\n")
@@ -294,10 +294,10 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 // String url= HWOBSUtil.multipartUpload("qxsjcloud", "frame_img/"+fileName, filePath).getObjectUrl();
                 // content.append("![screenshot]("+url+")");
 
-                content.append(MarkdownUtil.generateBoldContent("总收到遥测帧") + "  ").append(totoal).append("\n\n")
-                        .append("> 有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n\n").append("> 空帧：")
-                        .append(NumberUtil.percentage(emptyCount, totoal)).append("\n\n").append("> 误码帧：")
-                        .append(NumberUtil.percentage(wrongCount, totoal)).append("\n\n");
+                content.append(MarkdownUtil.generateBoldContent("总收到遥测帧") + "  ").append(allTotalCount).append("\n\n")
+                        .append("> 有效帧：").append(NumberUtil.percentage(rightCount, allTotalCount)).append("\n\n").append("> 空帧：")
+                        .append(NumberUtil.percentage(emptyCount, allTotalCount)).append("\n\n").append("> 误码帧：")
+                        .append(NumberUtil.percentage(wrongCount, allTotalCount)).append("\n\n");
                 /*过滤已经移除的，按更新时间，插入时间升序*/
                 List<RTelemetryPlanInstruction> insLIst = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery()
                         .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
