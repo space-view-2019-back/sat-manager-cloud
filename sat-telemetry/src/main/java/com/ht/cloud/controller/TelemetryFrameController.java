@@ -110,14 +110,16 @@ public class TelemetryFrameController {
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
         List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), 2, queryStartTime, queryEndTime);
 
-        Long totalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime,queryEndTime, ChronoUnit.SECONDS));
+        Long totalCount = Long.valueOf(frameDataList.size());
+        Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime,queryEndTime, ChronoUnit.SECONDS));
         Long rightCount = frameDataList.stream().filter(item->item.getIsValid()).count();
         Long errorCount = frameDataList.stream().filter(item->!item.getIsValid()).count();
-        Long emptyCount = totalCount - rightCount - errorCount;
+        Long emptyCount = allTotalCount - rightCount - errorCount;
 
         Map<String, Long> quality = new HashMap<String, Long>() {{
             put("totalCount", totalCount);
             put("rightCount", rightCount);
+            put("allTotalCount", allTotalCount);
             put("errorCount", errorCount);
             put("emptyCount", emptyCount);
         }};
