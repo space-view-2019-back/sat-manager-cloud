@@ -134,11 +134,8 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     }
 
     private void startDownload(Ftp ftp, BFtpConfig ftpConfig, FTPFile fileInfo,BSatellite satellite) {
-        //HN1A_01_002778_20220830_KS4P1_R0.dat
-        String[] fileArrayInfo = fileInfo.getName().split("_");
-        LocalDateTime fileTime = satellite.getLaunchTime().plusSeconds((Integer.valueOf(fileArrayInfo[2])*satellite.getOrbitalPeriod())/1000);
-        //MV04_13300301_SC_20220830_225405_00000_0001.dat
-        String downFileName = String.format("%s_1111111_SC_%s_00000_0001.dat",satellite.getEnName(),LocalDateTimeUtil.format(fileTime,"yyyyMMdd_HHmmss"));
+        //HN1A_01_002778_20220830_KS4P1_R0.dat，这种格式直接上传到OBS
+        String downFileName = fileInfo.getName();
         log.info("文件重命名 {}==》》》{}",fileInfo.getName(),downFileName);
         String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileInfo.getName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + downFileName;
         File downFile = FileUtil.file(fileTarPath);
