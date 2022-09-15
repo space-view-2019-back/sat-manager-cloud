@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
@@ -108,14 +110,16 @@ public class TelemetryFrameController {
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
         List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), 2, queryStartTime, queryEndTime);
 
-        long totalCount = frameDataList.size();
-        long rightCount = frameDataList.stream().filter(BFrameData::getIsValid).count();
-        long errorCount = totalCount - rightCount;
+        Long totalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime,queryEndTime, ChronoUnit.SECONDS));
+        Long rightCount = frameDataList.stream().filter(item->item.getIsValid()).count();
+        Long errorCount = frameDataList.stream().filter(item->!item.getIsValid()).count();
+        Long emptyCount = totalCount - rightCount - errorCount;
 
         Map<String, Long> quality = new HashMap<String, Long>() {{
             put("totalCount", totalCount);
             put("rightCount", rightCount);
             put("errorCount", errorCount);
+            put("emptyCount", emptyCount);
         }};
         return CommonResponse.success(quality);
     }

@@ -261,7 +261,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         CommonResponse<Object> retObj = null;
         try {
             // 获取遥测帧统计信息
-            retObj = ServiceUtil.util.satTelemetryFeignService.queryFrameQualityData(satellite.getId(), telemetryPlanId);
+            retObj = ServiceUtil.util.satTelemetryFeignService.getFrameQuality(satellite.getId(), telemetryPlanId);
         } catch (Exception e) {
             log.info("微服务调用异常，再次尝试调用,尝试次数 " + count, e);
             count++;
@@ -271,11 +271,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
         }
         if (null != retObj && retObj.isStatus() && !(retObj.getInfo() instanceof List)) {
             JSONObject retJson = JSONObject.parseObject(JacksonUtil.toJsonString(retObj.getInfo()));
-            if (retJson.containsKey("emptyCountList")) {
-                Long emptyCount = count(retJson.getJSONArray("emptyCountList"), 1),
-                        rightCount = count(retJson.getJSONArray("rightCountList"), 1),
-                        wrongCount = count(retJson.getJSONArray("wrongCountList"), 1),
-                        totoal = emptyCount + rightCount + wrongCount;
+            if (retJson.containsKey("totalCount")) {
+                Long emptyCount = retJson.getLong("emptyCount"),
+                        rightCount = retJson.getLong("rightCount"),
+                        wrongCount = retJson.getLong("errorCount"),
+                        totoal = retJson.getLong("totalCount");
 
                 StringBuffer content = new StringBuffer();
                 content.append("#### " + telemetryPlanId + "圈次统计").append("\n\n")
