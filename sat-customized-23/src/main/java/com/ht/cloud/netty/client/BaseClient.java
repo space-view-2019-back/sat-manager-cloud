@@ -61,14 +61,16 @@ public class BaseClient {
      */
     public void connect() {
         EventLoopGroup workerGroup = new NioEventLoopGroup();
+        String tcpDesc = this.providerTcp.getTcpDesc();
         try {
             bootstrap = new Bootstrap();
-            bootstrap.group(workerGroup).channel(NioSocketChannel.class)
+            bootstrap.group(workerGroup)
+                    .channel(NioSocketChannel.class)
                     .handler(channelHandler);
-            log.info(this.providerTcp.getTcpDesc() + "连接与TCPServer连接成功！");
+            log.info("{}与TCPServer连接成功！", tcpDesc);
             this.doConnect();
         } catch (Exception e) {
-            log.error(this.providerTcp.getTcpDesc() + "连接与TCPServer连接失败！", e);
+            log.error(String.format("%s与TCPServer连接失败！", tcpDesc), e);
         }
     }
 

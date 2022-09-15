@@ -19,7 +19,6 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
@@ -56,13 +55,10 @@ import java.util.regex.Matcher;
 public class DataTransmissionController {
 
     @Autowired
-    IBDataTransmissionTaskService dataTransmissionTaskService;
-
-    @Autowired
     IBStationService stationService;
 
     @Autowired
-    private IDCustomizedEnumerate23Service customizedEnumerate23Service;
+    IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
     private IBFtpConfigService ftpConfigService;
@@ -78,7 +74,7 @@ public class DataTransmissionController {
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
 
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
+        String outputFolderPath = CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -105,7 +101,7 @@ public class DataTransmissionController {
 
         /* 获取对应的数传任务 */
         BDataTransmissionTask transmissionTask;
-        int threshold = Integer.parseInt(customizedEnumerate23Service.getValue("HandleDataTransmissionFileTaskTimeThreshold"));
+        int threshold = Integer.parseInt(CacheUtil.getEnum23Value("HandleDataTransmissionFileTaskTimeThreshold"));
         if (taskId == null) {
             /* taskId为空的情况是解文件数传 */
             List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
@@ -292,10 +288,9 @@ public class DataTransmissionController {
         try {
             String bucketName = "data-transmission-output-data";
             List<String> frames = this.getTelemetryFramesFromCanData(satellite, tMxxFile);
-            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(satellite, frames, transmissionTask);
-            String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
-            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), tmxxFrameDatFileName);
-            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tmxxFrameDatFile);
+            File canTelemetryFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
+            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameDatFile.getName());
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canTelemetryFrameDatFile);
 
             FramePlayBackConfig config = new FramePlayBackConfig();
             TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
@@ -305,7 +300,7 @@ public class DataTransmissionController {
             config.setParseConfig(parseConfig);
             config.setInterval(30);
             ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
-            tmxxFrameDatFile.delete();
+            canTelemetryFrameDatFile.delete();
         } catch (Exception e) {
             log.info("获取CAN数据文件中的遥测帧失败！", e);
         }
@@ -369,7 +364,7 @@ public class DataTransmissionController {
             FtpUtil.close(ftp);
             // 上传数据到OBS
             String bucketName = "data-transmission-output-data";
-            String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
+            String bucketFilePath = String.format("%s/DCS数据/%s", satellite.getEnName().toUpperCase(), newDcsName);
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
             dcsFile.delete();
             newDcsFile.delete();
@@ -389,9 +384,9 @@ public class DataTransmissionController {
     }
 
     /**
-     * 生成TMxx中的遥测帧dat
+     * 生成Can中的遥测帧dat
      */
-    private File generateTMxxTelemetryDatFile(BSatellite satellite, List<String> frames, BDataTransmissionTask task) {
+    private File generateCanTelemetryDatFile(BSatellite satellite, List<String> frames, BDataTransmissionTask task) {
         Long taskId = task.getId();
         LocalDateTime actualStartTime = task.getActualStartTime();
 
@@ -452,7 +447,7 @@ public class DataTransmissionController {
         BStation station;
         BDataTransmissionTask transmissionTask = this.dataTransmissionTaskService.getById(taskId);
 
-        String outputFolderPath = customizedEnumerate23Service.getValue("DataTransmissionOutputFolderPath") + DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") + "/";
+        String outputFolderPath = CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath") + DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") + "/";
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -548,63 +543,37 @@ public class DataTransmissionController {
             occFile.delete();
         }
 
-        /* 生成掩星探测仪工程参数 */
+        /* 生成掩星探测仪工程参数（can） */
         int tMxxQQ = 0;
         int rightCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("rightCount").toString());
         int totalCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("totalCount").toString());
         if (totalCount != 0) {
             tMxxQQ = rightCount * 100 / totalCount;
         }
-        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
+        String tmxxFileName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
                 DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
-        File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
-        File newTMxxFile = new File(outputFolderPath + newTMxxName);
-        /* 从CAN数据中获取遥测帧数据 */
+        File canFile = new File(outputFolderPath + "CAN数据.dat");
+        File tmxxFile = new File(outputFolderPath + tmxxFileName);
         try {
-            String bucketName = "data-transmission-output-data";
-            List<String> frames = this.getTelemetryFramesFromCanData(satellite, tMxxFile);
-            File tmxxFrameDatFile = this.generateTMxxTelemetryDatFile(satellite, frames, transmissionTask);
-            String tmxxFrameDatFileName = tmxxFrameDatFile.getName();
-            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), tmxxFrameDatFileName);
-            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tmxxFrameDatFile);
-
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
-            config.setSatelliteId(satelliteId);
-            config.setBucketName(bucketName);
-            config.setObsFilePath(bucketFilePath);
-            config.setParseConfig(parseConfig);
-            config.setInterval(30);
-            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
-            tmxxFrameDatFile.delete();
-        } catch (Exception e) {
-            log.info("获取CAN数据文件中的遥测帧失败！", e);
-        }
-        try {
-            FileUtils.copyFile(tMxxFile, newTMxxFile);
+            FileUtils.copyFile(canFile, tmxxFile);
         } catch (IOException e) {
             e.printStackTrace();
         }
-        if (tMxxFile.exists()) {
-            tMxxFile.delete();
-        }
 
-        /* 生成数传数据元数据文件 */
+        /* 发送文件到达通知 */
+        // 生成数传数据元数据文件
         List<File> files = new ArrayList<File>() {
             {
                 add(newPosFile);
                 add(newOccFile);
-                add(newTMxxFile);
+                add(tmxxFile);
             }
         };
-
         try {
             this.generateDataMetaInfoFile(transmissionTask, station, files);
         } catch (Exception e) {
             log.error("发送DataMetaInfo文件到达通知失败");
         }
-
-        /* 发送文件到达通知 */
         try {
             this.sendOccArriveMsg(newOccFile);
         } catch (Exception e) {
@@ -616,9 +585,33 @@ public class DataTransmissionController {
             log.error("发送Pos文件到达通知失败");
         }
         try {
-            this.sendTMxxArriveMsg(newTMxxFile);
+            this.sendTMxxArriveMsg(tmxxFile);
         } catch (Exception e) {
             log.error("发送TMxx文件到达通知失败");
+        }
+
+        /* 从CAN数据中获取遥测帧数据 */
+        try {
+            String bucketName = "data-transmission-output-data";
+            List<String> frames = this.getTelemetryFramesFromCanData(satellite, canFile);
+            File canFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
+            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canFrameDatFile.getName());
+            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
+
+            FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
+            config.setSatelliteId(satelliteId);
+            config.setBucketName(bucketName);
+            config.setObsFilePath(bucketFilePath);
+            config.setParseConfig(parseConfig);
+            config.setInterval(30);
+            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
+            canFrameDatFile.delete();
+            if (canFile.exists()) {
+                canFile.delete();
+            }
+        } catch (Exception e) {
+            log.info("获取CAN数据文件中的遥测帧失败！", e);
         }
 
         /* 处理DCS数据、空帧、实时遥测数据 */
@@ -639,7 +632,7 @@ public class DataTransmissionController {
             FtpUtil.close(ftp);
             // 上传数据到OBS
             String bucketName = "data-transmission-output-data";
-            String bucketFilePath = String.format("%s/DCS数据测/%s", satellite.getEnName().toUpperCase(), newDcsName);
+            String bucketFilePath = String.format("%s/DCS数据/%s", satellite.getEnName().toUpperCase(), newDcsName);
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
             dcsFile.delete();
             newDcsFile.delete();
@@ -689,7 +682,7 @@ public class DataTransmissionController {
         });
         dataMetaInfoFile.setDataInfo(fileContents);
 
-        String dataMetaInfoFilePath = customizedEnumerate23Service.getValue("DataMetaInfoFilePath") + DateUtil.format(scheduledStartTime, "yyyyMMdd") + "/";
+        String dataMetaInfoFilePath = CacheUtil.getEnum23Value("DataMetaInfoFilePath") + DateUtil.format(scheduledStartTime, "yyyyMMdd") + "/";
         File outputFolder = new File(dataMetaInfoFilePath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -718,7 +711,7 @@ public class DataTransmissionController {
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送DataMetaInfo文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送DataMetaInfo文件到达通知返回：" + result);
     }
@@ -739,7 +732,7 @@ public class DataTransmissionController {
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送Pos文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送Pos文件到达通知返回：" + result);
     }
@@ -760,7 +753,7 @@ public class DataTransmissionController {
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送Occ文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送Occ文件到达通知返回：" + result);
     }
@@ -781,7 +774,7 @@ public class DataTransmissionController {
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送TMxx文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送TMxx文件到达通知返回：" + result);
     }

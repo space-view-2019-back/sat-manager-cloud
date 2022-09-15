@@ -30,4 +30,9 @@ public interface IGateWayService {
      * 遥测帧回放
      */
     CommonResponse<Object> playBackString(FramePlayBackConfig config);
+
+    /**
+     * 遥测帧回放
+     */
+    CommonResponse<Object> playBackString(String backendUrl, FramePlayBackConfig config);
 }

@@ -69,4 +69,14 @@ public class GatewayServiceImplI implements IGateWayService {
                 JacksonUtil.toJsonString(config),
                 null);
     }
+
+    @Override
+    public CommonResponse<Object> playBackString(String backendUrl, FramePlayBackConfig config) {
+        backendUrl = backendUrl + "/sat-telemetry/telemetryFrame/playBackByString";
+        return (CommonResponse<Object>) HttpUtil.requestByGateway(
+                HttpUtil.RequestType.POST_JSON,
+                backendUrl,
+                JacksonUtil.toJsonString(config),
+                null);
+    }
 }
