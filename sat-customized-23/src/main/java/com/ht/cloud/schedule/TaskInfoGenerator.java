@@ -7,6 +7,7 @@ import com.alibaba.fastjson.JSON;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
+import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -82,7 +83,7 @@ public class TaskInfoGenerator {
         taskInfoFile.setCreateTime(now);
         taskInfoFile.setContents(contents);
 
-        String taskInfoFilePath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("TaskInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
+        String taskInfoFilePath = CacheUtil.getEnum23Value("TaskInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
         File outputFolder = new File(taskInfoFilePath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -111,7 +112,7 @@ public class TaskInfoGenerator {
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
         System.out.println("发送TaskInfo文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = customizedEnumerate23Service.getValue("ArriveMsgInterfaceUrl");
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送TaskInfo文件到达通知返回：" + result);
     }

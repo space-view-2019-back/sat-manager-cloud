@@ -12,5 +12,5 @@ import com.ht.cloud.entity.BSatellite;
  * @since 2021-04-30
  */
 public interface IBSatelliteService extends IService<BSatellite> {
-    BSatellite getSatellite(Long id);
+
 }

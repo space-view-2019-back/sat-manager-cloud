@@ -3,19 +3,19 @@ package com.ht.cloud.bo.pkg;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +63,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     private String satelliteCnName;             // 卫星中文名
 
     @JsonIgnore
-    private SuSatTypeTelemetryFrame frame;      // 所属遥测帧
+    private SuSatTypeTelemetryFrame frame;      // 所属遥测 帧
     List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
 
     public SuSatTypeTelemetryPackage() {
@@ -103,11 +103,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         final CountDownLatch latch = new CountDownLatch(bParamListLength);
 
         // 提取一些参数解析公共配置
-        LocalDateTime frameInsertTime = this.frame.getFrameInsertTime();
-        Long telemetryPlanId = this.frame.getTelemetryPlanId();
-        Boolean needHealthCheck = this.frame.getNeedHealthCheck();
-        Boolean needCorrectTime = this.frame.getNeedCorrectTime();
-        Boolean needPushByWebSocket = this.frame.getNeedPushByWebSocket();
+        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
         BParamData.SaveDataSource saveDataSource = BParamData.SaveDataSource.TD_ENGINE;
 
         for (int i = 0; i < bParamListLength; i++) {
@@ -116,8 +112,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 BParam bParam = params.get(finalI);
                 try {
                     ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                            this.isDelayed, satelliteTime, paramInsertTime, frameInsertTime,
-                            telemetryPlanId, needCorrectTime, needHealthCheck, needPushByWebSocket, saveDataSource);
+                            this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
                     ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
                     BParamData paramData = protocolParam.unpack();
@@ -147,28 +142,19 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
     public void getSatelliteTime() throws Exception {
         /* 获取星时配置 */
-        Long satelliteId = this.frame.getSatelliteId();
-        ObjectNode packageConfig = this.frame.getPackageConfig();
-        JsonNode satelliteTimeCode = packageConfig.get("星时参数代号");
-        JsonNode satelliteTimeMillisecondCode = packageConfig.get("星时毫秒值参数代号");
-        JsonNode baseTime = packageConfig.get("星时基准时间");
-        if (satelliteTimeCode.isNull()) {
-            throw new RuntimeException("packageConfig中未配置星时参数代号");
-        }
-        if (satelliteTimeMillisecondCode.isNull()) {
-            throw new RuntimeException("packageConfig中未配置星时毫秒值参数代号");
-        }
-        if (baseTime.isNull()) {
-            throw new RuntimeException("packageConfig中未配置星时基准时间");
-        }
+        BSatellite satellite = this.frame.getSatellite();
+        Long satelliteId = satellite.getId();
+        String satelliteTimeCode = (String) satellite.getTelemetryParseConfig("星时参数代号", String.class);
+        String satelliteTimeMillisecondCode = (String) satellite.getTelemetryParseConfig("星时毫秒值参数代号", String.class);
+        LocalDateTime baseTime = (LocalDateTime) satellite.getTelemetryParseConfig("星时基准时间", LocalDateTime.class);
+
         /* 获取星时参数解析规则 */
-        BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode.asText());
+        BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode);
         String second = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, secondParam);
-        BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode.asText());
+        BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode);
         String millisecond = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, millisecondParam);
         /* 获取当前星时 */
-        LocalDateTime baseLocalDateTime = DateUtil.toLocalDateTime(baseTime.asText(), "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = baseLocalDateTime
+        LocalDateTime satelliteTime = baseTime
                 .plusSeconds(Long.parseLong(second, 16))
                 .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
         /* 将星时放入缓存 */

@@ -20,6 +20,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -215,7 +216,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
         /* 将Redis中现有值存起来，并将新进值放入Redis */
-        if (paramDataList.get(0).getNeedHealthCheck()) {
+        if (paramDataList.get(0).getParseConfig().getHealthCheck()) {
             // 存入现有值为之前值
             timeInterval.start("1");
             List<Object> paramIds = new ArrayList<>(paramDataList.stream().map(e -> e.getParamId().toString()).collect(Collectors.toList()));
@@ -249,9 +250,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     Long paramId = paramData.getParamId();
                     BParam param = ServiceUtil.getBParam(paramId);
                     String paramIdStr = paramId.toString();
+                    TelemetryParseConfig parseConfig = paramData.getParseConfig();
 
                     /* 星时校准 */
-                    if (paramData.getNeedCorrectTime()) {
+                    if (parseConfig.getCorrectSatelliteTime()) {
                         this.correctSatelliteTime(paramData, timeDuration, timeOffsetRange);
                     }
 
@@ -263,7 +265,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     /* 不需要判读直接推WebSocket与持久化，无需将当前值缓存到redis，因为一开始已经缓存过了 */
                     Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
-                    if (!paramData.getNeedHealthCheck() || ObjectUtil.isNull(paramRulesJson)) {
+                    if (!parseConfig.getHealthCheck() || ObjectUtil.isNull(paramRulesJson)) {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
 
                         /* 记录到持久化List */
@@ -275,7 +277,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         }
 
                         /* 记录推送到websocket的信息 */
-                        if (paramData.getNeedPushByWebSocket()) {
+                        if (parseConfig.getPushByWebsocket()) {
                             paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, paramDataJson));
                         }
                         return;
@@ -302,7 +304,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     paramDataMapToRedis.put(paramIdStr, checkedParamDataJson);
 
                     /* 推送消息到WebSocket */
-                    if (paramData.getNeedPushByWebSocket()) {
+                    if (parseConfig.getPushByWebsocket()) {
                         paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, checkedParamDataJson));
                     }
 
@@ -396,9 +398,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     /* 获取参数信息 */
                     Long paramId = paramData.getParamId();
                     String paramIdStr = paramId.toString();
+                    TelemetryParseConfig parseConfig = paramData.getParseConfig();
 
                     /* 星时校准 */
-                    if (paramData.getNeedCorrectTime()) {
+                    if (parseConfig.getCorrectSatelliteTime()) {
                         try {
                             this.correctDelayedSatelliteTime(paramData, timeDuration, realTimeOffsetRange, delayedTimeDuration, timeOffsetRange);
                         } catch (Exception e) {

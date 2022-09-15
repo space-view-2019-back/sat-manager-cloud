@@ -44,34 +44,51 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/telemetryPlan")
 public class TelemetryPlanController {
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-    @Autowired
-    private ISScheduleJobService scheduleJobService;
+
     @Autowired
     private ISUserService userService;
-    @Autowired
-    private SatInstructionFeignService satInstructionFeignService;
-    @Autowired
-    private IBStationService stationService;
-    @Autowired
-    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
-    @Autowired
-    private IBInstructionService instructionService;
-    @Autowired
-    private ISTelemetryPlanInstructionLogService planInstructionLogService;
-    @Autowired
-    private IRTelemetryPlanInstructionService planInstructionService;
-    @Autowired
-    private IBProviderServiceNotifyService providerServiceNotifyService;
-    @Autowired
-    private IBSatelliteService satelliteService;
-    @Autowired
-    private RocketMQService rocketMQService;
+
     @Autowired
     private UserController userController;
 
-    private DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
+    @Autowired
+    private RocketMQService rocketMQService;
+
+    @Autowired
+    private IBStationService stationService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
+    private IBInstructionService instructionService;
+
+    @Autowired
+    private ISScheduleJobService scheduleJobService;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private SatInstructionFeignService satInstructionFeignService;
+
+    @Autowired
+    private IBProviderServiceNotifyService providerServiceNotifyService;
+
+    @Autowired
+    private IRTelemetryPlanInstructionService planInstructionService;
+
+    @Autowired
+    private ISTelemetryPlanInstructionLogService planInstructionLogService;
+
+    @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+
+    private final DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
+
 
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
     public CommonResponse<Object> saveBatch(HttpServletRequest request, String task) {
@@ -100,7 +117,7 @@ public class TelemetryPlanController {
         StringBuffer info = new StringBuffer();
         Long curUserId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         //先找出所有运管人员
-        List<SUser> userList = userService.getUserByRoleName("运管人员",taskPlanList.get(0).getSatelliteId());
+        List<SUser> userList = userService.getUserByRoleName("运管人员", taskPlanList.get(0).getSatelliteId());
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         /*校验参数准确性*/
         for (int index = 0; index < taskPlanList.size(); index++) {
@@ -166,9 +183,26 @@ public class TelemetryPlanController {
         return enName.toUpperCase() + "_" + DateUtil.format(time, "yyMMddHHmm");
     }
 
+    @SuppressWarnings("unchecked")
     private BTelemetryPlan saveTelemetryPlan(TaskPlanVO taskPlan, BSatellite satellite, StationDetailInfoVO StationDetailInfoVO, Long curUserId) {
-        // 设置圈次名称
         BTelemetryPlan ety = new BTelemetryPlan();
+        /* 设置任务圈号 */
+        Integer periodNumOffset = satellite.getPeriodNumOffset();
+        if (ObjectUtil.isNotNull(periodNumOffset)) {
+            String backendUrl = String.format("%s/sat-orekit/propagate/propagatePeriodNumber", enumerateService.getValue("BACKEND_URL"));
+            Map<String, String> paramsMap = new HashMap<String, String>() {{
+                put("satelliteId", satellite.getId().toString());
+                put("taskStartTime", DateUtil.formatByDefault(taskPlan.getScheduledStartTime()));
+            }};
+            CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
+                    HttpUtil.RequestType.POST_FORM,
+                    backendUrl,
+                    JacksonUtil.toJsonString(paramsMap),
+                    null);
+            ety.setPeriodNum(Integer.parseInt(response.getInfo().toString()));
+        }
+
+        /* 设置圈次信息 */
         ety.setSendStationId(taskPlan.getReceiveStationId());
         ety.setUpdateTime(DateUtil.nowWithoutMillisecond());
         if (null == taskPlan.getId()) {
@@ -188,7 +222,7 @@ public class TelemetryPlanController {
             RTelemetryPlanInstruction lastIns = telemetryPlanInstructionService.lambdaQuery()
                     .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, ety.getId()).orderByDesc(RTelemetryPlanInstruction::getSort).last("limit 1 offset 0").one();
-            Integer sortIndex = null == lastIns ? 1 : lastIns.getSort();
+            int sortIndex = null == lastIns ? 1 : lastIns.getSort();
             List<RTelemetryPlanInstruction> telInsList = new ArrayList<>();
             for (TaskPlanDetailVO detail : taskPlan.getDetailList()) {
                 if (null != detail.getTelemetryPlanInsId()) {
@@ -303,7 +337,7 @@ public class TelemetryPlanController {
             return CommonResponse.error(String.format("任务类型不匹配【%s】", taskPlan.getTaskType()));
         }
         //先找出所有运管人员
-        List<SUser> userList = userService.getUserByRoleName("运管人员",taskPlan.getSatelliteId());
+        List<SUser> userList = userService.getUserByRoleName("运管人员", taskPlan.getSatelliteId());
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
 
         List<StationDetailInfoVO> stationDetailList = stationService.getStationDetailInfo(taskPlan.getReceiveStationId());

@@ -128,6 +128,13 @@ public class BImagingTask implements Serializable {
     private String dataTransmissionTaskIds;
 
     /**
+     * 任务圈号
+     */
+    private Integer periodNum;
+
+    /*==================自定义字段=================*/
+
+    /**
      * 对应上注指令测控圈次
      */
     @TableField(exist = false)

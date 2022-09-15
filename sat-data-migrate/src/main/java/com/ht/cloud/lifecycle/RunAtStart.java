@@ -56,7 +56,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
-     * Redis—PG同步服务
+     * 遥测参数Redis—PG同步服务
      */
     public void syncParamDataToPg() {
         final long batchSize = 10000;
@@ -89,7 +89,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
-     * Redis—PG同步服务
+     * 遥测参数Redis—TD同步服务
      */
     public void syncParamDataToTd() {
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);

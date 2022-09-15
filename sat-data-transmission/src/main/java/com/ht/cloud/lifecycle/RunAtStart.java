@@ -67,12 +67,16 @@ public class RunAtStart implements ApplicationRunner {
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     @Autowired
+    private IBFileHistoryService historyService;
+
+    @Autowired
     private DataTransmissionController dataTransmissionController;
 
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         this.initHandleQueue();
+        historyService.clearFtpFileLock();
     }
 
     private void initHandleQueue() {
@@ -99,6 +103,11 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     @Scheduled(cron = "0 0/1 * * * ?")
+    public void scanFtpFile() {
+        historyService.scanFtpFile();
+    }
+
+    @Scheduled(cron = "0 0/1 * * * ?")
     public void scanObsFile() {
         List<ObsObject> obsObjList = HWOBSUtil.listObjects("data-transmission-raw-data");
         obsObjList.sort(Comparator.comparing(a -> a.getMetadata().getLastModified()));
@@ -109,7 +118,8 @@ public class RunAtStart implements ApplicationRunner {
                 continue;
             }
             String datName = obsObjInfo[1], satName = obsObjInfo[0].toUpperCase();
-            if (!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")) {
+            if (!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")
+                && !datName.matches(".*.R0.dat")) {
                 continue;
             }
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
@@ -136,30 +146,41 @@ public class RunAtStart implements ApplicationRunner {
 
     private void generateDataTask(BSatellite satellite, ObsObject obsObject, String fileName) {
         String[] fileInfo = fileName.split("_");
-        String bitMark = fileInfo[1];
-        LocalDateTime taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
         BStation station = null;
-        log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
-        List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
-        if (CollectionUtil.isNotEmpty(stations)) {
-            station = stations.get(0);
-            log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
-        } else {
-            log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+        LocalDateTime start = null, end = null;
+        Integer periodNum = null;
+        LocalDateTime taskStartTime = null;
+        /*国标类型的数传文件格式，需要用圈号去匹配时间 */
+        if(fileName.matches(".*.R0.dat")){
+            periodNum =  Integer.valueOf(fileInfo[2]);
+            taskStartTime = LocalDateTime.now();
+        }else{
+            String bitMark = fileInfo[1];
+            taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
+            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
+            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
+            if (CollectionUtil.isNotEmpty(stations)) {
+                station = stations.get(0);
+                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+            } else {
+                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+            }
+            DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
+            Map<Long, Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long, Integer>>() {
+            });
+            int threshold = 30;
+            if (null != cfgMap.get(satellite.getId())) {
+                threshold = cfgMap.get(satellite.getId());
+            }
+            start = taskStartTime.minusMinutes(threshold);
+            end = taskStartTime.plusMinutes(threshold);
         }
-        DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
-        Map<Long, Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long, Integer>>() {
-        });
-        int threshold = 30;
-        if (null != cfgMap.get(satellite.getId())) {
-            threshold = cfgMap.get(satellite.getId());
-        }
-        LocalDateTime start = taskStartTime.minusMinutes(threshold), end = taskStartTime.plusMinutes(threshold);
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
                 .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
                 .eq(BDataTransmissionTask::getDatFileParseFlag, 0)
-                .between(BDataTransmissionTask::getScheduledStartTime, start, end)
+                .eq(ObjectUtil.isNotNull(periodNum),BDataTransmissionTask::getPeriodNum,periodNum)
+                .between(ObjectUtil.isNotNull(start),BDataTransmissionTask::getScheduledStartTime, start, end)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
@@ -178,8 +199,9 @@ public class RunAtStart implements ApplicationRunner {
             dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
             BDataTransmissionTask curTask = transmissionTasks.get(0);
             if (transmissionTasks.size() > 1) {
+                LocalDateTime checkTime = taskStartTime;
                 curTask = transmissionTasks.stream()
-                        .sorted(Comparator.comparing((e1) -> Math.abs(Duration.between(e1.getScheduledStartTime(), taskStartTime).getSeconds())))
+                        .sorted(Comparator.comparing((e1) -> Math.abs(Duration.between(e1.getScheduledStartTime(), checkTime).getSeconds())))
                         .collect(Collectors.toList())
                         .get(0);
             }

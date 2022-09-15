@@ -120,6 +120,7 @@ public class ServiceUtil {
      * 从缓存中拿取所有的参数缓存
      */
     public void cacheParamIdBParamMap() {
+        CacheUtil.initParamIdParamJsonMap();
         Map<Long, BParam> paramIdBParamMap = new ConcurrentHashMap<>();
         redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID)
                 .forEach((paramIdStr, bParamJson) -> {

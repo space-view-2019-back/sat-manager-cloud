@@ -32,9 +32,6 @@ public class RunAtStart implements ApplicationRunner {
     private IRedisService redisService;
 
     @Autowired
-    private IBTelemetryFormatService telemetryFormatService;
-
-    @Autowired
     private IBParamService paramService;
 
     @Autowired
@@ -65,7 +62,6 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
         this.cacheBSatellites();
-        this.cacheBTelemetryFormats();
         this.cachePkgFlagBPkgMap();
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
@@ -75,17 +71,6 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheTemperatureRules();
         this.cacheFrameExpireTime();
         this.cacheCustomizedParams();
-    }
-
-    /**
-     * 缓存b_telemetry_format表中的所有数据,key为卫星id
-     */
-    public void cacheBTelemetryFormats() {
-        Map<String, String> satelliteIdBTelemetryFormatMap = new HashMap<>();
-        telemetryFormatService.list().forEach(telemetryFormat -> {
-            satelliteIdBTelemetryFormatMap.put(String.valueOf(telemetryFormat.getSatelliteId()), JacksonUtil.toJsonString(telemetryFormat));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTELEMETRYFORMAT, satelliteIdBTelemetryFormatMap);
     }
 
     /**

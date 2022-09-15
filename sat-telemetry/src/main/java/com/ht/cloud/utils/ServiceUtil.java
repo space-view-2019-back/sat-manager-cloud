@@ -1,6 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.IBTelemetryFormatService;
 import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.IRocketMQService;
@@ -21,9 +20,6 @@ import javax.annotation.PostConstruct;
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil serviceUtil;
-
-    @Autowired
-    public IBTelemetryFormatService telemetryFormatService;
 
     @Autowired
     public IRedisService redisService;

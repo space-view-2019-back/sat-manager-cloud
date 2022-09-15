@@ -14,7 +14,7 @@ import com.ht.cloud.bo.CommonResponse;
 @FeignClient("sat-telemetry")
 public interface SatTelemetryFeignService {
 
-    @PostMapping("/telemetryFrame/queryFrameQualityData")
-    public CommonResponse<Object> queryFrameQualityData(@RequestParam("satelliteId") Long satelliteId, @RequestParam("planId")  Long telemetryPlanId);
+    @PostMapping("/telemetryFrame/getFrameQuality")
+    public CommonResponse<Object> getFrameQuality(@RequestParam("satelliteId") Long satelliteId, @RequestParam("planId")  Long telemetryPlanId);
     
 }

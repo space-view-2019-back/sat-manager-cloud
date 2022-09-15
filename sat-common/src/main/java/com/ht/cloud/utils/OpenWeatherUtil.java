@@ -3,7 +3,6 @@ package com.ht.cloud.utils;
 import com.jayway.jsonpath.JsonPath;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -46,8 +45,9 @@ public class OpenWeatherUtil {
         /* 取差集 */
         excludesOptions.removeAll(Arrays.asList(includes));
 
-        String url = "https://api.openweathermap.org/data/2.5/onecall?lat={0}&lon={1}&appid={2}&lang=zh_cn&exclude={3}}";
-        return new RestTemplate().getForObject(url, String.class, lat, lon, appId, String.join(",", excludesOptions));
+        String url = String.format("https://api.openweathermap.org/data/2.5/onecall?lat=%s&lon=%s&appid=%s&lang=zh_cn&exclude=%s",
+                lat, lon, appId, String.join(",", excludesOptions));
+        return HttpUtil.get(url, 3000);
     }
 
     /**

@@ -10,11 +10,9 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            delete_flag,
             telemetry_plan_id,
             param_id,
-            satellite_id,
-            param_id
+            satellite_id
         FROM
             b_param_data
         WHERE
@@ -31,8 +29,6 @@
             </if>
             AND delete_flag = false
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-        ORDER BY
-            satellite_time
     </select>
 
     <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BParamData">
@@ -44,11 +40,9 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            delete_flag,
             telemetry_plan_id,
             param_id,
-            satellite_id,
-            param_id
+            satellite_id
         FROM
             b_param_data
         WHERE
@@ -66,18 +60,14 @@
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
             AND delete_flag = false
-        ORDER BY
-            satellite_time
     </select>
 
     <select id="getLast" resultType="com.ht.cloud.entity.BParamData">
-        SELECT *
+        SELECT
+            LAST(*)
         FROM
             b_param_data_${satelliteId}_${paramId}
         WHERE
             delete_flag = true
-        ORDER BY
-            satellite_time DESC
-        limit 1;
     </select>
 </mapper>

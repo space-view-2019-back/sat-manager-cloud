@@ -58,31 +58,23 @@ import java.util.stream.Collectors;
 @RequestMapping("/instruction")
 public class InstructionController {
     @Autowired
-    private SatBasicFeignService satBasicFeignService;
-
-    @Autowired
     public ISTelemetryPlanQueueLogService telemetryPlanQueueLogService;
-
     @Autowired
     public IRedisService redisService;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IBInstructionService instructionService;
-
-    @Autowired
-    private IBStationService stationService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-    @Autowired
-    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
-
     @Autowired
     public SatHealthMonitorFeignService healthMonitorFeignService;
+    @Autowired
+    private SatBasicFeignService satBasicFeignService;
+    @Autowired
+    private IBSatelliteService satelliteService;
+    @Autowired
+    private IBInstructionService instructionService;
+    @Autowired
+    private IBStationService stationService;
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+    @Autowired
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     /**
      * 获取指令发送队列
@@ -1226,6 +1218,47 @@ public class InstructionController {
         excel.delete();
 
         return CommonResponse.success();
+    }
+
+    /**
+     * 插入指令-数传
+     *
+     * @param request httpRequest
+     */
+    @RequestMapping(value = "/insertInsByDataTrans")
+    public CommonResponse<Object> insertInsByDataTrans(HttpServletRequest request, @RequestParam("satelliteId") Long satelliteId
+            , @RequestParam("insertType") Integer insertType
+            , @RequestParam("insList") String insList) {
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        if (ObjectUtils.isEmpty(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        log.info("数传插入指令 {}", satellite.getCnName());
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
+        Object objData = redisService.get(telemetryKey);
+        if (ObjectUtils.isNotEmpty(objData)) {
+            Long telemetryId = Long.parseLong(objData.toString());
+            /* 先暂停*/
+            CommonResponse<Object> susRet = suspendInsSending(telemetryId, request);
+            if (!susRet.isStatus()) {
+                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
+                return susRet;
+            }
+            /* 再插入指令，这里使用默认站点 */
+            CommonResponse<Object> insertRet = insertIns(request, telemetryId, insertType, insList, null);
+            if (!insertRet.isStatus()) {
+                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
+                return insertRet;
+            }
+            /* 继续发送 */
+            CommonResponse<Object> resRet = resumeInsSending(telemetryId, request);
+            if (!resRet.isStatus()) {
+                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
+                return resRet;
+            }
+            return CommonResponse.success();
+        }
+        return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
     }
 
 }

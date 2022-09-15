@@ -3,8 +3,8 @@ package com.ht.cloud.schedule.systemMonitor.util;
 
 import cn.hutool.core.io.FileUtil;
 import com.ht.cloud.schedule.systemMonitor.bo.RaidMonitorParam;
+import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
@@ -26,11 +26,11 @@ import java.util.regex.Matcher;
 public class ListenerRaid {
     public static List<RaidMonitorParam> get() {
         //本地
-        String raidInfoPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorRaidInfoFilePath");
+        String raidInfoPath = CacheUtil.getEnum23Value("SystemMonitorRaidInfoFilePath");
         ListenerRaid LR = new ListenerRaid();
         List<RaidMonitorParam> result = LR.listenerRaid(raidInfoPath, "123", "GK01");
 
-        String raidRateInfoPath = ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("SystemMonitorRaidRateInfoFilePath");
+        String raidRateInfoPath = CacheUtil.getEnum23Value("SystemMonitorRaidRateInfoFilePath");
         String rateInfo = FileUtil.readUtf8String(raidRateInfoPath);
         Matcher matcher = RegexUtil.getMatcher("sda\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+(\\w+\\.+\\w+)\\s+",
                 rateInfo);

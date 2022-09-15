@@ -142,6 +142,11 @@ public class BTelemetryPlan implements Serializable {
      */
     private Boolean uploadFlag = false;
 
+    /**
+     * 任务圈号
+     */
+    private Integer periodNum;
+
     /*========================以下为自定义参数========================*/
 
     /**
@@ -164,7 +169,7 @@ public class BTelemetryPlan implements Serializable {
 
     @TableField(exist = false)
     private BStation receiveStation;
-    
+
     @TableField(exist = false)
     private BStation sendStation;
 
@@ -225,13 +230,13 @@ public class BTelemetryPlan implements Serializable {
      */
     @TableField(exist = false)
     private BProvider provider;
-    
+
     /**
      * 合并详情
      */
     private String mergeDetail;
-    
+
     @TableField(exist = false)
     private Long[] mergeIds;
-    
+
 }

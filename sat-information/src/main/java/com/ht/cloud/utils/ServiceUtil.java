@@ -52,9 +52,6 @@ public class ServiceUtil {
     public IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     @Autowired
-    public IBTleService tleService;
-
-    @Autowired
     public IBStationService stationService;
 
     /*===================MQ 服务调用==========================*/

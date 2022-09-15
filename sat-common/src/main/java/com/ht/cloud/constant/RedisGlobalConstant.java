@@ -18,11 +18,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
 
     /**
-     * 缓存b_telemetry_format表中的所有数据,field-satelliteId value-bTelemetryFormat对象Json
-     */
-    public static final String HASH_SMC_TELEMETRY_BTELEMETRYFORMAT = "SMC:TELEMETRY:BTELEMETRYFORMAT";
-
-    /**
      * key-satelliteId field-pkgFlag value-bPkgJson
      */
     public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
@@ -91,6 +86,16 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_COMMON_BSATELLITE = "SMC:COMMON:BSATELLITE";
 
     /**
+     * FTP扫描表级锁 key ftp——id
+     */
+    public static final String STRING_SMC_COMMON_SCAN_FTP_LOCK = "SMC:COMMON:SCAN_FTP:LOCK:%s";
+
+    /**
+     * FTP扫描文件锁 key fileName
+     */
+    public static final String STRING_SMC_COMMON_FTP_FILE_LOCK = "SMC:COMMON:FTP_FILE:LOCK:%s";
+
+    /**
      * key-b_satellite id value - b_satellite
      */
     public static String HASH_SMC_COMMON_STATION = "SMC:COMMON:STATION";
@@ -114,11 +119,6 @@ public class RedisGlobalConstant {
      * key - Provider Id ,供应商接口格式配置
      */
     public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
-
-    /**
-     * key btle id 据 id 获取对应的tle的对象
-     */
-    public static String HASH_SMC_INFORMATION_BTLE_ID = "SMC:INFORMATION:BTLE:ID:%s";
 
     /**
      * key-server name INFORMATION 标示卫星实时遥测是否正已经结束
@@ -298,6 +298,8 @@ public class RedisGlobalConstant {
      * field-satelliteId value-BDataTransmissionFrameConfigs
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
+
+
 
     /**
      * 分包队列redis

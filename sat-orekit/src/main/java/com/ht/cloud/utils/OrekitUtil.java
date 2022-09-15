@@ -2,6 +2,7 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.bo.Location;
 import com.ht.cloud.bo.PointSolarInfo;
+import com.ht.cloud.entity.BTle;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
@@ -13,6 +14,7 @@ import org.orekit.data.DirectoryCrawler;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.frames.TopocentricFrame;
+import org.orekit.propagation.analytical.tle.TLE;
 import org.orekit.rugged.utils.ExtendedEllipsoid;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
@@ -134,6 +136,44 @@ public class OrekitUtil {
         pointSolarInfo.setAzimuth(FastMath.toDegrees(localFrame.getAzimuth(sunPosition, itrf, referenceDate)));
 
         return pointSolarInfo;
+    }
+
+    /**
+     * 获取两行数时间
+     *
+     * @param tleLine1 两行数行1
+     * @param tleLine2 两行数行2
+     * @return 两行时间（UTC+8）
+     */
+    public static LocalDateTime getTleTime(String tleLine1, String tleLine2) {
+        return getTleTime(new TLE(tleLine1, tleLine2));
+    }
+
+    /**
+     * 获取两行数时间
+     *
+     * @param bTle 两行数对象
+     * @return 两行时间（UTC+8）
+     */
+    public static LocalDateTime getTleTime(BTle bTle) {
+        return getTleTime(bTle.getTleLine1(), bTle.getTleLine2());
+    }
+
+    /**
+     * 获取两行数时间
+     *
+     * @param tle 两行数对象(Orekit)
+     * @return 两行时间（UTC+8）
+     */
+    public static LocalDateTime getTleTime(TLE tle) {
+        return DateUtil.utcTimeToBeijingTime(OrekitUtil.toLocalDateTime(tle.getDate()));
+    }
+
+    /**
+     * BTle转OrekitTLE
+     */
+    public static TLE getTLE(BTle tle) {
+        return new TLE(tle.getTleLine1(), tle.getTleLine2());
     }
 
     public static void main(String[] args) {

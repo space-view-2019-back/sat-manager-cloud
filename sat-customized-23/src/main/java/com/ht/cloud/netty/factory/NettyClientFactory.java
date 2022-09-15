@@ -27,8 +27,6 @@ public class NettyClientFactory {
                 .isNotNull(BProviderTcp::getSatelliteId)
                 .list();
 
-        tcpList.forEach(tcp -> {
-            new BaseClient(tcp).connect();
-        });
+        tcpList.forEach(tcp -> new BaseClient(tcp).connect());
     }
 }

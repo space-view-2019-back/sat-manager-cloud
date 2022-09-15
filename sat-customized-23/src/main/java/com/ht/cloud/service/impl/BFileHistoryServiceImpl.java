@@ -80,7 +80,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Override
     public void scanFtpFile() {
         String redisKey = "SMC:CUST23:LOCK:SCANFTP:%s";
-        List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getFunction, 1).list();
+        List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getSatelliteCatlogNum,"46355").eq(BFtpConfig::getFunction, 1).list();
         for (BFtpConfig ftpConfig : ftpList) {
             String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase());
             Object obj = redisService.get(redisLockKey);

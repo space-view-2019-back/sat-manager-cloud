@@ -169,14 +169,12 @@ public class BDataTransmissionTask implements Serializable {
      * 最近更新时间
      */
     private LocalDateTime updateTime;
-    
-    
+
     /**
      * 值班日志
      */
     private String dutyLog;
-    
-    
+
     /**
      * 码速率
      */
@@ -186,7 +184,14 @@ public class BDataTransmissionTask implements Serializable {
      * 各虚拟信道连续性质量详情（总帧数、连续帧数、不连续帧数）
      */
     private String virtualChannelQualityDetail;
+
+    /**
+     * 任务圈号
+     */
+    private Integer periodNum;
+
     /*==================自定义字段=================*/
+
     /**
      * 卫星对象
      */

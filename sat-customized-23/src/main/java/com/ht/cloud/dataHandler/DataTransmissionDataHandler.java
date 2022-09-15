@@ -8,7 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.enums.HandleTypeEnum;
+import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
 import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Getter
 @Setter
-public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler {
+public class DataTransmissionDataHandler extends BaseDataTransmissionHandler {
     /**
      * 数传文件输出路径
      */
@@ -245,9 +245,9 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
 
         /* 获取回放地址 */
         String playbackAddress = null;
-        if (ObjectUtil.isNotNull(super.playbackAddressConfig)) {
-            Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
-            Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
+        if (ObjectUtil.isNotNull(super.addressConfig)) {
+            Integer playbackAddressBitOffset = super.addressConfig.getBitOffset();
+            Integer playbackAddressBitLength = super.addressConfig.getBitLength();
             playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
         }
 
@@ -597,7 +597,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         BDataTransmissionFrameConfig frameLengthConfig = ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
                 .select(BDataTransmissionFrameConfig::getHandleDetail)
                 .eq(BDataTransmissionFrameConfig::getSatelliteId, satelliteId)
-                .eq(BDataTransmissionFrameConfig::getHandleType, HandleTypeEnum.FRAME_LENGTH.getType())
+                .eq(BDataTransmissionFrameConfig::getHandleType, DataTransmissionConfigTypeEnum.FRAME_LENGTH.getType())
                 .one();
         byte[] frameHeader = HexUtil.binToBytes(syncCodeConfig.getHandleDetail()
                 + versionConfig.getHandleDetail() + satCodeConfig.getHandleDetail().substring(0, 6));

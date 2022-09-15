@@ -5,6 +5,7 @@ import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.netty.factory.NettyClientFactory;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
 import com.ht.cloud.service.IBFileHistoryService;
+import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
+        CacheUtil.initCache();
         NettyClientFactory.startTcpClient();
     }
 
