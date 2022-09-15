@@ -1,26 +1,12 @@
 package com.ht.cloud.controller;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.NettyOperEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
@@ -34,16 +20,16 @@ import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.NumberUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @Slf4j
@@ -343,62 +329,4 @@ public class TcpServiceController {
         }
         return sum;
     }
-    
-    
-    private void sendTelemetrySummary(BSatellite satellite, Long telemetryPlanId,LocalDateTime start,LocalDateTime end) {
-        try {
-            //获取遥测帧统计信息
-            CommonResponse<Object> retObj =  ServiceUtil.util.satTelemetryFeignService.queryFrameQualityData(satellite.getId(), telemetryPlanId);
-            if(!(retObj.getInfo() instanceof List)) {
-                JSONObject retJson = JSONObject.parseObject(JacksonUtil.toJsonString(retObj.getInfo()));
-                if(retJson.containsKey("emptyCountList")) {
-                   Long emptyCount = count(retJson.getJSONArray("emptyCountList"),1),
-                       rightCount = count(retJson.getJSONArray("rightCountList"),1),
-                       wrongCount = count(retJson.getJSONArray("wrongCountList"),1),
-                       totoal = emptyCount+rightCount+wrongCount;
-                   
-                   StringBuffer content = new StringBuffer();
-                   content.append("#### "+telemetryPlanId+"圈次统计").append("\n\n")
-                   .append(MarkdownUtil.generateBoldContent("开始时间")+"  ").append(DateUtil.formatByDefault(start)).append("\n\n")
-                   .append(MarkdownUtil.generateBoldContent("结束时间")+"  ").append(DateUtil.formatByDefault(end)).append("\n\n").append("|标题1|标题2|标题3|"
-                       + "|-|-|-|"
-                       + "|1|2|3|");
-                   
-//                   content.append("**遥测帧质量图：**：\n\n");
-//                   DefaultPieDataset pds = new DefaultPieDataset();
-//                   pds.setValue("有效帧", rightCount);
-//                   pds.setValue("空帧", emptyCount);
-//                   pds.setValue("误码帧", wrongCount);
-//                   String fileName = telemetryPlanId+".jpg";
-//                   String filePath = "d:/"+fileName;
-//                   JFreeChartUtil.createPieChart(pds,telemetryPlanId,filePath);
-//                   String url= HWOBSUtil.multipartUpload("qxsjcloud", "frame_img/"+fileName, filePath).getObjectUrl();
-//                   content.append("![screenshot]("+url+")");
-                   
-                   content.append(MarkdownUtil.generateBoldContent("总收到遥测帧")+"  ").append(totoal).append("\n\n")
-                   .append("> 有效帧：").append(NumberUtil.percentage(rightCount, totoal)).append("\n\n")
-                   .append("> 空帧：").append(NumberUtil.percentage(emptyCount, totoal)).append("\n\n")
-                   .append("> 误码帧：").append(NumberUtil.percentage(wrongCount, totoal)).append("\n\n");
-                   
-                   List<RTelemetryPlanInstruction> insLIst =  ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                       .ne(RTelemetryPlanInstruction::getSendStatus,InstructionStatusEnum.REMOVE.getStatus()).orderByAsc(RTelemetryPlanInstruction::getUpdateTime).orderByAsc(RTelemetryPlanInstruction::getInsertTime).list();
-                   if(CollectionUtil.isNotEmpty(insLIst)) {
-                       content.append(MarkdownUtil.generateBoldContent("上注指令总数")+"  ").append(insLIst.size()).append("\n\n");
-                       for (int index = 0; index < insLIst.size(); index++) {
-                           RTelemetryPlanInstruction insInfo = insLIst.get(index);
-                           content.append("> ").append(index+1).append(". ").append(insInfo.getDescription()).append("").append("  (").append(insInfo.getResendCount()).append(" 次 )\n");
-                       }
-                   }else {
-                       content.append(MarkdownUtil.generateBoldContent("当前圈次未发送指令"));
-                   }
-                   DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(),content.toString() ,
-                       DingTalkLogEnum.TELEMETRY_SUMMARY.getValue());
-                   ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
-                }
-            }
-        } catch (Exception e) {
-            log.info(e.getMessage(), e);
-        }
-    }
-
 }
