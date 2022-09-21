@@ -23,4 +23,8 @@ public class TelemetryUtil {
         return matcher.find();
     }
 
+    public static boolean isSuccessBinFrame(String frame, String reg) {
+        return RegexUtil.getMatcher(reg, HexUtil.hex2Bin(frame)).find();
+    }
+
 }
