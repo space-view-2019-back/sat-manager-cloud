@@ -8,6 +8,7 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
@@ -111,9 +112,9 @@ public class TelemetryFrameController {
         List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), 2, queryStartTime, queryEndTime);
 
         Long totalCount = Long.valueOf(frameDataList.size());
-        Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime,queryEndTime, ChronoUnit.SECONDS));
-        Long rightCount = frameDataList.stream().filter(item->item.getIsValid()).count();
-        Long errorCount = frameDataList.stream().filter(item->!item.getIsValid()).count();
+        Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime, queryEndTime, ChronoUnit.SECONDS));
+        Long rightCount = frameDataList.stream().filter(item -> item.getIsValid()).count();
+        Long errorCount = frameDataList.stream().filter(item -> !item.getIsValid()).count();
         Long emptyCount = allTotalCount - rightCount - errorCount;
 
         Map<String, Long> quality = new HashMap<String, Long>() {{
@@ -358,5 +359,13 @@ public class TelemetryFrameController {
             ThreadUtil.safeSleep(interval);
         }
         return CommonResponse.success();
+    }
+
+    /**
+     * 将微厘平台遥测信息(hex)重组装为遥测帧(hex)
+     */
+    @RequestMapping("/repackageToAlnesFrame")
+    public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
+        return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, Arrays.asList(packageHexList)));
     }
 }

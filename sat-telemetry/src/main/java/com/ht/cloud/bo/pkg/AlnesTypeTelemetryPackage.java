@@ -303,4 +303,94 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         long checkSum = crc16CCITTFalse.getValue();
         return checkSum == HexUtil.bin2Long(dataBin.substring(dataBinLen - 16));
     }
+
+    /**
+     * 平台遥测信息(hex)重组装为遥测帧(hex)
+     */
+    public static String repackageToFrame(Long satelliteId, List<String> packageHexList) {
+        /* 获取卫星 */
+        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        if (ObjectUtil.isNull(satellite)) {
+            throw new RuntimeException(String.format("平台遥测包组帧错误，卫星id[%s]不存在！", satelliteId));
+        }
+        String platformPackageHex = repackageToPlatformPackage(satellite, packageHexList);
+        return repackageToFrame(satellite, platformPackageHex);
+    }
+
+    /**
+     * 平台遥测包(hex)重组装为遥测帧(hex)
+     */
+    public static String repackageToFrame(BSatellite satellite, String platformPackageHex) {
+        /* 获取包头目的节点ID与源节点ID */
+        String sourceNodeIdBin = (String) satellite.getTelemetryParseConfig("包源节点ID", String.class);
+
+        /* 组装帧数据域 */
+        // m_pdu头（2B）=保留字+第一整包头指针
+        String mpduHeaderHex = StrUtil.repeat("0", 4);
+        // m_pdu域（1008B）
+        String mpduDataHex = StrUtil.padAfter(platformPackageHex, 1008 << 1, "5A");
+        // 数据帧
+        String frameDataHex = mpduHeaderHex + mpduDataHex;
+
+        /* 组装帧同步头 */
+        String frameHeaderHex = "1ACFFC1D";
+
+        /* 组装帧主导头 */
+        String frameLeadingHeaderBin = StrUtil.concat(true,
+                "01", // 帧版本号
+                sourceNodeIdBin, // 发送节点ID
+                "000001", // 虚拟信道，固定值
+                StrUtil.repeat("0", 16), // 虚拟信道帧计数
+                "0", // 回放标识，默认0-实时帧
+                "0", // 虚拟帧计数使用标识
+                "00", // 保留
+                "0000", // 虚拟帧计数循环
+                StrUtil.repeat("0", 16) // 主导头差错控制
+        );
+
+        /* 组装帧 */
+        return frameHeaderHex + HexUtil.bin2Hex(frameLeadingHeaderBin) + frameDataHex + "0000";
+    }
+
+    /**
+     * 将平台遥测信息(hex)重新打包为平台遥测包(Hex)
+     */
+    public static String repackageToPlatformPackage(BSatellite satellite, List<String> packageHexList) {
+        /* 获取包头目的节点ID与源节点ID */
+        String targetNodeIdBin = (String) satellite.getTelemetryParseConfig("包目的节点ID", String.class);
+        String sourceNodeIdBin = (String) satellite.getTelemetryParseConfig("包源节点ID", String.class);
+
+        /* 平台遥测信息重新组装为平台遥测包 */
+        // 计算平台遥测信息们的长度
+        int pkgsByteLen = packageHexList.stream().mapToInt(String::length).sum() >> 1;
+        // 包数据域不能大于482Byte
+        if (pkgsByteLen > 482) {
+            throw new RuntimeException("遥测包组平台遥测包错误，包数据域不能大于482Byte！");
+        }
+        // 平台遥测信息重新组装为包数据域
+        StringBuilder dataBinBuilder = new StringBuilder();
+        packageHexList.forEach(pkgHex -> dataBinBuilder.append(HexUtil.hex2Bin(pkgHex)));
+        String dataBin = dataBinBuilder.toString();
+        // 生成对应平台包包头
+        String header = StrUtil.concat(true,
+                "000", // 版本号
+                "11111", // 保留字
+                targetNodeIdBin, // 目的节点ID
+                sourceNodeIdBin, // 源节点ID
+                "0", // 保留字
+                "11", // 优先级标识
+                "00101", // 保留字
+                HexUtil.toFixedLengthBinString(20 + pkgsByteLen + 10, 16), // 包长度（2B），包头（20B）+数据域+包尾（10B）
+                StrUtil.repeat("0", 16), // 发送包序号（2B），全0
+                StrUtil.repeat("0", 80) //保留字(10B)，全0
+        );
+        // 生成平台包包尾
+        String tailReservedWord = StrUtil.repeat("0", 64); //保留字(8B)，全0
+        CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
+        crc16CCITTFalse.update(HexUtil.binToBytes(header.substring(8) + dataBin + tailReservedWord));
+        String tailCrc = HexUtil.hex2Bin(crc16CCITTFalse.getHexValue(true).toUpperCase());
+
+        // 返回平台遥测包
+        return HexUtil.bin2Hex(header + dataBin + tailReservedWord + tailCrc);
+    }
 }

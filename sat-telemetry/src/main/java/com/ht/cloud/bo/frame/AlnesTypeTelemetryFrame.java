@@ -11,11 +11,12 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
@@ -127,12 +128,12 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 生成自定义参数（全为实时遥测） */
-        timer.start("自定义参数解析计时");
-        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                false, satelliteTime, parseConfig, null);
-        List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.satellite, paramDataConfig);
-        frameMessage.getParamDataList().addAll(customizedParamDatas);
-        log.info(String.format("生产自定义参数:%s ms", timer.intervalMs("自定义参数解析计时")));
+        // timer.start("自定义参数解析计时");
+        // ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+        //         false, satelliteTime, parseConfig, null);
+        // List<BParamData> customizedParamDatas = this.produceCustomizedParamDatas(this.satellite, paramDataConfig);
+        // frameMessage.getParamDataList().addAll(customizedParamDatas);
+        // log.info(String.format("生产自定义参数:%s ms", timer.intervalMs("自定义参数解析计时")));
 
         /* 发送解析后数据到MQ中 */
         timer.start("发送健康判读消息计时");
@@ -332,9 +333,32 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                 ServiceUtil.getCustomRedisService().getSatelliteTime(satelliteId);
 
         /* 生产BFrameData */
+        IRedisService redisService = ServiceUtil.serviceUtil.redisService;
+        String hashKey = this.retransmitFlag ? "delayedSatelliteTimeCount" : "satelliteTimeCount";
+        Object cachedFrameSatTime = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey);
+        String currentSatTime = DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
+        if (ObjectUtil.isNotNull(cachedFrameSatTime)) {
+            String[] split = cachedFrameSatTime.toString().split("_");
+            if (currentSatTime.equals(split[0])) {
+                /* 如果存在星时重复帧 */
+                int count = Integer.parseInt(split[1]);
+                this.satelliteTime = this.satelliteTime.plusNanos(count * 1000000L);// 若帧星时重复+n ms
+                cachedFrameSatTime = currentSatTime + "_" + (++count);
+                redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, cachedFrameSatTime);
+                log.info("遥测帧星时重复+1ms，原来{},现在{}", currentSatTime, DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"));
+            } else {
+                /* 如果不存在星时重复帧 */
+                log.info("遥测帧星时不重复，原来{},现在{}", cachedFrameSatTime, currentSatTime + "_1");
+                redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, currentSatTime + "_1");
+            }
+        } else {
+            /* 如果不存在重复星时帧 */
+            log.info("遥测帧星时缓存值为空！");
+            redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, currentSatTime + "_1");
+        }
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
-        frameData.setDelayFlag(0);
+        frameData.setDelayFlag(this.retransmitFlag ? 2 : 1);
         frameData.setSatelliteTime(this.satelliteTime);
         frameData.setInsertTime(frameInsertTime);
         frameData.setSatelliteId(this.satelliteId);
