@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -88,8 +89,7 @@ public class BTle implements Serializable {
      * 获取轨道周期（纳秒）
      */
     public Long getOrbitalPeriod() {
-        String[] split = tleLine2.split("\\s+");
-        String periodNumPerDay = split[split.length - 2];
+        String periodNumPerDay = StrUtil.deleteWhitespace(tleLine2.substring(52, 63));
 
         /* 一天拥有的纳秒数 */
         long nanoSecondsPerDay = 24 * 3600L * 1000 * 1000000L;
@@ -102,8 +102,8 @@ public class BTle implements Serializable {
      * 获取累计轨道周期
      */
     public Integer getTotalOrbitalPeriod() {
-        String[] split = tleLine2.split("\\s+");
-        String totalPeriodNum = split[split.length - 1].substring(0, split[split.length - 1].length() - 1);
+        String totalPeriodNum = StrUtil.deleteWhitespace(tleLine2.substring(63, 68));
         return Integer.parseInt(totalPeriodNum);
     }
+
 }
