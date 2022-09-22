@@ -86,6 +86,11 @@ public class BProviderTcp implements Serializable {
      */
     private Boolean isServer;
 
+    /**
+     * 自定义帧长度（需减去1ACFFC1D ），仅在直连下生效
+     */
+    private Integer frameLength;
+
     @TableField(exist = false)
     private BProvider provider;
 

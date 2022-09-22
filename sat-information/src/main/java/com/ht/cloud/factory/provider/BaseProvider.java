@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -67,6 +68,9 @@ public abstract class BaseProvider {
         //无需地面站封装，源数据格式
         if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()))) {
             isSourceData = true;
+            if(ObjectUtil.isNotEmpty(providerTcp.getFrameLength())){
+                dataLenthConfig.setHandleDetail(providerTcp.getFrameLength().toString());
+            }
             return;
         }
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
