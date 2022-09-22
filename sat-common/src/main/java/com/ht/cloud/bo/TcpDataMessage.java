@@ -3,6 +3,7 @@ package com.ht.cloud.bo;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * @program: sat-manager-cloud
@@ -12,6 +13,7 @@ import lombok.Data;
  **/
 
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
 public class TcpDataMessage {
     /**
