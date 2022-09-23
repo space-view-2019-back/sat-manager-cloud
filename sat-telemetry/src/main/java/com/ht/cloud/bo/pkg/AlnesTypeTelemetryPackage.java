@@ -101,6 +101,9 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         TelemetryParseConfig parseConfig = this.frame.getParseConfig();
         BParamData.SaveDataSource saveDataSource = BParamData.SaveDataSource.TD_ENGINE;
 
+        /* ait基础库配置参数解析位置时是从6B开始的，把星时直接算到数据域中了 */
+        dataBin = satelliteTimeBin + dataBin;
+
         /* 参数解析 */
         for (int i = 0; i < bParamListLength; i++) {
             int finalI = i;
