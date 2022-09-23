@@ -10,7 +10,6 @@ import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
@@ -27,47 +26,47 @@ public class CacheUtil {
      * 数传接收状态Map
      * key-卫星id value-接受状态
      */
-    public static Map<Long, Boolean> satReceiveStatusMap = new ConcurrentHashMap<>();
+    public static Map<Long, Boolean> satReceiveStatusMap = new HashMap<>();
 
     /**
      * 数传随路遥测接收状态Map
      * key-卫星id value-接受状态
      */
-    public static Map<Long, Boolean> satTelemetryReceiveStatusMap = new ConcurrentHashMap<>();
+    public static Map<Long, Boolean> satTelemetryReceiveStatusMap = new HashMap<>();
 
     /**
      * 数传接收开始时间Map
      * key-卫星id value-接收开始时间
      */
-    public static Map<Long, LocalDateTime> satReceiveStartTimeMap = new ConcurrentHashMap<>();
+    public static Map<Long, LocalDateTime> satReceiveStartTimeMap = new HashMap<>();
 
     /**
      * onReaderIdle函数触发次数，设置为10秒无数据触发一次，若onReaderIdleCount==60则代表10分钟未收到数传数据
      * key-卫星id value-onReaderIdle触发次数
      */
-    public static Map<Long, Integer> satReaderIdleCountMap = new ConcurrentHashMap<>();
+    public static Map<Long, Integer> satReaderIdleCountMap = new HashMap<>();
 
     /**
      * 当前数传任务记录
      * key-卫星id value-对应的数传任务
      */
-    public static Map<Long, BDataTransmissionTask> satCurrentTaskMap = new ConcurrentHashMap<>();
+    public static Map<Long, BDataTransmissionTask> satCurrentTaskMap = new HashMap<>();
 
     /**
      * 当前数传实时遥测输出文件
      */
-    public static Map<Long, File> satTelemetryDatFileMap = new ConcurrentHashMap<>();
+    public static Map<Long, File> satTelemetryDatFileMap = new HashMap<>();
 
     /**
      * 当前数传实时遥测输出流
      */
-    public static Map<Long, FileOutputStream> satTelemetryDatOutputStreamMap = new ConcurrentHashMap<>();
+    public static Map<Long, FileOutputStream> satTelemetryDatOutputStreamMap = new HashMap<>();
 
     /**
      * 数传数据处理器记录
      * key-卫星id value-对应数传数据处理器
      */
-    public static Map<Long, DataTransmissionDataHandler> satHandlerMap = new ConcurrentHashMap<>();
+    public static Map<Long, DataTransmissionDataHandler> satHandlerMap = new HashMap<>();
 
     /**
      * 后端地址
