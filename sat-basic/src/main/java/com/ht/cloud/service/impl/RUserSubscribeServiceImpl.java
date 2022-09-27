@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSubscribeMapper;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.RUserSubscribe;
 import com.ht.cloud.service.IRUserSubscribeService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +20,9 @@ import java.util.List;
  */
 @Service
 public class RUserSubscribeServiceImpl extends ServiceImpl<RUserSubscribeMapper, RUserSubscribe> implements IRUserSubscribeService {
+
     @Autowired
-    RUserSubscribeMapper userSubscribeMapper;
+    private RUserSubscribeMapper userSubscribeMapper;
 
     @Override
     public List<RUserSubscribe> queryUserSat(Long satelliteId) {
@@ -30,5 +32,10 @@ public class RUserSubscribeServiceImpl extends ServiceImpl<RUserSubscribeMapper,
     @Override
     public List<Long> querySatelliteIds(Long userId) {
         return userSubscribeMapper.querySatelliteIds(userId);
+    }
+
+    @Override
+    public List<BParam> getUserSubscribeParam(Long userId, List<Long> satelliteIds) {
+        return userSubscribeMapper.getUserSubscribeParam(userId, satelliteIds);
     }
 }

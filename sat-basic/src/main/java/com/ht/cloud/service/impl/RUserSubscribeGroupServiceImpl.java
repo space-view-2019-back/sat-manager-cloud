@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSubscribeGroupMapper;
 import com.ht.cloud.entity.RUserSubscribeGroup;
 import com.ht.cloud.service.IRUserSubscribeGroupService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,5 +17,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class RUserSubscribeGroupServiceImpl extends ServiceImpl<RUserSubscribeGroupMapper, RUserSubscribeGroup> implements IRUserSubscribeGroupService {
+    @Autowired
+    private RUserSubscribeGroupMapper userSubscribeGroupMapper;
 
+    @Override
+    public void removeInvalidGroup(Long userId) {
+        userSubscribeGroupMapper.removeInvalidGroup(userId);
+    }
 }

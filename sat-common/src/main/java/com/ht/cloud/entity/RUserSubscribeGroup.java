@@ -4,11 +4,11 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.*;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,6 +20,9 @@ import java.util.List;
  * @since 2021-08-30
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class RUserSubscribeGroup implements Serializable {
 
@@ -60,5 +63,12 @@ public class RUserSubscribeGroup implements Serializable {
      * 订阅组内包含的参数集合
      */
     @TableField(exist = false)
-    private List<BParam> params;
+    private List<BParam> params = new ArrayList<>();
+
+    /**
+     * 是否被订阅
+     */
+    @TableField(exist = false)
+    private boolean subscribe;
+
 }

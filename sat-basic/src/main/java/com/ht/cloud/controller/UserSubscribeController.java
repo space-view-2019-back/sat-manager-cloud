@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -8,6 +9,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.UserSubscribeDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
@@ -19,6 +21,7 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -595,22 +598,9 @@ public class UserSubscribeController {
      */
     @RequestMapping("/subscribableSat")
     public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        List<Long> satIds = new ArrayList<>();
-        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getUserId, userId).list();
-        if (userSatellites.size() == 0) {
-            return CommonResponse.success("当前用户未订阅卫星");
-        }
-        for (RUserSatellite userSatellite : userSatellites) {
-            satIds.add(userSatellite.getSatelliteId());
-        }
-        List<BSatellite> satellites = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list();
-        for (BSatellite satellite : satellites) {
-            RUserSatellite userSatellite = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satellite.getId()).eq(RUserSatellite::getUserId, userId).one();
-            satellite.setIsSatelliteInfoReminder(userSatellite.getIsSatelliteInfoReminder());
-            satellite.setIsParamErrorAlarm(userSatellite.getIsParamErrorAlarm());
-        }
-        return CommonResponse.success(satellites);
+        String satelliteId = userController.getUserInfo(StpUtil.getToken(request)).getSatellites();
+        List<Long> queryIds = StrUtil.split(satelliteId,",").stream().map(item-> Long.valueOf(item)).collect(Collectors.toList());
+        return CommonResponse.success(satelliteService.lambdaQuery().in(BSatellite::getId, queryIds).list());
     }
 
     /**
@@ -787,54 +777,25 @@ public class UserSubscribeController {
     /**
      * 查询用户订阅组信息及其下参数信息
      *
-     * @param request
      * @return
      */
-    @RequestMapping("/queryAllGroup")
-    public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryAllGroup(HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).list();
+    @RequestMapping("/querySubscribeParamGroup")
+    public CommonResponse<?> querySubscribeParamGroup() {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).orderByDesc(RUserSubscribeGroup::getCreateTime).list();
         if (CollectionUtil.isEmpty(userSubscribeGroups)) {
             return CommonResponse.success();
         }
-        Set<Long> satIds = userSubscribeGroups.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet());
-        Set<Long> groupIds = userSubscribeGroups.stream().map(item -> item.getId()).collect(Collectors.toSet());
-        Map<Long, BSatellite> satMap = satelliteService.lambdaQuery().in(BSatellite::getId, satIds).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
-        Map<Long, RUserSubscribeGroup> userGroups = userSubscribeGroups.stream().collect(Collectors.toMap(e -> e.getId(), e -> e));
-        Map<Long, List<RUserSubscribe>> userSubGroups = userSubscribeService.lambdaQuery().in(RUserSubscribe::getGroupId, groupIds).list().stream().collect(Collectors.groupingBy(RUserSubscribe::getGroupId));
-        Map<String, BPackage> packageMap = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIds).list().stream().collect(Collectors.toMap(e -> e.getPkgCode() + e.getSatelliteId(), e -> e));
-        userSubGroups.forEach((groupId, groupInfo) -> {
-            List<BParam> params = new ArrayList<>();
-            groupInfo.forEach(userSubscribe -> {
-                BParam param = null;
-                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, userSubscribe.getParamId().toString());
-                if (ObjectUtil.isNotEmpty(obj)) {
-                    param = JacksonUtil.parseObject(obj.toString(), BParam.class);
-                }
-                if (ObjectUtil.isNotEmpty(param)) {
-                    param.setIsSubscribed(true);
-                    param.setIsCompareWithPrevious(null);
-                    Object logObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_LOG_LOGS_TYPEINFO, userSubscribe.getParamId().toString());
-                    if (null != logObj) {
-                        List<SServiceLog> paramDataList = JacksonUtil.parseObject(logObj.toString(), new TypeReference<List<SServiceLog>>() {
-                        });
-                        param.setErrorCount(paramDataList.size());
-                    } else {
-                        param.setErrorCount(0);
-                    }
-                    param.setSatelliteName(satMap.get(param.getSatelliteId()).getCnName());
-                    String paraCode = param.getParaCode().substring(0, 2) + param.getSatelliteId();
-                    BPackage aPackage = packageMap.get(paraCode);
-                    if (ObjectUtil.isNotEmpty(aPackage)) {
-                        param.setPackageName(aPackage.getPkgCode() + aPackage.getPkgDesc());
-                    }
-                    params.add(param);
-                }
+        Set<Long> groupIds = userSubscribeGroups.stream().map(item->item.getId()).collect(Collectors.toSet());
+        List<RUserSubscribe> userSubscribeList = userSubscribeService.lambdaQuery().in(RUserSubscribe::getGroupId, groupIds).list();
+        Map<Long, List<RUserSubscribe>> userSubGroups = userSubscribeList.stream().collect(Collectors.groupingBy(RUserSubscribe::getGroupId));
+        Map<Long, BParam> paramMap =  paramService.lambdaQuery().in(BParam::getId,userSubscribeList.stream().map(item->item.getParamId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
+        userSubscribeGroups.forEach(groupInfo->{
+            userSubGroups.get(groupInfo.getId()).forEach(item->{
+                groupInfo.getParams().add(paramMap.get(item.getParamId()));
             });
-            userGroups.get(groupId).setParams(params);
         });
-        Map<Long, List<RUserSubscribeGroup>> map = userSubscribeGroups.stream().collect(Collectors.groupingBy(RUserSubscribeGroup::getSatelliteId));
-        return CommonResponse.success(map);
+        return CommonResponse.success(userSubscribeGroups.stream().collect(Collectors.groupingBy(e -> e.getSatelliteId())));
     }
 
     /**
@@ -855,30 +816,87 @@ public class UserSubscribeController {
     /**
      * 查询所有分组
      */
-    @RequestMapping("/queryGroupMsg")
-    public CommonResponse<Map<Long, List<RUserSubscribeGroup>>> queryGroupMsg(HttpServletRequest request, Long satelliteId) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery()
+    @RequestMapping("/querySubscribeGroup")
+    public CommonResponse<?> querySubscribeGroup(@RequestParam Long paramId,@RequestParam Long satelliteId) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<RUserSubscribeGroup> userSubscribeGroupList = groupService.lambdaQuery()
+                .select(RUserSubscribeGroup::getId,RUserSubscribeGroup::getGroupName)
                 .eq(RUserSubscribeGroup::getUserId, userId)
                 .eq(RUserSubscribeGroup::getSatelliteId, satelliteId)
-                .orderByAsc(RUserSubscribeGroup::getCreateTime).list();
-        Map<Long, List<RUserSubscribeGroup>> groupMap = userSubscribeGroups.stream().collect(Collectors.groupingBy(RUserSubscribeGroup::getSatelliteId));
-        return CommonResponse.success(groupMap);
+                .orderByDesc(RUserSubscribeGroup::getCreateTime).list();
+        if(CollectionUtil.isNotEmpty(userSubscribeGroupList)){
+            Set<Long> assignSubscribeSet = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId,userId)
+                    .eq(RUserSubscribe::getParamId,paramId)
+                    .in(RUserSubscribe::getGroupId,userSubscribeGroupList.stream().map(item->item.getId()).collect(Collectors.toList()))
+                    .list().stream().map(item->item.getGroupId()).collect(Collectors.toSet());
+            userSubscribeGroupList.forEach(item->{
+                item.setSubscribe(assignSubscribeSet.contains(item.getId()));
+            });
+        }
+        return CommonResponse.success(userSubscribeGroupList);
     }
+
 
     /**
      * 取消订阅参数
      *
-     * @param ids
+     * @param id
      */
-    @RequestMapping("/unSubParam")
-    public CommonResponse unSubParam(Long[] ids, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        for (Long id : ids) {
-            userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getParamId, id).eq(RUserSubscribe::getUserId, userId).remove();
-        }
-        return CommonResponse.success("success");
+    @RequestMapping("/cancelSubscribe")
+    public CommonResponse cancelSubscribe(Long id) {
+        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId, id).eq(RUserSubscribe::getUserId, StpUtil.getLoginIdAsLong()).remove();
+        groupService.removeInvalidGroup(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success();
     }
+
+    /**
+     * 批量订阅参数
+     * 2022-09-23
+     * @param dto
+     */
+    @RequestMapping("/batchSubscribe")
+    public CommonResponse batchSubscribe(@Valid @RequestBody UserSubscribeDTO dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        if(ObjectUtil.isEmpty(satelliteService.getById(dto.getSatelliteId()))
+                || ObjectUtil.isEmpty(paramService.getById(dto.getParamId()))){
+            return CommonResponse.error("卫星或者参数ID错误！！！");
+        }
+        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getParamId, dto.getParamId()).eq(RUserSubscribe::getUserId, userId).remove();
+        if(CollectionUtil.isNotEmpty(dto.getGroupInfo())){
+            List<Long> checkId = dto.getGroupInfo().stream().filter(item->ObjectUtil.isNotEmpty(item.getId())).map(item->item.getId()).collect(Collectors.toList());
+            if(CollectionUtil.isNotEmpty(checkId) && checkId.size() != groupService.lambdaQuery().in(RUserSubscribeGroup::getId,checkId).count()){
+                return CommonResponse.error("分组ID数错误！！！");
+            }
+            List<RUserSubscribeGroup> saveSubscribeGroupList = new ArrayList<>();
+            List<RUserSubscribe> saveSubscribeList = new ArrayList<>();
+            dto.getGroupInfo().forEach(item->{
+                if(ObjectUtil.isEmpty(item.getId())){
+                    item = RUserSubscribeGroup.builder()
+                            .id(IdUtil.getSnowflake(0,0).nextId())
+                            .groupName(item.getGroupName())
+                            .userId(userId)
+                            .createTime(LocalDateTime.now())
+                            .satelliteId(dto.getSatelliteId()).build();
+                    saveSubscribeGroupList.add(item);
+                }
+                saveSubscribeList.add(RUserSubscribe.builder()
+                        .groupId(item.getId())
+                        .userId(userId)
+                        .paramId(dto.getParamId())
+                        .satelliteId(dto.getSatelliteId())
+                        .isParamErrorAlarm(true)
+                        .isParamErrorAlarm(true).build());
+            });
+            if(CollectionUtil.isNotEmpty(saveSubscribeGroupList)){
+                groupService.saveBatch(saveSubscribeGroupList);
+            }
+            userSubscribeService.saveBatch(saveSubscribeList);
+        }
+        groupService.removeInvalidGroup(userId);
+
+        return CommonResponse.success();
+    }
+
 
     /**
      * 查询最近的遥测参数参数和订阅参数最新遥测值
