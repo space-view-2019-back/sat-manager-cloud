@@ -86,8 +86,8 @@ public class DataTransmissionController {
         DataTransSummary summary = JacksonUtil.parseObject(dbData.getDatFileQualityDetail(), DataTransSummary.class);
         StringBuffer msgContent = new StringBuffer();
         msgContent.append("圈次：  ").append(dataTransmissionId).append(LINE_CHANGE)
-                .append("开始时间:  ").append(DateUtil.formatByDefault(dbData.getActualStartTime())).append(LINE_CHANGE)
-                .append("结束时间:  ").append(DateUtil.formatByDefault(dbData.getActualEndTime())).append(LINE_CHANGE)
+                .append("开始时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualStartTime())?dbData.getActualStartTime():dbData.getScheduledStartTime())).append(LINE_CHANGE)
+                .append("结束时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualEndTime())?dbData.getActualEndTime():dbData.getScheduledEndTime())).append(LINE_CHANGE)
                 .append("接收地面站:  ").append(staName).append(LINE_CHANGE);
         if(ObjectUtil.isNotEmpty(dbData.getDatFileSize())) {
             msgContent.append("数据大小：  ").append(dbData.getDatFileSize() / 1024 / 1024).append("M").append(LINE_CHANGE);

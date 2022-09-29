@@ -13,4 +13,6 @@ import com.ht.cloud.entity.RUserSubscribeGroup;
  */
 public interface IRUserSubscribeGroupService extends IService<RUserSubscribeGroup> {
 
+    void removeInvalidGroup(Long userId);
+
 }

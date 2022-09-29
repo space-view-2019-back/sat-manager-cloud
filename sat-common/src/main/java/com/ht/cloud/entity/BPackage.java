@@ -78,6 +78,12 @@ public class BPackage implements Serializable {
     @TableField(exist = false)
     private int sort = 0;
 
+    @TableField(exist = false)
+    private String tempPackageName;
+
+    @TableField(exist = false)
+    private String showPackageName;
+
     /**
      * 将BCustomizedPackage对象转换为BPackage对象
      */
@@ -85,10 +91,25 @@ public class BPackage implements Serializable {
         BPackage pkg = new BPackage();
         pkg.setId(customizedPackage.getId().toString());
         pkg.setPkgCode(customizedPackage.getPkgCode());
-        pkg.setPkgDesc(customizedPackage.getPkgDesc());
+        pkg.setPkgDesc("_"+customizedPackage.getPkgDesc());
         pkg.setSatelliteId(customizedPackage.getSatelliteId());
         pkg.setCustomizedPackage(customizedPackage);
         pkg.setSort(1);
+        pkg.setTempPackageName(customizedPackage.getId().toString());
+        return pkg;
+    }
+
+    /**
+     * 将RUserSubscribeGroup对象转换为BPackage对象
+     */
+    public static BPackage convertRUserSubscribeGroup(RUserSubscribeGroup ety) {
+        BPackage pkg = new BPackage();
+        pkg.setId(ety.getId().toString());
+        pkg.setPkgCode(ety.getGroupName());
+        pkg.setPkgDesc("");
+        pkg.setSatelliteId(ety.getSatelliteId());
+        pkg.setTempPackageName(pkg.getId());
+        pkg.setSort(2);
         return pkg;
     }
 
@@ -98,4 +119,5 @@ public class BPackage implements Serializable {
         }
         return customizedPackage.getId().toString();
     }
+
 }

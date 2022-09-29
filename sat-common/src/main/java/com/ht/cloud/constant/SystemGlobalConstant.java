@@ -28,4 +28,6 @@ public class SystemGlobalConstant {
     public static final String SELECT_ID_START = "P";
 
     public static final String SAT = "SAT";
+
+    public static final String LAST_ONE = "limit 1 offset 0";
 }

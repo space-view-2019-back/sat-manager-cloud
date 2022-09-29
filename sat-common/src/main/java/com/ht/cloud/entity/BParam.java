@@ -157,10 +157,31 @@ public class BParam implements Serializable, Cloneable {
     private Boolean isSubscribed;
 
     /**
+     * 订阅组ID
+     */
+    @TableField(exist = false)
+    private Long groupId;
+
+    /**
+     * 别名ID，参数订阅的时候用
+     */
+    @TableField(exist = false)
+    private Long aliasId;
+
+    /**
      * 用户自定义参数
      */
     @TableField(exist = false)
     private BCustomizedParam customizedParam;
+
+    /**
+     *  参数类型  1：系统  2：自定义转换 3：参数订阅
+     */
+    @TableField(exist = false)
+    private int type = 1;
+
+    @TableField(exist = false)
+    private String fromPackage;
 
     /**
      * 将BCustomizedParam对象转换为BParam对象
@@ -178,7 +199,6 @@ public class BParam implements Serializable, Cloneable {
             // 补全报错讯息
             throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satelliteId, paraCode, e.getMessage()));
         }
-
         /* 补全缺失字段 */
         param.setId(customizedParam.getId());
         param.setParaCode(paraCode);
@@ -188,6 +208,9 @@ public class BParam implements Serializable, Cloneable {
         param.setSatelliteId(satelliteId);
         param.setIsCompareWithPrevious(customizedParam.getIsCompareWithPrevious());
         param.setCustomizedParam(customizedParam);
+        param.setFromPackage(customizedParam.getCustomizedPackageId().toString());
+        param.setType(2);
         return param;
     }
+
 }

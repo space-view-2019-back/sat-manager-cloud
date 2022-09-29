@@ -26,11 +26,12 @@ public class IOBoundThreadPoolSingleton {
 
         SingletonEnum() {
             /* 获取逻辑核心数 */
-            final Integer cpuCoreNum = Runtime.getRuntime().availableProcessors();
+            final int cpuCoreNum = Runtime.getRuntime().availableProcessors();
+            final int poolSize = cpuCoreNum << 1;
             /* 构建线程池 */
             instance = new ThreadPoolExecutor(
-                    cpuCoreNum << 1,
-                    cpuCoreNum << 1,
+                    poolSize,
+                    poolSize,
                     0L,
                     TimeUnit.MILLISECONDS,
                     new LinkedBlockingQueue<>());

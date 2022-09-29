@@ -85,6 +85,7 @@ public class MenuController {
             queryRole = true;
         }
         if (CollectionUtil.isNotEmpty(satelliteIds)) {
+            satList.clear();
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).list());
         }
         satList.stream().sorted(Comparator.comparing(BSatellite::getId));

@@ -117,13 +117,16 @@ public class StationController {
             return CommonResponse.error("地面站信息不能为空");
         }
         /* 若为新建站点，默认设置站点启用 */
-        boolean isSave = false;
+        boolean isAdd = false;
         if (station.getId() == null) {
             station.setStatus(true);
-            isSave = true;
+            isAdd = true;
         }
         if (null == station.getName()) {
             return CommonResponse.error("请输入地面站名称");
+        }
+        if(stationService.lambdaQuery().eq(BStation::getBitMark,station.getBitMark()).ne(!isAdd,BStation::getId,station.getId()).count() > 0){
+            return CommonResponse.error("站标识存在");
         }
         if (null == station.getEnName()) {
             String pin = PinyinUtil.getPinyin(station.getName());
@@ -140,7 +143,7 @@ public class StationController {
         List<RStationDetail> stationDetails = station.getStationDetails();
         // 如果是新建站点，将站点ID赋到站点详情中
         Long stationId = station.getId();
-        if (isSave) {
+        if (isAdd) {
             stationDetails.forEach(item -> {
                 item.setStationId(stationId);
             });

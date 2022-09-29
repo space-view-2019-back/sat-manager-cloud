@@ -16,6 +16,7 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
@@ -179,7 +180,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 frameData.setSatelliteTime(correctedSatelliteTime);
             }
         }
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
+        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.tdFrameDataService.save(frameData);
         });
         log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
@@ -244,7 +245,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
         for (final BParamData paramData : paramDataList) {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     /* 获取参数信息 */
                     Long paramId = paramData.getParamId();
@@ -348,7 +349,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 数据统一处理 */
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
+        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
             this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
@@ -393,7 +394,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         int paramDataSize = delayedParamDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
         for (final BParamData paramData : delayedParamDataList) {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     /* 获取参数信息 */
                     Long paramId = paramData.getParamId();
