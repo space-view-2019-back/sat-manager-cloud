@@ -15,7 +15,7 @@ import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -292,20 +292,14 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         List<BParamData> delayedParamDataList = Collections.synchronizedList(new ArrayList<>());
 
         /* 获取解析配置 */
-        Boolean skipDelayedPackage = parseConfig.getSkipDelayedPackage();
         LocalDateTime frameInsertTime = parseConfig.getFrameInsertTime();
         Long telemetryPlanId = parseConfig.getTelemetryPlanId();
 
         /* 遥测包解析 */
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         this.packages.forEach(pkg -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 boolean delayed = pkg.getDelayFlag();
-                // 判断是否跳过延遥
-                if (skipDelayedPackage && delayed) {
-                    countDownLatch.countDown();
-                    return;
-                }
                 // 解析普通包
                 try {
                     List<BParamData> unpackedData = pkg.unpack(frameInsertTime);

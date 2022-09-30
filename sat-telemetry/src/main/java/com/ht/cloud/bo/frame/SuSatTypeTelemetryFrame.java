@@ -19,7 +19,7 @@ import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
@@ -421,7 +421,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         Long telemetryPlanId = parseConfig.getTelemetryPlanId();
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         this.packages.forEach(pkg -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 boolean delayed = pkg.isDelayed();
                 // 判断是否跳过延遥
                 if (skipDelayedPackage && delayed) {

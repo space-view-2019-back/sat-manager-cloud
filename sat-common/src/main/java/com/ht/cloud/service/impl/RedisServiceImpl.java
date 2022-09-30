@@ -160,6 +160,11 @@ public class RedisServiceImpl implements IRedisService {
     }
 
     @Override
+    public List<Object> lGetAll(String key) {
+        return lRange(key, 0, -1);
+    }
+
+    @Override
     public List<Object> lRange(String key, long start, long end) {
         return redisTemplate.opsForList().range(key, start, end);
     }

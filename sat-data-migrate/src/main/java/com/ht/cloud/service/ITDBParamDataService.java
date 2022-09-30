@@ -34,4 +34,9 @@ public interface ITDBParamDataService {
      * 参数表分区
      */
     void partition(List<BParamData> paramDataList);
+
+    /**
+     * 删除子分区
+     */
+    void dropTable(Long satelliteId, Long paramId);
 }

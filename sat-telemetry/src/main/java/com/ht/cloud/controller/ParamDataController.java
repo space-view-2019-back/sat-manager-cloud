@@ -215,6 +215,7 @@ public class ParamDataController {
         Integer paramType = queryCondition.getParamType();
         Integer timeType = queryCondition.getTimeType();
         Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
+        Boolean accurateSatelliteTime = queryCondition.getAccurateSatelliteTime();
         List<Map<String, Object>> result = new ArrayList<>();
         List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
         if (timeType == 1) {
@@ -235,7 +236,13 @@ public class ParamDataController {
                 /* 根据星上时间分组 */
                 Map<String, List<STelemetryPlanInstructionLog>> satelliteTimeInstructionsMap = new LinkedHashMap<>();
                 instructionLogs.stream()
-                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                        .collect(Collectors.groupingBy(item -> {
+                            LocalDateTime satelliteTime = item.getSatelliteTime();
+                            if (accurateSatelliteTime) {
+                                return DateUtil.formatAccurately(satelliteTime);
+                            }
+                            return DateUtil.formatByDefault(satelliteTime);
+                        }))
                         .entrySet()
                         .stream()
                         .sorted(Map.Entry.comparingByKey())
@@ -265,7 +272,13 @@ public class ParamDataController {
             /* 指令根据星时分组 */
             Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
             paramDatas.stream()
-                    .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                    .collect(Collectors.groupingBy(item -> {
+                        LocalDateTime satelliteTime = item.getSatelliteTime();
+                        if (accurateSatelliteTime) {
+                            return DateUtil.formatAccurately(satelliteTime);
+                        }
+                        return DateUtil.formatByDefault(satelliteTime);
+                    }))
                     .entrySet()
                     .stream()
                     .sorted(Map.Entry.comparingByKey())
@@ -377,6 +390,7 @@ public class ParamDataController {
         Integer paramType = queryCondition.getParamType();
         Integer timeType = queryCondition.getTimeType();
         Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
+        Boolean accurateSatelliteTime = queryCondition.getAccurateSatelliteTime();
 
         /* 根据查询参数数据动态设定单次查询的天数与时间范围 */
         int dayInterval = 30;
@@ -462,7 +476,13 @@ public class ParamDataController {
                 /* 根据星时与参数名去重 */
                 List<BParamData> distinctParamDatas = new ArrayList<>();
                 paramDatas.stream()
-                        .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))
+                        .filter(distinctByKey(o -> {
+                            String distinctKey = o.getParamId() + "_";
+                            if (accurateSatelliteTime) {
+                                return distinctKey + DateUtil.formatAccurately(o.getSatelliteTime());
+                            }
+                            return distinctKey + DateUtil.formatByDefault(o.getSatelliteTime());
+                        }))
                         .forEach(distinctParamDatas::add);
                 paramDatas = distinctParamDatas;
 
@@ -476,7 +496,13 @@ public class ParamDataController {
                     /* 根据星上时间分组 */
                     Map<String, List<STelemetryPlanInstructionLog>> satelliteTimeInstructionsMap = new LinkedHashMap<>();
                     instructionLogs.stream()
-                            .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                            .collect(Collectors.groupingBy(item -> {
+                                LocalDateTime satelliteTime = item.getSatelliteTime();
+                                if (accurateSatelliteTime) {
+                                    return DateUtil.formatAccurately(satelliteTime);
+                                }
+                                return DateUtil.formatByDefault(satelliteTime);
+                            }))
                             .entrySet()
                             .stream()
                             .sorted(Map.Entry.comparingByKey())
@@ -506,7 +532,13 @@ public class ParamDataController {
                 /* 指令根据星时分组 */
                 Map<String, List<BParamData>> satTimeBParamDataListMap = new LinkedHashMap<>();
                 paramDatas.stream()
-                        .collect(Collectors.groupingBy(item -> DateUtil.formatByDefault(item.getSatelliteTime())))
+                        .collect(Collectors.groupingBy(item -> {
+                            LocalDateTime satelliteTime = item.getSatelliteTime();
+                            if (accurateSatelliteTime) {
+                                return DateUtil.formatAccurately(satelliteTime);
+                            }
+                            return DateUtil.formatByDefault(satelliteTime);
+                        }))
                         .entrySet()
                         .stream()
                         .sorted(Map.Entry.comparingByKey())
@@ -778,7 +810,7 @@ public class ParamDataController {
             /* 将查询出的数据转成JSON放入Redis，等待同步服务同步 */
             List<String> paramDataJsonListToMigrate = new ArrayList<>();
             paramDataListToMigrate.forEach(paramDataJsonToMigrate -> paramDataJsonListToMigrate.add(JacksonUtil.toJsonString(paramDataJsonToMigrate)));
-            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataJsonListToMigrate.toArray());
+            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataJsonListToMigrate.toArray());
         }
 
         /* 数据迁移完毕，删除pg中原始数据 */
@@ -921,5 +953,10 @@ public class ParamDataController {
          * 是否显示星上时间（exportToExcel接口用）
          */
         private Boolean showSatelliteTime;
+
+        /**
+         * 是否显示精确的星上时间（星时根据毫秒值聚合）
+         */
+        private Boolean accurateSatelliteTime = false;
     }
 }

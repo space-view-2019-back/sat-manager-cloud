@@ -24,11 +24,6 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     private TDBFrameDataMapper frameDataMapper;
 
     @Override
-    public void save(BFrameData frameData) {
-        this.frameDataMapper.save(frameData);
-    }
-
-    @Override
     public List<BFrameData> query(Long satelliteId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime) {
         if (timeType == 1) {
             return frameDataMapper.queryBySatelliteTime(satelliteId, DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
@@ -43,5 +38,10 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     , DateUtil.formatByDefault(insertStartTime), DateUtil.formatByDefault(insertEndTime));
         }
         return null;
+    }
+
+    @Override
+    public BFrameData queryLast(Long satelliteId) {
+        return frameDataMapper.queryLast(satelliteId);
     }
 }

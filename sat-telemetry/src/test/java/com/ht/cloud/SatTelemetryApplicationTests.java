@@ -32,7 +32,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -84,7 +83,7 @@ public class SatTelemetryApplicationTests {
     protected AviatorEvaluatorInstance instance = AviatorEvaluator.newInstance();
 
     @Test
-    public void testAlnesFrameParse() {
+    public void testUnpackFrame() {
         while (true) {
             Long satelliteId = 14L;
             String frame = "1ACFFC1D5FB3C109A600B48300001F80417ECF6501D51DAE000000000000000000005082004300C80134D1160090009100A40002117CCEF410000000000000000000000000000000000000000000000000000000000000000000000000000000B8160000005082004300C80134E1180090009100A40002117CCEF410000000000000000000000000000000000000000000000000000000000000000000000000000000B81E0000005013003300C80134C36437888B1C015A0E8A0091029003A429020101010280777F030006070066010000020200800C000032145013003300C80134D36437888B1C015A0E8A0091029003A434020001010280777F030006070066010000020200800C000032145023001D00C80134D3662B0000000002000000000000000001000092875012001500C80134D0083BFE004A070100040001805012001500C80134D39A3BFE004A070100040001805011001500C80134D00A30DC004A050100040000805011001500C80134D39E30DC004A050100040000805010005A00C80134C30C4C7E938030C0162200000000F85433332020A0A0A02000000000000000000000000F000000010000000000000000001F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1FF0C0000000000000000000000000000000000000000000AA161F80417ECF65018B1DAF000000000000000000005010005A00C80134D30C4D7C938030C0162200000000F85433332020A0A0A02000000000000000000000000F000000010000000000000000001F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1FF0C0000000000000000000000000005014006300C80134C380000000000000000000000000000000000000000013C720EDF6A189828CC1732C8D3F91D57D92000000000000000000000000000000000000FFF7000000000000000505050000000000115555492492490000008208200000005080001200C80134D1163C26174F000000005080001200C80134E1183C26174F000000005020001A00C80134D116000A09410118011700220000000000005020001A00C80134E118000A09410118011700210000000000005064005800C80134D38300B5FF000000000010001C40136C800000000000000000000000000000000000000000000000000000000207000000000000000000000000000000000000000000000000000000000000A7A700000000000000000000FCBC5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5AD692E6070901000205A2030004";
@@ -106,7 +105,7 @@ public class SatTelemetryApplicationTests {
             Scanner scanner = new Scanner(System.in);
             String pkgBin = scanner.nextLine();
             Long satelliteId = 14L;
-            String frame = AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, Arrays.asList(HexUtil.bin2Hex(pkgBin)));
+            String frame = AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, false, Arrays.asList(HexUtil.bin2Hex(pkgBin)));
             TcpDataMessage message = new TcpDataMessage(satelliteId, frame, new TelemetryParseConfig(1L, LocalDateTime.now()));
             try {
                 TelemetryFrameFactory.makeTelemetryFrame(message).unpack();
@@ -208,7 +207,7 @@ public class SatTelemetryApplicationTests {
             paramData.setDeleteFlag(true);
             paramDataListJsonToSave.add(JacksonUtil.toJsonString(paramData));
         }
-        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataListJsonToSave.toArray());
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataListJsonToSave.toArray());
         // System.out.println(paramDataListJsonToSave);
     }
 
@@ -270,24 +269,6 @@ public class SatTelemetryApplicationTests {
         log.info("参数查询耗时:{}", timer.intervalMs());
 
         // paramDataController.queryLatest(1L, new String[]{"ZB209"});
-    }
-
-    @Test
-    public void testSaveFrame() {
-        BFrameData frameData = new BFrameData();
-        frameData.setSatelliteTimestamp(new Timestamp(new java.util.Date().getTime()));
-        frameData.setInsertTimestamp(new Timestamp(new java.util.Date().getTime()));
-        frameData.setId(0L);
-        frameData.setFrameData("123456");
-        frameData.setDelayFlag(0);
-        frameData.setSatelliteTime(LocalDateTime.now());
-        frameData.setInsertTime(LocalDateTime.now());
-        frameData.setSatelliteId(8L);
-        frameData.setIsValid(false);
-        frameData.setTelemetryPlanId(0L);
-        frameData.setDeleteFlag(false);
-
-        tdFrameDataService.save(frameData);
     }
 
     @Test

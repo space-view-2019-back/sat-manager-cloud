@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -15,6 +16,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
@@ -23,6 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -96,6 +100,36 @@ public class SatDataMigrateApplicationTests {
     }
 
     @Test
+    public void dropTdParamDataTables() throws Exception {
+        long satelliteId = 15L;
+        AtomicLong count = new AtomicLong();
+
+        List<PGBParam> params = pgBParamService.lambdaQuery()
+                .eq(PGBParam::getSatelliteId, satelliteId)
+                .list();
+        CountDownLatch countDownLatch = new CountDownLatch(params.size());
+        params.forEach(e -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    tdParamDataService.dropTable(satelliteId, e.getId());
+                } catch (UncategorizedSQLException e1) {
+                    String cause = e1.getCause().getMessage();
+                    if (cause.contains("Table does not exist")) {
+                        log.info("星{}参数{}不存在！", satelliteId, e.getId());
+                    }
+                    e1.printStackTrace();
+                } catch (Exception e2) {
+                    e2.printStackTrace();
+                } finally {
+                    log.info("-->{}", count.incrementAndGet());
+                    countDownLatch.countDown();
+                }
+            });
+        });
+        countDownLatch.await();
+    }
+
+    @Test
     public void pgParamDataToTd() {
         // final int batchSize = 500000;
         long satelliteId = 13L;
@@ -129,7 +163,7 @@ public class SatDataMigrateApplicationTests {
             /* 将查询出的数据转成JSON放入Redis，等待同步服务同步 */
             List<String> paramDataJsonListToMigrate = new ArrayList<>();
             paramDataListToMigrate.forEach(paramDataJsonToMigrate -> paramDataJsonListToMigrate.add(JacksonUtil.toJsonString(paramDataJsonToMigrate)));
-            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataJsonListToMigrate.toArray());
+            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataJsonListToMigrate.toArray());
         }
         log.info("PG—TD迁移服务：卫星{}迁移数据已迁移完成...", satelliteCnName);
     }

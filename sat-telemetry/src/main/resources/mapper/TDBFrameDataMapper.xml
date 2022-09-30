@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBFrameDataMapper">
-    <insert id="save" parameterType="com.ht.cloud.entity.BFrameData">
-        INSERT INTO
-            b_frame_data_${satelliteId}
-        USING
-            b_frame_data(satellite_id) TAGS (#{satelliteId})
-        VALUES
-            (#{satelliteTimestamp},#{frameData},#{delayFlag},#{insertTimestamp},#{isValid},#{telemetryPlanId},#{deleteFlag})
-    </insert>
-
     <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BFrameData">
         SELECT
             satellite_time as satelliteTimeStamp,
@@ -45,5 +36,20 @@
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
         ORDER BY
             satellite_time
+    </select>
+
+    <select id="queryLast" resultType="com.ht.cloud.entity.BFrameData">
+        select
+            satellite_time as satelliteTimeStamp,
+            frame_data,
+            delay_flag,
+            insert_time as insertTimestamp,
+            is_valid,
+            telemetry_plan_id,
+            delete_flag,
+            satellite_id
+        from
+             b_frame_data_${satelliteId}
+        order by satellite_time  desc limit 1
     </select>
 </mapper>

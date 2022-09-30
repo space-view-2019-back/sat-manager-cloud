@@ -16,4 +16,6 @@ public interface TDBParamDataMapper {
     void createSTable();
 
     void createChildTable(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
+
+    void dropTable(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
 }

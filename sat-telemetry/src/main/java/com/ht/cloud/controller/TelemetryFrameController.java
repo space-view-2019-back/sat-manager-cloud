@@ -9,19 +9,19 @@ import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.enums.TaskStatusEnum;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.File;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -47,6 +48,9 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/telemetryFrame")
 public class TelemetryFrameController {
+    @Autowired
+    private IRedisService redisService;
+
     @Autowired
     private ITDBFrameDataService tdFrameDataService;
 
@@ -111,9 +115,9 @@ public class TelemetryFrameController {
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
         List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), 2, queryStartTime, queryEndTime);
 
-        Long totalCount = Long.valueOf(frameDataList.size());
+        Long totalCount = (long) frameDataList.size();
         Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime, queryEndTime, ChronoUnit.SECONDS));
-        Long rightCount = frameDataList.stream().filter(item -> item.getIsValid()).count();
+        Long rightCount = frameDataList.stream().filter(BFrameData::getIsValid).count();
         Long errorCount = frameDataList.stream().filter(item -> !item.getIsValid()).count();
         Long emptyCount = allTotalCount - rightCount - errorCount;
 
@@ -139,10 +143,9 @@ public class TelemetryFrameController {
             return CommonResponse.error("传入的telemetryPlanId为空！");
         }
 
+        /* 若圈次不存在，返回空数据 */
         Map<String, Object> echartsDataMap = new HashMap<>();
         BTelemetryPlan plan = this.telemetryPlanService.getById(planId);
-
-        /* 若圈次不存在，返回空数据 */
         if (ObjectUtil.isNull(plan)) {
             return CommonResponse.success(echartsDataMap);
         }
@@ -153,36 +156,56 @@ public class TelemetryFrameController {
             return CommonResponse.success(echartsDataMap);
         }
 
-        LocalDateTime actualEndTime = plan.getActualEndTime();
-        LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-        List<BFrameData> frameDataList = this.tdFrameDataService.query(satelliteId, 2, actualStartTime, queryEndTime);
+        /* 获取圈次遥测帧数据 */
+        // 判断Redis中是否存在对应圈次的遥测帧缓存
+        List<BFrameData> frameDataList;
+        String frameDataRedisKey = String.format(RedisGlobalConstant.LIST_SMC_TELEMETRY_PLAN_FRAMEDATA, planId);
+        if (redisService.hasKey(frameDataRedisKey)) {
+            // 从Redis中获取对应圈次遥测热点数据
+            frameDataList = redisService.lGetAll(frameDataRedisKey)
+                    .stream()
+                    .map(e -> JacksonUtil.parseObject(e, BFrameData.class))
+                    .collect(Collectors.toList());
+            // 热点数据续期
+            redisService.expire(frameDataRedisKey, 1800);
+        } else {
+            LocalDateTime actualEndTime = plan.getActualEndTime();
+            boolean passing = ObjectUtil.isEmpty(actualEndTime);
+            LocalDateTime queryEndTime = passing ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
+            frameDataList = this.tdFrameDataService.query(satelliteId, 2, actualStartTime, queryEndTime);
+            if (!passing && CollectionUtil.isNotEmpty(frameDataList)) {
+                // 如果过境完毕，将查询出的数据存入Redis缓存中，作为热点数据
+                redisService.lPushAll(frameDataRedisKey, 1800L, frameDataList.stream().map(JacksonUtil::toJsonString).toArray());
+            }
+        }
+
         if (CollectionUtil.isEmpty(frameDataList)) {
-            return CommonResponse.success(new ArrayList<>());
+            return CommonResponse.success(echartsDataMap);
         }
 
         /* 补全时间段内缺失时间 */
-        Map<String, List<BFrameData>> insertTimeFrameDataList = frameDataList.stream()
+        Map<String, List<BFrameData>> insertTimeFrameDatasMap = frameDataList.stream()
                 .collect(Collectors.groupingBy(e -> DateUtil.formatByDefault(e.getInsertTime())));
         List<FrameQualityData> resultList = new ArrayList<>();
-        LocalDateTime firstOneTime = actualStartTime;
         LocalDateTime lastOneTime = frameDataList.get(frameDataList.size() - 1).getInsertTime();
-        LocalDateTime currentTime = firstOneTime;
+        LocalDateTime currentTime = actualStartTime;
+        long seconds = Duration.between(currentTime, lastOneTime).getSeconds();
 
-        while (currentTime.isBefore(lastOneTime)) {
-            List<BFrameData> list = insertTimeFrameDataList.get(DateUtil.formatByDefault(currentTime));
+        for (int i = 0; i <= seconds; i++) {
+            List<BFrameData> frameDatas = insertTimeFrameDatasMap.get(DateUtil.formatByDefault(currentTime));
 
             FrameQualityData frameQualityData = new FrameQualityData(currentTime, 0, 0, 0);
-            if (CollectionUtil.isEmpty(list)) { /* 对应时间无遥测帧数据 */
+            if (CollectionUtil.isEmpty(frameDatas)) { /* 对应时间无遥测帧数据 */
                 frameQualityData.addEmptyCount();
                 resultList.add(frameQualityData);
             } else { /* 对应时间包含遥测帧数据 */
-                for (BFrameData tempFrameData : list) {
-                    if (tempFrameData.getIsValid()) {
+                frameDatas.forEach(e -> {
+                    if (e.getIsValid()) {
                         frameQualityData.addRightCount();
                     } else {
                         frameQualityData.addWrongCount();
                     }
-                }
+                });
                 resultList.add(frameQualityData);
             }
             currentTime = currentTime.plusSeconds(1);
@@ -322,7 +345,7 @@ public class TelemetryFrameController {
         }
 
         config.setFilePath(tempPath);
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
+        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFrameController.playBackByDat(config);
         });
         return CommonResponse.success();
@@ -366,6 +389,68 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/repackageToAlnesFrame")
     public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
-        return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, Arrays.asList(packageHexList)));
+        boolean delayFlag = false;
+        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        Boolean automaticJudge = (Boolean) satellite.getTelemetryParseConfig("判断遥测类型", Boolean.class);
+
+        if (automaticJudge) {
+            String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
+            Object planJsonObj = redisService.get(telemetryKey);
+            Long planId = null;
+            if (ObjectUtils.isEmpty(planJsonObj)) {
+                LocalDateTime now = LocalDateTime.now();
+                List<BTelemetryPlan> plans = telemetryPlanService.lambdaQuery()
+                        .eq(BTelemetryPlan::getSatelliteId, satelliteId)
+                        .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
+                        .isNull(BTelemetryPlan::getActualEndTime)
+                        .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
+                        .orderByAsc(BTelemetryPlan::getScheduledStartTime)
+                        .list();
+                if (CollectionUtil.isNotEmpty(plans)) {
+                    planId = plans.get(0).getId();
+                }
+            } else {
+                planId = JacksonUtil.parseObject(planJsonObj, Long.class);
+            }
+
+            /* 获取并设定本圈次初始化星时 */
+            LocalDateTime currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
+            if (ObjectUtil.isNotNull(planId)) {
+                LocalDateTime planInitSatTime;
+                String planIdStr = planId.toString();
+                Object planInitSatTimeObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_PLAN_INITSATTIME, planIdStr);
+                if (ObjectUtil.isNull(planInitSatTimeObj)) {
+                    BFrameData lastFrame = ServiceUtil.serviceUtil.tdFrameDataService.queryLast(satelliteId);
+                    planInitSatTime = ObjectUtil.isNull(lastFrame) ? currentSatTime : lastFrame.getSatelliteTime();
+                    redisService.hSet(RedisGlobalConstant.HASH_SMC_TELEMETRY_PLAN_INITSATTIME, planIdStr, DateUtil.formatAccurately(planInitSatTime), 1800);
+                } else {
+                    planInitSatTime = DateUtil.toLocalDateTime(planInitSatTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
+                }
+                planInitSatTime = planInitSatTime.minusMinutes(10);
+                if (currentSatTime.isBefore(planInitSatTime)) {
+                    delayFlag = true;
+                }
+            }
+        }
+
+        return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, delayFlag, Arrays.asList(packageHexList)));
     }
+
+    /**
+     * 将信息时间bin转为星时
+     */
+    private LocalDateTime parseSatelliteTime(BSatellite satellite, String bin) {
+        LocalDateTime baseTime = (LocalDateTime) satellite.getTelemetryParseConfig("星时基准时间", LocalDateTime.class);
+        String satTimeRegex = (String) satellite.getTelemetryParseConfig("信息时间正则", String.class);
+        Matcher matcher = RegexUtil.getMatcher(satTimeRegex, bin);
+        matcher.find();
+        Long week = HexUtil.bin2Long(matcher.group(1));
+        Long second = HexUtil.bin2Long(matcher.group(2));
+        Long millionSecond = HexUtil.bin2Long(matcher.group(3));
+        return baseTime.plusWeeks(week)
+                .plusSeconds(second)
+                .plusNanos(millionSecond * 1000000)
+                .plusHours(8);
+    }
+
 }

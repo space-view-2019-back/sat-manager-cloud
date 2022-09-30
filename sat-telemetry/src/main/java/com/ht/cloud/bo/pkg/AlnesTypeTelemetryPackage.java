@@ -12,7 +12,8 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.NumberSystemEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
@@ -83,6 +84,9 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         /* 获取星时 */
         this.satelliteTime = parseSatelliteTime(this.satelliteTimeBin);
 
+        /* 包星时相同智能累加 */
+        fixSatelliteTime();
+
         /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
         Long satelliteId = satellite.getId();
         String satelliteCnName = satellite.getCnName();
@@ -107,7 +111,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         /* 参数解析 */
         for (int i = 0; i < bParamListLength; i++) {
             int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 BParam bParam = params.get(finalI);
                 try {
                     ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
@@ -310,20 +314,20 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 平台遥测信息(hex)重组装为遥测帧(hex)
      */
-    public static String repackageToFrame(Long satelliteId, List<String> packageHexList) {
+    public static String repackageToFrame(Long satelliteId, Boolean delayFlag, List<String> packageHexList) {
         /* 获取卫星 */
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
             throw new RuntimeException(String.format("平台遥测包组帧错误，卫星id[%s]不存在！", satelliteId));
         }
         String platformPackageHex = repackageToPlatformPackage(satellite, packageHexList);
-        return repackageToFrame(satellite, platformPackageHex);
+        return repackageToFrame(satellite, delayFlag, platformPackageHex);
     }
 
     /**
      * 平台遥测包(hex)重组装为遥测帧(hex)
      */
-    public static String repackageToFrame(BSatellite satellite, String platformPackageHex) {
+    public static String repackageToFrame(BSatellite satellite, Boolean delayFlag, String platformPackageHex) {
         /* 获取包头目的节点ID与源节点ID */
         String sourceNodeIdBin = (String) satellite.getTelemetryParseConfig("包源节点ID", String.class);
 
@@ -344,7 +348,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                 sourceNodeIdBin, // 发送节点ID
                 "000001", // 虚拟信道，固定值
                 StrUtil.repeat("0", 16), // 虚拟信道帧计数
-                "0", // 回放标识，默认0-实时帧
+                delayFlag ? "1" : "0", // 回放标识，默认0-实时帧
                 "0", // 虚拟帧计数使用标识
                 "00", // 保留
                 "0000", // 虚拟帧计数循环
@@ -395,5 +399,26 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
 
         // 返回平台遥测包
         return HexUtil.bin2Hex(header + dataBin + tailReservedWord + tailCrc);
+    }
+
+    /**
+     * 判断包星时是否重复，重复自动累加1ms
+     */
+    private void fixSatelliteTime() {
+        String pkgId = this.getPkg().getId();
+        IRedisService redisService = ServiceUtil.serviceUtil.redisService;
+        String accurateSatTime = DateUtil.formatAccurately(this.satelliteTime);
+        Object satTimeCountObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime);
+        if (ObjectUtil.isNull(satTimeCountObj)) {
+            /* 不存在重复星时帧 */
+            log.info("遥测包{}星时缓存值为空！", pkgId);
+            redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime, 1);
+        } else {
+            /* 存在星时重复帧 */
+            int count = Integer.parseInt(satTimeCountObj.toString());
+            this.satelliteTime = this.satelliteTime.plusNanos(count * 1000000L);
+            redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime, ++count);
+            log.info("遥测包星时重复+1ms，原来{},现在{}", accurateSatTime, DateUtil.formatAccurately(this.satelliteTime));
+        }
     }
 }

@@ -163,4 +163,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             e.printStackTrace();
         }
     }
+
+    @Override
+    public void dropTable(Long satelliteId, Long paramId) {
+        tdParamDataMapper.dropTable(satelliteId, paramId);
+    }
 }

@@ -11,7 +11,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.NumberSystemEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -108,7 +108,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         for (int i = 0; i < bParamListLength; i++) {
             int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
                 BParam bParam = params.get(finalI);
                 try {
                     ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
