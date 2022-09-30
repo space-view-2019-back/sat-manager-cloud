@@ -15,7 +15,14 @@ import java.util.List;
  */
 public interface ITDBFrameDataService {
 
-    void save(BFrameData frameData);
-
+    /**
+     * 查询遥测帧数据
+     */
     List<BFrameData> query(Long satelliteId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime);
+
+    /**
+     * 查询最新的遥测帧数据
+     */
+    BFrameData queryLast(Long satelliteId);
+
 }

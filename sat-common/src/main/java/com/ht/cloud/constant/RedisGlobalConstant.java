@@ -80,6 +80,13 @@ public class RedisGlobalConstant {
     public static final String LIST_SMC_TELEMETRY_PLAN_FRAMEDATA = "SMC:TELEMETRY:PLAN:FRAMEDATA:%s";
 
     /**
+     * 圈次初始化星时
+     * key-圈次id
+     * value-圈次初始化星时
+     */
+    public static final String HASH_SMC_TELEMETRY_PLAN_INITSATTIME = "SMC:TELEMETRY:PLAN:INITSATTIME";
+
+    /**
      * 近期解析遥测包星时
      * %s-pkgId
      * key-包星时

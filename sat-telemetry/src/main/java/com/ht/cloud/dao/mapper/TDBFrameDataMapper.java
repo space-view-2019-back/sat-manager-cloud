@@ -16,9 +16,6 @@ import java.util.List;
  */
 @DS("tdMaster")
 public interface TDBFrameDataMapper {
-
-    void save(BFrameData frameData);
-
     List<BFrameData> queryBySatelliteTime(
             @Param("satelliteId") Long satelliteId,
             @Param("startTime") String startTime,
@@ -30,4 +27,6 @@ public interface TDBFrameDataMapper {
             @Param("satelliteEndTime") String endTime,
             @Param("insertStartTime") String insertStartTime,
             @Param("insertEndTime") String insertEndTime);
+
+    BFrameData queryLast(@Param("satelliteId") Long satelliteId);
 }

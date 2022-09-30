@@ -314,20 +314,20 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * 平台遥测信息(hex)重组装为遥测帧(hex)
      */
-    public static String repackageToFrame(Long satelliteId, List<String> packageHexList) {
+    public static String repackageToFrame(Long satelliteId, Boolean delayFlag, List<String> packageHexList) {
         /* 获取卫星 */
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
             throw new RuntimeException(String.format("平台遥测包组帧错误，卫星id[%s]不存在！", satelliteId));
         }
         String platformPackageHex = repackageToPlatformPackage(satellite, packageHexList);
-        return repackageToFrame(satellite, platformPackageHex);
+        return repackageToFrame(satellite, delayFlag, platformPackageHex);
     }
 
     /**
      * 平台遥测包(hex)重组装为遥测帧(hex)
      */
-    public static String repackageToFrame(BSatellite satellite, String platformPackageHex) {
+    public static String repackageToFrame(BSatellite satellite, Boolean delayFlag, String platformPackageHex) {
         /* 获取包头目的节点ID与源节点ID */
         String sourceNodeIdBin = (String) satellite.getTelemetryParseConfig("包源节点ID", String.class);
 
@@ -348,7 +348,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                 sourceNodeIdBin, // 发送节点ID
                 "000001", // 虚拟信道，固定值
                 StrUtil.repeat("0", 16), // 虚拟信道帧计数
-                "0", // 回放标识，默认0-实时帧
+                delayFlag ? "1" : "0", // 回放标识，默认0-实时帧
                 "0", // 虚拟帧计数使用标识
                 "00", // 保留
                 "0000", // 虚拟帧计数循环
