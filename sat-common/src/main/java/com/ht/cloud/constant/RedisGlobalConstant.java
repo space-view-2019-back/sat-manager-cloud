@@ -73,6 +73,14 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
 
+    /**
+     * 近期解析遥测包星时
+     * %s-pkgId
+     * key-包星时
+     * value-星时重复计数
+     */
+    public static final String HASH_SMC_TELEMETRY_PKG_SATTIME = "SMC:TELEMETRY:PKG:INITSATTIME:%s";
+
     /* ================== sat-information模块Redis Keys ======================= */
     /**
      * key-d_enumerate lable
@@ -101,11 +109,6 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_COMMON_STATION = "SMC:COMMON:STATION";
 
     /**
-     * key1 satellite_id key2 para_code 每个卫星下参数代号对应的缓存信息
-     */
-    public static String HASH_SMC_INFORMATION_BPARAM_SATELLITE_ID_PARA_CODE = "SMC:INFORMATION:BPARAM:SATELLITEID:%s:PARACODE:%s";
-
-    /**
      * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人信息类型
      */
     public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:MSG_TYPE:%s";
@@ -114,11 +117,6 @@ public class RedisGlobalConstant {
      * 钉钉机器人TOKEN缓存信息 卫星ID
      */
     public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN = "SMC:INFORMATION:DINGTALKROBOT:TOKEN:%s";
-
-    /**
-     * key - Provider Id ,供应商接口格式配置
-     */
-    public static String HASH_SMC_INFORMATION_PROVIDER_CONFIG = "SMC:INFORMATION:PROVIDERCONFIG";
 
     /**
      * key-server name INFORMATION 标示卫星实时遥测是否正已经结束
@@ -139,8 +137,6 @@ public class RedisGlobalConstant {
      * key-server name INFORMATION 服务日志标记
      */
     public static String STRING_SMC_INFORMATION_SERVER_LOG = "SMC:INFORMATION:SERVERLOG:%s";
-
-    public static final String HASH_SMC_LOG_LOGS_TYPEINFO = "SMC:LOG:LOGS:TYPEINFO";
 
     /**
      * key - robot id 钉钉机器人发送消息数量记录
@@ -299,20 +295,12 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG = "SMC:DATATRANSMISSION:BDATATRANSMISSIONFRAMECONFIG";
 
-
-
     /**
      * 分包队列redis
      */
     public static final String HASH_SMC_DATATRANSMISSION_QUEUE = "SMC:DATATRANSMISSION:QUEUE";
 
     /* ======================sat-user======================= */
-
-    /**
-     * key userID 缓存用户所拥有的菜单
-     */
-    public static final String HASH_SMC_USER_MENU = "SMC:USER:MENU:USERID";
-
     /**
      * key paramId 缓存用户订阅的参数信息
      */
@@ -321,9 +309,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
 
     public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
-
-    /* =====================sat-satellite====================== */
-
 
 
     /* ====================sat-instruction======================= */
@@ -348,17 +333,13 @@ public class RedisGlobalConstant {
      * field-instructionId,value-BInstruction的Map
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION = "SMC:INSTRUCTION:INSTRUCTIONID:BINSTRUCTION";
+
     /* ====================sat-task======================= */
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
     public static String HASH_SMC_TASK_STATION_PROVIDER = "SMC:TASK:STATION:PROVIDER";
-
-    /**
-     * 角色缓存
-     */
-    public static String HASH_SMC_TASK_ROLE = "SMC:TASK:ROLE";
 
     /* ====================sat-customized-23======================= */
     /**
@@ -375,19 +356,11 @@ public class RedisGlobalConstant {
      */
     public static String LIST_SMC_ERROR_LOGS = "SMC:CUSTOMIZED23:ERROR_LOGS";
 
-    /* ======================= sat-station ========================= */
-
     /* ======================= sat-image-processor ========================= */
     /**
      * 文件处理状态
      */
     public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
-
-    /**
-     * TIFF图像生成状态
-     */
-    public static String HASH_SMC_IMAGE_SATELLITE_PRODUCE = "SMC:IMAGE:SATELLITE_PRODUCE:%s:%s";
-
 
     /* ======================= sat-migrate ========================= */
     /**

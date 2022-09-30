@@ -50,6 +50,13 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
+     * 根据时间格式获取当前时间，精确时间
+     */
+    public static String formatAccurately(LocalDateTime localDateTime) {
+        return format(localDateTime, "yyyy-MM-dd HH:mm:ss.SSS");
+    }
+
+    /**
      * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
     public static String formatByDefault(LocalDateTime localDateTime) {

@@ -150,6 +150,11 @@ public interface IRedisService {
     Long sRemove(String key, Object... values);
 
     /**
+     * 获取List结构中的所有属性
+     */
+    List<Object> lGetAll(String key);
+
+    /**
      * 获取List结构中的属性
      */
     List<Object> lRange(String key, long start, long end);
