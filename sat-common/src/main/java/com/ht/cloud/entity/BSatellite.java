@@ -295,6 +295,8 @@ public class BSatellite implements Serializable {
             return Long.parseLong(value);
         } else if (clazz.equals(LocalDateTime.class)) {
             return DateUtil.toLocalDateTime(value);
+        } else if (clazz.equals(Boolean.class)) {
+            return Boolean.valueOf(value);
         }
         return value;
     }
