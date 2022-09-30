@@ -74,6 +74,12 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
 
     /**
+     * 圈次遥测帧缓存
+     * %s为圈次id
+     */
+    public static final String LIST_SMC_TELEMETRY_PLAN_FRAMEDATA = "SMC:TELEMETRY:PLAN:FRAMEDATA:%s";
+
+    /**
      * 近期解析遥测包星时
      * %s-pkgId
      * key-包星时
@@ -366,11 +372,15 @@ public class RedisGlobalConstant {
     /**
      * 同步入库到PG中的遥测参数
      */
-    public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_PG = "SMC:HEALTHMONITOR:PARAMDATA:TOPG";
+    public static final String LIST_SMC_MIGRATE_POSTGRE_PARAMDATA = "SMC:MIGRATE:POSTGRE:PARAMDATA";
 
     /**
      * 同步入库到TD中的遥测参数
      */
-    public static final String LIST_SMC_MIGRATE_PARAMDATA_TO_TD = "SMC:HEALTHMONITOR:PARAMDATA:TOTD";
+    public static final String LIST_SMC_MIGRATE_TDENGINE_PARAMDATA = "SMC:MIGRATE:TDENGINE:PARAMDATA";
 
+    /**
+     * 同步入库到TD中的遥测帧数据
+     */
+    public static final String LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA = "SMC:MIGRATE:TDENGINE:FRAMEDATA";
 }

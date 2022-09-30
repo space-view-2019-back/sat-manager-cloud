@@ -2,6 +2,8 @@ package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BFrameData;
 
+import java.util.List;
+
 /**
  * <p>
  * 服务类
@@ -18,6 +20,13 @@ public interface ITDBFrameDataService {
      * @param frameData 插入的数据
      */
     void save(BFrameData frameData);
+
+    /**
+     * 批量数据插入
+     *
+     * @param frameDataList 插入的数据
+     */
+    void saveBatch(List<BFrameData> frameDataList);
 
     /**
      * 参数表分区

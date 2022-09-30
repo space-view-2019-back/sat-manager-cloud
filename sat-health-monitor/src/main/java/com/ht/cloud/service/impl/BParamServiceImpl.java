@@ -6,9 +6,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamMapper;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.service.IBParamService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.ht.cloud.utils.StrUtil;
 import org.springframework.stereotype.Service;
-import com.ht.cloud.utils.*;
 
 import java.util.List;
 
@@ -22,11 +21,6 @@ import java.util.List;
  */
 @Service
 public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> implements IBParamService {
-
-    @Autowired
-    private BParamMapper bParamMapper;
-    @Autowired
-    private IBParamService ibParamService;
 
     /**
      * 根据卫星id获取所有的参数

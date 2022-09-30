@@ -69,9 +69,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     private IRUserSubscribeMessageService userSubscribeMessageService;
 
     @Autowired
-    private ITDBFrameDataService tdFrameDataService;
-
-    @Autowired
     private RocketMQService rocketMQService;
 
     @Autowired
@@ -180,9 +177,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 frameData.setSatelliteTime(correctedSatelliteTime);
             }
         }
-        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
-            this.tdFrameDataService.save(frameData);
-        });
+        this.saveFrameDataToTD(frameData);
+
         log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
         log.info("==================================================");
     }
@@ -351,9 +347,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
-            this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
             this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
+            this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         });
     }
@@ -575,7 +571,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         if (CollectionUtil.isEmpty(paramDataListJsonToSave)) {
             return;
         }
-        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG, paramDataListJsonToSave.toArray());
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PARAMDATA, paramDataListJsonToSave.toArray());
     }
 
     /**
@@ -585,7 +581,24 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         if (CollectionUtil.isEmpty(paramDataListJsonToSave)) {
             return;
         }
-        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, paramDataListJsonToSave.toArray());
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataListJsonToSave.toArray());
+    }
+
+    /**
+     * 将遥测帧List先放入Redis，由脚本完成Redis同步数据到TD
+     */
+    public void saveFrameDataToTD(BFrameData frameData) {
+        if (ObjectUtil.isNull(frameData)) {
+            return;
+        }
+        Long planId = frameData.getTelemetryPlanId();
+        String frameDataJson = JacksonUtil.toJsonString(frameData);
+
+        /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图，存活时长半小时 */
+        redisService.lPush(String.format(RedisGlobalConstant.LIST_SMC_TELEMETRY_PLAN_FRAMEDATA, planId), frameDataJson, 1800);
+
+        /* 将frameData置入数据同步队列 */
+        redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, frameDataJson);
     }
 
     /**

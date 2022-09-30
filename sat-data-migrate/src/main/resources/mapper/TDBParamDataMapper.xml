@@ -24,4 +24,8 @@
                 "delete_flag" bool
                 ) tags(satellite_id bigint, param_id bigint)
     </update>
+
+    <update id="dropTable">
+        DROP TABLE IF EXISTS b_param_data_${satelliteId}_${paramId};
+    </update>
 </mapper>

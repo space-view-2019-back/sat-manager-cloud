@@ -3,9 +3,11 @@ package com.ht.cloud.lifecycle;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IPGBParamDataService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -47,31 +49,36 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private ITDBParamDataService tdParamDataService;
 
+    @Autowired
+    private ITDBFrameDataService tdFrameDataService;
+
     @Override
     public void run(ApplicationArguments args) {
-        /* Redis—PG同步服务 */
+        /* [遥测参数]Redis—>PG同步服务 */
         new Thread(this::syncParamDataToPg).start();
-        /* Redis—TD同步服务 */
+        /* [遥测参数]Redis—>TD同步服务 */
         new Thread(this::syncParamDataToTd).start();
+        /* [遥测帧]Redis—>TD同步服务 */
+        new Thread(this::syncFrameDataToTd).start();
     }
 
     /**
-     * 遥测参数Redis—PG同步服务
+     * 遥测参数[遥测参数]Redis—>PG同步服务
      */
     public void syncParamDataToPg() {
         final long batchSize = 10000;
         for (; ; ) {
             try {
-                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG);
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PARAMDATA);
                 if (dataSize == 0) {
-                    log.info("Redis—PG同步服务：无数据等待中...");
+                    log.info("[遥测参数]Redis—>PG同步服务：无数据等待中...");
                     ThreadUtil.safeSleep(5000);
                     continue;
                 }
 
                 long operateSize = Math.min(dataSize, batchSize);
                 List<Object> paramDataJsons = redisService.lRange(
-                        RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG
+                        RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PARAMDATA
                         , 0, operateSize - 1
                 );
 
@@ -80,16 +87,16 @@ public class RunAtStart implements ApplicationRunner {
                         .collect(Collectors.toList());
                 this.pgParamDataService.saveBatch(paramDataList);
 
-                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_PG, operateSize);
-                log.info("Redis—PG同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PARAMDATA, operateSize);
+                log.info("[遥测参数]Redis—>PG同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
             } catch (Exception e) {
-                log.error("Redis—PG同步服务：数据同步异常！", e);
+                log.error("[遥测参数]Redis—>PG同步服务：数据同步异常！", e);
             }
         }
     }
 
     /**
-     * 遥测参数Redis—TD同步服务
+     * [遥测参数]Redis—>TD同步服务
      */
     public void syncParamDataToTd() {
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
@@ -100,15 +107,15 @@ public class RunAtStart implements ApplicationRunner {
 
         for (; ; ) {
             try {
-                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD);
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA);
                 if (dataSize == 0) {
-                    log.info("Redis—TD同步服务：无数据等待中...");
+                    log.info("[遥测参数]Redis—>TD同步服务：无数据等待中...");
                     ThreadUtil.safeSleep(5000);
                     continue;
                 }
                 long operateSize = Math.min(dataSize, batchSize);
                 List<Object> paramDataJsons = redisService.lRange(
-                        RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD
+                        RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA
                         , 0, operateSize - 1
                 );
 
@@ -126,32 +133,77 @@ public class RunAtStart implements ApplicationRunner {
                         try {
                             this.tdParamDataService.saveBatch(dataToSave);
                         } catch (UncategorizedSQLException e) {
-                            log.error("Redis—TD同步服务：数据批量入库异常！存在参数未分区！");
+                            log.error("[遥测参数]Redis—>TD同步服务：数据批量入库异常！存在参数未分区！");
                             String cause = e.getCause().getMessage();
                             /* 如果表不存在则自动建表 */
                             if (cause.contains("Table does not exist")) {
-                                // 根据卫星建立超级表
+                                // 根据建立对应参数分区
                                 this.tdParamDataService.partition(dataToSave);
                             }
                             isSaveSuccess.set(false);
                         } catch (Exception e) {
                             isSaveSuccess.set(false);
-                            log.error("Redis—TD同步服务：数据批量入库异常！", e);
+                            log.error("[遥测参数]Redis—>TD同步服务：数据批量入库异常！", e);
                         }
                         countDownLatch.countDown();
                     });
                 }
                 countDownLatch.await();
-                log.info("Redis—TD同步服务：每万条同步耗时{}ms", timer.intervalMs() / (batchSize / 10000));
+                log.info("[遥测参数]Redis—>TD同步服务：每万条同步耗时{}ms", timer.intervalMs() / (batchSize / 10000));
 
                 if (isSaveSuccess.get()) {
-                    redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_PARAMDATA_TO_TD, operateSize);
+                    redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, operateSize);
                 } else {
-                    log.error("Redis—TD同步服务：数据同步失败，数据保留在Redis中");
+                    log.error("[遥测参数]Redis—>TD同步服务：数据同步失败，数据保留在Redis中");
                 }
-                log.info("Redis—TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+                log.info("[遥测参数]Redis—>TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
             } catch (Exception e) {
-                log.error("Redis—TD同步服务：数据同步异常！", e);
+                log.error("[遥测参数]Redis—>TD同步服务：数据同步异常！", e);
+            }
+        }
+    }
+
+    /**
+     * [遥测帧]Redis—>TD同步服务
+     */
+    public void syncFrameDataToTd() {
+        final long batchSize = 100;
+        TimeInterval timer = DateUtil.timer();
+        boolean success;
+
+        for (; ; ) {
+            try {
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA);
+                if (dataSize == 0) {
+                    log.info("[遥测帧]Redis—>TD同步服务：无数据等待中...");
+                    ThreadUtil.safeSleep(5000);
+                    continue;
+                }
+                long operateSize = Math.min(dataSize, batchSize);
+                List<BFrameData> frameDataList = redisService
+                        .lRange(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, 0, operateSize - 1)
+                        .stream()
+                        .map(e -> JacksonUtil.parseObject(e.toString(), BFrameData.class))
+                        .collect(Collectors.toList());
+
+                timer.restart();
+                try {
+                    this.tdFrameDataService.saveBatch(frameDataList);
+                    success = true;
+                } catch (Exception e) {
+                    success = false;
+                    log.error("[遥测帧]Redis—>TD同步服务：数据批量入库异常！", e);
+                }
+                log.info("[遥测帧]Redis—>TD同步服务：同步{}条数据耗时{}ms", operateSize, timer.intervalMs());
+
+                if (success) {
+                    redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, operateSize);
+                } else {
+                    log.error("[遥测帧]Redis—>TD同步服务：数据同步失败，数据保留在Redis中");
+                }
+                log.info("[遥测帧]Redis—>TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("[遥测帧]Redis—>TD同步服务：数据同步异常！", e);
             }
         }
     }
