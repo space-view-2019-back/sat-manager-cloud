@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
@@ -27,6 +28,7 @@ import java.util.concurrent.CountDownLatch;
  */
 @Slf4j
 @Service
+@DS("tdMaster")
 public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -63,7 +65,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     satelliteTimestamp, data, delayFlag, insertTimestamp,
                     isValid, planId, deleteFlag));
         });
-        log.info("执行SQL：{}", stringBuffer);
+        // log.info("执行SQL：{}", stringBuffer);
         this.jdbcTemplate.execute(stringBuffer.toString());
     }
 
