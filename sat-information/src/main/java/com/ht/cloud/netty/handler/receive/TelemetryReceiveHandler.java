@@ -78,7 +78,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
             ServiceUtil.util.redisService.hDel(satEndKey, SatInfoGlobalConstant.END);
             ServiceUtil.util.redisService.set(redKey, redVal);
             String frameRegex = (String) factory.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
-            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(msg.getTelemetryData(), frameRegex);
+            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(msg.getTelemetryData()), frameRegex);
             log.info("校验数据 #{},code#{}》》》》结果为#{}", msg.getTelemetryData(), factory.getSatellite().getSignCode(), isSuccessFrame);
             if (!isSuccessFrame) {
                 log.info("校验失败,疑似测试数据");
