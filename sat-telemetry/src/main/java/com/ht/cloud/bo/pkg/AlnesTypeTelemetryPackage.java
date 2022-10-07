@@ -411,14 +411,14 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         Object satTimeCountObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime);
         if (ObjectUtil.isNull(satTimeCountObj)) {
             /* 不存在重复星时帧 */
-            log.info("遥测包{}星时缓存值为空！", pkgId);
+            log.info("遥测包[{}]星时缓存值为空！", pkgId);
             redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime, 1, 60);
         } else {
             /* 存在星时重复帧 */
             int count = Integer.parseInt(satTimeCountObj.toString());
             this.satelliteTime = this.satelliteTime.plusNanos(count * 1000000L);
             redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime, ++count, 60);
-            log.info("遥测包星时重复+1ms，原来{},现在{}", accurateSatTime, DateUtil.formatAccurately(this.satelliteTime));
+            log.info("遥测包[{}]星时重复+1ms，原来[{}],现在[{}]", pkgId, accurateSatTime, DateUtil.formatAccurately(this.satelliteTime));
         }
     }
 }
