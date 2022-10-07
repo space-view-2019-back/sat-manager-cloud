@@ -83,6 +83,9 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /* 获取星时 */
         this.satelliteTime = parseSatelliteTime(this.satelliteTimeBin);
+        if (ObjectUtil.isNull(this.satelliteTime)) {
+            return new ArrayList<>();
+        }
 
         /* 包星时相同智能累加 */
         fixSatelliteTime();
@@ -291,6 +294,12 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                 .plusSeconds(second)
                 .plusNanos(millionSecond * 1000000)
                 .plusHours(8);
+
+        if (satelliteTime.isAfter(LocalDateTime.now().plusDays(1))) {
+            log.error("包数据星时错误{},已丢弃！", DateUtil.formatAccurately(satelliteTime));
+            return null;
+        }
+
         /* 将星时放入缓存 */
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satellite.getId())
