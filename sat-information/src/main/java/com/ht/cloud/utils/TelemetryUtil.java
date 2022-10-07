@@ -24,7 +24,7 @@ public class TelemetryUtil {
     }
 
     public static boolean isSuccessBinFrame(String frame, String reg) {
-        return RegexUtil.getMatcher(reg, HexUtil.hex2Bin(frame)).find();
+        return RegexUtil.test(frame, reg);
     }
 
 }
