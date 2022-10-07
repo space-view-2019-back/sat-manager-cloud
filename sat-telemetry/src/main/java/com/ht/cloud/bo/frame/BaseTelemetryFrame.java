@@ -10,7 +10,7 @@ import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -97,7 +97,7 @@ public abstract class BaseTelemetryFrame {
         /* 开始解析自定义遥测参数 */
         CountDownLatch countDownLatch = new CountDownLatch(customizedParams.size());
         customizedParams.forEach(param -> {
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(param.getHandleType())) {
                     countDownLatch.countDown();
                     return;

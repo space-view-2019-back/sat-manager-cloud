@@ -15,7 +15,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.TaskStatusEnum;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -345,7 +345,7 @@ public class TelemetryFrameController {
         }
 
         config.setFilePath(tempPath);
-        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFrameController.playBackByDat(config);
         });
         return CommonResponse.success();

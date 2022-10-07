@@ -15,7 +15,7 @@ import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -298,7 +298,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 遥测包解析 */
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         this.packages.forEach(pkg -> {
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 boolean delayed = pkg.getDelayFlag();
                 // 解析普通包
                 try {
