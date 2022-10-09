@@ -901,17 +901,11 @@ public class UserController {
         allPackages.forEach(item->{
             item.setTempPackageName(item.getPkgCode());
         });
-
-        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, user.getId()).in(BCustomizedParam::getSatelliteId, userSatList).list();
-        if(CollectionUtil.isNotEmpty(customizedParamList)) {
-            customizedParamList.forEach(item -> {
-                params.add(BParam.convertBCustomizedParam(item));
-            });
-            Set<Long> cusPckSet = customizedParamList.stream().map(item -> item.getCustomizedPackageId()).collect(Collectors.toSet());
-            customizedPackageService.lambdaQuery().eq(BCustomizedPackage::getUserId, user.getId()).in(BCustomizedPackage::getSatelliteId, userSatList)
-                    .or(CollectionUtil.isNotEmpty(cusPckSet), cus -> cus.in(BCustomizedPackage::getId, cusPckSet)).list().forEach(item -> {
+        Set<Long> cusPckSet = params.stream().filter(item-> ObjectUtil.isNotEmpty(item.getCustomizedParam())).map(item->Long.valueOf(item.getFromPackage())).collect(Collectors.toSet());
+        if (CollectionUtil.isNotEmpty(cusPckSet)) {
+            customizedPackageService.lambdaQuery().in(BCustomizedPackage::getId, cusPckSet).list().forEach(item -> {
                         allPackages.add(BPackage.convertBCustomizedPackage(item));
-                    });
+            });
         }
         if(isQueryGroup){
             List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(),userSatList);
@@ -923,7 +917,6 @@ public class UserController {
                 params.addAll(paramList);
             }
         }
-
         Map<Long, List<BParam>> satelliteParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         Map<Long, List<BPackage>> satellitePackageMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
 

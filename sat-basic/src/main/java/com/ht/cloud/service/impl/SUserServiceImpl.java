@@ -377,11 +377,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     .in(BParam::getId, paramIds)
                     .list());
         }
-        if (CollectionUtil.isNotEmpty(cusParamIds)) {
-            customizedParamService.lambdaQuery().in(BCustomizedParam::getId, cusParamIds).list().forEach(item -> {
-                retParamList.add(BParam.convertBCustomizedParam(item));
-            });
-        }
+        customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId,userId).or(CollectionUtil.isNotEmpty(cusParamIds),item->item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
+            retParamList.add(BParam.convertBCustomizedParam(item));
+        });
         return retParamList;
     }
 
