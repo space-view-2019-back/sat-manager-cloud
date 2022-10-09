@@ -92,6 +92,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                             }
                             if (srcFile.getSize() == dataFile.getFileLength()) {
                                 dataFile.addCount();
+                                log.info("{}文件校验中>>>>{}", srcFile.getName(), dataFile.getCheckCount());
                             } else {
                                 dataFile.clearCount(srcFile.getSize());
                             }
@@ -139,14 +140,17 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         log.info("文件重命名 {}==》》》{}",fileInfo.getName(),downFileName);
         String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileInfo.getName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + downFileName;
         File downFile = FileUtil.file(fileTarPath);
-        log.info("{} 下载目标文件#{}，下载至#{},文件最后更新时间 {}", ftpConfig.getName(), fileSrcPath, fileTarPath, DateUtil.formatByDefault(fileInfo.getTimestamp().getTime()));
+        log.info("FTP {} 下载目标文件#{}，下载至#{},文件最后更新时间 {}", ftpConfig.getName(), fileSrcPath, fileTarPath, DateUtil.formatByDefault(fileInfo.getTimestamp().getTime()));
         ftp.download(fileSrcPath, downFile);
-        generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
-        log.info("开始上传纸OBS");
-        //上传到OBS
-        HWOBSUtil.multipartUpload("data-transmission-raw-data", ftpConfig.getCopyPath() + "/" + downFileName, downFile);
-        log.info("上传OBS完成，移除本地文件 {}", downFile.getPath());
-        downFile.delete();
+        // 文件大小一致才认为下载完成
+        if(downFile.length() == fileInfo.getSize()){
+            generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
+            log.info("开始上传纸OBS");
+            //上传到OBS
+            HWOBSUtil.multipartUpload("data-transmission-raw-data", ftpConfig.getCopyPath() + "/" + downFileName, downFile);
+            log.info("上传OBS完成，移除本地文件 {}", downFile.getPath());
+            downFile.delete();
+        }
     }
 
     private boolean isDownload(FTPFile fileInfo, BFtpConfig ftpConfig) {
