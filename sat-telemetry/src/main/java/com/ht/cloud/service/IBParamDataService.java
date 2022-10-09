@@ -63,7 +63,7 @@ public interface IBParamDataService extends IService<BParamData> {
     List<BParamData> queryByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
 
     /**
-     * PG根据中count
+     * PG判断是否存在指定条件的数据
      *
      * @param satelliteId 星上id
      * @param paramIds    查询参数
@@ -72,27 +72,5 @@ public interface IBParamDataService extends IService<BParamData> {
      * @param startTime   数据开始时间
      * @param endTime     数据结束时间
      */
-    Integer count(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
-
-    /**
-     * PG根据星上时间count
-     *
-     * @param satelliteId 星上id
-     * @param paramIds    查询参数
-     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
-     * @param startTime   数据开始时间
-     * @param endTime     数据结束时间
-     */
-    Integer countBySatelliteTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
-
-    /**
-     * PG根据插入时间count
-     *
-     * @param satelliteId 星上id
-     * @param paramIds    查询参数
-     * @param delayFlag   延时标志，1-全部类型 2-实时遥测参数 3-延时遥测参数
-     * @param startTime   数据开始时间
-     * @param endTime     数据结束时间
-     */
-    Integer countByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+    Boolean exist(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
 }

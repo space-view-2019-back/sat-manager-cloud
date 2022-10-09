@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamDataMapper;
 import com.ht.cloud.entity.BParamData;
@@ -29,7 +30,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     public List<BParamData> combineQuery(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
         List<BParamData> paramDataList = new ArrayList<>();
         /* pg数据 */
-        if (this.count(satelliteId, paramIds, timeType, delayFlag, startTime, endTime) > 0) {
+        if (this.exist(satelliteId, paramIds, timeType, delayFlag, startTime, endTime)) {
             List<BParamData> pgData = this.query(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
             paramDataList.addAll(pgData);
         }
@@ -70,38 +71,27 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     }
 
     @Override
-    public Integer count(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
-        if (timeType == 1) {
-            return this.countBySatelliteTime(satelliteId, paramIds, delayFlag, startTime, endTime);
-        } else if (timeType == 2) {
-            return this.countByInsertTime(satelliteId, paramIds, delayFlag, startTime, endTime);
+    public Boolean exist(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
+        if (timeType != 1 && timeType != 2) {
+            throw new RuntimeException("timeType只能为1（星上时间）或2（插入时间）!");
         }
-        throw new RuntimeException("timeType只能为1（星上时间）或2（插入时间）!");
-    }
 
-    /**
-     * 根据星时查询
-     */
-    @Override
-    public Integer countBySatelliteTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
-        return this.lambdaQuery()
+        List<BParamData> dataList = null;
+        LambdaQueryChainWrapper<BParamData> chainWrapper = this.lambdaQuery()
+                .select(BParamData::getId)
                 .eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
                 .eq(delayFlag != 1, BParamData::getDelayFlag, delayFlag == 3)
-                .between(BParamData::getSatelliteTime, startTime, endTime)
-                .count();
-    }
-
-    /**
-     * 根据插入时间查询
-     */
-    @Override
-    public Integer countByInsertTime(Long satelliteId, Long[] paramIds, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
-        return this.lambdaQuery()
-                .eq(BParamData::getSatelliteId, satelliteId)
-                .in(BParamData::getParamId, paramIds)
-                .eq(delayFlag != 1, BParamData::getDelayFlag, delayFlag == 3)
-                .between(BParamData::getInsertTime, startTime, endTime)
-                .count();
+                .last("limit 1");
+        if (timeType == 1) {
+            dataList = chainWrapper
+                    .between(BParamData::getSatelliteTime, startTime, endTime)
+                    .list();
+        } else if (timeType == 2) {
+            dataList = chainWrapper
+                    .between(BParamData::getInsertTime, startTime, endTime)
+                    .list();
+        }
+        return dataList.size() > 0;
     }
 }
