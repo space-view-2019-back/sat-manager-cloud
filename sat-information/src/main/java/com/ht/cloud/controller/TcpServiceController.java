@@ -1,12 +1,26 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.NettyOperEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
@@ -20,16 +34,16 @@ import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IBProviderTcpService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.MarkdownUtil;
+import com.ht.cloud.utils.NumberUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @Slf4j
@@ -77,15 +91,15 @@ public class TcpServiceController {
         boolean isTestMode = ServiceUtil.util.isTest();
         if (data.getIsServer()) {
             int dbCount = providerTcpService.lambdaQuery().eq(BProviderTcp::getSatelliteId, data.getSatelliteId())
-                .eq(BProviderTcp::getProviderId, data.getProviderId()).eq(BProviderTcp::getHost, data.getHost())
-                .eq(BProviderTcp::getPort, data.getPort()).eq(BProviderTcp::getPort, data.getPort())
-                .eq(BProviderTcp::getIsServer, data.getIsServer())
+                .eq(BProviderTcp::getProviderId, data.getProviderId())
+                 .eq(BProviderTcp::getType, data.getType())
                 .eq(BProviderTcp::getIsTest, isTestMode)
                 .ne(ObjectUtil.isNotEmpty(data.getId()), BProviderTcp::getId, data.getId()).count();
             if (dbCount > 0) {
                 return CommonResponse.error("该配置已经存在，请检查");
             }
         }
+        data.setIsTest(isTestMode);
         //添加，自动连接服务
         if(ObjectUtil.isEmpty(data.getId())) {
             providerTcpService.save(data);
@@ -320,13 +334,5 @@ public class TcpServiceController {
         return CommonResponse.success();
     }
     
-    private Long count(JSONArray json, Integer num) {
-        Long sum = 0L;
-        for (int index = 0; index < json.size(); index++) {
-            if (num.equals(json.get(index))) {
-                sum++;
-            }
-        }
-        return sum;
-    }
+
 }

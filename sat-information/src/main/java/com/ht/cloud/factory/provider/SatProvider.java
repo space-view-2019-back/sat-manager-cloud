@@ -35,9 +35,7 @@ public class SatProvider extends BaseProvider {
         NettyMessage msg = new NettyMessage();
         msg.setTcpInfo(provider.getName() + " " + providerTcp.getName() + "【" + ProviderTcpTypeEnum.getEnum(providerTcp.getType()).getDesc() + "】");
         msg.getLogBuffer().append(msg.getTcpInfo());
-        if (null != satellite) {
-            msg.setSatelliteName(satellite.getCnName());
-        }
+        msg.setSatelliteName(satellite.getCnName());
         //直连遥测
         if (getIsSourceData()) {
             if (!hexData.equals(satelliteConfig.getHandleDetail())) {
@@ -58,39 +56,39 @@ public class SatProvider extends BaseProvider {
         }
         InformationTypeEnum typeEnum = InformationTypeEnum.getEnum(proInfo.getType());
         msg.setTypeEnum(typeEnum);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
+        msg.getLogBuffer().append(String.format(LOG_FMT, infoTypeConfig.getName(), infoTypeHex, typeEnum.getDesc()));
 
         String dataLengthHex = transBitValue(
                 StrUtil.subWithLength(hexData, dataLenthConfig.getCodeOffset(), dataLenthConfig.getCodeLength()));
         Integer dataLength = Integer.valueOf(dataLengthHex, 16);
         msg.setDataLength(dataLength);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, dataLenthConfig.getName(), dataLengthHex, dataLength));
+        msg.getLogBuffer().append(String.format(LOG_FMT, dataLenthConfig.getName(), dataLengthHex, dataLength));
 
 
         String sendTarHex =
                 transBitValue(StrUtil.subWithLength(hexData, sendTarConfig.getCodeOffset(), sendTarConfig.getCodeLength()));
         msg.setSendTar(sendTarHex);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, sendTarConfig.getName(), sendTarHex, sendTarHex));
+        msg.getLogBuffer().append(String.format(LOG_FMT, sendTarConfig.getName(), sendTarHex, sendTarHex));
 
 
         String sendSrcHex =
                 transBitValue(StrUtil.subWithLength(hexData, sendSrcConfig.getCodeOffset(), sendSrcConfig.getCodeLength()));
         msg.setSendSrc(sendSrcHex);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, sendSrcConfig.getName(), sendSrcHex, sendSrcHex));
+        msg.getLogBuffer().append(String.format(LOG_FMT, sendSrcConfig.getName(), sendSrcHex, sendSrcHex));
 
         String dateHex = transBitValue(StrUtil.subWithLength(hexData, dateConfig.getCodeOffset(), dateConfig.getCodeLength()));
         msg.setDate(dateHex);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, dateConfig.getName(), dateHex, dateHex));
+        msg.getLogBuffer().append(String.format(LOG_FMT, dateConfig.getName(), dateHex, dateHex));
 
 
         String timeHex = transBitValue(StrUtil.subWithLength(hexData, timeConfig.getCodeOffset(), timeConfig.getCodeLength()));
         msg.setTime(timeHex);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, timeConfig.getName(), timeHex, timeHex));
+        msg.getLogBuffer().append(String.format(LOG_FMT, timeConfig.getName(), timeHex, timeHex));
 
         String pckageSeqHex = transBitValue(
                 StrUtil.subWithLength(hexData, packageSeqConfig.getCodeOffset(), packageSeqConfig.getCodeLength()));
         msg.setPackageSeq(pckageSeqHex);
-        msg.getLogBuffer().append(String.format(LOG_FORMFAT, packageSeqConfig.getName(), pckageSeqHex, pckageSeqHex));
+        msg.getLogBuffer().append(String.format(LOG_FMT, packageSeqConfig.getName(), pckageSeqHex, pckageSeqHex));
         return msg;
     }
 
@@ -228,10 +226,17 @@ public class SatProvider extends BaseProvider {
     }
 
     private String getXorForHex(String telemetryHexData) {
-        Object keyObj = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString());
-        SecretKey keyInfo = JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
-        String xorInfo = CalculateUtil.xorForHex(telemetryHexData, keyInfo.getKey());
-        log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}", telemetryHexData, keyInfo.getKey(), xorInfo);
+        /**
+         * 没有指定密钥，使用自动生成的密钥
+         */
+        String useSecretKey = SECRECY_KEY;
+        if(StrUtil.isEmpty(useSecretKey)){
+            Object keyObj = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString());
+            SecretKey keyInfo = JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
+            useSecretKey = keyInfo.getKey();
+        }
+        String xorInfo = CalculateUtil.xorForHex(telemetryHexData, useSecretKey);
+        log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}", telemetryHexData, useSecretKey, xorInfo);
         return xorInfo;
     }
 
@@ -271,7 +276,7 @@ public class SatProvider extends BaseProvider {
                     if (providerConfig.getCodeLength() != -1) {
                         String valHex = StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(),
                                 providerConfig.getCodeLength());
-                        msg.getLogBuffer().append(String.format(LOG_FORMFAT, providerConfig.getName(), valHex, valHex));
+                        msg.getLogBuffer().append(String.format(LOG_FMT, providerConfig.getName(), valHex, valHex));
                     } else {
                         int telEndIndex = hexData.length() - providerConfig.getCodeOffset();
                         String telHexData = StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex);
@@ -294,7 +299,7 @@ public class SatProvider extends BaseProvider {
                 String hexAckData =
                         StrUtil.subWithLength(hexData, ackConfig.getCodeOffset(), ackConfig.getCodeLength());
                 msg.setSuccessAck("CC".equals(hexAckData));
-                msg.getLogBuffer().append(String.format(LOG_FORMFAT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
+                msg.getLogBuffer().append(String.format(LOG_FMT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
                 break;
 
             case DATA_TRANS:

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.ht.cloud.enums.TcpDataTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.apache.commons.lang3.StringUtils;
@@ -86,10 +87,21 @@ public class BProviderTcp implements Serializable {
      */
     private Boolean isServer;
 
+
     /**
-     * 自定义帧长度（需减去1ACFFC1D ），仅在直连下生效
+     *  数据协议类型
+     *      1. 直连
+     *      2. 直连 (加密） //这种暂时不支持
+     *      3. 运营商协议
+     *      4. 运营商协议（加密）
      */
-    private Integer frameLength;
+    private TcpDataTypeEnum dataType;
+
+
+    /**
+     *  数据协议类型处理
+     */
+    private String dataHandle;
 
     @TableField(exist = false)
     private BProvider provider;

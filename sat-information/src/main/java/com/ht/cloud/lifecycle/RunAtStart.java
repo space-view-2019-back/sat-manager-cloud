@@ -179,7 +179,7 @@ public class RunAtStart implements ApplicationRunner {
             if (redisService.hasKey(telemetryKey)) {
                 continue;
             }
-            BProviderTcp insTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), ServiceUtil.util.isTest());
+            BProviderTcp insTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), ServiceUtil.util.isTest());
             if (ObjectUtil.isEmpty(insTcpInfo)) {
                 log.error("{} 圈次未匹配到遥测TCP信息", telemetryPlan.getId());
                 continue;

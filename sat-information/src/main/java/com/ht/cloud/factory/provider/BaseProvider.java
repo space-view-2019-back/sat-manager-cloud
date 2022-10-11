@@ -18,6 +18,7 @@ import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.TcpDataTypeEnum;
 import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -39,7 +40,7 @@ public abstract class BaseProvider {
 
     protected Boolean isSourceData = false;
 
-    protected String LOG_FORMFAT = " %s = %s[%s] || ";
+    protected String LOG_FMT = " %s = %s[%s] || ",SECRECY_KEY = null;
 
     protected BSatellite satellite;
 
@@ -60,19 +61,28 @@ public abstract class BaseProvider {
     
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
+        //无需地面站封装，源数据格式
+        if(TcpDataTypeEnum.SOURCE.equals(providerTcp.getDataType())){
+            isSourceData = true;
+            if(StrUtil.isNotBlank(providerTcp.getDataHandle())){
+                String[] handleInfo=  providerTcp.getDataHandle().split("_");
+                Integer frameLength = Integer.valueOf(handleInfo[1]) - handleInfo[0].length()/2;
+                this.dataLenthConfig = BProviderFrameConfig.builder().codeOffset(0).codeLength(handleInfo[0].length()).handleDetail(String.valueOf(frameLength)).build();
+                this.satelliteConfig = BProviderFrameConfig.builder().handleDetail(handleInfo[0]).build();
+            }
+            return;
+        }else if(TcpDataTypeEnum.STATION_SECRECY.equals(providerTcp.getDataType())){
+            String[] handleInfo=  providerTcp.getDataHandle().split("_");
+            provider.setEncryptionType(providerTcp.getDataHandle());
+            if(handleInfo.length > 1){
+                SECRECY_KEY = handleInfo[1];
+            }
+        }
         Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
                 .sorted(Comparator.comparing(BProviderFrameConfig::getSort)).filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BProviderFrameConfig::getHandleType));
         dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
         satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
-        //无需地面站封装，源数据格式
-        if(CollectionUtil.isEmpty(handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()))) {
-            isSourceData = true;
-            if(ObjectUtil.isNotEmpty(providerTcp.getFrameLength())){
-                dataLenthConfig.setHandleDetail(providerTcp.getFrameLength().toString());
-            }
-            return;
-        }
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
         sendSrcConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SRC_MARK.getType()).get(0);
         sendTarConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TAR_MARK.getType()).get(0);
