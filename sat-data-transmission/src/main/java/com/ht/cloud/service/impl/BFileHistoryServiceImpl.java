@@ -68,7 +68,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 continue;
             }
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                redisService.set(redisLockKey, 1, 60 * 60);
+                redisService.set(redisLockKey, 1);
                 try {
                     Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     ftp.getClient().enterLocalPassiveMode();
