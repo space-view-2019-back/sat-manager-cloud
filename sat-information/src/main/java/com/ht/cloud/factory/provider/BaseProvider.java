@@ -73,7 +73,7 @@ public abstract class BaseProvider {
             return;
         }else if(TcpDataTypeEnum.STATION_SECRECY.equals(providerTcp.getDataType())){
             String[] handleInfo=  providerTcp.getDataHandle().split("_");
-            provider.setEncryptionType(providerTcp.getDataHandle());
+            provider.setEncryptionType(handleInfo[0]);
             if(handleInfo.length > 1){
                 SECRECY_KEY = handleInfo[1];
             }
