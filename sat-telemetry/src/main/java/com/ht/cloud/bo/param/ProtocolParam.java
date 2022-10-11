@@ -92,6 +92,29 @@ public class ProtocolParam {
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
+     * @param satellite       对应卫星
+     * @param param           遥测参数
+     * @param rawValue        参数源码值（hex）
+     * @param paramDataConfig 生成BParamData对象的配置
+     */
+    public static ProtocolParam make(BSatellite satellite, BParam param, String rawValue, ParamDataConfig paramDataConfig) throws Exception {
+        /* 构造ProtocolParam */
+        ProtocolParam protocolParam = new ProtocolParam();
+        protocolParam.setRawValue(rawValue);
+        protocolParam.setParaValueType(param.getParaValueType());
+        protocolParam.setRawValueType(param.getRawValueType());
+        protocolParam.setProcId(param.getProcId());
+        protocolParam.setProcDesc(param.getProcDesc());
+        protocolParam.setParaUnit(param.getParaUnit());
+        protocolParam.setParam(param);
+        protocolParam.setSatellite(satellite);
+        protocolParam.setParamDataConfig(paramDataConfig);
+        return protocolParam;
+    }
+
+    /**
+     * 构建根据解析协议解析的遥测参数对象
+     *
      * @param satellite         对应卫星
      * @param customizedParam   用户自定义解析参数
      * @param packageData       遥测包数据
