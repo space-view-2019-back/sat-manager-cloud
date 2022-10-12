@@ -150,10 +150,15 @@ public class RunAtStart implements ApplicationRunner {
         LocalDateTime start = null, end = null;
         Integer periodNum = null;
         LocalDateTime taskStartTime = null;
+        String dingMsgFmt = "数传文件:%s,%s到%s未匹配到数传记录,请留意！！！";
+        String dingMsg = null;
+
         /*国标类型的数传文件格式，需要用圈号去匹配时间 */
         if(fileName.matches(".*.R0.dat")){
             periodNum =  Integer.valueOf(fileInfo[2]);
             taskStartTime = LocalDateTime.now();
+            dingMsgFmt = "数传文件:%s,圈号【%s】未匹配到数传记录,请留意！！！";
+            dingMsg = String.format(dingMsgFmt, fileName,periodNum);
         }else{
             String bitMark = fileInfo[1];
             taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
@@ -174,18 +179,16 @@ public class RunAtStart implements ApplicationRunner {
             }
             start = taskStartTime.minusMinutes(threshold);
             end = taskStartTime.plusMinutes(threshold);
+            dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));
         }
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
                 .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
-                .eq(BDataTransmissionTask::getDatFileParseFlag, 0)
                 .eq(ObjectUtil.isNotNull(periodNum),BDataTransmissionTask::getPeriodNum,periodNum)
                 .between(ObjectUtil.isNotNull(start),BDataTransmissionTask::getScheduledStartTime, start, end)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
-            String dingMsgFmt = "数传文件:%s,%s到%s未匹配到数传记录,请留意！！！";
-            String dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));
             log.error(dingMsg);
             DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName() + " " + DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
                     dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
