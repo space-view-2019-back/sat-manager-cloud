@@ -292,12 +292,31 @@ public class TaskPlanController {
 
 
         /* 同站点是否与测控圈次存在时间冲突 */
-        List<BTelemetryPlan> conflictingPlans = this.telemetryPlanService.lambdaQuery()
-                .eq(BTelemetryPlan::getSendStationId, stationId)
+        List<BTelemetryPlan> conflictingPlans = new ArrayList<>();
+        List<BTelemetryPlan> adjacentPlans = this.telemetryPlanService.lambdaQuery()
                 .and(i -> i.between(BTelemetryPlan::getScheduledEndTime, planedStartTime, planedEndTime)
                         .or(i1 -> i1.between(BTelemetryPlan::getScheduledStartTime, planedStartTime, planedEndTime))
                         .or(i2 -> i2.le(BTelemetryPlan::getScheduledStartTime, planedStartTime).ge(BTelemetryPlan::getScheduledEndTime, planedEndTime)))
                 .list();
+        adjacentPlans.forEach(telemetryPlan -> {
+            String mergeDetail = telemetryPlan.getMergeDetail();
+            if (ObjectUtil.isNull(mergeDetail)) {
+                // 普通任务
+                if (stationId.equals(telemetryPlan.getSendStationId()) ||
+                        stationId.equals(telemetryPlan.getReceiveStationId())) {
+                    conflictingPlans.add(telemetryPlan);
+                }
+            } else {
+                // 合并圈次任务
+                List<BTelemetryPlan> mergePlans = JacksonUtil.jsonToList(mergeDetail, BTelemetryPlan.class);
+                mergePlans.forEach(mergePlan -> {
+                    if (stationId.equals(mergePlan.getSendStationId()) ||
+                            stationId.equals(mergePlan.getReceiveStationId())) {
+                        conflictingPlans.add(telemetryPlan);
+                    }
+                });
+            }
+        });
         if (CollectionUtil.isNotEmpty(conflictingPlans)) {
             conflictResult.setIsConflicting(true);
             conflictResult.setTelemetryPlans(conflictingPlans);

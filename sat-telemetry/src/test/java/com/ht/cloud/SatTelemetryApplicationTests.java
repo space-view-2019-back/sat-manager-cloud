@@ -10,15 +10,13 @@ import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.orbit.GPSData;
 import com.ht.cloud.bo.orbit.OrbitElement;
 import com.ht.cloud.bo.orbit.OrbitParam;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
-import com.ht.cloud.entity.BCustomizedParam;
-import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -81,6 +79,27 @@ public class SatTelemetryApplicationTests {
     private IBSatelliteService satelliteService;
 
     protected AviatorEvaluatorInstance instance = AviatorEvaluator.newInstance();
+
+    @Test
+    public void testUnpackParam() throws Exception {
+        Long satelliteId = 15L;
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        BParam param = paramService.lambdaQuery()
+                .eq(BParam::getSatelliteId, satelliteId)
+                .eq(BParam::getParaCode, "AD052")
+                .one();
+
+        TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(1L, LocalDateTime.now(), false, false, true, false);
+        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                false, LocalDateTime.now(), telemetryParseConfig,
+                BParamData.SaveDataSource.POSTGRE_SQL
+        );
+
+        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, "B5", paramDataConfig);
+        BParamData paramData = protocolParam.unpack();
+        System.out.println();
+
+    }
 
     @Test
     public void testUnpackFrame() {

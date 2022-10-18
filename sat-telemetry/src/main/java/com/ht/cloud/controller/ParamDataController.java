@@ -11,6 +11,7 @@ import cn.hutool.poi.excel.StyleSet;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
@@ -222,7 +223,13 @@ public class ParamDataController {
             /* 根据星时与参数名去重 */
             List<BParamData> distinctParamDatas = new ArrayList<>();
             paramDatas.stream()
-                    .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getSatelliteTime())))
+                    .filter(distinctByKey(o -> {
+                        String distinctKey = o.getParamId() + "_";
+                        if (accurateSatelliteTime) {
+                            return distinctKey + DateUtil.formatAccurately(o.getSatelliteTime());
+                        }
+                        return distinctKey + DateUtil.formatByDefault(o.getSatelliteTime());
+                    }))
                     .forEach(distinctParamDatas::add);
             paramDatas = distinctParamDatas;
 
@@ -921,7 +928,7 @@ public class ParamDataController {
         /**
          * 查询时间范围
          */
-        @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
         private LocalDateTime[] searchTimeRange;
 
         /**
