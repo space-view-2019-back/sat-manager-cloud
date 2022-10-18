@@ -3,14 +3,13 @@ package com.ht.cloud.netty.handler.instruction;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
-import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
+import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.NettyMessage;
-
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -20,21 +19,21 @@ public class BaseInstructionHandler extends BaseHandler {
 
     private NettyServer server;
     
-    public BaseInstructionHandler(BaseClient client) {
+    public BaseInstructionHandler(NettyClient client) {
         super(client);
     }
 
     public BaseInstructionHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
         this.server = server;
-        NettyClientFactory.putClient(providerTcp.getId(), new BaseInstructionClient(providerTcp));
+        NettyClientFactory.putClient(providerTcp.getId(), new NettyClient(providerTcp));
     }
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
         /*只处理指令应答*/
         if (InformationTypeEnum.ACK.equals(msg.getTypeEnum())) {
-            client.stationAck(msg.isSuccessAck());
+            client.stationAck(msg.isSuccessAck(),msg.getSatellite().getId());
         }
         /* 防内存泄露 手动释放 */
         ReferenceCountUtil.release(msg);
@@ -50,7 +49,7 @@ public class BaseInstructionHandler extends BaseHandler {
                 log.info("{}  断线重连",this.handlerDesc);
                 // 从redis 里获取对于的值
                 String checkKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOG, this.handlerDesc);
-                ServiceUtil.util.redisService.set(checkKey, true);
+                ServiceUtil.instance.getRedisService().set(checkKey, true);
                 this.client.reconnect();
                 this.timeCount = 0;
             }
@@ -64,9 +63,10 @@ public class BaseInstructionHandler extends BaseHandler {
     
     @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        if (client.getProviderTcp().getIsServer() && client.isInstructionSendServer()) {
+        if (client.getProviderTcp().getIsServer()
+                && ProviderTcpTypeEnum.SEND_INSTRUCTION.equals(client.getProviderTcp().getType())) {
             String clientName = ctx.channel().remoteAddress().toString();
-            log.info("{} 连接{} ->{}指令发送",clientName,client.getProvider().getEnName(),client.getProviderTcp().getSatellite().getEnName());
+            log.info("{} 连接{} 指令发送",clientName,client.getProvider().getEnName());
             server.setChannel(clientName,ctx.channel());
             super.channelActive(ctx);
         }

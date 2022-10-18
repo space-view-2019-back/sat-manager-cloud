@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -27,7 +26,6 @@ import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.Getter;
 
@@ -42,7 +40,10 @@ public abstract class BaseProvider {
 
     protected String LOG_FMT = " %s = %s[%s] || ",SECRECY_KEY = null;
 
-    protected BSatellite satellite;
+    /**
+     * 来源信息映射卫星，做来源过滤
+     */
+    protected Map<String,BSatellite>  satelliteMap;
 
     /* 供应商数据解析基本配置 */
     protected BProviderFrameConfig satelliteConfig;     // 卫星标识配置
@@ -52,7 +53,7 @@ public abstract class BaseProvider {
     protected BProviderFrameConfig packageSeqConfig;    // 包序号配置
     protected BProviderFrameConfig dateConfig;          // 日期配置
     protected BProviderFrameConfig timeConfig;          // 时间配置
-    protected BProviderFrameConfig dataLenthConfig;     // 数据域长度配置
+    protected BProviderFrameConfig dataLengthConfig;     // 数据域长度配置
     protected BProviderFrameConfig reserveConfig;       //预留字段
 
     protected Map<String, ProviderInfoType> hexInfoTypeMap = new HashMap<>();   // 十六进制信息类别对应的处理方法
@@ -67,7 +68,7 @@ public abstract class BaseProvider {
             if(StrUtil.isNotBlank(providerTcp.getDataHandle())){
                 String[] handleInfo=  providerTcp.getDataHandle().split("_");
                 Integer frameLength = Integer.valueOf(handleInfo[1]) - handleInfo[0].length()/2;
-                this.dataLenthConfig = BProviderFrameConfig.builder().codeOffset(0).codeLength(handleInfo[0].length()).handleDetail(String.valueOf(frameLength)).build();
+                this.dataLengthConfig = BProviderFrameConfig.builder().codeOffset(0).codeLength(handleInfo[0].length()).handleDetail(String.valueOf(frameLength)).build();
                 this.satelliteConfig = BProviderFrameConfig.builder().handleDetail(handleInfo[0]).build();
             }
             return;
@@ -78,10 +79,10 @@ public abstract class BaseProvider {
                 SECRECY_KEY = handleInfo[1];
             }
         }
-        Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.util.providerFrameConfigService.getConfig(provider).stream()
+        Map<Integer, List<BProviderFrameConfig>> handleTypeProviderFrameConfigMap = ServiceUtil.instance.getProviderFrameConfigService().getConfig(provider).stream()
                 .sorted(Comparator.comparing(BProviderFrameConfig::getSort)).filter(e -> e.getHandleType() != null)
                 .collect(Collectors.groupingBy(BProviderFrameConfig::getHandleType));
-        dataLenthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
+        dataLengthConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATA_LENGTH.getType()).get(0);
         satelliteConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SATELLITE_MARK.getType()).get(0);
         infoTypeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.INFORMATION_TYPE.getType()).get(0);
         sendSrcConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.SRC_MARK.getType()).get(0);
@@ -105,15 +106,22 @@ public abstract class BaseProvider {
         }
     }
 
+    public  void initSatelliteMapMap(){
+        this.satelliteMap = new HashMap<>();
+        providerTcp.getSatelliteSet().forEach(item->{
+            satelliteMap.put(getCatalogNumber(item),item);
+        });
+    }
+
     /**
      * 生成遥测格式
      */
-    public abstract InstructionData generateTelemetryInstructionData(String sendData);
+    public abstract InstructionData generateInstructionData(String sendData,BSatellite satellite);
 
     /**
      * 生成心跳格式
      */
-    public abstract String generateHeartBeatData();
+    public abstract String generateHeartBeatData(BSatellite satellite);
     
     /**
      * 解析数据
@@ -123,20 +131,17 @@ public abstract class BaseProvider {
     /**
      * 生成应答格式
      */
-    public abstract String generateAckData();
+    public abstract String generateAckData(BSatellite satellite);
 
     public BProviderFrameConfig getSatelliteConfig() {
         return this.satelliteConfig;
     }
 
-    public BSatellite getSatellite(BSatellite satellite) {
-        return this.satellite;
-    }
 
     protected Long getPackageSequence() {
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_PACKAGE_SEQUENCE,
             getProvider().getEnName());
-        Long pckSeq = ServiceUtil.util.redisService.incr(redisKey, 1);
+        Long pckSeq = ServiceUtil.instance.getRedisService().incr(redisKey, 1);
         return CalculateUtil.circleAdd(pckSeq, 0, Long.valueOf(packageSeqConfig.getHandleDetail()));
     }
 
@@ -170,21 +175,19 @@ public abstract class BaseProvider {
         return val;
     }
 
-    public abstract String generateTelemetryDemoData(String telemetryData);
+    public abstract String generateTelemetryDemoData(String telemetryData,BSatellite satellite);
     
-    public abstract String getPramaValHex(String pramaVal);
-
-    public String getCatalogNumber() {
-        return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(providerTcp.getSatellite().getStationCatalogNumber())),
+    public String getCatalogNumber(BSatellite satellite) {
+        if(isSourceData){
+            return StrUtil.EMPTY;
+        }
+        return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(satellite.getStationCatalogNumber())),
             getSatelliteConfig().getCodeLength());
     }
-    
-    public String getSatHex() {
-        return transBitValue(getCatalogNumber());
-    }
+
     
     public abstract  void parseDataContent(String headData, NettyMessage msg,String hexData);
 
-    public abstract String generateTransData(String frameData);
+    public abstract String generateTransData(String frameData,BSatellite satellite);
 
 }

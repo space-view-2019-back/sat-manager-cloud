@@ -1,5 +1,8 @@
 package com.ht.cloud.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -14,15 +17,18 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ProviderTcpTypeEnum {
 
-    RECEIVE_TELEMETRY(1, "接收遥测帧"), 
-    SEND_INSTRUCTION(2, "发送指令"),
-    RECEIVE_DATA(3, "实时数传接收"),
+    RECEIVE_TELEMETRY(1, "遥测参数"),
+    SEND_INSTRUCTION(2, "指令"),
+    RECEIVE_DATA_TRANS(3, "实时数传"),
     WEBSOCKET(4, "WebSocket"),
     TEST_DATA(9, "测试服务端"),;
 
+    @JsonValue
+    @EnumValue
     private Integer type;
     private String desc;
 
+    @JsonCreator
     public static ProviderTcpTypeEnum getEnum(Integer type) {
         ProviderTcpTypeEnum[] enums = ProviderTcpTypeEnum.values();
         for (ProviderTcpTypeEnum temp : enums) {

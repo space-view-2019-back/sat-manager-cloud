@@ -6,14 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BProviderFrameConfigMapper;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
 
 /**
  * <p>

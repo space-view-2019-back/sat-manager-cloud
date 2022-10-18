@@ -1,11 +1,13 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.thread.TelemetryDataThread;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -25,64 +27,81 @@ import java.util.Map;
 public class ServiceUtil {
 
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil util;
+    public static ServiceUtil instance;
 
     @Autowired
-    public IBTelemetryPlanService telemetryPlanService;
+    private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
-    public IBSatelliteService satelliteService;
+    private IBSatelliteService satelliteService;
 
     @Autowired
-    public IDEnumerateService enumerateService;
+    private IDEnumerateService enumerateService;
 
     @Autowired
-    public ISDingTalkLogService dingTalkLogService;
+    private ISDingTalkLogService dingTalkLogService;
 
     @Autowired
-    public IRedisService redisService;
+    private IRedisService redisService;
 
     @Autowired
-    public IBProviderFrameConfigService providerFrameConfigService;
+    private IBProviderFrameConfigService providerFrameConfigService;
 
     @Autowired
-    public IBProviderTcpService providerTcpService;
+    private IBProviderTcpService providerTcpService;
 
     @Autowired
-    public IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+    private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
     @Autowired
-    public IBStationService stationService;
+    private IBStationService stationService;
+
+    @Autowired
+    private IBSecretkeyService secretkeyService;
 
     /*===================MQ 服务调用==========================*/
     @Autowired
-    public RocketMQService rocketMQService;
+    private RocketMQService rocketMQService;
 
     /*===================open feign 服务调用==========================*/
     @Autowired
-    public SatBasicFeignService satBasicFeignService;
+    private SatBasicFeignService satBasicFeignService;
 
     @Autowired
-    public SatTelemetryFeignService satTelemetryFeignService;
+    private SatTelemetryFeignService satTelemetryFeignService;
 
     @Autowired
-    public SatHealthMonitorFeignService satHealthMonitorFeignService;
+    private SatHealthMonitorFeignService satHealthMonitorFeignService;
 
     @Autowired
-    public IBDataTransmissionTaskService dataTransmissionTaskService;
+    private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     /**
      * 主要用于缓存TCP列表，做卫星离境检查
      */
     private Map<Long, BProviderTcp> tcpInfoMap = new HashMap<>();
 
+
+    private Long dataReceiveDelay;
+
+    /**
+     * 卫星遥测线程缓存
+     */
+    private Map<Long, TelemetryDataThread> telemetryThreadCache = new HashMap<>();
+
     @PostConstruct
     public void init() {
-        util = this;
+        instance = this;
     }
 
     public Boolean isTest() {
         DEnumerate demoEnum = enumerateService.getEntityByCache("IsTestMode");
         return "1".equals(demoEnum.getValue());
     }
+
+    public void initDataReceiveDelay() {
+        DEnumerate enumCfg = enumerateService.getEntityByCache("DATA_RECEIVE_DELAY");
+        this.dataReceiveDelay = ObjectUtil.isNotEmpty(enumCfg)?Long.valueOf(enumCfg.getValue()):5L;
+    }
+
 }

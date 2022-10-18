@@ -3,7 +3,7 @@ package com.ht.cloud.factory.netty;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.ht.cloud.netty.client.BaseClient;
+import com.ht.cloud.netty.client.NettyClient;
 
 /**
  * 指令工厂，用于存放当前所有TCP遥测接收客户端
@@ -16,19 +16,19 @@ import com.ht.cloud.netty.client.BaseClient;
 public class NettyClientFactory {
     
     
-    public static void putClient(Long tcpId,BaseClient client) {
+    public static void putClient(Long tcpId, NettyClient client) {
         getClientInstance().put(tcpId, client);
     }
     
-    public static BaseClient getClient(Long tcpId) {
+    public static NettyClient getClient(Long tcpId) {
         return  getClientInstance().get(tcpId);
     }
     
-    public static BaseClient removeClient(Long tcpId) {
+    public static NettyClient removeClient(Long tcpId) {
         return  getClientInstance().remove(tcpId);
     }
     
-    public static Map<Long, BaseClient> getClientInstance() {
+    public static Map<Long, NettyClient> getClientInstance() {
         return ReceiveClient.INSTANCE.getInstance();
     }
 
@@ -38,13 +38,13 @@ public class NettyClientFactory {
          */
         INSTANCE;
 
-        private ConcurrentHashMap<Long, BaseClient> singleton;
+        private ConcurrentHashMap<Long, NettyClient> singleton;
 
         ReceiveClient() {
-            singleton = new ConcurrentHashMap<Long, BaseClient>();
+            singleton = new ConcurrentHashMap<Long, NettyClient>();
         }
 
-        private ConcurrentHashMap<Long, BaseClient> getInstance() {
+        private ConcurrentHashMap<Long, NettyClient> getInstance() {
             return singleton;
         }
     }

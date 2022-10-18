@@ -46,7 +46,7 @@ public class DingTalkUtil {
 	//获取token,每两小时失效
 	private static String getToken(BDingTalkRobot robot) {
 	    String riedsKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN, robot.getId());
-	    Object keyObj =  ServiceUtil.util.redisService.get(riedsKey);
+	    Object keyObj =  ServiceUtil.instance.getRedisService().get(riedsKey);
 	    if(ObjectUtil.isNotEmpty(keyObj)){
 	        return keyObj.toString();
 	    }
@@ -61,7 +61,7 @@ public class DingTalkUtil {
 			JSONObject json = JSON.parseObject(rsp.getBody());
 			String token = json.getString("access_token");
 			//90 min
-			ServiceUtil.util.redisService.set(riedsKey, token, 5400);
+			ServiceUtil.instance.getRedisService().set(riedsKey, token, 5400);
 			return token;
 		} catch (ApiException e) {
 			e.printStackTrace();

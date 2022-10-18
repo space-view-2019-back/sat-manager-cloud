@@ -47,7 +47,7 @@ public class DataTransmissionController {
 
     @Autowired
     private IDEnumerateService enumerateService;
-    
+
     @Autowired
     private IBStationService stationService;
 
@@ -132,7 +132,7 @@ public class DataTransmissionController {
         String title = sat.getCnName() + "【数传任务统计】";
         title = MarkdownUtil.generateBoldContent(title);
         DingTalkMessage dingMsg = new DingTalkMessage(dbData.getSatelliteId(), title, msgContent.toString(), DingTalkLogEnum.DATA_TRANS_SUMMARY.getValue());
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
+        ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
         log.info("数传#{}，钉钉信息已生成...并推送至MQ", dataTransmissionId);
         return CommonResponse.success();
     }

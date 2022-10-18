@@ -73,12 +73,6 @@ public class RobotHelperUtil {
                 }
             }
         }
-        /* if (AT_ALL.equals(robot.getLevel())) {
-            // @all
-            OapiRobotSendRequest.At at = new OapiRobotSendRequest.At();
-            at.setIsAtAll(true);
-            request.setAt(at);
-        }*/
         OapiRobotSendRequest.Markdown markdown = new OapiRobotSendRequest.Markdown();
         markdown.setTitle(msg.getTitle());
         markdown.setText(markdownText.toString());
@@ -92,14 +86,13 @@ public class RobotHelperUtil {
         }
         /* 记录钉钉消息 */
         Boolean isSendSuccess = (null != response && response.isSuccess());
-        SDingTalkLog ety = ServiceUtil.util.dingTalkLogService.save(DingTalkLogEnum.getEntityByCode(msg.getType()),
+        SDingTalkLog ety = ServiceUtil.instance.getDingTalkLogService().save(DingTalkLogEnum.getEntityByCode(msg.getType()),
             msg.getTitle(), markdownText.toString(), client.getRequestUrl(), robot.getSatelliteId(),robot.getId(), isSendSuccess);
 
         // 推送至日志MQ,清除信息
         SServiceLog log =
             ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_DING_TALK_PUSH, ety, null, msg.getSatelliteId());
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
-
+        ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return isSendSuccess;
     }
 

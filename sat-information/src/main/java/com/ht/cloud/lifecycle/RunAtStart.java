@@ -10,23 +10,19 @@ import com.ht.cloud.bo.StationInfo;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.NettyClientFactory;
-import com.ht.cloud.netty.client.BaseClient;
-import com.ht.cloud.netty.client.instruction.BaseInstructionClient;
-import com.ht.cloud.netty.client.receive.BaseReceiveClient;
+import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -82,14 +78,13 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        boolean isTestMode = ServiceUtil.util.isTest();
         this.clearLinkStatus();
-        this.runNettyClientFactory(isTestMode);
-        this.runNettyServerFactory(isTestMode);
-        this.runWebSocketServerFactory(isTestMode);
+        this.runNettyClientFactory();
+        this.runNettyServerFactory();
+        this.runWebSocketServerFactory();
         handleTransData();
+        ServiceUtil.instance.initDataReceiveDelay();
         satelliteList = satelliteService.lambdaQuery().list();
-
         /*定时每秒扫描地面站状态*/
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {
@@ -108,7 +103,7 @@ public class RunAtStart implements ApplicationRunner {
         long batchMaxSize = 1500;
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {
-                Map<Object, Object> dataTransMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
+                Map<Object, Object> dataTransMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
                 if (CollectionUtil.isNotEmpty(dataTransMap)) {
                     int mapSize = dataTransMap.size();
                     dataTransMap.forEach((satId, taskId) -> {
@@ -141,7 +136,7 @@ public class RunAtStart implements ApplicationRunner {
                 redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satId.toString());
             }
             log.info(">>>>正在通知MQ处理实时数传..{}条", operateSize);
-            ServiceUtil.util.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satId.toString()), transDataList);
+            ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satId.toString()), transDataList);
             redisService.ltrim(redisKey, operateSize);
         }
     }
@@ -179,28 +174,8 @@ public class RunAtStart implements ApplicationRunner {
             if (redisService.hasKey(telemetryKey)) {
                 continue;
             }
-            BProviderTcp insTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), ServiceUtil.util.isTest());
-            if (ObjectUtil.isEmpty(insTcpInfo)) {
-                log.error("{} 圈次未匹配到遥测TCP信息", telemetryPlan.getId());
-                continue;
-            }
-            // 匹配对应的卫星指令发送服务
-            BaseClient insClientInfo = NettyClientFactory.getClient(insTcpInfo.getId());
-            // 断线重连,避免重复重连
-            if (null != insClientInfo && !insClientInfo.isJobConnect()) {
-                //发送卫星即将入境消息
-                //sendDingTalkMsg(telemetryPlan);
-                log.info("圈次ID{} 即将入境【{}】，【@遥控@】重新链接", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
-                insClientInfo.jobConnect();
-            }
-            BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), ServiceUtil.util.isTest());
-            // 匹配对应的卫星遥测服务
-            BaseClient recClientInfo = NettyClientFactory.getClient(recTcpInfo.getId());
-            //断线重连,避免重复重连
-            if (null != recClientInfo && !recClientInfo.isJobConnect()) {
-                log.info("圈次ID{} 即将入境，【@遥测@】重新链接", telemetryPlan.getId());
-                recClientInfo.jobConnect();
-            }
+            reConnect(telemetryPlan,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+            reConnect(telemetryPlan,ProviderTcpTypeEnum.SEND_INSTRUCTION);
         }
         ThreadUtil.safeSleep(1000);
         /* 查询已过计划时间，未入境的圈次 */
@@ -211,35 +186,23 @@ public class RunAtStart implements ApplicationRunner {
             if (redisService.hasKey(telemetryKey)) {
                 continue;
             }
-            BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), 1, ServiceUtil.util.isTest());
-            if (ObjectUtil.isEmpty(recTcpInfo)) {
-                log.error("{} 圈次未匹配到指令TCP信息", telemetryPlan.getId());
-                continue;
-            }
-            // 匹配对应的卫星遥测服务
-            BaseClient recClientInfo = NettyClientFactory.getClient(recTcpInfo.getId());
-            // 断线重连
-            if (null != recClientInfo) {
-                log.info("圈次ID{} 过时{} 未入境，【@遥测@】重新链接", telemetryPlan.getId(), telemetryPlan.getScheduledStartTime());
-                recClientInfo.jobConnect();
-            }
+            reConnect(telemetryPlan,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
         }
     }
 
-    /**
-     * 校验卫星是否结束遥测接收
-     */
-    @Scheduled(cron = "0/5 * * * * ?")
-    public void validateSatelliteReceiveFinish() {
-        validateSatelliteStatus(1);
-    }
-
-    /**
-     * 校验卫星离境
-     */
-    @Scheduled(cron = "0/10 * * * * ?")
-    public void validateSatelliteExit() {
-        validateSatelliteStatus(0);
+    private void reConnect(BTelemetryPlan telemetryPlan,ProviderTcpTypeEnum tcpTypeEnum){
+        BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), tcpTypeEnum);
+        if (ObjectUtil.isEmpty(recTcpInfo)) {
+            log.error("{} 圈次未匹配到【{}】配置信息",tcpTypeEnum.getDesc(),telemetryPlan.getId());
+            return;
+        }
+        // 匹配对应的卫星遥测服务
+        NettyClient recClientInfo = NettyClientFactory.getClient(recTcpInfo.getId());
+        // 断线重连
+        if (null != recClientInfo) {
+            log.info("圈次ID{} 过时{} 未入境，【@{}@】重新链接", telemetryPlan.getId(),tcpTypeEnum.getDesc(),telemetryPlan.getScheduledStartTime());
+            recClientInfo.reconnect();
+        }
     }
 
     private String STATION_PORP_MSG = "圈次：%s, 遥控站点【%s】已经超过(%s 秒),未接收到遥测信息,建议切站至【%s】 !!!";
@@ -249,14 +212,9 @@ public class RunAtStart implements ApplicationRunner {
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
         Object telemetryIdObj = redisService.get(telemetryKey);
         if (ObjectUtil.isNotEmpty(telemetryIdObj)) {
-            //遥测中断，不进行切站提示判断
-            String satEndKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, satellite.getEnName());
-            if (null == redisService.hGet(satEndKey, SatInfoGlobalConstant.START)) {
-                return;
-            }
             /*拿到当前圈次接收遥测的站点*/
             String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, telemetryIdObj.toString());
-            Map<Object, Object> satInfoMap = ServiceUtil.util.redisService.hGetAll(tStaKey);
+            Map<Object, Object> satInfoMap = redisService.hGetAll(tStaKey);
             /*遥测站点接收数大于1*/
             if (ObjectUtil.isNotEmpty(satInfoMap) && satInfoMap.keySet().size() > 1) {
                 /* 拿到指令发送站点 */
@@ -304,14 +262,13 @@ public class RunAtStart implements ApplicationRunner {
                             // 推送给发令权限相关人员
                             WebSocketMessage msgInfo =
                                     new WebSocketMessage(WebSocketPushEnum.USER, userService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
-                            ServiceUtil.util.rocketMQService
+                            ServiceUtil.instance.getRocketMQService()
                                     .asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
                             /*标记已经推送提示,避免重复提示 */
                             satInfo.setAlreadyPushMsg(true);
                             redisService.hSet(tStaKey, satInfo.getBitMark(), JacksonUtil.toJsonString(satInfo));
                         }
                     }
-
                 } else {
                     //指令站点，没有收到遥测,写入最近的时间
                     StationInfo satInfo = new StationInfo(sendStation, now);
@@ -322,43 +279,13 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void validateSatelliteStatus(int type) {
-        for (BProviderTcp bProviderTcp : ServiceUtil.util.getTcpInfoMap().values()) {
-            if (ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(bProviderTcp.getType())) {
-                String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
-                if (!redisService.hasKey(receiveKey)) {
-                    //多供应商推一颗星，只能保证只有一个实体发送出入境信息
-                    String markKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK, bProviderTcp.getSatelliteId());
-                    Object markObj = redisService.get(markKey);
-                    if (ObjectUtils.isNotEmpty(markObj) && bProviderTcp.getId().equals(Long.valueOf(markObj.toString()))) {
-                        if (type == 0) {
-                            satelliteService.validateSatelliteExit(bProviderTcp);
-                        } else {
-                            satelliteService.receiveFinish(bProviderTcp);
-                        }
-                    }
-                }
-            } else if (ProviderTcpTypeEnum.RECEIVE_DATA.getType().equals(bProviderTcp.getType())) {
-                String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_DATA_TRANS_PROVIDER_SATELLITE, bProviderTcp.getProvider().getEnName(), bProviderTcp.getSatellite().getEnName());
-                if (!redisService.hasKey(receiveKey)) {
-                    if (type == 0) {
-                        satelliteService.validateSatelliteExitByDataTrans(bProviderTcp);
-                    } else {
-                        satelliteService.receiveFinishByDataTrans(bProviderTcp);
-                    }
-                }
-            }
-        }
-    }
-
-    private void runNettyClientFactory(boolean isTestMode) {
-
+    private void runNettyClientFactory() {
         List<BProviderTcp> sendInstructionlist =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), isTestMode, false);
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION, false);
         List<BProviderTcp> receiveTelemetryList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), isTestMode, false);
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, false);
         List<BProviderTcp> receiveDataTransList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA.getType(), isTestMode, false);
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false);
         receiveDataTransList = receiveDataTransList.stream()
                 .filter(e -> e.getSatelliteId() != 8L)
                 .collect(Collectors.toList());
@@ -373,8 +300,7 @@ public class RunAtStart implements ApplicationRunner {
                 unRunServerSize = receiveTelemetryList.size() % satInformationServerSzie, currentRunServerSize = 0;
         // 从redis获取缓存
         for (BProviderTcp receiveClientInfo : receiveTelemetryList) {
-            String redisKey =
-                    String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getName());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getName());
             // 已经完成分配的服务,但是含有未完成分配的服务
             if (currentRunServerSize < needRunServerSize
                     || (needRunServerSize.equals(currentRunServerSize) && unRunServerSize != 0)) {
@@ -385,29 +311,27 @@ public class RunAtStart implements ApplicationRunner {
                     log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
                     redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
-                    ServiceUtil.util.getTcpInfoMap().put(receiveClientInfo.getId(), receiveClientInfo);
                     List<BProviderTcp> finalReceiveDataTransList = receiveDataTransList;
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         clearProviderTcpLog(receiveClientInfo);
                         // 遥测接收对象实例化
-                        BaseReceiveClient receiveClient = new BaseReceiveClient(receiveClientInfo);
+                        NettyClient receiveClient = new NettyClient(receiveClientInfo);
                         /*
                          * 如果遥测接收对象包含指令发送，
                          * 则实例化指令发送对象，并与遥测接收相绑定
                          */
                         for (BProviderTcp instructionClientInfo : sendInstructionlist) {
-                            if (instructionClientInfo.getSatelliteId().equals(receiveClientInfo.getSatelliteId())) {
-                                BaseInstructionClient instructionClient = new BaseInstructionClient(instructionClientInfo);
+                            if (instructionClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
+                                NettyClient instructionClient = new NettyClient(instructionClientInfo);
                                 log.info(instructionClientInfo.getName() + " ===>>>> " + redisKey);
                                 instructionClient.connect();
                             }
                         }
                         receiveClient.connect();
                         for (BProviderTcp receiveDataClientInfo : finalReceiveDataTransList) {
-                            if (receiveDataClientInfo.getSatelliteId().equals(receiveClientInfo.getSatelliteId())) {
-                                ServiceUtil.util.getTcpInfoMap().put(receiveDataClientInfo.getId(), receiveDataClientInfo);
+                            if (receiveDataClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
                                 clearProviderTcpLog(receiveDataClientInfo);
-                                new BaseReceiveClient(receiveDataClientInfo).connect();
+                                new NettyClient(receiveDataClientInfo).connect();
                             }
                         }
                     });
@@ -428,7 +352,7 @@ public class RunAtStart implements ApplicationRunner {
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
         /*判断是否含有正在过境的圈次*/
         for (BSatellite bSatellite : satList) {
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_ING_PRO_ID_SAT_ID, providerId, bSatellite.getId());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, providerId, bSatellite.getId());
             Object planObj = redisService.get(redisKey);
             if (null != planObj) {
                 unComSatIdList.add(bSatellite.getId());
@@ -456,18 +380,17 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-
     private void clearProviderTcpLog(BProviderTcp tcpInfo) {
         // 重置供应商下所有的卫星计数
         clearTcpLog(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, tcpInfo.getName())
                 , String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS, tcpInfo.getName())
-                , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, tcpInfo.getSatellite().getEnName())
-                , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS, tcpInfo.getSatellite().getEnName())
                 , String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, tcpInfo.getSatelliteId())
                 , RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS
-                , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_TELEMETRY_END, tcpInfo.getSatellite().getEnName())
-                , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DATA_TRANS_END, tcpInfo.getSatellite().getEnName())
                 , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getId()));
+        tcpInfo.getSatelliteSet().forEach(satellite -> {
+            clearTcpLog(String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_TELEMETRY, satellite.getEnName())
+                    , String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_SERVER_TIME_DATA_TRANS, satellite.getEnName()));
+        });
         initProviderSecretKey(tcpInfo);
     }
 
@@ -478,32 +401,22 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void runNettyServerFactory(boolean isTestMode) {
-        List<BProviderTcp> sendInstructionlist =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION.getType(), isTestMode, true);
-        initServer(ProviderTcpTypeEnum.SEND_INSTRUCTION, sendInstructionlist);
-
-        List<BProviderTcp> receiveTelemetryList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType(), isTestMode, true);
-        initServer(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, receiveTelemetryList);
-
+    private void runNettyServerFactory() {
+        initServer(providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION, true));
+        initServer(providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, true));
     }
 
-    private void runWebSocketServerFactory(boolean isTestMode) {
-        List<BProviderTcp> serverList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.WEBSOCKET.getType(), isTestMode, true);
+    private void runWebSocketServerFactory() {
+        List<BProviderTcp> serverList = providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.WEBSOCKET, true);
         for (BProviderTcp serverInfo : serverList) {
             new WebSocketServer(serverInfo).start();
         }
     }
 
-    private void initServer(ProviderTcpTypeEnum tcpTypeEnum, List<BProviderTcp> rroviderTcpList) {
-        for (BProviderTcp serverInfo : rroviderTcpList) {
+    private void initServer(List<BProviderTcp> serverList) {
+        for (BProviderTcp serverInfo : serverList) {
             clearProviderTcpLog(serverInfo);
             new NettyServer(serverInfo).start();
-            if (ProviderTcpTypeEnum.RECEIVE_TELEMETRY.getType().equals(serverInfo.getType())) {
-                ServiceUtil.util.getTcpInfoMap().put(serverInfo.getId(), serverInfo);
-            }
         }
     }
 }

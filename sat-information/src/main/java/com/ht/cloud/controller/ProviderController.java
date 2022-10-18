@@ -112,7 +112,7 @@ public class ProviderController {
         }
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         /* 找圈次 */
-        List<BTelemetryPlan> plans = ServiceUtil.util.telemetryPlanService.lambdaQuery()
+        List<BTelemetryPlan> plans = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery()
                 .eq(BTelemetryPlan::getSatelliteId, satelliteId)
                 .ge(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15))
                 .le(BTelemetryPlan::getScheduledEndTime, now.plusMinutes(15))
@@ -144,7 +144,7 @@ public class ProviderController {
         redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
         redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
         /* 通知指令微服务，开始执行指令队列 */
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+        ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
         log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(), staInfo.getProviderId(), sendData.getTelemetryPlanId());
         return CommonResponse.success();
     }

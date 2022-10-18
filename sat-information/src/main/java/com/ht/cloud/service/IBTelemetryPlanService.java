@@ -1,10 +1,15 @@
 package com.ht.cloud.service;
 
+import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.vo.NettyMessage;
 
 /**
  * <p>
@@ -16,16 +21,41 @@ import com.ht.cloud.entity.BTelemetryPlan;
  */
 public interface IBTelemetryPlanService extends IService<BTelemetryPlan> {
 
-    void receiveFinish(BTelemetryPlan plan);
 
-	List<BTelemetryPlan> queryStartTimeIsNullTelemetryPlan(Integer beforMinutes,Integer afterMinutes);
+    List<BTelemetryPlan> queryStartTimeIsNullTelemetryPlan(Integer beforMinutes, Integer afterMinutes);
 
     /**
      * 卫星假出境，暂停指令发送
-     * 
-     * @param planId
-     *            当前圈次ID
+     *
+     * @param planId 当前圈次ID
      */
     void suspendSendInstructions(Long planId, Long providerId, BSatellite satellite);
 
+    /**
+     * 遥测统计
+     *
+     * @param count
+     * @param satellite
+     * @param telemetryPlanId
+     * @param start
+     * @param end
+     */
+    void sendTelemetrySummary(int count, BSatellite satellite, Long telemetryPlanId, LocalDateTime start,
+                              LocalDateTime end);
+
+    /**
+     * 上传遥测数据到OBS
+     *
+     * @param teTelemetryId
+     * @param providerName
+     * @param satellite
+     * @param stationMark
+     * @param time
+     * @throws IOException
+     */
+    void uploadTelemetryToObs(Long teTelemetryId, String providerName, BSatellite satellite, String stationMark, LocalDateTime time) throws IOException;
+
+    void receiveStart(TelemetryReceiveBO receiveInfo, BStation receiveStation, NettyMessage msg);
+
+    void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation);
 }

@@ -4,12 +4,15 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.TcpDataTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * <p>
@@ -69,7 +72,7 @@ public class BProviderTcp implements Serializable {
     /**
      * 使用类型，1-遥测帧接收  2-指令发送 3-实时数传接收
      */
-    private Integer type;
+    private ProviderTcpTypeEnum type;
 
     /**
      * tcp描述
@@ -106,8 +109,14 @@ public class BProviderTcp implements Serializable {
     @TableField(exist = false)
     private BProvider provider;
 
+    /**
+     * TCP 的卫星集合，用于判断数据来源
+     */
     @TableField(exist = false)
-    private BSatellite satellite;
+    private Set<BSatellite> satelliteSet = new HashSet<>();
+
+    @TableField(exist = false)
+    private BSatellite tempSatellite;
     
     @TableField(exist = false)
     private String typeDesc;
@@ -115,7 +124,12 @@ public class BProviderTcp implements Serializable {
     @TableField(exist = false)
     @JsonProperty("isConnect")
     private boolean isConnect;
-    
+
+    @TableField(exist = false)
+    @JsonProperty("isReceive")
+    private boolean isReceive;
+
+
     /**
      * 返回供应商是用的卫星两行
      * @param satCatalogNumber  卫星资源配置的卫星两行

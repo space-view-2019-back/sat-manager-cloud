@@ -94,7 +94,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     }
 
     private void pushLastParam(Channel channel, String[] parsms) {
-        Map<Object, Object> paramMap = ServiceUtil.util.redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
+        Map<Object, Object> paramMap = ServiceUtil.instance.getRedisService().hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
         for (int index = 0; index < parsms.length; index++) {
             String paramKey = parsms[index];
             if (!channel.isActive()) {
@@ -109,7 +109,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
 
     private boolean handleUserPush(WebSocketClientInfo info, Channel channel) {
         try {
-            SUser user = ServiceUtil.util.satBasicFeignService.getUserInfo(info.getParams());
+            SUser user = ServiceUtil.instance.getSatBasicFeignService().getUserInfo(info.getParams());
             clientInfo.getParamsSet().add(user.getId().toString());
         } catch (Exception e) {
             log.error("token 错误 !!!!!!!!");

@@ -3,6 +3,7 @@ package com.ht.cloud.factory.netty;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 
 /**
@@ -15,15 +16,15 @@ import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
  */
 public class NettyHandlerFactory {
     
-    public static void putClient(Long providerId, String satName,String tcpType,TelemetryReceiveHandler client) {
+    public static void putClient(Long providerId, String satName, ProviderTcpTypeEnum tcpType, TelemetryReceiveHandler client) {
         getClientInstance().put(getKey(providerId, satName, tcpType), client);
     }
     
-    private static String getKey(Long providerId, String satName,String tcpType) {
+    private static String getKey(Long providerId, String satName,ProviderTcpTypeEnum tcpType) {
     	return String.format("%s@%s@%s",providerId,satName, tcpType);
     }
     
-    public static TelemetryReceiveHandler getClient(Long providerId,String satName,String tcpType) {
+    public static TelemetryReceiveHandler getClient(Long providerId,String satName,ProviderTcpTypeEnum tcpType) {
         return  getClientInstance().get(getKey(providerId, satName, tcpType));
     }
     

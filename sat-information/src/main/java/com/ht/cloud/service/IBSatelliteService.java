@@ -29,14 +29,5 @@ public interface IBSatelliteService extends IService<BSatellite> {
      */
     BSatellite getEntityByEnName(String enName);
 
-    void validateSatelliteExit(BProviderTcp bProviderTcp);
-
-    void receiveFinish(BProviderTcp providerTcp);
-    
     String getCommonBeforeExp(Long satelliteId);
-
-    void validateSatelliteExitByDataTrans(BProviderTcp bProviderTcp);
-
-    void receiveFinishByDataTrans(BProviderTcp bProviderTcp);
-
 }

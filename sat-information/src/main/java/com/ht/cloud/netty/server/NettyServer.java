@@ -42,6 +42,7 @@ public class NettyServer {
     public NettyServer(BProviderTcp serverInfo) {
         super();
         this.serverInfo = serverInfo;
+        ServiceUtil.instance.getTcpInfoMap().put(serverInfo.getId(), serverInfo);
     }
 
     // 维护设备连接的map 用于推送消息
@@ -82,17 +83,18 @@ public class NettyServer {
         this.workerGroup.shutdownGracefully();
         NettyServerFactory.removeServer(serverInfo.getId());
         String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
-        ServiceUtil.util.redisService.hDel(linkKey, serverInfo.getSatelliteId()+"@"+serverInfo.getType()); 
+        serverInfo.getSatelliteSet().forEach(item->{
+            ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId()+"@"+serverInfo.getType());
+        });
     }
     
     public void start() {
         new Thread() {
             @Override
             public void run() {
-                ProviderTcpTypeEnum tcpTypeEnum = ProviderTcpTypeEnum.getEnum(serverInfo.getType());
-                log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(), tcpTypeEnum.getDesc(), serverInfo.getHost(), serverInfo.getPort());
+                log.info("{} {}NettyServer 开始启动 {}:{}....", serverInfo.getProvider().getEnName(), serverInfo.getType().getDesc(), serverInfo.getHost(), serverInfo.getPort());
                 try {
-                    startServer(tcpTypeEnum);
+                    startServer();
                 } catch (Exception e) {
                      e.printStackTrace();
                 }
@@ -100,7 +102,7 @@ public class NettyServer {
         }.start();
     }
     
-    public void startServer(ProviderTcpTypeEnum tcpTypeEnum) throws InterruptedException {
+    public void startServer(){
         NettyServerFactory.putServer(serverInfo.getId(),this);
         this.bossGroup = new NioEventLoopGroup();
         this.workerGroup = new NioEventLoopGroup();
@@ -112,8 +114,7 @@ public class NettyServer {
                 @Override
                 protected void initChannel(SocketChannel socketChannel) throws Exception {
                     BaseHandler handler = null;
-                    if (ProviderTcpTypeEnum.SEND_INSTRUCTION
-                        .equals(tcpTypeEnum)) {
+                    if (ProviderTcpTypeEnum.SEND_INSTRUCTION.equals(serverInfo.getType())) {
                         handler = new BaseInstructionHandler(serverInfo, server);
                     } else {
                         handler = new TelemetryReceiveHandler(serverInfo, server);
@@ -129,7 +130,9 @@ public class NettyServer {
             });
         try {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
-            ServiceUtil.util.redisService.hSet(linkKey, serverInfo.getSatelliteId()+"@"+serverInfo.getType(), "1"); 
+            serverInfo.getSatelliteSet().forEach(item->{
+                ServiceUtil.instance.getRedisService().hSet(linkKey, item.getId()+"@"+serverInfo.getType(),"1");
+            });
             ChannelFuture f = bootstrap.bind(serverInfo.getPort()).sync();
             channel = f.channel();
             channel.closeFuture().sync();

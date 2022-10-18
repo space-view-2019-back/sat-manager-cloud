@@ -109,7 +109,7 @@ public class SDingTalkRobotServiceImpl extends ServiceImpl<BDingTalkRobotMapper,
             satelliteId, type);
         Object robotObj = redisTemplate.opsForValue().get(redisKey);
         if (ObjectUtils.isEmpty(robotObj)) {
-            boolean isTestMode = ServiceUtil.util.isTest();
+            boolean isTestMode = ServiceUtil.instance.isTest();
             String queryType = String.format(SystemGlobalConstant.COMMA_FMT, type);
             List<BDingTalkRobot> robotList = dingTalkRobotMapper.queryEnableDingTalkRobot(satelliteId, queryType,isTestMode);
             long timeout = 60 * 24; //存放1天
