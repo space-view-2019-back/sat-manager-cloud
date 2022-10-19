@@ -37,14 +37,20 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     @Override
     public List<BProviderTcp> queryProviderTcp(ProviderTcpTypeEnum type, Boolean isServer) {
         List<BProviderTcp> retList = new ArrayList<>();
+        if(ProviderTcpTypeEnum.WEBSOCKET.equals(type)){
+            return  providerTcpMapper.queryProviderTcp(type, ServiceUtil.instance.isTest(), isServer);
+        }
         /* 按照IP+端口聚合分组 */
         Map<String,List<BProviderTcp>> groupMap = providerTcpMapper.queryProviderTcp(type, ServiceUtil.instance.isTest(), isServer).stream().collect(Collectors.groupingBy(e->e.getHost()+"_"+e.getPort()));
         groupMap.forEach((key,valList)->{
             BProviderTcp first = valList.get(0);
             first.getSatelliteSet().add(first.getTempSatellite());
+            first.getTempSatellite().setCatalogNumber(first.getCatalogNumber(first.getTempSatellite().getCatalogNumber()));
             valList.forEach(item->{
                 if(ObjectUtil.notEqual(first.getId(),item.getId())){
-                    first.getSatelliteSet().add(item.getTempSatellite());
+                    BSatellite satellite =  item.getTempSatellite();
+                    satellite.setCatalogNumber(item.getCatalogNumber(item.getTempSatellite().getCatalogNumber()));
+                    first.getSatelliteSet().add(satellite);
                 }
             });
             retList.add(first);

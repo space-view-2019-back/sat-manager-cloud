@@ -62,7 +62,7 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
         in.readBytes(data);
         /* 前面把字节读取出来，然后确定数据是否放行，避免数据污染*/
         if(ObjectUtils.isEmpty(msg.getSatellite())){
-            log.info("{}@屏蔽【{}】",msg.getSatelliteHex(),msg.getTypeEnum().getDesc());
+            log.info("{}【{}】被屏蔽,放行列表 {}",msg.getSatelliteHex(),msg.getTypeEnum().getDesc(),satProvider.getSatelliteMap().keySet());
             return null;
         }
         switch (msg.getTypeEnum()){

@@ -47,7 +47,7 @@ public class SatProvider extends BaseProvider {
             msg.setDataLength(Integer.valueOf(dataLengthConfig.getHandleDetail()));
             return msg;
         }
-        String satelliteHex = StrUtil.subWithLength(hexData, satelliteConfig.getCodeOffset(), satelliteConfig.getCodeLength());
+        String satelliteHex = transBitValue(StrUtil.subWithLength(hexData, satelliteConfig.getCodeOffset(), satelliteConfig.getCodeLength()));
         msg.setSatelliteHex(satelliteHex);
         msg.setSatellite(satelliteMap.get(satelliteHex));
         String infoTypeHex = transBitValue(

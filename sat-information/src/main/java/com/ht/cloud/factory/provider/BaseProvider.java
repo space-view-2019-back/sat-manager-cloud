@@ -28,8 +28,10 @@ import com.ht.cloud.vo.ProviderInfoType;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 @Getter
+@Slf4j
 public abstract class BaseProvider {
 
     protected BProvider provider;
@@ -111,6 +113,7 @@ public abstract class BaseProvider {
         providerTcp.getSatelliteSet().forEach(item->{
             satelliteMap.put(getCatalogNumber(item),item);
         });
+        log.info("{}:{} 使用：{}",providerTcp.getHost(),providerTcp.getPort(),satelliteMap.keySet());
     }
 
     /**
@@ -181,7 +184,7 @@ public abstract class BaseProvider {
         if(isSourceData){
             return StrUtil.EMPTY;
         }
-        return HexUtil.toFixedLengthHexString(Long.valueOf(providerTcp.getCatalogNumber(satellite.getStationCatalogNumber())),
+        return HexUtil.toFixedLengthHexString(Long.valueOf(satellite.getCatalogNumber()),
             getSatelliteConfig().getCodeLength());
     }
 
