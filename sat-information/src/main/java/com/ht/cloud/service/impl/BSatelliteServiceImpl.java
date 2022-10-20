@@ -62,7 +62,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     private BSatellite cacheSatellite(Long satelliteId,String enName){
-        Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, enName);
+        Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, ObjectUtil.isNotNull(satelliteId)?satelliteId.toString():enName);
         if (ObjectUtils.isEmpty(redisObj)) {
             BSatellite ety = lambdaQuery().eq(StrUtil.isNotEmpty(enName), BSatellite::getEnName, enName).eq(ObjectUtil.isNotNull(satelliteId), BSatellite::getId, satelliteId).one();
             String objJson = JacksonUtil.toJsonString(ety);

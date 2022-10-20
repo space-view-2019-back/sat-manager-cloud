@@ -11,6 +11,7 @@ import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -42,7 +43,7 @@ public class NettyServer {
     public NettyServer(BProviderTcp serverInfo) {
         super();
         this.serverInfo = serverInfo;
-        ServiceUtil.instance.getTcpInfoMap().put(serverInfo.getId(), serverInfo);
+        ServiceUtil.instance.getTcpInfoMap().put(serverInfo.getHost()+ StrUtil.UNDERLINE+serverInfo.getPort(), serverInfo);
     }
 
     // 维护设备连接的map 用于推送消息

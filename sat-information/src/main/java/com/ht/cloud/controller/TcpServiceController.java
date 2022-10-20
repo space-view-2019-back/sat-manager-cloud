@@ -17,6 +17,7 @@ import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -129,11 +130,15 @@ public class TcpServiceController {
         dbData.setIsDisable(!isReceive);
         BSatellite satellite = satelliteService.getById(dbData.getSatelliteId());
         //确定正在使用的TCP信息
-        BProviderTcp useTcpInfo =  providerTcpService.getSingleProviderTcp(dbData);
-        BProviderTcp  cacheTcpInfo=  ServiceUtil.instance.getTcpInfoMap().get(useTcpInfo.getId());
+        BProviderTcp  cacheTcpInfo=  ServiceUtil.instance.getTcpInfoMap().get(dbData.getHost()+ StrUtil.UNDERLINE+dbData.getPort());
+        String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, dbData.getProviderId());
+        String mapKey =dbData.getSatelliteId() + "@" + dbData.getType();
         if(ObjectUtil.isNotEmpty(cacheTcpInfo)){
             if(isReceive){
                 cacheTcpInfo.getSatelliteSet().add(satellite);
+                if(ObjectUtil.isNotEmpty(NettyClientFactory.getClient(cacheTcpInfo))){
+                    redisService.hSet(linkKey,mapKey,"1");
+                }
             }else{
                 cacheTcpInfo.getSatelliteSet().remove(satellite);
             }
@@ -156,7 +161,7 @@ public class TcpServiceController {
             return  CommonResponse.error("参数错误：ID");
         }
         operation(data.getId(), NettyOperEnum.STOP.getType());
-        ServiceUtil.instance.getTcpInfoMap().remove(data.getId());
+        ServiceUtil.instance.getTcpInfoMap().remove(data.getHost()+ StrUtil.UNDERLINE+data.getPort());
         providerTcpService.removeById(data.getId());
         return CommonResponse.success();
     }
@@ -171,9 +176,10 @@ public class TcpServiceController {
     public CommonResponse<Object> operation(Long serviceId,Integer function) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         BProviderTcp queryTcp = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
-            .eq( BProviderTcp::getId, serviceId).one();
+            .eq( BProviderTcp::getId, serviceId)
+            .eq( BProviderTcp::getIsDisable, false).one();
         if(queryTcp == null) {
-           return CommonResponse.error("服务不存在");
+           return CommonResponse.error("服务不存在或已屏蔽");
         }
         NettyOperEnum operEnum = NettyOperEnum.getEnum(function);
         if(null == operEnum) {
@@ -233,7 +239,7 @@ public class TcpServiceController {
     }
 
     private CommonResponse<Object> operationNettyClient(BProviderTcp tcpInfo, NettyOperEnum operEnum) {
-        NettyClient recInfo = NettyClientFactory.getClient(tcpInfo.getId());
+        NettyClient recInfo = NettyClientFactory.getClient(tcpInfo);
         if(NettyOperEnum.START.equals(operEnum)) {
             if(null == recInfo) {
                 new NettyClient(tcpInfo).connect();
@@ -297,7 +303,7 @@ public class TcpServiceController {
             return CommonResponse.error(errorMsg);
         }
         // 匹配对应的卫星指令发送服务
-        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo.getId());
+        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo);
         // 匹配失败，
         if (ObjectUtil.isEmpty(clientInfo)) {
             log.info("{}",errorMsg);
@@ -323,7 +329,7 @@ public class TcpServiceController {
             return CommonResponse.error("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
         }
         // 匹配对应的卫星指令发送服务
-        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo.getId());
+        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo);
         // 匹配失败，
         if (null == clientInfo) {
             return CommonResponse.error("未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());
@@ -344,7 +350,7 @@ public class TcpServiceController {
 //        sId = 9L;
 //        data="1ACFFC1DB44711B68AB103B733C05D0A34C310000C4AD9570992899D7F579728E2775CD7048749D709D709D889BD0D5702D149D709D7093F05C709AF99D3D84309E2565709D5623009D709D709D709D709C719C81698169816C01EA7F6D722D709C7CBDB0992059C87BC9728E27766D72E8749D709D709D889BD0D5702D149D709D7093F050609AF99D3D84309EC6C5709D5623009D709D709D709D709D709C81698169816C01EA7F6D722D709DDE8D109B498D986D709D709D709D709D709D709D709D7095C1FD776D709D50BD709D50AD30CD38DD384D23ED38FD38CD387D38DD231D14ED15DE4208B07C138FD59D809D70ED82CD20F528FD65C8168DB09D40AD409B209D709D76F568FD7C0D70962A93009E7C93709C3E8D109562CD709D709D709D70AD70B28FE0A145709D709D709D709D409D5F6202542947B1BC137B009D6F64109D409D709D7978975F90AA3F60308D309D709D709D709D77DA37DF709D709D712D719D6092C8EC85C5D95C01AAC4306B406393C96B54FF191C61CDA11D3F9281BDE2ADC285D1AFF02EE83C6E1D6ED3C04D9C7A409D71BD769BF0DDDC19709B49AD99BC3A5448CD709D709D709D709D709D7095C1FD776D709D50BD709D50AD30CD38AD385D23BD38ED38CD384D38AD23DD12FD138F920911AC138FD37D709D70EC72CD10F528FD65C8168DB09D40AD409B209D709D76F568FD727D3";
         BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(pId,sId,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
-        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo.getId());
+        NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo);
         BSatellite satellite = tcpInfo.getTempSatellite();
         log.info("generateTelemetryDemoData ==>> {}",clientInfo.getProviderFactory().generateTelemetryDemoData(data,satellite));
         log.info("generateAckData ==>> {}",clientInfo.getProviderFactory().generateAckData(satellite));

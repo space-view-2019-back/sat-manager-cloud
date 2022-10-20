@@ -4,8 +4,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.TcpDataTypeEnum;
 import com.ht.cloud.factory.provider.BaseProvider;

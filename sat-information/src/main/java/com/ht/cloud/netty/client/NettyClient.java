@@ -60,7 +60,7 @@ public class NettyClient {
     private TelemetryInfo tcpReceive;
 
     public NettyClient(BProviderTcp providerTcp) {
-        ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getId(), providerTcp);
+        ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getHost()+StrUtil.UNDERLINE+providerTcp.getPort(), providerTcp);
         this.provider = providerTcp.getProvider();
         this.providerTcp = providerTcp;
         String satelliteSet = StrUtil.join(",", providerTcp.getSatelliteSet().stream().map(item -> item.getEnName()).collect(Collectors.toList()));
@@ -93,7 +93,16 @@ public class NettyClient {
                 providerTcp.getSatelliteSet().forEach(item -> {
                     ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
                 });
-                NettyClientFactory.removeClient(providerTcp.getId());
+                //期间有屏蔽的TCP,也需要设置连接状态
+                BProviderTcp queryTcp = new BProviderTcp();
+                queryTcp.setId(providerTcp.getId());
+                queryTcp.setHost(providerTcp.getHost());
+                queryTcp.setPort(providerTcp.getPort());
+                queryTcp.setIsDisable(true);
+                ServiceUtil.instance.getProviderTcpService().getEqualsHostSatellite(queryTcp).forEach(item -> {
+                    ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
+                });
+                NettyClientFactory.removeClient(providerTcp);
             }
         } catch (Exception e) {
             log.info("{} 服务关闭 异常", clientDesc);
@@ -172,7 +181,7 @@ public class NettyClient {
             providerTcp.getSatelliteSet().forEach(item->{
                 ServiceUtil.instance.getRedisService().hSet(linkKey, item.getId() + "@" + providerTcp.getType(), "1");
             });
-            NettyClientFactory.putClient(providerTcp.getId(), this);
+            NettyClientFactory.putClient(providerTcp, this);
         }
         //
         this.isConnectInterrupted = false;

@@ -197,7 +197,7 @@ public class RunAtStart implements ApplicationRunner {
             return;
         }
         // 匹配对应的卫星遥测服务
-        NettyClient recClientInfo = NettyClientFactory.getClient(recTcpInfo.getId());
+        NettyClient recClientInfo = NettyClientFactory.getClient(recTcpInfo);
         // 断线重连
         if (null != recClientInfo) {
             log.info("圈次ID{} 过时{} 未入境，【@{}@】重新链接", telemetryPlan.getId(),tcpTypeEnum.getDesc(),telemetryPlan.getScheduledStartTime());

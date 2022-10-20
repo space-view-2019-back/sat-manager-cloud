@@ -79,7 +79,7 @@ public class ServiceUtil {
     /**
      * 主要用于缓存TCP列表，做卫星离境检查
      */
-    private Map<Long, BProviderTcp> tcpInfoMap = new HashMap<>();
+    private Map<String, BProviderTcp> tcpInfoMap = new HashMap<>();
 
 
     private Long dataReceiveDelay;

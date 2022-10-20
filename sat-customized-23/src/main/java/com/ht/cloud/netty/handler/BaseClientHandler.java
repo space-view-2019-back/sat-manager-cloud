@@ -130,14 +130,6 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                     ServiceUtil.serviceUtil.gateWayService.notifyTelemetryPlanStart(satelliteId);
                 }
 
-                /* 更新Redis中的遥测接收时间 */
-                try {
-                    String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_TELEMETRY_PROVIDER_SATELLITE, this.client.getProvider().getEnName(), this.client.getSatellite().getEnName());
-                    ServiceUtil.getRedisService().set(receiveKey, "1", 10);
-                } catch (Exception e) {
-                    log.error("Redis异常，更新信息交互遥测接收时间失败！");
-                }
-
                 /* 将实时遥测记录到文件 */
                 if (ObjectUtil.isNull(CacheUtil.getTelemetryDatFile(satelliteId))
                         || ObjectUtil.isNull(CacheUtil.getTelemetryDatOutputStream(satelliteId))) {

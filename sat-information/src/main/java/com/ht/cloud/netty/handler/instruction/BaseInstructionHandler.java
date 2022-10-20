@@ -26,7 +26,7 @@ public class BaseInstructionHandler extends BaseHandler {
     public BaseInstructionHandler(BProviderTcp providerTcp,NettyServer server) {
         super(providerTcp);
         this.server = server;
-        NettyClientFactory.putClient(providerTcp.getId(), new NettyClient(providerTcp));
+        NettyClientFactory.putClient(providerTcp, new NettyClient(providerTcp));
     }
 
     @Override

@@ -105,7 +105,7 @@ public class ProviderController {
 
     @RequestMapping(value = "/notify/telemetryPlan/start", method = RequestMethod.POST)
     public CommonResponse<Object> notifyTelemetryPlanStart(Long satelliteId) {
-        log.info("接收通知，查找圈次开始，卫星ID#{}", satelliteId);
+        log.info("接收23所通知，查找圈次开始，卫星ID#{}", satelliteId);
         if (ObjectUtil.isEmpty(satelliteId)) {
             log.error("卫星ID不能为空");
             return CommonResponse.error("卫星ID不能为空");
@@ -120,8 +120,8 @@ public class ProviderController {
                 .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
                 .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
         if (CollectionUtil.isEmpty(plans)) {
-            log.error("未匹配到圈次需要发送的指令....");
-            return CommonResponse.error("未匹配到圈次需要发送的指令");
+            log.error("未匹配到圈次....");
+            return CommonResponse.error("未匹配到圈次");
         }
         BTelemetryPlan sendPlan = plans.get(0);
         BStation staInfo = stationService.lambdaQuery().eq(BStation::getId, sendPlan.getSendStationId()).one();
@@ -138,9 +138,11 @@ public class ProviderController {
         sendData.setSatelliteId(satelliteId);
         sendData.setTelemetryPlanId(sendPlan.getId());
         sendData.setSatelliteName(satelliteId.toString());
-        sendData.setDescription(DateUtil.currentSeconds() + "  PREJUDGE_GOING");
+        sendData.setDescription(DateUtil.currentSeconds() + "  23所实时数传");
         sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, sendData.getSatelliteId());
+        String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY,satelliteId);
+        redisService.set(notifyKey,JacksonUtil.toJsonString(sendData));
         redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
         redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
         /* 通知指令微服务，开始执行指令队列 */
@@ -148,6 +150,7 @@ public class ProviderController {
         log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(), staInfo.getProviderId(), sendData.getTelemetryPlanId());
         return CommonResponse.success();
     }
+
 
     /**
      * 文件推送到达通知接口  -- 推送至供应商

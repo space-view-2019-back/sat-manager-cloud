@@ -62,7 +62,6 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     public BProviderTcp getProviderTcp(Long providerId, Long satelliteId, ProviderTcpTypeEnum type) {
         List<BProviderTcp> list =providerTcpMapper.getProviderTcp(providerId, satelliteId, type, ServiceUtil.instance.isTest());
         if (CollectionUtil.isNotEmpty(list)) {
-
             return getSingleProviderTcp(list.get(0));
         }
         return null;
@@ -76,7 +75,12 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     @Override
     /*这里复查，确保多星共用一个TCP的情况*/
     public BProviderTcp getSingleProviderTcp(BProviderTcp  queryInfo){
+        queryInfo.setIsDisable(false);
         BProviderTcp  retInfo = providerTcpMapper.getSingleProviderTcp(queryInfo);
+        if(ObjectUtil.isEmpty(retInfo)){
+            queryInfo.setIsDisable(true);
+            retInfo = providerTcpMapper.getSingleProviderTcp(queryInfo);
+        }
         retInfo.getSatelliteSet().add(retInfo.getTempSatellite());
         return retInfo;
     }

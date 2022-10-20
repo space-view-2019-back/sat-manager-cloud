@@ -113,7 +113,7 @@ public abstract class BaseProvider {
         providerTcp.getSatelliteSet().forEach(item->{
             satelliteMap.put(getCatalogNumber(item),item);
         });
-        log.info("{}:{} 使用：{}",providerTcp.getHost(),providerTcp.getPort(),satelliteMap.keySet());
+        log.info("{}@{}:{} 使用：{}",providerTcp.getType().getDesc(), providerTcp.getHost(),providerTcp.getPort(),satelliteMap.keySet());
     }
 
     /**
