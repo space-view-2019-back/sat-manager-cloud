@@ -51,7 +51,10 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
             String frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
             transDataList.stream()
                     .filter(item -> TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(item.getFrame()), frameRegex))
-                    .forEach(telemetryItem ->telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem.getFrame())));
+                    .forEach(telemetryItem ->{
+                        log.info("【{}】@ 随路遥测 {} ",msg.getSatellite().getCnName(),telemetryItem.getFrame());
+                        telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem.getFrame(),msg.getSatellite()));
+                    });
         }
     }
 

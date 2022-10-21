@@ -35,11 +35,12 @@ public class NettyMessage {
              + "]";
     }
 
-    public NettyMessage(InformationTypeEnum typeEnum, String sendSrc, String telemetryData) {
+    public NettyMessage(InformationTypeEnum typeEnum, String sendSrc, String telemetryData,BSatellite satellite) {
         super();
         this.typeEnum = typeEnum;
         this.sendSrc = sendSrc;
         this.telemetryData = telemetryData;
+        this.satellite = satellite;
     }
     
 }

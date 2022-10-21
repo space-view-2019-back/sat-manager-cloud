@@ -257,12 +257,12 @@ public class SatProvider extends BaseProvider {
     @Override
     public void parseDataContent(String headData, NettyMessage msg, String hexData) {
         if (getIsSourceData()) {
-            log.info("{} 直连　TCP　{} ",providerTcp.getType().getDesc(), msg.toString());
             String receiveData = headData + hexData;
             if(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())){
                 msg.setTransDatas(Arrays.asList(DataTransmissionMessageBO.makeFrame(receiveData,LocalDateTime.now())));
             }else{
                 msg.setTelemetryData(headData + hexData);
+                log.info("{}直连TCP　{} ",providerTcp.getType().getDesc(), msg.toString());
             }
             return;
         }
