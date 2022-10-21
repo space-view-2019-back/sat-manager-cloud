@@ -52,7 +52,7 @@ public class TelemetryDataThread extends Thread {
         this.providerTcp = receiveInfo.getProviderTcp();
         this.provider = receiveInfo.getProvider();
         this.isReceiveTelemetry = ProviderTcpTypeEnum.RECEIVE_TELEMETRY.equals(providerTcp.getType());
-        ServiceUtil.instance.getTelemetryThreadCache().put(satellite.getId(), this);
+        ServiceUtil.instance.getTelemetryThreadCache().put(satellite.getId()+"_"+providerTcp.getType(), this);
     }
 
     private void receiveStart(NettyMessage msg) {
@@ -152,7 +152,7 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getDataTransmissionTaskService().receiveEnd(receiveInfo, receiveStation);
         }
         receiveInfo.setStatus(ReceiveStatusEnum.END);
-        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId());
+        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId()+"_"+providerTcp.getType());
     }
 
     private void receiveSuspend() {

@@ -2,6 +2,7 @@ package com.ht.cloud.factory.provider;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import com.ht.cloud.entity.BSatellite;
@@ -256,8 +257,13 @@ public class SatProvider extends BaseProvider {
     @Override
     public void parseDataContent(String headData, NettyMessage msg, String hexData) {
         if (getIsSourceData()) {
-            log.info(" 直连　TCP　{} ", msg.toString());
-            msg.setTelemetryData(headData + hexData);
+            log.info("{} 直连　TCP　{} ",providerTcp.getType().getDesc(), msg.toString());
+            String receiveData = headData + hexData;
+            if(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())){
+                msg.setTransDatas(Arrays.asList(DataTransmissionMessageBO.makeFrame(receiveData,LocalDateTime.now())));
+            }else{
+                msg.setTelemetryData(headData + hexData);
+            }
             return;
         }
         if (!providerTcp.getType().equals(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.getType())) {

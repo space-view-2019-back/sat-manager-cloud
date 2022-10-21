@@ -8,6 +8,7 @@ import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyHandlerFactory;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.handler.BaseHandler;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.NettyMessage;
 import io.netty.channel.ChannelHandlerContext;
@@ -47,11 +48,11 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
         /* 随路遥测推送 */
         List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();
         if (CollectionUtil.isNotEmpty(transDataList)) {
+            String frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
             transDataList.stream()
-                    .filter(item -> TelemetryUtil.isSuccessFrame(item.getFrame(), msg.getSatellite().getSignCode()))
-                    .forEach(telemetryItem -> telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem.getFrame())));
+                    .filter(item -> TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(item.getFrame()), frameRegex))
+                    .forEach(telemetryItem ->telemetryReceiveHandler.channelRead0(ctx, new NettyMessage(InformationTypeEnum.TELEMETRY, msg.getSendSrc(), telemetryItem.getFrame())));
         }
     }
-
 
 }

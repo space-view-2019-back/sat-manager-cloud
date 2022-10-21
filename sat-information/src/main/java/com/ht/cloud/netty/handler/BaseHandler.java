@@ -128,7 +128,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
 
     public void handlerReceiveData(NettyMessage msg){
         /* 确定卫星对应的线程 */
-        TelemetryDataThread thread = ServiceUtil.instance.getTelemetryThreadCache().get(msg.getSatellite().getId());
+        TelemetryDataThread thread = ServiceUtil.instance.getTelemetryThreadCache().get(msg.getSatellite().getId()+"_"+client.getProviderTcp().getType());
         if (ObjectUtil.isEmpty(thread)) {
             thread = new TelemetryDataThread(TelemetryReceiveBO.builder()
                     .satellite(msg.getSatellite())

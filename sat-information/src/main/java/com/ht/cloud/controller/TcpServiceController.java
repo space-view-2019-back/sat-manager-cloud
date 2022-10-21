@@ -216,7 +216,7 @@ public class TcpServiceController {
                 break;
             case SEND_INSTRUCTION:
                 //先暂停队列
-                ServiceUtil.instance.getTelemetryThreadCache().forEach((satelliteId,threadInfo)->{
+                ServiceUtil.instance.getTelemetryThreadCache().forEach((satelliteInfo,threadInfo)->{
                     TelemetryReceiveBO receiveBO = threadInfo.getReceiveInfo();
                     if(receiveBO.getProviderTcp().getId().equals(tcpInfo.getId())){
                         ServiceUtil.instance.getTelemetryPlanService().suspendSendInstructions(receiveBO.getCurrentPlan().getId(),receiveBO.getProvider().getId(),receiveBO.getSatellite());

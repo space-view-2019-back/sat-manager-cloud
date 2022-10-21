@@ -87,7 +87,7 @@ public class ServiceUtil {
     /**
      * 卫星遥测线程缓存
      */
-    private Map<Long, TelemetryDataThread> telemetryThreadCache = new HashMap<>();
+    private Map<String, TelemetryDataThread> telemetryThreadCache = new HashMap<>();
 
     @PostConstruct
     public void init() {
