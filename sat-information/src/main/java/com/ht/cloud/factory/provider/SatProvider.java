@@ -43,7 +43,7 @@ public class SatProvider extends BaseProvider {
                 return null;
             }
             msg.setSatellite(providerTcp.getTempSatellite());
-            msg.setTypeEnum(InformationTypeEnum.TELEMETRY);
+            msg.setTypeEnum(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())? InformationTypeEnum.DATA_TRANS:InformationTypeEnum.TELEMETRY);
             msg.setSendSrc(provider.getSrcMark());
             msg.setDataLength(Integer.valueOf(dataLengthConfig.getHandleDetail()));
             return msg;
