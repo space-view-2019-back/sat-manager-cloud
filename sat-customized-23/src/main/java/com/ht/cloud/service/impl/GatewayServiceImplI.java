@@ -31,6 +31,7 @@ public class GatewayServiceImplI implements IGateWayService {
         String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-information/dataTransmission/end/notify";
         Map<String, String> paramsMap = new HashMap<>();
         paramsMap.put("dataTransmissionId", dataTransmissionId.toString());
+        paramsMap.put("stopInsQueue", Boolean.TRUE.toString());
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_FORM,
                 backendUrl,

@@ -19,8 +19,8 @@ spring:
       minimum-idle: 10
       pool-name: HikariCP
       validation-timeout: 1000
-    url: jdbc:postgresql://139.9.206.20:6432/permission_test
-    username: root
+    url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
+    username: sat-root
     password: qxsjcloud
   freemarker:
     charset: UTF-8

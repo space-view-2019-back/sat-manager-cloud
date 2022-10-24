@@ -3,6 +3,7 @@
 import java.util.List;
 
 import com.ht.cloud.bo.DataTransmissionMessageBO;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InformationTypeEnum;
 
 import lombok.Data;
@@ -13,7 +14,8 @@ import lombok.NoArgsConstructor;
 public class NettyMessage {
     
     private String tcpInfo;                 // 链路信息
-    private String satelliteName;           //卫星名称
+    private BSatellite satellite;           //卫星名称
+    private String satelliteHex;           //卫星名称
     private InformationTypeEnum typeEnum;   // 信息类别
     private String infoType;                // 信息类别
     private String sendSrc;                 // 发送方标识
@@ -29,15 +31,16 @@ public class NettyMessage {
     
     @Override
     public String toString() {
-        return "NettyMessage [tcpInfo=" + tcpInfo + ", satelliteName=" + satelliteName + ", typeEnum=" + typeEnum.getDesc()
+        return "NettyMessage [tcpInfo=" + tcpInfo + ", satelliteName=" + satellite.getCnName() + ", typeEnum=" + typeEnum.getDesc()
              + "]";
     }
 
-    public NettyMessage(InformationTypeEnum typeEnum, String sendSrc, String telemetryData) {
+    public NettyMessage(InformationTypeEnum typeEnum, String sendSrc, String telemetryData,BSatellite satellite) {
         super();
         this.typeEnum = typeEnum;
         this.sendSrc = sendSrc;
         this.telemetryData = telemetryData;
+        this.satellite = satellite;
     }
     
 }

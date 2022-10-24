@@ -4,6 +4,9 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 
 /**
  * <p>
@@ -15,8 +18,11 @@ import com.ht.cloud.entity.BProviderTcp;
  */
 public interface IBProviderTcpService extends IService<BProviderTcp> {
 
-    List<BProviderTcp> queryProviderTcp(Integer type, Boolean isTest, Boolean isServer);
+    List<BProviderTcp> queryProviderTcp(ProviderTcpTypeEnum type, Boolean isServer);
     
-    BProviderTcp getProviderTcp(Long providerId, Long satelliteId,Integer type,Boolean isTest);
+    BProviderTcp getProviderTcp(Long providerId, Long satelliteId, ProviderTcpTypeEnum type);
 
+    List<BSatellite> getEqualsHostSatellite(BProviderTcp tcpInfo);
+
+    BProviderTcp getSingleProviderTcp(BProviderTcp  queryInfo);
 }

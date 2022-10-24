@@ -24,8 +24,8 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
     public MessageDecoder(BProviderTcp providerTcp) {
         super(1024 * 20, 0, 0);
         satProvider = new SatProvider(providerTcp);
-        headerSize = (satProvider.getDataLenthConfig().getCodeOffset() + satProvider.getDataLenthConfig().getCodeLength()) / 2;
-        msgHdr = satProvider.getProvider().getName() + "" + satProvider.getSatellite().getCnName();
+        headerSize = (satProvider.getDataLengthConfig().getCodeOffset() + satProvider.getDataLengthConfig().getCodeLength()) / 2;
+        msgHdr = String.format("%s_%s:%s",satProvider.getProvider().getName(),providerTcp.getHost(),providerTcp.getPort());
     }
 
     @Override
@@ -60,12 +60,26 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
         }
         byte[] data = new byte[dataLength];
         in.readBytes(data);
-        //心跳不打印日志，无需逻辑处理
-        if (!InformationTypeEnum.HEARTBEAT.equals(msg.getTypeEnum())) {
-            if (!InformationTypeEnum.DATA_TRANS.equals(msg.getTypeEnum())) {
+        /* 前面把字节读取出来，然后确定数据是否放行，避免数据污染*/
+        if(ObjectUtils.isEmpty(msg.getSatellite())){
+            log.info("{}【{}】被屏蔽,放行列表 {}",msg.getSatelliteHex(),msg.getTypeEnum().getDesc(),satProvider.getSatelliteMap().keySet());
+            return null;
+        }
+        switch (msg.getTypeEnum()){
+            /* 心跳直接过滤掉 */
+            case HEARTBEAT:
+                return null;
+            case ACK:
+            case INSTRUCTION:
+            case SMALL_COMPARE:
+            case TELEMETRY_PLAYBACK:
+            case TELEMETRY:
                 log.info("解析信息：{}", msg.getLogBuffer().toString());
-            }
-            satProvider.parseDataContent(hexData, msg, HexUtil.bytesToHex(data));
+            case DATA_TRANS:
+                satProvider.parseDataContent(hexData, msg, HexUtil.bytesToHex(data));
+                break;
+            default:
+                return null;
         }
         return msg;
     }

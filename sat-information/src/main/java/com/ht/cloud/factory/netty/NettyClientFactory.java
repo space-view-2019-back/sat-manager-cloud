@@ -3,7 +3,9 @@ package com.ht.cloud.factory.netty;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.ht.cloud.netty.client.BaseClient;
+import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.netty.client.NettyClient;
+import com.ht.cloud.utils.StrUtil;
 
 /**
  * 指令工厂，用于存放当前所有TCP遥测接收客户端
@@ -16,19 +18,23 @@ import com.ht.cloud.netty.client.BaseClient;
 public class NettyClientFactory {
     
     
-    public static void putClient(Long tcpId,BaseClient client) {
-        getClientInstance().put(tcpId, client);
+    public static void putClient(BProviderTcp tcp, NettyClient client) {
+        getClientInstance().put(getKey(tcp), client);
     }
     
-    public static BaseClient getClient(Long tcpId) {
-        return  getClientInstance().get(tcpId);
+    public static NettyClient getClient(BProviderTcp tcp) {
+        return  getClientInstance().get(getKey(tcp));
+    }
+
+    private static String getKey(BProviderTcp tcp){
+        return tcp.getHost()+ StrUtil.UNDERLINE+tcp.getPort();
     }
     
-    public static BaseClient removeClient(Long tcpId) {
-        return  getClientInstance().remove(tcpId);
+    public static NettyClient removeClient(BProviderTcp tcp) {
+        return  getClientInstance().remove(getKey(tcp));
     }
     
-    public static Map<Long, BaseClient> getClientInstance() {
+    public static Map<String, NettyClient> getClientInstance() {
         return ReceiveClient.INSTANCE.getInstance();
     }
 
@@ -38,13 +44,13 @@ public class NettyClientFactory {
          */
         INSTANCE;
 
-        private ConcurrentHashMap<Long, BaseClient> singleton;
+        private ConcurrentHashMap<String, NettyClient> singleton;
 
         ReceiveClient() {
-            singleton = new ConcurrentHashMap<Long, BaseClient>();
+            singleton = new ConcurrentHashMap<String, NettyClient>();
         }
 
-        private ConcurrentHashMap<Long, BaseClient> getInstance() {
+        private ConcurrentHashMap<String, NettyClient> getInstance() {
             return singleton;
         }
     }

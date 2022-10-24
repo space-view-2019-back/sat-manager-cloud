@@ -6,6 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import cn.hutool.core.util.BooleanUtil;
+import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.service.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,11 +28,6 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.FileParseFlagEnum;
-import com.ht.cloud.service.IBDataTransmissionFrameLogService;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.MarkdownUtil;
@@ -47,7 +47,7 @@ public class DataTransmissionController {
 
     @Autowired
     private IDEnumerateService enumerateService;
-    
+
     @Autowired
     private IBStationService stationService;
 
@@ -60,15 +60,31 @@ public class DataTransmissionController {
     @Autowired
     private IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
 
+    @Autowired
+    private IRedisService redisService;
+
     private String LINE_CHANGE = "\n\n";
     
     private String CODE_INFO_FMT = "##### %s: ";
 
     @RequestMapping(value = "/end/notify", method = RequestMethod.POST)
-    public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId) {
+    public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId,Boolean stopInsQueue) {
         BDataTransmissionTask dbData = dataTransmissionTaskService.getById(dataTransmissionId);
         if (null == dbData) {
             return CommonResponse.error("dataTransmissionId 错误");
+        }
+        if(BooleanUtil.isTrue(stopInsQueue)){
+            String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY,dbData.getSatelliteId());
+            Object redisObj = redisService.get(notifyKey);
+            if(ObjectUtil.isNotEmpty(redisObj)){
+                InstructionDataMessage sendData = JacksonUtil.parseObject(redisObj.toString(), InstructionDataMessage.class);
+                sendData.setQueueDesc("卫星出境，指令队列中止..");
+                sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
+                /* 通知指令微服务，中止执行指令队列*/
+                ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
+                log.info("中止执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(), sendData.getProviderId(), sendData.getTelemetryPlanId());
+                redisService.del(notifyKey);
+            }
         }
         log.info("接收通知，数传#{}结束，开始生成钉钉推送信息...", dataTransmissionId);
         String staName = "未知";
@@ -132,7 +148,7 @@ public class DataTransmissionController {
         String title = sat.getCnName() + "【数传任务统计】";
         title = MarkdownUtil.generateBoldContent(title);
         DingTalkMessage dingMsg = new DingTalkMessage(dbData.getSatelliteId(), title, msgContent.toString(), DingTalkLogEnum.DATA_TRANS_SUMMARY.getValue());
-        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
+        ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
         log.info("数传#{}，钉钉信息已生成...并推送至MQ", dataTransmissionId);
         return CommonResponse.success();
     }
