@@ -339,9 +339,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .instructionId(errorInstruction.getInstructionId())
                     .errorId(errorInstruction.getErrorId())
                     .postFormula(ObjectUtil.isNotEmpty(priAfterWatch)?idTrans(priAfterWatch.getFormula()):StrUtil.EMPTY)
-                    .postFormulaInfo(ObjectUtil.isNotEmpty(priAfterWatch)?analysisExp(priAfterWatch.getFormula(),null):null)
+                    .postFormulaInfo(ObjectUtil.isNotEmpty(priAfterWatch)?analysisExp(priAfterWatch.getFormula(),null):getEmptyExpVo())
                     .preFormula(ObjectUtil.isNotEmpty(priBeforeWatch)?idTrans(priBeforeWatch.getFormula()):StrUtil.EMPTY)
-                    .preFormulaInfo(ObjectUtil.isNotEmpty(priBeforeWatch)?analysisExp(priBeforeWatch.getFormula(),null):null)
+                    .preFormulaInfo(ObjectUtil.isNotEmpty(priBeforeWatch)?analysisExp(priBeforeWatch.getFormula(),null):getEmptyExpVo())
                     .build();
             ret.add(instructionVo);
             List<BErrorInstruction> subList = errorInsGroupMap.get(errorInstruction.getId());
@@ -378,9 +378,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                                     .errorId(subDtl.getErrorId())
                                     .parentId(groupVo.getFakeId())
                                     .postFormula(ObjectUtil.isNotEmpty(subPriAfterWatch)?idTrans(subPriAfterWatch.getFormula()):StrUtil.EMPTY)
-                                    .postFormulaInfo(ObjectUtil.isNotEmpty(subPriAfterWatch)?analysisExp(subPriAfterWatch.getFormula(),null):null)
+                                    .postFormulaInfo(ObjectUtil.isNotEmpty(subPriAfterWatch)?analysisExp(subPriAfterWatch.getFormula(),null):getEmptyExpVo())
                                     .preFormula(ObjectUtil.isNotEmpty(subPriBeforeWatch)?idTrans(subPriBeforeWatch.getFormula()):StrUtil.EMPTY)
-                                    .preFormulaInfo(ObjectUtil.isNotEmpty(subPriBeforeWatch)?analysisExp(subPriBeforeWatch.getFormula(),null):null)
+                                    .preFormulaInfo(ObjectUtil.isNotEmpty(subPriBeforeWatch)?analysisExp(subPriBeforeWatch.getFormula(),null):getEmptyExpVo())
                                     .build());
                         });
                     }
