@@ -236,4 +236,10 @@ public class BDataTransmissionTask implements Serializable {
      */
     @TableField(exist = false)
     private List<BTaskData> taskDataList;
+
+    /**
+     * 接收站点
+     */
+    @TableField(exist = false)
+    private String receiveStation;
 }

@@ -192,6 +192,12 @@ public class BSatellite implements Serializable {
      */
     private Integer periodNumOffset;
 
+
+    /**
+     * 系统配置
+     */
+    private String systemConfig;
+
     /*====================自定义参数=========================*/
 
     /**
