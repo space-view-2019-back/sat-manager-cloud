@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.ServiceUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -34,21 +35,29 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     @Autowired
     private BProviderTcpMapper providerTcpMapper;
 
+    @Autowired
+    private IBSatelliteService satelliteService;
+
     @Override
     public List<BProviderTcp> queryProviderTcp(ProviderTcpTypeEnum type, Boolean isServer) {
-        List<BProviderTcp> retList = new ArrayList<>();
+        List<BProviderTcp> retList = providerTcpMapper.queryProviderTcp(type, ServiceUtil.instance.isTest(), isServer);
         if(ProviderTcpTypeEnum.WEBSOCKET.equals(type)){
-            return  providerTcpMapper.queryProviderTcp(type, ServiceUtil.instance.isTest(), isServer);
+            return  retList;
         }
         /* 按照IP+端口聚合分组 */
-        Map<String,List<BProviderTcp>> groupMap = providerTcpMapper.queryProviderTcp(type, ServiceUtil.instance.isTest(), isServer).stream().collect(Collectors.groupingBy(e->e.getHost()+"_"+e.getPort()));
-        groupMap.forEach((key,valList)->{
+        return groupHost(retList);
+    }
+
+    private List<BProviderTcp> groupHost(List<BProviderTcp> providerTcpList){
+        List<BProviderTcp> retList = new ArrayList<>();
+        Map<String,List<BProviderTcp>> groupMap =providerTcpList.stream().collect(Collectors.groupingBy(e->e.getHost()+"_"+e.getPort()));
+        groupMap.forEach((key,valList)-> {
             BProviderTcp first = valList.get(0);
             first.getSatelliteSet().add(first.getTempSatellite());
             first.getTempSatellite().setCatalogNumber(first.getCatalogNumber(first.getTempSatellite().getCatalogNumber()));
-            valList.forEach(item->{
-                if(ObjectUtil.notEqual(first.getId(),item.getId())){
-                    BSatellite satellite =  item.getTempSatellite();
+            valList.forEach(item -> {
+                if (ObjectUtil.notEqual(first.getId(), item.getId())) {
+                    BSatellite satellite = item.getTempSatellite();
                     satellite.setCatalogNumber(item.getCatalogNumber(item.getTempSatellite().getCatalogNumber()));
                     first.getSatelliteSet().add(satellite);
                 }
@@ -60,7 +69,7 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
 
     @Override
     public BProviderTcp getProviderTcp(Long providerId, Long satelliteId, ProviderTcpTypeEnum type) {
-        List<BProviderTcp> list =providerTcpMapper.getProviderTcp(providerId, satelliteId, type, ServiceUtil.instance.isTest());
+        List<BProviderTcp> list = providerTcpMapper.getProviderTcp(providerId, satelliteId, type, ServiceUtil.instance.isTest());
         if (CollectionUtil.isNotEmpty(list)) {
             return getSingleProviderTcp(list.get(0));
         }
@@ -68,8 +77,13 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
     }
 
     @Override
-    public List<BSatellite> getEqualsHostSatellite(BProviderTcp tcpInfo) {
-        return providerTcpMapper.getEqualsHostSatellite(tcpInfo);
+    public BProviderTcp groupProviderTcp(BProviderTcp tcpInfo) {
+        List<BProviderTcp> providerTcpList = providerTcpMapper.getProviderTcpList(tcpInfo);
+        if(CollectionUtil.isNotEmpty(providerTcpList)){
+            List<BProviderTcp> groupInfo = groupHost(providerTcpList);
+            return groupInfo.get(0);
+        }
+        return  null;
     }
 
     @Override
@@ -81,6 +95,9 @@ public class BProviderTcpServiceImpl extends ServiceImpl<BProviderTcpMapper, BPr
             queryInfo.setIsDisable(true);
             retInfo = providerTcpMapper.getSingleProviderTcp(queryInfo);
         }
+        //规避多星对应同一个端口
+        BSatellite satellite =  retInfo.getTempSatellite();
+        satellite.setCatalogNumber(retInfo.getCatalogNumber(retInfo.getTempSatellite().getCatalogNumber()));
         retInfo.getSatelliteSet().add(retInfo.getTempSatellite());
         return retInfo;
     }

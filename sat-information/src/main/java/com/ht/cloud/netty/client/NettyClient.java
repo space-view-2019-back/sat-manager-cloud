@@ -93,19 +93,23 @@ public class NettyClient {
                 providerTcp.getSatelliteSet().forEach(item -> {
                     ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
                 });
+                NettyClientFactory.removeClient(providerTcp);
                 //期间有屏蔽的TCP,也需要设置连接状态
                 BProviderTcp queryTcp = new BProviderTcp();
                 queryTcp.setId(providerTcp.getId());
                 queryTcp.setHost(providerTcp.getHost());
                 queryTcp.setPort(providerTcp.getPort());
+                queryTcp.setType(queryTcp.getType());
                 queryTcp.setIsDisable(true);
-                ServiceUtil.instance.getProviderTcpService().getEqualsHostSatellite(queryTcp).forEach(item -> {
-                    ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
-                });
-                NettyClientFactory.removeClient(providerTcp);
+                BProviderTcp checkTcp =  ServiceUtil.instance.getProviderTcpService().groupProviderTcp(queryTcp);
+                if(ObjectUtils.isNotEmpty(checkTcp)){
+                    checkTcp.getSatelliteSet().forEach(item -> {
+                        ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
+                    });
+                }
             }
         } catch (Exception e) {
-            log.info("{} 服务关闭 异常", clientDesc);
+            log.info(clientDesc+" 服务关闭 异常", e);
         }
     }
 
@@ -233,12 +237,18 @@ public class NettyClient {
             log.info("{}@指令屏蔽",satellite.getCnName());
             return false;
         }
+        BSatellite useSatellite = satellite;
+        for(BSatellite bSatellite: getProviderTcp().getSatelliteSet()){
+            if(bSatellite.getId().equals(satellite.getId())){
+                useSatellite = bSatellite;
+            }
+        }
         ServiceUtil.instance.getRedisService().del(getAckKey(satellite.getId()));
         Object ackObj = null;
         try {
             // 指令发送
             /*格式包装*/
-            InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(), satellite);
+            InstructionData sendDataInfo = this.getProviderFactory().generateInstructionData(data.getRawContent(), useSatellite);
             String sendData = sendDataInfo.getSendData();
             log.info("指令发送至地面站内容{}", sendData);
             if (this.getProviderTcp().getIsServer()) {
