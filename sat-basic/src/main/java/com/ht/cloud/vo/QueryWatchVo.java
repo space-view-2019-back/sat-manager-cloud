@@ -1,0 +1,52 @@
+package com.ht.cloud.vo;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.entity.BError;
+import com.ht.cloud.entity.BWatchRule;
+import com.ht.cloud.enums.WatchTargetEnum;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class QueryWatchVo {
+
+    /**
+     * 描述
+     */
+    private String desc;
+
+    /**
+     * 大类型
+     */
+    private WatchTargetEnum target;
+
+    /**
+     * 故障信息
+     */
+    private BError errorInfo;
+
+    /**
+     * 规则Map
+     */
+    private Map<Integer, BWatchRule> watchMap;
+
+    /**
+     * 操作人员
+     */
+    private String updateUser;
+
+    /**
+     * 更新时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime updateTime;
+}

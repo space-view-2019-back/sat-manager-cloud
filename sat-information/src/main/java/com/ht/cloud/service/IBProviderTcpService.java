@@ -22,7 +22,7 @@ public interface IBProviderTcpService extends IService<BProviderTcp> {
     
     BProviderTcp getProviderTcp(Long providerId, Long satelliteId, ProviderTcpTypeEnum type);
 
-    List<BSatellite> getEqualsHostSatellite(BProviderTcp tcpInfo);
+    BProviderTcp groupProviderTcp(BProviderTcp tcpInfo);
 
     BProviderTcp getSingleProviderTcp(BProviderTcp  queryInfo);
 }

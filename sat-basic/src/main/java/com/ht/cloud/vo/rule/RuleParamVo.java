@@ -1,0 +1,26 @@
+package com.ht.cloud.vo.rule;
+
+import com.ht.cloud.enums.ParamJudgeTypeEnum;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class RuleParamVo {
+	
+	private String paramCode;
+
+	private Long paramId;
+
+	private Integer resendCount = 1;
+
+	private ParamJudgeTypeEnum ruleType;
+
+	@Builder.Default
+	private String values[] = new String[]{};
+	
+}

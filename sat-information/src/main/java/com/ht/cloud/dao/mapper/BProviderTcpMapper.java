@@ -38,9 +38,6 @@ public interface BProviderTcpMapper extends BaseMapper<BProviderTcp> {
     @Select("select * from b_provider_tcp where provider_id = #{providerId} and satellite_id = #{satelliteId} and is_disable = false and is_test = #{isTest} and type = #{type} order by id desc ")
     List<BProviderTcp> getProviderTcp(@Param("providerId") Long providerId, @Param("satelliteId") Long satelliteId, @Param("type") ProviderTcpTypeEnum type, @Param("isTest") Boolean isTest);
 
-    @Select("select * from b_satellite bs where bs.id in(select satellite_id from b_provider_tcp where host = #{tcpInfo.host} and port = #{tcpInfo.port} and id != #{tcpInfo.id} and is_disable = #{tcpInfo.isDisable} ) order by bs.id desc")
-    List<BSatellite> getEqualsHostSatellite(@Param("tcpInfo") BProviderTcp tcpInfo);
-
     @Results({
             @Result(column = "satellite_id", property = "tempSatellite",
                     one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
@@ -50,4 +47,15 @@ public interface BProviderTcpMapper extends BaseMapper<BProviderTcp> {
                     one = @One(select = "com.ht.cloud.dao.mapper.BProviderMapper.selectById"))})
     @Select("select * from b_provider_tcp where host = #{tcpInfo.host} and port = #{tcpInfo.port}  and is_disable = #{tcpInfo.isDisable} order by satellite_id desc limit 1 offset 0")
     BProviderTcp getSingleProviderTcp(@Param("tcpInfo") BProviderTcp tcpInfo);
+
+
+    @Results({
+            @Result(column = "satellite_id", property = "tempSatellite",
+                    one = @One(select = "com.ht.cloud.dao.mapper.BSatelliteMapper.selectById")),
+            @Result(column = "satellite_id", property = "satelliteId"),
+            @Result(column = "provider_id", property = "providerId"),
+            @Result(column = "provider_id", property = "provider",
+                    one = @One(select = "com.ht.cloud.dao.mapper.BProviderMapper.selectById"))})
+    @Select("select * from b_provider_tcp where host = #{tcpInfo.host} and port = #{tcpInfo.port}  and is_disable = #{tcpInfo.isDisable} order by satellite_id desc")
+    List<BProviderTcp> getProviderTcpList(@Param("tcpInfo") BProviderTcp tcpInfo);
 }

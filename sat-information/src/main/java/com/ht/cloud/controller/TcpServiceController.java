@@ -185,11 +185,7 @@ public class TcpServiceController {
         if(null == operEnum) {
             return CommonResponse.error("操作错误,1 启动,2 停止,3 重启");
         }
-        BProviderTcp tcpInfo =  providerTcpService.getSingleProviderTcp(queryTcp);
-        List<BSatellite> satelliteList = providerTcpService.getEqualsHostSatellite(tcpInfo);
-        if(CollectionUtil.isNotEmpty(satelliteList)){
-            tcpInfo.getSatelliteSet().addAll(satelliteList);
-        }
+        BProviderTcp tcpInfo =  providerTcpService.groupProviderTcp(queryTcp);
         ProviderTcpTypeEnum typeEnum = tcpInfo.getType();
         switch (typeEnum){
             case WEBSOCKET:
