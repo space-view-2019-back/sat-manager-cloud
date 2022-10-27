@@ -195,7 +195,7 @@ public class TelemetryDataThread extends Thread {
 
     @Override
     public void run() {
-        int endMillis = 60 * 1 * 1000, sleep = 10 * 1000;
+        int endMillis = 60 * 10 * 1000, sleep = 10 * 1000;
         long subMillis = 0;
         /* 判断是否出境 */
         while (subMillis < endMillis) {
