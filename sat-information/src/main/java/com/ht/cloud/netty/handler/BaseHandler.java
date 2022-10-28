@@ -129,13 +129,13 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
     private static Map<Long,String> frameRegexMap = new HashMap<>();
     public void handlerReceiveData(NettyMessage msg){
         //随路遥测不做遥测帧格式校验
-        if(InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum()) && !msg.isSuccessAck()){
+        if(InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())){
             String frameRegex =   frameRegexMap.get(msg.getSatellite().getId());
             if(StrUtil.isEmpty(frameRegex)){
                 frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
                 frameRegexMap.put(msg.getSatellite().getId(),frameRegex);
             }
-            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(msg.getTelemetryData(), frameRegex);
+            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(msg.getTelemetryData()), frameRegex);
             if(!isSuccessFrame) {
                 log.info("{}收到疑似测试数据 #{}", msg,msg.getTelemetryData());
                 return;
