@@ -285,10 +285,8 @@ public class RunAtStart implements ApplicationRunner {
         List<BProviderTcp> receiveTelemetryList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, false);
         List<BProviderTcp> receiveDataTransList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false);
-        receiveDataTransList = receiveDataTransList.stream()
-                .filter(e -> e.getSatelliteId() != 8L)
-                .collect(Collectors.toList());
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false).stream().filter(e -> e.getSatelliteId() != 8L)
+                        .collect(Collectors.toList());;
         // 如无配置，按1台机器计算
         DEnumerate runStartConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "SatInformationServerSzie")
                 .eq(DEnumerate::getStatus, 1).one();
@@ -299,8 +297,9 @@ public class RunAtStart implements ApplicationRunner {
         Integer needRunServerSize = receiveTelemetryList.size() / satInformationServerSzie,
                 unRunServerSize = receiveTelemetryList.size() % satInformationServerSzie, currentRunServerSize = 0;
         // 从redis获取缓存
+        List<BProviderTcp> runTcpList = new ArrayList<>();
         for (BProviderTcp receiveClientInfo : receiveTelemetryList) {
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getName());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getProviderId()+"@"+receiveClientInfo.getSatelliteId());
             // 已经完成分配的服务,但是含有未完成分配的服务
             if (currentRunServerSize < needRunServerSize
                     || (needRunServerSize.equals(currentRunServerSize) && unRunServerSize != 0)) {
@@ -309,33 +308,33 @@ public class RunAtStart implements ApplicationRunner {
                 if (null == ipObj) {
                     // 避免实际启动服务的数量和数据库配置的数量不一致
                     log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
-                    redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
-                    List<BProviderTcp> finalReceiveDataTransList = receiveDataTransList;
                     clearProviderTcpLog(receiveClientInfo);
-                    // 遥测接收对象实例化
-                    NettyClient receiveClient = new NettyClient(receiveClientInfo);
+                    runTcpList.add(receiveClientInfo);
                     /*
                      * 如果遥测接收对象包含指令发送，
                      * 则实例化指令发送对象，并与遥测接收相绑定
                      */
-                    for (BProviderTcp instructionClientInfo : sendInstructionlist) {
-                        if (instructionClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
-                            NettyClient instructionClient = new NettyClient(instructionClientInfo);
-                            instructionClient.connect();
-                        }
-                    }
-                    receiveClient.connect();
-                    for (BProviderTcp receiveDataClientInfo : finalReceiveDataTransList) {
-                        if (receiveDataClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
-                            clearProviderTcpLog(receiveDataClientInfo);
-                            new NettyClient(receiveDataClientInfo).connect();
-                        }
-                    }
+                    sendInstructionlist.stream().filter(item-> item.getProviderId().equals(receiveClientInfo.getProviderId()) && item.getSatelliteSet().contains(receiveClientInfo.getTempSatellite()))
+                            .forEach(clientInfo->{
+                                runTcpList.add(clientInfo);
+                     });
+                    receiveDataTransList.stream().filter(item-> item.getProviderId().equals(receiveClientInfo.getProviderId()) && item.getSatelliteSet().contains(receiveClientInfo.getTempSatellite()))
+                            .forEach(clientInfo->{
+                                runTcpList.add(clientInfo);
+                     });
                 } else {
                     log.info("{}服务【{}:{}】已在上{}启动", receiveClientInfo.getName(), receiveClientInfo.getHost(), receiveClientInfo.getPort(), ipObj.toString());
                 }
             }
+        }
+        if(CollectionUtil.isNotEmpty(runTcpList)){
+            log.info("待启动TCP客户端{}个",runTcpList.size());
+            runTcpList.forEach(clientInfo->{
+                CachedThreadPoolSingleton.getInstance().execute(()->{
+                    new NettyClient(clientInfo).connect();
+                });
+            });
         }
     }
 

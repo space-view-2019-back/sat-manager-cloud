@@ -167,7 +167,7 @@ public class NettyClient {
             String info = this.providerTcp.getId() + clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
             log.info(info);
         }
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, clientDesc);
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, this.providerTcp.getProviderId()+"@"+this.providerTcp.getSatelliteId());
         // 避免实际启动服务的数量和数据库配置的数量不一致
         ServiceUtil.instance.getRedisService().set(redisKey, "run", 30);
         ServiceUtil.instance.getRedisService().set(checkKey, false);
