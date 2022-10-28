@@ -230,6 +230,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                         .set(BTelemetryPlan::getActualEndTime, null).set(BTelemetryPlan::getUpdateTime, now).update();
                 log.info("{} ,{}是计划中圈次，记录遥测开始时间", satellite.getCnName(), currentPlan.getId());
             }
+            currentPlan.setActualStartTime(now);
             receiveInfo.setCurrentPlan(currentPlan);
             /* 锁定指定遥控站点,避免自动指令发送出现异常 */
             String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, currentPlan.getSatelliteId());

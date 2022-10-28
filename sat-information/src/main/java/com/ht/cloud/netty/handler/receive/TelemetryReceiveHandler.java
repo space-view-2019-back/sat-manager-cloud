@@ -32,6 +32,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
             case HEARTBEAT:
             case SMALL_COMPARE:
             case DATA_TRANS:
+            case ACK:
                 return;
             default:
                 break;

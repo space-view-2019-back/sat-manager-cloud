@@ -72,6 +72,7 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
                     .set(BDataTransmissionTask::getActualEndTime, null).set(BDataTransmissionTask::getUpdateTime, now).update();
             log.info("{} ,{}是计划中数传圈次，记录数传开始接收时间", satellite.getCnName(), currDataTask.getId());
         }
+        currDataTask.setActualStartTime(now);
         receiveInfo.setCurrDataTask(currDataTask);
     }
 

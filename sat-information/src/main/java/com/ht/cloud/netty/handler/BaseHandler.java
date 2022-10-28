@@ -3,15 +3,14 @@ package com.ht.cloud.netty.handler;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.thread.TelemetryDataThread;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -22,6 +21,8 @@ import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -125,8 +126,20 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         return client;
     }
 
-
+    private static Map<Long,String> frameRegexMap = new HashMap<>();
     public void handlerReceiveData(NettyMessage msg){
+        if(InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())){
+            String frameRegex =   frameRegexMap.get(msg.getSatellite().getId());
+            if(StrUtil.isEmpty(frameRegex)){
+                frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
+                frameRegexMap.put(msg.getSatellite().getId(),frameRegex);
+            }
+            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(msg.getTelemetryData(), frameRegex);
+            if(!isSuccessFrame) {
+                log.info("{}收到疑似测试数据 #{}", msg,msg.getTelemetryData());
+                return;
+            }
+        }
         /* 确定卫星对应的线程 */
         TelemetryDataThread thread = ServiceUtil.instance.getTelemetryThreadCache().get(msg.getSatellite().getId()+"_"+client.getProviderTcp().getType());
         if (ObjectUtil.isEmpty(thread)) {

@@ -312,29 +312,26 @@ public class RunAtStart implements ApplicationRunner {
                     redisService.set(redisKey, new HostInfo().getAddress(), 30);
                     currentRunServerSize++;
                     List<BProviderTcp> finalReceiveDataTransList = receiveDataTransList;
-                    CachedThreadPoolSingleton.getInstance().execute(() -> {
-                        clearProviderTcpLog(receiveClientInfo);
-                        // 遥测接收对象实例化
-                        NettyClient receiveClient = new NettyClient(receiveClientInfo);
-                        /*
-                         * 如果遥测接收对象包含指令发送，
-                         * 则实例化指令发送对象，并与遥测接收相绑定
-                         */
-                        for (BProviderTcp instructionClientInfo : sendInstructionlist) {
-                            if (instructionClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
-                                NettyClient instructionClient = new NettyClient(instructionClientInfo);
-                                log.info(instructionClientInfo.getName() + " ===>>>> " + redisKey);
-                                instructionClient.connect();
-                            }
+                    clearProviderTcpLog(receiveClientInfo);
+                    // 遥测接收对象实例化
+                    NettyClient receiveClient = new NettyClient(receiveClientInfo);
+                    /*
+                     * 如果遥测接收对象包含指令发送，
+                     * 则实例化指令发送对象，并与遥测接收相绑定
+                     */
+                    for (BProviderTcp instructionClientInfo : sendInstructionlist) {
+                        if (instructionClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
+                            NettyClient instructionClient = new NettyClient(instructionClientInfo);
+                            instructionClient.connect();
                         }
-                        receiveClient.connect();
-                        for (BProviderTcp receiveDataClientInfo : finalReceiveDataTransList) {
-                            if (receiveDataClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
-                                clearProviderTcpLog(receiveDataClientInfo);
-                                new NettyClient(receiveDataClientInfo).connect();
-                            }
+                    }
+                    receiveClient.connect();
+                    for (BProviderTcp receiveDataClientInfo : finalReceiveDataTransList) {
+                        if (receiveDataClientInfo.getSatelliteSet().contains(receiveClientInfo.getTempSatellite())) {
+                            clearProviderTcpLog(receiveDataClientInfo);
+                            new NettyClient(receiveDataClientInfo).connect();
                         }
-                    });
+                    }
                 } else {
                     log.info("{}服务【{}:{}】已在上{}启动", receiveClientInfo.getName(), receiveClientInfo.getHost(), receiveClientInfo.getPort(), ipObj.toString());
                 }
@@ -376,7 +373,6 @@ public class RunAtStart implements ApplicationRunner {
     private void clearTcpLog(String... redisKeys) {
         for (String redisKey : redisKeys) {
             redisService.del(redisKey);
-            log.info("clear ==>>{} ", redisKey);
         }
     }
 
