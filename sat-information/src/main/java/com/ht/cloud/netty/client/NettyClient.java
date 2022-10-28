@@ -67,6 +67,7 @@ public class NettyClient {
         this.clientDesc = provider.getName().concat("==>>").concat(satelliteSet).concat("#").concat(providerTcp.getType().getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new SatProvider(providerTcp);
+        log.info("创建Client>>>>>>> {}",this.clientDesc);
     }
 
     public void connect() {
