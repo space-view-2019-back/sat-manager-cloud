@@ -41,6 +41,7 @@ public class NettyMessage {
         this.sendSrc = sendSrc;
         this.telemetryData = telemetryData;
         this.satellite = satellite;
+        this.isSuccessAck = true;
     }
     
 }
