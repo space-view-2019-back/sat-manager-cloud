@@ -105,16 +105,8 @@ public class RunAtStart implements ApplicationRunner {
             while (true) {
                 Map<Object, Object> dataTransMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
                 if (CollectionUtil.isNotEmpty(dataTransMap)) {
-                    int mapSize = dataTransMap.size();
                     dataTransMap.forEach((satId, taskId) -> {
-                        //接收2颗星以上的实时数传，使用多线程处理
-                        if (mapSize > 1) {
-                            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                                getRedisDataSendToMq(satId, taskId, batchMaxSize);
-                            });
-                        } else {
-                            getRedisDataSendToMq(satId, taskId, batchMaxSize);
-                        }
+                        getRedisDataSendToMq(satId, taskId, batchMaxSize);
                     });
                 }
                 ThreadUtil.safeSleep(200);
