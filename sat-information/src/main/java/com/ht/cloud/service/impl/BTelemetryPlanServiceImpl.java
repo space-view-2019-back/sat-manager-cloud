@@ -251,7 +251,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
-        LocalDateTime endTime = LocalDateTime.now();
+        LocalDateTime endTime = LocalDateTime.now().minusMinutes(10);;
         BSatellite satellite = receiveInfo.getSatellite();
         BTelemetryPlan currentPlan = receiveInfo.getCurrentPlan();
         BProvider provider = receiveInfo.getProvider();

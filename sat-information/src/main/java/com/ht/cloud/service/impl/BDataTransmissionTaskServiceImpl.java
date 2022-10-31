@@ -74,13 +74,14 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
         }
         currDataTask.setActualStartTime(now);
         receiveInfo.setCurrDataTask(currDataTask);
+        ServiceUtil.instance.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS,String.valueOf(satellite.getId()),String.valueOf(currDataTask.getId()));
     }
 
     @Override
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
         BSatellite satellite = receiveInfo.getSatellite();
         BDataTransmissionTask currentTask = receiveInfo.getCurrDataTask();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().minusMinutes(10);
         Long taskDataId = currentTask.getId();
         long actualDuration = Duration.between(currentTask.getActualStartTime(), now).toMillis() / 1000;
         lambdaUpdate()
