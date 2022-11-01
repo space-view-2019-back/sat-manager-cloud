@@ -146,13 +146,17 @@ public class TaskDataController {
             Long taskId = data.getTaskId();
             if (taskType.equals(TaskTypeEnum.TELEMETRY_PLAN)) {
                 BTelemetryPlan planData = idPlanMap.get(taskId);
-                planData.setSendStation(idStaionMap.get(planData.getSendStationId()));
-                planData.setReceiveStation(idStaionMap.get(planData.getReceiveStationId()));
-                data.setTelemetryPlan(planData);
+                if(ObjectUtil.isNotEmpty(planData)){
+                    planData.setSendStation(idStaionMap.get(planData.getSendStationId()));
+                    planData.setReceiveStation(idStaionMap.get(planData.getReceiveStationId()));
+                    data.setTelemetryPlan(planData);
+                }
             } else if (taskType.equals(TaskTypeEnum.DATA_TRANSMISSION_TASK)) {
                 BDataTransmissionTask dataTrasn = idTaskMap.get(taskId);
-                dataTrasn.setStation(idStaionMap.get(dataTrasn.getStationId()));
-                data.setDataTransmissionTask(idTaskMap.get(taskId));
+                if(ObjectUtil.isNotEmpty(dataTrasn)) {
+                    dataTrasn.setStation(idStaionMap.get(dataTrasn.getStationId()));
+                    data.setDataTransmissionTask(idTaskMap.get(taskId));
+                }
             }
         }
 
