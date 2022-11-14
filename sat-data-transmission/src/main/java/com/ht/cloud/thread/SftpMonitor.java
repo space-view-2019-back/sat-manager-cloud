@@ -21,6 +21,7 @@ public class SftpMonitor implements SftpProgressMonitor, Runnable {
 
     public SftpMonitor(long maxCount,String fileName) {
         this.maxCount = maxCount;
+        this.fileName = fileName;
     }
 
     @Override
