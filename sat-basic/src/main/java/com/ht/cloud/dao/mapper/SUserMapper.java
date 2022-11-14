@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -27,5 +28,13 @@ public interface SUserMapper extends BaseMapper<SUser> {
     List<SUser> getUserByRoleId(@Param("roleId") Long roleId);
 
     List<SUser> getUserByRoleName(@Param("roleName") String roleName,@Param("satelliteId") Long satelliteId);
+
+    @Select("<script> select distinct(rur.user_id) from r_user_role rur where rur.role_id in(" +
+            "select rrr.role_id from r_role_resource rrr where rrr.resource_id =  #{menuId} " +
+            ") " +
+            "<if test='satelliteId != null'>" +
+            " and  EXISTS (select * from r_role rr where rr.id =rur.role_id and rr.satellite_id = #{satelliteId}  ) " +
+            "</if></script>")
+    Set<Long> getUserIdsByMenuId(@Param("menuId") Long menuId, @Param("satelliteId") Long satelliteId);
 
 }

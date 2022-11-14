@@ -10,6 +10,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -74,14 +75,23 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), dingMsg);
             log.info("{}#{}", provider.getName(), title);
             BStation receiveStation = getReceiveStation();
-            if (isReceiveTelemetry) {
-                ServiceUtil.instance.getTelemetryPlanService().receiveStart(receiveInfo, receiveStation, msg);
+            CachedThreadPoolSingleton.getInstance().execute(()->{
                 try {
                     /* 通知 user模块，遥测开始 */
                     ServiceUtil.instance.getSatBasicFeignService().pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
                 } catch (Exception e) {
                     log.info(e.getMessage(), e);
                 }
+//                先注释，下个版本上
+//                try {
+//                    /* 通知基础服务，判断上行锁定状态 */
+//                    ServiceUtil.instance.getSatInstructionFeignService().lockSatelliteStatus(satellite.getId());
+//                } catch (Exception e) {
+//                    log.info(e.getMessage(), e);
+//                }
+            });
+            if (isReceiveTelemetry) {
+                ServiceUtil.instance.getTelemetryPlanService().receiveStart(receiveInfo, receiveStation, msg);
             } else {
                 ServiceUtil.instance.getDataTransmissionTaskService().receiveStart(receiveInfo, receiveStation, msg);
             }
@@ -151,6 +161,8 @@ public class TelemetryDataThread extends Thread {
         } else {
             ServiceUtil.instance.getDataTransmissionTaskService().receiveEnd(receiveInfo, receiveStation);
         }
+        /* 移除上线状态线程 */
+        ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satellite.getId()));
         receiveInfo.setStatus(ReceiveStatusEnum.END);
         ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId()+"_"+providerTcp.getType());
     }

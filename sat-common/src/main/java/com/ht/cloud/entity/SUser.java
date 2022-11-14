@@ -113,6 +113,13 @@ public class SUser implements Serializable {
     private String roleNames;
 
     /**
+     * 值班日期
+     */
+    @TableField(exist = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd", timezone = "GMT+8")
+    private LocalDateTime caretakerTime;
+
+    /**
      * 用户卫星id
      */
     @TableField(exist = false)

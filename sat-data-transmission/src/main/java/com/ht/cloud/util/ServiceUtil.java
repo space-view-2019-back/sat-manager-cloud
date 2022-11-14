@@ -7,20 +7,11 @@ import java.util.concurrent.Executors;
 
 import javax.annotation.PostConstruct;
 
+import com.ht.cloud.service.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
-import com.ht.cloud.service.IBDataTransmissionFrameLogService;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBProviderTcpService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatImageProcessorService;
 import com.ht.cloud.service.feign.SatInformationService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
@@ -78,6 +69,9 @@ public class ServiceUtil {
     
     @Autowired
     public RocketMQService rocketMQService;
+
+    @Autowired
+    public IBFtpConfigService ftpConfigService;
     
     public  ExecutorService newSingleThreadPool = Executors.newSingleThreadExecutor();
     

@@ -419,6 +419,26 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
+    public List<SUser> getUserIdsByCode(String code,Long satelliteId) {
+         Long menuId =  menuResourceService.getResourceId(code);
+         if(ObjectUtil.isEmpty(menuId)){
+             return null;
+         }
+        Set<Long> userIds = userMapper.getUserIdsByMenuId(menuId,satelliteId);
+        userPermissionService.getUserPermissionByMenuId(menuId,satelliteId).forEach(item->{
+            if(item.getModifyType().equals( UserPermissionModifyTypeEnum.ADD)){
+                userIds.add(item.getUserId());
+            }else{
+                userIds.remove(item.getUserId());
+            }
+        });
+        if(CollectionUtil.isNotEmpty(userIds)){
+          return  lambdaQuery().select(SUser::getId,SUser::getPosition,SUser::getAvatar,SUser::getMobile).in(SUser::getId,userIds).orderByDesc(SUser::getId).list();
+        }
+        return null;
+    }
+
+    @Override
     public List<SUser> getUserByRoleId(Long roleId) {
         return userMapper.getUserByRoleId(roleId);
     }

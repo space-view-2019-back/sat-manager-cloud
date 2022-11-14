@@ -1,5 +1,8 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.dto.rule.SaveJudeRuleConfigDTO;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -31,9 +35,6 @@ public class WatchRuleController {
 
     @Autowired
     private IBWatchRuleService watchRuleService;
-
-    @Autowired
-    private ISUserService userService;
 
 
     @RequestMapping(value = "/ruleTypeList")

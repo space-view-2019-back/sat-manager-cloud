@@ -10,6 +10,7 @@ public enum FileTypeEnum {
     KEY_PUSH("key_push", "密钥上传", 1),
     ACCURATE_TLE_DOWNLOAD("accurate_tle_download", "精密定轨数据文件下载", 3),
     DATA_TRANS_DOWNLOAD("data_trans_download", "数传文件下载", 3),
+    AIS_PUSH("ais_push", "AIS推送", 0),
     LEO_DOWNLOAD("leo_download", "掩星事件文件下载", 3);
 
     private final String type;

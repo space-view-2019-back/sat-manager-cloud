@@ -244,4 +244,7 @@ public class BTelemetryPlan implements Serializable {
     @TableField(exist = false)
     private Long[] mergeIds;
 
+    @TableField(exist = false)
+    private Long betweenMinutes;
+
 }

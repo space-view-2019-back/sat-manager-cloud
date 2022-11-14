@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.druid.util.StringUtils;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
@@ -19,13 +20,11 @@ import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.StationDetailInfoVO;
-import com.ht.cloud.vo.TaskPlanCustomBlockVO;
-import com.ht.cloud.vo.TaskPlanDetailVO;
-import com.ht.cloud.vo.TaskPlanVO;
+import com.ht.cloud.vo.*;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyDetailVO;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVO;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyVO;
+import org.apache.catalina.User;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.Streams.ArrayCollector;
 import org.springframework.beans.BeanUtils;
@@ -34,7 +33,10 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -721,4 +723,95 @@ public class TelemetryPlanController {
         }
         return CommonResponse.success();
     }
+
+    /**
+     * 值班人员列表
+     * @return
+     */
+    @RequestMapping("/getSendDirectlyUser")
+    public CommonResponse<?> getSendDirectlyUser() {
+       Map<Long,List<BTelemetryPlan>> planGroup = telemetryPlanService.lambdaQuery().ge(BTelemetryPlan::getScheduledStartTime,LocalDateTimeUtil.beginOfDay(LocalDateTime.now()))
+               .isNotNull(BTelemetryPlan::getCaretakerUserId).list()
+               .stream().collect(Collectors.groupingBy(BTelemetryPlan::getCaretakerUserId));
+        List<SUser> userList =  userService.lambdaQuery().select(SUser::getId,SUser::getPosition,SUser::getNickname,SUser::getAvatar,SUser::getMobile).in(SUser::getId, planGroup.keySet()).orderByDesc(SUser::getId).list();
+        userList.forEach(item->{
+            List<BTelemetryPlan> planList = planGroup.get(item.getId());
+            Collections.sort(planList, Comparator.comparing(BTelemetryPlan::getScheduledEndTime));
+            item.setCaretakerTime(planList.get(0).getScheduledEndTime());
+        });
+        return CommonResponse.success(userList);
+    }
+
+    /**
+     *
+     * 圈次信息统计
+     */
+    @RequestMapping("/getTelemetryPlanTotal")
+    public CommonResponse<?> getTelemetryPlanTotal() {
+        /**
+         * 获取最后一条为过境的圈次，避免跨天的情况
+         */
+        BTelemetryPlan telemetryPlan =  telemetryPlanService.lambdaQuery().isNotNull(BTelemetryPlan::getActualStartTime)
+                .isNull(BTelemetryPlan::getActualEndTime).orderByAsc(BTelemetryPlan::getActualStartTime).last(SystemGlobalConstant.LAST_ONE).one();
+        LocalDateTime now = LocalDateTime.now();
+        if(ObjectUtil.isNotNull(telemetryPlan) ){
+           long betweenDay =  LocalDateTimeUtil.between( telemetryPlan.getScheduledStartTime(),now, ChronoUnit.DAYS);
+           if(betweenDay > 0){
+               now = telemetryPlan.getScheduledStartTime();
+           }
+        }
+
+        LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now)
+                ,endTime = LocalDateTimeUtil.endOfDay(now);
+        List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().between(BTelemetryPlan::getScheduledStartTime,startTime,endTime).orderByDesc(BTelemetryPlan::getActualEndTime).list();
+        Map<Long,BSatellite> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId,BSatellite::getCnName).in(BSatellite::getId,planList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet()))
+        .list().stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+
+        List<BTelemetryPlan> retPlanList = new ArrayList<>();
+                AtomicInteger endCount = new AtomicInteger(0),
+                startCount = new AtomicInteger(0),
+                soonStartCount = new AtomicInteger(0),
+                unStartCount = new AtomicInteger(0);
+        int threshold = 10,maxEndCount= 2;
+        for (BTelemetryPlan item:planList) {
+            item.setSatellite(satelliteMap.get(item.getSatelliteId()));
+            long betweenMinutes =  LocalDateTimeUtil.between(now,item.getScheduledStartTime(), ChronoUnit.MINUTES);
+            item.setBetweenMinutes(betweenMinutes);
+            if(ObjectUtil.isNotNull(item.getActualStartTime())){
+                if(ObjectUtil.isNotNull(item.getActualEndTime())){
+                    if(endCount.getAndIncrement() < maxEndCount){
+                        retPlanList.add(item);
+                        item.setBetweenMinutes(LocalDateTimeUtil.between(item.getActualEndTime(),now, ChronoUnit.MINUTES));
+                    }
+                }else{
+                    startCount.getAndIncrement();
+                    retPlanList.add(item);
+                    //这里有可能实际上已经完成遥测接收,但是还没有出境
+                    item.setStatus(10);
+                }
+            }else{
+                if(betweenMinutes > 0 && betweenMinutes <= threshold ){
+                    soonStartCount.getAndIncrement();
+                    retPlanList.add(item);
+                }else{
+                    unStartCount.getAndIncrement();
+                }
+            }
+        }
+        retPlanList.forEach(item->{
+            item.setSatellite(satelliteMap.get(item.getSatelliteId()));
+        });
+        Collections.sort(retPlanList, Comparator.comparing(BTelemetryPlan::getActualEndTime,Comparator.nullsLast(LocalDateTime::compareTo))
+                .thenComparing(BTelemetryPlan::getBetweenMinutes));
+        return CommonResponse.success(TelemetryTotalVo.builder()
+                .planList(retPlanList)
+                .unStartCount(unStartCount.getAndIncrement())
+                .startCount(startCount.getAndIncrement())
+                .soonStartCount(soonStartCount.getAndIncrement())
+                .endCount(endCount.getAndIncrement())
+                .build());
+    }
+
+
+
 }

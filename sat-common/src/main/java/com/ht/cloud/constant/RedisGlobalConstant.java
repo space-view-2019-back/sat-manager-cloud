@@ -94,6 +94,11 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_TELEMETRY_PKG_SATTIME = "SMC:TELEMETRY:PKG:INITSATTIME:%s";
 
+
+    public static String STRING_SMC_SATELLITE_UP_STATUS = "SMC:SATELLITE:UP_STATUS:%s";
+
+
+
     /* ================== sat-information模块Redis Keys ======================= */
 
     /**
@@ -327,6 +332,7 @@ public class RedisGlobalConstant {
      * 获取对应的BInstructionRule的对象
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%s:ID:%s";
+
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次

@@ -44,4 +44,9 @@ public class RUserPermissionServiceImpl extends ServiceImpl<RUserPermissionMappe
         return userPermissionMapper.getAssignInfoByUserId(userIds, types.stream().map(item -> item.getType()).collect(Collectors.toList()), satIds);
     }
 
+    @Override
+    public List<RUserPermission> getUserPermissionByMenuId(Long menuId, Long satelliteId) {
+        return userPermissionMapper.getUserPermissionByMenuId(menuId,satelliteId);
+    }
+
 }

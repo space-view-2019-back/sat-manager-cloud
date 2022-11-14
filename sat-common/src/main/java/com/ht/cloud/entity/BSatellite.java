@@ -72,6 +72,18 @@ public class BSatellite implements Serializable {
     private LocalDateTime launchTime;
 
     /**
+     * 卫星头像
+     */
+    private String avatar;
+
+    /**
+     * 退役时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime retireTime;
+
+
+    /**
      * 卫星寿命
      */
     private LocalDateTime lifeTime;
@@ -197,6 +209,11 @@ public class BSatellite implements Serializable {
      * 系统配置
      */
     private String systemConfig;
+
+    /**
+     * 是否故障
+     */
+    private boolean error;
 
     /*====================自定义参数=========================*/
 

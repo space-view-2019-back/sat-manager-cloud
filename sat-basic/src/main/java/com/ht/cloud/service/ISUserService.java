@@ -88,4 +88,5 @@ public interface ISUserService extends IService<SUser> {
 
     List<SUser> getUserByRoleName(String roleName,Long satelliteId);
 
+    List<SUser> getUserIdsByCode(String code,Long satelliteId);
 }

@@ -3,6 +3,7 @@ package com.ht.cloud.lifecycle;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.system.HostInfo;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.SecretKey;
@@ -11,6 +12,7 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.MessageTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.enums.SecretKeyStatusEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
@@ -245,15 +247,16 @@ public class RunAtStart implements ApplicationRunner {
                             userMsg.setId(1L);
                             userMsg.setLabel("站点切换");
                             userMsg.setMessage(msg);
-                            userMsg.setMsgType(2);
+                            userMsg.setMsgType(MessageTypeEnum.STATION_MSG);
                             userMsg.setTitle(userMsg.getLabel());
                             Map<String, Object> paramMap = new HashMap<>();
                             paramMap.put("telemetryPlanId", plan.getId());
                             paramMap.put("stationId", lastStation.getId());
                             userMsg.setParam(JacksonUtil.toJsonString(paramMap));
+                            List<Long> sendUserList = ServiceUtil.instance.getSatBasicFeignService().getSendDirectlyUser(satellite.getId()).getInfo().stream().map(item->item.getId()).collect(Collectors.toList());
                             // 推送给发令权限相关人员
                             WebSocketMessage msgInfo =
-                                    new WebSocketMessage(WebSocketPushEnum.USER, userService.getSendDirectlyUser(), JacksonUtil.toJsonString(userMsg));
+                                    new WebSocketMessage(WebSocketPushEnum.USER, StrUtil.join(",",sendUserList), JacksonUtil.toJsonString(userMsg));
                             ServiceUtil.instance.getRocketMQService()
                                     .asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
                             /*标记已经推送提示,避免重复提示 */

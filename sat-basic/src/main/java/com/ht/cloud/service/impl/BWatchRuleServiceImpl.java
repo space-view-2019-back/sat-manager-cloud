@@ -185,6 +185,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 }
                 bError = new BError();
                 BeanUtil.copyProperties(item.getErrorInfo(), bError);
+                if (StrUtil.hasBlank(bError.getCode(),bError.getName()
+                    ,bError.getMainSystem(),bError.getRelatedSystem())) {
+                    return CommonResponse.error("故障信息不完整");
+                }
+                if (ObjectUtil.isEmpty(bError.getPriority())
+                    || bError.getPriority() > 9|| bError.getPriority() < 0 ) {
+                    return CommonResponse.error("优先级别为1~9");
+                }
                 bError.setInsertTime(LocalDateTime.now());
                 bError.setSatelliteId(item.getSatelliteId());
                 if (ObjectUtil.isNotEmpty(bError.getId())) {
@@ -573,14 +581,16 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     /**
-     * incr('xs001',1,2)
+     * incr(1,xs001,1,2)
      *
      * @param exp
      * @return
      */
     private RuleParamVo analysisParamExp(String exp ,Long satelliteId,boolean showVal) {
         ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(exp.split("\\(")[0]);
-        String  paramCodeInfo = exp.split("'")[1]+(ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY: "_"+satelliteId);
+        String  paramCodeInfo = exp.split(",")[1]
+                +(ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY: "_"+satelliteId);
+        paramCodeInfo = paramCodeInfo.replace(")","");
         String[] expVals = exp.split(","), vals = new String[expVals.length - 2];
         Integer resendCount = Integer.valueOf(expVals[0].split("\\(")[1]);
         Object redisVal = redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM,paramCodeInfo);
@@ -631,8 +641,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     //避免传入错误数据
                     valStr = "," + ArrayUtil.join(paramVo.getValues(), ",");
                 }
-                buffer.append(ruleType.getCode()).append("(").append(paramVo.getResendCount()).append(",'")
-                        .append(isSave ? paramVo.getParamId() : paramVo.getParamCode()).append("'").append(valStr).append(")");
+                buffer.append(ruleType.getCode()).append("(").append(paramVo.getResendCount()).append(",")
+                        .append(isSave ? paramVo.getParamId() : paramVo.getParamCode()).append(valStr).append(")");
                 if (StrUtil.isNotBlank(item.getLogic())) {
                     buffer.append(RuleCalcEnum.getEnumByCode(item.getLogic()).getCalc());
                 }
