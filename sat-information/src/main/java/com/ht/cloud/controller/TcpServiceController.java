@@ -52,7 +52,7 @@ public class TcpServiceController {
      * @return
      */
     @RequestMapping(value = "/list", method = RequestMethod.POST)
-    public CommonResponse<Object> list(List<Long> satelliteId, Long providerId, Boolean isDisable) {
+    public CommonResponse<Object> list(@RequestParam(value = "satelliteId",required = false) List<Long> satelliteId, Long providerId, Boolean isDisable) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
             .eq(ObjectUtil.isNotEmpty(isDisable), BProviderTcp::getIsDisable, isDisable)
