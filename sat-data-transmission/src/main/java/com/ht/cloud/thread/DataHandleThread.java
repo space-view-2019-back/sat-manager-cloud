@@ -241,7 +241,7 @@ public class DataHandleThread extends Thread {
 
     private void pushAis(File channeDatFile, String aisFileName) {
         CachedThreadPoolSingleton.getInstance().execute(()->{
-            BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH).last(SystemGlobalConstant.LAST_ONE).one();
+            BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
             if(ObjectUtil.isNotNull(ftpConfig)){
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
                 ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
