@@ -3,25 +3,26 @@ package com.ht.cloud.thread;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.hutool.extra.ssh.Sftp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTaskData;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
+import com.jcraft.jsch.SftpProgressMonitor;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -221,13 +222,13 @@ public class DataHandleThread extends Thread {
                 pushInfo.setOutPath(filePath);
                 pushInfo.setSatelliteId(satellite.getId());
                 ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
-                channeDatFile.delete();
                 ServiceUtil.serviceUtil.taskDataService.lambdaUpdate()
                         .set(BTaskData::getName, aisFileName)
                         .set(BTaskData::getPathType, FilePathTypeEnum.OBS)
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
+                pushAis(channeDatFile,aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
             }
@@ -236,6 +237,17 @@ public class DataHandleThread extends Thread {
             ServiceUtil.serviceUtil.taskDataService.removeTaskData(taskData.getId());
             log.info("{} #{} 大小为0，跳过", satellite.getEnName(), filePath);
         }
+    }
+
+    private void pushAis(File channeDatFile, String aisFileName) {
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH).last(SystemGlobalConstant.LAST_ONE).one();
+            if(ObjectUtil.isNotNull(ftpConfig)){
+                Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
+                channeDatFile.delete();
+            }
+        });
     }
 
     /**
