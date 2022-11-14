@@ -634,7 +634,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             });
             for (RUserSubscribe userParam : userParams) {
                 /* 生成用户WebSocket推送消息 */
-                WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId().toString(), message);
+                WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId().toString(), JacksonUtil.toJsonString(currMsg));
                 userMsgList.add(userMsg);
 
                 /* 将用户消息入库 */

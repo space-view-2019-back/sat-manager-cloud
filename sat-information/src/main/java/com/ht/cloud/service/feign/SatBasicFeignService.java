@@ -1,9 +1,12 @@
 package com.ht.cloud.service.feign;
 
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.SUser;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -14,8 +17,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient("sat-basic")
 public interface SatBasicFeignService {
+
     @PostMapping("/user/getUserInfo")
     SUser getUserInfo(@RequestParam("token") String token);
+
+    @PostMapping("/user/getSendDirectlyUser")
+    CommonResponse<List<SUser>> getSendDirectlyUser(@RequestParam("satelliteId") Long satelliteId);
 
     /**
      * 推送用户订阅卫星信息,内部调用,不允许外部调用

@@ -3,6 +3,7 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.enums.MessageTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.apache.tomcat.jni.Local;
@@ -55,17 +56,10 @@ public class RUserMessage implements Serializable {
      */
     private String label;
 
+    private MessageTypeEnum msgType;
+
     @TableField(exist = false)
     private Long paramId;
-    
-    /**
-     * 消息类型
-     * 1 - 文本信息
-     * 2 - 地面站信息
-     * 3 - 版本信息
-     */
-    @TableField(exist = false)
-    private Integer msgType;
 
     @TableField(exist = false)
     private BSatellite satellite;
@@ -89,6 +83,6 @@ public class RUserMessage implements Serializable {
         this.paramId = paramId;
         this.satellite = satellite;
         this.label = label;
-        this.msgType = 1;
+        this.msgType = MessageTypeEnum.PARAM_ERROR;
     }
 }

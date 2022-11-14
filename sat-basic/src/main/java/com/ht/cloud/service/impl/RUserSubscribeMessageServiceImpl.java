@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.RUserSubscribeBO;
 import com.ht.cloud.dao.mapper.RUserSubscribeMessageMapper;
+import com.ht.cloud.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.entity.RUserMessage;
 import com.ht.cloud.entity.RUserSubscribeMessage;
 import com.ht.cloud.service.IRUserSubscribeMessageService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,4 +36,10 @@ public class RUserSubscribeMessageServiceImpl extends ServiceImpl<RUserSubscribe
     public List<RUserSubscribeMessage> queryUserUnreadMessage(Long userId) {
         return userSubscribeMessageMapper.queryUserUnreadMessage(userId);
     }
+
+    @Override
+    public List<RUserMessage> getUserMessage(QueryUserMessageDTO query) {
+        return userSubscribeMessageMapper.getUserMessage(query);
+    }
+
 }

@@ -9,6 +9,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.vo.ParamTotalVo;
 import com.ht.cloud.vo.VxeTableVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +50,7 @@ public class ParamController {
 
     @Autowired
     private IBCustomizedParamService customizedParamService;
+
 
     /**
      * 获取用户参数分配信息
@@ -205,6 +207,19 @@ public class ParamController {
         retMap.put("assignParams", new ArrayList<>(userRoleParamSet));
         retMap.put("allParams", selectList);
         return CommonResponse.success(retMap);
+    }
+
+    /**
+     * 参数统计
+     */
+    @RequestMapping("/getParamTotal")
+    public CommonResponse<ParamTotalVo> getParamTotal() {
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery()
+                .select(BSatellite::getStatus,BSatellite::isError,BSatellite::getConstellationId,BSatellite::getCnName,BSatellite::getLabelName,BSatellite::getLaunchTime,BSatellite::getAvatar,BSatellite::getRetireTime)
+                .isNotNull(BSatellite::getLaunchTime).list();
+         Long errorCount = satelliteList.stream().filter(item->item.isError()).count();
+         Long normalCount = satelliteList.size() - errorCount;
+        return CommonResponse.success(ParamTotalVo.builder().errorCount(errorCount.intValue()).exceptionCount(0).normalCount(normalCount.intValue()).warningCount(0).build());
     }
 
 }

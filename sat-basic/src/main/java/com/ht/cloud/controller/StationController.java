@@ -10,6 +10,7 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.MessageTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -71,8 +72,10 @@ public class StationController {
             station = new BStation();
         }
         /* 获取地面站信息 */
-        List<BStation> stations = stationService.lambdaQuery().eq(ObjectUtil.isNotNull(station.getProviderId()), BStation::getProviderId, station.getProviderId())
-                        .like(StrUtil.isNotBlank(station.getName()), BStation::getName, station.getName()).orderByAsc(BStation::getId).list();
+        List<BStation> stations = stationService.lambdaQuery()
+                .eq(ObjectUtil.isNotNull(station.getProviderId()), BStation::getProviderId, station.getProviderId())
+                .eq(ObjectUtil.isNotNull(station.getStatus()), BStation::getStatus, station.getStatus())
+                .like(StrUtil.isNotBlank(station.getName()), BStation::getName, station.getName()).orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();
         if(CollectionUtil.isNotEmpty(stations)) {
             List<Long> staionIds = stations.stream().map(item -> item.getId()).collect(Collectors.toList());
@@ -404,7 +407,7 @@ public class StationController {
         log.info("圈次#{},切换至【{}】,并推送信息", planInfo.getId(), staInfo.getName());
         RUserMessage userMsg = new RUserMessage();
         userMsg.setId(1L);
-        userMsg.setMsgType(1);
+        userMsg.setMsgType(MessageTypeEnum.STATION_MSG);
         userMsg.setLabel("站点切换");
         userMsg.setMessage(msg);
         userMsg.setTitle(userMsg.getLabel());

@@ -3,6 +3,7 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HttpUtil;
@@ -26,6 +27,7 @@ import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.map.LinkedMap;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.apache.tomcat.jni.Local;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -179,7 +181,7 @@ public class UserController {
                     pushLog.setTitle(dbLog.getTitle());
                     Set<String> targetSet = Stream.of(userId).map(String::valueOf).collect(Collectors.toSet());
                     RUserMessage pushMsg = new RUserMessage();
-                    pushMsg.setMsgType(3);
+                    pushMsg.setMsgType(MessageTypeEnum.SYS_VERSION);
                     pushMsg.setMessage(JacksonUtil.toJsonString(pushLog));
                     String pushInfo = JacksonUtil.toJsonString(pushMsg);
                     WebSocketMessage webSocketMessage = new WebSocketMessage(WebSocketPushEnum.RELEASE_LOG, targetSet, pushInfo);
@@ -1000,4 +1002,30 @@ public class UserController {
                 .list();
         return CommonResponse.success(users);
     }
+
+    @PostMapping(value = "/getUserIdsByCode")
+    public CommonResponse<?> getUserIdsByCode(@RequestParam Long satelliteId,
+                                              @RequestParam String code) {
+        return CommonResponse.success(userService.getUserIdsByCode(code,satelliteId));
+    }
+
+    @PostMapping(value = "/getSendDirectlyUser")
+    public CommonResponse<?> getSendDirectlyUser(@RequestParam(required = false) Long satelliteId) {
+        return CommonResponse.success(userService.getUserIdsByCode("sendDirectly",satelliteId));
+    }
+
+    /**
+     * 获取用户近2天的消息
+     * @param query
+     * @return
+     */
+    @PostMapping(value = "/getUserMessage")
+    public CommonResponse<?> getUserMessage(@Valid @RequestBody QueryUserMessageDTO query) {
+        LocalDateTime endTime = LocalDateTime.now(),startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
+        query.setStartTime(startTime);
+        query.setEndTime(endTime);
+        query.setUserId(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success(userSubscribeMessageService.getUserMessage(query));
+    }
+
 }

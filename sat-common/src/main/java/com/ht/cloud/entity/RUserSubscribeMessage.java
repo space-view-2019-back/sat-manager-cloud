@@ -6,8 +6,7 @@ import java.io.Serializable;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.*;
 
 /**
  * <p>
@@ -18,6 +17,9 @@ import lombok.EqualsAndHashCode;
  * @since 2021-07-29
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class RUserSubscribeMessage implements Serializable {
 
@@ -42,8 +44,9 @@ public class RUserSubscribeMessage implements Serializable {
     /**
      * 信息入库时间
      */
+    @Builder.Default
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime insertTime;
+    private LocalDateTime insertTime = LocalDateTime.now();
 
     /**
      * 用户阅读信息时间

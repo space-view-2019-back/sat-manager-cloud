@@ -1,0 +1,20 @@
+package com.ht.cloud.config;
+
+import com.ht.cloud.vo.TcpConfig;
+import com.ht.cloud.vo.UdpConfig;
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
+
+@Configuration
+@ConfigurationProperties(prefix = "forward-config")
+@Data
+public class ForwardConfig {
+
+   private UdpConfig udpConfig;
+
+   private List<TcpConfig> tcpConfigList;
+
+}

@@ -1,5 +1,8 @@
 package com.ht.cloud.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -19,9 +22,12 @@ public enum DingTalkLogEnum {
     STATION_EXCEPTION(12, "地面站标识异常"),
     DATA_TRANS_MATCH_ERROR(13, "数传圈次匹配异常");
 
+    @JsonValue
+    @EnumValue
     private final Integer value;
     private final String desc;
-    
+
+    @JsonCreator
     public static DingTalkLogEnum getEntityByCode(Integer code) {
     	for (DingTalkLogEnum ety : DingTalkLogEnum.values()) {
 			if(ety.getValue().equals(code)) {

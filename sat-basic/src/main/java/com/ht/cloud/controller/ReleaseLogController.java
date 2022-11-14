@@ -11,6 +11,7 @@ import com.ht.cloud.entity.RUserMessage;
 import com.ht.cloud.entity.RUserSubscribeMessage;
 import com.ht.cloud.entity.SReleaseLog;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.MessageTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -136,7 +137,7 @@ public class ReleaseLogController {
             pushLog.setContent(log.getContent());
             pushLog.setTitle(log.getTitle());
             RUserMessage pushMsg = new RUserMessage();
-            pushMsg.setMsgType(3);
+            pushMsg.setMsgType(MessageTypeEnum.SYS_VERSION);
             pushMsg.setMessage(JacksonUtil.toJsonString(pushLog));
             String pushInfo = JacksonUtil.toJsonString(pushMsg);
              CollectionUtil.split(userIds,100).forEach(pushIds->{

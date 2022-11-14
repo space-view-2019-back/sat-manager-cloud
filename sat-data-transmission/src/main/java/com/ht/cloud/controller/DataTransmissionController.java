@@ -2,12 +2,11 @@ package com.ht.cloud.controller;
 
 import java.io.File;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
+import com.ht.cloud.constant.SystemGlobalConstant;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -72,6 +71,31 @@ public class DataTransmissionController {
 
     @Autowired
     private IBSatelliteService satelliteService;
+
+
+    /**
+     * 根据圈号获取数传
+     */
+    @RequestMapping(value = "/getTaskByPeriodNum")
+    public CommonResponse<BDataTransmissionTask> getTaskByPeriodNum(@RequestParam Long satelliteId, @RequestParam Integer periodNum){
+        return CommonResponse.success(
+        dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId).eq(BDataTransmissionTask::getPeriodNum,periodNum).last(SystemGlobalConstant.LAST_ONE).one());
+
+    }
+
+    /**
+     * 根据圈号获取数传
+     */
+    @RequestMapping(value = "/getPeriodNumList")
+    public CommonResponse<Set<Integer>> getPeriodNumList(@RequestParam Long satelliteId,
+                                                         @RequestParam LocalDateTime startTime,
+                                                         @RequestParam LocalDateTime endTime){
+        return CommonResponse.success(
+                dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId).between(BDataTransmissionTask::getScheduledStartTime,startTime,endTime)
+                        .list().stream().map(item->item.getPeriodNum()).collect(Collectors.toSet()));
+
+    }
+
 
     /**
      * 处理数传数据

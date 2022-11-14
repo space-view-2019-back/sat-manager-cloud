@@ -23,9 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -54,14 +52,14 @@ public class TcpServiceController {
      * @return
      */
     @RequestMapping(value = "/list", method = RequestMethod.POST)
-    public CommonResponse<Object> list(Long satelliteId, Long providerId, Boolean isDisable) {
+    public CommonResponse<Object> list(List<Long> satelliteId, Long providerId, Boolean isDisable) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
             .eq(ObjectUtil.isNotEmpty(isDisable), BProviderTcp::getIsDisable, isDisable)
-            .eq(ObjectUtil.isNotEmpty(satelliteId), BProviderTcp::getSatelliteId, satelliteId)
+            .in(CollectionUtil.isNotEmpty(satelliteId), BProviderTcp::getSatelliteId, satelliteId)
             .eq(ObjectUtil.isNotEmpty(providerId), BProviderTcp::getProviderId, providerId)
             .ne(BProviderTcp::getType, ProviderTcpTypeEnum.WEBSOCKET)
-            .orderByDesc(BProviderTcp::getProviderId,BProviderTcp::getSatelliteId,BProviderTcp::getType)
+//            .orderByDesc(BProviderTcp::getProviderId,BProviderTcp::getSatelliteId,BProviderTcp::getType)
             .list();
        if(CollectionUtil.isEmpty(tcpList)){
            return CommonResponse.success(tcpList);
@@ -81,6 +79,7 @@ public class TcpServiceController {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getProviderId());
             tcpInfo.setConnect(null != redisService.hGet(linkKey, tcpInfo.getSatelliteId()+"@"+tcpInfo.getType()));
         });
+        Collections.sort(tcpList,Comparator.comparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::getIsDisable));
         return CommonResponse.success(tcpList);
     }
     

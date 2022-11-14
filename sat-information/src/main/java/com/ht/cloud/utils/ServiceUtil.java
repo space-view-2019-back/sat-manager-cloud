@@ -6,6 +6,7 @@ import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
 import lombok.Data;
@@ -66,6 +67,9 @@ public class ServiceUtil {
     /*===================open feign 服务调用==========================*/
     @Autowired
     private SatBasicFeignService satBasicFeignService;
+
+    @Autowired
+    private SatInstructionFeignService satInstructionFeignService;
 
     @Autowired
     private SatTelemetryFeignService satTelemetryFeignService;

@@ -9,8 +9,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.UserSubscribeDTO;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.MessageTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
@@ -439,37 +441,29 @@ public class UserSubscribeController {
     @RequestMapping("/pushUserSatelliteMsg")
     public void pushUserSatelliteMsg(Long satelliteId, String title, String content) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
-        List<RUserSatellite> userSatellites = userSatelliteService.lambdaQuery().eq(RUserSatellite::getSatelliteId, satelliteId).eq(RUserSatellite::getIsSatelliteInfoReminder, true).list();
-        if (CollectionUtil.isEmpty(userSatellites)) {
-            return;
-        }
-        String userIds = "";
-        for (int i = 0; i < userSatellites.size(); i++) {
-            for (int j = userSatellites.size() - 1; j > i; j--) {
-                if (userSatellites.get(j).getUserId().equals(userSatellites.get(i).getUserId())) {
-                    userSatellites.remove(j);
-                }
-            }
-        }
-        for (int i = 0; i < userSatellites.size(); i++) {
-            userIds += userSatellites.get(i).getUserId() + ",";
-        }
+
+        List<SUser> userList = userService.getUserIdsByCode("sendDirectly",satelliteId);
+        List<Long> userIdList = userList.stream().map(item->item.getId()).collect(Collectors.toList());
+
         RUserMessage userMessage = new RUserMessage();
         userMessage.setTitle(title);
         userMessage.setType(1);
         userMessage.setMessage(content);
-        userMessage.setMsgType(1);
+        userMessage.setMsgType(MessageTypeEnum.EXIT_ENTRY);
         userMessage.setLabel(satellite.getCnName() + " " + "出入境提醒");
-        WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, userIds, JacksonUtil.toJsonString(userMessage));
-        ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
         userMessageService.save(userMessage);
-        List<Long> ids = Arrays.stream(userIds.split(",")).map(s -> Long.parseLong(s.trim())).collect(Collectors.toList());
-        RUserSubscribeMessage userSubscribe = new RUserSubscribeMessage();
-        for (Long id : ids) {
-            userSubscribe.setUserId(id);
-            userSubscribe.setMessageId(userMessage.getId());
-            userSubscribeMessageService.save(userSubscribe);
-        }
+
+        WebSocketMessage msgInfo = new WebSocketMessage(WebSocketPushEnum.USER, StrUtil.join(",",userIdList), JacksonUtil.toJsonString(userMessage));
+        ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
+
+        List<RUserSubscribeMessage> userSubscribeMessageList =  new ArrayList<>();
+        userIdList.forEach(item->{
+            userSubscribeMessageList.add(RUserSubscribeMessage.builder()
+                    .userId(item)
+                    .messageId(userMessage.getId())
+                    .build());
+        });
+        userSubscribeMessageService.saveBatch(userSubscribeMessageList);
     }
 
 
@@ -487,6 +481,18 @@ public class UserSubscribeController {
         page.setSize(size);
         IPage<RUserSubscribeBO> listPaging = userSubscribeMessageService.queryUnReadMessage(page, userId);
         return CommonResponse.success(listPaging);
+    }
+
+    /**
+     * 用户设置消息已读-首页
+     */
+    @RequestMapping("/setMessageReadByHome")
+    public CommonResponse setMessageRead(@RequestParam List<Long> messageIds) {
+        userSubscribeMessageService.lambdaUpdate()
+                .eq(RUserSubscribeMessage::getUserId,StpUtil.getLoginIdAsLong())
+                .in(RUserSubscribeMessage::getMessageId, messageIds)
+                .set(RUserSubscribeMessage::getReadTime,LocalDateTime.now()).update();
+        return CommonResponse.success();
     }
 
     /**

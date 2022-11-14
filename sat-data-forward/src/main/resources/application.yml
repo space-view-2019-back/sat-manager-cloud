@@ -1,0 +1,30 @@
+server:
+  port: 8001
+spring:
+  application:
+    name: sat-data-forward
+forward-config:
+  #udp 配置
+  udp-config:
+    #对方IP端口地址
+    #host: 127.0.0.1
+    #port: 10079
+    #本地服务端口
+    server-port: 10078
+    #网卡名称配置，包含该名称（组播时候用）
+    #network-name: wlan2
+    #log-path 为空不写入落盘文件
+    log-path: D:\udp-log
+    #upd 正确的数据类型
+    data-type: "00120201"
+    #遥测帧封装地址,不配置只会记录日志，不会转发数据
+    frame-url: 127.0.0.1:7000/sat-telemetry/telemetryFrame/repackageToAlnesFrame
+  # tcp转发配置
+  tcp-config-list:
+    #需要 1.地面站指定的卫星（小端）
+    #    2.运管系统的卫星ID（用于封装遥测帧的卫星匹配）
+    #    3.夫端口端口
+    #    4.回放文件路径
+    #    5.回放遥测帧大小
+    #- {catalog-number: "FC010000",satellite-id: 14,port: 10019,name: S7星,dat-path: C:\Users\AA\Downloads\测试数据\S7加扰遥测帧\I_20220908_123000.dat,byte-size: 1035}
+    - {catalog-number: "FC010000",satellite-id: 15,port: 10020,name: S8星}
