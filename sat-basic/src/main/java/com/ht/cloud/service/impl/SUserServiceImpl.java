@@ -419,13 +419,13 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public List<SUser> getUserIdsByCode(String code,Long satelliteId) {
-         Long menuId =  menuResourceService.getResourceId(code);
-         if(ObjectUtil.isEmpty(menuId)){
+    public List<SUser> getUserIdsByCode(List<String> codeList,Long satelliteId) {
+         List<Long> menuIdList =  menuResourceService.getResourceId(codeList);
+         if(ObjectUtil.isEmpty(menuIdList)){
              return null;
          }
-        Set<Long> userIds = userMapper.getUserIdsByMenuId(menuId,satelliteId);
-        userPermissionService.getUserPermissionByMenuId(menuId,satelliteId).forEach(item->{
+        Set<Long> userIds = userMapper.getUserIdsByMenuId(menuIdList,satelliteId);
+        userPermissionService.getUserPermissionByMenuId(menuIdList,satelliteId).forEach(item->{
             if(item.getModifyType().equals( UserPermissionModifyTypeEnum.ADD)){
                 userIds.add(item.getUserId());
             }else{

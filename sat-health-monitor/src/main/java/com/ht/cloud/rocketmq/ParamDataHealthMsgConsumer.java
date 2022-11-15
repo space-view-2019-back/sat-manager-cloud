@@ -18,6 +18,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
@@ -73,6 +74,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
     @Autowired
     private IRedisService redisService;
+
+    @Autowired
+    private SatBasicFeignService satBasicFeignService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -195,6 +199,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 获取当前帧的卫星 */
         Long satelliteId = healthCheckMessage.getSatelliteId();
+
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
 
         /* 获取当前帧卫星实时遥测允许的星时偏移量 */
@@ -342,14 +347,14 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 等待多线程执行完毕 */
         countDownLatch.await(30, TimeUnit.SECONDS);
-
+        Long telemetryPlanIdId = healthCheckMessage.getFrameData().getTelemetryPlanId();
         /* 数据统一处理 */
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
             this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
             this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
-            this.handleUserMessageList(userMessageListToSave); // 处理用户消息（推送到钉钉、推送给系统用户）
+            this.handleUserMessageList(userMessageListToSave,telemetryPlanIdId); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         });
     }
@@ -604,45 +609,40 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     /**
      * 处理用户消息（推送到钉钉、推送给系统用户）
      */
-    private void handleUserMessageList(List<RUserMessage> userMessageListToSave) {
+    private void handleUserMessageList(List<RUserMessage> userMessageListToSave,Long telemetryPlanIdId) {
         if (CollectionUtil.isEmpty(userMessageListToSave)) {
             return;
         }
         /* 用户消息入库 */
         userMessageService.saveBatch(userMessageListToSave);
-
+        //圈次标识错误，有效期三天
+        redisService.set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,telemetryPlanIdId),Boolean.FALSE.toString(),60*60*24*3);
         List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
-        /* 获取参数-订阅用户List的数据 */
-        Map<Object, Object> paramIdUserParamsMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_USERPARAM_ID);
+        Long satelliteId =  userMessageListToSave.get(0).getSatellite().getId();
+        List<SUser> pushUserList = satBasicFeignService.getUserIdsByCode(satelliteId,Arrays.asList("screen")).getInfo();
 
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();
             /* 生成钉钉消息对象 */
             DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message, null);
             dingMessageList.add(dingMsg);
-
             /* 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户 */
-            Object userParamsObj = paramIdUserParamsMap.get(currMsg.getParamId().toString());
-            if (userParamsObj == null) {
+            if (CollectionUtil.isEmpty(pushUserList)) {
                 continue;
             }
-
-            List<RUserSubscribe> userParams = JacksonUtil.parseObject(userParamsObj.toString(), new TypeReference<List<RUserSubscribe>>() {
-            });
-            for (RUserSubscribe userParam : userParams) {
+            pushUserList.forEach(user->{
                 /* 生成用户WebSocket推送消息 */
-                WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, userParam.getUserId().toString(), JacksonUtil.toJsonString(currMsg));
+                WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, user.getId().toString(), JacksonUtil.toJsonString(currMsg));
                 userMsgList.add(userMsg);
-
                 /* 将用户消息入库 */
                 RUserSubscribeMessage addMsg = new RUserSubscribeMessage();
-                addMsg.setUserId(userParam.getUserId());
+                addMsg.setUserId(user.getId());
                 addMsg.setMessageId(currMsg.getId());
                 addUserSubscribeList.add(addMsg);
-            }
+            });
         }
 
         try {

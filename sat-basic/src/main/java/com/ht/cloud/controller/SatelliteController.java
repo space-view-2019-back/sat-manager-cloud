@@ -404,10 +404,13 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/getAuthSatelliteId")
-    public CommonResponse<Set<Long>> getAuthSatelliteId() {
+    public CommonResponse<Set<Long>> getAuthSatelliteId(@RequestParam String code) {
         SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
-        Set<Long> satelliteIds = Arrays.asList(user.getSatellites().split(",")).stream().map(item->Long.parseLong(item)).collect(Collectors.toSet());
-        return CommonResponse.success(satelliteIds);
+        return CommonResponse.success(user.getMenuResources()
+                .stream()
+                .filter(e->code.equals(e.getCode()))
+                .map(SMenuResource::getSatelliteId)
+                .collect(Collectors.toSet()));
     }
 
     /**
@@ -416,14 +419,10 @@ public class SatelliteController {
      */
     @RequestMapping(value = "/totalInfo")
     public CommonResponse<SatelliteTotalVo> totalInfo() {
-//        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
-//        Set<Long> satelliteIds = Arrays.asList(user.getSatellites().split(",")).stream().map(item->Long.parseLong(item)).collect(Collectors.toSet());
-
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getStatus,BSatellite::getConstellationId,BSatellite::getCnName,BSatellite::getLabelName,BSatellite::getLaunchTime,BSatellite::getAvatar,BSatellite::getRetireTime)
-//                .in(BSatellite::getId,satelliteIds)
+//              .in(BSatellite::getId,satelliteIds)
                 .isNotNull(BSatellite::getLaunchTime).list();
-
        Map<Long,BConstellation> conMap =  constellationService.lambdaQuery().in(BConstellation::getId,satelliteList.stream().map(item->item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
 
         List<BSatellite> runSatelliteList = satelliteList.stream().filter(item->item.getStatus()).collect(Collectors.toList());

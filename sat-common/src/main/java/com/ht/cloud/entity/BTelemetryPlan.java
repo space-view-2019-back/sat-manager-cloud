@@ -160,6 +160,9 @@ public class BTelemetryPlan implements Serializable {
     @TableField(exist = false)
     private BSatellite satellite;
 
+    @TableField(exist = false)
+    private boolean hasError = false;
+
     /**
      * s_user表中userId对应的实体
      */

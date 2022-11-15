@@ -442,7 +442,7 @@ public class UserSubscribeController {
     public void pushUserSatelliteMsg(Long satelliteId, String title, String content) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
 
-        List<SUser> userList = userService.getUserIdsByCode("sendDirectly",satelliteId);
+        List<SUser> userList = userService.getUserIdsByCode(Arrays.asList("sendDirectly","screen"),satelliteId);
         List<Long> userIdList = userList.stream().map(item->item.getId()).collect(Collectors.toList());
 
         RUserMessage userMessage = new RUserMessage();

@@ -36,8 +36,8 @@ public class SMenuResourceServiceImpl extends ServiceImpl<SMenuResourceMapper, S
     }
 
     @Override
-    public Long getResourceId(String code) {
-        return menuResourceMapper.getResourceId(code);
+    public List<Long> getResourceId(List<String> codeList) {
+        return menuResourceMapper.getResourceId(codeList);
     }
 
 }

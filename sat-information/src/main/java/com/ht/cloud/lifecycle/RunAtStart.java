@@ -35,10 +35,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Profile("!test")
@@ -253,7 +250,7 @@ public class RunAtStart implements ApplicationRunner {
                             paramMap.put("telemetryPlanId", plan.getId());
                             paramMap.put("stationId", lastStation.getId());
                             userMsg.setParam(JacksonUtil.toJsonString(paramMap));
-                            List<Long> sendUserList = ServiceUtil.instance.getSatBasicFeignService().getSendDirectlyUser(satellite.getId()).getInfo().stream().map(item->item.getId()).collect(Collectors.toList());
+                            List<Long> sendUserList = ServiceUtil.instance.getSatBasicFeignService().getUserIdsByCode(satellite.getId(), Arrays.asList("sendDirectly")).getInfo().stream().map(item->item.getId()).collect(Collectors.toList());
                             // 推送给发令权限相关人员
                             WebSocketMessage msgInfo =
                                     new WebSocketMessage(WebSocketPushEnum.USER, StrUtil.join(",",sendUserList), JacksonUtil.toJsonString(userMsg));
@@ -282,55 +279,20 @@ public class RunAtStart implements ApplicationRunner {
         List<BProviderTcp> receiveDataTransList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false).stream().filter(e -> e.getSatelliteId() != 8L)
                         .collect(Collectors.toList());;
-        // 如无配置，按1台机器计算
-        DEnumerate runStartConfig = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "SatInformationServerSzie")
-                .eq(DEnumerate::getStatus, 1).one();
-        Integer satInformationServerSzie = 1;
-        if (null != runStartConfig) {
-            satInformationServerSzie = Integer.valueOf(runStartConfig.getValue());
-        }
-        Integer needRunServerSize = receiveTelemetryList.size() / satInformationServerSzie,
-                unRunServerSize = receiveTelemetryList.size() % satInformationServerSzie, currentRunServerSize = 0;
-        // 从redis获取缓存
-        List<BProviderTcp> runTcpList = new ArrayList<>();
-        for (BProviderTcp receiveClientInfo : receiveTelemetryList) {
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, receiveClientInfo.getProviderId()+"@"+receiveClientInfo.getSatelliteId());
-            // 已经完成分配的服务,但是含有未完成分配的服务
-            if (currentRunServerSize < needRunServerSize
-                    || (needRunServerSize.equals(currentRunServerSize) && unRunServerSize != 0)) {
-                Object ipObj = redisService.get(redisKey);
-                //未在其他机器上启动
-                if (null == ipObj) {
-                    // 避免实际启动服务的数量和数据库配置的数量不一致
-                    log.info(receiveClientInfo.getName() + " ===>>>> " + redisKey);
-                    currentRunServerSize++;
-                    clearProviderTcpLog(receiveClientInfo);
-                    runTcpList.add(receiveClientInfo);
-                    /*
-                     * 如果遥测接收对象包含指令发送，
-                     * 则实例化指令发送对象，并与遥测接收相绑定
-                     */
-                    sendInstructionlist.stream().filter(item-> item.getProviderId().equals(receiveClientInfo.getProviderId()) && item.getSatelliteSet().contains(receiveClientInfo.getTempSatellite()))
-                            .forEach(clientInfo->{
-                                runTcpList.add(clientInfo);
-                     });
-                    receiveDataTransList.stream().filter(item-> item.getProviderId().equals(receiveClientInfo.getProviderId()) && item.getSatelliteSet().contains(receiveClientInfo.getTempSatellite()))
-                            .forEach(clientInfo->{
-                                runTcpList.add(clientInfo);
-                     });
-                } else {
-                    log.info("{}服务【{}:{}】已在上{}启动", receiveClientInfo.getName(), receiveClientInfo.getHost(), receiveClientInfo.getPort(), ipObj.toString());
-                }
+        runNettyClient(receiveTelemetryList,true);
+        runNettyClient(sendInstructionlist,false);
+        runNettyClient(receiveDataTransList,false);
+    }
+
+    private void runNettyClient( List<BProviderTcp> tcpList,boolean isClear) {
+        tcpList.forEach(clientInfo->{
+            if(isClear){
+                clearProviderTcpLog(clientInfo);
             }
-        }
-        if(CollectionUtil.isNotEmpty(runTcpList)){
-            log.info("待启动TCP客户端{}个",runTcpList.size());
-            runTcpList.forEach(clientInfo->{
-                CachedThreadPoolSingleton.getInstance().execute(()->{
-                    new NettyClient(clientInfo).connect();
-                });
+            CachedThreadPoolSingleton.getInstance().execute(()->{
+                new NettyClient(clientInfo).connect();
             });
-        }
+        });
     }
 
     /**
