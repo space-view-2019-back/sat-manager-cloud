@@ -21,8 +21,8 @@ public interface SatBasicFeignService {
     @PostMapping("/user/getUserInfo")
     SUser getUserInfo(@RequestParam("token") String token);
 
-    @PostMapping("/user/getSendDirectlyUser")
-    CommonResponse<List<SUser>> getSendDirectlyUser(@RequestParam("satelliteId") Long satelliteId);
+    @PostMapping("/user/getUserIdsByCode")
+    CommonResponse<List<SUser>> getUserIdsByCode(@RequestParam("satelliteId") Long satelliteId,@RequestParam("codeList") List<String> codeList);
 
     /**
      * 推送用户订阅卫星信息,内部调用,不允许外部调用

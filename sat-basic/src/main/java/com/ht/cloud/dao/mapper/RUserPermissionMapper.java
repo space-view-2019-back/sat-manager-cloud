@@ -34,11 +34,14 @@ public interface RUserPermissionMapper extends BaseMapper<RUserPermission> {
             + "</script>"})
     List<RUserPermission> getAssignInfoByUserId(@Param("userIds") List<Long> userIds, @Param("types") List<Integer> types, @Param("satIds") List<Long> satIds);
 
-    @Select("<script> select * from r_user_permission rup where rup.type_desc = #{menuId} " +
+    @Select("<script> select * from r_user_permission rup where rup.type_desc in " +
+            "<foreach collection='menuList' item='id' open='(' separator=',' close=')'>" +
+            " #{id}" +
+            "</foreach>"+
             "<if test='satelliteId != null'>" +
             "and rup.satellite_id =#{satelliteId} </if>" +
             "and rup.type = 1" +
             "</script>")
-    List<RUserPermission> getUserPermissionByMenuId(@Param("menuId") Long menuId,@Param("satelliteId") Long satelliteId);
+    List<RUserPermission> getUserPermissionByMenuId(@Param("menuList") List<Long> menuList,@Param("satelliteId") Long satelliteId);
 
 }

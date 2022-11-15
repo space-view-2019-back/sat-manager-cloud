@@ -22,6 +22,6 @@ public interface ISMenuResourceService extends IService<SMenuResource> {
 
     Set<String> getAssignInfoByUserId(Long userId);
 
-    Long getResourceId(String code);
+    List<Long> getResourceId(List<String> codeList);
 
 }

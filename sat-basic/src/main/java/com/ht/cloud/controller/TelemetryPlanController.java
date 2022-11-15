@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HttpMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -88,6 +89,10 @@ public class TelemetryPlanController {
 
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+
+
+    @Autowired
+    private IRedisService redisService;
 
     private final DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
 
@@ -748,70 +753,49 @@ public class TelemetryPlanController {
      */
     @RequestMapping("/getTelemetryPlanTotal")
     public CommonResponse<?> getTelemetryPlanTotal() {
-        /**
-         * 获取最后一条为过境的圈次，避免跨天的情况
-         */
-        BTelemetryPlan telemetryPlan =  telemetryPlanService.lambdaQuery().isNotNull(BTelemetryPlan::getActualStartTime)
-                .isNull(BTelemetryPlan::getActualEndTime).orderByAsc(BTelemetryPlan::getActualStartTime).last(SystemGlobalConstant.LAST_ONE).one();
         LocalDateTime now = LocalDateTime.now();
-        if(ObjectUtil.isNotNull(telemetryPlan) ){
-           long betweenDay =  LocalDateTimeUtil.between( telemetryPlan.getScheduledStartTime(),now, ChronoUnit.DAYS);
-           if(betweenDay > 0){
-               now = telemetryPlan.getScheduledStartTime();
-           }
-        }
-
-        LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now)
-                ,endTime = LocalDateTimeUtil.endOfDay(now);
+        LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now.minusDays(1))
+                ,endTime = LocalDateTimeUtil.endOfDay(now.plusDays(1));
         List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().between(BTelemetryPlan::getScheduledStartTime,startTime,endTime).orderByDesc(BTelemetryPlan::getActualEndTime).list();
         Map<Long,BSatellite> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId,BSatellite::getCnName).in(BSatellite::getId,planList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet()))
         .list().stream().collect(Collectors.toMap(BSatellite::getId,e->e));
 
-        List<BTelemetryPlan> retPlanList = new ArrayList<>();
-                AtomicInteger endCount = new AtomicInteger(0),
-                startCount = new AtomicInteger(0),
-                soonStartCount = new AtomicInteger(0),
-                unStartCount = new AtomicInteger(0);
-        int threshold = 10,maxEndCount= 2;
+        AtomicInteger endCount = new AtomicInteger(0),
+        startCount = new AtomicInteger(0),
+        soonStartCount = new AtomicInteger(0),
+        unStartCount = new AtomicInteger(0);
+        int threshold = 10;
         for (BTelemetryPlan item:planList) {
+            item.setHasError( redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,item.getId())));
             item.setSatellite(satelliteMap.get(item.getSatelliteId()));
             long betweenMinutes =  LocalDateTimeUtil.between(now,item.getScheduledStartTime(), ChronoUnit.MINUTES);
             item.setBetweenMinutes(betweenMinutes);
             if(ObjectUtil.isNotNull(item.getActualStartTime())){
                 if(ObjectUtil.isNotNull(item.getActualEndTime())){
-                    if(endCount.getAndIncrement() < maxEndCount){
-                        retPlanList.add(item);
-                        item.setBetweenMinutes(LocalDateTimeUtil.between(item.getActualEndTime(),now, ChronoUnit.MINUTES));
-                    }
+                    item.setBetweenMinutes(LocalDateTimeUtil.between(item.getActualEndTime(),now, ChronoUnit.MINUTES));
+                    endCount.getAndIncrement();
                 }else{
                     startCount.getAndIncrement();
-                    retPlanList.add(item);
-                    //这里有可能实际上已经完成遥测接收,但是还没有出境
-                    item.setStatus(10);
                 }
             }else{
                 if(betweenMinutes > 0 && betweenMinutes <= threshold ){
                     soonStartCount.getAndIncrement();
-                    retPlanList.add(item);
                 }else{
                     unStartCount.getAndIncrement();
                 }
             }
         }
-        retPlanList.forEach(item->{
-            item.setSatellite(satelliteMap.get(item.getSatelliteId()));
-        });
-        Collections.sort(retPlanList, Comparator.comparing(BTelemetryPlan::getActualEndTime,Comparator.nullsLast(LocalDateTime::compareTo))
+
+        Collections.sort(planList, Comparator.comparing(BTelemetryPlan::getActualEndTime,Comparator.nullsLast(LocalDateTime::compareTo))
                 .thenComparing(BTelemetryPlan::getBetweenMinutes));
         return CommonResponse.success(TelemetryTotalVo.builder()
-                .planList(retPlanList)
+                .planList(planList)
                 .unStartCount(unStartCount.getAndIncrement())
                 .startCount(startCount.getAndIncrement())
                 .soonStartCount(soonStartCount.getAndIncrement())
                 .endCount(endCount.getAndIncrement())
                 .build());
     }
-
 
 
 }

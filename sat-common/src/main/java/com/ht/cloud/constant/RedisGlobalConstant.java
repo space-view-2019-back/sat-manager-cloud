@@ -259,6 +259,11 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:PRE";
 
     /**
+     * 圈次错误标识
+     */
+    public static final String HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR = "SMC:HEALTHMONITOR:TELEMETRY_PLAN_ERROR:%s";
+
+    /**
      * 实时遥测参数数据缓存（新进数据）
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID";

@@ -45,8 +45,8 @@ public class RUserPermissionServiceImpl extends ServiceImpl<RUserPermissionMappe
     }
 
     @Override
-    public List<RUserPermission> getUserPermissionByMenuId(Long menuId, Long satelliteId) {
-        return userPermissionMapper.getUserPermissionByMenuId(menuId,satelliteId);
+    public List<RUserPermission> getUserPermissionByMenuId(List<Long> menuList, Long satelliteId) {
+        return userPermissionMapper.getUserPermissionByMenuId(menuList,satelliteId);
     }
 
 }

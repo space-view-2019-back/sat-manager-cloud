@@ -39,6 +39,9 @@ public interface SMenuResourceMapper extends BaseMapper<SMenuResource> {
             + "WHERE rr.id in(select role_id from r_user_role where user_id = #{userId} and status = 1)")
     Set<String> getAssignResourceByUser(@Param("userId") Long userId);
 
-    @Select("select sms.id from s_menu_resource  sms where sms.code = #{code}")
-    Long getResourceId(@Param("code") String code);
+    @Select("<script> select sms.id from s_menu_resource  sms where sms.code in " +
+            "<foreach collection='codeList' item='code' open='(' separator=',' close=')'>" +
+            " #{code}" +
+            "</foreach></script>")
+    List<Long> getResourceId(@Param("codeList") List<String> codeList);
 }

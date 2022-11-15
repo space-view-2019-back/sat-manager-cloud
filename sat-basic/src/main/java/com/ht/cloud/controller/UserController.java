@@ -1004,14 +1004,14 @@ public class UserController {
     }
 
     @PostMapping(value = "/getUserIdsByCode")
-    public CommonResponse<?> getUserIdsByCode(@RequestParam Long satelliteId,
-                                              @RequestParam String code) {
-        return CommonResponse.success(userService.getUserIdsByCode(code,satelliteId));
+    public CommonResponse<List<SUser>> getUserIdsByCode(@RequestParam("satelliteId") Long satelliteId,
+                                              @RequestParam("codeList") List<String> codeList) {
+        return CommonResponse.success(userService.getUserIdsByCode(codeList,satelliteId));
     }
 
     @PostMapping(value = "/getSendDirectlyUser")
-    public CommonResponse<?> getSendDirectlyUser(@RequestParam(required = false) Long satelliteId) {
-        return CommonResponse.success(userService.getUserIdsByCode("sendDirectly",satelliteId));
+    public CommonResponse<List<SUser>> getSendDirectlyUser(@RequestParam(required = false) Long satelliteId) {
+        return CommonResponse.success(userService.getUserIdsByCode(Arrays.asList("sendDirectly"),satelliteId));
     }
 
     /**
