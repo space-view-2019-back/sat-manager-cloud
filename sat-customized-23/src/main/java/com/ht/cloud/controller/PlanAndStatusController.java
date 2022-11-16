@@ -401,7 +401,7 @@ public class PlanAndStatusController {
                 proInfo.setName(providerMap.get(staInfo.getProviderId()));
                 staInfo.setProvider(proInfo);
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, staInfo.getProviderId());
-                Object obj = redisService.hGet(linkKey, rSta.getSatelliteId() + "@" + 1);
+                Object obj = redisService.hGet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY");
                 staInfo.setConnectionStatus(null != obj);
                 retStaList.add(staInfo);
             });
