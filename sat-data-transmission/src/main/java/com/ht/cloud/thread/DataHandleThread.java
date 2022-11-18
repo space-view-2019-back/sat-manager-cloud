@@ -246,6 +246,7 @@ public class DataHandleThread extends Thread {
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
                 ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
                 channeDatFile.delete();
+                ftp.close();
             }
         });
     }
