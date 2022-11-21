@@ -82,13 +82,12 @@ public class TelemetryDataThread extends Thread {
                 } catch (Exception e) {
                     log.info(e.getMessage(), e);
                 }
-//                先注释，下个版本上
-//                try {
-//                    /* 通知基础服务，判断上行锁定状态 */
-//                    ServiceUtil.instance.getSatInstructionFeignService().lockSatelliteStatus(satellite.getId());
-//                } catch (Exception e) {
-//                    log.info(e.getMessage(), e);
-//                }
+                try {
+                    /* 通知基础服务，判断上行锁定状态 */
+                    ServiceUtil.instance.getSatInstructionFeignService().lockSatelliteStatus(satellite.getId());
+                } catch (Exception e) {
+                    log.info(e.getMessage(), e);
+                }
             });
             if (isReceiveTelemetry) {
                 ServiceUtil.instance.getTelemetryPlanService().receiveStart(receiveInfo, receiveStation, msg);
