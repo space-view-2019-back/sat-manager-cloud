@@ -1,13 +1,17 @@
 package com.ht.cloud.quartz.job;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.NumberUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.InsTotalBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.UserSubscribeController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
+import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -21,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.PostConstruct;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: SatManager
@@ -89,8 +93,22 @@ public class QuartzJob {
                 + "开始时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledStartTime()) + "\n\n"
                 + "结束时间：" + DateUtil.formatByDefault(telemetryPlan.getScheduledEndTime()) + "\n\n"
                 + "时长(min)：" + scheduledDuration + "\n\n"
-                + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n";
+                + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n"
+                + "上注指令数：";
         String markdownMsgDetail = markdownMsg;
+        List<InsTotalBO> insTotalBOList =  telemetryPlanService.getInsTotal(telemetryPlan);
+        if(CollectionUtil.isNotEmpty(insTotalBOList)){
+            Collections.sort(insTotalBOList, Comparator.comparing(InsTotalBO::getType));
+            StringBuffer insBuf = new StringBuffer();
+            insTotalBOList.forEach(insTotal->{
+                TaskTypeEnum typeEnum =  TaskTypeEnum.getEnumByType(insTotal.getType());
+                insBuf.append(String.format("%s(%s) ",typeEnum.getDesc(),insTotal.getCount()));
+            });
+            markdownMsgDetail += insBuf.toString();
+        }else{
+            markdownMsgDetail += "无";
+        }
+        markdownMsgDetail += ("\n\n");
         if (null != telemetryPlan.getCaretakerUserId()) {
             SUser user = userService.getById(telemetryPlan.getCaretakerUserId());
             if (null != user && StringUtils.isNotEmpty(user.getMobile())) {
@@ -99,6 +117,8 @@ public class QuartzJob {
             } else {
                 markdownMsgDetail += ("值班人员：未设定\n\n");
             }
+        }else{
+            markdownMsgDetail += ("值班人员：未设定\n\n");
         }
         markdownMsgDetail += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
         DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), warningTitle,

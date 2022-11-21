@@ -750,6 +750,7 @@ public class TelemetryPlanController {
             Collections.sort(planList, Comparator.comparing(BTelemetryPlan::getScheduledEndTime));
             item.setCaretakerTime(planList.get(0).getScheduledEndTime());
         });
+        Collections.sort(userList, Comparator.comparing(SUser::getCaretakerTime));
         return CommonResponse.success(userList);
     }
 
