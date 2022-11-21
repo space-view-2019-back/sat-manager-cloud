@@ -131,7 +131,8 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         return null;
     }
 
-    private String validateEvalExpression(BInstructionRule instructionRule) {
+    @Override
+    public String validateEvalExpression(BInstructionRule instructionRule) {
         String ruleDesc = instructionRule.getRuleDesc();
         //没有配置表达式
         if (StringUtils.isEmpty(ruleDesc)) {

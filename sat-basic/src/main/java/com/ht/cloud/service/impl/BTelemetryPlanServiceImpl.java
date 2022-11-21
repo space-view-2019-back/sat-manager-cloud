@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SDingTalkLog;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -32,5 +33,10 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     @Override
     public void batchInsert(List<BTelemetryPlan> planList) {
         telemetryPlanMapper.batchInsert(planList);
+    }
+
+    @Override
+    public List<SDingTalkLog> getDingLog(BTelemetryPlan telemetryPlan) {
+        return telemetryPlanMapper.getDingLog(telemetryPlan);
     }
 }

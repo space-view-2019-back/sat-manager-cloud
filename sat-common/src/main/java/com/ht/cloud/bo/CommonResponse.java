@@ -95,6 +95,15 @@ public class CommonResponse<T> {
         );
     }
 
+    public static <T> CommonResponse<T> error(ErrorResponseEnum errorResponseEnum, String errorMessage) {
+        return new CommonResponse<>(
+                false,
+                errorResponseEnum.getErrorCode(),
+                errorMessage,
+                null
+        );
+    }
+
     /**
      * 失败返回结果
      *

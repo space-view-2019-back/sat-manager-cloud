@@ -413,6 +413,20 @@ public class SatelliteController {
                 .collect(Collectors.toSet()));
     }
 
+    @RequestMapping(value = "/getAuthSatelliteList")
+    public CommonResponse<Set<Long>> getAuthSatelliteList() {
+        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        Set<Long> satelliteIdSet = user.getMenuResources()
+                .stream()
+                .filter(e->"screen".equals(e.getCode()))
+                .map(SMenuResource::getSatelliteId)
+                .collect(Collectors.toSet());
+        if(CollectionUtil.isNotEmpty(satelliteIdSet)){
+            CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName,BSatellite::getId).in(BSatellite::getId,satelliteIdSet).list());
+        }
+        return CommonResponse.success();
+    }
+
     /**
      * 卫星统计
      * @return

@@ -55,10 +55,16 @@ public class TelemetryPlanController {
     private UserController userController;
 
     @Autowired
+    private SatelliteController satelliteController;
+
+    @Autowired
     private RocketMQService rocketMQService;
 
     @Autowired
     private IBStationService stationService;
+
+    @Autowired
+    private IBProviderService providerService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -748,17 +754,58 @@ public class TelemetryPlanController {
     }
 
     /**
+     * 圈次钉钉日志
+     * @return
+     */
+    @RequestMapping("/getDingLog")
+    public CommonResponse<List<SDingTalkLog>> getDingLog(@RequestParam Long telemetryPlanId)  {
+        BTelemetryPlan plan =  telemetryPlanService.getById(telemetryPlanId);
+        if(ObjectUtil.isNull(plan)
+            || ObjectUtil.isNull(plan.getActualStartTime())){
+            return  CommonResponse.success();
+        }
+
+        if(ObjectUtil.isNull(plan.getActualEndTime())){
+            plan.setActualEndTime(plan.getActualStartTime().plusMinutes(10));
+        }
+        return CommonResponse.success(telemetryPlanService.getDingLog(plan));
+    }
+
+    /**
      *
      * 圈次信息统计
      */
     @RequestMapping("/getTelemetryPlanTotal")
-    public CommonResponse<?> getTelemetryPlanTotal() {
+    public CommonResponse<?> getTelemetryPlanTotal(boolean queryStation) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now.minusDays(1))
                 ,endTime = LocalDateTimeUtil.endOfDay(now.plusDays(1));
-        List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery().between(BTelemetryPlan::getScheduledStartTime,startTime,endTime).orderByDesc(BTelemetryPlan::getActualEndTime).list();
+
+        Set<Long> satelliteSet = satelliteController.getAuthSatelliteId("screen").getInfo();
+        if(CollectionUtil.isEmpty(satelliteSet)){
+            return CommonResponse.success(TelemetryTotalVo.builder().build());
+        }
+        List<BTelemetryPlan> planList =  telemetryPlanService.lambdaQuery()
+                .in(BTelemetryPlan::getSatelliteId,satelliteSet)
+                .between(BTelemetryPlan::getScheduledStartTime,startTime,endTime).orderByDesc(BTelemetryPlan::getActualEndTime).list();
+        if(CollectionUtil.isEmpty(planList)){
+            return CommonResponse.success(TelemetryTotalVo.builder().build());
+        }
+
         Map<Long,BSatellite> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId,BSatellite::getCnName).in(BSatellite::getId,planList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet()))
-        .list().stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+            .list().stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+        Map<Long,String> stationMap = new HashMap<>();
+
+        if(queryStation){
+            Set<Long> stationIdSet =  planList.stream().map(item->item.getReceiveStationId()).collect(Collectors.toSet());
+            if(CollectionUtil.isNotEmpty(stationIdSet)){
+             List<BStation> stationList=   stationService.lambdaQuery().in(BStation::getId,stationIdSet).list();
+             Map<Long,String> providerMap = providerService.lambdaQuery().in(BProvider::getId,stationList.stream().map(item->item.getProviderId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(e->e.getId(),e->e.getName()));
+                stationList.forEach(bStation -> {
+                    stationMap.put(bStation.getId(),bStation.getName()+"-"+providerMap.getOrDefault(bStation.getProviderId(),"未知"));
+                });
+            }
+        }
 
         AtomicInteger endCount = new AtomicInteger(0),
         startCount = new AtomicInteger(0),
@@ -766,6 +813,7 @@ public class TelemetryPlanController {
         unStartCount = new AtomicInteger(0);
         int threshold = 10;
         for (BTelemetryPlan item:planList) {
+            item.setStationInfo(stationMap.getOrDefault(item.getReceiveStationId(),"未知-未知"));
             item.setHasError( redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,item.getId())));
             item.setSatellite(satelliteMap.get(item.getSatelliteId()));
             long betweenMinutes =  LocalDateTimeUtil.between(now,item.getScheduledStartTime(), ChronoUnit.MINUTES);

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.ht.cloud.entity.BTelemetryPlan;
+import com.ht.cloud.entity.SDingTalkLog;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
@@ -30,4 +31,7 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     List<BTelemetryPlan> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BTelemetryPlan> wrapper);
 
     void batchInsert(List<BTelemetryPlan> planList);
+
+    @Select("select title,content,insert_time,id from s_ding_talk_log where satellite_id = #{plan.satelliteId} and insert_time  BETWEEN #{plan.actualStartTime}  and #{plan.actualEndTime} ")
+    List<SDingTalkLog> getDingLog(@Param("plan") BTelemetryPlan telemetryPlan);
 }
