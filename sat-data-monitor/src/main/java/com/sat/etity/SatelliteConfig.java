@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -55,6 +57,17 @@ public class SatelliteConfig {
 	 * 最小文件长度Byte
 	 */
 	private long minByteLength;
+
+
+	/**
+	 * 文件过滤结合，用于过滤不出来的地面站信息或其他
+	 */
+	private List<String> filterFileReg;
+
+	/**
+	 * 过滤后的处理，如果为空，不做处理
+	 */
+	private String filterMovePath;
 
 	public SatelliteConfig(String satEnName, String movePath, int fileReNameType, String srcFilePath, int timeType,
 			String reg, long minFileLength) {

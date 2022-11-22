@@ -22,6 +22,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
@@ -110,6 +111,23 @@ public class RunAtStart implements ApplicationRunner {
                 log.info("{}文件小于{}M,重命名为：{}", srcFile.getName(), satCfg.getMinFileLength(), errorFileName);
                 srcFile.renameTo(new File(srcFile.getParent() + File.separator + errorFileName));
                 return;
+            }
+
+            /* 先看文件是否在文件过滤列表里面 */
+            List<String> filterFileReg =  satCfg.getFilterFileReg();
+            if(CollectionUtil.isNotEmpty(filterFileReg)){
+                AtomicBoolean isFilter = new AtomicBoolean(false);
+                String fileName = srcFile.getName();
+                filterFileReg.forEach(filterReg->{
+                    if(fileName.contains(filterReg)){
+                        isFilter.set(true);
+                        return;
+                    }
+                });
+                if(isFilter.get() && StrUtil.isNotEmpty(satCfg.getFilterMovePath())){
+                    srcFile.renameTo(new File(satCfg.getFilterMovePath()+File.separator+ srcFile.getName()));
+                    return;
+                }
             }
             // 文件时间获取
             LocalDateTime fileTime = null;
