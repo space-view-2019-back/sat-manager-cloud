@@ -65,4 +65,9 @@ public class StationVisibilityResult {
      * 执行的任务类型（例如：测控、数传）
      */
     private String taskType;
+
+    /**
+     * 圈号
+     */
+    private String periodNum;
 }

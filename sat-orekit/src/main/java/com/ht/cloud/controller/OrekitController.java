@@ -42,6 +42,9 @@ public class OrekitController {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    @Autowired
+    private PropagateController propagateController;
+
     /**
      * 根据卫星id、地面站id数组、开始结束时间批量分析可见性
      *
@@ -56,7 +59,8 @@ public class OrekitController {
             @RequestParam("stations") String stationsJson,
             @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam("endTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
-            @RequestParam("tle") String tleJson) {
+            @RequestParam("tle") String tleJson,
+            @RequestParam("satelliteId") Long satelliteId) {
         /* 获取卫星和地面站ID List */
         List<BStation> stationList = JacksonUtil.parseObject(stationsJson, new TypeReference<List<BStation>>() {
         });
@@ -95,6 +99,7 @@ public class OrekitController {
         /* 进行站点批量可见性分析 */
         List<StationVisibilityResult> stationVisibilityResults = new ArrayList<>();
         final CountDownLatch latch = new CountDownLatch(stationNum);
+
         for (int i = 0; i < stationNum; i++) {
             int finalI = i;
             LocalDateTime finalStartTime = startTime;
@@ -115,6 +120,8 @@ public class OrekitController {
                     }
                     next.setTaskType(taskType);
                     next.setMinElevation(station.getMinElevation());
+                    CommonResponse<Integer> response = propagateController.propagatePeriodNumber(satelliteId,next.getStartTime());
+                    next.setPeriodNum(response.getInfo().toString());
                 }
                 stationVisibilityResults.addAll(planList);
                 latch.countDown();

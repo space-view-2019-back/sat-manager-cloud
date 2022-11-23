@@ -126,6 +126,7 @@ public class RunAtStart implements ApplicationRunner {
                 });
                 if(isFilter.get() && StrUtil.isNotEmpty(satCfg.getFilterMovePath())){
                     srcFile.renameTo(new File(satCfg.getFilterMovePath()+File.separator+ srcFile.getName()));
+                    addObsThread(satCfg,srcFile,srcFile.getName());
                     return;
                 }
             }
@@ -161,9 +162,13 @@ public class RunAtStart implements ApplicationRunner {
             srcFile.renameTo(moveFile);
             srcFile = new File(renameFilePath);
             log.info("【{}】移动文件{}==>>>{}", satCfg.getSatEnName(), oldPath, renameFilePath);
-            String obsFilePath = satCfg.getSatEnName() + "/" + obsDatName;
-            newSingleThreadPool.execute(new UploadObsThread(satCfg.getSatEnName(), obsFilePath, srcFile, threadPoolFile));
+            addObsThread(satCfg,srcFile,obsDatName);
         });
+    }
+
+    private void addObsThread(SatelliteConfig satCfg,File srcFile,String obsDatName){
+        String obsFilePath = satCfg.getSatEnName() + "/" + obsDatName;
+        newSingleThreadPool.execute(new UploadObsThread(satCfg.getSatEnName(), obsFilePath, srcFile, threadPoolFile));
     }
 
     private void initLinkThreadPool() {
