@@ -37,9 +37,10 @@ public interface BTelemetryPlanMapper extends BaseMapper<BTelemetryPlan> {
     @Select("select title,content,insert_time,id from s_ding_talk_log where satellite_id = #{plan.satelliteId} and insert_time  BETWEEN #{plan.actualStartTime}  and #{plan.actualEndTime} ")
     List<SDingTalkLog> getDingLog(@Param("plan") BTelemetryPlan telemetryPlan);
 
-    @Select("SELECT tmp.type ,count(1) as count from (" +
+    @Select("SELECT tmp.type ,sum(tmp.count) as count from (" +
             " select (CASE WHEN task_type is null THEN 1 else task_type END) as type,count(1) as count FROM  r_telemetry_plan_instruction  " +
                 "where telemetry_plan_id = #{id} group by task_type  " +
             ") tmp group by tmp.type")
     List<InsTotalBO> getInsTotal(@Param("id") Long id);
+
 }
