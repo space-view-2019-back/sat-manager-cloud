@@ -18,4 +18,6 @@ public interface InstructionValidateService {
 
     BParam getParamByCache(Long paramId);
 
+    String validateEvalExpression(BInstructionRule instructionRule);
+
 }

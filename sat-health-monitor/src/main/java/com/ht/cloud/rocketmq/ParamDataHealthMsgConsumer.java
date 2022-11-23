@@ -613,6 +613,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         if (CollectionUtil.isEmpty(userMessageListToSave)) {
             return;
         }
+        BSatellite satellite =  userMessageListToSave.get(0).getSatellite();
+        userMessageListToSave.forEach(item->{
+            item.setTitle(satellite.getCnName()+"_"+item.getTitle());
+        });
         /* 用户消息入库 */
         userMessageService.saveBatch(userMessageListToSave);
         //圈次标识错误，有效期三天
@@ -621,8 +625,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
-        Long satelliteId =  userMessageListToSave.get(0).getSatellite().getId();
-        List<SUser> pushUserList = satBasicFeignService.getUserIdsByCode(satelliteId,Arrays.asList("screen")).getInfo();
+
+        List<SUser> pushUserList = satBasicFeignService.getUserIdsByCode(satellite.getId(),Arrays.asList("screen")).getInfo();
 
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();

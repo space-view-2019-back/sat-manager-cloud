@@ -3,8 +3,14 @@ package com.ht.cloud.controller;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.InstructionValidateService;
+import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,10 +25,6 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IBProviderService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ParamValidateUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StringUtil;
 
 import cn.hutool.core.collection.CollectionUtil;
 
@@ -33,12 +35,16 @@ import cn.hutool.core.collection.CollectionUtil;
  * @create: 2021-04-25
  **/
 
+@Slf4j
 @RestController
 @RequestMapping("/insRule")
 public class InstructionRuleController {
 
     @Autowired
     public IBInstructionRuleService instructionRuleService;
+
+    @Autowired
+    public InstructionValidateService instructionValidateService;
     
     @Autowired
     public IRedisService redisService;
@@ -124,6 +130,35 @@ public class InstructionRuleController {
         /* 数据更新 */
         instructionRuleService.lambdaUpdate().in(BInstructionRule::getId, ids)
             .eq(BInstructionRule::getStatus, !isEnable).set(BInstructionRule::getStatus, isEnable).update();
+        return CommonResponse.success();
+    }
+
+    @RequestMapping(value = "/lockSatelliteStatus")
+    public CommonResponse<String> lockSatelliteStatus(@RequestParam("satId") Long satId) {
+        //判断是否已经启动了线程
+        String redisKey = String.format( RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satId);
+        if(!redisService.hasKey(redisKey)){
+            log.info("启动上行状态判断线程 #{}",satId);
+            CachedThreadPoolSingleton.getInstance().execute(()->{
+                redisService.set(redisKey,Boolean.FALSE.toString());
+                List<BInstructionRule> ruleList =  instructionRuleService.getEntityByCache(InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,satId,null,3);
+                if(CollectionUtil.isNotEmpty(ruleList)){
+                    BInstructionRule beforeRule = ruleList.get(0);
+                    //循环填充上行状态
+                    while (redisService.hasKey(redisKey)){
+                        try{
+                            String validateRet =  instructionValidateService.validateEvalExpression(beforeRule);
+                            redisService.set(redisKey,String.valueOf(StringUtil.isEmpty(validateRet)));
+                        }catch (Exception e){
+                            redisService.set(redisKey,Boolean.FALSE.toString());
+                            log.error("表达式计算错误",e);
+                        }
+                        ThreadUtil.safeSleep(1000);
+                    }
+                }
+                log.info("上行状态判断线程 #{} 运行结束",satId);
+            });
+        }
         return CommonResponse.success();
     }
     

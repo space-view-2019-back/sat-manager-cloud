@@ -244,6 +244,12 @@ public class BTelemetryPlan implements Serializable {
      */
     private String mergeDetail;
 
+    /**
+     * 地面站接收信息
+     */
+    @TableField(exist = false)
+    private String stationInfo;
+
     @TableField(exist = false)
     private Long[] mergeIds;
 

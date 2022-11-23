@@ -128,6 +128,11 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_COMMON_STATION = "SMC:COMMON:STATION";
 
     /**
+     * 天气缓存
+     */
+    public static String STRING_SMC_COMMON_WEATHER_INFO = "SMC:COMMON:WEATHER_INFO";
+
+    /**
      * key1 satellite_id key2 robot level 钉钉机器人缓存信息 卫星--机器人信息类型
      */
     public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:MSG_TYPE:%s";

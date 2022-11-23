@@ -23,21 +23,25 @@ public class TelemetryTotalVo {
     /**
      * 已过境
      */
-    private Integer endCount;
+    @Builder.Default
+    private Integer endCount = 0;
 
     /**
      * 正在过境
      */
-    private Integer startCount;
+    @Builder.Default
+    private Integer startCount = 0;
 
     /**
      * 未过境统计
      */
-    private Integer unStartCount;
+    @Builder.Default
+    private Integer unStartCount = 0;
 
     /**
      * 即将过境
      */
-    private Integer soonStartCount;
+    @Builder.Default
+    private Integer soonStartCount = 0;
 
 }

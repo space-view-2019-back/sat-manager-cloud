@@ -74,6 +74,7 @@ public class StationController {
         /* 获取地面站信息 */
         List<BStation> stations = stationService.lambdaQuery()
                 .eq(ObjectUtil.isNotNull(station.getProviderId()), BStation::getProviderId, station.getProviderId())
+                .in(CollectionUtil.isNotEmpty(station.getProviderIdList()), BStation::getProviderId, station.getProviderIdList())
                 .eq(ObjectUtil.isNotNull(station.getStatus()), BStation::getStatus, station.getStatus())
                 .like(StrUtil.isNotBlank(station.getName()), BStation::getName, station.getName()).orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();

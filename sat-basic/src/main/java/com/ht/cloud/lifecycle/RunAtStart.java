@@ -2,9 +2,11 @@ package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.http.HttpUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.BWorkPlansBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.WeatherController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
@@ -77,6 +79,9 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBCustomizedParamService customizedParamService;
 
+    @Autowired
+    private WeatherController weatherController;
+
     @Override
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
@@ -87,6 +92,7 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.serviceUtil.resetParamRulesCache2();
 
         initParamCodeMap();
+        refreshWeather();
     }
 
 
@@ -358,5 +364,13 @@ public class RunAtStart implements ApplicationRunner {
     private void runQuartzTask() {
         taskService.timingTask();
         log.info("=============Quartz Task Start Success!===============");
+    }
+
+    /**
+     * 定时更新天气
+     */
+    @Scheduled(cron = "0 0/5 * * * ?")
+    public void refreshWeather() {
+        weatherController.refreshWeatherInfo();
     }
 }

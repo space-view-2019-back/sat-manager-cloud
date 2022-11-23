@@ -22,6 +22,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
@@ -111,6 +112,24 @@ public class RunAtStart implements ApplicationRunner {
                 srcFile.renameTo(new File(srcFile.getParent() + File.separator + errorFileName));
                 return;
             }
+
+            /* 先看文件是否在文件过滤列表里面 */
+            List<String> filterFileReg =  satCfg.getFilterFileReg();
+            if(CollectionUtil.isNotEmpty(filterFileReg)){
+                AtomicBoolean isFilter = new AtomicBoolean(false);
+                String fileName = srcFile.getName();
+                filterFileReg.forEach(filterReg->{
+                    if(fileName.contains(filterReg)){
+                        isFilter.set(true);
+                        return;
+                    }
+                });
+                if(isFilter.get() && StrUtil.isNotEmpty(satCfg.getFilterMovePath())){
+                    srcFile.renameTo(new File(satCfg.getFilterMovePath()+File.separator+ srcFile.getName()));
+                    addObsThread(satCfg,srcFile,srcFile.getName());
+                    return;
+                }
+            }
             // 文件时间获取
             LocalDateTime fileTime = null;
             if (1 == satCfg.getTimeType()) {
@@ -143,9 +162,13 @@ public class RunAtStart implements ApplicationRunner {
             srcFile.renameTo(moveFile);
             srcFile = new File(renameFilePath);
             log.info("【{}】移动文件{}==>>>{}", satCfg.getSatEnName(), oldPath, renameFilePath);
-            String obsFilePath = satCfg.getSatEnName() + "/" + obsDatName;
-            newSingleThreadPool.execute(new UploadObsThread(satCfg.getSatEnName(), obsFilePath, srcFile, threadPoolFile));
+            addObsThread(satCfg,srcFile,obsDatName);
         });
+    }
+
+    private void addObsThread(SatelliteConfig satCfg,File srcFile,String obsDatName){
+        String obsFilePath = satCfg.getSatEnName() + "/" + obsDatName;
+        newSingleThreadPool.execute(new UploadObsThread(satCfg.getSatEnName(), obsFilePath, srcFile, threadPoolFile));
     }
 
     private void initLinkThreadPool() {

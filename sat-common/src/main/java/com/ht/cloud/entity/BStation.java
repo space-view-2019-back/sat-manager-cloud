@@ -182,4 +182,7 @@ public class BStation implements Serializable {
      */
     @TableField(exist = false)
     private String providerName;
+
+    @TableField(exist = false)
+    private List<Long> providerIdList;
 }
