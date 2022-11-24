@@ -4,6 +4,9 @@ import java.util.Map;
 
 import javax.annotation.PostConstruct;
 
+import com.ht.cloud.entity.SUser;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -107,7 +110,11 @@ public class ServiceUtil {
      * 参数MAP
      */
     private volatile Map<Object, Object> paramMap = null;
-    
+
+    @Setter
+    @Getter
+    public volatile SUser systemUser = null;
+
     @PostConstruct
     public void init() {
         util = this;

@@ -1,10 +1,14 @@
 package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -32,11 +36,19 @@ public class RunAtStart implements ApplicationRunner {
     IBInstructionService instructionService;
     @Autowired
     IRedisService redisService;
+    @Autowired
+    ISUserService userService;
 
     @Override
     public void run(ApplicationArguments args) {
         this.cacheSatelliteIdInstruction();
         this.cacheInstructionIdBInstructionMap();
+        this.initSystemUser();
+    }
+
+    private void initSystemUser() {
+        ServiceUtil.util.setSystemUser(userService.lambdaQuery().eq(SUser::getUsername,"system").last(SystemGlobalConstant.LAST_ONE).one());
+        log.info("初始化系统用户{}",ServiceUtil.util.getSystemUser().getUsername());
     }
 
     /**
