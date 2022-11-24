@@ -125,8 +125,9 @@ public class RunAtStart implements ApplicationRunner {
                     }
                 });
                 if(isFilter.get() && StrUtil.isNotEmpty(satCfg.getFilterMovePath())){
-                    srcFile.renameTo(new File(satCfg.getFilterMovePath()+File.separator+ srcFile.getName()));
-                    addObsThread(satCfg,srcFile,srcFile.getName());
+                    File moveFile = new File(satCfg.getFilterMovePath()+File.separator+ srcFile.getName());
+                    srcFile.renameTo(moveFile);
+                    addObsThread(satCfg,moveFile,moveFile.getName());
                     return;
                 }
             }
