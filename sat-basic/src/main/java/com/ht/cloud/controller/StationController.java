@@ -417,7 +417,7 @@ public class StationController {
         if (CollectionUtil.isNotEmpty(userIdSet)) {
             //推送给发令权限相关人员
             WebSocketMessage msgInfo =
-                    new WebSocketMessage(WebSocketPushEnum.USER, ArrayUtil.join(userIdSet, ","), JacksonUtil.toJsonString(userMsg));
+                    new WebSocketMessage(WebSocketPushEnum.USER, CollectionUtil.join(userIdSet, ","), JacksonUtil.toJsonString(userMsg));
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
         }
     }

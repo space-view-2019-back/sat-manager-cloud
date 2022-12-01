@@ -122,6 +122,7 @@ public class DataHandleThread extends Thread {
         if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
+                log.info("{}分包完成，调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),fTaskId);
                 ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
             });
         }

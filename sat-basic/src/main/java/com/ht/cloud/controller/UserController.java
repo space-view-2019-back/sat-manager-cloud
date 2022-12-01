@@ -958,10 +958,16 @@ public class UserController {
                     sortResultMap.put(packageInfo.getPkgCode()+packageInfo.getPkgDesc(),paramList);
                 }
             });
-            sortResultMap.put("packages",satellitePackageList.stream().map(item->item.getPkgCode()+item.getPkgDesc()).collect(Collectors.toList()));
+            List<String> sortPackageList = satellitePackageList.stream().map(item->item.getPkgCode()+item.getPkgDesc()).collect(Collectors.toList());
+            List<String> showPackageList = new ArrayList<>();
+            sortPackageList.forEach(item->{
+                if(sortResultMap.containsKey(item)){
+                    showPackageList.add(item);
+                }
+            });
+            sortResultMap.put("packages", showPackageList);
             result.put(satId, sortResultMap);
         });
-
         return CommonResponse.success(result);
     }
 
