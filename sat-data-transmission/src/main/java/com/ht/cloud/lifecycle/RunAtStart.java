@@ -102,7 +102,7 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, satIdBDataTransmissionFrameConfigsMap);
     }
 
-    @Scheduled(cron = "0 0/1 * * * ?")
+//    @Scheduled(cron = "0/30 * * * * ?")
     public void scanFtpFile() {
         historyService.scanFtpFile();
     }

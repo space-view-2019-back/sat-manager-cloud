@@ -149,6 +149,10 @@ public class InstructionController {
     @RequestMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        return suspendInsSending(telemetryPlanId,user);
+    }
+
+    public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, SUser user) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
@@ -211,6 +215,11 @@ public class InstructionController {
      */
     @RequestMapping(value = "/resumeInsSending")
     public CommonResponse<Object> resumeInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
+        SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        return resumeInsSending(telemetryPlanId,user);
+    }
+
+    public CommonResponse<Object> resumeInsSending(Long telemetryPlanId, SUser user) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
@@ -230,7 +239,7 @@ public class InstructionController {
                 return CommonResponse.success("当前卫星没有暂停，请先暂停！！");
             }
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
-            String desc = "用户【[" + satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动继续发送指令！！";
+            String desc = "用户【[" + user.getUsername() + "】手动继续发送指令！！";
             //由订阅确定是否继续发送给指令
             if (thread.getIsUploadFlag()) {
                 InstructionDataMessage sendData = new InstructionDataMessage();
@@ -445,6 +454,12 @@ public class InstructionController {
             , @RequestParam("insertType") Integer insertType
             , @RequestParam("insList") String insList
             , Long stationId) {
+        SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        return insertIns(telemetryPlanId,insertType,insList,stationId,user);
+    }
+
+    public CommonResponse<Object> insertIns(Long telemetryPlanId
+            , Integer insertType,String insList, Long stationId,SUser user) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
@@ -520,7 +535,7 @@ public class InstructionController {
                     ety.setTaskId(telemetryPlanId);
                 }
                 ety.setSendType(2);
-                ety.setInsertUserId(satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+                ety.setInsertUserId(user.getId());
                 addList.add(ety);
             }
             if (dbPlanIns != null) {
@@ -1222,13 +1237,12 @@ public class InstructionController {
 
     /**
      * 插入指令-数传
-     *
-     * @param request httpRequest
      */
     @RequestMapping(value = "/insertInsByDataTrans")
-    public CommonResponse<Object> insertInsByDataTrans(HttpServletRequest request, @RequestParam("satelliteId") Long satelliteId
+    public CommonResponse<Object> insertInsByDataTrans(@RequestParam("satelliteId") Long satelliteId
             , @RequestParam("insertType") Integer insertType
             , @RequestParam("insList") String insList) {
+        SUser user = ServiceUtil.util.getSystemUser();
         BSatellite satellite = satelliteService.getById(satelliteId);
         if (ObjectUtils.isEmpty(satellite)) {
             return CommonResponse.error("卫星ID错误");
@@ -1239,19 +1253,19 @@ public class InstructionController {
         if (ObjectUtils.isNotEmpty(objData)) {
             Long telemetryId = Long.parseLong(objData.toString());
             /* 先暂停*/
-            CommonResponse<Object> susRet = suspendInsSending(telemetryId, request);
+            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
             if (!susRet.isStatus()) {
                 log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
                 return susRet;
             }
             /* 再插入指令，这里使用默认站点 */
-            CommonResponse<Object> insertRet = insertIns(request, telemetryId, insertType, insList, null);
+            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null,user);
             if (!insertRet.isStatus()) {
                 log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
                 return insertRet;
             }
             /* 继续发送 */
-            CommonResponse<Object> resRet = resumeInsSending(telemetryId, request);
+            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
             if (!resRet.isStatus()) {
                 log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
                 return resRet;

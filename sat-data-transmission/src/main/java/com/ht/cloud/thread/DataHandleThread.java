@@ -240,7 +240,13 @@ public class DataHandleThread extends Thread {
     }
 
     private void pushAis(File channeDatFile, String aisFileName) {
+        long limitLength = 1024*100;
+        if(channeDatFile.length() < limitLength) {
+            log.error("{} 数据小于 {} Kb ,暂不推送至【瓯海星】", aisFileName, limitLength / 1024);
+            return;
+        }
         CachedThreadPoolSingleton.getInstance().execute(()->{
+            log.info("{} 推送至【瓯海星】",aisFileName);
             BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
             if(ObjectUtil.isNotNull(ftpConfig)){
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
