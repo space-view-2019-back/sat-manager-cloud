@@ -9,6 +9,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.InsSendTypeEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
@@ -407,11 +409,11 @@ public class DataTransmissionTaskController {
             BBlockCategory blockCategory = blockCategoryList.get(i);
             /* 获取指令类型 */
             Integer type = blockCategory.getType();
-            Integer insType = null;
+            InstructionTypeEnum insType = null;
             if (type == 1) {
-                insType = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType();
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK;
             } else if (type == 2) {
-                insType = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getType();
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK;
             }
 
             /* 构建圈次指令对象 */
@@ -421,13 +423,13 @@ public class DataTransmissionTaskController {
             planInstruction.setContent(instructionList.get(i));
             planInstruction.setSort(++insSort);
             planInstruction.setDescription(String.format("%s数传任务_%s", task.getCode(), blockCategory.getName()));
-            planInstruction.setSendStatus(0);
+            planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING);
             planInstruction.setInsertTime(now);
             planInstruction.setTelemetryPlanId(telemetryPlanId);
             planInstruction.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK.getType());
             planInstruction.setTaskId(task.getId());
             planInstruction.setSendType(1);
-            planInstruction.setInstructionSendType(1);
+            planInstruction.setInstructionSendType(InsSendTypeEnum.AUTO);
             planInstruction.setSatelliteId(satelliteId);
             telemetryPlanInstructions.add(planInstruction);
         }

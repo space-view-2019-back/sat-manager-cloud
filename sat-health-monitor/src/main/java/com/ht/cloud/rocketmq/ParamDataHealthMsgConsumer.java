@@ -4,24 +4,18 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CheckSubscribe;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.WebSocketMessage;
+import com.googlecode.aviator.AviatorEvaluator;
+import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -61,15 +55,11 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     private RocketMQProperties properties;
 
     @Autowired
-    private IBParamRuleService paramRuleService;
-
-    @Autowired
     private IRUserMessageService userMessageService;
 
     @Autowired
     private IRUserSubscribeMessageService userSubscribeMessageService;
 
-    @Autowired
     private RocketMQService rocketMQService;
 
     @Autowired
@@ -77,6 +67,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
     @Autowired
     private SatBasicFeignService satBasicFeignService;
+
+    @Autowired
+    private IWatchRuleTransService watchRuleTransService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -182,10 +175,11 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
         }
         this.saveFrameDataToTD(frameData);
-
         log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
         log.info("==================================================");
     }
+
+    private String JUDGE_TYPE_REX = "[A-Za-z]{2,12}";
 
     /**
      * 处理实时遥测参数
@@ -266,10 +260,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     }
 
                     /* 不需要判读直接推WebSocket与持久化，无需将当前值缓存到redis，因为一开始已经缓存过了 */
-                    Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
+                    Object paramRulesJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTH_MONITOR_WATCH_RULE,paramIdStr);
+
                     if (!parseConfig.getHealthCheck() || ObjectUtil.isNull(paramRulesJson)) {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
-
                         /* 记录到持久化List */
                         BParamData.SaveDataSource saveDataSource = paramData.getSaveDataSource();
                         if (BParamData.SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
@@ -277,23 +271,87 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         } else if (BParamData.SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
                             paramDataListToPG.add(paramDataJson);
                         }
-
                         /* 记录推送到websocket的信息 */
                         if (parseConfig.getPushByWebsocket()) {
                             paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, paramDataJson));
                         }
                         return;
                     }
-
                     /* 健康状态判读 */
-                    List<BParamRule> paramRules = JacksonUtil.parseObject(paramRulesJson.toString(),
-                            new TypeReference<List<BParamRule>>() {
+                    List<BWatchRule> paramRules = JacksonUtil.parseObject(paramRulesJson.toString(),
+                            new TypeReference<List<BWatchRule>>() {
                             });// 参数对应的规则
-                    HealthCheckResult checkResult = paramRuleService.healthCheck(false, satelliteId, param, paramData, paramRules);
+                    paramRules.forEach(item->{
+                         Object executeObj =  AviatorEvaluator.execute(item.getFormula());
+                         if(executeObj instanceof Boolean){
+                            boolean executeResult = (Boolean) executeObj;
+                            /*
+                               表达式计算错误的情况: 1.参数判断
+                            */
+                            if(!executeResult){
+                                if(paramId.equals(item.getParamId()) && (WatchTargetEnum.TELEMETRY_PARAM.equals(item.getTarget()) || WatchTargetEnum.CUSTOM_PARAM.equals(item.getTarget()))){
+                                    ParamJudgeTypeEnum judgeTypeEnum = ParamJudgeTypeEnum.COMBINE_CHECK;
+                                    List<String> regList =  RegexUtil.getAll(item.getFormula(),JUDGE_TYPE_REX);
+                                    if(regList.size() == 1){
+                                        judgeTypeEnum = ParamJudgeTypeEnum.getEnum(regList.get(0));
+                                    }
+                                    paramData.setErrorFlag(judgeTypeEnum.getType());
+                                    String watchRuleKey  = String.format(RedisGlobalConstant.STRING_SMC_HEALTHMONITOR_WATCH_RULE_HISTORY_ERROR,item.getId());
+                                    Object historyValue = this.redisService.get(watchRuleKey);
+                                    String currentRawValue = paramData.getRawValue();
+                                    /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
+                                    if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
+                                        this.redisService.set(watchRuleKey, currentRawValue, 3600);
+                                        String errorFmt = String.format("判断[]错误", judgeTypeEnum.getGroup());
 
-                    BParamData checkedParamData = checkResult.getParamData();
-                    String checkedParamDataJson = JacksonUtil.toJsonString(checkedParamData);
+                                        /* 调用自动处置微服务进行报警措施*/
+                                        String msg = MarkdownUtil.boldContent(String.format("%s(%s)", param.getParaName(), param.getParaCode())) +
+                                                MarkdownUtil.LINE_BREAK +
+                                                String.format("判断[]错误", judgeTypeEnum.getGroup()) +
+                                                MarkdownUtil.LINE_BREAK +
+                                                String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
+                                                MarkdownUtil.LINE_BREAK +
+                                                String.format("源码值：%s", paramData.getRawValue()) +
+                                                MarkdownUtil.LINE_BREAK +
+                                                String.format("工程值：%s", paramData.getParamValueDetail()) +
+                                                MarkdownUtil.LINE_BREAK +
+                                                String.format("计算公式：%s", watchRuleTransService.translateExp(item.getFormula())) ;
 
+                                        userMessageListToSave.add(new RUserMessage(2,errorFmt, msg, paramId, satellite, null));
+
+                                        AutoHandleMessage autoHandleMessage =  AutoHandleMessage.builder()
+                                                .handleConfig(item.getFailHandleConfig())
+                                                .satelliteId(item.getSatelliteId())
+                                                .target(item.getTarget())
+                                                .errorMsg(msg)
+                                                .build();
+                                        /**
+                                         * 推送至自动处置微服务
+                                         */
+                                        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG,autoHandleMessage);
+                                    }
+                                }
+                            }else{
+                                /*
+                                  表达式计算正确的情况: 1.故障判断，调用自动处置微服务
+                                */
+                                if(WatchTargetEnum.ERROR_RULE.equals(item.getTarget())){
+                                    AutoHandleMessage autoHandleMessage =  AutoHandleMessage.builder()
+                                            .handleConfig(item.getFailHandleConfig())
+                                            .satelliteId(item.getSatelliteId())
+                                            .target(item.getTarget())
+                                            .errorMsg("发现故障")
+                                            .handleId(item.getTypeId())
+                                            .build();
+                                    /**
+                                     * 推送至自动处置微服务
+                                     */
+                                    rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG,autoHandleMessage);
+                                }
+                            }
+                        }
+                    });
+                    String checkedParamDataJson = JacksonUtil.toJsonString(paramData);
                     /* 持久化对象 */
                     BParamData.SaveDataSource saveDataSource = paramData.getSaveDataSource();
                     if (BParamData.SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
@@ -309,34 +367,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     if (parseConfig.getPushByWebsocket()) {
                         paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, checkedParamDataJson));
                     }
-
-                    /* 参数无异常直接返回 */
-                    List<HealthCheckDetail> checkDetails = checkResult.getCheckDtlList();
-                    if (checkDetails.isEmpty()) {
-                        return;
-                    }
-
                     /* 记录参数报警日志 */
                     serviceLogListToPush.add(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
-                            JacksonUtil.toJsonString(checkResult), paramId, satelliteId));
-
-                    /* 需要推送钉钉和用户消息,则生成对应的消息 */
-                    for (HealthCheckDetail checkDtl : checkDetails) {
-                        if (ObjectUtil.isNotEmpty(checkDtl.getParamRule())) {
-                            Long paramRuleId = checkDtl.getParamRule().getId();
-                            Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                            String currentRawValue = checkDtl.getParamData().getRawValue();
-                            if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
-                                /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
-                                String errorFmt = "判断[%s]错误";
-                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                                this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
-                                log.error(checkDtl.getMessage());
-                            } else {
-                                // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
-                            }
-                        }
-                    }
+                            JacksonUtil.toJsonString(paramData), paramId, satelliteId));
                 } catch (Exception e) {
                     log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
                 } finally {
@@ -424,7 +457,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
                     delayedParamDataMapToRedis.put(paramIdStr, paramDataJson);
                 } catch (Exception e) {
-                    log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
+                    log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData.getId()).getParaCode()), e);
                 } finally {
                     countDownLatch.countDown();
                 }
@@ -456,7 +489,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             log.info("实时遥测{}已进行星时校准,原:{},当前:{}",
-                    ServiceUtil.getBParam(paramData).getParaCode(),
+                    ServiceUtil.getBParam(paramData.getParamId()).getParaCode(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );
@@ -498,7 +531,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             log.info("延时遥测{}已进行星时校准,原:{},当前:{}",
-                    ServiceUtil.getBParam(paramData).getParaCode(),
+                    ServiceUtil.getBParam(paramData.getParamId()).getParaCode(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );

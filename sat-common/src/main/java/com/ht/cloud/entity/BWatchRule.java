@@ -115,6 +115,11 @@ public class BWatchRule implements Serializable {
     private Long updateUserId;
 
     /**
+     * 参数ID，只有参数配置才有
+     */
+    private Long paramId;
+
+    /**
      * 更新时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")

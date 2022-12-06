@@ -1,9 +1,6 @@
 package com.ht.cloud.netty.client;
 
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.InstructionData;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.TelemetryInfo;
+import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
@@ -227,7 +224,7 @@ public class NettyClient {
     }
 
 
-    public boolean sendInstructions(InstructionDataMessage data, BSatellite satellite) {
+    public boolean sendInstructions(InstructionSendDataMessage data, BSatellite satellite) {
         log.info("接收到需要发送指令:\r\n 卫星ID: {} 指令类型:{} 指令描述:{} 发送内容：{}", data.getSatelliteId(), data.getSendType(),
                 data.getDescription(), data.getRawContent());
         if (StringUtils.isEmpty(data.getRawContent())) {
@@ -271,7 +268,7 @@ public class NettyClient {
                     .set(RTelemetryPlanInstruction::getContentSend, sendData)
                     .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
                     .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
-                    .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
+                    .eq(RTelemetryPlanInstruction::getId, data.getInsId())
                     .update();
 
             /*3秒内没有拿到应答值，直接认为失败*/
@@ -292,12 +289,11 @@ public class NettyClient {
         } else {
             log.error("未接收到地面站正确响应。。");
         }
-        data.setSendStatus(
-                isSuccess ? InstructionStatusEnum.SEND_SUCCESS.getStatus() : InstructionStatusEnum.SEND_ERROR.getStatus());
+        data.setSuccess(isSuccess);
         log.info("指令校验结果====》》》》》！{}", isSuccess);
         // 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_TCP_INSTRUCTION_SEND, data,
-                data.getTelemetryPlanInstructionId(), data.getSatelliteId());
+                data.getInsId(), data.getSatelliteId());
         log.setTelemetryPlanId(data.getTelemetryPlanId());
         ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return isSuccess;

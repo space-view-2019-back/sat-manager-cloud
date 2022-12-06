@@ -65,9 +65,12 @@ public class RegexUtil {
      * 获取遥测参数id
      */
     public static List<String> getSnowflakeIds(String data) {
+        List<String> idList = new ArrayList<>();
+        if(StrUtil.isEmpty(data)){
+            return idList;
+        }
         String regex = "\\d{19}";
         Matcher matcher = getMatcher(regex, data);
-        List<String> idList = new ArrayList<>();
         while (matcher.find()) {
             idList.add(matcher.group());
         }

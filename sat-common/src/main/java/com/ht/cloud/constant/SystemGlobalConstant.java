@@ -30,4 +30,11 @@ public class SystemGlobalConstant {
     public static final String SAT = "SAT";
 
     public static final String LAST_ONE = "limit 1 offset 0";
+
+    public final static String BEFORE_JUDGE = "beforeJudge";
+    public final static String AFTER_JUDGE = "afterJudge";
+    public final static String SEND_STATION = "sendStation";
+
+    public static final String EMPTY = "";
+
 }

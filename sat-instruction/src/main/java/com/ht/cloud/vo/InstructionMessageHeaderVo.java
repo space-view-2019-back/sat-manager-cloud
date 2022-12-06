@@ -3,6 +3,7 @@ package com.ht.cloud.vo;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import com.ht.cloud.enums.InstructionStatusEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -26,15 +27,9 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
 
-
-    /**
-     * 1 自动发送指令 2 听口令指令';
-     */
-    private Integer instructionSendType;
-    
-    private Integer sort;
-   
     private boolean isProcessing = false;
+
+    private boolean isFinish = false;
 
     /**
      * 指令前后判日志
@@ -58,6 +53,12 @@ public class InstructionMessageHeaderVo extends InstructionMessageDetailVo imple
     public InstructionMessageHeaderVo(Long id, String description, Integer sendStatus) {
         super(id, description);
         this.sendStatus = sendStatus;
+    }
+
+    public boolean isFinish(){
+        return  InstructionStatusEnum.HANDLE_SUCCESS.getStatus().equals(sendStatus)
+                || InstructionStatusEnum.AFTERJUDGE_ERROR.getStatus().equals(sendStatus);
+
     }
 
 }

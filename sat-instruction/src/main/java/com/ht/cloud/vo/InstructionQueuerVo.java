@@ -1,8 +1,7 @@
 package com.ht.cloud.vo;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
+import com.ht.cloud.utils.JacksonUtil;
+import lombok.*;
 
 import java.io.Serializable;
 import java.util.LinkedList;
@@ -13,6 +12,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Data
 @NoArgsConstructor
+@Builder
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class InstructionQueuerVo implements Serializable {
 
@@ -26,18 +27,23 @@ public class InstructionQueuerVo implements Serializable {
     private Integer queueStatus = 2;
 
     /**
+     * 队列名称
+     */
+    private String queueName;
+
+    /**
+     * 是否正在处理
+     */
+    private boolean isProcessing;
+
+    /**
      * 队列描述
      */
     private String queueStatusDesc;
 
     /**
-     * 指令详情列表
+     * 指令分组详情列表
      */
-    private List<InstructionMessageHeaderVo> messageList = new LinkedList<>();
-    
-    /**
-     * 遥测参数列表
-     */
-    private CopyOnWriteArrayList<InstructionParamVo> paramData = new CopyOnWriteArrayList<>();
+    private List<InstructionMessageHeaderGroupVo> groupMessageList = new LinkedList<>();
 
 }

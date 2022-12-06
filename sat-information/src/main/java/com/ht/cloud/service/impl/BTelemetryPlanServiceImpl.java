@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.thread.ThreadUtil;
@@ -76,11 +77,10 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         sendData.setTelemetryPlanId(planId);
         sendData.setProviderId(providerId);
         sendData.setQueueDesc("卫星未接收到测控中心的数据，指令队列暂停..");
-        sendData.setSatelliteName(satellite.getCnName());
-        sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        sendData.setQueueStatus(QueueStatusEnum.SUSPEND);
         /* 通知指令微服务，暂停执行指令队列*/
         ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-        log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待暂停", sendData.getSatelliteName(), sendData.getTelemetryPlanId());
+        log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待暂停", sendData.getSatelliteId(), sendData.getTelemetryPlanId());
     }
 
     @Override
@@ -260,14 +260,13 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         InstructionDataMessage sendData = InstructionDataMessage.builder()
                 .satelliteId(satellite.getId())
                 .telemetryPlanId(currentPlan.getId())
-                .satelliteName(satellite.getCnName())
                 .queueDesc("卫星出境，指令队列中止..")
-                .sendStatus(InstructionStatusEnum.STOP_SEND.getStatus())
+                .queueStatus(QueueStatusEnum.STOP)
                 .providerId(provider.getId())
                 .build();
         /* 通知指令微服务，中止执行指令队列*/
         ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-        log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", sendData.getSatelliteName(), currentPlan.getId());
+        log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", sendData.getSatelliteId(), currentPlan.getId());
 
         //存放最新地面站标识
         String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satellite.getId());
@@ -328,32 +327,40 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     private void notifySendIns(BSatellite satellite, BProvider provider, BTelemetryPlan telemetryPlan) {
         log.info("{} 通知指令MQ，获取圈次指令", satellite.getCnName());
-        InstructionDataMessage sendData = new InstructionDataMessage();
-        sendData.setProviderId(provider.getId());
-        sendData.setSatelliteId(satellite.getId());
-        sendData.setTelemetryPlanId(telemetryPlan.getId());
-        sendData.setSatelliteName(satellite.getCnName());
-        sendData.setDescription("SYS");
-        sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+        InstructionDataMessage successSendData = new InstructionDataMessage();
+        successSendData.setProviderId(provider.getId());
+        successSendData.setSatelliteId(satellite.getId());
+        successSendData.setTelemetryPlanId(telemetryPlan.getId());
+        successSendData.setQueueDesc("系统唤醒指令发送");
+        successSendData.setQueueStatus(QueueStatusEnum.NORMAL);
+        successSendData.setQueueType(telemetryPlan.getUploadFlag()?QueueTypeEnum.UPLOAD:QueueTypeEnum.TELEMETRY);
+        successSendData.setQueueName(successSendData.getQueueType().getName());
 
         // 正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他的微服务唤起发送指令
         if (!telemetryPlan.getUploadFlag()) {
             /* 通知指令微服务，开始执行指令队列 */
-            ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-            log.info("普通圈次，卫星ID {},圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(), sendData.getTelemetryPlanId());
+            ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, successSendData);
+            log.info("普通圈次，卫星ID {},圈次指令Id  {},已推送至MQ，等待前判", successSendData.getSatelliteId(), successSendData.getTelemetryPlanId());
         } else {
-            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlan.getId());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlan.getId());
             //避免重复订阅
-            String exp = ServiceUtil.instance.getSatelliteService().getCommonBeforeExp(satellite.getId());
-            Object checkObj = ServiceUtil.instance.getRedisService().hGet(redisKey, Boolean.TRUE.toString());
-            if (ObjectUtil.isEmpty(checkObj)) {
-                CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
-                CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                CommonResponse<Long> startRet = ServiceUtil.instance.getSatHealthMonitorFeignService().subscribe(startSub);
-                CommonResponse<Long> suspendRet = ServiceUtil.instance.getSatHealthMonitorFeignService().subscribe(suspendSub);
-                ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
-                ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
+            CommonResponse<String> retInfo = ServiceUtil.instance.getSatBasicFeignService().getCommonInsWatchRule(satellite.getId());
+            InstructionDataMessage errorSendData = new InstructionDataMessage();
+            BeanUtil.copyProperties(successSendData,errorSendData);
+            errorSendData.setQueueStatus(QueueStatusEnum.SUSPEND);
+            if (!ServiceUtil.instance.getRedisService().hasKey(redisKey)) {
+                CheckSubscribe subscribe= CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】/【暂停】",
+                        retInfo.getInfo(),
+                        CheckSubscribe.Callback.builder().type(CheckSubscribe.CallbackTypeEnum.JSON)
+                                .url("sat-instruction/instructionQueue/operationQueueIns")
+                                .param(JacksonUtil.toJsonString(successSendData)).build(),
+                        CheckSubscribe.Callback.builder().type(CheckSubscribe.CallbackTypeEnum.JSON)
+                                .url("sat-instruction/instructionQueue/operationQueueIns")
+                                .param(JacksonUtil.toJsonString(errorSendData)).build()
+                        ,null
+                );
+                CommonResponse<Long> subscribeRet = ServiceUtil.instance.getSatHealthMonitorFeignService().subscribe(subscribe);
+                ServiceUtil.instance.getRedisService().set(redisKey, subscribeRet.getInfo());
                 log.info("数据上注圈次，等待唤醒指令微服务");
             }
         }

@@ -656,18 +656,6 @@ public class UserSubscribeController {
                         param.setSatelliteName(satellite.getCnName());
                     }
                 }
-                Object paramRuleObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID, param.getId().toString());
-                if (null != paramRuleObj) {
-                    List<BParamRule> paramRules = JacksonUtil.parseObject(paramRuleObj.toString(), new TypeReference<List<BParamRule>>() {
-                    });
-                    if (paramRules.size() > 0) {
-                        List<String> paramRuleDescs = new ArrayList<>();
-                        for (BParamRule paramRule : paramRules) {
-                            paramRuleDescs.add(paramRule.getRuleDesc());
-                        }
-                        param.setParamRuleDesc(paramRuleDescs.toString());
-                    }
-                }
                 params.add(param);
             } else {
 //                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();

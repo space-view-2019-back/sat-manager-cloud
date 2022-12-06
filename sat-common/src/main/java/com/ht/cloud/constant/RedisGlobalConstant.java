@@ -258,6 +258,17 @@ public class RedisGlobalConstant {
     public static String LIST_SMC_INFORMATION_TRANS_DATA = "SMC:INFORMATION:TRANS_DATA:%s";
 
     /* ===================== sat-health-monitor模块Redis Keys======================================== */
+
+    /**
+     * 健康状态判读历史异常报错值
+     * field-paramRuleId
+     * value-报错paramData源码值
+     */
+    public static final String STRING_SMC_HEALTHMONITOR_WATCH_RULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:WATCH_RULE:HISTORY_ERROR:%s";
+
+
+    public static final String STRING_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE = "SMC:HEALTHMONITOR:TELEMETRY_SUBSCRIBE:%s";
+
     /**
      * 实时遥测参数数据缓存（原有Redis数据）
      */
@@ -296,11 +307,21 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_HEALTHMONITOR_USERPARAM_ID = "SMC:HEALTHMONITOR:USERPARAM:PARAMID";
 
     /**
+     * 判断规则  key: 参数ID
+     */
+    public static final String HASH_SMC_HEALTH_MONITOR_WATCH_RULE = "SMC:HEALTH_MONITOR:WATCH_RULE";
+
+    /**
      * 健康状态判读历史异常报错值
      * field-paramRuleId
      * value-报错paramData源码值
      */
     public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR = "SMC:HEALTHMONITOR:PARAMRULE:HISTORYERROR";
+
+    /**
+     * 判读规则
+     */
+    public static final String SMC_HEALTH_MONITOR_FORMULA = "SMC:HEALTH_MONITOR:FORMULA:%s_%s_%s_%s";
 
     /**
      * 参数ID与订阅规则id的关联
@@ -338,11 +359,29 @@ public class RedisGlobalConstant {
 
     /* ====================sat-instruction======================= */
     /**
+     *  key:type+typeId  val:表达式
+     *  指令规则对应的表达式
+     */
+    public static String HASH_SMC_INSTRUCTION_WATCH_RULE_SATELLITE_ID = "SMC:INSTRUCTION:WATCH_RULE_%s";
+
+    /**
+     *  key:code  val:遥测参数
+     *  指令规则对应的表达式
+     */
+    public static String HASH_SMC_INSTRUCTION_PARAM = "SMC:INSTRUCTION:PARAM";
+
+    /**
      * SATELLITEID 卫星ID TYPE:1-前判 2-后判 3-公共前判 4-公共后判 ID: b_instruction
      * 获取对应的BInstructionRule的对象
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%s:ID:%s";
 
+
+    /**
+     * key: 指令ID
+     * value: 标记位
+     */
+    public static String HASH_SMC_INSTRUCTION_WATCH_RULE_MONITOR="SMC:INSTRUCTION:WATCH_RULE_MONITOR";
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
@@ -362,11 +401,9 @@ public class RedisGlobalConstant {
 
 
     /**
-     *  key:code  val:遥测参数
-     *  指令规则对应的表达式
+     * key 故障指令ID  value 指令ID
      */
-    public static String HASH_SMC_INSTRUCTION_PARAM = "SMC:INSTRUCTION:PARAM";
-
+    public static String HASH_SMC_INSTRUCTION_ERROR_INSTRUCTION = "SMC:INSTRUCTION:ERROR_INSTRUCTION";
     /* ====================sat-task======================= */
 
     /**

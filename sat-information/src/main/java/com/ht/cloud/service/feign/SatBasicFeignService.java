@@ -40,4 +40,12 @@ public interface SatBasicFeignService {
     @PostMapping("/user/taskRemind")
     void taskRemind(@RequestParam("satId") Long satId,
                     @RequestParam("satName") String satName);
+
+    /**
+     * 查询程控指令快的公共前判
+     * @param satelliteId
+     * @return
+     */
+    @PostMapping("/watchRule/getCommonInsWatchRule")
+    CommonResponse<String> getCommonInsWatchRule(@RequestParam("satelliteId") Long satelliteId);
 }

@@ -11,6 +11,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.QueueStatusEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -137,9 +138,8 @@ public class ProviderController {
         sendData.setProviderId(staInfo.getProviderId());
         sendData.setSatelliteId(satelliteId);
         sendData.setTelemetryPlanId(sendPlan.getId());
-        sendData.setSatelliteName(satelliteId.toString());
-        sendData.setDescription(DateUtil.currentSeconds() + "  23所实时数传");
-        sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
+        sendData.setQueueName(DateUtil.currentSeconds() + "  23所实时数传");
+        sendData.setQueueStatus(QueueStatusEnum.NORMAL);
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, sendData.getSatelliteId());
         String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY,satelliteId);
         redisService.set(notifyKey,JacksonUtil.toJsonString(sendData));
@@ -147,10 +147,9 @@ public class ProviderController {
         redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
         /* 通知指令微服务，开始执行指令队列 */
         ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-        log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(), staInfo.getProviderId(), sendData.getTelemetryPlanId());
+        log.info("接口执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteId(), staInfo.getProviderId(), sendData.getTelemetryPlanId());
         return CommonResponse.success();
     }
-
 
     /**
      * 文件推送到达通知接口  -- 推送至供应商

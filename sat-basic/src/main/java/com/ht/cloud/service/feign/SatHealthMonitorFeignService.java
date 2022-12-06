@@ -13,15 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public interface SatHealthMonitorFeignService {
 
     /**
-     * 刷新用户订阅参数缓存
+     * 初始化遥测参数规则
+     * @return
      */
-    @RequestMapping("/param/initUserParamCache")
-    void initUserParamCache();
-
-    /**
-     * 刷新健康判读的规则内存
-     */
-    @PostMapping("/paramRule/resetCache")
-    CommonResponse<Object> resetHealthMonitorCache();
+    @PostMapping("/param/refreshTelemetryRule")
+    CommonResponse<Object> refreshTelemetryRule();
 
 }

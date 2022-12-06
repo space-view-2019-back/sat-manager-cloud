@@ -2,6 +2,7 @@ package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.bo.InstructionSendDataMessage;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,7 +22,7 @@ public interface InformationFeignService {
      * @return
      */
     @PostMapping("/tcpService/sendInstruction")
-    CommonResponse<Object> sendInstruction(@RequestBody InstructionDataMessage data);
+    CommonResponse<Object> sendInstruction(@RequestBody InstructionSendDataMessage data);
 
     /**
      * 通知信息交互，断线重连

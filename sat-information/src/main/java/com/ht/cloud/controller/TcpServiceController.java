@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
+import com.ht.cloud.bo.InstructionSendDataMessage;
 import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
@@ -290,7 +291,7 @@ public class TcpServiceController {
      * @return 执行结果 CommonResponse
      */
     @RequestMapping(value = "/sendInstruction", method = RequestMethod.POST)
-    public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionDataMessage data) {
+    public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionSendDataMessage data) {
         BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION);
         String errorMsg = "未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId();
         if (ObjectUtil.isEmpty(tcpInfo)) {

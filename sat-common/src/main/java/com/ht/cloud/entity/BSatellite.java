@@ -215,6 +215,11 @@ public class BSatellite implements Serializable {
      */
     private boolean error;
 
+    /**
+     * 指令上注配置
+     */
+    private String insSendConfig;
+
     /*====================自定义参数=========================*/
 
     /**

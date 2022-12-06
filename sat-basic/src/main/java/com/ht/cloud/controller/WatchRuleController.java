@@ -1,15 +1,18 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.dto.rule.SaveJudeRuleConfigDTO;
+import com.ht.cloud.entity.BWatchRule;
 import com.ht.cloud.enums.ParamJudgeTypeEnum;
+import com.ht.cloud.enums.WatchTypeEnum;
 import com.ht.cloud.service.IBWatchRuleService;
 import com.ht.cloud.service.ISUserService;
+import com.ht.cloud.service.IWatchRuleTransService;
 import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.rule.RuleCaclExpVo;
 import com.ht.cloud.vo.rule.RuleTypeVo;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -36,12 +38,20 @@ public class WatchRuleController {
     @Autowired
     private IBWatchRuleService watchRuleService;
 
+    @Autowired
+    private IWatchRuleTransService watchRuleTransService;
+
+    @Autowired
+    private ISUserService userService;
+
 
     @RequestMapping(value = "/ruleTypeList")
     public CommonResponse<?> ruleTypeList() {
         List<RuleTypeVo> ret = new ArrayList<>();
         for (ParamJudgeTypeEnum ruleEnum : ParamJudgeTypeEnum.values()) {
-            ret.add(ruleEnum.toVo());
+            if(!ParamJudgeTypeEnum.COMBINE_CHECK.equals(ruleEnum)){
+                ret.add(ruleEnum.toVo());
+            }
         }
         return CommonResponse.success(ret.stream().collect(Collectors.groupingBy(RuleTypeVo::getType)));
     }
@@ -49,7 +59,7 @@ public class WatchRuleController {
     @RequestMapping(value = "/translateExp")
     public CommonResponse<String> translateExp(String exp) {
         try{
-            return CommonResponse.success(watchRuleService.translateExp(exp));
+            return CommonResponse.success(watchRuleTransService.translateExp(exp));
         }catch (Exception e){
             log.error("JSON解析错误",e);
         }
@@ -59,7 +69,7 @@ public class WatchRuleController {
     @RequestMapping(value = "/transToExp")
     public CommonResponse<String> transToExp(@Valid @RequestBody RuleCaclExpVo expVo) {
         try{
-            return CommonResponse.success(watchRuleService.transToExp(expVo));
+            return CommonResponse.success(watchRuleTransService.transToExp(expVo));
         }catch (Exception e){
             log.error("JSON解析错误",e);
         }
@@ -69,7 +79,7 @@ public class WatchRuleController {
     @RequestMapping(value = "/analysisExp")
     public CommonResponse<RuleCaclExpVo> analysisExp(@RequestParam String exp ,@RequestParam Long satelliteId) {
         try{
-            return CommonResponse.success(watchRuleService.analysisExp(exp,satelliteId));
+            return CommonResponse.success(watchRuleTransService.analysisExp(exp,satelliteId));
         }catch (Exception e){
             log.error(exp,e);
         }
@@ -99,6 +109,12 @@ public class WatchRuleController {
     @RequestMapping(value = "/showErrorInfo")
     public CommonResponse<?> showErrorInfo(@RequestParam Long errorId) {
         return watchRuleService.showErrorInfo(errorId);
+    }
+
+    @RequestMapping(value = "/getCommonInsWatchRule")
+    public CommonResponse<String> getCommonInsWatchRule(@RequestParam Long satelliteId) {
+        BWatchRule watchRule  = watchRuleService.lambdaQuery().eq(BWatchRule::getSatelliteId,satelliteId).eq(BWatchRule::getType, WatchTypeEnum.PROGRAM_INS_BLOCK_COM_BEFORE).last(SystemGlobalConstant.LAST_ONE).one();
+        return CommonResponse.success(ObjectUtil.isEmpty(watchRule)? StrUtil.EMPTY:watchRule.getFormula());
     }
 
 }

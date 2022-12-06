@@ -3,6 +3,10 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,6 +14,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -36,7 +41,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     /**
      * 指令类型 1-直接指令 2-间接指令 3-程控指令块 4-程控数据块 ,参考：InstructionTypeEnum
      */
-    private Integer instructionType;
+    private InstructionTypeEnum instructionType;
 
     /**
      * 指令内容
@@ -75,7 +80,7 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 31-等待后判 32-后判中 33-后判成功 34-后判失败
      * 41-上注成功
      */
-    private Integer sendStatus;
+    private InstructionStatusEnum sendStatus;
 
     /**
      * 发送描述
@@ -115,7 +120,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     /**
      * 1 自动发送指令 2 听口令指令';
      */
-    private Integer instructionSendType;
+    private InsSendTypeEnum instructionSendType;
 
     /**
      * 指令重新发送次数
@@ -131,7 +136,22 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令插入人员
      */
     private Long insertUserId;
-    
+
+    /**
+     * 指令分组
+     */
+    private Long groupId;
+
+    /**
+     * 队列名称
+     */
+    private String queueName = QueueTypeEnum.TELEMETRY.getName();
+
+    /**
+     * Group信息
+     */
+    private String groupInfo;
+
     /**
      * 卫星ID，软件上注指令，必存，其他类型可为空
      */
@@ -144,7 +164,20 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令代号类型
      */
     @TableField(exist = false)
-    private String insCodeType;
+    private String hyCodeType;
+
+    @TableField(exist = false)
+    private List<RTelemetryPlanInstruction> groupInsList;
+
+    /**
+     * 这2个字段用于缓存前后判的类型
+     */
+    @TableField(exist = false)
+    private String beforeWatchType;
+
+
+    @TableField(exist = false)
+    private String afterWatchType;
 
     @Override
     public boolean equals(Object obj) {

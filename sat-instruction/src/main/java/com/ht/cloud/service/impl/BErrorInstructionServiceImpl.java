@@ -1,0 +1,20 @@
+package com.ht.cloud.service.impl;
+
+import com.ht.cloud.entity.BErrorInstruction;
+import com.ht.cloud.dao.mapper.BErrorInstructionMapper;
+import com.ht.cloud.service.IBErrorInstructionService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.stereotype.Service;
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2022-09-06
+ */
+@Service
+public class BErrorInstructionServiceImpl extends ServiceImpl<BErrorInstructionMapper, BErrorInstruction> implements IBErrorInstructionService {
+
+}

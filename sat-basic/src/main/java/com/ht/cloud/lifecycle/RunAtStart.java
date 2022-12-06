@@ -87,10 +87,6 @@ public class RunAtStart implements ApplicationRunner {
         this.runQuartzTask();
         initStationProvider();
 
-        /*对应缓存写入内存*/
-        ServiceUtil.serviceUtil.resetParamRuleEtyCache2();
-        ServiceUtil.serviceUtil.resetParamRulesCache2();
-
         initParamCodeMap();
         refreshWeather();
     }

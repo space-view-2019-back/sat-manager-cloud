@@ -61,65 +61,11 @@ public class ServiceUtil {
     @Autowired
     public IBTleService tleService;
 
-    @Autowired
-    public IBParamRuleService paramRuleService;
-
     private volatile Map<Object, Object> paramRuleEtyMap;
-
-    private volatile Map<Object, Object> paramRulesMap;
 
     @PostConstruct
     public void init() {
         serviceUtil = this;
     }
 
-
-    public void resetParamRuleEtyCache() {
-        CacheUtil.initRuleIdRuleJsonsMap();
-        resetParamRuleEtyCache2();
-    }
-
-    public void resetParamRuleEtyCache2() {
-        paramRuleEtyMap = null;
-        getParamRuleEtyCache();
-    }
-
-    public void resetParamRulesCache() {
-        CacheUtil.initParamIdRuleJsonsMap();
-        resetParamRulesCache2();
-    }
-
-    public void resetParamRulesCache2() {
-        paramRulesMap = null;
-        getParamRulesCache();
-    }
-
-    /**
-     * 从缓存中拿取所有的参数规则缓存
-     *
-     * @return
-     */
-    public Map<Object, Object> getParamRulesCache() {
-        if (CollectionUtil.isEmpty(this.paramRulesMap)) {
-            this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            if (CollectionUtil.isEmpty(this.paramRulesMap)) {
-                CacheUtil.initParamIdRuleJsonsMap();
-                this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            }
-        }
-        return paramRulesMap;
-    }
-
-    public Map<Object, Object> getParamRuleEtyCache() {
-        if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
-            synchronized (ServiceUtil.class) {
-                paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
-                    CacheUtil.initRuleIdRuleJsonsMap();
-                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                }
-            }
-        }
-        return paramRuleEtyMap;
-    }
 }

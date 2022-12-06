@@ -1,7 +1,5 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 
 /**
@@ -10,14 +8,6 @@ import com.ht.cloud.entity.BParamData;
  */
 public interface InstructionValidateService {
 
-    String validateParamInfo(BParamData paramData, BInstructionRule instructionRule);
-
     BParamData getNewParamData(Long paramId);
-
-    BParamData getHistoryParamData(Long telemetryPlanId, BParam param);
-
-    BParam getParamByCache(Long paramId);
-
-    String validateEvalExpression(BInstructionRule instructionRule);
 
 }

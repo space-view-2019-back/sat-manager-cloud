@@ -1,16 +1,14 @@
 package com.ht.cloud;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.googlecode.aviator.AviatorEvaluator;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.CheckController;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.HealthCheckResult;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,8 +32,6 @@ import java.util.List;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatHealthMonitorApplicationTests {
 
-    @Autowired
-    private IBParamRuleService paramRuleService;
 
     @Autowired
     private CheckController checkController;
@@ -51,12 +47,6 @@ public class SatHealthMonitorApplicationTests {
 
         /* 获取参数 */
         BParam param = ServiceUtil.util.getBParam(paramId);// 获取对应的参数信息
-
-        /* 获取规则 */
-        Object paramRulesJson = ServiceUtil.util.getParamRulesCache().get(paramIdStr);
-        List<BParamRule> paramRules = JacksonUtil.parseObject(paramRulesJson.toString(),
-                new TypeReference<List<BParamRule>>() {
-                });
 
         // redisService.hDel(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdStr);
         // redisService.hDel(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramIdStr);
@@ -90,9 +80,9 @@ public class SatHealthMonitorApplicationTests {
         currentData.setSatelliteId(satelliteId);
         currentData.setSatelliteTime(LocalDateTime.now());
         currentData.setInsertTime(LocalDateTime.now());
-
-        /* 进行判读 */
-        HealthCheckResult checkResult = paramRuleService.healthCheck(false, satelliteId, param, currentData, paramRules);
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE,String.valueOf(currentData.getId()), JacksonUtil.toJsonString(currentData));
+        Object executeObj =  AviatorEvaluator.execute("(at(1,"+paramId+",1))");
+        log.info("result {} ",executeObj);
     }
 
     @Test

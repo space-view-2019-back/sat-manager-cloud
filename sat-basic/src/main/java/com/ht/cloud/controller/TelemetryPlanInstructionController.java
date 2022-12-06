@@ -5,6 +5,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.StpUtil;
@@ -60,7 +61,7 @@ public class TelemetryPlanInstructionController {
 //                .eq(RTelemetryPlanInstruction::getInstructionType, InstructionContentTypeEnum.DATA_TRANSMISSION_INSTRUCTION.getStatus())
                 .list();
         /* 判断本圈次是否存在已上注指令 */
-        long count = instructionList.stream().filter(e -> e.getSendStatus() != 0).count();
+        long count = instructionList.stream().filter(e -> !e.getSendStatus().equals(InstructionStatusEnum.HANDLE_WAITING)).count();
         if (count > 0) {
             return CommonResponse.validateError("本圈次存在进行上注操作指令，无法圈次指令！");
         }
@@ -88,14 +89,14 @@ public class TelemetryPlanInstructionController {
             if (startTimeMatcher2.find()) {
                 String time = startTimeMatcher2.group();
             }
-            Integer type = null;
+            InstructionTypeEnum type = null;
             if (description.contains("指令块")) {
-                type = 3;
+                type = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK;
             } else if (description.contains("数据块")) {
-                type = 4;
+                type = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK;
             }
             instruction.setInstructionType(type);
-            instruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+            instruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING);
             instruction.setTelemetryPlanId(planId);
             instruction.setUpdateTime(LocalDateTime.now());
             instruction.setInsertTime(LocalDateTime.now());

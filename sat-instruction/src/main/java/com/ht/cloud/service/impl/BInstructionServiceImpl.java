@@ -22,9 +22,8 @@ import com.ht.cloud.service.IBInstructionService;
 public class BInstructionServiceImpl extends ServiceImpl<BInstructionMapper, BInstruction> implements IBInstructionService {
 
     @Override
-    public String generateInstruction(Long satelliteId, String content, Integer insType) {
+    public String generateInstruction(Long satelliteId, String content, InstructionTypeEnum insTypeEnum) {
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
-        InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
         switch (insTypeEnum) {
             //直接指令
             case DIRECT_INSTRUCTION:

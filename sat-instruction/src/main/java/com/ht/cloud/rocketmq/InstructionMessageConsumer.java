@@ -3,6 +3,7 @@ package com.ht.cloud.rocketmq;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.QueueStatusEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.utils.JacksonUtil;
@@ -52,79 +53,7 @@ public class InstructionMessageConsumer {
                         String data = new String(msg.getBody());
                         log.info("接收到数据==>> " + data);
                         InstructionDataMessage message = JacksonUtil.parseObject(data, InstructionDataMessage.class);
-                        // 获取对应线程
-                        InstructionSendThread thread =
-                                InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
-                        InstructionStatusEnum instructionStatus =
-                                InstructionStatusEnum.getEnum(message.getSendStatus());
-                        switch (instructionStatus) {
-                            case PREJUDGE_GOING:
-                                /*如果队列是发送暂停状态，继续发送*/
-                                if (ObjectUtils.isNotEmpty(thread)) {
-                                    if (!thread.getAutoStart()) {
-                                        try {
-                                            thread.autoStart(message);
-                                        } catch (Exception e) {
-                                            log.error(e.getMessage(), e);
-                                        }
-                                    } else if (thread.isSuspend() && !thread.isStop()) {
-                                        try {
-                                            thread.resumeThreadForMq(message.getQueueDesc());
-                                        } catch (Exception e) {
-                                            log.error(e.getMessage(), e);
-                                        }
-                                    }
-                                } else if (ObjectUtils.isEmpty(thread)) {
-                                    thread = new InstructionSendThread(message);
-                                    // 放入map ,线程启动
-                                    InstructionSendCenter.satIdSendThreadMap.put(message.getTelemetryPlanId(), thread);
-                                    try {
-                                        thread.init(true);
-                                    } catch (Exception e) {
-                                        log.error(e.getMessage(), e);
-                                    }
-                                }
-                                break;
-                            case HANDLE_WAITING:
-                                // 如果是暂停指令
-                                if (ObjectUtils.isNotEmpty(thread)) {
-                                    log.info("尝试暂停{}", thread.getName());
-                                    // 是否已经停止
-                                    if (thread.isSuspend() || thread.isStop()) {
-                                        log.info("{} 暂停失败，当前线程 暂停{} ,中止{}", thread.getName(), thread.isSuspend(),
-                                                thread.isStop());
-                                    } else {
-                                        try {
-                                            thread.suspendThread(message.getQueueDesc());
-                                        } catch (Exception e) {
-                                            log.error(e.getMessage(), e);
-                                        }
-                                        log.info("{}已暂停", thread.getName());
-                                    }
-                                    continue;
-                                }
-                                break;
-                            case STOP_SEND:
-                                // 如果是中止指令
-                                if (ObjectUtils.isNotEmpty(thread)) {
-                                    log.info("尝试停止{}", thread.getName());
-                                    // 是否已经停止
-                                    if (thread.isStop()) {
-                                        log.info("{} 已经停止，无须再次停止！！", thread.getName());
-                                    } else {
-                                        try {
-                                            thread.stopThread(message.getQueueDesc());
-                                        } catch (Exception e) {
-                                            log.error(e.getMessage(), e);
-                                        }
-                                        log.info("{}已停止", thread.getName());
-                                    }
-                                    InstructionSendCenter.satIdSendThreadMap.remove(message.getTelemetryPlanId());
-                                    continue;
-                                }
-                            default:
-                                break;
-                        }
+                        InstructionSendCenter.checkThread(message);
                     }
                 }
                 return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;

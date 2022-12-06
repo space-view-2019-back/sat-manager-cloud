@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.enums.InstructionTypeEnum;
 
 /**
  * <p>
@@ -13,6 +14,6 @@ import com.ht.cloud.entity.BInstruction;
  */
 public interface IBInstructionService extends IService<BInstruction> {
     
-    String generateInstruction(Long satelliteId, String content, Integer insType);
+    String generateInstruction(Long satelliteId, String content, InstructionTypeEnum insType);
 
 }

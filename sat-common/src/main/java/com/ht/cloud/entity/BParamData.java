@@ -58,7 +58,7 @@ public class BParamData implements Serializable {
     /**
      * 异常标识 1-超出门限错误 2-状态类错误 3-随时间变化错误 4-关联判读错误
      */
-    private Short errorFlag;
+    private Integer errorFlag;
 
     /**
      * 星上时间

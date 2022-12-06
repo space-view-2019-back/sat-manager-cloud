@@ -1,42 +1,29 @@
 package com.ht.cloud.utils;
 
-import java.util.Map;
-
-import javax.annotation.PostConstruct;
-
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BWatchRule;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.WatchTypeEnum;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InformationFeignService;
+import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.service.IBBlockCategoryService;
-import com.ht.cloud.service.IBDataBlockTypeDetailService;
-import com.ht.cloud.service.IBDataBlockTypeService;
-import com.ht.cloud.service.IBInstructionBlockCategoryDetailService;
-import com.ht.cloud.service.IBInstructionRuleService;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBProviderServiceNotifyService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRDataBlockInstructionCategoryTypeService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRTemplateBlockCategoryService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
-import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
-import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.service.feign.InformationFeignService;
+import javax.annotation.PostConstruct;
 
 /**
  * @author WangHuan
  * @date 2021年4月28日
  */
+@Slf4j
+@Getter
 @Component
 public class ServiceUtil {
 
@@ -48,16 +35,13 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
-    
+
     @Autowired
     public IBStationService stationService;
 
     @Autowired
     public IRTelemetryPlanInstructionService telemetryPlanInstructionService;
 
-    @Autowired
-    public IBInstructionRuleService instructionRuleService;
-    
     @Autowired
     public IBProviderServiceNotifyService providerServiceNotifyService;
 
@@ -66,7 +50,7 @@ public class ServiceUtil {
 
     @Autowired
     public ISTelemetryPlanInstructionLogService instructionLogService;
-    
+
     @Autowired
     public IBTelemetryPlanService telemetryPlanService;
 
@@ -106,30 +90,62 @@ public class ServiceUtil {
     @Autowired
     public IBDataBlockTypeDetailService dataBlockTypeDetailService;
 
-    /**
-     * 参数MAP
-     */
-    private volatile Map<Object, Object> paramMap = null;
+    @Autowired
+    public IBWatchRuleService watchRuleService;
+
+    @Autowired
+    public SatHealthMonitorFeignService healthMonitorFeignService;
 
     @Setter
     @Getter
     public volatile SUser systemUser = null;
+
 
     @PostConstruct
     public void init() {
         util = this;
     }
 
-    public Map<Object, Object> getParamCache() {
-        if (paramMap == null) {
-            synchronized (ServiceUtil.class) {
-                paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-                if (paramMap == null) {
-                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-                }
-            }
+    public BParam getParamInfo(Long paramId) {
+        String redisKey = RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM;
+        Object redisObj = redisService.hGet(redisKey, String.valueOf(paramId));
+        if (ObjectUtil.isNotEmpty(redisObj)) {
+            return JacksonUtil.parseObject(redisObj.toString(), BParam.class);
         }
-        return paramMap;
+        BParam param = paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId).eq(BParam::getId, paramId).one();
+        if (ObjectUtil.isNotEmpty(param)) {
+            redisService.hSet(redisKey, String.valueOf(paramId), JacksonUtil.toJsonString(param));
+            return param;
+        }
+        return null;
+    }
+
+
+    /**
+     * 获取规则表达式（）
+     *
+     * @param satelliteId
+     * @param watchKey    WatchTypeEnum+typeId
+     * @return
+     */
+    public BWatchRule getWatchRule(Long satelliteId, String watchKey) {
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_WATCH_RULE_SATELLITE_ID, satelliteId);
+        Object watchRuleObj = redisService.hGet(redisKey, watchKey);
+        if (ObjectUtil.isNotEmpty(watchRuleObj)) {
+            return JacksonUtil.parseObject(watchRuleObj, BWatchRule.class);
+        }
+        String[] watchKeys = watchKey.split("_");
+        Long typeId = watchKeys.length > 1 ? Long.valueOf(watchKeys[1]) : null;
+        BWatchRule watchRule = watchRuleService.lambdaQuery()
+                .eq(BWatchRule::getType, WatchTypeEnum.getEnum(Integer.valueOf(watchKeys[0])))
+                .eq(BWatchRule::isStatus, true)
+                .eq(ObjectUtil.isNotNull(typeId), BWatchRule::getTypeId, typeId)
+                .last(SystemGlobalConstant.LAST_ONE).one();
+        if (ObjectUtil.isNotEmpty(watchRule)) {
+            redisService.hSet(redisKey, watchKey, watchRule.getFormula());
+            return watchRule;
+        }
+        return null;
     }
 
 }

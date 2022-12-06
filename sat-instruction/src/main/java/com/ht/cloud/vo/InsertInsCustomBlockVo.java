@@ -1,5 +1,6 @@
 package com.ht.cloud.vo;
 
+import com.ht.cloud.enums.InstructionTypeEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -22,6 +23,6 @@ public class InsertInsCustomBlockVo {
      * 3, "程控指令块",
      * 4, "程控数据块";
      */
-    Integer insType;
+    InstructionTypeEnum insType;
 
 }

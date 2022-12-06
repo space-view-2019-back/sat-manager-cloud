@@ -1,5 +1,7 @@
 package com.ht.cloud.vo;
 
+import com.ht.cloud.enums.InstructionHandleResultEnum;
+import com.ht.cloud.enums.InstructionStatusEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -19,16 +21,14 @@ public class InstructionMessageDetailVo implements Serializable {
     protected Long id;
 
     /**
-     * 指令描述
+     * 发送描述
      */
     protected String description;
 
-    /**
-     * 判据状态，详情查看 InsJudgeStatusEnum
-     */
-    protected Integer judgeStatus;
 
-    public InstructionMessageDetailVo(Long id, String description, Integer judgeStatus) {
+    protected InstructionHandleResultEnum judgeStatus;
+
+    public InstructionMessageDetailVo(Long id, String description, InstructionHandleResultEnum judgeStatus) {
         this(id, description);
         this.judgeStatus = judgeStatus;
     }

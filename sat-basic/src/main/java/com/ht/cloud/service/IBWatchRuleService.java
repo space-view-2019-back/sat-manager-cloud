@@ -23,12 +23,6 @@ import java.util.Map;
  */
 public interface IBWatchRuleService extends IService<BWatchRule> {
 
-    String translateExp(String exp);
-
-    String transToExp(RuleCaclExpVo expVo);
-
-    RuleCaclExpVo analysisExp(String exp,Long satelliteId);
-
     CommonResponse<?> saveOrUpdateList(List<SaveJudeRuleConfigDTO> saveList,Long insertUserId);
 
     List<QueryWatchVo> queryList(@Param("query") QueryJudeRuleDTO dto);

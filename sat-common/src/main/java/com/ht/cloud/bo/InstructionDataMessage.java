@@ -2,6 +2,9 @@ package com.ht.cloud.bo;
 
 import java.io.Serializable;
 
+import com.ht.cloud.enums.QueueStatusEnum;
+import com.ht.cloud.enums.QueueTypeEnum;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,64 +21,45 @@ public class InstructionDataMessage implements Serializable{
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
+
+	/**
+	 * 卫星ID
+	 */
+	private Long satelliteId;
+
+	/**
+	 * 供应商ID
+	 */
+	private Long providerId;
 	
 	/**
 	 * 上注指令的遥测圈次id
 	 */
 	private Long telemetryPlanId;
-	
+
 	/**
-     * 是否为上注圈次
-     */
-    private Boolean isUploadFlag = false;
-	
-	/**
-	 * 卫星ID
+	 * 队列名称
 	 */
-	private Long satelliteId;
-	
+	private String queueName;
+
 	/**
-     * 供应商ID
-     */
-    private Long providerId;
-	
-	/**
-	 * 卫星名字
+	 * 队列状态
 	 */
-	private String satelliteName;
-	
-	 /**
-     * 指令原内容
-     */
-    private String rawContent;
-	
+	private QueueStatusEnum queueStatus;
+
 	/**
-     * 指令描述
-     */
-    private String description;
-    
-    /**
-     * 队列异常描述
-     */
-    private String queueDesc;
-	
-    /**
-     * 1-自动上注 2-手动上注
-     */
-    private Integer sendType;
-    
-    
-    /**
-     * 0-等待处理
-     * 11-等待前判 12-前判中 13-前判通过 14-前判失败
-     * 21-等待发送 22-发送中 23-发送成功 24-发送失败
-     * 31-等待后判 32-后判中 33-后判成功 34-后判失败
-     */
-    private Integer sendStatus;
-    
-    /**
-	 * 上注指令的遥测圈次指令id
+	 * 队列类型
 	 */
-	private Long telemetryPlanInstructionId;
-	
+	private QueueTypeEnum queueType;
+
+	/**
+	 * 队列异常描述
+	 */
+	private String queueDesc;
+
+	/**
+	 * 故障传参用
+	 */
+	private  Integer priority = 0;
+
 }

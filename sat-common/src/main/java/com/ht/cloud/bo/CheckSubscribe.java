@@ -3,10 +3,7 @@ package com.ht.cloud.bo;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 /**
  * @program: sat-manager-cloud
@@ -34,37 +31,56 @@ public class CheckSubscribe {
     private String exp;
 
     /**
-     * 判读期望结果,期望为true/false
+     * 成功callback
      */
-    private Boolean expectedResult;
+    private Callback successCallback;
 
     /**
-     * callbackParam类型
-     * 1-application/x-www-form-urlencoded
-     * 2-application/json
+     * 失败callback
      */
-    private CallbackTypeEnum callbackType;
+    private Callback failCallback;
 
     /**
-     * 回调接口地址，例如/sat-information/dataTransmission/end/notify
+     * 超时时间（毫秒值）,满足条件，默认回调失败的处置方法
      */
-    private String callbackUrl;
+    private Long timeout;
 
-    /**
-     * 回调接口参数（JSON）
-     */
-    private String callbackParam;
-
-    public static CheckSubscribe makeSubscribe(String description, String exp, Boolean expectedResult,
-                                               CallbackTypeEnum callbackType, String callbackUrl, String callbackParam) {
+    public static CheckSubscribe makeSubscribe(String description,
+                                               String exp,
+                                               Callback successCallback,
+                                               Callback failCallback,
+                                               Long timeout) {
         CheckSubscribe subscribe = new CheckSubscribe();
         subscribe.setDescription(description);
         subscribe.setExp(exp);
-        subscribe.setExpectedResult(expectedResult);
-        subscribe.setCallbackType(callbackType);
-        subscribe.setCallbackUrl(callbackUrl);
-        subscribe.setCallbackParam(callbackParam);
+        subscribe.setSuccessCallback(successCallback);
+        subscribe.setFailCallback(failCallback);
+        subscribe.setTimeout(timeout);
         return subscribe;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Callback {
+
+        /**
+         * callbackParam类型
+         * 1-application/x-www-form-urlencoded
+         * 2-application/json
+         */
+        private CallbackTypeEnum type;
+
+        /**
+         * 回调接口地址，例如/sat-information/dataTransmission/end/notify
+         */
+        private String url;
+
+        /**
+         * 回调接口参数（JSON）
+         */
+        private String param;
     }
 
     @AllArgsConstructor

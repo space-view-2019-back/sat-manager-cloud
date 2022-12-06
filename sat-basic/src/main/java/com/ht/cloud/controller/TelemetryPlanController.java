@@ -13,10 +13,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.InsSendTypeEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
@@ -299,10 +296,10 @@ public class TelemetryPlanController {
                                                                        TaskTypeEnum taskTypeEnum, Integer sort, Long insId, Long taskId, Long telemetryPlanId, Long curUserId, Long satelliteId) {
         RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
         addTelPlanIns.setDescription(description);
-        addTelPlanIns.setInstructionType(insType);
+        addTelPlanIns.setInstructionType(InstructionTypeEnum.getEnum(insType));
         addTelPlanIns.setInstructionId(insId);
-        addTelPlanIns.setInstructionSendType(instructionSendType);
-        addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        addTelPlanIns.setInstructionSendType(InsSendTypeEnum.getEnum(instructionSendType) );
+        addTelPlanIns.setSendStatus(InstructionStatusEnum.HANDLE_WAITING);
         addTelPlanIns.setTaskType(taskTypeEnum.getType());
         addTelPlanIns.setSendType(1);//1-自动上注
         addTelPlanIns.setSort(sort);
@@ -312,7 +309,7 @@ public class TelemetryPlanController {
         addTelPlanIns.setInsertTime(LocalDateTime.now());
         addTelPlanIns.setContent(content);
         //指令包装
-        CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType());
+        CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType().getType());
         if (generateRet.isStatus()) {
             addTelPlanIns.setContentBlock(generateRet.getInfo());
         }
@@ -328,7 +325,7 @@ public class TelemetryPlanController {
                     .eq(BInstruction::getIsDisable, false)
                     .eq(BInstruction::getId, detail.getInsId()).one();
             telInsList.add(generateTelemetryPlanInstruction(detail.getInstructionSendType(), ins.getContent(), ins.getName(),
-                    ins.getType(), TaskTypeEnum.TELEMETRY_PLAN, sortIndex + 1, ins.getId(), ety.getId(), ety.getId(), curUserId, satelliteId));
+                    ins.getType().getType(), TaskTypeEnum.TELEMETRY_PLAN, sortIndex + 1, ins.getId(), ety.getId(), ety.getId(), curUserId, satelliteId));
         }
     }
 
@@ -646,8 +643,8 @@ public class TelemetryPlanController {
 
         /* 创建圈次指令 */
         planInstruction.setSendType(1); // 自动上注
-        planInstruction.setInstructionSendType(1); // 自动发送
-        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        planInstruction.setInstructionSendType(InsSendTypeEnum.AUTO); // 自动发送
+        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING);
         planInstruction.setResendCount(0);
         this.planInstructionService.save(planInstruction);
         return CommonResponse.success();
@@ -702,8 +699,8 @@ public class TelemetryPlanController {
         planInstruction.setInsertTime(LocalDateTime.now());
         /* 创建圈次指令 */
         planInstruction.setSendType(1); // 自动上注
-        planInstruction.setInstructionSendType(InsSendTypeEnum.UPLOAD_SEND.getType()); // 软件上注
-        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+        planInstruction.setInstructionSendType(InsSendTypeEnum.UPLOAD_SEND); // 软件上注
+        planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING);
         planInstruction.setResendCount(0);
         this.planInstructionService.save(planInstruction);
         return CommonResponse.success();
@@ -721,7 +718,7 @@ public class TelemetryPlanController {
         if (ObjectUtil.isEmpty(planInstruction)) {
             return CommonResponse.error("圈次指令不存在");
         }
-        Integer sendStatus = planInstruction.getSendStatus();
+        InstructionStatusEnum sendStatus = planInstruction.getSendStatus();
         boolean isHandled = !InstructionStatusEnum.HANDLE_WAITING.getStatus().equals(sendStatus);
         /* 判断指令是否可被删除 */
         if (isHandled) {

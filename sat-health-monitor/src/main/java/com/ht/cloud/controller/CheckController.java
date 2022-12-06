@@ -46,7 +46,6 @@ public class CheckController {
 
         /* 建立参数与判读订阅的关联 */
         CheckThreadFactory.buildParamSubscribeConnection(checkSubscribe);
-
         return CommonResponse.success(subscribeId);
     }
 

@@ -10,6 +10,7 @@ import cn.hutool.core.util.BooleanUtil;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.QueueStatusEnum;
 import com.ht.cloud.service.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,10 +80,10 @@ public class DataTransmissionController {
             if(ObjectUtil.isNotEmpty(redisObj)){
                 InstructionDataMessage sendData = JacksonUtil.parseObject(redisObj.toString(), InstructionDataMessage.class);
                 sendData.setQueueDesc("卫星出境，指令队列中止..");
-                sendData.setSendStatus(InstructionStatusEnum.STOP_SEND.getStatus());
+                sendData.setQueueStatus(QueueStatusEnum.STOP);
                 /* 通知指令微服务，中止执行指令队列*/
                 ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
-                log.info("中止执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteName(), sendData.getProviderId(), sendData.getTelemetryPlanId());
+                log.info("中止执行指令队列：卫星ID#{},ProviderID#{} 圈次指令Id#{},已推送至MQ", sendData.getSatelliteId(), sendData.getProviderId(), sendData.getTelemetryPlanId());
                 redisService.del(notifyKey);
             }
         }
