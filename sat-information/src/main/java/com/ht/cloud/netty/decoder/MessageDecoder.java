@@ -2,6 +2,7 @@ package com.ht.cloud.netty.decoder;
 
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.InformationTypeEnum;
+import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.provider.SatProvider;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.vo.NettyMessage;
@@ -34,11 +35,15 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
             log.error("Buffer is null");
             return null;
         }
-
         int curLength = in.readableBytes();
         if (curLength <= headerSize) {
             // log.error("{} 头部长度不够{}，当前长度：{}，等待信息填充",msgHdr,headerSize,curLength);
             return null;
+        }
+        if(satProvider.getIsSourceData() && ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(satProvider.getProviderTcp().getType()) ){
+            byte[] sourceByte = new byte[curLength];
+            in.readBytes(sourceByte);
+            return satProvider.sourceDataTrans(sourceByte);
         }
         in.markReaderIndex();
         byte[] dst = new byte[headerSize];

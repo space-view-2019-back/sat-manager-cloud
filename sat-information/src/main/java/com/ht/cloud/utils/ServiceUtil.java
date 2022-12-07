@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import javax.annotation.PostConstruct;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * @program: sat_manager
@@ -92,6 +93,8 @@ public class ServiceUtil {
      * 卫星遥测线程缓存
      */
     private Map<String, TelemetryDataThread> telemetryThreadCache = new HashMap<>();
+
+    private AtomicLong dataTransCount = new AtomicLong(0);
 
     @PostConstruct
     public void init() {

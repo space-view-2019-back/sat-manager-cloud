@@ -36,7 +36,8 @@ public class DataTransmissionReceiveHandler extends BaseHandler {
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
-        if (InformationTypeEnum.DATA_TRANS.equals(msg.getTypeEnum())) {
+        if (InformationTypeEnum.DATA_TRANS.equals(msg.getTypeEnum())
+                && CollectionUtil.isNotEmpty(msg.getTransDatas())) {
             handleDataTrans(ctx, msg);
         }
         /* 释放资源 */

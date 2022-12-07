@@ -238,10 +238,10 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void pushTransData(List<DataTransmissionMessageBO> transDataList) {
-        transDataList.forEach(transData -> {
-            String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, transData.getTaskId());
-            ServiceUtil.instance.getRedisService().lPush(redisKey, JacksonUtil.toJsonString(transData));
-        });
+//        transDataList.forEach(transData -> {
+//            String redisKey = String.format(RedisGlobalConstant.LIST_SMC_INFORMATION_TRANS_DATA, transData.getTaskId());
+//            ServiceUtil.instance.getRedisService().lPush(redisKey, JacksonUtil.toJsonString(transData));
+//        });
+        log.info("数传遥测帧==》》》{}",ServiceUtil.instance.getDataTransCount().addAndGet(transDataList.size()));
     }
-
 }
