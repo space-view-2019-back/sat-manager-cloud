@@ -94,8 +94,6 @@ public class ServiceUtil {
      */
     private Map<String, TelemetryDataThread> telemetryThreadCache = new HashMap<>();
 
-    private AtomicLong dataTransCount = new AtomicLong(0);
-
     @PostConstruct
     public void init() {
         instance = this;
