@@ -193,4 +193,5 @@ public abstract class BaseProvider {
 
     public abstract String generateTransData(String frameData,BSatellite satellite);
 
+    public abstract NettyMessage sourceDataTrans(byte[] sourceByte);
 }

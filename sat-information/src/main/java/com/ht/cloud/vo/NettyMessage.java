@@ -1,5 +1,6 @@
  package com.ht.cloud.vo;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.ht.cloud.bo.DataTransmissionMessageBO;
@@ -25,7 +26,7 @@ public class NettyMessage {
     private String time;                    // 时间配置
     private Integer dataLength;             // 数据域长度
     private String telemetryData;           // 遥测数据
-    private List<DataTransmissionMessageBO> transDatas;        // 数传数据
+    private List<DataTransmissionMessageBO> transDatas = new ArrayList<>();        // 数传数据
     private boolean isSuccessAck = false;
     private StringBuffer logBuffer = new StringBuffer();
     

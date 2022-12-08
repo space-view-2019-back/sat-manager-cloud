@@ -243,5 +243,4 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getRedisService().lPush(redisKey, JacksonUtil.toJsonString(transData));
         });
     }
-
 }

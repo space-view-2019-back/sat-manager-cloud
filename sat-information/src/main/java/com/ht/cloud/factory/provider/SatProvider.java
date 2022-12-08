@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.utils.*;
 import org.apache.commons.lang3.StringUtils;
 
 import com.ht.cloud.bo.DataTransmissionMessageBO;
@@ -18,12 +19,6 @@ import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.InformationSubTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 
@@ -170,6 +165,65 @@ public class SatProvider extends BaseProvider {
             satHex = getCatalogNumber(satellite);
         }
         return generateData(satHex, provider.getTarMark(), InformationTypeEnum.DATA_TRANS, hexData.toString(), now, false);
+    }
+
+    private byte[] cacheByte = new byte[]{};
+
+    /**
+     * 实时数传不支持多星公用
+     * @param sourceByte
+     * @return
+     */
+    @Override
+    public NettyMessage sourceDataTrans(byte[] sourceByte) {
+        NettyMessage nettyMessage = new NettyMessage(InformationTypeEnum.DATA_TRANS,StrUtil.EMPTY,StrUtil.EMPTY,getProviderTcp().getTempSatellite());
+        cacheByte = ArrayUtil.addAll(cacheByte, sourceByte);
+        int dataBufLen = cacheByte.length;
+        byte[] frameHeader = HexUtil.hexToBytes(satelliteConfig.getHandleDetail());
+        int frameHeaderLen = frameHeader.length,endPos = -1;
+        int frameLenExceptHeader = Integer.valueOf(dataLengthConfig.getHandleDetail());
+        int matchedHeaderCount = 0; // 符合头计数,一个个字节取匹配
+        for (int handleIndex = 0; handleIndex < dataBufLen; handleIndex++) {
+            /* 如果还在寻找帧头 */
+            if (matchedHeaderCount != frameHeaderLen) {
+                /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
+                if ((dataBufLen - handleIndex) < frameHeaderLen) {
+                    log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(cacheByte));
+                    break;
+                }
+                /* 帧头匹配 */
+                if (cacheByte[handleIndex] == frameHeader[matchedHeaderCount]) {
+                    /* 匹配成功+1，直到匹配完全 */
+                    matchedHeaderCount++;
+                    if (matchedHeaderCount != frameHeaderLen) {
+                        continue;
+                    }
+                } else {
+                    /* 但凡匹配失败，置0 */
+                    matchedHeaderCount = 0;
+                    continue;
+                }
+            }
+            /* 已经找到帧头了，查看剩余长度 */
+            int remainingDataLen = dataBufLen - handleIndex;
+            if (remainingDataLen >= frameLenExceptHeader) {
+                endPos = handleIndex + 1 + frameLenExceptHeader;
+                /* 剩余长度足够存放数据域 */
+                byte[] receiveDataByte = Arrays.copyOfRange(cacheByte, handleIndex + 1 - frameHeader.length, endPos);
+                nettyMessage.getTransDatas().add(DataTransmissionMessageBO.makeFrame(HexUtil.bytesToHex(receiveDataByte),LocalDateTime.now()));
+                handleIndex = handleIndex + frameLenExceptHeader;
+                matchedHeaderCount = 0;
+                continue;
+            }
+        }
+        if(endPos > 0){
+            if(endPos >cacheByte.length ){
+                cacheByte = new byte[]{};
+            }else{
+                cacheByte = Arrays.copyOfRange(cacheByte,endPos,cacheByte.length);
+            }
+        }
+        return nettyMessage;
     }
 
     @Override
@@ -323,4 +377,5 @@ public class SatProvider extends BaseProvider {
                 break;
         }
     }
+
 }
