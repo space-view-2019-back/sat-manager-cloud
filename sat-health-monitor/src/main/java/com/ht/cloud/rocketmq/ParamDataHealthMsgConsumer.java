@@ -60,6 +60,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     @Autowired
     private IRUserSubscribeMessageService userSubscribeMessageService;
 
+    @Autowired
     private RocketMQService rocketMQService;
 
     @Autowired
@@ -654,39 +655,23 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         userMessageService.saveBatch(userMessageListToSave);
         //圈次标识错误，有效期三天
         redisService.set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,telemetryPlanIdId),Boolean.FALSE.toString(),60*60*24*3);
-        List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
-
         List<SUser> pushUserList = satBasicFeignService.getUserIdsByCode(satellite.getId(),Arrays.asList("screen")).getInfo();
-
-        for (RUserMessage currMsg : userMessageListToSave) {
-            String message = currMsg.getMessage();
-            /* 生成钉钉消息对象 */
-            DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message, null);
-            dingMessageList.add(dingMsg);
-            /* 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户 */
-            if (CollectionUtil.isEmpty(pushUserList)) {
-                continue;
-            }
-            pushUserList.forEach(user->{
-                /* 生成用户WebSocket推送消息 */
-                WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, user.getId().toString(), JacksonUtil.toJsonString(currMsg));
-                userMsgList.add(userMsg);
-                /* 将用户消息入库 */
-                RUserSubscribeMessage addMsg = new RUserSubscribeMessage();
-                addMsg.setUserId(user.getId());
-                addMsg.setMessageId(currMsg.getId());
-                addUserSubscribeList.add(addMsg);
+        if (CollectionUtil.isNotEmpty(pushUserList)) {
+            userMessageListToSave.forEach(currMsg->{
+                pushUserList.forEach(user->{
+                    /* 生成用户WebSocket推送消息 */
+                    WebSocketMessage userMsg = new WebSocketMessage(WebSocketPushEnum.USER, user.getId().toString(), JacksonUtil.toJsonString(currMsg));
+                    userMsgList.add(userMsg);
+                    /* 将用户消息入库 */
+                    RUserSubscribeMessage addMsg = new RUserSubscribeMessage();
+                    addMsg.setUserId(user.getId());
+                    addMsg.setMessageId(currMsg.getId());
+                    addUserSubscribeList.add(addMsg);
+                });
             });
-        }
-
-        try {
-            /* 钉钉消息推送 */
-            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
-        } catch (Exception e) {
-            log.error("健康判读钉钉消息推送异常!", e);
         }
 
         /* 用户消息持久化与推送 */
@@ -694,6 +679,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             userSubscribeMessageService.saveBatch(addUserSubscribeList);
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, userMsgList);
         }
+
     }
 
     /**

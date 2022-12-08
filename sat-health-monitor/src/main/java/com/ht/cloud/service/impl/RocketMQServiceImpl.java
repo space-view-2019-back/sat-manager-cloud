@@ -47,7 +47,6 @@ public class RocketMQServiceImpl implements RocketMQService {
                 log.error(e.getMessage(), e);
             }
         });
-
     }
     
     @Override
