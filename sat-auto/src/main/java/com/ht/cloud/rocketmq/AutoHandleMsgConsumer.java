@@ -81,18 +81,20 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
             }
             return status;
         });
+        log.info("自动处置消费启动成功！");
         consumer.start();
     }
 
     /**
      * 消息消费
      */
-    public ConsumeOrderlyStatus consume(List<MessageExt> msgs) throws Exception {
+    public ConsumeOrderlyStatus consume(List<MessageExt> msgs) {
         if (CollectionUtil.isEmpty(msgs)) {
             return ConsumeOrderlyStatus.SUCCESS;
         }
         try {
             String message = new String(msgs.get(0).getBody());
+            log.info("message===>>>{}",message);
             AutoHandleMessage autoHandleMessage = JacksonUtil.parseObject(message, AutoHandleMessage.class);
             /* 处理消息体 */
             this.handleMessage(autoHandleMessage);
