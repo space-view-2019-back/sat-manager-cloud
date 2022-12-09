@@ -1,7 +1,9 @@
 package com.ht.cloud.netty.server;
 
+import cn.hutool.core.bean.BeanUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
+import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyServerFactory;
@@ -43,6 +45,9 @@ public class NettyServer {
     public NettyServer(BProviderTcp serverInfo) {
         super();
         this.serverInfo = serverInfo;
+        BProvider provider = new BProvider();
+        BeanUtil.copyProperties(serverInfo.getProvider(),provider);
+        serverInfo.setProvider(provider);
         ServiceUtil.instance.getTcpInfoMap().put(serverInfo.getHost()+ StrUtil.UNDERLINE+serverInfo.getPort(), serverInfo);
     }
 

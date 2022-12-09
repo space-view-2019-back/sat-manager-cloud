@@ -1,5 +1,6 @@
 package com.ht.cloud.netty.client;
 
+import cn.hutool.core.bean.BeanUtil;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.InstructionDataMessage;
@@ -61,7 +62,9 @@ public class NettyClient {
 
     public NettyClient(BProviderTcp providerTcp) {
         ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getHost()+StrUtil.UNDERLINE+providerTcp.getPort(), providerTcp);
-        this.provider = providerTcp.getProvider();
+        this.provider = new BProvider();
+        BeanUtil.copyProperties(providerTcp.getProvider(),provider);
+        providerTcp.setProvider(provider);
         this.providerTcp = providerTcp;
         String satelliteSet = StrUtil.join(",", providerTcp.getSatelliteSet().stream().map(item -> item.getEnName()).collect(Collectors.toList()));
         this.clientDesc = provider.getName().concat("==>>").concat(satelliteSet).concat("#").concat(providerTcp.getType().getDesc());
