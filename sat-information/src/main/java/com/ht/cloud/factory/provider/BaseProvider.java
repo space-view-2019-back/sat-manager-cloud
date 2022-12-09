@@ -64,6 +64,7 @@ public abstract class BaseProvider {
     
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
+
         //无需地面站封装，源数据格式
         if(TcpDataTypeEnum.SOURCE.equals(providerTcp.getDataType())){
             isSourceData = true;
@@ -75,6 +76,7 @@ public abstract class BaseProvider {
             }
             return;
         }else if(TcpDataTypeEnum.STATION_SECRECY.equals(providerTcp.getDataType())){
+            log.info("{} 使用加密协议 {} ",providerTcp.getId(), providerTcp.getDataHandle());
             String[] handleInfo=  providerTcp.getDataHandle().split("_");
             provider.setEncryptionType(handleInfo[0]);
             if(handleInfo.length > 1){
