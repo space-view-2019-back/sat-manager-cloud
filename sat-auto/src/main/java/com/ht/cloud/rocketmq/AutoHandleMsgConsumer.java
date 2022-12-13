@@ -10,6 +10,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.IWatchRuleTransService;
 import com.ht.cloud.service.RocketMQService;
@@ -46,6 +47,9 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
     private IRedisService redisService;
 
     @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
     public SatInstructionFeignService satInstructionFeignService;
 
     @Autowired
@@ -53,16 +57,18 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        try {
-            this.startConsumer();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        satelliteService.lambdaQuery().eq(BSatellite::getStatus,Boolean.TRUE).list().forEach(satellite->{
+            try {
+                this.startConsumer(satellite);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
     }
 
 
-    public void startConsumer() throws Exception {
-        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_AUTO_MESSAGE_MSG_GROUP);
+    public void startConsumer(BSatellite satellite) throws Exception {
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_AUTO_MESSAGE_MSG_GROUP.concat(String.valueOf(satellite.getId())));
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
@@ -70,7 +76,7 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
         consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
         consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG, "*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG.concat(String.valueOf(satellite.getId())), "*");
         consumer.setMessageListener((MessageListenerOrderly) (msgs, consumeConcurrentlyContext) -> {
             ConsumeOrderlyStatus status;
             try {
@@ -81,7 +87,7 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
             }
             return status;
         });
-        log.info("自动处置消费启动成功！");
+        log.info("{} 自动处置消费启动成功！",satellite.getCnName());
         consumer.start();
     }
 
@@ -92,16 +98,23 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
         if (CollectionUtil.isEmpty(msgs)) {
             return ConsumeOrderlyStatus.SUCCESS;
         }
-        try {
-            String message = new String(msgs.get(0).getBody());
-            log.info("message===>>>{}",message);
-            AutoHandleMessage autoHandleMessage = JacksonUtil.parseObject(message, AutoHandleMessage.class);
-            /* 处理消息体 */
-            this.handleMessage(autoHandleMessage);
-        } catch (Exception e) {
-            log.error("处置失败",e);
-            throw new RuntimeException("参数健康判读消息体反序列化失败！");
+        String msgBody = new String(msgs.get(0).getBody());
+        List<AutoHandleMessage> messageList = new ArrayList<>();
+        // 截取第一个字符串，判读是否为数组
+        if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+            messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<AutoHandleMessage>>() {});
+        } else {
+            AutoHandleMessage message = JacksonUtil.parseObject(msgBody, AutoHandleMessage.class);
+            messageList.add(message);
         }
+        messageList.forEach(autoHandleMessage->{
+            /* 处理消息体 */
+            try {
+                this.handleMessage(autoHandleMessage);
+            } catch (Exception e) {
+                log.error("处置失败",e);
+            }
+        });
         return ConsumeOrderlyStatus.SUCCESS;
     }
 
@@ -138,14 +151,16 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
     }
 
     private void dingWarn(AutoHandleInfo item, AutoHandleMessage healthCheckMessage) {
-       Object satObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, healthCheckMessage.getSatelliteId().toString());
-       BSatellite satellite = JacksonUtil.parseObject(satObj.toString(),BSatellite.class);
-       String message = item.getChildren().getJSONObject(0).getString("message");
+        log.info("发送钉钉信息 suspendQueue {} ",healthCheckMessage.getSatelliteId());
+       BSatellite satellite = satelliteService.getSatellite(healthCheckMessage.getSatelliteId());
+       String title = item.getChildren().getJSONObject(0).getString("message");
        String mobileList = item.getChildren().getJSONObject(0).getString("persons");
-       if(StrUtil.isEmpty(message)){
-           message = healthCheckMessage.getErrorMsg();
+       if(StrUtil.isEmpty(title)){
+           title = StrUtil.EMPTY;
+       }else{
+           title = "-"+title;
        }
-       DingTalkMessage dingTalkMessage = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
+       DingTalkMessage dingTalkMessage = new DingTalkMessage(satellite.getId(), satellite.getCnName()+title, healthCheckMessage.getErrorMsg(),
                 DingTalkLogEnum.PARAM_ERROR.getValue());
         if(StrUtil.isNotEmpty(mobileList)){
             dingTalkMessage.setMobileList(Arrays.asList(mobileList.split(",")));

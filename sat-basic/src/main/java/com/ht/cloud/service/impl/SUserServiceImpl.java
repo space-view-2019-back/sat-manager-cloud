@@ -433,7 +433,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
             }
         });
         if(CollectionUtil.isNotEmpty(userIds)){
-          return  lambdaQuery().select(SUser::getId,SUser::getPosition,SUser::getAvatar,SUser::getMobile).in(SUser::getId,userIds).orderByDesc(SUser::getId).list();
+          return  lambdaQuery().select(SUser::getId,SUser::getNickname,SUser::getPosition,SUser::getAvatar,SUser::getMobile).in(SUser::getId,userIds).orderByDesc(SUser::getId).list();
         }
         return null;
     }

@@ -33,7 +33,7 @@ public abstract class BaseFunction extends AbstractVariadicFunction {
                 , BParam.class));
         dto.setParamData(JacksonUtil.parseObject(ServiceUtil.util.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,dto.getParamId().toString())
                 , BParamData.class));
-        dto.setValueList(Stream.of(ArrayUtil.sub(args,2,args.length-2)).map(item->item.getValue(env)).collect(Collectors.toList()));
+        dto.setValueList(Stream.of(ArrayUtil.sub(args,2,args.length)).map(item->item.getValue(env)).collect(Collectors.toList()));
         return dto;
     }
 
@@ -68,7 +68,7 @@ public abstract class BaseFunction extends AbstractVariadicFunction {
                 return AviatorBoolean.FALSE;
             }
         }catch (Exception e){
-            log.error("校验错误",e.getMessage());
+            log.error("校验错误 " +getName(),e);
             return AviatorBoolean.FALSE;
         }
         String satelliteTime =  LocalDateTimeUtil.format(verifyDTO.getParamData().getSatelliteTime(), DatePattern.PURE_DATETIME_MS_PATTERN);

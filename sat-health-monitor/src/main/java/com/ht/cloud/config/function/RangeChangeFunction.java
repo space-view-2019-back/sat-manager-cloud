@@ -15,10 +15,14 @@ public class RangeChangeFunction extends BaseFunction {
         if (ObjectUtil.isEmpty(historyData)) {
             return true;
         }
+        Boolean isAdd = Boolean.valueOf(verifyDTO.getValueList().get(0).toString());
+        Double start =  verifyDTO.getParamData().getParamValue(),end =  new Double(verifyDTO.getValueList().get(1).toString());
+        if(!isAdd){
+            end =  verifyDTO.getParamData().getParamValue();
+            start =  new Double(verifyDTO.getValueList().get(1).toString());
+        }
         return ValidateUtil.rangeChange(historyData.getParamValue(), verifyDTO.getParamData().getParamValue(),
-                new Double(verifyDTO.getValueList().get(0).toString()),
-                new Double(verifyDTO.getValueList().get(1).toString()),
-                verifyDTO.getParam().getMaxValue());
+                start, end,verifyDTO.getParam().getMaxValue());
     }
 
     @Override

@@ -210,6 +210,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         Map<String, String> paramDataMapToRedis = new ConcurrentHashMap<>(); // 批量放入redis的历史数据
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
+        List<AutoHandleMessage> autoHandleMessageList = Collections.synchronizedList(new ArrayList<>()); // 自动处置消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
         /* 将Redis中现有值存起来，并将新进值放入Redis */
@@ -303,12 +304,12 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                     /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                     if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                         this.redisService.set(watchRuleKey, currentRawValue, 3600);
-                                        String errorFmt = String.format("判断[]错误", judgeTypeEnum.getGroup());
+                                        String errorFmt = String.format("判断[%s]错误", judgeTypeEnum.getDesc());
 
                                         /* 调用自动处置微服务进行报警措施*/
                                         String msg = MarkdownUtil.boldContent(String.format("%s(%s)", param.getParaName(), param.getParaCode())) +
                                                 MarkdownUtil.LINE_BREAK +
-                                                String.format("判断[]错误", judgeTypeEnum.getGroup()) +
+                                                errorFmt +
                                                 MarkdownUtil.LINE_BREAK +
                                                 String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime())) +
                                                 MarkdownUtil.LINE_BREAK +
@@ -317,27 +318,21 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                                 String.format("工程值：%s", paramData.getParamValueDetail()) +
                                                 MarkdownUtil.LINE_BREAK +
                                                 String.format("计算公式：%s", watchRuleTransService.translateExp(item.getFormula())) ;
-
                                         userMessageListToSave.add(new RUserMessage(2,errorFmt, msg, paramId, satellite, null));
-
-                                        AutoHandleMessage autoHandleMessage =  AutoHandleMessage.builder()
+                                        autoHandleMessageList.add(AutoHandleMessage.builder()
                                                 .handleConfig(item.getFailHandleConfig())
                                                 .satelliteId(item.getSatelliteId())
                                                 .target(item.getTarget())
                                                 .errorMsg(msg)
-                                                .build();
-                                        /**
-                                         * 推送至自动处置微服务
-                                         */
-                                        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG,autoHandleMessage);
-                                    }
+                                                .build());
+                                       }
                                 }
                             }else{
                                 /*
                                   表达式计算正确的情况: 1.故障判断，调用自动处置微服务
                                 */
                                 if(WatchTargetEnum.ERROR_RULE.equals(item.getTarget())){
-                                    AutoHandleMessage autoHandleMessage =  AutoHandleMessage.builder()
+                                    AutoHandleMessage autoHandleMessage = AutoHandleMessage.builder()
                                             .handleConfig(item.getFailHandleConfig())
                                             .satelliteId(item.getSatelliteId())
                                             .target(item.getTarget())
@@ -386,11 +381,18 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
+            this.pushAutoMessage(autoHandleMessageList);// 故障信息推送至MQ转发至前端
             this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
             this.saveParamDataToTD(paramDataListToTD); // 缓存待持久化数据到Redis
             this.handleUserMessageList(userMessageListToSave,telemetryPlanIdId); // 处理用户消息（推送到钉钉、推送给系统用户）
             this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         });
+    }
+
+    private void pushAutoMessage(List<AutoHandleMessage> autoHandleMessageList) {
+        if(CollectionUtil.isNotEmpty(autoHandleMessageList)){
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG.concat(String.valueOf(autoHandleMessageList.get(0).getSatelliteId())),autoHandleMessageList);
+        }
     }
 
     /**

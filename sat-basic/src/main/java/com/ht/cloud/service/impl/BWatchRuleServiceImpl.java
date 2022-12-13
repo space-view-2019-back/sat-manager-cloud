@@ -140,6 +140,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             }
             if(WatchTypeEnum.TELEMETRY_PARAM.getType().equals(item.getType())
                 || WatchTypeEnum.CUSTOM_PARAM.getType().equals(item.getType())){
+                ety.setParamId(Long.valueOf(RegexUtil.getSnowflakeIds(ety.getFormula()).get(0)));
                 isParam = true;
             }
             watchRuleList.add(ety);
