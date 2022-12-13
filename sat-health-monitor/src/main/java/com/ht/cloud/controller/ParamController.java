@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.googlecode.aviator.AviatorEvaluator;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
@@ -11,10 +12,7 @@ import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
@@ -111,5 +109,18 @@ public class ParamController {
 //            }
 //        }
         return CommonResponse.success(count);
+    }
+
+    /**
+     * 统计星座总异常数
+     */
+    @PostMapping
+    @RequestMapping("/validateFormula")
+    public CommonResponse<Boolean> validateFormula(@RequestParam String formula) {
+        Object executeObj =  AviatorEvaluator.execute(formula);
+        if(executeObj instanceof Boolean) {
+          return   CommonResponse.success((Boolean) executeObj) ;
+        }
+        return CommonResponse.success(Boolean.FALSE);
     }
 }

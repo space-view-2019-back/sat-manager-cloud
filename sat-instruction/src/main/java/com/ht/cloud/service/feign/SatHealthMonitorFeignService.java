@@ -17,9 +17,12 @@ import com.ht.cloud.bo.CommonResponse;
 public interface SatHealthMonitorFeignService {
 
     @PostMapping("/check/subscribe")
-    public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
+    CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
     
     @PostMapping("/check/cancelSubscribe")
-    public void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
+    void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
+
+    @PostMapping("param/validateFormula")
+    CommonResponse<Boolean> validateFormula(@RequestParam(name = "formula") String formula);
 
 }

@@ -154,7 +154,7 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
         log.info("发送钉钉信息 suspendQueue {} ",healthCheckMessage.getSatelliteId());
        BSatellite satellite = satelliteService.getSatellite(healthCheckMessage.getSatelliteId());
        String title = item.getChildren().getJSONObject(0).getString("message");
-       String mobileList = item.getChildren().getJSONObject(0).getString("persons");
+       String mobileList = item.getChildren().getJSONObject(1).getString("persons");
        if(StrUtil.isEmpty(title)){
            title = StrUtil.EMPTY;
        }else{
@@ -168,17 +168,4 @@ public class AutoHandleMsgConsumer implements ApplicationRunner {
        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())),dingTalkMessage);
     }
 
-
-    /**
-     * 根据卫星对象，消息内容，手机号生成钉钉对象
-     *
-     * @param satellite 卫星对象
-     * @param message   消息内容
-     * @return 钉钉对象
-     */
-    private DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message,List<String> mobileList) {
-        DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
-                DingTalkLogEnum.PARAM_ERROR.getValue());
-        return msg;
-    }
 }

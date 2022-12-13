@@ -12,6 +12,6 @@ import java.util.List;
 @FeignClient("sat-instruction")
 public interface SatInstructionFeignService {
 
-    @PostMapping("/insRule/lockSatelliteStatus")
+    @PostMapping("/instruction/lockSatelliteStatus")
     void lockSatelliteStatus(@RequestParam("satId") Long satId);
 }

@@ -293,7 +293,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                             if(!executeResult){
                                 if(paramId.equals(item.getParamId()) && (WatchTargetEnum.TELEMETRY_PARAM.equals(item.getTarget()) || WatchTargetEnum.CUSTOM_PARAM.equals(item.getTarget()))){
                                     ParamJudgeTypeEnum judgeTypeEnum = ParamJudgeTypeEnum.COMBINE_CHECK;
-                                    List<String> regList =  RegexUtil.getAll(item.getFormula(),JUDGE_TYPE_REX);
+                                    List<String> regList =  RegexUtil.getAll(JUDGE_TYPE_REX,item.getFormula());
                                     if(regList.size() == 1){
                                         judgeTypeEnum = ParamJudgeTypeEnum.getEnum(regList.get(0));
                                     }

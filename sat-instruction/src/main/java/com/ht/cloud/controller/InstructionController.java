@@ -63,6 +63,8 @@ public class InstructionController {
     @Autowired
     public IRedisService redisService;
     @Autowired
+    public IBWatchRuleService watchRuleService;
+    @Autowired
     public SatHealthMonitorFeignService healthMonitorFeignService;
     @Autowired
     private SatBasicFeignService satBasicFeignService;
@@ -205,6 +207,34 @@ public class InstructionController {
     @RequestMapping(value = "/disableInstruction")
     public CommonResponse<?> disableInstruction(Long id) {
         this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
+        return CommonResponse.success();
+    }
+
+    @RequestMapping(value = "/lockSatelliteStatus")
+    public CommonResponse<String> lockSatelliteStatus(@RequestParam("satId") Long satId) {
+        //判断是否已经启动了线程
+        String redisKey = String.format( RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satId);
+        if(!redisService.hasKey(redisKey)){
+            log.info("启动上行状态判断线程 #{}",satId);
+            CachedThreadPoolSingleton.getInstance().execute(()->{
+                redisService.set(redisKey,Boolean.FALSE.toString());
+                BWatchRule comRule = watchRuleService.lambdaQuery().eq(BWatchRule::getType,WatchTypeEnum.PROGRAM_INS_BLOCK_COM_BEFORE).eq(BWatchRule::getSatelliteId,satId).last(SystemGlobalConstant.LAST_ONE).one();
+                if(ObjectUtil.isNotEmpty(comRule)){
+                    //循环填充上行状态
+                    while (redisService.hasKey(redisKey)){
+                        try{
+                            CommonResponse<Boolean> validateRet =  healthMonitorFeignService.validateFormula(comRule.getFormula());
+                            redisService.set(redisKey,String.valueOf(validateRet.getInfo()));
+                        }catch (Exception e){
+                            redisService.set(redisKey,Boolean.FALSE.toString());
+                            log.error("表达式计算错误",e);
+                        }
+                        ThreadUtil.safeSleep(1000);
+                    }
+                }
+                log.info("上行状态判断线程 #{} 运行结束",satId);
+            });
+        }
         return CommonResponse.success();
     }
 
