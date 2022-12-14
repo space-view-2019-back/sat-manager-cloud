@@ -355,7 +355,7 @@ public class SatProvider extends BaseProvider {
                 String hexAckData =
                         StrUtil.subWithLength(hexData, ackConfig.getCodeOffset(), ackConfig.getCodeLength());
                 msg.setSuccessAck("CC".equals(hexAckData));
-                msg.getLogBuffer().append(String.format(LOG_FMT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
+                log.info("应答消息==》》{}",String.format(LOG_FMT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
                 break;
 
             case DATA_TRANS:
