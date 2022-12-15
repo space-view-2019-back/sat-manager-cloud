@@ -96,6 +96,7 @@ public class DingTalkMsgConsumer {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
         });
+        log.info("钉钉机器人消费：{}",sat.getCnName());
         consumer.start();
     }
 
