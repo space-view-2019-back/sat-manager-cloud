@@ -316,7 +316,7 @@ public class InstructionSendThread extends Thread {
     }
 
     private boolean needBeforeJudge() {
-        return InsSendTypeEnum.AUTO.equals(currInstruction.getInstructionSendType()) || CollectionUtil.isNotEmpty(currInstruction.getGroupInsList());
+        return InsSendTypeEnum.AUTO.equals(currInstruction.getInstructionSendType()) || CollectionUtil.isNotEmpty(currInstruction.getGroupPlanInsList());
     }
 
     /**
@@ -350,8 +350,7 @@ public class InstructionSendThread extends Thread {
     private void initInsMessageList(List<RTelemetryPlanInstruction> instructionList,int index){
         List<InstructionMessageHeaderGroupVo> groupMessageList = new LinkedList<>();
         List<RTelemetryPlanInstruction> groupList = new ArrayList<>();
-        InstructionMessageHeaderGroupVo addGroup = null;
-        instructionList.stream().filter(item->CollectionUtil.isEmpty(item.getGroupInsList())).forEach(ins -> {
+        instructionList.stream().filter(item->CollectionUtil.isEmpty(item.getGroupPlanInsList())).forEach(ins -> {
             if(ObjectUtil.isEmpty(ins.getGroupId())){
                 groupMessageList.add(createGroupMsg(Arrays.asList(ins)));
             }else{
@@ -375,8 +374,8 @@ public class InstructionSendThread extends Thread {
         InstructionSendCenter.getQueueCache(instructionData.getTelemetryPlanId()).getQueueHeaderVo().getParamList().clear();
         AtomicInteger lockSize = new AtomicInteger(0);
         String desc="故障队列出现分支！！";
-        if(CollectionUtil.isNotEmpty(currInstruction.getGroupInsList()) && isBefore){
-            currInstruction.getGroupInsList().forEach(item->{
+        if(CollectionUtil.isNotEmpty(currInstruction.getGroupPlanInsList()) && isBefore){
+            currInstruction.getGroupPlanInsList().forEach(item->{
                 BWatchRule comWatchRule = ServiceUtil.util.getWatchRule(satellite.getId(),item.getBeforeWatchType());
                 addParam(lockSize,item.getId(), WatchTypeEnum.ERROR_RULE,comWatchRule,true, timeout);
             });
@@ -430,9 +429,9 @@ public class InstructionSendThread extends Thread {
         isHandleSuccess = formulaHandle.isSuccess();
         if(formulaHandle.isSuccess()){
             unLock();
-            if(CollectionUtil.isNotEmpty(currInstruction.getGroupInsList())){
+            if(CollectionUtil.isNotEmpty(currInstruction.getGroupPlanInsList())){
                 List<RTelemetryPlanInstruction> removeList = new ArrayList<>();
-                currInstruction.getGroupInsList().forEach(item->{
+                currInstruction.getGroupPlanInsList().forEach(item->{
                     if(!item.getId().equals(formulaHandle.getInsId())){
                         removeList.add(item);
                     }
@@ -483,7 +482,7 @@ public class InstructionSendThread extends Thread {
             }
             //发送到地面站
             try {
-                if(CollectionUtil.isNotEmpty(currInstruction.getGroupInsList())){
+                if(CollectionUtil.isEmpty(currInstruction.getGroupPlanInsList())){
                     sendToStation();
                 }
             } catch (InstructionLockException e) {
@@ -492,7 +491,7 @@ public class InstructionSendThread extends Thread {
                 return;
             }
             if(QueueTypeEnum.BLIND.equals(queueType)){
-                sendNextInstruction();
+                sendNextInstruction(isHandleSuccess?InstructionStatusEnum.SEND_SUCCESS: InstructionStatusEnum.SEND_ERROR);
                 return;
             }
             //地面站发送成功，进行下一步
@@ -544,7 +543,9 @@ public class InstructionSendThread extends Thread {
     private void sendNextInstruction(InstructionStatusEnum statusEnum){
         insMsgGroupMap.get(currInstruction.getId()).setProcessing(false);
         insMsgMap.get(currInstruction.getId()).setProcessing(false);
-        updateResendCount();
+        if(isHandleSuccess){
+            updateResendCount();
+        }
         setInstructionStatus(statusEnum);
         clearSendCount();
         instructionList.poll();

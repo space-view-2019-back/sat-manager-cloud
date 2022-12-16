@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.nacos.client.naming.utils.CollectionUtils;
@@ -442,7 +443,8 @@ public class InstructionQueueController {
         }
         Long telemetryPlanId = insDto.getTelemetryPlanId();
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, insDto.getSatelliteId());
-        boolean isReciveTelemetry = ObjectUtils.isNotEmpty(redisService.get(telemetryKey)), isNew = false, needChangeSta = false;
+        Object objData = redisService.get(telemetryKey);
+        boolean isReciveTelemetry = ObjectUtils.isNotEmpty(objData), isNew = false, needChangeSta = false;
         if (!isReciveTelemetry) {
             // 没有过境 ，查询前后30分钟的数据
             LocalDateTime now = DateUtil.nowWithoutMillisecond();
@@ -529,6 +531,7 @@ public class InstructionQueueController {
             ety.setInstructionId(null);
             ety.setDescription(dataBlock.getDescription());
         }
+        ety.setGroupPlanInsList(ListUtil.empty());
         QueueTypeEnum queueType = QueueTypeEnum.BLIND;
         /*盲发队列没有时间间隔*/
         int sort = telemetryPlanInstructionService.lambdaQuery()
@@ -687,7 +690,7 @@ public class InstructionQueueController {
                             .sendType(1)
                             .satelliteId(satelliteId)
                             .queueName(queueName)
-                            .groupInsList(new ArrayList<>())
+                            .groupPlanInsList(new ArrayList<>())
                             .sort(sort.getAndIncrement())
                             .build();
                     addPlanList.add(groupIns);
@@ -699,13 +702,13 @@ public class InstructionQueueController {
                                 RTelemetryPlanInstruction addIns =   createTelemetryPlanInstruction(telemetryPlanId,mainItem.getId(),watchRuleMap.get(groupInfoItem.getParentId()).getFormula(),
                                         queueName,instructionMap.get(groupInfoItem.getInstructionId()), dbError.getSatelliteId(),sort.getAndIncrement(),getWatchKey(WatchTypeEnum.ERROR_INS_GROUP_PRI_BEFORE,groupItem),getWatchKey(WatchTypeEnum.ERROR_INS_GROUP_PRI_AFTER,groupItem));
                                 addPlanList.add(addIns);
-                                groupIns.getGroupInsList().add(addIns);
+                                groupIns.getGroupPlanInsList().add(addIns);
                             });
                         }
                     });
                 }
             });
-            telemetryPlanInstructionService.saveBatch(addPlanList.stream().filter(item->CollectionUtil.isEmpty(item.getGroupInsList())).collect(Collectors.toList()));
+            telemetryPlanInstructionService.saveBatch(addPlanList.stream().filter(item->CollectionUtil.isEmpty(item.getGroupPlanInsList())).collect(Collectors.toList()));
             thread.addInstructionToLast(addPlanList);
             if(!InstructionSendCenter.getQueueCache(telemetryPlanId).haveRunQueue()){
                 thread.operationQueue(QueueStatusEnum.NORMAL,"继续");

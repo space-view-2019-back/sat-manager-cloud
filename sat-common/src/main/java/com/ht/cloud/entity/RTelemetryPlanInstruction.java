@@ -166,8 +166,11 @@ public class RTelemetryPlanInstruction implements Serializable {
     @TableField(exist = false)
     private String hyCodeType;
 
+    /**
+     * 当前指令下是否有分组
+     */
     @TableField(exist = false)
-    private List<RTelemetryPlanInstruction> groupInsList;
+    private List<RTelemetryPlanInstruction> groupPlanInsList;
 
     /**
      * 这2个字段用于缓存前后判的类型

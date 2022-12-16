@@ -180,7 +180,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         log.info("==================================================");
     }
 
-    private String JUDGE_TYPE_REX = "[A-Za-z]{2,12}";
+    private String JUDGE_TYPE_REX = "[A-Za-z]{2,12}[(]";
 
     /**
      * 处理实时遥测参数
@@ -295,7 +295,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                     ParamJudgeTypeEnum judgeTypeEnum = ParamJudgeTypeEnum.COMBINE_CHECK;
                                     List<String> regList =  RegexUtil.getAll(JUDGE_TYPE_REX,item.getFormula());
                                     if(regList.size() == 1){
-                                        judgeTypeEnum = ParamJudgeTypeEnum.getEnum(regList.get(0));
+                                        String expCode = regList.get(0);
+                                        judgeTypeEnum = ParamJudgeTypeEnum.getEnum(expCode.substring(0,expCode.length()-1));
                                     }
                                     paramData.setErrorFlag(judgeTypeEnum.getType());
                                     String watchRuleKey  = String.format(RedisGlobalConstant.STRING_SMC_HEALTHMONITOR_WATCH_RULE_HISTORY_ERROR,item.getId());
@@ -317,7 +318,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                                 MarkdownUtil.LINE_BREAK +
                                                 String.format("工程值：%s", paramData.getParamValueDetail()) +
                                                 MarkdownUtil.LINE_BREAK +
-                                                String.format("计算公式：%s", watchRuleTransService.translateExp(item.getFormula())) ;
+                                                String.format("判读规则：%s", watchRuleTransService.translateExp(item.getFormula())) ;
                                         userMessageListToSave.add(new RUserMessage(2,errorFmt, msg, paramId, satellite, null));
                                         autoHandleMessageList.add(AutoHandleMessage.builder()
                                                 .handleConfig(item.getFailHandleConfig())
