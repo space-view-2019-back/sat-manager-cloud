@@ -46,8 +46,6 @@ import java.util.stream.Stream;
 @RefreshScope
 public class UserController {
     @Autowired
-    private RocketMQTemplate rocketMQTemplate;
-    @Autowired
     private ISUserService userService;
     @Autowired
     private ISMenuService menuService;
@@ -112,13 +110,11 @@ public class UserController {
         if (ObjectUtil.isNull(password)) {
             return CommonResponse.error("账户密码为空！");
         }
-
         /* 获取用户列表 */
         List<SUser> userList = this.userService
                 .lambdaQuery()
                 .eq(SUser::getUsername, username)
                 .list();
-
         /* 判断用户是否存在与用户状态 */
         if (CollectionUtil.isEmpty(userList)) {
             return CommonResponse.error("账户不存在！");
@@ -147,9 +143,9 @@ public class UserController {
         /* 记录用户登录日志 */
         Long userId = user.getId();
         UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统");
-        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
-        rocketMQTemplate.sendOneWay(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
 
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         /* 清空session用户密码 */
         user.setPassword("");
 
@@ -507,6 +503,7 @@ public class UserController {
             // 修改用户
             if (StrUtil.isNotEmpty(operUser.getPassword())) {
                 user.setPassword(new BCryptPasswordEncoder().encode(operUser.getPassword()));
+                StpUtil.logout(user.getId());
             }
             this.userService.updateById(user);
         }
