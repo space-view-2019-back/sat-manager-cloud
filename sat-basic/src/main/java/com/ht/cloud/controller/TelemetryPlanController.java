@@ -33,6 +33,7 @@ import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -569,6 +570,28 @@ public class TelemetryPlanController {
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, id)
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
         return CommonResponse.success(dataList);
+    }
+
+    @RequestMapping(value = "/getQueueType", method = RequestMethod.POST)
+    public CommonResponse<Object> getQueueType(@RequestParam Long telemetryPlanId) {
+        Set<String> queueNames  = telemetryPlanInstructionService.lambdaQuery().select(RTelemetryPlanInstruction::getQueueName)
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .list().stream().map(item->item.getQueueName()).collect(Collectors.toSet());
+        List<SelectVO> selectVOS = new ArrayList<>();
+       for(QueueTypeEnum queueTypeEnum: QueueTypeEnum.values()){
+           AtomicBoolean isHave = new AtomicBoolean(false);
+           List<SelectVO> subList = new ArrayList<>();
+           queueNames.forEach(item->{
+                if(item.indexOf(queueTypeEnum.getName()) > -1){
+                    isHave.set(true);
+                }
+               subList.add(SelectVO.builder().label(item).value(item).build());
+           });
+           if(isHave.get()){
+               selectVOS.add(SelectVO.builder().label(queueTypeEnum.getName()).label(queueTypeEnum.getLabelName()).children(subList).build());
+           }
+        }
+        return CommonResponse.success(selectVOS);
     }
 
     @RequestMapping(value = "/getUploadInstructions", method = RequestMethod.POST)
