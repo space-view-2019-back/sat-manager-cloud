@@ -334,7 +334,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                 */
                                 if(WatchTargetEnum.ERROR_RULE.equals(item.getTarget())){
                                     AutoHandleMessage autoHandleMessage = AutoHandleMessage.builder()
-                                            .handleConfig(item.getFailHandleConfig())
+                                            .handleConfig(item.getSuccessHandleConfig())
                                             .satelliteId(item.getSatelliteId())
                                             .target(item.getTarget())
                                             .errorMsg("发现故障")
