@@ -12,6 +12,7 @@ import com.ht.cloud.bo.HttpMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dto.task.BatchSaveTelemetryInsDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InsSendTypeEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
@@ -25,7 +26,6 @@ import com.ht.cloud.vo.*;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyDetailVO;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyHeaderVO;
 import com.ht.cloud.vo.hy.ReqEmergencyApplyVO;
-import org.apache.catalina.User;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.Streams.ArrayCollector;
 import org.springframework.beans.BeanUtils;
@@ -33,11 +33,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -95,6 +96,12 @@ public class TelemetryPlanController {
 
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
+
+    @Autowired
+    private IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Autowired
+    private IBImagingTaskService imagingTaskService;
 
 
     @Autowired
@@ -207,7 +214,7 @@ public class TelemetryPlanController {
                 put("satelliteId", satellite.getId().toString());
                 put("taskStartTime", DateUtil.formatByDefault(taskPlan.getScheduledStartTime()));
             }};
-            CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
+                CommonResponse<Object> response = (CommonResponse<Object>) HttpUtil.requestByGateway(
                     HttpUtil.RequestType.POST_FORM,
                     backendUrl,
                     JacksonUtil.toJsonString(paramsMap),
@@ -619,9 +626,9 @@ public class TelemetryPlanController {
             // 自动添加指令到末尾
             List<RTelemetryPlanInstruction> planInstructions = this.planInstructionService.lambdaQuery()
                     .select(RTelemetryPlanInstruction::getSort)
+                    .eq(RTelemetryPlanInstruction::getTelemetryPlanId,telemetryPlanId)
                     .orderByDesc(RTelemetryPlanInstruction::getSort)
                     .list();
-
             int lastSort = 0;
             if (CollectionUtil.isNotEmpty(planInstructions)) {
                 lastSort = planInstructions.get(0).getSort();
@@ -650,6 +657,61 @@ public class TelemetryPlanController {
         planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         planInstruction.setResendCount(0);
         this.planInstructionService.save(planInstruction);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 批量添加/编辑圈次指令
+     *
+     */
+    @RequestMapping("/batchSavePlanIns")
+    public CommonResponse<?> batchSavePlanIns(HttpServletRequest request,@Valid @RequestBody BatchSaveTelemetryInsDTO savePlanInsDTO) {
+        Long telemetryPlanId = savePlanInsDTO.getTelemetryPlanId();
+        BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
+        if (ObjectUtil.isNull(telemetryPlan)) {
+            return CommonResponse.error("测控圈次不存在！");
+        }
+        LocalDateTime actualEndTime = telemetryPlan.getActualEndTime();
+        if (ObjectUtil.isNotNull(actualEndTime)) {
+            return CommonResponse.error("测控圈次已过境！");
+        }
+        AtomicBoolean isError = new AtomicBoolean(false);
+        savePlanInsDTO.getInstructionList().forEach(item->{
+                if(StrUtil.isEmpty(item.getContent())
+                    || StrUtil.isEmpty(item.getDescription())){
+                    isError.set(true);
+                }
+        });
+        if(isError.get()){
+            return CommonResponse.error("存在描述或者内容为空的指令，请检查！");
+        }
+        // 自动添加指令到末尾
+        RTelemetryPlanInstruction lastIns = this.planInstructionService.lambdaQuery()
+                .select(RTelemetryPlanInstruction::getSort)
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId,telemetryPlanId)
+                .orderByDesc(RTelemetryPlanInstruction::getSort)
+                .last(SystemGlobalConstant.LAST_ONE).one();
+
+        AtomicInteger lastSort = new AtomicInteger(0);
+        if (ObjectUtil.isNotEmpty(lastIns)) {
+            lastSort.set(lastIns.getSort());
+        }
+        /* 设置指令操作人 */
+        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        List<RTelemetryPlanInstruction> saveInsList = new ArrayList<>();
+        savePlanInsDTO.getInstructionList().forEach(planInstruction->{
+            planInstruction.setInsertTime(LocalDateTime.now());
+            planInstruction.setSendType(1); // 自动上注
+            planInstruction.setInstructionSendType(1); // 自动发送
+            planInstruction.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
+            planInstruction.setResendCount(0);
+            planInstruction.setInsertUserId(userId);
+            planInstruction.setTelemetryPlanId(telemetryPlanId);
+            planInstruction.setSort(lastSort.incrementAndGet());
+            planInstruction.setTaskId(telemetryPlanId);
+            saveInsList.add(planInstruction);
+        });
+        this.planInstructionService.saveBatch(saveInsList);
         return CommonResponse.success();
     }
 
@@ -770,6 +832,33 @@ public class TelemetryPlanController {
             plan.setActualEndTime(plan.getActualStartTime().plusMinutes(10));
         }
         return CommonResponse.success(telemetryPlanService.getDingLog(plan));
+    }
+
+    /**
+     *
+     * 圈次统计
+     */
+    @RequestMapping("/getTelemetryPlanCount")
+    public CommonResponse<?> getTelemetryPlanCount() {
+        Map<TaskTypeEnum,Integer> countMap = new HashMap<>();
+        countMap.put(TaskTypeEnum.TELEMETRY_PLAN,telemetryPlanService.count());
+        countMap.put(TaskTypeEnum.DATA_TRANSMISSION_TASK,dataTransmissionTaskService.count());
+        countMap.put(TaskTypeEnum.IMAGING_TASK,imagingTaskService.count());
+        return CommonResponse.success(countMap);
+    }
+
+
+    /**
+     *
+     * 时间分组统计信息，起始时间，卫星ID
+     */
+    @RequestMapping("/getTimeGroupTotal")
+    public CommonResponse<?> getGroupTotal() {
+        Map<TaskTypeEnum,Integer> countMap = new HashMap<>();
+        countMap.put(TaskTypeEnum.TELEMETRY_PLAN,telemetryPlanService.count());
+        countMap.put(TaskTypeEnum.DATA_TRANSMISSION_TASK,dataTransmissionTaskService.count());
+        countMap.put(TaskTypeEnum.IMAGING_TASK,imagingTaskService.count());
+        return CommonResponse.success(countMap);
     }
 
     /**
