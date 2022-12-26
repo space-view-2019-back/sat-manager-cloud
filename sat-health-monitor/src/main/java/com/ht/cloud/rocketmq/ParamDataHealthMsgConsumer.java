@@ -347,6 +347,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                         /**
                                          * 推送至自动处置微服务
                                          */
+                                        redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_ERROR,telPlanId,telPlanId);
                                         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG.concat(String.valueOf(item.getSatelliteId())),autoHandleMessage);
                                         log.info("{} 发现{}故障，推送至自动处置",telPlanId,item.getId());
                                     }else{
