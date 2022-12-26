@@ -1,6 +1,9 @@
 package com.ht.cloud.entity;
 
 import java.io.Serializable;
+import java.util.List;
+
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -32,6 +35,12 @@ public class BConstellation implements Serializable {
      * 星座描述
      */
     private String constellationDesc;
+
+    /**
+     * 卫星列表
+     */
+    @TableField(exist = false)
+    List<BSatellite> satelliteList;
 
 
 }

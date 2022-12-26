@@ -20,10 +20,7 @@ import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ImagingTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -329,6 +326,20 @@ public class ImagingTaskController {
         });
         return CommonResponse.success(taskPage);
     }
+
+    @PostMapping("/showDetail")
+    public CommonResponse<?> showDetail(@RequestParam Long id) {
+        BImagingTask imagingTask =  imagingTaskService.getById(id);
+        if (ObjectUtil.isEmpty(imagingTask)) {
+            return CommonResponse.error("传入的ID错误！");
+        }
+        Map<String,Object> retObject = new HashMap<>();
+        retObject.put("telemetryPlan",telemetryPlanService.getById(imagingTask.getTelemetryPlanId()));
+        retObject.put("insList",telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId,imagingTask.getTelemetryPlanId()).eq(RTelemetryPlanInstruction::getTaskType,3).orderByAsc(RTelemetryPlanInstruction::getSort).list());
+        return CommonResponse.success(retObject);
+    }
+
+
 
     /**
      * 生成任务指令

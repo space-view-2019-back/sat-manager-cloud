@@ -22,7 +22,7 @@ public enum ParamJudgeTypeEnum {
 	NE("阈值类","不等于","ne",Arrays.asList(RuleComponentVo.builder().component("input").label("不等于").placeholder("请输入不等于该数值").build()),"!=[%s]"),
 	BETWEEN("阈值类","在范围内","between",Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(),RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()),"在范围内(%s~%s)"),
 	NOT_BETWEEN("阈值类","不在范围内","notBetween",Arrays.asList(RuleComponentVo.builder().component("input").label("起始值").placeholder("请输入起始值").build(),RuleComponentVo.builder().component("input").label("结束值").placeholder("请输入结束值").build()),"不在范围内 (%s~%s)"),
-	IN("状态类","在给定值中","in",Arrays.asList(RuleComponentVo.builder().component("select").label("给定值").placeholder("请输入在该给定值中的数值").build()),"[%s]"),
+	IN("状态类","在给定值中","at",Arrays.asList(RuleComponentVo.builder().component("select").label("给定值").placeholder("请输入在该给定值中的数值").build()),"[%s]"),
 	NOT_IN("状态类","不在给定值中","notIn",Arrays.asList(RuleComponentVo.builder().component("select").label("不在给定值中").placeholder("请输入不在该给定值中的数值").build()),"不在[%s]中"),
 	INCR("趋势类","递增","incr",null,"[递增]"),
 	DECR("趋势类","递减","decr",null,"[递减]"),

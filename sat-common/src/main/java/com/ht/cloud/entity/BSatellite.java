@@ -77,6 +77,11 @@ public class BSatellite implements Serializable {
     private String avatar;
 
     /**
+     * 额外信息
+     */
+    private String expInfo;
+
+    /**
      * 退役时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

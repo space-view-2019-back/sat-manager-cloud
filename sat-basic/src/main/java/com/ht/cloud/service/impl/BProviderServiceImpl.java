@@ -4,7 +4,11 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BProviderMapper;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.service.IBProviderService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -17,4 +21,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class BProviderServiceImpl extends ServiceImpl<BProviderMapper, BProvider> implements IBProviderService {
 
+    @Autowired
+    private BProviderMapper providerMapper;
+
+    @Override
+    public List<BProvider> getAuthProvider(Set<Long> satelliteIdSet) {
+        return providerMapper.getAuthProvider(satelliteIdSet);
+    }
 }

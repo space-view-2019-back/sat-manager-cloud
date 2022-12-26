@@ -9,10 +9,7 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.hy.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -22,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -50,7 +49,9 @@ public class ProviderController {
      */
     @RequestMapping("/list")
     public CommonResponse<List<BProvider>> listStationsByCondition() {
-        return CommonResponse.success(providerService.lambdaQuery().list());
+        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());
+        return CommonResponse.success(providerService.getAuthProvider(satelliteIdSet));
     }
 
     /**
@@ -129,21 +130,5 @@ public class ProviderController {
         ResultWorkPlanVO result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVO.class);
         rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INFORMATION_API_PUSH, new HttpMessage(service, planVo, result), 0L, planVo.getSatelliteId()));
         return CommonResponse.success(result);
-    }
-
-
-    public static void main(String[] args) {
-        RespEmergencyApplyHeaderVO applyVo = new RespEmergencyApplyHeaderVO();
-        List<RespEmergencyApplyVO> list = new ArrayList<>();
-        RespEmergencyApplyVO vo = new RespEmergencyApplyVO();
-        RespEmergencyApplyPlanVO plans = new RespEmergencyApplyPlanVO();
-        RespEmergencyApplyDetailVO ttc = new RespEmergencyApplyDetailVO();
-        RespEmergencyApplyDetailVO hdt = new RespEmergencyApplyDetailVO();
-        plans.setHdt(hdt);
-        plans.setTtc(ttc);
-        vo.setPlans(plans);
-        list.add(vo);
-        applyVo.setResponses(list);
-        System.out.println(JacksonUtil.toJsonString(applyVo));
     }
 }
