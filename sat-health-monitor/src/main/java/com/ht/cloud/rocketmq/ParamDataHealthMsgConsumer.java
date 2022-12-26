@@ -18,6 +18,7 @@ import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -333,17 +334,24 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                                   表达式计算正确的情况: 1.故障判断，调用自动处置微服务
                                 */
                                 if(WatchTargetEnum.ERROR_RULE.equals(item.getTarget())){
-                                    AutoHandleMessage autoHandleMessage = AutoHandleMessage.builder()
-                                            .handleConfig(item.getSuccessHandleConfig())
-                                            .satelliteId(item.getSatelliteId())
-                                            .target(item.getTarget())
-                                            .errorMsg("发现故障")
-                                            .handleId(item.getTypeId())
-                                            .build();
-                                    /**
-                                     * 推送至自动处置微服务
-                                     */
-                                    rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG,autoHandleMessage);
+                                    String telPlanId =     String.valueOf(paramData.getTelemetryPlanId());
+                                    Object errorObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_ERROR,telPlanId);
+                                    if(ObjectUtil.isEmpty(errorObj)){
+                                        AutoHandleMessage autoHandleMessage = AutoHandleMessage.builder()
+                                                .handleConfig(item.getSuccessHandleConfig())
+                                                .satelliteId(item.getSatelliteId())
+                                                .target(item.getTarget())
+                                                .errorMsg("发现故障")
+                                                .handleId(item.getTypeId())
+                                                .build();
+                                        /**
+                                         * 推送至自动处置微服务
+                                         */
+                                        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_AUTO_MESSAGE_MSG.concat(String.valueOf(item.getSatelliteId())),autoHandleMessage);
+                                        log.info("{} 发现{}故障，推送至自动处置",telPlanId,item.getId());
+                                    }else{
+                                        log.info("{} 重复触发{}故障，丢弃！！！！",telPlanId,item.getId());
+                                    }
                                 }
                             }
                         }

@@ -13,10 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -38,7 +35,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     public void initParamWatchRule() {
         log.info("开始初始化参数规则");
         Map<String, List<BWatchRule>> watchRuleMap = new HashMap<>();
-        lambdaQuery().eq(BWatchRule::getType, WatchTypeEnum.TELEMETRY_PARAM)
+        lambdaQuery().in(BWatchRule::getType, Arrays.asList(WatchTypeEnum.TELEMETRY_PARAM,WatchTypeEnum.ERROR_RULE))
                 .list().stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId))
                 .forEach((satId,watchRuleList)->{
                     watchRuleList.forEach(watchRule -> {

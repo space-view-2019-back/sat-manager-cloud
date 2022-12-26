@@ -269,6 +269,9 @@ public class RedisGlobalConstant {
 
     public static final String STRING_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE = "SMC:HEALTHMONITOR:TELEMETRY_SUBSCRIBE:%s";
 
+
+    public static final String HASH_SMC_HEALTHMONITOR_TELEMETRY_ERROR = "HASH_SMC_HEALTHMONITOR_TELEMETRY_ERROR";
+
     /**
      * 实时遥测参数数据缓存（原有Redis数据）
      */

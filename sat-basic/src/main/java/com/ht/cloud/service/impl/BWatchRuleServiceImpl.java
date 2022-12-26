@@ -286,6 +286,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 ret.add(branchVo);
                 subList.forEach(subErrorIns -> {
                     BWatchRule groupPriBeforeWatch = watchRuleMap.get(String.format(watchRuleKeyFmt, WatchTypeEnum.ERROR_INS_GROUP_PRI_BEFORE, subErrorIns.getId()));
+                    if(ObjectUtil.isNull(groupPriBeforeWatch)){
+                        return;
+                    }
                     ErrorInsVo groupVo = ErrorInsVo.builder()
                             .type(RuleNoteTypeEnum.GROUP)
                             .fakeId(IdUtil.getSnowflake(0, 0).nextId())
