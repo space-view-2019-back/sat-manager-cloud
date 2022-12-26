@@ -3,6 +3,9 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BProvider;
 
+import java.util.List;
+import java.util.Set;
+
 /**
  * <p>
  * 服务类
@@ -13,4 +16,5 @@ import com.ht.cloud.entity.BProvider;
  */
 public interface IBProviderService extends IService<BProvider> {
 
+    List<BProvider> getAuthProvider(Set<Long> satelliteIdSet);
 }

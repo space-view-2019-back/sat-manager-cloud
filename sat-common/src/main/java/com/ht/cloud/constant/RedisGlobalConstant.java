@@ -410,4 +410,33 @@ public class RedisGlobalConstant {
      * 同步入库到TD中的遥测帧数据
      */
     public static final String LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA = "SMC:MIGRATE:TDENGINE:FRAMEDATA";
+
+    /*
+     * ===================== sat-AIT模块Redis Keys========================================
+     */
+
+    /**
+     * 卫星缓存
+     */
+    public static final String STRING_SMC_AIT_SATELLITE = "SMC:AIT:SATELLITE";
+
+    /**
+     * 包缓存
+     */
+    public static final String STRING_SMC_AIT_PACKAGE = "SMC:AIT:PACKAGE";
+
+    /**
+     * 包缓存
+     */
+    public static final String STRING_SMC_AIT_GROUP_PACKAGE = "SMC:AIT:GROUP_PACKAGE";
+
+    /**
+     * 指令缓存
+     */
+    public static final String STRING_SMC_AIT_COMMAND = "SMC:AIT:COMMAND:%s";
+
+    /**
+     * 参数缓存
+     */
+    public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
 }

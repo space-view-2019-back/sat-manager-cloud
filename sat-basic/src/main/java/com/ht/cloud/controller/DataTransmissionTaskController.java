@@ -309,6 +309,7 @@ public class DataTransmissionTaskController {
 
         LambdaQueryWrapper<BDataTransmissionTask> wrapper = Wrappers.lambdaQuery(BDataTransmissionTask.class);
         wrapper.eq(BDataTransmissionTask::getSatelliteId, satelliteId)
+                .eq(ObjectUtil.isNotEmpty(task.getDatFileParseFlag()), BDataTransmissionTask::getDatFileParseFlag, task.getDatFileParseFlag())
                 .ge(ObjectUtil.isNotEmpty(scheduledStartTime), BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
                 .le(ObjectUtil.isNotEmpty(scheduledEndTime), BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime);
