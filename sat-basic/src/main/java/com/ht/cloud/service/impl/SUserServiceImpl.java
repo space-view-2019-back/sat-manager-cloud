@@ -58,6 +58,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     @Autowired
     private IBCustomizedParamService customizedParamService;
 
+    @Autowired
+    private ICustomRedisService customRedisService;
+
     @Override
     public Page<SUser> listPage(QueryUserDTO query) {
         return userMapper.listPage(query);
@@ -372,12 +375,14 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                     }
                 });
         List<BParam> retParamList = new ArrayList<>();
+
         if (CollectionUtil.isNotEmpty(paramIds)) {
-            retParamList.addAll(paramService.lambdaQuery()
-                    .in(BParam::getId, paramIds)
-                    .list());
+            Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
+            paramIds.forEach(paramId -> {
+                retParamList.add(idBParamMap.get(paramId));
+            });
         }
-        customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId,userId).or(CollectionUtil.isNotEmpty(cusParamIds),item->item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
+        customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, userId).or(CollectionUtil.isNotEmpty(cusParamIds), item -> item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
             retParamList.add(BParam.convertBCustomizedParam(item));
         });
         return retParamList;
@@ -419,21 +424,21 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public List<SUser> getUserIdsByCode(List<String> codeList,Long satelliteId) {
-         List<Long> menuIdList =  menuResourceService.getResourceId(codeList);
-         if(ObjectUtil.isEmpty(menuIdList)){
-             return null;
-         }
-        Set<Long> userIds = userMapper.getUserIdsByMenuId(menuIdList,satelliteId);
-        userPermissionService.getUserPermissionByMenuId(menuIdList,satelliteId).forEach(item->{
-            if(item.getModifyType().equals( UserPermissionModifyTypeEnum.ADD)){
+    public List<SUser> getUserIdsByCode(List<String> codeList, Long satelliteId) {
+        List<Long> menuIdList = menuResourceService.getResourceId(codeList);
+        if (ObjectUtil.isEmpty(menuIdList)) {
+            return null;
+        }
+        Set<Long> userIds = userMapper.getUserIdsByMenuId(menuIdList, satelliteId);
+        userPermissionService.getUserPermissionByMenuId(menuIdList, satelliteId).forEach(item -> {
+            if (item.getModifyType().equals(UserPermissionModifyTypeEnum.ADD)) {
                 userIds.add(item.getUserId());
-            }else{
+            } else {
                 userIds.remove(item.getUserId());
             }
         });
-        if(CollectionUtil.isNotEmpty(userIds)){
-          return  lambdaQuery().select(SUser::getId,SUser::getNickname,SUser::getPosition,SUser::getAvatar,SUser::getMobile).in(SUser::getId,userIds).orderByDesc(SUser::getId).list();
+        if (CollectionUtil.isNotEmpty(userIds)) {
+            return lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getPosition, SUser::getAvatar, SUser::getMobile).in(SUser::getId, userIds).orderByDesc(SUser::getId).list();
         }
         return null;
     }
