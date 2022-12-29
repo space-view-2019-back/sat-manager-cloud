@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -78,9 +79,18 @@ public class DataTransmissionController {
      */
     @RequestMapping(value = "/getTaskByPeriodNum")
     public CommonResponse<BDataTransmissionTask> getTaskByPeriodNum(@RequestParam Long satelliteId, @RequestParam Integer periodNum){
-        return CommonResponse.success(
-        dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId).eq(BDataTransmissionTask::getPeriodNum,periodNum).last(SystemGlobalConstant.LAST_ONE).one());
 
+        BDataTransmissionTask task = dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId)
+                .eq(BDataTransmissionTask::getPeriodNum,periodNum)
+                .last(SystemGlobalConstant.LAST_ONE).one();
+        task.setReceiveStation("未知");
+        if(ObjectUtil.isNotNull(task.getStationId())){
+            BStation station = stationService.getById(task.getStationId());
+            if(ObjectUtil.isNotNull(task.getStationId())){
+                task.setReceiveStation(station.getName());
+            }
+        }
+        return CommonResponse.success(task);
     }
 
     /**
@@ -93,6 +103,18 @@ public class DataTransmissionController {
         return CommonResponse.success(
                 dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId).between(BDataTransmissionTask::getScheduledStartTime,startTime,endTime)
                         .list().stream().map(item->item.getPeriodNum()).collect(Collectors.toSet()));
+
+    }
+
+    /**
+     * 今日数传圈次统计
+     */
+    @RequestMapping(value = "/todayTotal")
+    public CommonResponse<Integer> todayTotal(@RequestParam Long satelliteId){
+        LocalDateTime now  = LocalDateTime.now();
+        return CommonResponse.success(
+                dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId).between(BDataTransmissionTask::getScheduledStartTime, LocalDateTimeUtil.beginOfDay(now),LocalDateTimeUtil.endOfDay(now))
+                        .count());
 
     }
 
