@@ -14,6 +14,7 @@ import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.vo.RouterVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * @author JiachengLai
  * @since 2020-06-18
  */
+@Slf4j
 @Service
 public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements ISUserService {
     @Autowired
@@ -379,7 +381,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         if (CollectionUtil.isNotEmpty(paramIds)) {
             Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
             paramIds.forEach(paramId -> {
-                retParamList.add(idBParamMap.get(paramId));
+                BParam param = idBParamMap.get(paramId);
+                if(ObjectUtil.isNotNull(param)){
+                    retParamList.add(param);
+                }else{
+                    log.error("出现错误参数，请留意检查！！！【{}】",paramId);
+                }
             });
         }
         customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, userId).or(CollectionUtil.isNotEmpty(cusParamIds), item -> item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
