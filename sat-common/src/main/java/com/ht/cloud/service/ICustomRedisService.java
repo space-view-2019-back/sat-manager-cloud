@@ -8,6 +8,7 @@ import com.ht.cloud.exception.ParamDataNullException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -27,6 +28,16 @@ public interface ICustomRedisService extends IRedisService {
      * 获取某颗星的所有自定义参数
      */
     List<BCustomizedParam> getBCustomizedParams(Long satelliteId);
+
+    /**
+     * 获取key-paramId value-BParam对象的Map
+     */
+    Map<Long, BParam> getIdBParamMap();
+
+    /**
+     * 获取BParam
+     */
+    BParam getBParam(Long paramId);
 
     /**
      * 获取BParam

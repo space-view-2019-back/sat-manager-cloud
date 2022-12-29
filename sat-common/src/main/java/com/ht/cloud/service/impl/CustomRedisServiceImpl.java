@@ -14,7 +14,9 @@ import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -38,11 +40,26 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
     }
 
     @Override
+    public Map<Long, BParam> getIdBParamMap() {
+        Map<Long, BParam> idBParamMap = new HashMap<>();
+        hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID).forEach((paramId, paramJson) -> {
+            idBParamMap.put(Long.valueOf(paramId.toString()), JacksonUtil.parseObject(paramJson, BParam.class));
+        });
+        return idBParamMap;
+    }
+
+    @Override
+    public BParam getBParam(Long paramId) {
+        Object paramJson = hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramId.toString());
+        return JacksonUtil.parseObject(paramJson, BParam.class);
+    }
+
+    @Override
     public BParam getBParam(Long satelliteId, String paramCode) {
-        Object secondParamJson = hGet(
+        Object paramJson = hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId)
                 , paramCode);
-        return JacksonUtil.parseObject(secondParamJson, BParam.class);
+        return JacksonUtil.parseObject(paramJson, BParam.class);
     }
 
     @Override
