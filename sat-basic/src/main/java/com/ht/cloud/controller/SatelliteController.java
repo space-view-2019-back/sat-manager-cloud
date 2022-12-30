@@ -472,10 +472,10 @@ public class SatelliteController {
         satelliteList.forEach(satellite -> {
             satellite.setConstellation(conMap.get(satellite.getConstellationId()).getConstellationName());
             if(!satellite.getStatus() && ObjectUtil.isNotEmpty(satellite.getRetireTime())){
-                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),satellite.getRetireTime(), ChronoUnit.HOURS));
+                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),satellite.getRetireTime(), ChronoUnit.MINUTES));
             }else{
-                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.HOURS));
-                runTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.HOURS));
+                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.MINUTES));
+                runTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.MINUTES));
             }
         });
         return CommonResponse.success(SatelliteTotalVo.builder()
