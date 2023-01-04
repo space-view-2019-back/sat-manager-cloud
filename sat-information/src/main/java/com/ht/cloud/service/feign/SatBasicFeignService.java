@@ -40,4 +40,20 @@ public interface SatBasicFeignService {
     @PostMapping("/user/taskRemind")
     void taskRemind(@RequestParam("satId") Long satId,
                     @RequestParam("satName") String satName);
+
+    /**
+     * 圈次合并
+     * @param receiveStationId
+     * @param sendStationId
+     * @param mergeIds
+     * @param combineId
+     */
+    @PostMapping("/telemetryPlan/merge")
+    CommonResponse<Object> combineTasks(@RequestParam("receiveStationId") Long receiveStationId,
+                      @RequestParam("sendStationId") Long sendStationId,
+                      @RequestParam("mergeIds") Long[] mergeIds,
+                      @RequestParam("combineId") Long combineId);
+
+    @PostMapping("/telemetryPlan/separateTasks")
+    CommonResponse<Object> separateTasks(@RequestParam("combineId") Long combineId);
 }

@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.BooleanUtil;
@@ -164,7 +165,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         String frameDatFileName = String.format("planFrameData_%s_%s_%s_%s.dat",
                 providerName, (ObjectUtil.isNotNull(station) ? station.getName() : "未知"),
                 satellite.getCnName(),
-                LocalDateTimeUtil.formatNormal(time));
+                LocalDateTimeUtil.format(time, DatePattern.CHINESE_DATE_TIME_PATTERN));
         String bucketFilePath = "plan_frame_dat/" + frameDatFileName;
         log.info("遥测dat写入完成,开始上传至OBS##{}", bucketFilePath);
         final String bucketName = "qxsjcloud";

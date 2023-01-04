@@ -382,12 +382,13 @@ public class TelemetryPlanController {
      * 合并圈次
      */
     @RequestMapping("/merge")
-    public CommonResponse<Object> merge(HttpServletRequest request, @RequestParam Long receiveStationId, @RequestParam Long sendStationId, Long[] mergeIds) {
+    public CommonResponse<Object> merge(HttpServletRequest request,
+                                        @RequestParam Long receiveStationId, @RequestParam Long sendStationId,
+                                        Long[] mergeIds,Long combineId) {
         if (null == receiveStationId
                 || null == sendStationId) {
             return CommonResponse.error("测控接收/指令发送 地面站必须填写！！");
         }
-
         if (null == mergeIds
                 || mergeIds.length <= 1) {
             return CommonResponse.error("合并圈次最低为2圈！！");
@@ -401,6 +402,9 @@ public class TelemetryPlanController {
         }
         BTelemetryPlan firstEty = planList.get(0);
         BTelemetryPlan ety = new BTelemetryPlan();
+        if(ObjectUtil.isNotNull(combineId)){
+            ety.setId(combineId);
+        }
         planList.forEach(item -> {
             item.setReceiveStation(stationService.getById(item.getReceiveStationId()));
             item.setSendStation(stationService.getById(item.getSendStationId()));
@@ -435,10 +439,14 @@ public class TelemetryPlanController {
         Long[] planIds = planList.stream().map(BTelemetryPlan::getId).collect(new ArrayCollector<Long>(Long.class));
         //移除旧过境通报任务
         removeScheduleJobByPlanId(planIds);
-        Long curUserId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+
+        String token = StpUtil.getToken(request);
+        Long curUserId = null;
+        if(StrUtil.isNotEmpty(token)){
+            curUserId = userController.getUserInfo(token).getId();
+        }
         BSatellite satellite = satelliteService.getById(ety.getSatelliteId());
         saveScheduleJob(ety, satellite, curUserId);
-
         List<RTelemetryPlanInstruction> planIns = telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
                 .in(RTelemetryPlanInstruction::getTelemetryPlanId, planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
@@ -453,6 +461,25 @@ public class TelemetryPlanController {
             telemetryPlanInstructionService.saveBatch(planIns);
         }
         telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId, mergeIds).remove();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 合并拆分
+     */
+    @RequestMapping("/separateTasks")
+    public CommonResponse<Object> separateTasks(@RequestParam Long combineId) {
+        BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery()
+                .eq(BTelemetryPlan::getId,combineId)
+                .isNull(BTelemetryPlan::getActualStartTime)
+                .isNotNull(BTelemetryPlan::getMergeDetail).last(SystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isEmpty(telemetryPlan)){
+            return CommonResponse.error("【测控】圈次存在错误ID");
+        }
+        List<BTelemetryPlan> planList = JacksonUtil.parseObject(telemetryPlan.getMergeDetail(), new TypeReference<List<BTelemetryPlan>>() {
+        });
+        telemetryPlanService.saveBatch(planList);
+        telemetryPlanService.lambdaUpdate().eq(BTelemetryPlan::getId,combineId).remove();
         return CommonResponse.success();
     }
 

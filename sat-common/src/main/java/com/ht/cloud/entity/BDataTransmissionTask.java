@@ -190,6 +190,11 @@ public class BDataTransmissionTask implements Serializable {
      */
     private Integer periodNum;
 
+    /**
+     * 是否是测试圈次
+     */
+    private Boolean isTest;
+
     /*==================自定义字段=================*/
 
     /**
