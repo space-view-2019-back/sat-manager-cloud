@@ -103,6 +103,11 @@ public class BTelemetryPlan implements Serializable {
     private Boolean isAutoAdd;
 
     /**
+     * 是否是测试圈次
+     */
+    private Boolean isTest;
+
+    /**
      * 状态 1 正常 2 取消  3禁用编辑
      */
     private Integer status = 1;

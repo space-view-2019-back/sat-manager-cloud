@@ -104,18 +104,14 @@ public class TcpServiceController {
         if(ObjectUtil.isEmpty(data.getId())) {
             providerTcpService.save(data);
         }else {
-            //更新，先停掉服务,再启动
-            BProviderTcp dbData =   providerTcpService.getById(data.getId());
-            if(ObjectUtil.isEmpty(dbData)) {
-                return  CommonResponse.error("参数错误：ID");
-            }
-            operation(dbData.getId(), NettyOperEnum.STOP.getType());
             providerTcpService.updateById(data);
         }
-        //没有禁用，直接启动服务
+        //先停掉服务,再启动
+        BProviderTcp dbData =   providerTcpService.getById(data.getId());
+        operation(dbData.getId(), NettyOperEnum.STOP.getType());
+
         if(!data.getIsDisable()) {
             operation(data.getId(), NettyOperEnum.START.getType());
-
         }
         return CommonResponse.success();
     }
