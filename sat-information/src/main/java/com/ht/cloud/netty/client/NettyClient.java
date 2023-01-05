@@ -279,8 +279,8 @@ public class NettyClient {
             ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaUpdate()
                     .set(data.getIsUploadFlag(), RTelemetryPlanInstruction::getTelemetryPlanId, data.getTelemetryPlanId())
                     .set(RTelemetryPlanInstruction::getContentSend, saveSendData)
-                    .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
-                    .set(RTelemetryPlanInstruction::getStationMark, saveSendStation)
+                    .set(RTelemetryPlanInstruction::getContentBlock, saveSendStation)
+                    .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
                     .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
                     .update();
 
