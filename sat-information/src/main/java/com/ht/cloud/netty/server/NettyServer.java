@@ -1,6 +1,7 @@
 package com.ht.cloud.netty.server;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProvider;
@@ -84,9 +85,15 @@ public class NettyServer {
     }
     public void close() {
         log.info("{} 服务关闭。。",serverInfo.getName());
-        this.channel.close();
-        this.bossGroup.shutdownGracefully();   
-        this.workerGroup.shutdownGracefully();
+        if(ObjectUtil.isNotNull(channel)){
+            this.channel.close();
+            this.bossGroup.shutdownGracefully();
+            this.workerGroup.shutdownGracefully();
+            clearLinkStatus();
+        }
+    }
+
+    private void clearLinkStatus(){
         NettyServerFactory.removeServer(serverInfo.getId());
         String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, serverInfo.getProviderId());
         serverInfo.getSatelliteSet().forEach(item->{
@@ -144,6 +151,7 @@ public class NettyServer {
             channel.closeFuture().sync();
         } catch (InterruptedException e) {
             e.printStackTrace();
+            clearLinkStatus();
         } finally {
             bossGroup.shutdownGracefully();
             workerGroup.shutdownGracefully();
