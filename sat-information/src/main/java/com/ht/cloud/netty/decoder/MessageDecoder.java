@@ -81,8 +81,8 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
             case SMALL_COMPARE:
             case TELEMETRY_PLAYBACK:
             case TELEMETRY:
-                log.info("解析信息：{}", msg.getLogBuffer().toString());
             case DATA_TRANS:
+                log.info("解析信息：{}", msg.getLogBuffer().toString());
                 satProvider.parseDataContent(hexData, msg, HexUtil.bytesToHex(data));
                 break;
             default:

@@ -371,6 +371,7 @@ public class SatProvider extends BaseProvider {
                     trasDataList.add(DataTransmissionMessageBO.makeFrame(calcHexData.substring(startIndex + dataFrameDataCfg.getCodeOffset(), endInex), LocalDateTime.now()));
                 }
                 msg.setTransDatas(trasDataList);
+                msg.getLogBuffer().append(String.format(LOG_FMT, "实时数传", "数目", trasDataList.size()));
                 break;
             default:
                 // 其他的先不处理
