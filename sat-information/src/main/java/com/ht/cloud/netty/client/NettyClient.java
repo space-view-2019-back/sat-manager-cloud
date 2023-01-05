@@ -10,6 +10,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.factory.netty.NettyServerFactory;
@@ -268,12 +269,18 @@ public class NettyClient {
                 log.info("上注指令圈次，自动响应发送成功 >>>>>");
                 stationAck(true,satellite.getId());
             }
-            /*更新发送到测控中心的内容*/
+            /*更新发送到测控中心的内容(直接指令加密入库)*/
+            RTelemetryPlanInstruction instruction = ServiceUtil.instance.getTelemetryPlanInstructionService().getById(data.getTelemetryPlanInstructionId());
+            String saveSendData = sendData,saveSendStation =  data.getRawContent();
+            if(InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(instruction.getInstructionType())){
+                saveSendData = AESUtil.encrypt(sendData);
+                saveSendStation = AESUtil.encrypt(data.getRawContent());
+            }
             ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaUpdate()
                     .set(data.getIsUploadFlag(), RTelemetryPlanInstruction::getTelemetryPlanId, data.getTelemetryPlanId())
-                    .set(RTelemetryPlanInstruction::getContentSend, sendData)
+                    .set(RTelemetryPlanInstruction::getContentSend, saveSendData)
                     .set(RTelemetryPlanInstruction::getContentBlock, data.getRawContent())
-                    .set(RTelemetryPlanInstruction::getStationMark, sendDataInfo.getBitMark())
+                    .set(RTelemetryPlanInstruction::getStationMark, saveSendStation)
                     .eq(RTelemetryPlanInstruction::getId, data.getTelemetryPlanInstructionId())
                     .update();
 

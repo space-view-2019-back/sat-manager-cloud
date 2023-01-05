@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.ht.cloud.utils.AESUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -26,8 +27,9 @@ public class BInstructionServiceImpl extends ServiceImpl<BInstructionMapper, BIn
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
         switch (insTypeEnum) {
-            //直接指令
+            //直接指令,先解密
             case DIRECT_INSTRUCTION:
+                content = AESUtil.decrypt(content);
                 return instructionFactory.generateDirectInstructionFrame(content);
             //间接指令
             case INDIRECT_INSTRUCTION:

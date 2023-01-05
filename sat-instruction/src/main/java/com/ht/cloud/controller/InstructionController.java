@@ -422,8 +422,12 @@ public class InstructionController {
             BInstruction ins = dbIns.get(insId);
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType());
-                    ins.setContentBlock(generateRet.getInfo());
+                    if(!InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(ins.getType())){
+                        CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType());
+                        ins.setContentBlock(generateRet.getInfo());
+                    }else{
+                        ins.setContentBlock("直接指令暂不支持查看");
+                    }
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                 } finally {

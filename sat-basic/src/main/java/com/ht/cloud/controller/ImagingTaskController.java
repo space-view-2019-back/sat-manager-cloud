@@ -13,20 +13,17 @@ import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HttpUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.ImagingTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
+import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.File;
+import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -335,7 +332,10 @@ public class ImagingTaskController {
         }
         Map<String,Object> retObject = new HashMap<>();
         retObject.put("telemetryPlan",telemetryPlanService.getById(imagingTask.getTelemetryPlanId()));
-        retObject.put("insList",telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId,imagingTask.getTelemetryPlanId()).eq(RTelemetryPlanInstruction::getTaskType,3).orderByAsc(RTelemetryPlanInstruction::getSort).list());
+        retObject.put("insList",telemetryPlanInstructionService.lambdaQuery()
+                .eq(RTelemetryPlanInstruction::getTelemetryPlanId,imagingTask.getTelemetryPlanId())
+                .eq(RTelemetryPlanInstruction::getTaskId,id)
+                .eq(RTelemetryPlanInstruction::getTaskType,3).orderByAsc(RTelemetryPlanInstruction::getSort).list());
         return CommonResponse.success(retObject);
     }
 
@@ -414,4 +414,5 @@ public class ImagingTaskController {
                 .eq(RTelemetryPlanInstruction::getTaskId, taskId)
                 .remove();
     }
+
 }
