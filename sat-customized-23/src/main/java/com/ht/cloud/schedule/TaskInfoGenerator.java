@@ -5,8 +5,11 @@ import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BStation;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -43,6 +46,12 @@ public class TaskInfoGenerator {
     @Autowired
     public IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
+    @Autowired
+    public IDEnumerateService enumerateService;
+
+    @Autowired
+    public IBSatelliteService satelliteService;
+
     /**
      * 每晚00：00生成数传任务规划文件（内容为：今天一天的数传任务）
      */
@@ -51,49 +60,49 @@ public class TaskInfoGenerator {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime beginOfToady = DateUtil.beginOfDay(now);
         LocalDateTime endOfToady = DateUtil.endOfDay(now);
-        List<BDataTransmissionTask> transmissionTasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
-                .eq(BDataTransmissionTask::getSatelliteId, 8L)
-                .between(BDataTransmissionTask::getScheduledStartTime, beginOfToady, endOfToady)
-                .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
-                .list();
+        List<BSatellite> satelliteIdList  = enumerateService.getSatelliteList();
 
-        Map<Long, BStation> idStationMap = ServiceUtil.serviceUtil.stationService.list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
-
-        TaskInfoFile taskInfoFile = new TaskInfoFile();
-        List<TaskInfoFileContent> contents = new ArrayList<>();
-        transmissionTasks.forEach(transmissionTask -> {
-            TaskInfoFileContent taskInfoFileContent = new TaskInfoFileContent();
-            taskInfoFileContent.setSatelliteId(transmissionTask.getSatelliteId());
-            taskInfoFileContent.setCycleId(0L);
-            BStation bStation = idStationMap.get(transmissionTask.getStationId());
-            StationInfo stationInfo = new StationInfo();
-            stationInfo.setName(bStation.getName());
-            stationInfo.setLongitude(bStation.getLongitude());
-            stationInfo.setLatitude(bStation.getLatitude());
-            stationInfo.setAltitude(bStation.getAltitude());
-            taskInfoFileContent.setStation(stationInfo);
-            taskInfoFileContent.setStartTime(transmissionTask.getScheduledStartTime());
-            taskInfoFileContent.setEndTime(transmissionTask.getScheduledEndTime());
-            taskInfoFileContent.setDuration(new BigDecimal(transmissionTask.getScheduledDuration() / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue());
-            taskInfoFileContent.setFrameStartAddr("");
-            taskInfoFileContent.setFrameEndAddr("");
-            contents.add(taskInfoFileContent);
+        satelliteIdList.forEach(satellite -> {
+            List<BDataTransmissionTask> transmissionTasks = ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaQuery()
+                    .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
+                    .between(BDataTransmissionTask::getScheduledStartTime, beginOfToady, endOfToady)
+                    .orderByAsc(BDataTransmissionTask::getScheduledStartTime)
+                    .list();
+            Map<Long, BStation> idStationMap = ServiceUtil.serviceUtil.stationService.list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+            TaskInfoFile taskInfoFile = new TaskInfoFile();
+            List<TaskInfoFileContent> contents = new ArrayList<>();
+            transmissionTasks.forEach(transmissionTask -> {
+                TaskInfoFileContent taskInfoFileContent = new TaskInfoFileContent();
+                taskInfoFileContent.setSatelliteId(transmissionTask.getSatelliteId());
+                taskInfoFileContent.setCycleId(0L);
+                BStation bStation = idStationMap.get(transmissionTask.getStationId());
+                StationInfo stationInfo = new StationInfo();
+                stationInfo.setName(bStation.getName());
+                stationInfo.setLongitude(bStation.getLongitude());
+                stationInfo.setLatitude(bStation.getLatitude());
+                stationInfo.setAltitude(bStation.getAltitude());
+                taskInfoFileContent.setStation(stationInfo);
+                taskInfoFileContent.setStartTime(transmissionTask.getScheduledStartTime());
+                taskInfoFileContent.setEndTime(transmissionTask.getScheduledEndTime());
+                taskInfoFileContent.setDuration(new BigDecimal(transmissionTask.getScheduledDuration() / 60.0).setScale(2, BigDecimal.ROUND_HALF_DOWN).doubleValue());
+                taskInfoFileContent.setFrameStartAddr("");
+                taskInfoFileContent.setFrameEndAddr("");
+                contents.add(taskInfoFileContent);
+            });
+            taskInfoFile.setCreateTime(now);
+            taskInfoFile.setContents(contents);
+            String taskInfoFilePath =  String.format( CacheUtil.getEnum23Value("TaskInfoFilePath"),satellite.getEnName(),DateUtil.format(now, "yyyyMMdd") );
+            File outputFolder = new File(taskInfoFilePath);
+            if (!outputFolder.exists()) {
+                outputFolder.mkdirs();
+            }
+            String fileName = String.format("taskInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
+            File file = new File(taskInfoFilePath + fileName);
+            FileWriter fileWriter = new FileWriter(file, StandardCharsets.UTF_8);
+            fileWriter.write(JacksonUtil.toJsonString(taskInfoFile));
+            /* 发送文件到达通知 */
+            this.sendTaskInfoArriveMsg(file);
         });
-
-        taskInfoFile.setCreateTime(now);
-        taskInfoFile.setContents(contents);
-
-        String taskInfoFilePath = CacheUtil.getEnum23Value("TaskInfoFilePath") + DateUtil.format(now, "yyyyMMdd") + "/";
-        File outputFolder = new File(taskInfoFilePath);
-        if (!outputFolder.exists()) {
-            outputFolder.mkdirs();
-        }
-        String fileName = String.format("taskInfo_%s.json", DateUtil.format(now, "yyyyMMddHHmmss"));
-        File file = new File(taskInfoFilePath + fileName);
-        FileWriter fileWriter = new FileWriter(file, StandardCharsets.UTF_8);
-        fileWriter.write(JacksonUtil.toJsonString(taskInfoFile));
-        /* 发送文件到达通知 */
-        this.sendTaskInfoArriveMsg(file);
     }
 
     private void sendTaskInfoArriveMsg(File taskInfoFile) {

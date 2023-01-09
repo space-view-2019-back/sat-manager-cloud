@@ -3,6 +3,8 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BTle;
 
+import java.util.List;
+
 /**
  * <p>
  * 服务类
@@ -13,4 +15,5 @@ import com.ht.cloud.entity.BTle;
  */
 public interface IBTleService extends IService<BTle> {
 
+    List<Long> getLastTle(List<Long> satelliteId);
 }

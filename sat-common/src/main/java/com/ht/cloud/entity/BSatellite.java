@@ -220,6 +220,11 @@ public class BSatellite implements Serializable {
      */
     private boolean error;
 
+    /**
+     * 实时数传件通知地址
+     */
+    private String datNotifyUrl;
+
     /*====================自定义参数=========================*/
 
     /**

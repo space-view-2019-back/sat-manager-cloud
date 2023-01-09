@@ -19,6 +19,7 @@ import com.ht.cloud.entity.BStation;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.service.IBStationService;
+import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
@@ -36,10 +37,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.*;
 import java.util.regex.Matcher;
 
 /**
@@ -63,6 +61,10 @@ public class DataTransmissionController {
     @Autowired
     private IBFtpConfigService ftpConfigService;
 
+
+    @Autowired
+    private IDCustomizedEnumerate23Service customizedEnumerate23Service;
+
     /**
      * 处理数传数据
      */
@@ -74,15 +76,18 @@ public class DataTransmissionController {
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
 
-        String outputFolderPath = CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath") + DateUtil.format(taskStartTime, "yyyyMMdd") + "/";
+        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        BSatellite pathSatellite    = satelliteMap.get(satelliteId);
+        if(ObjectUtil.isNull(pathSatellite)){
+            return CommonResponse.error(String.format("卫星ID%s不接受处理!", satelliteId));
+        }
+        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pathSatellite.getEnName(),DateUtil.format(taskStartTime, "yyyyMMdd") );
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-
         /* 获取卫星信息 */
         BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
-
         /* 获取站点信息 */
         matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
         BStation station = null;
@@ -204,182 +209,7 @@ public class DataTransmissionController {
             station.setLongitude(0.0D);
             station.setLatitude(0.0D);
         }
-
-        /* 获取过境时间信息 */
-        LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
-
-        /* 获取各虚拟信道质量 */
-        String virtualChannelQualityDetailJson = this.dataTransmissionTaskService.getById(taskId).getVirtualChannelQualityDetail();
-        HashMap<String, LinkedHashMap> virtualChannelQualityDetail = JacksonUtil.parseObject(virtualChannelQualityDetailJson, HashMap.class);
-
-        /* 生成定位数据 */
-        LocalDateTime podStartTime = scheduledStartTime;
-        LocalDateTime podEndTime = scheduledEndTime;
-        int podQQ = 0;
-        File posFile = new File(outputFolderPath + "定位数据.dat");
-        LocalDateTime[] podTimes = new LocalDateTime[0];
-        try {
-            podTimes = this.getPodTimes(posFile);
-        } catch (Exception e) {
-            log.error("定位数据时间获取失败", e);
-        }
-        if (podTimes[0] != null) {
-            podStartTime = podTimes[0];
-            podEndTime = podTimes[1];
-            podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
-                    / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
-        }
-        long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
-        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat",
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ);
-        File newPosFile = new File(outputFolderPath + newPosName);
-        try {
-            FileUtils.copyFile(posFile, newPosFile);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        if (posFile.exists()) {
-            posFile.delete();
-        }
-
-        /* 生成载荷原始探测数据 */
-        LocalDateTime occStartTime = scheduledStartTime;
-        LocalDateTime occEndTime = scheduledEndTime;
-        int occQQ = 0;
-        File occFile = new File(outputFolderPath + "科学数据.dat");
-        LocalDateTime[] occTimes = new LocalDateTime[0];
-        try {
-            occTimes = this.getOccTimes(occFile);
-        } catch (Exception e) {
-            log.error("科学数据时间获取失败", e);
-        }
-        if (occTimes[0] != null) {
-            occStartTime = occTimes[0];
-            occEndTime = occTimes[1];
-            occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
-                    / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
-        }
-        long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
-        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat",
-                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ);
-        File newOccFile = new File(outputFolderPath + newOccName);
-        try {
-            FileUtils.copyFile(occFile, newOccFile);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        if (occFile.exists()) {
-            occFile.delete();
-        }
-
-        /* 生成掩星探测仪工程参数 */
-        int tMxxQQ = 0;
-        int rightCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("rightCount").toString());
-        int totalCount = Integer.parseInt(virtualChannelQualityDetail.get("CAN数据").get("totalCount").toString());
-        if (totalCount != 0) {
-            tMxxQQ = rightCount * 100 / totalCount;
-        }
-        String newTMxxName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
-        File tMxxFile = new File(outputFolderPath + "CAN数据.dat");
-        File newTMxxFile = new File(outputFolderPath + newTMxxName);
-        /* 从CAN数据中获取遥测帧数据 */
-        try {
-            String bucketName = "data-transmission-output-data";
-            List<String> frames = this.getTelemetryFramesFromCanData(satellite, tMxxFile);
-            File canTelemetryFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
-            String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameDatFile.getName());
-            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canTelemetryFrameDatFile);
-
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
-            config.setSatelliteId(satelliteId);
-            config.setBucketName(bucketName);
-            config.setObsFilePath(bucketFilePath);
-            config.setParseConfig(parseConfig);
-            config.setInterval(30);
-            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
-            canTelemetryFrameDatFile.delete();
-        } catch (Exception e) {
-            log.info("获取CAN数据文件中的遥测帧失败！", e);
-        }
-        try {
-            FileUtils.copyFile(tMxxFile, newTMxxFile);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        if (tMxxFile.exists()) {
-            tMxxFile.delete();
-        }
-
-        /* 生成数传数据元数据文件 */
-        List<File> files = new ArrayList<File>() {
-            {
-                add(newPosFile);
-                add(newOccFile);
-                add(newTMxxFile);
-            }
-        };
-
-        try {
-            this.generateDataMetaInfoFile(transmissionTask, station, files);
-        } catch (Exception e) {
-            log.error("发送DataMetaInfo文件到达通知失败");
-        }
-
-        /* 发送文件到达通知 */
-        try {
-            this.sendOccArriveMsg(newOccFile);
-        } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败");
-        }
-        try {
-            this.sendPosArriveMsg(newPosFile);
-        } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败");
-        }
-        try {
-            this.sendTMxxArriveMsg(newTMxxFile);
-        } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败");
-        }
-
-        /* 处理DCS数据、空帧、实时遥测数据 */
-        File dcsFile = new File(outputFolderPath + "DCS数据.dat");
-        if (dcsFile.exists()) {
-            String newDcsName = String.format("DCS_%s.%s.dat", DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), station.getEnName());
-            File newDcsFile = new File(outputFolderPath + newDcsName);
-            try {
-                FileUtils.copyFile(dcsFile, newDcsFile);
-            } catch (Exception e) {
-                log.error("DCS文件重命名异常", e);
-            }
-
-            /* 上传FTP和OBS */
-            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
-            // 上传数据到FTP
-            AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
-            ftp.upload(ftpConfig.getUploadPath(), newDcsFile);
-            FtpUtil.close(ftp);
-            // 上传数据到OBS
-            String bucketName = "data-transmission-output-data";
-            String bucketFilePath = String.format("%s/DCS数据/%s", satellite.getEnName().toUpperCase(), newDcsName);
-            HWOBSUtil.multipartUpload(bucketName, bucketFilePath, newDcsFile);
-            dcsFile.delete();
-            newDcsFile.delete();
-        }
-
-        File emptyFile = new File(outputFolderPath + "空帧.dat");
-        if (emptyFile.exists()) {
-            emptyFile.delete();
-        }
-
-        File telemetryFile = new File(outputFolderPath + "实时遥测数据.dat");
-        if (telemetryFile.exists()) {
-            telemetryFile.delete();
-        }
-
+        channelHandle(outputFolderPath,pathSatellite,transmissionTask,station);
         return CommonResponse.success();
     }
 
@@ -446,8 +276,12 @@ public class DataTransmissionController {
     public CommonResponse<Object> changeNameAndNotify(Long satelliteId, Long taskId) {
         BStation station;
         BDataTransmissionTask transmissionTask = this.dataTransmissionTaskService.getById(taskId);
-
-        String outputFolderPath = CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath") + DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") + "/";
+        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        BSatellite pathSatellite    = satelliteMap.get(satelliteId);
+        if(ObjectUtil.isNull(pathSatellite)){
+            return CommonResponse.error(String.format("卫星ID%s不接受处理!", satelliteId));
+        }
+        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pathSatellite.getEnName(),DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") );
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -471,16 +305,25 @@ public class DataTransmissionController {
             station.setLongitude(0.0D);
             station.setLatitude(0.0D);
         }
-
+        channelHandle(outputFolderPath,pathSatellite,transmissionTask,station);
+        return CommonResponse.success();
+    }
+    private static String QX01="QX01";
+    private void channelHandle(String outputFolderPath,BSatellite pathSatellite,BDataTransmissionTask transmissionTask,BStation station){
+        String curPeriodNum = StrUtil.EMPTY;
+        boolean isQx01 = !pathSatellite.getEnName().equals(QX01);
+        if(!isQx01){
+            curPeriodNum = "."+String.format("%04d",ObjectUtil.isNotNull(transmissionTask.getPeriodNum())?transmissionTask.getPeriodNum():1);
+        }
         /* 获取卫星信息 */
-        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
+        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(transmissionTask.getSatelliteId());
 
         /* 获取过境时间信息 */
         LocalDateTime scheduledStartTime = transmissionTask.getScheduledStartTime();
         LocalDateTime scheduledEndTime = transmissionTask.getScheduledEndTime();
 
         /* 获取各虚拟信道质量 */
-        String virtualChannelQualityDetailJson = this.dataTransmissionTaskService.getById(taskId).getVirtualChannelQualityDetail();
+        String virtualChannelQualityDetailJson = this.dataTransmissionTaskService.getById(transmissionTask.getId()).getVirtualChannelQualityDetail();
         HashMap<String, LinkedHashMap> virtualChannelQualityDetail = JacksonUtil.parseObject(virtualChannelQualityDetailJson, HashMap.class);
 
         /* 生成定位数据 */
@@ -501,8 +344,8 @@ public class DataTransmissionController {
                     / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
         }
         long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
-        String newPosName = String.format("gnosLv0_001_POD_%s.%s.%s.%s.dat",
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ);
+        String newPosName = String.format("gnosLv0_%s_POD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ,curPeriodNum);
         File newPosFile = new File(outputFolderPath + newPosName);
         try {
             FileUtils.copyFile(posFile, newPosFile);
@@ -531,8 +374,8 @@ public class DataTransmissionController {
                     / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
         }
         long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
-        String newOccName = String.format("gnosLv0_001_OCC_%s.%s.%s.%s.dat",
-                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ);
+        String newOccName = String.format("gnosLv0_%s_OCC_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
+                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ,curPeriodNum);
         File newOccFile = new File(outputFolderPath + newOccName);
         try {
             FileUtils.copyFile(occFile, newOccFile);
@@ -542,6 +385,23 @@ public class DataTransmissionController {
         if (occFile.exists()) {
             occFile.delete();
         }
+        /* 发送文件到达通知 */
+        // 生成数传数据元数据文件
+        List<File> files = new ArrayList<File>() { };
+        files.add(newPosFile);
+        files.add(newOccFile);
+
+        File newMdFile = null;
+        /* 生成从CAN中提取的密度参数 */
+        if(!isQx01){
+            int mdQQ = 100;
+            long mdDuration = Duration.between(scheduledStartTime, scheduledEndTime).getSeconds();
+            String newMdName = String.format("gnosLv0_%s_MD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
+                    DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), mdDuration, station.getEnName(), mdQQ,curPeriodNum);
+            File mdFile = new File(outputFolderPath + "CAN数据.dat");
+            newMdFile = this.getMdData(mdFile,outputFolderPath + newMdName);
+            files.add(newMdFile);
+        }
 
         /* 生成掩星探测仪工程参数（can） */
         int tMxxQQ = 0;
@@ -550,8 +410,8 @@ public class DataTransmissionController {
         if (totalCount != 0) {
             tMxxQQ = rightCount * 100 / totalCount;
         }
-        String tmxxFileName = String.format("gnosLv0_001_TMxx_%s.%s.%s.%s.dat",
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ);
+        String tmxxFileName = String.format("gnosLv0_%s_TMxx_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ,curPeriodNum);
         File canFile = new File(outputFolderPath + "CAN数据.dat");
         File tmxxFile = new File(outputFolderPath + tmxxFileName);
         try {
@@ -559,16 +419,11 @@ public class DataTransmissionController {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        if (tmxxFile.exists()) {
+            tmxxFile.delete();
+        }
+        files.add(tmxxFile);
 
-        /* 发送文件到达通知 */
-        // 生成数传数据元数据文件
-        List<File> files = new ArrayList<File>() {
-            {
-                add(newPosFile);
-                add(newOccFile);
-                add(tmxxFile);
-            }
-        };
         try {
             this.generateDataMetaInfoFile(transmissionTask, station, files);
         } catch (Exception e) {
@@ -589,7 +444,11 @@ public class DataTransmissionController {
         } catch (Exception e) {
             log.error("发送TMxx文件到达通知失败");
         }
-
+        try {
+            this.sendMdArriveMsg(newMdFile);
+        } catch (Exception e) {
+            log.error("发送MD文件到达通知失败");
+        }
         /* 从CAN数据中获取遥测帧数据 */
         try {
             String bucketName = "data-transmission-output-data";
@@ -597,10 +456,9 @@ public class DataTransmissionController {
             File canFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
             String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canFrameDatFile.getName());
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
-
             FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(taskId, transmissionTask.getActualStartTime(), true, false, false, true);
-            config.setSatelliteId(satelliteId);
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
+            config.setSatelliteId(transmissionTask.getSatelliteId());
             config.setBucketName(bucketName);
             config.setObsFilePath(bucketFilePath);
             config.setParseConfig(parseConfig);
@@ -646,8 +504,26 @@ public class DataTransmissionController {
         if (telemetryFile.exists()) {
             telemetryFile.delete();
         }
+    }
 
-        return CommonResponse.success();
+    private File getMdData(File canFile, String outPath) {
+        log.info("提取MD数据");
+        String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(canFile)) ,reg="0B9F000B[0-9A-Z]{24}";
+        List<String> mdData = RegexUtil.getAll(reg,hexData);
+        File mdFile = new File(outPath);
+        try {
+            mdFile.createNewFile();
+        } catch (Exception e) {
+            log.error("MD文件创建失败！");
+        }
+        mdData.forEach(data->{
+            try {
+                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data),true);
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        });
+        return mdFile;
     }
 
     /**
@@ -655,7 +531,7 @@ public class DataTransmissionController {
      */
     private void generateDataMetaInfoFile(BDataTransmissionTask task, BStation station, List<File> dataFiles) {
         DataMetaInfoFile dataMetaInfoFile = new DataMetaInfoFile();
-        dataMetaInfoFile.setSatelliteId(8L);
+        dataMetaInfoFile.setSatelliteId(task.getSatelliteId());
         dataMetaInfoFile.setCycleId(0L);
         StationInfo stationInfo = new StationInfo();
         stationInfo.setName(station.getName());
@@ -681,8 +557,9 @@ public class DataTransmissionController {
             fileContents.add(fileContent);
         });
         dataMetaInfoFile.setDataInfo(fileContents);
-
-        String dataMetaInfoFilePath = CacheUtil.getEnum23Value("DataMetaInfoFilePath") + DateUtil.format(scheduledStartTime, "yyyyMMdd") + "/";
+        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        BSatellite satellite = satelliteMap.get(task.getSatelliteId());
+        String dataMetaInfoFilePath =  String.format( CacheUtil.getEnum23Value("DataMetaInfoFilePath"),satellite.getEnName(),DateUtil.format(scheduledStartTime, "yyyyMMdd") );
         File outputFolder = new File(dataMetaInfoFilePath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -777,6 +654,30 @@ public class DataTransmissionController {
         String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
         System.out.println("发送TMxx文件到达通知返回：" + result);
+    }
+
+    private void sendMdArriveMsg(File mdFile) {
+        if(ObjectUtil.isNull(mdFile)){
+            return;
+        }
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+        headers.setContentType(type);
+        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+
+        DataFile file = new DataFile();
+        file.setFileName(mdFile.getName());
+        file.setFileSize(String.valueOf(mdFile.length()));
+        file.setFilePath(mdFile.getAbsolutePath());
+        file.setFileType("MCS_ APS_MDLV0");
+        file.setMd5(SecureUtil.md5(mdFile));
+        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+
+        System.out.println("发送MD文件到达通知入参：" + JSON.toJSON(file));
+        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
+        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+        System.out.println("发送MD文件到达通知返回：" + result);
     }
 
     @Data
@@ -880,4 +781,5 @@ public class DataTransmissionController {
         }
         return gpsTimeArr;
     }
+
 }

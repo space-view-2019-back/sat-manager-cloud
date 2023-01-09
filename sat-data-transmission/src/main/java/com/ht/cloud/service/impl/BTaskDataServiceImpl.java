@@ -1,15 +1,31 @@
 package com.ht.cloud.service.impl;
 
+import java.io.File;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.extra.ssh.Sftp;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.ChannelDatPushInfo;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.FileTypeEnum;
+import com.ht.cloud.thread.SftpMonitor;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.BTaskDataMapper;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.service.IBTaskDataService;
@@ -26,6 +42,7 @@ import cn.hutool.core.util.ObjectUtil;
  * @author wh
  * @since 2022-03-24
  */
+@Slf4j
 @Service
 public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData> implements IBTaskDataService {
 
@@ -71,6 +88,37 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
             .ne(BTaskData::getGroupId, groupId).update();
         if (isSuccess) {
             lambdaUpdate().set(BTaskData::getGroupId, groupId).eq(BTaskData::getParentId, id).update();
+        }
+    }
+
+    @Override
+    public void pushChannelDat(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles) {
+        if(StrUtil.isNotEmpty(satellite.getDatNotifyUrl())){
+            satellite =   JacksonUtil.parseObject(ServiceUtil.serviceUtil.enumerateService.getValue("SatelliteList"), new TypeReference<List<BSatellite>>() {
+            }).stream().collect(Collectors.toMap(item->item.getId(), sat->sat)).get(satellite.getId());
+            /* 推送至中心FTP */
+            BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.DAT_CACHE_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
+            String fileDomain = ServiceUtil.serviceUtil.enumerateService.getValue("FILE_SER_HOST");
+            Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+            if(ObjectUtil.isNotNull(ftpConfig)){
+                log.info("配置推送信息，准备推送至SFTP");
+                String filePath= String.format("%s/%s",satellite.getEnName(), LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATETIME_MS_PATTERN)),
+                        ftpPath = String.format("%s/%s",ftpConfig.getUploadPath()+"/channel",filePath);
+                ftp.mkDirs(ftpPath);
+
+                List<String> pushPathList = new ArrayList<>();
+                for(File channelDatFile: channelDatFiles){
+                    String  pushPath = ftpPath+"/"+channelDatFile.getName();
+                    ftp.put(channelDatFile.getPath(),pushPath, new SftpMonitor(channelDatFile.length(),channelDatFile.getName()), Sftp.Mode.APPEND);
+                    pushPathList.add(String.format("%s%s",fileDomain,pushPath));
+                }
+                ftp.close();
+                /* 推送通知 */
+                ChannelDatPushInfo pushInfo =  new ChannelDatPushInfo(pushPathList,satellite.getEnName(),dataTransmissionTask.getScheduledStartTime(),satellite.getId(),dataTransmissionTask.getId());
+                log.info("推送虚拟信道文件到达通知{} ",JacksonUtil.toJsonString(pushInfo));
+                //由于23所这不能通讯，所以走MQ
+                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_CHANNEL_DATA_MSG.concat(satellite.getId().toString()),pushInfo);
+            }
         }
     }
 

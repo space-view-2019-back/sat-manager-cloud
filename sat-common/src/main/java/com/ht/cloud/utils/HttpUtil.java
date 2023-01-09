@@ -53,6 +53,7 @@ public class HttpUtil extends cn.hutool.http.HttpUtil {
                         .header("systemKey", systemKey)
                         .header(Header.CONTENT_TYPE, "application/json; charset=UTF-8")
                         .body(paramsJson)
+                        .timeout(3000)
                         .execute()
                         .body();
                 break;

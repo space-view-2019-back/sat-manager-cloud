@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.DEnumerate;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -14,5 +18,9 @@ import com.ht.cloud.entity.DEnumerate;
 public interface IDEnumerateService extends IService<DEnumerate> {
 
     DEnumerate getByLabel(String labelName);
+
+    List<BSatellite> getSatelliteList();
+
+    Map<Long,BSatellite> getSatelliteMap();
 
 }

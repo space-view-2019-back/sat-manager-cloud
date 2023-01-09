@@ -144,15 +144,13 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         File downFile = FileUtil.file(fileTarPath);
         log.info("FTP {} 下载目标文件#{}，下载至#{},文件最后更新时间 {}", ftpConfig.getName(), fileSrcPath, fileTarPath, DateUtil.formatByDefault(fileInfo.getTimestamp().getTime()));
         ftp.download(fileSrcPath, downFile);
-        // 文件大小一致才认为下载完成
-        if(downFile.length() == fileInfo.getSize()){
-            generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
-            log.info("开始上传纸OBS");
-            //上传到OBS
-            HWOBSUtil.multipartUpload("data-transmission-raw-data", ftpConfig.getCopyPath() + "/" + downFileName, downFile);
-            log.info("上传OBS完成，移除本地文件 {}", downFile.getPath());
-            downFile.delete();
-        }
+        log.info("文件下载完成");
+        generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
+        log.info("开始上传至OBS");
+        //上传到OBS
+        HWOBSUtil.multipartUpload("data-transmission-raw-data", ftpConfig.getCopyPath() + "/" + downFileName, downFile);
+        log.info("上传OBS完成，移除本地文件 {}", downFile.getPath());
+        downFile.delete();
     }
 
     private boolean isDownload(FTPFile fileInfo, BFtpConfig ftpConfig) {

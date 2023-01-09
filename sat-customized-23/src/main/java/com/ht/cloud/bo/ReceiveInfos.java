@@ -32,4 +32,11 @@ public class ReceiveInfos {
     public ReceiveInfos(String stationName) {
         this.stationName = stationName;
     }
+
+
+    public Integer getTotalCount() {
+        return passedCount+remainedCount;
+    }
+
+
 }

@@ -1,13 +1,18 @@
 package com.ht.cloud.thread;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.hutool.extra.ssh.JschUtil;
 import cn.hutool.extra.ssh.Sftp;
+import cn.hutool.http.HttpRequest;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.FramePlayBackConfig;
@@ -22,7 +27,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
-import com.jcraft.jsch.SftpProgressMonitor;
+import com.jcraft.jsch.Session;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,6 +40,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -117,8 +123,8 @@ public class DataHandleThread extends Thread {
             stationId = handleInfo.getStationId();
             channelDatPath = handleInfo.getChannelDatPath();
         }
-        Long taskId = handleInfo.getTaskData().getTaskId();
 
+        Long taskId = handleInfo.getTaskData().getTaskId();
         if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -126,6 +132,7 @@ public class DataHandleThread extends Thread {
                 ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
             });
         }
+
         List<BDataTransmissionFrameConfig> configs =
                 ServiceUtil.serviceUtil.dataTransmissionFrameConfigService.lambdaQuery()
                         .eq(BDataTransmissionFrameConfig::getSatelliteId, handleInfo.getTaskData().getSatelliteId())
@@ -143,6 +150,10 @@ public class DataHandleThread extends Thread {
         List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
         });
         boolean isPackHandly = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
+
+        BDataTransmissionTask dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(taskId);
+        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask,satellite,FileUtil.ls(channelDatPath));
+
         for (File channeDatFile : FileUtil.ls(channelDatPath)) {
             if (channeDatFile.isFile()) {
                 String checkChannelName = channeDatFile.getName().substring(0, channeDatFile.getName().length() - 4);
@@ -195,11 +206,11 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.redisService.hDel(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE, threadId);
     }
 
-    private void channelDatHandly(File channeDatFile, String datPath, String outPath, BSatellite satellite, BTaskData taskData, Long stationId, TaskDataTypeEnum typeEnum) {
+    private void channelDatHandly(File channelDatFile, String datPath, String outPath, BSatellite satellite, BTaskData taskData, Long stationId, TaskDataTypeEnum typeEnum) {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLING);
-        String filePath = channeDatFile.getPath(), channelName = channeDatFile.getName();
-        if (FileUtil.size(channeDatFile) > 0) {
-            log.info("{} 推送至MQ {}", satellite.getEnName(), filePath);
+        String filePath = channelDatFile.getPath(), channelName = channelDatFile.getName();
+        if (FileUtil.size(channelDatFile) > 0) {
+
             String subPath = PinyinUtil.getFirstLetter(channelName, "").toUpperCase();
             DataTransFileInfo pushInfo = new DataTransFileInfo(satellite.getId(), filePath, channelName, outPath + subPath, taskData.getId().toString());
             pushInfo.setInsertUserId(handleInfo.getHandleConfig().getInsertUserId());
@@ -208,6 +219,7 @@ public class DataHandleThread extends Thread {
                 pushInfo.setStationId(stationId);
                 pushInfo.setDataId(taskData.getId());
                 try {
+                    log.info("调用图形处理。。。");
                     ServiceUtil.serviceUtil.satImageProcessorServices.handleImageData(pushInfo);
                 } catch (Exception e) {
                     log.error(e.getMessage());
@@ -216,9 +228,9 @@ public class DataHandleThread extends Thread {
                 analysisCanTelemetryFrame(taskData, handleInfo.getHandleConfig(), satellite, filePath);
             } else if (typeEnum.equals(TaskDataTypeEnum.AIS_FILE)) {
                 //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
-                String aisFileName = channeDatFile.getParentFile().getName() + "_AIS.dat";
+                String aisFileName = channelDatFile.getParentFile().getName() + "_AIS.dat";
                 String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
-                HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channeDatFile);
+                HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channelDatFile);
                 pushInfo.setSroucePath(bucketFilePath);
                 pushInfo.setOutPath(filePath);
                 pushInfo.setSatelliteId(satellite.getId());
@@ -229,7 +241,7 @@ public class DataHandleThread extends Thread {
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
-                pushAis(channeDatFile,aisFileName);
+                pushAis(channelDatFile,aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
             }

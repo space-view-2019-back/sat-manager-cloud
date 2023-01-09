@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
@@ -236,7 +237,7 @@ public class DataTransmissionMsgConsumer {
         taskData.setSize(0L); // 此时还不知道文件大小，接收完成后更新
         taskData.setPathType(FilePathTypeEnum.OBS);
         taskData.setPathConfig("data-transmission-raw-data");
-        taskData.setPath(String.format("%s/%s", satelliteEnName, fileName));
+        taskData.setPath(String.format("%s/%s/%s", SystemGlobalConstant.LIVE, satelliteEnName, fileName));
         taskData.setInsertTime(now);
         taskData.setUpdateTime(now);
         taskData.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK);
@@ -314,7 +315,7 @@ public class DataTransmissionMsgConsumer {
 
         log.info("实时数传文件{}处理完毕！", taskData.getName());
 
-        /* 上传数据到OBS */
+        /* 上传数据到OBS，这里会触发到OBS扫描，进行分包 */
         HWOBSUtil.multipartUpload(taskData.getPathConfig(), taskData.getPath(), tempPathFile);
 
         /* 删除实时数传dat */

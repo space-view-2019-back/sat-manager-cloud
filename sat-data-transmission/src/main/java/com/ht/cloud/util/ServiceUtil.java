@@ -2,6 +2,8 @@ package com.ht.cloud.util;
 
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -73,12 +75,14 @@ public class ServiceUtil {
     @Autowired
     public IBFtpConfigService ftpConfigService;
     
-    public  ExecutorService newSingleThreadPool = Executors.newSingleThreadExecutor();
-    
+    public Map<Long,ExecutorService> newSingleThreadPoolMap = new HashMap<>();
 
     @PostConstruct
     public void init() {
         serviceUtil = this;
+        satelliteService.list().forEach(item->{
+            newSingleThreadPoolMap.put(item.getId(),Executors.newSingleThreadExecutor());
+        });
     }
 
     public static IRedisService getRedisService() {
@@ -86,7 +90,7 @@ public class ServiceUtil {
     }
     
     public static String getRootPath() {
-        return  File.separator+"sat_data"+ File.separator;
+       return  File.separator+"sat_data"+ File.separator;
     }
     
 }
