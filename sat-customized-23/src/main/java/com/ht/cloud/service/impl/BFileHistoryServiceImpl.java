@@ -235,6 +235,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 redisService.set(redisLockKey, 1, 60 * 30);
                 List<BFileHistory> fileList = fileHistoryService.lambdaQuery().eq(BFileHistory::getType, fileEnum.getType())
                         .eq(BFileHistory::getStatus, fileEnum.getHandleStatus())
+                        .in(BFileHistory::getSatelliteCatlogNum, ServiceUtil.serviceUtil.enumerateService.getSatelliteList().stream().map(item->item.getId().toString()).collect(Collectors.toSet()))
                         .eq(BFileHistory::getType, fileEnum.getType()).list();
                 if (CollectionUtil.isEmpty(fileList)) {
                     redisService.del(redisLockKey);
