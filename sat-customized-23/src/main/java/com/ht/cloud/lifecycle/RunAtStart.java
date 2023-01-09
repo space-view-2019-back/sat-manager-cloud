@@ -69,7 +69,7 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         CacheUtil.initCache();
-//        NettyClientFactory.startTcpClient();
+        NettyClientFactory.startTcpClient();
     }
 
     /**
