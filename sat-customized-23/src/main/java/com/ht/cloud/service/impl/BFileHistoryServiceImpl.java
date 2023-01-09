@@ -282,7 +282,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         try{
             HttpUtil.requestByGateway(HttpUtil.RequestType.POST_JSON,satellite.getDatNotifyUrl(),body,String.class);
         }catch (Exception e){
-            log.info("推送失败");
+            log.info("推送失败",e);
         }
         fileHistory.setStatus(fileHistory.getStatus() + 1);
         fileHistory.setUpdateTime(LocalDateTime.now());
