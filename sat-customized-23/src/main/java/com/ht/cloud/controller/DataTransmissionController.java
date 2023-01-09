@@ -336,7 +336,7 @@ public class DataTransmissionController {
             if(isQx01){
                 podTimes = this.getPodTimes(posFile);
             }else{
-                podTimes =  new LocalDateTime[]{scheduledEndTime,scheduledStartTime};
+                podTimes =  new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
             }
         } catch (Exception e) {
             log.error("定位数据时间获取失败", e);
@@ -370,7 +370,7 @@ public class DataTransmissionController {
             if(isQx01){
                 occTimes = this.getOccTimes(posFile);
             }else{
-                occTimes = new LocalDateTime[]{scheduledEndTime,scheduledStartTime};
+                occTimes = new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
             }
         } catch (Exception e) {
             log.error("科学数据时间获取失败", e);
@@ -403,7 +403,7 @@ public class DataTransmissionController {
         /* 生成从CAN中提取的密度参数 */
         if(!isQx01){
             int mdQQ = 100;
-            long mdDuration = Duration.between(scheduledEndTime,scheduledStartTime).getSeconds();
+            long mdDuration = Duration.between(scheduledStartTime,scheduledEndTime).getSeconds();
             String newMdName = String.format("gnosLv0_%s_MD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
                     DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), mdDuration, station.getEnName(), mdQQ,curPeriodNum);
             File mdFile = new File(outputFolderPath + "CAN数据.dat");
