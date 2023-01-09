@@ -25,9 +25,11 @@
         <module>sat-image-processor</module>
         <module>sat-orekit</module>
         <module>sat-data-monitor</module>
+        <module>sat-data-forward</module>
         <module>xxl-job-admin</module>
         <module>xxl-job-core</module>
         <module>xxl-job-executor</module>
+        <module>sat-ait</module>
     </modules>
 
     <parent>
@@ -45,7 +47,7 @@
         <spring-cloud.version>Hoxton.SR5</spring-cloud.version>
         <spring-cloud-alibaba.version>2.2.0.RELEASE</spring-cloud-alibaba.version>
         <druid.version>1.2.4</druid.version>
-        <hutool.version>5.7.5</hutool.version>
+        <hutool.version>5.7.19</hutool.version>
         <postgresql-connector.version>42.2.14</postgresql-connector.version>
         <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>
         <dynamic-datasource.version>3.5.0</dynamic-datasource.version>
@@ -165,6 +167,13 @@
             <artifactId>aviator</artifactId>
             <version>${aviator.version}</version>
         </dependency>
+        <!-- Sa-Token 整合 jwt -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-jwt</artifactId>
+            <version>${sa-token.version}</version>
+        </dependency>
+
     </dependencies>
 
     <dependencyManagement>
