@@ -340,6 +340,7 @@ public class DataTransmissionController {
             }
         } catch (Exception e) {
             log.error("定位数据时间获取失败", e);
+            podTimes =  new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
         }
         if (podTimes[0] != null) {
             podStartTime = podTimes[0];
@@ -374,6 +375,7 @@ public class DataTransmissionController {
             }
         } catch (Exception e) {
             log.error("科学数据时间获取失败", e);
+            occTimes = new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
         }
         if (occTimes[0] != null) {
             occStartTime = occTimes[0];
@@ -427,11 +429,7 @@ public class DataTransmissionController {
         } catch (IOException e) {
             e.printStackTrace();
         }
-        if (canFile.exists()) {
-            canFile.delete();
-        }
         files.add(tmxxFile);
-
         try {
             this.generateDataMetaInfoFile(transmissionTask, station, files);
         } catch (Exception e) {
