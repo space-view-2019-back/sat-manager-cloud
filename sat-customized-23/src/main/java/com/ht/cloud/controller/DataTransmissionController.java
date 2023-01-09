@@ -369,7 +369,7 @@ public class DataTransmissionController {
         LocalDateTime[] occTimes = new LocalDateTime[0];
         try {
             if(isQx01){
-                occTimes = this.getOccTimes(posFile);
+                occTimes = this.getOccTimes(occFile);
             }else{
                 occTimes = new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
             }
