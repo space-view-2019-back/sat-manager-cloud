@@ -2,12 +2,15 @@ package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.extra.ssh.Sftp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
@@ -16,6 +19,7 @@ import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
+import com.ht.cloud.thread.SftpMonitor;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
@@ -28,6 +32,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -79,11 +84,13 @@ public class RunAtStart implements ApplicationRunner {
         historyService.clearFtpFileLock();
     }
 
+
     private void initHandleQueue() {
         Map<Object, Object> handleQueueMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE);
         if (CollectionUtil.isNotEmpty(handleQueueMap)) {
             handleQueueMap.values().forEach(queueVal -> {
-                ServiceUtil.serviceUtil.newSingleThreadPool.execute(new DataHandleThread(JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class)));
+                DataHandleInfo handleInfo =  JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class);
+                ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(handleInfo.getHandleConfig().getSatelliteId()).execute(new DataHandleThread(JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class)));
             });
         }
     }
@@ -102,12 +109,12 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, satIdBDataTransmissionFrameConfigsMap);
     }
 
-//    @Scheduled(cron = "0/30 * * * * ?")
+    @Scheduled(cron = "0/30 * * * * ?")
     public void scanFtpFile() {
         historyService.scanFtpFile();
     }
 
-    @Scheduled(cron = "0 0/1 * * * ?")
+    @Scheduled(cron = "0/30 * * * * ?")
     public void scanObsFile() {
         List<ObsObject> obsObjList = HWOBSUtil.listObjects("data-transmission-raw-data");
         obsObjList.sort(Comparator.comparing(a -> a.getMetadata().getLastModified()));
@@ -117,7 +124,13 @@ public class RunAtStart implements ApplicationRunner {
             if (obsObjInfo.length < 2) {
                 continue;
             }
+            boolean needAnalysis = true;
             String datName = obsObjInfo[1], satName = obsObjInfo[0].toUpperCase();
+            if(SystemGlobalConstant.LIVE.equals(satName)){
+                needAnalysis = true;
+                datName = obsObjInfo[2];
+                satName = obsObjInfo[1].toUpperCase();
+            }
             if (!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")
                 && !datName.matches(".*.R0.dat")) {
                 continue;
@@ -135,7 +148,7 @@ public class RunAtStart implements ApplicationRunner {
             if (CollectionUtil.isNotEmpty(querySatList)) {
                 BSatellite satInfo = querySatList.get(0);
                 try {
-                    generateDataTask(satInfo, obsObject, datName);
+                    generateDataTask(needAnalysis,satInfo, obsObject, datName);
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                 }
@@ -144,7 +157,7 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void generateDataTask(BSatellite satellite, ObsObject obsObject, String fileName) {
+    private void generateDataTask(boolean needAnalysis,BSatellite satellite, ObsObject obsObject, String fileName) {
         String[] fileInfo = fileName.split("_");
         BStation station = null;
         LocalDateTime start = null, end = null;
@@ -220,12 +233,17 @@ public class RunAtStart implements ApplicationRunner {
             data.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
             data.setSatelliteId(curTask.getSatelliteId());
             taskDataService.save(data);
-            ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.WAITING);
-            log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
-            TaskDataHandleTypeDTO dataTransCfg = dbHandleTypes.get(0);
-            dataTransCfg.setName(dataTransCfg.getName() + "_自动");
-            dataTransCfg.setSelected(Arrays.asList(data.getId()));
-            dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(), data.getId(), dbHandleTypes));
+            if(!needAnalysis){
+                log.info("实时数传{}，无序再次解析",fileName);
+                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.HANDLE_SUCCESS);
+            }else{
+                ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.WAITING);
+                log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
+                TaskDataHandleTypeDTO dataTransCfg = dbHandleTypes.get(0);
+                dataTransCfg.setName(dataTransCfg.getName() + "_自动");
+                dataTransCfg.setSelected(Arrays.asList(data.getId()));
+                dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(), data.getId(),satellite.getId(), dbHandleTypes));
+            }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }

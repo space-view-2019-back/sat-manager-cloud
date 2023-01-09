@@ -126,7 +126,7 @@ public class RunAtStart implements ApplicationRunner {
             if (transDataList.get(dataList.size() - 1).isEndNotification()) {
                 redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satId.toString());
             }
-            log.info(">>>>正在通知MQ处理实时数传..{}条", operateSize);
+            log.info("{} >>>>正在通知MQ处理实时数传..{}条",satId, operateSize);
             ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satId.toString()), transDataList);
             redisService.ltrim(redisKey, operateSize);
         }
@@ -277,8 +277,7 @@ public class RunAtStart implements ApplicationRunner {
         List<BProviderTcp> receiveTelemetryList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, false);
         List<BProviderTcp> receiveDataTransList =
-                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false).stream().filter(e -> e.getSatelliteId() != 8L)
-                        .collect(Collectors.toList());;
+                providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false);
         runNettyClient(receiveTelemetryList,true);
         runNettyClient(sendInstructionlist,false);
         runNettyClient(receiveDataTransList,false);

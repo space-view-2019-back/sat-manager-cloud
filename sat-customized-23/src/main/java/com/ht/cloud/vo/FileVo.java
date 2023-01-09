@@ -1,10 +1,14 @@
  package com.ht.cloud.vo;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
-@Data
+ @Data
  @EqualsAndHashCode(callSuper = false)
+@AllArgsConstructor
+@NoArgsConstructor
  public class FileVo {
     
     private String fileName;

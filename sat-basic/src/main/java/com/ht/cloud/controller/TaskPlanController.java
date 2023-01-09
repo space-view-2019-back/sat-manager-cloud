@@ -136,9 +136,9 @@ public class TaskPlanController {
             }
             /* 将计划加入返回结果中 */
             dataTransmissionTaskService.queryTelemetryPlan(queryWrapper).forEach(item -> {
-                item.setStation(stationService.getStation(item.getStationId()));
                 /* 有地面站的同时设置地面站运营商信息 */
                 if (null != item.getStationId()) {
+                    item.setStation(stationService.getStation(item.getStationId()));
                     Object providerJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_TASK_STATION_PROVIDER, item.getStationId().toString());
                     try {
                         item.setProvider(JacksonUtil.parseObject(providerJson.toString(), BProvider.class));

@@ -2,6 +2,9 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.entity.BTle;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +16,10 @@ import com.ht.cloud.entity.BTle;
  */
 public interface BTleMapper extends BaseMapper<BTle> {
 
+    @Select("<script> select max(id) from b_tle where " +
+            "satellite_id in" +
+            "<foreach collection='satelliteId' item='id' open='(' separator=',' close=')'> #{id} </foreach>" +
+            "group by satellite_id" +
+            "</script> ")
+    List<Long> getLastTle(List<Long> satelliteId);
 }

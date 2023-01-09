@@ -27,6 +27,12 @@ public class TaskDataHandleDTO {
      * 数据Id
      */
     private Long dataId;
+
+
+    /**
+     * 卫星ID,用于区分队列
+     */
+    private Long satelliteId;
     
     /**
      * 操作详情

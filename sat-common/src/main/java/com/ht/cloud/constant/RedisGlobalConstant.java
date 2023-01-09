@@ -378,7 +378,7 @@ public class RedisGlobalConstant {
     /**
      * 文件名缓存
      */
-    public static String HASH_SMC_FTP_FILE_TIME = "SMC:CUSTOMIZED23:FTP_FILE_TIME";
+    public static String STRING_SMC_FTP_FILE_TIME = "SMC:CUSTOMIZED23:FTP_FILE_TIME:%S";
 
     /**
      * 文件更新时间缓存

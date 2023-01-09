@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -49,22 +50,40 @@ public class PlanAndStatusController {
     @Autowired
     private IBTleService ibTleService;
     @Autowired
+    private IDEnumerateService enumerateService;
+    @Autowired
     private IDCustomizedEnumerate23Service idCustomizedEnumerate23Service;
+
     @Autowired
     private IRSatelliteStationService satelliteStationService;
 
+
+    private CommonResponse<String> checkSatelliteIds(Long ... satelliteIds){
+        if(ArrayUtil.isEmpty(satelliteIds)){
+            return CommonResponse.error("卫星ID不能为空");
+        }
+        Map<Long,BSatellite> satelliteMap = enumerateService.getSatelliteMap();
+        for (Long satId: satelliteIds) {
+            if(ObjectUtil.isNull(satelliteMap.get(satId))){
+                return CommonResponse.error(String.format("暂无卫星【%s】的权限",satId));
+            }
+        }
+        return CommonResponse.success();
+    }
 
     /**
      * 轨道查询返回两行数6.3.1  √
      */
     @RequestMapping("/queryTle")
     public CommonResponse<List<BTle>> queryListByPaging(Long[] satelliteIds) {
-        List<BTle> tleList = new ArrayList<>();
-        for (Long satelliteId : satelliteIds) {
-            List<BTle> tle = ibTleService.lambdaQuery().eq(BTle::getSatelliteId, satelliteId).orderByDesc(BTle::getInsertTime).last("limit 1 offset 0").list();
-            tleList.addAll(tle);
+        CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
-        tleList.stream().sorted(Comparator.comparing(BTle::getSatelliteId)).collect(Collectors.toList());
+        List<Long> satelliteIdList = Arrays.asList(satelliteIds);
+        List<Long>  lastIdList =  ibTleService.getLastTle(satelliteIdList);
+
+        List<BTle> tleList = ibTleService.lambdaQuery().in(BTle::getId,lastIdList).orderByDesc(BTle::getInsertTime).list();
         return CommonResponse.success(tleList);
     }
 
@@ -75,124 +94,127 @@ public class PlanAndStatusController {
      */
     @RequestMapping("/querySatStatus")
     public CommonResponse<Map<String, Map<String, Object>>> querySatStatus(Long[] satelliteIds) {
-        if (ArrayUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.validateError("请输入卫星ID");
+        CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
-        //目前只让查QX
-        satelliteIds = Arrays.asList(8L).toArray(new Long[1]);
         Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         Map<Long, List<DCustomizedEnumerate23>> enumConfigMap = idCustomizedEnumerate23Service.lambdaQuery().in(DCustomizedEnumerate23::getSatelliteId, satelliteIds).list().stream().collect(Collectors.groupingBy(DCustomizedEnumerate23::getSatelliteId));
         Map<String, Map<String, Object>> queryMap = new HashMap<>();
         satelliteMap.forEach((satId, configDetailList) -> {
             Map<String, Object> map = new HashMap<>();
-            enumConfigMap.get(satId).forEach(configDetail -> {
-                List<Long> ids = StrUtil.split(configDetail.getValue(), ",").stream().map(item -> Long.valueOf(item.trim())).collect(Collectors.toList());
-                switch (configDetail.getLabel()) {
-                    case "BatteryStatus":
-                        for (Long id : ids) {
-                            BParam param = new BParam();
-                            BParamData paramData = new BParamData();
-                            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
-                            Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
-                            if (null != paramObj) {
-                                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+            List<DCustomizedEnumerate23> enumsList = enumConfigMap.get(satId);
+            if(CollectionUtil.isNotEmpty(enumsList)){
+                enumsList.forEach(configDetail -> {
+                    List<Long> ids = StrUtil.split(configDetail.getValue(), ",").stream().map(item -> Long.valueOf(item.trim())).collect(Collectors.toList());
+                    String switchType = configDetail.getLabel().replaceAll(String.valueOf(satId),StrUtil.EMPTY);
+                    switch (switchType) {
+                        case "BatteryStatus":
+                            for (Long id : ids) {
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                    Double paramValue = paramData.getParamValue();
+                                    if (null != paramValue) {
+                                        Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
+                                        map.put("蓄电池状态", deep);
+                                    } else {
+                                        map.put("蓄电池状态", "无数据");
+                                    }
+                                }
                             }
-                            if (null != paramDataObj) {
-                                paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
-                                Double paramValue = paramData.getParamValue();
-                                if (null != paramValue) {
-                                    Double deep = (param.getMaxValue() - paramValue) / param.getMaxValue();
-                                    map.put("蓄电池状态", deep);
+                            break;
+                        case "DataTransmissionStatus":
+                            Double record = 0.0;
+                            Double playback = 0.0;
+                            Double total = 65535.0;
+                            for (Long id : ids) {
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                }
+                                if (null != param.getParaName() && null != paramData.getParamValue()) {
+                                    if (param.getParaName().equals("固存回放地址")) {
+                                        playback = paramData.getParamValue();
+                                    } else if (param.getParaName().equals("固存记录地址")) {
+                                        record = paramData.getParamValue();
+                                    }
+                                }
+                            }
+                            Double dataTransmissionStatus = 0.0;
+                            if (null != record && null != playback) {
+                                if (record >= playback) {
+                                    dataTransmissionStatus = (playback - record) / total;
+                                    map.put("数传固存状态", dataTransmissionStatus);
                                 } else {
-                                    map.put("蓄电池状态", "无数据");
+                                    dataTransmissionStatus = ((record + 1) + (total - playback)) / total;
+                                    map.put("数传固存状态", dataTransmissionStatus);
                                 }
                             }
-                        }
-                        break;
-                    case "DataTransmissionStatus":
-                        Double record = 0.0;
-                        Double playback = 0.0;
-                        Double total = 65535.0;
-                        for (Long id : ids) {
-                            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
-                            Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
-                            BParam param = new BParam();
-                            BParamData paramData = new BParamData();
-                            if (null != paramObj) {
-                                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-                            }
-                            if (null != paramDataObj) {
-                                paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
-                            }
-                            if (null != param.getParaName() && null != paramData.getParamValue()) {
-                                if (param.getParaName().equals("固存回放地址")) {
-                                    playback = paramData.getParamValue();
-                                } else if (param.getParaName().equals("固存记录地址")) {
-                                    record = paramData.getParamValue();
+                            break;
+                        case "StartPointPosition":
+                            String[] arr = {"未知", "未知"};
+                            String latitude = "";
+                            String longitude = "";
+                            for (Long id : ids) {
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != paramDataObj) {
+                                    paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                                }
+                                if ("星下点地理纬度".equals(param.getParaName())) {
+                                    latitude = paramData.getParamValueDetail();
+                                } else if ("星下点地理经度".equals(param.getParaName())) {
+                                    longitude = paramData.getParamValueDetail();
                                 }
                             }
-                        }
-                        Double dataTransmissionStatus = 0.0;
-                        if (null != record && null != playback) {
-                            if (record >= playback) {
-                                dataTransmissionStatus = (playback - record) / total;
-                                map.put("数传固存状态", dataTransmissionStatus);
-                            } else {
-                                dataTransmissionStatus = ((record + 1) + (total - playback)) / total;
-                                map.put("数传固存状态", dataTransmissionStatus);
+                            if (null != latitude && !"".equals(latitude)) {
+                                arr[0] = latitude;
                             }
-                        }
-                        break;
-                    case "StartPointPosition":
-                        String[] arr = {"未知", "未知"};
-                        String latitude = "";
-                        String longitude = "";
-                        for (Long id : ids) {
-                            BParam param = new BParam();
-                            BParamData paramData = new BParamData();
-                            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
-                            Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
-                            if (null != paramObj) {
-                                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                            if (null != longitude && !"".equals(longitude)) {
+                                arr[1] = longitude;
                             }
-                            if (null != paramDataObj) {
-                                paramData = JacksonUtil.parseObject(paramDataObj.toString(), BParamData.class);
+                            map.put("星下点位置", arr);
+                            break;
+                        case "SatelliteAttitude":
+                        case "LightConditions":
+                            for (Long id : ids) {
+                                BParam param = new BParam();
+                                BParamData paramData = new BParamData();
+                                Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
+                                Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
+                                if (null != paramObj) {
+                                    param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
+                                }
+                                if (null != obj) {
+                                    paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
+                                }
+                                if (null != param && null != paramData) {
+                                    map.put(param.getParaName(), paramData.getParamValueDetail());
+                                }
                             }
-                            if ("星下点地理纬度".equals(param.getParaName())) {
-                                latitude = paramData.getParamValueDetail();
-                            } else if ("星下点地理经度".equals(param.getParaName())) {
-                                longitude = paramData.getParamValueDetail();
-                            }
-                        }
-                        if (null != latitude && !"".equals(latitude)) {
-                            arr[0] = latitude;
-                        }
-                        if (null != longitude && !"".equals(longitude)) {
-                            arr[1] = longitude;
-                        }
-                        map.put("星下点位置", arr);
-                        break;
-                    case "SatelliteAttitude":
-                    case "LightConditions":
-                        for (Long id : ids) {
-                            BParam param = new BParam();
-                            BParamData paramData = new BParamData();
-                            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
-                            Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
-                            if (null != paramObj) {
-                                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-                            }
-                            if (null != obj) {
-                                paramData = JacksonUtil.parseObject(obj.toString(), BParamData.class);
-                            }
-                            if (null != param && null != paramData) {
-                                map.put(param.getParaName(), paramData.getParamValueDetail());
-                            }
-                        }
-                        break;
-                }
-            });
-            queryMap.put(satelliteMap.get(satId).getCnName(), map);
+                            break;
+                    }
+                });
+                queryMap.put(satelliteMap.get(satId).getCnName(), map);
+            }
         });
         return CommonResponse.success(queryMap);
     }
@@ -202,11 +224,11 @@ public class PlanAndStatusController {
      */
     @RequestMapping("receiveTask")
     public CommonResponse<Map<Long, List<BDataTransmissionTask>>> receiveTask(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
-        if (ArrayUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.validateError("请输入卫星ID");
+        CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
-        satelliteIds = Arrays.asList(8L).toArray(new Long[1]);
         if (StrUtil.isBlank(startTime) || StrUtil.isBlank(endTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
@@ -216,10 +238,7 @@ public class PlanAndStatusController {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
         Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
-        Map<Long, BStation> stationMap = getStationInfo(satelliteIds, stationIds);
-        if(CollectionUtil.isEmpty(stationMap)){
-            return CommonResponse.success();
-        }
+
         List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getActualStartTime, BDataTransmissionTask::getActualEndTime, BDataTransmissionTask::getScheduledStartTime, BDataTransmissionTask::getScheduledEndTime)
                 .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
@@ -227,6 +246,10 @@ public class PlanAndStatusController {
                 .le(BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
                 .ge(BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime))
                 .orderByAsc(BDataTransmissionTask::getScheduledStartTime).list();
+        if(CollectionUtil.isEmpty(dataTransmissionTasks)){
+            return CommonResponse.success();
+        }
+        Map<Long, BStation> stationMap  = getStationInfo(dataTransmissionTasks);
         dataTransmissionTasks.forEach(task -> {
             task.setSatellite(satelliteMap.get(task.getSatelliteId()));
             BStation station = stationMap.get(task.getStationId());
@@ -243,14 +266,9 @@ public class PlanAndStatusController {
         return CommonResponse.success(dataTransmissionTasks.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getId)));
     }
 
-    private Map<Long, BStation> getStationInfo(Long[] satelliteIds, Long[] stationIds) {
-        List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
-                .in(RSatelliteStation::getSatelliteId, satelliteIds)
-                .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
-       if(CollectionUtil.isEmpty(queryStaList)){
-           return null;
-       }
-       return stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+    private Map<Long, BStation> getStationInfo(List<BDataTransmissionTask> dataTransmissionTasks) {
+
+       return stationService.lambdaQuery().select(BStation::getId, BStation::getName,BStation::getLongitude, BStation::getAltitude, BStation::getLatitude).in(BStation::getId,dataTransmissionTasks.stream().map(item->item.getStationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
     }
 
     /**
@@ -263,11 +281,11 @@ public class PlanAndStatusController {
      */
     @RequestMapping("/stationReceivePlanStatisticsInfo")
     public CommonResponse<Map<String, List<ReceiveInfos>>> stationReceivePlanStatisticsInfo(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
-        if (ArrayUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.validateError("请输入卫星ID");
+        CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
-        satelliteIds = Arrays.asList(8L).toArray(new Long[1]);
         if (StrUtil.isBlank(startTime) || StrUtil.isBlank(endTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
@@ -275,10 +293,6 @@ public class PlanAndStatusController {
         LocalDateTime scheduledEndTime = DateUtil.parseLocalDateTime(endTime);
         if (ObjectUtil.isEmpty(scheduledStartTime) || ObjectUtil.isEmpty(scheduledEndTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
-        }
-        Map<Long, BStation> stationMap = getStationInfo(satelliteIds, stationIds);
-        if(CollectionUtil.isEmpty(stationMap)){
-            return CommonResponse.success();
         }
         List<BDataTransmissionTask> dataTaskList = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getDatFileParseFlag)
@@ -288,9 +302,13 @@ public class PlanAndStatusController {
                 .ge(BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
                 .isNotNull(BDataTransmissionTask::getStationId)
                 .list();
-        Map<String, List<ReceiveInfos>> receiveInfosMap = new HashMap<>();
+        if(CollectionUtil.isEmpty(dataTaskList)){
+            return CommonResponse.success();
+        }
+        Map<Long, BStation> stationMap = getStationInfo(dataTaskList);
+        Map<String, ReceiveInfos> receiveMap = new HashMap<>();
         stationMap.forEach((staId, staInfo) -> {
-            receiveInfosMap.put(staInfo.getName(), Arrays.asList(new ReceiveInfos(staInfo.getName())));
+            receiveMap.put(staInfo.getName(), new ReceiveInfos(staInfo.getName()));
         });
         //先按卫星分组
         Map<Long, List<BDataTransmissionTask>> satTaskMap = dataTaskList.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getSatelliteId));
@@ -298,30 +316,27 @@ public class PlanAndStatusController {
             //再按照地面分组
             Map<Long, List<BDataTransmissionTask>> staTaskMap = satTaskList.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getStationId));
             staTaskMap.forEach((staId, staTaskList) -> {
-                AtomicInteger passedCount = new AtomicInteger(0), remainedCount = new AtomicInteger(0);
+                BStation station = stationMap.get(staId);
+                if(ObjectUtil.isEmpty(station)){
+                    return;
+                }
+                ReceiveInfos receiveInfos = receiveMap.get(station.getName());
                 staTaskList.forEach(taskInfo -> {
                     int flag = taskInfo.getDatFileParseFlag().intValue();
                     switch (flag) {
                         case 0:
                         case 1:
-                            remainedCount.getAndIncrement();
+                            receiveInfos.setRemainedCount(receiveInfos.getRemainedCount()+1);
                             break;
                         case 2:
                         case 3:
-                            passedCount.getAndIncrement();
+                            receiveInfos.setPassedCount(receiveInfos.getPassedCount()+1);
                             break;
-                    }
-                    BStation station = stationMap.get(staId);
-                    if (ObjectUtil.isNotEmpty(station)) {
-                        ReceiveInfos receiveInfos = receiveInfosMap.get(station.getName()).get(0);
-                        receiveInfos.setTotalCount(staTaskList.size());
-                        receiveInfos.setPassedCount(passedCount.get());
-                        receiveInfos.setRemainedCount(remainedCount.get());
                     }
                 });
             });
         });
-        return CommonResponse.success(receiveInfosMap);
+        return CommonResponse.success(receiveMap.values().stream().collect(Collectors.groupingBy(ReceiveInfos::getStationName)));
     }
 
     /**
@@ -330,8 +345,9 @@ public class PlanAndStatusController {
     @RequestMapping("/urgentTask")
     public CommonResponse urgentTask(String missionDemands) {
         MissionDemands demands = JacksonUtil.parseObject(missionDemands, MissionDemands.class);
-        if (null == demands.getSatelliteId()) {
-            return CommonResponse.validateError("请指定卫星id");
+        CommonResponse<String> checkRet = checkSatelliteIds(demands.getSatelliteId());
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
         BUrgentTask bUrgentTask = new BUrgentTask();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -379,11 +395,11 @@ public class PlanAndStatusController {
      */
     @RequestMapping("/stationStatus")
     public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] satelliteIds, Long[] stationIds) {
-        if (ArrayUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.validateError("请输入卫星ID");
+        CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        if(!checkRet.isStatus()){
+            return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
-        satelliteIds = Arrays.asList(8L).toArray(new Long[1]);
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();

@@ -107,4 +107,12 @@ public class RocketMQGlobalConstant {
     public static final String TOPIC_DATA_TRANSMISSION_MSG = "topic_data_transmission_msg_";
     public static final String CONSUMER_DATA_TRANSMISSION_MSG_GROUP = "consumer_data_transmission_msg_group_";
 
+
+    /**
+     * 虚拟信道消息推送渠道号
+     * 推送内容： ChannelDatPushInfo
+     */
+    public static final String TOPIC_CHANNEL_DATA_MSG = "topic_channel_data_msg_";
+    public static final String CONSUMER_CHANNEL_DATA_MSG_GROUP = "consumer_channel_data_msg_group_";
+
 }

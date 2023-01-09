@@ -1,8 +1,12 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTaskData;
 import com.ht.cloud.enums.TaskDataStatusEnum;
+
+import java.io.File;
 
 /**
  * <p>
@@ -21,4 +25,6 @@ public interface IBTaskDataService extends IService<BTaskData> {
     void removeTaskData(Long id);
     
     void updateGroupId(Long id,Long groupId);
+
+    void pushChannelDat(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles);
 }
