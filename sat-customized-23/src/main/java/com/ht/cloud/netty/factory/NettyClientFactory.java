@@ -20,7 +20,7 @@ public class NettyClientFactory {
         List<BProviderTcp> tcpList = ServiceUtil.serviceUtil.providerTcpService.lambdaQuery()
                 .eq(BProviderTcp::getName, "23所数传正式")
                 .eq(BProviderTcp::getSatelliteId, 8L)
-                .eq(BProviderTcp::getIsTest, isTestMode)
+                .eq(BProviderTcp::getIsTest, "1".equals(isTestMode))
                 .list();
         tcpList.forEach(tcp -> new BaseClient(tcp).connect());
     }
