@@ -98,7 +98,7 @@ public class ChannelDataMsgConsumer {
         }
         pushInfo.getPushPathList().forEach(url->{
             log.info("开始下载》》》 {}",url);
-            HttpUtil.downloadFile(url,new File(outputFolder+ FileUtil.getName(url)));
+            HttpUtil.downloadFile(url,new File(outputFolderPath+ FileUtil.getName(url)));
         });
         log.info("下载完成，调用虚拟信道处理服务");
         dataTransmissionController.changeNameAndNotify(pushInfo.getSatelliteId(),pushInfo.getTaskId());
