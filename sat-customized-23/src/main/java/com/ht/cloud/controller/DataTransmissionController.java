@@ -311,7 +311,7 @@ public class DataTransmissionController {
     private static String QX01="QX01";
     private void channelHandle(String outputFolderPath,BSatellite pathSatellite,BDataTransmissionTask transmissionTask,BStation station){
         String curPeriodNum = StrUtil.EMPTY;
-        boolean isQx01 = !pathSatellite.getEnName().equals(QX01);
+        boolean isQx01 = pathSatellite.getEnName().equals(QX01);
         if(!isQx01){
             curPeriodNum = "."+String.format("%04d",ObjectUtil.isNotNull(transmissionTask.getPeriodNum())?transmissionTask.getPeriodNum():1);
         }
@@ -333,7 +333,11 @@ public class DataTransmissionController {
         File posFile = new File(outputFolderPath + "定位数据.dat");
         LocalDateTime[] podTimes = new LocalDateTime[0];
         try {
-            podTimes = this.getPodTimes(posFile);
+            if(isQx01){
+                podTimes = this.getPodTimes(posFile);
+            }else{
+                podTimes =  new LocalDateTime[]{scheduledEndTime,scheduledStartTime};
+            }
         } catch (Exception e) {
             log.error("定位数据时间获取失败", e);
         }
@@ -363,7 +367,11 @@ public class DataTransmissionController {
         File occFile = new File(outputFolderPath + "科学数据.dat");
         LocalDateTime[] occTimes = new LocalDateTime[0];
         try {
-            occTimes = this.getOccTimes(occFile);
+            if(isQx01){
+                occTimes = this.getOccTimes(posFile);
+            }else{
+                occTimes = new LocalDateTime[]{scheduledEndTime,scheduledStartTime};
+            }
         } catch (Exception e) {
             log.error("科学数据时间获取失败", e);
         }
@@ -395,7 +403,7 @@ public class DataTransmissionController {
         /* 生成从CAN中提取的密度参数 */
         if(!isQx01){
             int mdQQ = 100;
-            long mdDuration = Duration.between(scheduledStartTime, scheduledEndTime).getSeconds();
+            long mdDuration = Duration.between(scheduledEndTime,scheduledStartTime).getSeconds();
             String newMdName = String.format("gnosLv0_%s_MD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
                     DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), mdDuration, station.getEnName(), mdQQ,curPeriodNum);
             File mdFile = new File(outputFolderPath + "CAN数据.dat");
@@ -419,8 +427,8 @@ public class DataTransmissionController {
         } catch (IOException e) {
             e.printStackTrace();
         }
-        if (tmxxFile.exists()) {
-            tmxxFile.delete();
+        if (canFile.exists()) {
+            canFile.delete();
         }
         files.add(tmxxFile);
 
@@ -445,7 +453,9 @@ public class DataTransmissionController {
             log.error("发送TMxx文件到达通知失败");
         }
         try {
-            this.sendMdArriveMsg(newMdFile);
+            if(!isQx01){
+                this.sendMdArriveMsg(newMdFile);
+            }
         } catch (Exception e) {
             log.error("发送MD文件到达通知失败");
         }
