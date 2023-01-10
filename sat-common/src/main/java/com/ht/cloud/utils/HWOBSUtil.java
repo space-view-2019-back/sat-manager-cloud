@@ -184,6 +184,49 @@ public class HWOBSUtil {
         }
     }
 
+
+    public static OBSResult multipartUploadByFileName(String bucketName, String bucketFilePath, File file) {
+        if(bucketFilePath.substring(0,1).equals("/")){
+            bucketFilePath = bucketFilePath.substring(1);
+        }
+        if(bucketFilePath.substring(bucketFilePath.length()-1,bucketFilePath.length()).equals("/")){
+            bucketFilePath = bucketFilePath.substring(0,bucketFilePath.length()-1);
+        }
+        String fileName = file.getName();
+        bucketFilePath = bucketFilePath +"/"+fileName;
+        log.info("OBS服务：文件开始分段上传...(桶名称{}，路径：{}，上传文件名：{})", bucketName, bucketFilePath, fileName);
+        try {
+            /* 初始化分段上传任务 */
+            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest();
+            request.setBucketName(bucketName);
+            request.setObjectKey(bucketFilePath);
+            request.setAcl(AccessControlList.REST_CANNED_PUBLIC_READ);
+            InitiateMultipartUploadResult result = obsClient.initiateMultipartUpload(request);
+
+            /* 开始上传段 */
+            UploadPartResult uploadPartResult = obsClient.uploadPart(bucketName, bucketFilePath, result.getUploadId(), 1, new FileInputStream(file));
+
+            /* 合并段 */
+            CompleteMultipartUploadRequest completeMultipartUploadRequest = new CompleteMultipartUploadRequest();
+            completeMultipartUploadRequest.setBucketName(bucketName);
+            completeMultipartUploadRequest.setObjectKey(bucketFilePath);
+            completeMultipartUploadRequest.setUploadId(result.getUploadId());
+            PartEtag partEtag = new PartEtag();
+            partEtag.setPartNumber(uploadPartResult.getPartNumber());
+            partEtag.setEtag(uploadPartResult.getEtag());
+            completeMultipartUploadRequest.getPartEtag().add(partEtag);
+            obsClient.completeMultipartUpload(completeMultipartUploadRequest);
+
+            String objectUrl = HWOBSUtil.getObjectUrl(bucketName, bucketFilePath);
+            log.info("OBS服务：文件分段上传成功！（桶名称{}，路径：{}，上传文件名：{}）", bucketName, bucketFilePath, fileName);
+            return OBSResult.success(bucketName, bucketFilePath, objectUrl);
+        } catch (ObsException e) {
+            return OBSResult.error(bucketName, bucketFilePath, e);
+        } catch (FileNotFoundException e) {
+            return OBSResult.error(bucketName, bucketFilePath, "找不到进行分段上传的文件" + file.getAbsolutePath());
+        }
+    }
+
     /**
      * 断点续传下载
      */

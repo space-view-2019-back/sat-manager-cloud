@@ -8,6 +8,7 @@ import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -70,14 +71,16 @@ public class FtpFileController {
 
         log.info("{} 推送至数传文件缓存FTP，等待解析完成", pathSatellite.getCnName());
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.DAT_CACHE_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-        String fileDomain = ServiceUtil.serviceUtil.enumerateService.getByLabel("FILE_SER_HOST").getValue();
-        Sftp ftp =  new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+//        String fileDomain = ServiceUtil.serviceUtil.enumerateService.getByLabel("FILE_SER_HOST").getValue();
+//        Sftp ftp =  new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
         String ftpPath = String.format("%s/%s", ftpConfig.getUploadPath() + "/dat", pathSatellite.getEnName());
-        ftp.mkDirs(ftpPath);
+//        ftp.mkDirs(ftpPath);
         String pushPath = ftpPath + "/" + datFile.getName();
-        ftp.put(datFile.getPath(), pushPath, new SftpMonitor(datFile.length(), datFile.getName()), Sftp.Mode.APPEND);
-        ftp.close();
-        String body = JacksonUtil.toJsonString(new ChannelDatPushInfo(Arrays.asList(String.format("%s%s", fileDomain, pushPath)), pathSatellite.getEnName(), LocalDateTime.now(), pathSatellite.getId()));
+//        ftp.put(datFile.getPath(), pushPath, new SftpMonitor(datFile.length(), datFile.getName()), Sftp.Mode.APPEND);
+//        ftp.close();
+        String retUrl =  HWOBSUtil.multipartUploadByFileName("qxsj-temp",pushPath,datFile).getObjectUrl();
+//        String body = JacksonUtil.toJsonString(new ChannelDatPushInfo(Arrays.asList(String.format("%s%s", fileDomain, pushPath)), pathSatellite.getEnName(), LocalDateTime.now(), pathSatellite.getId()));
+        String body = JacksonUtil.toJsonString(new ChannelDatPushInfo(Arrays.asList(retUrl), pathSatellite.getEnName(), LocalDateTime.now(), pathSatellite.getId()));
         log.info("推送数传文件到达通知{} ", body);
         try{
             HttpUtil.requestByGateway(HttpUtil.RequestType.POST_JSON,pathSatellite.getDatNotifyUrl(),body,String.class);

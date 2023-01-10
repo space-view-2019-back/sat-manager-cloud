@@ -17,6 +17,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.FileTypeEnum;
 import com.ht.cloud.thread.SftpMonitor;
 import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -99,20 +100,22 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
             /* 推送至中心FTP */
             BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.DAT_CACHE_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
             String fileDomain = ServiceUtil.serviceUtil.enumerateService.getValue("FILE_SER_HOST");
-            Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+//            Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
             if(ObjectUtil.isNotNull(ftpConfig)){
                 log.info("配置推送信息，准备推送至SFTP");
                 String filePath= String.format("%s/%s",satellite.getEnName(), LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.PURE_DATETIME_MS_PATTERN)),
                         ftpPath = String.format("%s/%s",ftpConfig.getUploadPath()+"/channel",filePath);
-                ftp.mkDirs(ftpPath);
+//                ftp.mkDirs(ftpPath);
 
                 List<String> pushPathList = new ArrayList<>();
                 for(File channelDatFile: channelDatFiles){
                     String  pushPath = ftpPath+"/"+channelDatFile.getName();
-                    ftp.put(channelDatFile.getPath(),pushPath, new SftpMonitor(channelDatFile.length(),channelDatFile.getName()), Sftp.Mode.APPEND);
-                    pushPathList.add(String.format("%s%s",fileDomain,pushPath));
+                    String retUrl =  HWOBSUtil.multipartUploadByFileName("qxsj-temp",pushPath,channelDatFile).getObjectUrl();
+                    pushPathList.add(retUrl);
+//                    ftp.put(channelDatFile.getPath(),pushPath, new SftpMonitor(channelDatFile.length(),channelDatFile.getName()), Sftp.Mode.APPEND);
+//                    pushPathList.add(String.format("%s%s",fileDomain,pushPath));
                 }
-                ftp.close();
+//                ftp.close();
                 /* 推送通知 */
                 ChannelDatPushInfo pushInfo =  new ChannelDatPushInfo(pushPathList,satellite.getEnName(),dataTransmissionTask.getScheduledStartTime(),satellite.getId(),dataTransmissionTask.getId());
                 log.info("推送虚拟信道文件到达通知{} ",JacksonUtil.toJsonString(pushInfo));
