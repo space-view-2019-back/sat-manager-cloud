@@ -314,13 +314,11 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         /* 建立数传数据处理器 */
         if (ObjectUtil.isNull(CacheUtil.getHandler(satelliteId))) {
             BDataTransmissionTask currentTask = CacheUtil.getCurrentTask(satelliteId);
-
-            String outputFolderPath = StrUtil.concat(false, CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), DateUtil.format(taskStartTime, "yyyyMMdd"), "/");
+            String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),ServiceUtil.serviceUtil.enumerateService.getSatelliteMap().get(satelliteId).getEnName(),DateUtil.format(taskStartTime, "yyyyMMdd") );
             File outputFolder = new File(outputFolderPath);
             if (!outputFolder.exists()) {
                 outputFolder.mkdirs();
             }
-
             CacheUtil.setHandler(satelliteId, new DataTransmissionDataHandler(satelliteId, currentTask.getId(), outputFolderPath));
         }
     }
