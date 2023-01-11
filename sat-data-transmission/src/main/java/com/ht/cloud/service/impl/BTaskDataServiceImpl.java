@@ -3,15 +3,20 @@ package com.ht.cloud.service.impl;
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.extra.ftp.Ftp;
 import cn.hutool.extra.ssh.Sftp;
+import cn.hutool.http.Header;
+import cn.hutool.http.HttpRequest;
+import cn.hutool.http.HttpResponse;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -21,7 +26,9 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.thread.SftpMonitor;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
+import com.jcraft.jsch.jce.HMACSHA256;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.jni.Local;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +41,9 @@ import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.RocketMQService;
 
 import cn.hutool.core.util.ObjectUtil;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * <p>
@@ -94,6 +104,9 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
 
     @Override
     public void pushChannelDat(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles) {
+        /* DCS推送 */
+        pushDcsData(dataTransmissionTask,satellite,channelDatFiles);
+
         if(StrUtil.isNotEmpty(satellite.getDatNotifyUrl())){
             satellite =   JacksonUtil.parseObject(ServiceUtil.serviceUtil.enumerateService.getValue("SatelliteList"), new TypeReference<List<BSatellite>>() {
             }).stream().collect(Collectors.toMap(item->item.getId(), sat->sat)).get(satellite.getId());
@@ -132,25 +145,93 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
         }
     }
 
+    private static void pushDcsData(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles){
+        String  dcsName="DCS数据",secret = "SNKmJ8kNcBlPCibYwEMX4sHVfvKuYODOf"
+                ,reqUrl = "https://api.wstaiot.com/apis/api-dfh/aiot/thing/hub/dcs/dfh/v1"
+                ,uuid=IdUtil.simpleUUID();
+        for (File channelDatFile: channelDatFiles) {
+            if(channelDatFile.getName().contains(dcsName)){
+                List<Long> pushList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("DCS_PUSH_LIST"), Long.class);
+                if(pushList.contains(satellite.getId())){
+                    File outFile = new File(channelDatFile.getPath().replaceAll(dcsName,String.format("DCS_%s",LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(),DatePattern.PURE_DATETIME_PATTERN))));
+                    FileUtil.copy(channelDatFile,outFile,true);
+
+                    CachedThreadPoolSingleton.getInstance().execute(()->{
+                        String pushUrl =  HWOBSUtil.multipartUploadByFileName("sbt-dcs-data",satellite.getEnName(),outFile).getObjectUrl();
+                        Map<String, Object> formMap =  new HashMap<>();
+                        formMap.put("uri",pushUrl);
+                        formMap.put("id",uuid);
+                        String lf ="\\n";
+                        Map<String, String>  headerMap =  new HashMap<>();
+                        headerMap.put("appKey", "eastred");
+                        headerMap.put("timestamp", ""+LocalDateTime.now().toInstant(ZoneOffset.ofHours(8)).toEpochMilli()/1000);
+                        StringBuffer signBuffer = new StringBuffer(reqUrl).append(lf).append("POST").append(lf);
+
+                        headerMap.keySet().stream().sorted().forEach(item->{
+                            signBuffer.append(item).append(StrUtil.COLON).append(headerMap.get(item)).append(lf);
+                        });
+                        signBuffer.append(lf);
+                        formMap.keySet().stream().sorted().forEach(item->{
+                            signBuffer.append(item).append(StrUtil.COLON).append(formMap.get(item)).append(lf);
+                        });
+                        try {
+                            String signInfo = signBuffer.substring(0,signBuffer.length()-lf.length());
+                            String sign = hmacsha256(signInfo,secret) ;
+                            log.info("{} 加密信息：{}",signInfo,sign);
+                            headerMap.put("sign",sign);
+                        } catch (Exception e) {
+                            log.info("加密错误");
+                        }
+                        headerMap.put("id", uuid);
+                        headerMap.put(Header.CONTENT_TYPE.getValue(),  "application/json");
+                        HttpResponse ret = HttpRequest.post(reqUrl)
+                                .addHeaders(headerMap)
+                                .timeout(3000)
+                                .body(JacksonUtil.toJsonString(formMap),"application/json").execute();
+                        log.info("思北图返回==》》{}",ret.body());
+                        outFile.deleteOnExit();
+                    });
+
+                }
+            }
+        }
+    }
+
+
+
+    public static String hmacsha256(String data, String key) throws Exception {
+        Mac sha256_HMAC = Mac.getInstance("HmacSHA256");
+        SecretKeySpec secret_key = new SecretKeySpec(key.getBytes("UTF-8"), "HmacSHA256");
+        sha256_HMAC.init(secret_key);
+        byte[] array = sha256_HMAC.doFinal(data.getBytes("UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        for (byte item : array) {
+            sb.append(Integer.toHexString((item & 0xFF) | 0x100).substring(1, 3));
+        }
+        return sb.toString();
+    }
+
     private void pushCanData(BFtpConfig canFtpConfig,BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File srcFile){
+        if(ObjectUtil.isNull(canFtpConfig)){
+            return;
+        }
         String  fileName= srcFile.getName(),canName="CAN数据";
+        log.info("{} 校验推送数据 {}####,文件名称{}",canFtpConfig.getDownloadPath(),satellite.getLabelName());
         if(canFtpConfig.getDownloadPath().contains(satellite.getLabelName()) &&  fileName.contains(canName)){
             File outFile = new File(srcFile.getPath().replaceAll(canName,String.format("%s_CAN",LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(),DatePattern.PURE_DATETIME_MS_PATTERN))));
             FileUtil.copy(srcFile,outFile,true);
             CachedThreadPoolSingleton.getInstance().execute(()->{
-                if(ObjectUtil.isNull(canFtpConfig)){
-                    LocalDateTime endTime = LocalDateTimeUtil.parse(canFtpConfig.getCopyPath(),DatePattern.PURE_DATETIME_MS_PATTERN),now = LocalDateTime.now();
-                    if(now.isBefore(endTime)){
-                        Ftp ftp =  new Ftp (canFtpConfig.getHost(), canFtpConfig.getPort(), canFtpConfig.getFtpUser(), canFtpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                        String ftpPath = String.format("%s/%s", canFtpConfig.getUploadPath() , satellite.getLabelName());
-                        log.info("{}##{} CAN数据推送{}",canFtpConfig.getName(),satellite.getCnName(),outFile.getPath());
-                        ftp.upload(ftpPath, outFile);
-                        try {
-                            ftp.close();
-                            outFile.deleteOnExit();
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
+                LocalDateTime endTime = LocalDateTimeUtil.parse(canFtpConfig.getCopyPath(),DatePattern.PURE_DATETIME_MS_PATTERN),now = LocalDateTime.now();
+                if(now.isBefore(endTime)){
+                    Ftp ftp =  new Ftp (canFtpConfig.getHost(), canFtpConfig.getPort(), canFtpConfig.getFtpUser(), canFtpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                    String ftpPath = String.format("%s/%s", canFtpConfig.getUploadPath() , satellite.getLabelName());
+                    log.info("{}##{} CAN数据推送{}",canFtpConfig.getName(),satellite.getCnName(),outFile.getPath());
+                    ftp.upload(ftpPath, outFile);
+                    try {
+                        ftp.close();
+                        outFile.deleteOnExit();
+                    } catch (IOException e) {
+                        e.printStackTrace();
                     }
                 }
             });
