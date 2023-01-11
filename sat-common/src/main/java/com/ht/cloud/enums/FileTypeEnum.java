@@ -13,6 +13,7 @@ public enum FileTypeEnum {
     AIS_PUSH("ais_push", "AIS推送", 0),
     DAT_CACHE_PUSH("dat_cache_push", "dat缓存推送", 0),
     DAT_JOB_PUSH("dat_job_push", "dat定时推送", 0),
+    CAN_JOB_PUSH("can_job_push", "can数据定时推送", 0),
     LEO_DOWNLOAD("leo_download", "掩星事件文件下载", 3);
 
     private final String type;
