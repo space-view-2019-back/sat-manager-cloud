@@ -89,7 +89,7 @@ public class DataTransmissionController {
         /* 获取卫星信息 */
         BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(satelliteId);
         /* 获取站点信息 */
-        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        matcher = RegexUtil.getMatcher("_(.*?)_SC", sourceFilePath);
         BStation station = null;
         if (matcher.find()) {
             /* 若文件名中存在站点标识 */
@@ -130,7 +130,7 @@ public class DataTransmissionController {
                 dataTransmissionTask.setActualDuration(1800);
                 dataTransmissionTask.setMaxElevation(0.0F);
                 dataTransmissionTask.setMinElevation(0.0F);
-                dataTransmissionTask.setDescription("数传文件解析自动创建的圈次");
+                dataTransmissionTask.setDescription("23所-数传文件解析自动创建的圈次");
                 dataTransmissionTask.setSatelliteId(satelliteId);
                 dataTransmissionTask.setUpdateTime(now);
                 dataTransmissionTask.setCreateTime(now);
@@ -304,6 +304,7 @@ public class DataTransmissionController {
             station.setEnName("unknown");
             station.setLongitude(0.0D);
             station.setLatitude(0.0D);
+            log.info("changeNameAndNotify -->> 地面站标识为空");
         }
         channelHandle(outputFolderPath,pathSatellite,transmissionTask,station);
         return CommonResponse.success();
