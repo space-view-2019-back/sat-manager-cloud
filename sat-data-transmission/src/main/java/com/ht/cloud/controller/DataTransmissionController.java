@@ -211,7 +211,6 @@ public class DataTransmissionController {
     public CommonResponse<Object> handleDat(@RequestBody ChannelDatPushInfo pushInfo) {
         log.info("接收到请求处理DAT==>>>",JacksonUtil.toJsonString(pushInfo));
         String sourceFilePath =  pushInfo.getPushPathList().get(0);
-
         Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
         if (!matcher.find()) {
             return CommonResponse.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
@@ -221,10 +220,7 @@ public class DataTransmissionController {
         /* 获取卫星信息 */
         BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(pushInfo.getSatelliteId());
         /* 获取站点信息 */
-        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
-
-        /* 获取站点信息 */
-        matcher = RegexUtil.getMatcher("_(.*)_SC", sourceFilePath);
+        matcher = RegexUtil.getMatcher("_(.*?)_SC", sourceFilePath);
         BStation station = null;
         if (matcher.find()) {
             /* 若文件名中存在站点标识 */
@@ -263,7 +259,7 @@ public class DataTransmissionController {
             dataTransmissionTask.setActualDuration(1800);
             dataTransmissionTask.setMaxElevation(0.0F);
             dataTransmissionTask.setMinElevation(0.0F);
-            dataTransmissionTask.setDescription("数传文件解析自动创建的圈次");
+            dataTransmissionTask.setDescription("运管-数传文件解析自动创建的圈次");
             dataTransmissionTask.setSatelliteId(satelliteId);
             dataTransmissionTask.setUpdateTime(now);
             dataTransmissionTask.setCreateTime(now);
