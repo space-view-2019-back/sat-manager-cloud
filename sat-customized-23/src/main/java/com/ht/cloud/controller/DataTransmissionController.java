@@ -679,7 +679,7 @@ public class DataTransmissionController {
         file.setFileName(mdFile.getName());
         file.setFileSize(String.valueOf(mdFile.length()));
         file.setFilePath(mdFile.getAbsolutePath());
-        file.setFileType("MCS_MDLVO");
+        file.setFileType("MCS_MDLV0");
         file.setMd5(SecureUtil.md5(mdFile));
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
 
