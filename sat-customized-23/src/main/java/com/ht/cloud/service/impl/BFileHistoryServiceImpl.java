@@ -261,62 +261,18 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         });
     }
 
-    private void handleDataTransDownload(BFileHistory fileHistory) {
-        Long satId = Long.valueOf(fileHistory.getSatelliteCatlogNum());
-        log.info("111111111111111111===>>{}",satId);
-        BSatellite satellite = getSatelliteMap().get(satId);
-        log.info("{} 推送至数传文件缓存FTP，等待解析完成", satellite.getCnName());
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.DAT_CACHE_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-        String fileDomain = ServiceUtil.serviceUtil.enumerateService.getByLabel("FILE_SER_HOST").getValue();
-//        Sftp ftp =  new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-        String ftpPath = String.format("%s/%s", ftpConfig.getUploadPath() + "/dat", satellite.getEnName());
-//        ftp.mkDirs(ftpPath);
-        File datFile = new File(fileHistory.getSrcFilePath());
-        String pushPath = ftpPath + "/" + datFile.getName();
-        String retUrl =  HWOBSUtil.multipartUploadByFileName("qxsj-temp",pushPath,datFile).getObjectUrl();
-//        ftp.put(datFile.getPath(), pushPath, new SftpMonitor(datFile.length(), datFile.getName()), Sftp.Mode.APPEND);
-//        ftp.close();
-        String body = JacksonUtil.toJsonString(new ChannelDatPushInfo(Arrays.asList(retUrl), satellite.getEnName(), LocalDateTime.now(), satellite.getId()));
-//        String body = JacksonUtil.toJsonString(new ChannelDatPushInfo(Arrays.asList(String.format("%s%s", fileDomain, pushPath)), satellite.getEnName(), LocalDateTime.now(), satellite.getId()));
-        log.info("推送数传文件到达通知{} ", body);
-        try{
-            HttpUtil.requestByGateway(HttpUtil.RequestType.POST_JSON,satellite.getDatNotifyUrl(),body,String.class);
-        }catch (Exception e){
-            log.info("推送失败",e);
+    @Override
+    public void handleDataTransDownload(BFileHistory fileHistory) {
+        log.info("开始调用服务处理数传文件#{}",fileHistory.getFileName());
+        try {
+            dataTransmissionController.handleDataTransmissionFile(Long.valueOf(fileHistory.getSatelliteCatlogNum()), null, fileHistory.getSrcFilePath());
+            fileHistory.setStatus(fileHistory.getStatus() + 1);
+        }catch (Exception e) {
+            //处理失败...
+            fileHistory.setStatus(99);
+            log.error("处理数传文件出错",e);
         }
-        fileHistory.setStatus(fileHistory.getStatus() + 1);
         fileHistory.setUpdateTime(LocalDateTime.now());
-        pushDataToKjzx(datFile,satellite);
-//        log.info("开始调用服务处理数传文件#{}",fileHistory.getFileName());
-//        try {
-//            dataTransmissionController.handleDataTransmissionFile(Long.valueOf(fileHistory.getSatelliteCatlogNum()), null, fileHistory.getSrcFilePath());
-//            fileHistory.setStatus(fileHistory.getStatus() + 1);
-//        }catch (Exception e) {
-//            //处理失败...
-//            fileHistory.setStatus(99);
-//            log.error("处理数传文件出错",e);
-//        }
-//        fileHistory.setUpdateTime(LocalDateTime.now());
-    }
-
-    private void pushDataToKjzx(File datFile,BSatellite satellite){
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.DAT_JOB_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-            if(ObjectUtil.isNull(ftpConfig)){
-                LocalDateTime endTime = LocalDateTimeUtil.parse(ftpConfig.getCopyPath(),DatePattern.PURE_DATETIME_MS_PATTERN),now = LocalDateTime.now();
-                if(now.isBefore(endTime)){
-                    Ftp ftp =  new Ftp (ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                    String ftpPath = String.format("%s/%s", ftpConfig.getUploadPath() , satellite.getLabelName());
-                    log.info("{}##{} 数据推送{}",ftpConfig.getName(),satellite.getCnName(),datFile.getPath());
-                    ftp.upload(ftpPath, datFile);
-                    try {
-                        ftp.close();
-                    } catch (IOException e) {
-                        e.printStackTrace();
-                    }
-                }
-            }
-        });
     }
 
     public Map<Long, BSatellite> getSatelliteMap() {
@@ -355,65 +311,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             fileHis.setUpdateTime(LocalDateTime.now());
         }
         leoEventService.saveBatch(saveLeoList);
-    }
-
-    @Override
-    public void scanFtpFile(FileTypeEnum fileType, String fileName) {
-        String redisKey = "SMC:CUST23:LOCK:SCAN_FILE_ONE:%s";
-        String redisLockKey = String.format(redisKey, fileName);
-        Object obj = redisService.get(redisLockKey);
-        if (ObjectUtil.isNotEmpty(obj)) {
-            log.error("正在下载文件 {}", fileName);
-            return;
-        }
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, fileType.getType()).one();
-        if (ObjectUtil.isEmpty(fileType)) {
-            log.error("DB缺失配置 {}", fileType.getType());
-            return;
-        }
-        redisService.set(redisLockKey, 1, 60 * 30);
-        Sftp ftp = null;
-        try {
-            Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
-            ftp = JschUtil.createSftp(session);
-            List<String> checkFileList = ftp.lsFiles(ftpConfig.getUploadPath());
-            List<FileVo> files = checkFileList.stream()
-                    .filter(fName -> fName.equals(fileName))
-                    .map(ftpFileName -> {
-                        return new FileVo(ftpFileName);
-                    }).collect(Collectors.toList());
-            if (CollectionUtil.isNotEmpty(files)) {
-                for (FileVo fileVo : files) {
-                    String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName();
-                    fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath));
-                }
-                files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
-                //拿最新的一个
-                FileVo fileVo = files.get(files.size() - 1);
-                String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
-                File downFile = FileUtil.file(fileTarPath);
-                log.info("{} 下载目标文件#{}，下载至#{},文件最后更新时间 {}", ftpConfig.getName(), fileSrcPath, fileTarPath, DateUtil.formatByDefault(fileVo.getUpdateTime()));
-//                FileUtil.copy(new File(fileSrcPath), downFile,true);
-                ftp.download(fileSrcPath, downFile);
-                BFileHistory ety = generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
-                //数传的立即处理下载
-                if (FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
-                    handleDataTransDownload(ety);
-                }
-                log.info("{} 扫描完成，保存文件数量{}", ftpConfig.getName(), 1);
-                ThreadUtil.safeSleep(Math.random() * 1000);
-                fileHistoryService.save(ety);
-            } else {
-                log.info("未找到下载文件");
-            }
-        } catch (Exception e) {
-            log.error("下载文件异常：" + ftpConfig.getName(), e);
-        } finally {
-            redisService.del(redisLockKey);
-            if (null != ftp) {
-                ftp.close();
-            }
-        }
     }
 
 }

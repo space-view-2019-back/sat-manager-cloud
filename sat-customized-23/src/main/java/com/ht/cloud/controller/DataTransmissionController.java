@@ -61,7 +61,6 @@ public class DataTransmissionController {
     @Autowired
     private IBFtpConfigService ftpConfigService;
 
-
     @Autowired
     private IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
