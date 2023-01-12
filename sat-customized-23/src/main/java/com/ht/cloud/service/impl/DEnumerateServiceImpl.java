@@ -48,4 +48,9 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
         return getSatelliteList().stream().collect(Collectors.toMap(item->item.getId(), sat->sat));
     }
 
+    @Override
+    public String getValue(String labelName) {
+        return getByLabel(labelName).getValue();
+    }
+
 }
