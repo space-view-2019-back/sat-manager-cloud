@@ -23,4 +23,6 @@ public interface IDEnumerateService extends IService<DEnumerate> {
 
     Map<Long,BSatellite> getSatelliteMap();
 
+    String getValue(String labelName);
+
 }

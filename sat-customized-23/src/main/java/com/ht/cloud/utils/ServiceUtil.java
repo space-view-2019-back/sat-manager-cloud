@@ -44,6 +44,9 @@ public class ServiceUtil {
     public IBSatelliteService satelliteService;
 
     @Autowired
+    public IBFtpConfigService ftpConfigService;
+
+    @Autowired
     public DataTransmissionController dataTransmissionController;
 
     @Autowired
