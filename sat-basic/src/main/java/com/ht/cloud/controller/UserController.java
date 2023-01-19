@@ -6,13 +6,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.digest.BCrypt;
+import cn.hutool.extra.servlet.ServletUtil;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.nacos.client.utils.IPUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.UserLogInfoBO;
-import com.ht.cloud.bo.WebSocketMessage;
+import com.ht.cloud.bo.*;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.user.*;
@@ -84,6 +84,8 @@ public class UserController {
     @Autowired
     private IRUserSatelliteService userSatelliteService;
     @Autowired
+    private IRedisService redisService;
+    @Autowired
     private RocketMQService rocketMQService;
     @Autowired
     private ISMenuResourceService menuResourceService;
@@ -93,19 +95,19 @@ public class UserController {
     private IRPermissionApplicationDetailService permissionApplicationDetailService;
     @Autowired
     private ISReleaseLogService releaseLogService;
-
-
+    @Autowired
+    private ISSmsCodeLogService smsCodeLogService;
 
     /**
      * 登录
      */
     @RequestMapping("/login")
-    public CommonResponse<Map<String, String>> login(@RequestBody SUser user) {
+    public CommonResponse<Map<String, String>> login(@RequestBody SUser user, HttpServletRequest request) {
         /* 入参校验 */
         String username = user.getUsername();
         String password = user.getPassword();
         if (ObjectUtil.isNull(username)) {
-            return CommonResponse.error("账户账号为空！");
+            return CommonResponse.error("账号不能为空！");
         }
         if (ObjectUtil.isNull(password)) {
             return CommonResponse.error("账户密码为空！");
@@ -114,6 +116,7 @@ public class UserController {
         List<SUser> userList = this.userService
                 .lambdaQuery()
                 .eq(SUser::getUsername, username)
+                .isNotNull(SUser::getPassword)
                 .list();
         /* 判断用户是否存在与用户状态 */
         if (CollectionUtil.isEmpty(userList)) {
@@ -124,25 +127,38 @@ public class UserController {
             case ENABLED:
                 // do nothing
                 break;
-            case DISABLED:
-                return CommonResponse.error("账户已被禁用！");
-            case RISKY:
-                return CommonResponse.error("账户处于高风险状态！");
-            case REVIEWING:
-                return CommonResponse.error("账户审核中！");
             default:
-                return CommonResponse.error("账户状态异常！");
+                return CommonResponse.error("账户禁止登录！");
         }
-
+        UserLoginLimit loginLimit =  JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
+        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK,user.getUsername());
+        Object lockObject = redisService.get(userLock);
+        UserLoginLimit  curLoginLimit =  new UserLoginLimit(0,loginLimit.getWaitMinute());
+        if(ObjectUtil.isNotNull(lockObject)){
+            curLoginLimit =  JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if(ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
+                && now.isBefore(curLoginLimit.getWaitTime())){
+            return CommonResponse.error(String.format("手机号被锁定，请于【%s】之后登录，当前时间 %s", LocalDateTimeUtil.formatNormal(curLoginLimit.getWaitTime())
+                    ,LocalDateTimeUtil.formatNormal(now)));
+        }
         /* 校验用户密码 */
         boolean isValid = BCrypt.checkpw(password, user.getPassword());
         if (!isValid) {
-            return CommonResponse.error("用户密码错误！若遗忘密码请联系管理员！");
+            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize()+1);
+            if(curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()){
+                curLoginLimit.setWaitTime(now.plusMinutes(loginLimit.getWaitMinute()));
+            }
+            redisService.set(userLock,JacksonUtil.toJsonString(curLoginLimit),60L * curLoginLimit.getWaitMinute());
+            return CommonResponse.error("用户密码错误!");
+        }else{
+            //成功，清除校验
+            redisService.del(userLock);
         }
-
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统");
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--"+ ServletUtil.getClientIP(request,null));
 
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
@@ -162,6 +178,142 @@ public class UserController {
         asyncPushReleaseLog(userId);
         return CommonResponse.success(tokenMap);
     }
+
+
+    /**
+     * 登录
+     */
+    @RequestMapping("/loginByMobile")
+    public CommonResponse<Map<String, String>> loginByMobile(@RequestBody UserLoginBO userLogin, HttpServletRequest request) {
+        String mobile = userLogin.getMobile();
+        if (!RegexUtil.isMobile(mobile)) {
+            return CommonResponse.error("手机号码格式错误");
+        }
+        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN,mobile);
+        Object cacheCode =  redisService.get(checkCode);
+        if(ObjectUtil.isNull(cacheCode)){
+            return CommonResponse.error("验证码已失效，请重新发送");
+        }
+
+        UserLoginLimit loginLimit =  JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
+        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK,mobile);
+        Object lockObject = redisService.get(userLock);
+        UserLoginLimit  curLoginLimit =  new UserLoginLimit(0,loginLimit.getWaitMinute());
+        if(ObjectUtil.isNotNull(lockObject)){
+            curLoginLimit =  JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if(ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
+                && now.isBefore(curLoginLimit.getWaitTime())){
+            return CommonResponse.error(String.format("手机号被锁定，请于【%s】之后登录，当前时间 %s", LocalDateTimeUtil.formatNormal(curLoginLimit.getWaitTime())
+                    ,LocalDateTimeUtil.formatNormal(now)));
+        }
+
+        /* 校验用户密码 */
+        boolean isValid =  userLogin.getSmsCode().equals(cacheCode.toString());
+        if (!isValid) {
+            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize()+1);
+            if(curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()){
+                curLoginLimit.setWaitTime(now.plusMinutes(loginLimit.getWaitMinute()));
+            }
+            redisService.set(userLock,JacksonUtil.toJsonString(curLoginLimit),60L * curLoginLimit.getWaitMinute());
+            return CommonResponse.error("验证码错误，请确认!");
+        }else{
+            //成功，清除校验
+            redisService.del(userLock);
+        }
+
+        /* 再次获取用户，并校验 */
+        SUser user = this.userService
+                .lambdaQuery()
+                .eq(SUser::getMobile, mobile)
+                .isNull(SUser::getPassword)
+                .last(SystemGlobalConstant.LAST_ONE)
+                .one();
+        /* 判断用户是否存在与用户状态 */
+        String errorDesc = "该手机号不支持登录！";
+        if (ObjectUtil.isEmpty(user)) {
+            return CommonResponse.error(errorDesc);
+        }
+        switch (user.getStatus()) {
+            case ENABLED:
+                // do nothing
+                break;
+            default:
+                return CommonResponse.error(errorDesc);
+        }
+
+        /* 记录用户登录日志 */
+        Long userId = user.getId();
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--"+ ServletUtil.getClientIP(request,null));
+
+        SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        /* 清空session用户密码 */
+        user.setPassword("");
+        /* 用户登录 */
+        StpUtil.login(userId);
+        /* 获取用户权限 */
+        this.refreshPermission(userId);
+        /* 更新登录时间 */
+        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
+        /* 获取当前登录用户Token，并返还给前端 */
+        Map<String, String> tokenMap = new HashMap<>();
+        tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
+        asyncPushReleaseLog(userId);
+        return CommonResponse.success(tokenMap);
+    }
+
+    /**
+     * 发送验证码
+     */
+    @PostMapping("/sendSmsCode")
+    public CommonResponse<String> sendSmsCode(@RequestParam String mobile) {
+        /* 入参校验 */
+        if (StrUtil.isEmpty(mobile)) {
+            return CommonResponse.error("手机号为空！");
+        }
+        if (!RegexUtil.isMobile(mobile)) {
+            return CommonResponse.error("手机号码格式错误");
+        }
+        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN,mobile);
+        if(redisService.hasKey(checkCode)){
+            return CommonResponse.error("验证码已发送至手机，请留意查看！");
+        }
+        /* 获取用户列表 */
+        SUser user = this.userService
+                .lambdaQuery()
+                .eq(SUser::getMobile, mobile)
+                .isNull(SUser::getPassword)
+                .last(SystemGlobalConstant.LAST_ONE)
+                .one();
+        /* 判断用户是否存在与用户状态 */
+        String errorDesc = "该手机号不支持发送验证码！";
+        if (ObjectUtil.isEmpty(user)) {
+            return CommonResponse.error(errorDesc);
+        }
+        switch (user.getStatus()) {
+            case ENABLED:
+                // do nothing
+                break;
+            default:
+                return CommonResponse.error(errorDesc);
+        }
+        //发送验证码
+        List<String> mobileList = new ArrayList<>();
+        mobileList.add(mobile);
+        String randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
+        int exTime = 10;
+        boolean isSuccess = SmsUtil.sendSms(1,exTime, mobileList, randomCode);
+        if(isSuccess){
+            redisService.set(checkCode, randomCode,60*exTime);
+            smsCodeLogService.saveLog(mobile,randomCode,1,exTime);
+            return CommonResponse.success("验证码已发送至手机，请留意查看！");
+        }
+        return CommonResponse.error("发送失败，请稍后尝试");
+    }
+
+
 
     private void asyncPushReleaseLog(Long userId) {
         CachedThreadPoolSingleton.getInstance().execute(() -> {

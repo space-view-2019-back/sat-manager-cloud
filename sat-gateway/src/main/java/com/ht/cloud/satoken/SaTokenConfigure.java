@@ -51,6 +51,8 @@ public class SaTokenConfigure {
                     /* 放行公开接口 */
                     SaRouter.match("/sat-basic/user/login",
                                     "/sat-basic/user/register",
+                                    "/sat-basic/user/sendSmsCode",
+                                    "/sat-basic/user/loginByMobile",
                                     "/sat-basic/user/getUserDepartmentInfo",
                                     "/sat-basic/user/getUserSourceList",
                                     "/sat-basic/user/checkMobile",
