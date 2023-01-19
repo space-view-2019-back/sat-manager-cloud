@@ -325,6 +325,8 @@ public class RedisGlobalConstant {
      */
     public static final String HASH_SMC_DATATRANSMISSION_QUEUE = "SMC:DATATRANSMISSION:QUEUE";
 
+    public static final String HASH_SMC_2CUSTOMIZED23_DATA_PKG_QUEUE = "SMC:CUSTOMIZED23:DATA_PKG_QUEUE";
+
     /* ======================sat-user======================= */
     /**
      * key paramId 缓存用户订阅的参数信息
@@ -334,6 +336,9 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
 
     public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
+
+    public static final String STRING_SMC_USER_MOBILE_LOGIN = "SMC:USER:MOBILE_LOGIN:%s";
+    public static final String STRING_SMC_USER_MOBILE_LOCK = "SMC:USER:MOBILE_LOCK:%s";
 
 
     /* ====================sat-instruction======================= */

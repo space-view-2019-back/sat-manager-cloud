@@ -253,7 +253,10 @@ public class TaskDataController {
         } else {
             handleInfo.setOptions(null);
         }
-        return taskDataService.handleTaskData(taskData, new TaskDataHandleDTO(userController.getUserInfo(StpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(), taskData.getId(), Arrays.asList(handleInfo)), parentEnum);
+        return taskDataService.handleTaskData(taskData,
+                new TaskDataHandleDTO(userController.getUserInfo(StpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(),
+                        taskData.getId(),taskData.getSatelliteId(),Arrays.asList(handleInfo)),
+                parentEnum);
     }
 
     /**
