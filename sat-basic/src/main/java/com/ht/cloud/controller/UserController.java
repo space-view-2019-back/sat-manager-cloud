@@ -221,6 +221,7 @@ public class UserController {
         }else{
             //成功，清除校验
             redisService.del(userLock);
+            redisService.del(checkCode);
         }
 
         /* 再次获取用户，并校验 */
