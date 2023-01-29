@@ -581,14 +581,19 @@ public class DataTransmissionController {
             File canFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
             String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canFrameDatFile.getName());
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
-            config.setSatelliteId(transmissionTask.getSatelliteId());
-            config.setBucketName(bucketName);
-            config.setObsFilePath(bucketFilePath);
-            config.setParseConfig(parseConfig);
-            config.setInterval(30);
-//            ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
+            /*    判断是否回放CAN数据  */
+            List<Long> analysisCanList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
+            if(analysisCanList.contains(transmissionTask.getSatelliteId())){
+                log.info("{} 开始回放CAN数据",transmissionTask.getSatelliteId());
+                FramePlayBackConfig config = new FramePlayBackConfig();
+                TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
+                config.setSatelliteId(transmissionTask.getSatelliteId());
+                config.setBucketName(bucketName);
+                config.setObsFilePath(bucketFilePath);
+                config.setParseConfig(parseConfig);
+                config.setInterval(30);
+                ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
+            }
             canFrameDatFile.delete();
             if (canFile.exists()) {
                 canFile.delete();
