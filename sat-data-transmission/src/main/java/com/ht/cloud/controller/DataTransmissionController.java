@@ -93,6 +93,20 @@ public class DataTransmissionController {
     /**
      * 根据圈号获取数传
      */
+    @RequestMapping(value = "/getTaskPeriodNum")
+    public CommonResponse<String> getTaskPeriodNum(@RequestParam String datName){
+        BDataTransmissionTask task = dataTransmissionTaskService.lambdaQuery().like(BDataTransmissionTask::getDatFilePath,datName)
+                .last(SystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isNotNull(task)){
+            return CommonResponse.success(String.valueOf(task.getPeriodNum()));
+        }
+        return CommonResponse.error("暂未匹配到数传任务");
+    }
+
+
+    /**
+     * 根据圈号获取数传
+     */
     @RequestMapping(value = "/getPeriodNumList")
     public CommonResponse<Set<Integer>> getPeriodNumList(@RequestParam Long satelliteId,
                                                          @RequestParam LocalDateTime startTime,
