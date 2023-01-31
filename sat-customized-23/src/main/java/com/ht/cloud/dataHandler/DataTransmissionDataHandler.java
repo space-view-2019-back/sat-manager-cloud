@@ -1,26 +1,35 @@
 package com.ht.cloud.dataHandler;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FastByteBuffer;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.FixChannelData;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
+import org.springframework.boot.convert.DurationUnit;
 
 import java.io.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -423,12 +432,74 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
             }
             bufferedInputStream.close();
             this.finish();
+            this.fixChannelData();
         } finally {
             /* 删除临时文件 */
             new File(tempFilePath).delete();
             log.info("数传文件{}处理过程中临时文件已删除！", this.datFilePath);
         }
     }
+
+    /**
+     * 修复错误数据
+     */
+    private void fixChannelData(){
+        /*    判断是否需要修复错误数据  */
+        List<FixChannelData> fixChannelList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("FIX_CHANNEL_DATA_LIST"), FixChannelData.class);
+        if(CollectionUtil.isNotEmpty(fixChannelList)){
+            Map<Long,FixChannelData>  fixChannelDataMap =  fixChannelList.stream().collect(Collectors.toMap(item->item.getSatelliteId(),item->item));
+            FixChannelData fixChannelData = fixChannelDataMap.get(satelliteId);
+            if(ObjectUtil.isNotNull(fixChannelData)){
+                fixChannelData.getFixChannel().forEach((fixChannel,fixInfo)->{
+                    File oldFile = new File(outputPath + fixChannel+".dat"),newFile = new File(outputPath+"fix_"+fixChannel+".dat");
+                    /* 文件太小不做操作 */
+                    if(oldFile.length() > 1){
+                        try {
+                            if(newFile.exists()){
+                                newFile.delete();
+                            }
+                            newFile.createNewFile();
+                            log.info("开始修复【{}}】",fixChannel);
+                            String hexData =  HexUtil.bytesToHex(FileUtil.readBytes(oldFile));
+                            BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(newFile, true));
+                            /* 子包遍历fix  */
+                            fixInfo.getFixConfig().forEach((subChannel,fixConfig)->{
+                                AtomicLong successCount = new AtomicLong(0),errorCount  = new AtomicLong(0);
+                                List<String> channelDataList = RegexUtil.getAll(fixConfig.getRegexp(),hexData);
+                                channelDataList.forEach(channelData->{
+                                    try {
+                                        String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
+                                               second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
+                                        LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
+                                        Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
+                                        if(betweenMinutes <= fixChannelData.getTimeInterval()){
+                                            bos.write(HexUtil.hexToBytes(channelData));
+                                            successCount.incrementAndGet();
+                                        }else{
+                                            errorCount.incrementAndGet();
+//                                            log.info("{}错误的数据@@{},时间@@{} ",subChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
+                                        }
+                                    } catch (Exception e) {
+                                        errorCount.incrementAndGet();
+                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
+                                    }
+                                });
+                                log.info("{}统计 正确@@{},丢弃@@{} ",subChannel,successCount.get(),errorCount.get());
+                            });
+                            bos.flush();
+                            bos.close();
+                        }catch (Exception e) {
+                            log.info(e.getMessage(),e);
+                        }
+                        log.info("{} 修复完成，移除修复文件{}",fixChannel,newFile.getName());
+                        oldFile.delete();
+                        newFile.renameTo(oldFile);
+                    }
+                });
+            }
+        }
+    }
+
 
     /**
      * 结束数传数据解析
