@@ -1,0 +1,44 @@
+package com.ht.cloud.bo;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class FixChannelConfig {
+
+    /**
+     * 时间类型
+     */
+    private String timeType;
+
+    /**
+     * 时间周开始下标
+     */
+    private Integer timeWeekStart;
+
+    /**
+     * 时间周结束下标
+     */
+    private Integer timeWeekEnd;
+
+    /**
+     * 时间秒开始下标
+     */
+    private Integer timeSecondStart;
+
+    /**
+     * 时间秒结束下标
+     */
+    private Integer timeSecondEnd;
+
+    /**
+     * 正则表达式
+     */
+    private String regexp;
+
+}

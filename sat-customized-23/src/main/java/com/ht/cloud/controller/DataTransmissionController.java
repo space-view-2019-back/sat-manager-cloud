@@ -462,8 +462,12 @@ public class DataTransmissionController {
         if (podTimes[0] != null) {
             podStartTime = podTimes[0];
             podEndTime = podTimes[1];
-            podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
-                    / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
+            try{
+                podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
+                        / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
+            }catch (Exception e){
+                log.info("无效的数据 {}",posFile.getName());
+            }
         }
         long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
         String newPosName = String.format("gnosLv0_%s_POD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
@@ -497,8 +501,12 @@ public class DataTransmissionController {
         if (occTimes[0] != null) {
             occStartTime = occTimes[0];
             occEndTime = occTimes[1];
-            occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
-                    / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
+            try{
+                occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
+                        / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
+            }catch (Exception e){
+                log.info("无效的数据 {}",occFile.getName());
+            }
         }
         long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
         String newOccName = String.format("gnosLv0_%s_OCC_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
