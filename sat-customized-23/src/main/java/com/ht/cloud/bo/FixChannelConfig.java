@@ -41,4 +41,14 @@ public class FixChannelConfig {
      */
     private String regexp;
 
+    /**
+     * 正则表达式
+     */
+    private String header;
+
+    /**
+     * 数据大小（byte）
+     */
+    private Integer headerSize;
+
 }

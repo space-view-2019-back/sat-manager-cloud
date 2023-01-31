@@ -7,25 +7,22 @@ import cn.hutool.core.io.FastByteBuffer;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.FixChannelConfig;
 import com.ht.cloud.bo.FixChannelData;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.io.FileUtils;
-import org.springframework.boot.convert.DurationUnit;
 
 import java.io.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -440,6 +437,62 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         }
     }
 
+    private String getSubChannelData(File channelFile, FixChannelConfig channelConfig) throws Exception {
+        StringBuffer dataBuffer = new StringBuffer();
+        AtomicLong count = new AtomicLong(0);
+        int frameHeaderLen = channelConfig.getHeader().length()/2;
+        BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(channelFile));
+        byte[] dataBuf = new byte[channelConfig.getHeaderSize()+ frameHeaderLen];
+        byte[] headerBuf = HexUtil.hexToBytes(channelConfig.getHeader());
+        byte[] restBuf = new byte[]{};
+        while (inputStream.read(dataBuf) != -1) {
+            int matchedHeaderCount = 0; // 符合头计数
+            dataBuf = ArrayUtil.addAll(restBuf, dataBuf);
+            int dataBufLen = dataBuf.length;
+            restBuf = new byte[]{};
+            for (int handleIndex = 0; handleIndex < dataBufLen; handleIndex++) {
+                /* 如果还在寻找帧头 */
+                if (matchedHeaderCount != frameHeaderLen) {
+                    /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
+                    if ((dataBufLen - handleIndex) < frameHeaderLen) {
+                        restBuf = Arrays.copyOfRange(dataBuf, handleIndex, dataBufLen);
+                        // log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(restBuf));
+                        break;
+                    }
+                    /* 帧头匹配 */
+                    if (dataBuf[handleIndex] == headerBuf[matchedHeaderCount]) {
+                        /* 匹配成功+1，直到匹配完全 */
+                        matchedHeaderCount++;
+                        if (matchedHeaderCount != frameHeaderLen) {
+                            continue;
+                        }
+                    } else {
+                        /* 但凡匹配失败，置0 */
+                        matchedHeaderCount = 0;
+                        continue;
+                    }
+                }
+                /* 已经找到帧头了，查看剩余长度 */
+                int remainingDataLen = dataBufLen - handleIndex;
+                if (remainingDataLen >= channelConfig.getHeaderSize()) {
+                    /* 剩余长度足够存放数据域 */
+                    dataBuffer.append(channelConfig.getHeader()).append(HexUtil.bytesToHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize())));
+                    handleIndex = handleIndex + channelConfig.getHeaderSize();
+                    matchedHeaderCount = 0;
+                    count.incrementAndGet();
+                    continue;
+                } else {
+                    /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
+                    restBuf = Arrays.copyOfRange(dataBuf, handleIndex - frameHeaderLen + 1, dataBufLen);
+                    // log.info("数据{}留给下一帧", HexUtil.bytesToHex(restBuf));
+                    break;
+                }
+            }
+        }
+        log.info("===>>>>>> {} ",count.get());
+        return dataBuffer.toString();
+    }
+
     /**
      * 修复错误数据
      */
@@ -460,16 +513,21 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                             }
                             newFile.createNewFile();
                             log.info("开始修复【{}}】",fixChannel);
-                            String hexData =  HexUtil.bytesToHex(FileUtil.readBytes(oldFile));
                             BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(newFile, true));
                             /* 子包遍历fix  */
                             fixInfo.getFixConfig().forEach((subChannel,fixConfig)->{
+                                String hexData = null;
+                                try {
+                                    hexData = getSubChannelData(oldFile,fixConfig);
+                                } catch (Exception e) {
+                                    log.info(e.getMessage(),e);
+                                }
                                 AtomicLong successCount = new AtomicLong(0),errorCount  = new AtomicLong(0);
                                 List<String> channelDataList = RegexUtil.getAll(fixConfig.getRegexp(),hexData);
                                 channelDataList.forEach(channelData->{
                                     try {
                                         String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
-                                               second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
+                                                second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
                                         LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                                         Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                                         if(betweenMinutes <= fixChannelData.getTimeInterval()){
@@ -481,7 +539,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                                         }
                                     } catch (Exception e) {
                                         errorCount.incrementAndGet();
-                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
+//                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
                                     }
                                 });
                                 log.info("{}统计 正确@@{},丢弃@@{} ",subChannel,successCount.get(),errorCount.get());
