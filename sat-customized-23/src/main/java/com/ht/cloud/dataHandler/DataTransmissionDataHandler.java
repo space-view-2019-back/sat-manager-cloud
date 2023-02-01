@@ -437,9 +437,34 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         }
     }
 
-    private String getSubChannelData(File channelFile, FixChannelConfig channelConfig) throws Exception {
-        StringBuffer dataBuffer = new StringBuffer();
-        AtomicLong count = new AtomicLong(0);
+    private void fixSubChannelData(String hexData ,String subChannel, BufferedOutputStream bos, FixChannelConfig fixConfig, FixChannelData fixChannelData){
+        AtomicLong successCount = new AtomicLong(0),errorCount  = new AtomicLong(0);
+        List<String> channelDataList = RegexUtil.getAll(fixConfig.getRegexp(),hexData);
+        channelDataList.forEach(channelData->{
+            try {
+                String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
+                        second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
+                LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
+                Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
+                if(betweenMinutes <= fixChannelData.getTimeInterval()){
+                    bos.write(HexUtil.hexToBytes(channelData));
+                    successCount.incrementAndGet();
+                }else{
+                    errorCount.incrementAndGet();
+//                                            log.info("{}错误的数据@@{},时间@@{} ",subChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
+                }
+            } catch (Exception e) {
+                errorCount.incrementAndGet();
+//                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
+            }
+        });
+        log.info("{}统计 正确@@{},丢弃@@{} ",subChannel,successCount.get(),errorCount.get());
+
+    }
+
+    private void startFixSubChannelData(String subChannel, File channelFile, BufferedOutputStream bos, FixChannelConfig channelConfig, FixChannelData fixChannelData) throws Exception {
+        StringBuilder dataBuffer = new StringBuilder();
+        AtomicLong totalCount  = new AtomicLong(0);
         int frameHeaderLen = channelConfig.getHeader().length()/2;
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(channelFile));
         byte[] dataBuf = new byte[channelConfig.getHeaderSize()+ frameHeaderLen];
@@ -476,10 +501,17 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 int remainingDataLen = dataBufLen - handleIndex;
                 if (remainingDataLen >= channelConfig.getHeaderSize()) {
                     /* 剩余长度足够存放数据域 */
-                    dataBuffer.append(channelConfig.getHeader()).append(HexUtil.bytesToHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize())));
+                    String channelData = channelConfig.getHeader() + HexUtil.bytesToHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize()));
+                    dataBuffer.append(channelData);
+                    totalCount.incrementAndGet();
+                    if(totalCount.get() > 100000){
+                        log.info("开始处理{} {}",subChannel,totalCount.get());
+                        totalCount.set(0);
+                        fixSubChannelData(dataBuffer.toString(),subChannel,bos,channelConfig,fixChannelData);
+                        dataBuffer.setLength(0);
+                    }
                     handleIndex = handleIndex + channelConfig.getHeaderSize();
                     matchedHeaderCount = 0;
-                    count.incrementAndGet();
                     continue;
                 } else {
                     /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
@@ -489,8 +521,12 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 }
             }
         }
-        log.info("===>>>>>> {} ",count.get());
-        return dataBuffer.toString();
+        if(totalCount.get() > 0){
+            log.info("开始处理{} {}",subChannel,totalCount.get());
+            totalCount.set(0);
+            fixSubChannelData(dataBuffer.toString(),subChannel,bos,channelConfig,fixChannelData);
+            dataBuffer.setLength(0);
+        }
     }
 
     /**
@@ -516,33 +552,11 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                             BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(newFile, true));
                             /* 子包遍历fix  */
                             fixInfo.getFixConfig().forEach((subChannel,fixConfig)->{
-                                String hexData = null;
                                 try {
-                                    hexData = getSubChannelData(oldFile,fixConfig);
+                                 startFixSubChannelData(subChannel, oldFile, bos, fixConfig, fixChannelData);
                                 } catch (Exception e) {
                                     log.info(e.getMessage(),e);
                                 }
-                                AtomicLong successCount = new AtomicLong(0),errorCount  = new AtomicLong(0);
-                                List<String> channelDataList = RegexUtil.getAll(fixConfig.getRegexp(),hexData);
-                                channelDataList.forEach(channelData->{
-                                    try {
-                                        String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
-                                                second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
-                                        LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
-                                        Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
-                                        if(betweenMinutes <= fixChannelData.getTimeInterval()){
-                                            bos.write(HexUtil.hexToBytes(channelData));
-                                            successCount.incrementAndGet();
-                                        }else{
-                                            errorCount.incrementAndGet();
-//                                            log.info("{}错误的数据@@{},时间@@{} ",subChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
-                                        }
-                                    } catch (Exception e) {
-                                        errorCount.incrementAndGet();
-//                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
-                                    }
-                                });
-                                log.info("{}统计 正确@@{},丢弃@@{} ",subChannel,successCount.get(),errorCount.get());
                             });
                             bos.flush();
                             bos.close();
