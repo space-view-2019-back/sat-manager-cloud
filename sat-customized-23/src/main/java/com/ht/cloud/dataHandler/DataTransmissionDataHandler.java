@@ -596,6 +596,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                                 }
                                 buffer = new byte[10240];
                             }
+                            inputStream.close();
                             bos.flush();
                             bos.close();
                             fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
