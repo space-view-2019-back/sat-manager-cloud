@@ -56,4 +56,6 @@ public class FixChannelConfig {
      */
     private Integer batchSize;
 
+    private String subChannel;
+
 }
