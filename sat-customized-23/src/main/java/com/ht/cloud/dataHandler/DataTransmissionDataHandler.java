@@ -504,7 +504,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     String channelData = channelConfig.getHeader() + HexUtil.bytesToHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize()));
                     dataBuffer.append(channelData);
                     totalCount.incrementAndGet();
-                    if(totalCount.get() > 100000){
+                    if(totalCount.get() > channelConfig.getBatchSize()){
                         log.info("开始处理{} {}",subChannel,totalCount.get());
                         totalCount.set(0);
                         fixSubChannelData(dataBuffer.toString(),subChannel,bos,channelConfig,fixChannelData);
