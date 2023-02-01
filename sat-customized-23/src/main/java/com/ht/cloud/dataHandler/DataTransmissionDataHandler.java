@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /**
@@ -550,16 +551,57 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                             newFile.createNewFile();
                             log.info("开始修复【{}}】",fixChannel);
                             BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(newFile, true));
-                            /* 子包遍历fix  */
-                            fixInfo.getFixConfig().forEach((subChannel,fixConfig)->{
-                                try {
-                                 startFixSubChannelData(subChannel, oldFile, bos, fixConfig, fixChannelData);
-                                } catch (Exception e) {
-                                    log.info(e.getMessage(),e);
-                                }
+                            StringBuilder regexpBuilder = new StringBuilder();
+                            Map<String,AtomicLong> successCountMap = new HashMap<>(),errorCountMap = new HashMap<>();
+                            fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
+                                regexpBuilder.append("(").append(fixConfig.getRegexp()).append(")|");
+                                successCountMap.put(fixConfig.getSubChannel(),new AtomicLong(0));
+                                errorCountMap.put(fixConfig.getSubChannel(),new AtomicLong(0));
                             });
+                            String regexp = regexpBuilder.substring(0,regexpBuilder.length()-1);
+                            byte[] buffer = new byte[10240];
+                            StringBuilder cacheBuf = new StringBuilder();
+                            BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(oldFile));
+                            while (inputStream.read(buffer) != -1) {
+                                String bufferHex = HexUtil.bytesToHex(buffer);
+                                cacheBuf.append(bufferHex);
+                                Matcher matcher = RegexUtil.getMatcher(regexp, cacheBuf.toString());
+                                int lastEnd = -1;
+                                while (matcher.find()) {
+                                    String channelData = matcher.group();
+                                    lastEnd = matcher.end();
+                                    fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
+                                        if(channelData.startsWith(regexpHeader)){
+                                            try {
+                                                String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
+                                                        second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
+                                                LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
+                                                Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
+                                                if(betweenMinutes <= fixChannelData.getTimeInterval()){
+                                                    bos.write(HexUtil.hexToBytes(channelData));
+                                                    successCountMap .get(fixConfig.getSubChannel()).incrementAndGet();
+                                                }else{
+                                                    errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
+//                                            log.info("{}错误的数据@@{},时间@@{} ",subChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
+                                                }
+                                            } catch (Exception e) {
+                                                errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
+//                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
+                                            }
+                                        }
+                                    });
+                                }
+                                if(lastEnd > 0){
+                                    cacheBuf.delete(0,lastEnd);
+                                }
+                                buffer = new byte[10240];
+                            }
                             bos.flush();
                             bos.close();
+                            fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
+                                regexpBuilder.append(regexpHeader).append("|");
+                                log.info("{}统计 正确@@{},丢弃@@{} ",fixConfig.getSubChannel(),successCountMap.get(fixConfig.getSubChannel()).get(),errorCountMap.get(fixConfig.getSubChannel()).get());
+                            });
                         }catch (Exception e) {
                             log.info(e.getMessage(),e);
                         }
