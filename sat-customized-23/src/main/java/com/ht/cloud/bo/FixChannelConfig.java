@@ -51,4 +51,9 @@ public class FixChannelConfig {
      */
     private Integer headerSize;
 
+    /**
+     * 最大处理数
+     */
+    private Integer batchSize;
+
 }
