@@ -37,4 +37,10 @@ public interface ITDBFrameDataService {
      * 创建超级表
      */
     void createSTable();
+
+
+    /**
+     * 清除分区
+     */
+    void dropTable(Long satelliteId);
 }

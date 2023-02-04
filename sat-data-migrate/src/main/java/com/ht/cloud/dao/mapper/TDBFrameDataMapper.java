@@ -2,6 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.entity.BFrameData;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 
 /**
@@ -20,4 +21,8 @@ public interface TDBFrameDataMapper {
     void createChildTable(@Param("satelliteId") Long satelliteId);
 
     void createSTable();
+
+    @Delete("DROP TABLE IF EXISTS b_frame_data_${satelliteId}")
+
+    void dropTable(@Param("satelliteId") Long satelliteId);
 }
