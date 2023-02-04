@@ -3,18 +3,26 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IPGBSatelliteService;
 import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.ServiceLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
@@ -39,6 +47,9 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     @Autowired
     private TDBFrameDataMapper tdFrameDataMapper;
 
+    @Autowired
+    public RocketMQService rocketMQService;
+
     @Override
     public void save(BFrameData frameData) {
         this.tdFrameDataMapper.save(frameData);
@@ -50,8 +61,14 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
             log.error("TD遥测帧批量入库函数传入List为空！");
             return;
         }
+        LocalDateTime now = LocalDateTime.now();
+        List<BFrameData> errorFrameDataList = new ArrayList<>();
         StringBuffer stringBuffer = new StringBuffer("INSERT INTO ");
         frameDataList.forEach(frameData -> {
+            if(frameData.getSatelliteTime().isAfter(now)){
+                errorFrameDataList.add(frameData);
+                return;
+            }
             String sqlFormat = " b_frame_data_%s USING b_frame_data TAGS (%s) VALUES ('%s','%s',%s,'%s',%s,%s,%s) ";
             Long satelliteId = frameData.getSatelliteId();
             Timestamp satelliteTimestamp = frameData.getSatelliteTimestamp();
@@ -67,6 +84,12 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         });
         // log.info("执行SQL：{}", stringBuffer);
         this.jdbcTemplate.execute(stringBuffer.toString());
+        //错误数据存储
+        if(CollectionUtil.isNotEmpty(errorFrameDataList)){
+            BFrameData errorData = errorFrameDataList.get(0);
+            SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_FRAME,errorFrameDataList,errorData.getTelemetryPlanId(),errorData.getSatelliteId());
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
+        }
     }
 
     @Override
@@ -102,4 +125,10 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     public void createSTable() {
         this.tdFrameDataMapper.createSTable();
     }
+
+    @Override
+    public void dropTable(Long satelliteId) {
+        tdFrameDataMapper.dropTable(satelliteId);
+    }
+
 }

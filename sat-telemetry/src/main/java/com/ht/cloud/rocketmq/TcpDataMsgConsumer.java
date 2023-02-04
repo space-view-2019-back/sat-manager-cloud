@@ -64,6 +64,7 @@ public class TcpDataMsgConsumer {
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
+                    log.error(e.getMessage(),e);
                     /* 记录解析异常日志 */
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);

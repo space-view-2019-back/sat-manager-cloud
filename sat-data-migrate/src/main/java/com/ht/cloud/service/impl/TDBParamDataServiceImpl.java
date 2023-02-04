@@ -3,18 +3,26 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
+import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.PGBParam;
+import com.ht.cloud.entity.SServiceLog;
+import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IPGBCustomizedParamService;
 import com.ht.cloud.service.IPGBParamService;
 import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.ServiceLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -44,6 +52,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Autowired
     private TDBParamDataMapper tdParamDataMapper;
 
+    @Autowired
+    public RocketMQService rocketMQService;
+
     private final static String SAVE_ONE_SQL_FORMAT = "b_param_data_%s_%s values ('%s','%s',%s,'%s',%s,%s,'%s',%s,%s)";
 
     public String getSaveOneSql(BParamData data) {
@@ -65,6 +76,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         StringBuffer sqlBuff = new StringBuffer("INSERT INTO ");
         List<List<BParamData>> splitList = CollectionUtil.split(paramDataList, 1500);
         int splitSize = splitList.size();
+
+        LocalDateTime now = LocalDateTime.now();
+        List<BParamData> errorParamDataList = new ArrayList<>();
         CountDownLatch latch = new CountDownLatch(splitSize);
         for (List<BParamData> saveList : splitList) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -74,9 +88,19 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                         latch.countDown();
                         continue;
                     }
+                    if(bParamData.getSatelliteTime().isAfter(now)){
+                        errorParamDataList.add(bParamData);
+                        return;
+                    }
                     subSqlBuff.append(getSaveOneSql(bParamData));
                 }
                 sqlBuff.append(subSqlBuff);
+                //错误数据存储
+                if(CollectionUtil.isNotEmpty(errorParamDataList)){
+                    BParamData errorData = errorParamDataList.get(0);
+                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_PARAM,errorParamDataList,errorData.getTelemetryPlanId(),errorData.getSatelliteId());
+                    rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
+                }
                 latch.countDown();
             });
         }
