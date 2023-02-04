@@ -51,7 +51,11 @@ public enum ServiceLogTypeEnum {
     PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读"),
     /*sat-instruction*/
     INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判"),
-    INSTRUCTION_HY_API(SatGlobalConstant.SAT_INSTRUCTRION, 902, false, "寰宇遥控记录");
+    INSTRUCTION_HY_API(SatGlobalConstant.SAT_INSTRUCTRION, 902, false, "寰宇遥控记录"),
+
+    /*sat_migrate*/
+    SAT_MIGRATE_ERROR_FRAME(SatGlobalConstant.SAT_MIGRATE, 1101, false, "错误遥测帧"),
+    SAT_MIGRATE_ERROR_PARAM(SatGlobalConstant.SAT_MIGRATE, 1102, false, "错误遥测参");
 
     /**
      * 对应的微服务名
