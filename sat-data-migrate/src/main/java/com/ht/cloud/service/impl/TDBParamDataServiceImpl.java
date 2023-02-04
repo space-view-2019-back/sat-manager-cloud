@@ -98,7 +98,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                 //错误数据存储
                 if(CollectionUtil.isNotEmpty(errorParamDataList)){
                     BParamData errorData = errorParamDataList.get(0);
-                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_FRAME,errorParamDataList,errorData.getTelemetryPlanId(),errorData.getSatelliteId());
+                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_PARAM,errorParamDataList,errorData.getTelemetryPlanId(),errorData.getSatelliteId());
                     rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
                 }
                 latch.countDown();

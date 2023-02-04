@@ -392,7 +392,7 @@ public class TelemetryFrameController {
         boolean delayFlag = false;
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         Boolean automaticJudge = (Boolean) satellite.getTelemetryParseConfig("判断遥测类型", Boolean.class);
-
+        automaticJudge = true;
         if (automaticJudge) {
             String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
             Object planJsonObj = redisService.get(telemetryKey);
@@ -415,6 +415,7 @@ public class TelemetryFrameController {
 
             /* 获取并设定本圈次初始化星时 */
             LocalDateTime currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
+            log.info("currentSatTime==>>> {} ",LocalDateTimeUtil.formatNormal(currentSatTime));
             if (ObjectUtil.isNotNull(planId)) {
                 LocalDateTime planInitSatTime;
                 String planIdStr = planId.toString();

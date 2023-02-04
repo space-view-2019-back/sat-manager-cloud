@@ -254,6 +254,7 @@ public class ParamDataController {
                         .stream()
                         .sorted(Map.Entry.comparingByKey())
                         .forEachOrdered(e -> satelliteTimeInstructionsMap.put(e.getKey(), e.getValue().stream().sorted(Comparator.comparing(STelemetryPlanInstructionLog::getInsertTime)).collect(Collectors.toList())));
+
                 /* 将分组后日志组装成paramValueDetail字段中内容 */
                 for (Map.Entry<String, List<STelemetryPlanInstructionLog>> entry : satelliteTimeInstructionsMap.entrySet()) {
                     List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
