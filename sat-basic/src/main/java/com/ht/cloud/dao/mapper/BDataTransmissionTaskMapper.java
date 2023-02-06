@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ht.cloud.dto.task.QueryDataTransDto;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import org.apache.ibatis.annotations.*;
 
@@ -59,4 +60,13 @@ public interface BDataTransmissionTaskMapper extends BaseMapper<BDataTransmissio
     List<BDataTransmissionTask> queryTelemetryPlan(@Param(Constants.WRAPPER) Wrapper<BDataTransmissionTask> queryWrapper);
 
     void batchInsert(List<BDataTransmissionTask> dataList);
+
+    @Select("<script> select * from b_data_transmission_task where  satellite_id in " +
+            "<foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>" +
+            " #{id}" +
+            "</foreach> " +
+            " and scheduled_start_time between #{query.startTime} and #{query.endTime}" +
+            " order by scheduled_start_time desc" +
+            "</script>")
+    Page<BDataTransmissionTask> listPageByYjz(@Param("query") QueryDataTransDto queryDto);
 }

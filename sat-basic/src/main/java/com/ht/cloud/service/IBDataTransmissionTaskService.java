@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.dto.task.QueryDataTransDto;
 import com.ht.cloud.entity.BDataTransmissionTask;
 
 import java.util.List;
@@ -35,4 +36,6 @@ public interface IBDataTransmissionTaskService extends IService<BDataTransmissio
     Boolean updateCompletely(BDataTransmissionTask task);
 
     void batchInsert(List<BDataTransmissionTask> dataList);
+
+    Page<BDataTransmissionTask> listPageByYjz(QueryDataTransDto queryDto);
 }

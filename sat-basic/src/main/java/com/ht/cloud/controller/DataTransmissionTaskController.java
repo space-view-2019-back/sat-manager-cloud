@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -8,15 +9,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dto.task.QueryDataTransDto;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HttpUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
 import lombok.Data;
@@ -27,12 +26,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.validation.Valid;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -62,6 +60,9 @@ public class DataTransmissionTaskController {
 
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Autowired
+    private IBStationService stationService;
 
     @Autowired
     private SatInstructionFeignService satInstructionFeignService;
@@ -371,6 +372,31 @@ public class DataTransmissionTaskController {
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.DATA_TRANSMISSION_TASK.getType())
                 .eq(RTelemetryPlanInstruction::getTaskId, taskId)
                 .remove();
+    }
+
+    @RequestMapping("listPageByYjz")
+    public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
+        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
+        for (Long satId : queryDto.getSatelliteIdList()) {
+            if (!satelliteIdSet.contains(satId)) {
+                return CommonResponse.validateError(satId + "未授权");
+            }
+        }
+        long betweenDay = Math.abs(LocalDateTimeUtil.between(queryDto.getStartTime(), queryDto.getEndTime(), ChronoUnit.DAYS)), maxBetweenDay = 7;
+        //目前只让查QX
+        if (betweenDay > maxBetweenDay) {
+            return CommonResponse.validateError("查询跨度不能超过七天");
+        }
+        Page<BDataTransmissionTask> pageList = dataTransmissionTaskService.listPageByYjz(queryDto);
+        if (pageList.getTotal() > 0) {
+            Set<Long> staIdSet = pageList.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getStationId())).map(item -> item.getStationId()).collect(Collectors.toSet());
+            Map<Long, String> stationMap = stationService.lambdaQuery().select(BStation::getId, BStation::getName).in(BStation::getId, staIdSet).list().stream().collect(Collectors.toMap(item -> item.getId(), item -> item.getName()));
+            pageList.getRecords().stream().filter(item -> ObjectUtil.isNotNull(item.getStationId())).forEach(item -> {
+                item.setReceiveStation(stationMap.get(item.getStationId()));
+            });
+        }
+        return CommonResponse.success(pageList);
     }
 
     /**
