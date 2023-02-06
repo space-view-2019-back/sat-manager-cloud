@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper;
+import com.ht.cloud.dto.task.QueryDataTransDto;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,4 +48,10 @@ public class BDataTransmissionTaskServiceImpl extends ServiceImpl<BDataTransmiss
     public void batchInsert(List<BDataTransmissionTask> dataList) {
         dataTransmissionTaskMapper.batchInsert(dataList);
     }
+
+    @Override
+    public Page<BDataTransmissionTask> listPageByYjz(QueryDataTransDto queryDto) {
+        return dataTransmissionTaskMapper.listPageByYjz(queryDto);
+    }
+
 }

@@ -135,6 +135,12 @@ mybatis-plus:
     default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
+# RocketMQ配置
+rocketmq:
+  name-server: 192.168.1.21:9876
+  producer:
+    group: sat-data-migrate
+
 #logging:
 #  level:
 #    com.baomidou.dynamic: debug
