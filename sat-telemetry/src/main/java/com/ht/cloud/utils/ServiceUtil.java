@@ -1,9 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.service.ICustomRedisService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.IRocketMQService;
-import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -36,6 +33,9 @@ public class ServiceUtil {
 
     @Autowired
     public ITDBFrameDataService tdFrameDataService;
+
+    @Autowired
+    public IBTleService tleService;
 
     @PostConstruct
     public void init() {

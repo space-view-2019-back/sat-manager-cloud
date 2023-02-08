@@ -125,4 +125,14 @@ public class CacheUtil {
         }
         return paramValue;
     }
+
+    /**
+     * 获取卫星星时
+     *
+     * @param satelliteId 卫星id
+     */
+    public static LocalDateTime getSatelliteTime(Long satelliteId) {
+        ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
+        return customRedisService.getSatelliteTime(satelliteId);
+    }
 }
