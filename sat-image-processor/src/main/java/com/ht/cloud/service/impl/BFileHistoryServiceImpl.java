@@ -94,7 +94,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                     if (CollectionUtil.isNotEmpty(files)) {
                         files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
                         String key = ftpConfig.getType().concat(ftpConfig.getId().toString());
-                        Object cacheFileTime = redisService.hGet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key);
+                        Object cacheFileTime = redisService.hGet(RedisGlobalConstant.STRING_SMC_FTP_FILE_TIME, key);
                         Long startTime = cacheFileTime == null ? 0L : Long.valueOf(cacheFileTime.toString());
                         List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime)
                                 .filter(fileVo -> {
@@ -119,7 +119,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         for (FileVo fileVo : saveFileList) {
                             String fileSrcPath = ftpConfig.getDownloadPath() + File.separator + fileVo.getFileName();
                             generateDataTask(fileVo, ftpConfig, fileSrcPath);
-                            redisService.hSet(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME, key, fileVo.getUpdateTime());
+                            redisService.hSet(RedisGlobalConstant.STRING_SMC_FTP_FILE_TIME, key, fileVo.getUpdateTime());
                         }
                     }
                     ftp.close();
