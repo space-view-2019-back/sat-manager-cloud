@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.StationVisibilityResult;
+import com.ht.cloud.bo.orekit.StationVisibilityResult;
 import com.ht.cloud.entity.BProvider;
 import com.ht.cloud.entity.BStation;
 import com.ht.cloud.entity.BTle;

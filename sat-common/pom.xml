@@ -11,6 +11,12 @@
 
     <artifactId>sat-common</artifactId>
 
+    <properties>
+        <orekit.version>11.1.1</orekit.version>
+        <rugged.version>2.2</rugged.version>
+        <hipparchus.version>2.0</hipparchus.version>
+    </properties>
+
     <dependencies>
         <!-- Web Starter -->
         <dependency>
@@ -56,12 +62,71 @@
             <artifactId>feign-okhttp</artifactId>
         </dependency>
 
-
-
         <!-- Sa-Token -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Orekit相关依赖 -->
+        <dependency>
+            <groupId>org.orekit</groupId>
+            <artifactId>orekit</artifactId>
+            <version>${orekit.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.orekit</groupId>
+            <artifactId>rugged</artifactId>
+            <version>${rugged.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-core</artifactId>
+            <version>${hipparchus.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-geometry</artifactId>
+            <version>${hipparchus.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-ode</artifactId>
+            <version>${hipparchus.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-fitting</artifactId>
+            <version>${hipparchus.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-optim</artifactId>
+            <version>${hipparchus.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-filtering</artifactId>
+            <version>${hipparchus.version}</version>
+            <type>jar</type>
+            <optional>false</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.hipparchus</groupId>
+            <artifactId>hipparchus-stat</artifactId>
+            <version>${hipparchus.version}</version>
         </dependency>
     </dependencies>
 </project>

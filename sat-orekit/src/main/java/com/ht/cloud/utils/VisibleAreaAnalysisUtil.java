@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.GeoJson;
+import com.ht.cloud.bo.orekit.GeoJson;
 import com.ht.cloud.entity.BTle;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
