@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.date.TimeInterval;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.obs.services.ObsClient;
 import com.obs.services.ObsConfiguration;
 import com.obs.services.exception.ObsException;
@@ -15,6 +17,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 
 /**
@@ -43,38 +46,61 @@ public class HWOBSUtil {
         config.setEndPoint("https://" + REALM_NAME);
         obsClient = new ObsClient(ACCESS_KEY, SECRET_KEY, config);
     }
-    
+
     /**
      * 判断文件是否存在
      */
-    public static Boolean hasObjectMetadata(String bucketName,String bucketFilePath) {
+    public static Boolean hasObjectMetadata(String bucketName, String bucketFilePath) {
         try {
-            ObjectMetadata  object = obsClient.getObjectMetadata(bucketName, bucketFilePath);
+            ObjectMetadata object = obsClient.getObjectMetadata(bucketName, bucketFilePath);
             return object != null;
-        }catch (Exception e) {
+        } catch (Exception e) {
             return false;
         }
     }
 
-    public static List<ObsObject> listObjects(String bucketName) {
+    /**
+     * 按文件夹分组列举所有对象
+     *
+     * @param bucketName       桶名称
+     * @param bucketFolderPath 桶中文件夹路径
+     * @param ignoreFolder     是否忽略文件夹对象
+     */
+    public static List<ObsObject> listObjects(String bucketName, String bucketFolderPath, Boolean ignoreFolder) {
         List<ObsObject> obsList = new ArrayList<>();
         ListObjectsRequest request = new ListObjectsRequest(bucketName);
         request.setMaxKeys(1000);
+        // 设置需要遍历的桶中文件夹
+        if (StrUtil.isNotEmpty(bucketFolderPath)) {
+            request.setPrefix(bucketFolderPath);
+        }
         // 设置文件夹分隔符"/"
         request.setDelimiter("/");
         listObjectsByPrefix(obsList, request, obsClient.listObjects(request));
+        /* 判断是否忽略文件夹对象 */
+        if (ignoreFolder) {
+            obsList = obsList.stream()
+                    .filter(e -> {
+                        String objectKey = e.getObjectKey();
+                        ObjectMetadata metadata = e.getMetadata();
+                        return !objectKey.endsWith("/") && metadata.getContentLength() != 0;
+                    })
+                    .collect(Collectors.toList());
+        }
+
         return obsList;
     }
 
+    /**
+     * 递归列出子文件夹中对象
+     */
     static void listObjectsByPrefix(List<ObsObject> obsList, ListObjectsRequest request, ObjectListing result) throws ObsException {
         for (String prefix : result.getCommonPrefixes()) {
             request.setPrefix(prefix);
             result = obsClient.listObjects(request);
-            for (ObsObject obsObject : result.getObjects()) {
-                obsList.add(obsObject);
-            }
+            obsList.addAll(result.getObjects());
             //这里目前只需要拿一级的路径,多级开启递归
-            //listObjectsByPrefix(request, result);
+            listObjectsByPrefix(obsList, request, result);
         }
     }
 
@@ -186,14 +212,14 @@ public class HWOBSUtil {
 
 
     public static OBSResult multipartUploadByFileName(String bucketName, String bucketFilePath, File file) {
-        if(bucketFilePath.substring(0,1).equals("/")){
+        if (bucketFilePath.substring(0, 1).equals("/")) {
             bucketFilePath = bucketFilePath.substring(1);
         }
-        if(bucketFilePath.substring(bucketFilePath.length()-1,bucketFilePath.length()).equals("/")){
-            bucketFilePath = bucketFilePath.substring(0,bucketFilePath.length()-1);
+        if (bucketFilePath.substring(bucketFilePath.length() - 1, bucketFilePath.length()).equals("/")) {
+            bucketFilePath = bucketFilePath.substring(0, bucketFilePath.length() - 1);
         }
         String fileName = file.getName();
-        bucketFilePath = bucketFilePath +"/"+fileName;
+        bucketFilePath = bucketFilePath + "/" + fileName;
         log.info("OBS服务：文件开始分段上传...(桶名称{}，路径：{}，上传文件名：{})", bucketName, bucketFilePath, fileName);
         try {
             /* 初始化分段上传任务 */
@@ -228,7 +254,7 @@ public class HWOBSUtil {
     }
 
     /**
-     * 断点续传下载
+     * 断点续传下载（文件）
      */
     public static OBSResult multipartDownload(String bucketName, String bucketFilePath, String downloadFilePath) {
         DownloadFileRequest request = new DownloadFileRequest(bucketName, bucketFilePath);
@@ -248,6 +274,34 @@ public class HWOBSUtil {
             log.error("OBS中文件" + bucketFilePath + "下载失败！！", bucketFilePath);
         }
         return OBSResult.success(bucketName, bucketFilePath);
+    }
+
+    /**
+     * 断点续传下载（文件夹）
+     */
+    public static OBSResult multipartDownloadFolder(String bucketName, String bucketPath, String downloadPath) {
+        List<ObsObject> obsObjects = HWOBSUtil.listObjects(bucketName, bucketPath, true);
+        TimeInterval timer = DateUtil.timer();
+        CountDownLatch countDownLatch = new CountDownLatch(obsObjects.size());
+        obsObjects.forEach(obsObject -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                String objectKey = downloadPath + obsObject.getObjectKey();
+                try {
+                    HWOBSUtil.multipartDownload(bucketName, obsObject.getObjectKey(), objectKey);
+                } catch (Exception e) {
+                    log.error(String.format("文件[%s]下载失败，原因：", objectKey), e);
+                } finally {
+                    countDownLatch.countDown();
+                }
+            });
+        });
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+        log.info("OBS[{}/{}]下载到[{}]成功！耗时[{}]ms", bucketName, bucketPath, downloadPath, timer.intervalMs());
+        return OBSResult.success(bucketName, bucketPath);
     }
 
     /**
@@ -291,6 +345,13 @@ public class HWOBSUtil {
             } catch (IOException e) {
             }
         }
+    }
+
+    public static void main(String[] args) {
+        HWOBSUtil.constructObsClient();
+        HWOBSUtil.multipartDownload("qxsjcloud",
+                "plan_frame_dat/planFrameData_驭星_七台河站-7.5_海南一号02星_2022-11-11 10:15:18.dat"
+                , "E:\\1.dat");
     }
 
     @Data

@@ -2,10 +2,8 @@ package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.extra.ssh.Sftp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -19,7 +17,6 @@ import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
-import com.ht.cloud.thread.SftpMonitor;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
@@ -32,7 +29,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.io.File;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -89,7 +85,7 @@ public class RunAtStart implements ApplicationRunner {
         Map<Object, Object> handleQueueMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_QUEUE);
         if (CollectionUtil.isNotEmpty(handleQueueMap)) {
             handleQueueMap.values().forEach(queueVal -> {
-                DataHandleInfo handleInfo =  JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class);
+                DataHandleInfo handleInfo = JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class);
                 ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(handleInfo.getHandleConfig().getSatelliteId()).execute(new DataHandleThread(JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class)));
             });
         }
@@ -116,7 +112,7 @@ public class RunAtStart implements ApplicationRunner {
 
     @Scheduled(cron = "0/30 * * * * ?")
     public void scanObsFile() {
-        List<ObsObject> obsObjList = HWOBSUtil.listObjects("data-transmission-raw-data");
+        List<ObsObject> obsObjList = HWOBSUtil.listObjects("data-transmission-raw-data", null, true);
         obsObjList.sort(Comparator.comparing(a -> a.getMetadata().getLastModified()));
         for (ObsObject obsObject : obsObjList) {
             // [0] 卫星名称 [1] 文件名
@@ -126,13 +122,13 @@ public class RunAtStart implements ApplicationRunner {
             }
             boolean needAnalysis = true;
             String datName = obsObjInfo[1], satName = obsObjInfo[0].toUpperCase();
-            if(SystemGlobalConstant.LIVE.equals(satName)){
+            if (SystemGlobalConstant.LIVE.equals(satName)) {
                 needAnalysis = true;
                 datName = obsObjInfo[2];
                 satName = obsObjInfo[1].toUpperCase();
             }
             if (!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")
-                && !datName.matches(".*.R0.dat")) {
+                    && !datName.matches(".*.R0.dat")) {
                 continue;
             }
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
@@ -148,7 +144,7 @@ public class RunAtStart implements ApplicationRunner {
             if (CollectionUtil.isNotEmpty(querySatList)) {
                 BSatellite satInfo = querySatList.get(0);
                 try {
-                    generateDataTask(needAnalysis,satInfo, obsObject, datName);
+                    generateDataTask(needAnalysis, satInfo, obsObject, datName);
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                 }
@@ -157,7 +153,7 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void generateDataTask(boolean needAnalysis,BSatellite satellite, ObsObject obsObject, String fileName) {
+    private void generateDataTask(boolean needAnalysis, BSatellite satellite, ObsObject obsObject, String fileName) {
         String[] fileInfo = fileName.split("_");
         BStation station = null;
         LocalDateTime start = null, end = null;
@@ -167,12 +163,12 @@ public class RunAtStart implements ApplicationRunner {
         String dingMsg = null;
 
         /*国标类型的数传文件格式，需要用圈号去匹配时间 */
-        if(fileName.matches(".*.R0.dat")){
-            periodNum =  Integer.valueOf(fileInfo[2]);
+        if (fileName.matches(".*.R0.dat")) {
+            periodNum = Integer.valueOf(fileInfo[2]);
             taskStartTime = LocalDateTime.now();
             dingMsgFmt = "数传文件:%s,圈号【%s】未匹配到数传记录,请留意！！！";
-            dingMsg = String.format(dingMsgFmt, fileName,periodNum);
-        }else{
+            dingMsg = String.format(dingMsgFmt, fileName, periodNum);
+        } else {
             String bitMark = fileInfo[1];
             taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
             log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
@@ -197,8 +193,8 @@ public class RunAtStart implements ApplicationRunner {
         List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
                 .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
                 .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
-                .eq(ObjectUtil.isNotNull(periodNum),BDataTransmissionTask::getPeriodNum,periodNum)
-                .between(ObjectUtil.isNotNull(start),BDataTransmissionTask::getScheduledStartTime, start, end)
+                .eq(ObjectUtil.isNotNull(periodNum), BDataTransmissionTask::getPeriodNum, periodNum)
+                .between(ObjectUtil.isNotNull(start), BDataTransmissionTask::getScheduledStartTime, start, end)
                 .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
                 .list();
         if (CollectionUtil.isEmpty(transmissionTasks)) {
@@ -233,16 +229,16 @@ public class RunAtStart implements ApplicationRunner {
             data.setHandleConfig(JacksonUtil.toJsonString(dbHandleTypes.get(0)));
             data.setSatelliteId(curTask.getSatelliteId());
             taskDataService.save(data);
-            if(!needAnalysis){
-                log.info("实时数传{}，无序再次解析",fileName);
+            if (!needAnalysis) {
+                log.info("实时数传{}，无序再次解析", fileName);
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.HANDLE_SUCCESS);
-            }else{
+            } else {
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(data.getId(), null, TaskDataStatusEnum.WAITING);
                 log.info("{} 保存文件#{}至数据管理", satellite.getCnName(), fileName);
                 TaskDataHandleTypeDTO dataTransCfg = dbHandleTypes.get(0);
                 dataTransCfg.setName(dataTransCfg.getName() + "_自动");
                 dataTransCfg.setSelected(Arrays.asList(data.getId()));
-                dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(), data.getId(),satellite.getId(), dbHandleTypes));
+                dataTransmissionController.manualHandle(new TaskDataHandleDTO(null, data.getGroupId(), data.getId(), satellite.getId(), dbHandleTypes));
             }
         } catch (Exception e) {
             log.error(e.getMessage(), e);
