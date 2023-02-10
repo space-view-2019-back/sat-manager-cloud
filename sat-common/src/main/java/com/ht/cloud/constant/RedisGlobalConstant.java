@@ -87,6 +87,13 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_PLAN_INITSATTIME = "SMC:TELEMETRY:PLAN:INITSATTIME";
 
     /**
+     * 离指定时间最近的两行数
+     * key-指定时间
+     * value-TLE
+     */
+    public static final String HASH_SMC_TELEMETRY_TLE_CACHE = "SMC:TELEMETRY:TLE:CACHE";
+
+    /**
      * 近期解析遥测包星时
      * %s-pkgId
      * key-包星时
@@ -367,8 +374,8 @@ public class RedisGlobalConstant {
 
 
     /**
-     *  key:code  val:遥测参数
-     *  指令规则对应的表达式
+     * key:code  val:遥测参数
+     * 指令规则对应的表达式
      */
     public static String HASH_SMC_INSTRUCTION_PARAM = "SMC:INSTRUCTION:PARAM";
 

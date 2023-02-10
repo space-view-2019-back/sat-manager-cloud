@@ -22,15 +22,5 @@ public interface IBTleService extends IService<BTle> {
      * @param satelliteId 卫星id
      * @param time        给定时间
      */
-    default BTle getLatest(Long satelliteId, LocalDateTime time) {
-        List<BTle> tles = this.lambdaQuery().eq(BTle::getSatelliteId, satelliteId)
-                .le(BTle::getTleTime, time)
-                .orderByDesc(BTle::getTleTime)
-                .last("limit 1 offset 0")
-                .list();
-        if (CollectionUtil.isEmpty(tles)) {
-            return null;
-        }
-        return tles.get(0);
-    }
+    BTle getLatest(Long satelliteId, LocalDateTime time);
 }
