@@ -75,7 +75,8 @@ public class OrekitUtil {
      * AbsoluteDate转LocalDateTime
      */
     public static LocalDateTime toLocalDateTime(AbsoluteDate absoluteDate) {
-        return DateUtil.toLocalDateTime(absoluteDate.toString(), "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'");
+        String time = absoluteDate.toString().replaceAll("T", " ").split("\\.")[0];
+        return DateUtil.toLocalDateTime(time, "yyyy-MM-dd HH:mm:ss");
     }
 
     /**
