@@ -102,17 +102,17 @@ public class RunAtStart implements ApplicationRunner {
         long batchMaxSize = 1500;
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {
-                Map<Object, Object> dataTransMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
-                if (CollectionUtil.isNotEmpty(dataTransMap)) {
-                    dataTransMap.forEach((satId, taskId) -> {
-                        try{
+                try{
+                    Map<Object, Object> dataTransMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
+                    if (CollectionUtil.isNotEmpty(dataTransMap)) {
+                        dataTransMap.forEach((satId, taskId) -> {
                             getRedisDataSendToMq(satId, taskId, batchMaxSize);
-                        }catch (Exception e){
-                            log.error("发送失败==》》",e);
-                        }
-                    });
+                        });
+                    }
+                    ThreadUtil.safeSleep(200);
+                }catch (Exception e){
+                    log.error("实时数传数据发送失败==》》",e);
                 }
-                ThreadUtil.safeSleep(200);
             }
         });
     }
