@@ -6,11 +6,13 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.DataTransmissionTaskVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -76,7 +78,7 @@ public class DataTransmissionController {
      * 根据圈号获取数传
      */
     @RequestMapping(value = "/getTaskByPeriodNum")
-    public CommonResponse<BDataTransmissionTask> getTaskByPeriodNum(@RequestParam Long satelliteId, @RequestParam Integer periodNum){
+    public CommonResponse<DataTransmissionTaskVO> getTaskByPeriodNum(@RequestParam Long satelliteId, @RequestParam Integer periodNum){
         BDataTransmissionTask task = dataTransmissionTaskService.lambdaQuery().eq(BDataTransmissionTask::getSatelliteId,satelliteId)
                 .eq(BDataTransmissionTask::getPeriodNum,periodNum)
                 .last(SystemGlobalConstant.LAST_ONE).one();
@@ -87,7 +89,10 @@ public class DataTransmissionController {
                 if(ObjectUtil.isNotNull(task.getStationId())){
                     task.setReceiveStation(station.getName());
                 }
-            } return CommonResponse.success(task);
+            }
+            DataTransmissionTaskVO taskVO = new DataTransmissionTaskVO();
+            BeanUtil.copyProperties(task,taskVO);
+            return CommonResponse.success(taskVO);
         }
         return CommonResponse.error("圈号不存在："+periodNum);
     }
