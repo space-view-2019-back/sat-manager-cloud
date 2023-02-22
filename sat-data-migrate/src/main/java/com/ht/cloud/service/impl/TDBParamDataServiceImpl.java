@@ -85,12 +85,11 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                 StringBuffer subSqlBuff = new StringBuffer();
                 for (BParamData bParamData : saveList) {
                     if (ObjectUtil.isNull(bParamData)) {
-                        latch.countDown();
                         continue;
                     }
                     if(bParamData.getSatelliteTime().isAfter(now)){
                         errorParamDataList.add(bParamData);
-                        return;
+                        continue;
                     }
                     subSqlBuff.append(getSaveOneSql(bParamData));
                 }
