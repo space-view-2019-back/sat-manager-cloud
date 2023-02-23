@@ -117,8 +117,8 @@ public class TelemetryFrameController {
 
         Long totalCount = (long) frameDataList.size();
         Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime, queryEndTime, ChronoUnit.SECONDS));
-        Long rightCount = frameDataList.stream().filter(BFrameData::getIsValid).count();
-        Long errorCount = frameDataList.stream().filter(item -> !item.getIsValid()).count();
+        Long rightCount = frameDataList.stream().filter(BFrameData::getValidFlag).count();
+        Long errorCount = frameDataList.stream().filter(item -> !item.getValidFlag()).count();
         Long emptyCount = allTotalCount - rightCount - errorCount;
 
         Map<String, Long> quality = new HashMap<String, Long>() {{
@@ -200,7 +200,7 @@ public class TelemetryFrameController {
                 resultList.add(frameQualityData);
             } else { /* 对应时间包含遥测帧数据 */
                 frameDatas.forEach(e -> {
-                    if (e.getIsValid()) {
+                    if (e.getValidFlag()) {
                         frameQualityData.addRightCount();
                     } else {
                         frameQualityData.addWrongCount();
@@ -368,7 +368,7 @@ public class TelemetryFrameController {
         List<BFrameData> frameDataList =
                 this.tdFrameDataService.query(satelliteId, 2, queryStartTime, queryEndTime)
                         .stream()
-                        .filter(e -> telemetryPlanId.equals(e.getTelemetryPlanId()))
+                        .filter(e -> telemetryPlanId.equals(e.getTaskId()))
                         .sorted(Comparator.comparing(BFrameData::getInsertTime))
                         .collect(Collectors.toList());
 

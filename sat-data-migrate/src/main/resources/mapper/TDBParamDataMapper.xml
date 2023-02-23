@@ -1,31 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBParamDataMapper">
+    <update id="createSTable">
+        CREATE STABLE IF NOT EXISTS
+            b_param_data (
+            satellite_time TIMESTAMP,
+            raw_value NCHAR(40),
+            param_value DOUBLE,
+            param_value_detail NCHAR(60),
+            delay_flag BOOL,
+            error_flag SMALLINT,
+            insert_time TIMESTAMP,
+            task_id BIGINT
+            )
+        TAGS
+            (satellite_id BIGINT, param_id BIGINT)
+    </update>
+
     <update id="createChildTable">
         CREATE TABLE IF NOT EXISTS
             b_param_data_${satelliteId}_${paramId}
         USING
             b_param_data
         TAGS
-            (#{satelliteId}, #{paramId})
-    </update>
-
-    <update id="createSTable">
-        CREATE TABLE IF NOT EXISTS
-                b_param_data (
-                "satellite_time" timestamp,
-                "raw_value" nchar(40),
-                "param_value" double,
-                "param_value_detail" nchar(60),
-                "delay_flag" bool,
-                "error_flag" smallint,
-                "insert_time" timestamp,
-                "telemetry_plan_id" bigint,
-                "delete_flag" bool
-                ) tags(satellite_id bigint, param_id bigint)
-    </update>
-
-    <update id="dropTable">
-        DROP TABLE IF EXISTS b_param_data_${satelliteId}_${paramId};
+        (#{satelliteId}, #{paramId})
     </update>
 </mapper>

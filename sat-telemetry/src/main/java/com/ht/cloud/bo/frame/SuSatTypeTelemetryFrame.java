@@ -464,9 +464,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteTime(this.satelliteTime);
         frameData.setInsertTime(frameInsertTime);
         frameData.setSatelliteId(this.satelliteId);
-        frameData.setIsValid(isValid);
-        frameData.setTelemetryPlanId(telemetryPlanId);
-        frameData.setDeleteFlag(false);
+        frameData.setValidFlag(isValid);
+        frameData.setTaskId(telemetryPlanId);
 
         /* 组装FrameMessageBO */
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();

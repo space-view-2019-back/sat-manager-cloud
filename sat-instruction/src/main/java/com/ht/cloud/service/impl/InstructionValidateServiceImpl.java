@@ -263,7 +263,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
             return null;
         }
         /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
-        if (!param.getIsCompareWithPrevious() && !telemetryPlanId.equals(historyParamData.getTelemetryPlanId())) {
+        if (!param.getIsCompareWithPrevious() && !telemetryPlanId.equals(historyParamData.getTaskId())) {
             return null;
         }
         return historyParamData;

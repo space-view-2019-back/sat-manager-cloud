@@ -1,8 +1,6 @@
 package com.ht.cloud;
 
 import cn.hutool.core.date.TimeInterval;
-import com.googlecode.aviator.AviatorEvaluator;
-import com.googlecode.aviator.AviatorEvaluatorInstance;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.HealthCheckMessageBO;
@@ -10,6 +8,7 @@ import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.orbit.GPSData;
 import com.ht.cloud.bo.orbit.OrbitElement;
 import com.ht.cloud.bo.orbit.OrbitParam;
+import com.ht.cloud.bo.orekit.TLE;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -78,7 +77,66 @@ public class SatTelemetryApplicationTests {
     @Autowired
     private IBSatelliteService satelliteService;
 
-    protected AviatorEvaluatorInstance instance = AviatorEvaluator.newInstance();
+    @Autowired
+    private IBTleService tleService;
+
+    @Test
+    public void getLatestTLE() {
+        BTle latest = tleService.getLatest(19L, DateUtil.toLocalDateTime("2023-01-09 13:20:27"));
+    }
+
+    @Test
+    public void calcA() throws Exception {
+        OrekitUtil.configureOrekit();
+        Long satelliteId = 18L;
+        TLE tle = new TLE(
+                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
+                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
+        );
+        double zd063 = 6864281;
+        // Float zd063 = CacheUtil.getParamValueStrictly(satelliteId, "ZD063").floatValue();
+        double revsPerDay = tle.getRevsPerDay();
+        Double a = Math.abs((zd063 / 1000) - (42241.097730 / Math.pow(revsPerDay, 2.0 / 3.0)));
+        System.out.println(a);
+    }
+
+    @Test
+    public void calcU() throws Exception {
+        Long satelliteId = 18L;
+        TLE tle = new TLE(
+                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
+                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
+        );
+
+        double epoch = tle.getEpoch();
+        double perigeeArgumentDeg = tle.getPerigeeArgumentDeg();
+        double meanAnomalyDeg = tle.getMeanAnomalyDeg();
+        double revsPerDay = tle.getRevsPerDay();
+
+        double zd062 = 287.5290;
+        double yy001 = 191696450;
+        double yy002 = 469.0f;
+        Double u = Math.abs(zd062 - (perigeeArgumentDeg + meanAnomalyDeg + (revsPerDay / 240.0) * (yy001 + (yy002 / 1000) - 86400 * (2190 + epoch))) % 360);
+    }
+
+    @Test
+    public void calcΩ() throws Exception {
+        Long satelliteId = 18L;
+        TLE tle = new TLE(
+                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
+                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
+        );
+
+        double zd059 = 117.8540;
+        double yy001 = 191684386;
+        double yy002 = 469;
+
+        double epoch = tle.getEpoch();
+        double iDeg = tle.getIDeg();
+        double raanDeg = tle.getRaanDeg();
+        Double revsPerDay = tle.getRevsPerDay();
+        Double Ω = Math.abs(zd059 - raanDeg + 0.013336763 * Math.pow(revsPerDay, 7.0 / 3) * ((yy001 + yy002 / 1000) / 86400 - 2190 - epoch) * Math.cos(Math.PI * iDeg / 180));
+    }
 
     @Test
     public void testUnpackParam() throws Exception {
@@ -121,8 +179,8 @@ public class SatTelemetryApplicationTests {
 
 
     @Test
-    public void repackageToAlnesFrame(){
-        telemetryFrameController.repackageToAlnesFrame(14L,new String[]{"50120015012C81CDF0E6363E0105008100B7000E80"});
+    public void repackageToAlnesFrame() {
+        telemetryFrameController.repackageToAlnesFrame(14L, new String[]{"50120015012C81CDF0E6363E0105008100B7000E80"});
     }
 
     @Test
@@ -230,7 +288,6 @@ public class SatTelemetryApplicationTests {
         List<BParamData> dataList = tdBParamDataService.query(1L, null, 2, 1, startTime, endTime);
         List<String> paramDataListJsonToSave = new ArrayList<>();
         for (BParamData paramData : dataList) {
-            paramData.setDeleteFlag(true);
             paramDataListJsonToSave.add(JacksonUtil.toJsonString(paramData));
         }
         redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataListJsonToSave.toArray());

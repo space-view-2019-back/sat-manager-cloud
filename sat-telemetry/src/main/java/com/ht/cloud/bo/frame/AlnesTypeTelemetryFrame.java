@@ -356,9 +356,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteTime(this.satelliteTime);
         frameData.setInsertTime(frameInsertTime);
         frameData.setSatelliteId(this.satelliteId);
-        frameData.setIsValid(valid);
-        frameData.setTelemetryPlanId(telemetryPlanId);
-        frameData.setDeleteFlag(false);
+        frameData.setValidFlag(valid);
+        frameData.setTaskId(telemetryPlanId);
 
         /* 组装FrameMessageBO */
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();

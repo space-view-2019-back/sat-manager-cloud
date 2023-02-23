@@ -18,11 +18,10 @@ public interface TDBFrameDataMapper {
 
     void save(BFrameData frameData);
 
-    void createChildTable(@Param("satelliteId") Long satelliteId);
-
     void createSTable();
 
-    @Delete("DROP TABLE IF EXISTS b_frame_data_${satelliteId}")
+    void createChildTable(@Param("satelliteId") Long satelliteId);
 
+    @Delete("DROP TABLE IF EXISTS b_frame_data_${satelliteId}")
     void dropTable(@Param("satelliteId") Long satelliteId);
 }

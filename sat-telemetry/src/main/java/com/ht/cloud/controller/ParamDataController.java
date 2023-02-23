@@ -30,7 +30,6 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -797,7 +796,7 @@ public class ParamDataController {
 
         /* 查询出对应圈次遥测参数 */
         LambdaQueryWrapper<BParamData> pgQueryWrapper = Wrappers.lambdaQuery(BParamData.class);
-        pgQueryWrapper.eq(BParamData::getSatelliteId, satelliteId).eq(BParamData::getTelemetryPlanId, planId);
+        pgQueryWrapper.eq(BParamData::getSatelliteId, satelliteId).eq(BParamData::getTaskId, planId);
 
         /* 获取卫星待迁移数据数 */
         int totalMigrateNum = this.paramDataService.count(pgQueryWrapper);
@@ -824,7 +823,7 @@ public class ParamDataController {
         /* 数据迁移完毕，删除pg中原始数据 */
         this.paramDataService.lambdaUpdate()
                 .eq(BParamData::getSatelliteId, satelliteId)
-                .eq(BParamData::getTelemetryPlanId, planId)
+                .eq(BParamData::getTaskId, planId)
                 .remove();
         return CommonResponse.success();
     }

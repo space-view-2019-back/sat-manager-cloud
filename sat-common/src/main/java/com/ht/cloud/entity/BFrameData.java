@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
  * </p>
  *
  * @author JiachengLai
- * @since 2021-03-23
+ * @since 2023-02-19
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -38,9 +38,19 @@ public class BFrameData implements Serializable {
     private String frameData;
 
     /**
+     * 原帧数据
+     */
+    private Integer frameCount;
+
+    /**
      * 0-无区分 1-实时帧 2-延时帧
      */
     private Integer delayFlag;
+
+    /**
+     * 是否有效帧(false-无效 true-有效)
+     */
+    private Boolean validFlag;
 
     /**
      * 星上时间
@@ -49,31 +59,27 @@ public class BFrameData implements Serializable {
     private LocalDateTime satelliteTime;
 
     /**
+     * 校准后星上时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private LocalDateTime correctedSatelliteTime;
+
+    /**
      * 入库时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime insertTime;
 
     /**
+     * 测控/数传任务id
+     * 对应b_telemetry_plan/b_data_transmission_task表id
+     */
+    private Long taskId;
+
+    /**
      * b_satellite表id
      */
     private Long satelliteId;
-
-    /**
-     * 是否有效帧(false-无效 true-有效)
-     */
-    private Boolean isValid;
-
-    /**
-     * 遥测圈次id，对应b_telemetry_plan表id
-     */
-    private Long telemetryPlanId;
-
-    /**
-     * 逻辑删除标志
-     */
-    @TableField(exist = false)
-    private Boolean deleteFlag;
 
     /**
      * TD查询出数据封装的中转星时

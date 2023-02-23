@@ -66,7 +66,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         for (BParamRule paramRule : paramRuleList) {
             RuleTypeEnum ruleType = RuleTypeEnum.getEnum(paramRule.getRuleType());
             if (null == ruleType) {
-                pushRuleCfgErrorMsg(satelliteId, paramData.getTelemetryPlanId(), "判读规则配置判读类型出错", paramRule.getId());
+                pushRuleCfgErrorMsg(satelliteId, paramData.getTaskId(), "判读规则配置判读类型出错", paramRule.getId());
                 continue;
             }
             HealthCheckDetail checkDetail = null;
@@ -133,7 +133,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     private HealthCheckResult combineCheck(BParamData currData, String associatedRuleId) {
         HealthCheckResult checkResult = new HealthCheckResult(null);
         String[] paramRuleIds = associatedRuleId.split(",");
-        Long telemetryPlanId = currData.getTelemetryPlanId(), satelliteId = currData.getSatelliteId();
+        Long telemetryPlanId = currData.getTaskId(), satelliteId = currData.getSatelliteId();
         for (String ruleId : paramRuleIds) {
             Object ruleObj = ServiceUtil.util.getParamRuleEtyCache().get(ruleId);
             if (null == ruleObj) {
@@ -263,7 +263,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @param paramRule 规则
      */
     private HealthCheckDetail checkChange(BParam param, BParamData paramData, BParamRule paramRule) {
-        Long telemetryPlanId = paramData.getTelemetryPlanId();
+        Long telemetryPlanId = paramData.getTaskId();
         BParamData preParamData = getHistoryData(telemetryPlanId, param);
         if (ObjectUtil.isNull(preParamData)) {
             return null;
@@ -329,7 +329,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * @param paramRule 规则
      */
     private HealthCheckDetail checkCombineAlgorithm(BParam param, BParamData paramData, BParamRule paramRule) {
-        Long telemetryPlanId = paramData.getTelemetryPlanId();
+        Long telemetryPlanId = paramData.getTaskId();
         // 获得value
         Double targetValue = paramData.getParamValue();
         // 获取计算式内容
@@ -375,7 +375,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
     private HealthCheckDetail checkRangeChange(BParam param, BParamData paramData, BParamRule paramRule) {
         HealthCheckDetail checkResult = null;
         String paramId = param.getId().toString();
-        Long telemetryPlanId = paramData.getTelemetryPlanId();
+        Long telemetryPlanId = paramData.getTaskId();
 
         BParamData preParamData = this.getHistoryDataForRangeCheck(telemetryPlanId, param);
         if (ObjectUtil.isNull(preParamData)) {
@@ -447,7 +447,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         }
 
         /*不需要与上一圈进行比较，历史圈次和当前圈次不一致，直接返回空*/
-        if (!param.getIsCompareWithPrevious() && !preParamData.getTelemetryPlanId().equals(telemetryPlanId)) {
+        if (!param.getIsCompareWithPrevious() && !preParamData.getTaskId().equals(telemetryPlanId)) {
             return null;
         }
         return preParamData;
@@ -470,7 +470,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             return null;
         }
 
-        if (!preParamData.getTelemetryPlanId().equals(telemetryPlanId)) {
+        if (!preParamData.getTaskId().equals(telemetryPlanId)) {
             /* 历史圈次和当前圈次不一致 */
             if (!param.getIsCompareWithPrevious()) {
                 /* 不需要与上一圈进行比较，直接返回空 */
@@ -480,7 +480,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             preParamData = this.getHistoryData(telemetryPlanId, param);
             /* 将上一圈最后一条数据作为本圈首条数据 */
             if (ObjectUtil.isNotNull(preParamData)) {
-                preParamData.setTelemetryPlanId(telemetryPlanId);
+                preParamData.setTaskId(telemetryPlanId);
                 redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK, paramId, JacksonUtil.toJsonString(preParamData));
             }
         }

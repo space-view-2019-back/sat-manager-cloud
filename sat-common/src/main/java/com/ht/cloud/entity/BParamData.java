@@ -90,9 +90,10 @@ public class BParamData implements Serializable {
     private Long satelliteId;
 
     /**
-     * b_telemetry_plan表id
+     * 测控/数传任务id
+     * 对应b_telemetry_plan/b_data_transmission_task表id
      */
-    private Long telemetryPlanId;
+    private Long taskId;
 
     /**
      * 遥测解析配置
@@ -123,12 +124,6 @@ public class BParamData implements Serializable {
      */
     @TableField(exist = false)
     private String paraCode;
-
-    /**
-     * 逻辑删除标志
-     */
-    @TableField(exist = false)
-    private Boolean deleteFlag;
 
     /**
      * TD查询出数据封装的中转星时

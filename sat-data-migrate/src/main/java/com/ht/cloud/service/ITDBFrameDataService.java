@@ -26,10 +26,15 @@ public interface ITDBFrameDataService {
      *
      * @param frameDataList 插入的数据
      */
-    void saveBatch(List<BFrameData> frameDataList);
+    void saveBatch(List<BFrameData> frameDataList) throws Exception;
 
     /**
-     * 参数表分区
+     * 遥测帧表分区
+     */
+    void partition(List<Long> satelliteIdList);
+
+    /**
+     * 遥测帧表分区
      */
     void partition();
 
@@ -37,7 +42,6 @@ public interface ITDBFrameDataService {
      * 创建超级表
      */
     void createSTable();
-
 
     /**
      * 清除分区

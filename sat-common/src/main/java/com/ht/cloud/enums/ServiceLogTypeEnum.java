@@ -55,7 +55,8 @@ public enum ServiceLogTypeEnum {
 
     /*sat_migrate*/
     SAT_MIGRATE_ERROR_FRAME(SatGlobalConstant.SAT_MIGRATE, 1101, false, "错误遥测帧"),
-    SAT_MIGRATE_ERROR_PARAM(SatGlobalConstant.SAT_MIGRATE, 1102, false, "错误遥测参");
+    SAT_MIGRATE_ERROR_PARAM(SatGlobalConstant.SAT_MIGRATE, 1102, false, "错误遥测参"),
+    SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包");
 
     /**
      * 对应的微服务名

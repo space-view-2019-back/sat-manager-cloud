@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDBPackageDataMapper">
+    <update id="createSTable">
+        CREATE STABLE IF NOT EXISTS
+            b_package_data (
+            satellite_time TIMESTAMP,
+            package_data NCHAR(2048),
+            delay_flag BOOL,
+            valid_flag BOOL,
+            insert_time TIMESTAMP,
+            task_id BIGINT
+            )
+        TAGS
+            (satellite_id BIGINT, package_id BIGINT)
+    </update>
+
+    <update id="createChildTable">
+        CREATE TABLE IF NOT EXISTS
+            b_package_data_${satelliteId}_${packageId}
+        USING
+            b_package_data
+        TAGS
+            (#{satelliteId}, #{packageId})
+    </update>
+</mapper>

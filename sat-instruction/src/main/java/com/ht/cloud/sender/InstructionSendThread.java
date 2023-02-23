@@ -904,7 +904,7 @@ public class InstructionSendThread extends Thread {
         int resendCount = 999999;
         if (StringUtils.isNotBlank(resendCountKey)) {
             // 获取判断失败 重试次数
-            resendCount = Integer.valueOf(ServiceUtil.util.enumerateService.getEntityByCache(resendCountKey).getValue());
+            resendCount = Integer.parseInt(ServiceUtil.util.enumerateService.getEntityByCache(resendCountKey).getValue());
         }
         // 尝试次数
         int tryResendCount = 0;
@@ -941,7 +941,7 @@ public class InstructionSendThread extends Thread {
                     }
                 }
                 //确保前判拿最新的值
-                if(!isAfterJudge && null != paramData && !paramData.getTelemetryPlanId().equals(instructionData.getTelemetryPlanId())) {
+                if(!isAfterJudge && null != paramData && !paramData.getTaskId().equals(instructionData.getTelemetryPlanId())) {
                     continue;
                 }
                 /* 校验数据 */
