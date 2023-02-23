@@ -145,13 +145,12 @@ public class CustomizedParamDataFactory {
         paramData.setInsertTime(parseConfig.getFrameInsertTime());
         paramData.setParamId(this.param.getId());
         paramData.setSatelliteId(this.satellite.getId());
-        paramData.setTelemetryPlanId(parseConfig.getTelemetryPlanId());
+        paramData.setTaskId(parseConfig.getTelemetryPlanId());
         paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL);
         paramData.setParam(param);
         paramData.setParseConfig(parseConfig);
         paramData.setParaName(this.param.getParaName());
         paramData.setParaCode(this.param.getParaCode());
-        paramData.setDeleteFlag(false);
         return paramData;
     }
 

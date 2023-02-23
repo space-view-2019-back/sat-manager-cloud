@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
-import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.PGBParam;
 import com.ht.cloud.entity.SServiceLog;
@@ -18,6 +17,7 @@ import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.ServiceLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -55,25 +55,17 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Autowired
     public RocketMQService rocketMQService;
 
-    private final static String SAVE_ONE_SQL_FORMAT = "b_param_data_%s_%s values ('%s','%s',%s,'%s',%s,%s,'%s',%s,%s)";
+    private final static String INSERT_SQL_HEADER = "INSERT INTO";
+    private final static String FIELDS = " (satellite_time,raw_value,param_value,param_value_detail,delay_flag,error_flag,insert_time,task_id) VALUES ";
 
-    public String getSaveOneSql(BParamData data) {
-        return String.format(SAVE_ONE_SQL_FORMAT,
-                data.getSatelliteId(),
-                data.getParamId(),
-                data.getSatelliteTimestamp(),
-                data.getRawValue(),
-                data.getParamValue(),
-                data.getParamValueDetail(),
-                data.getDelayFlag(),
-                data.getErrorFlag(),
-                data.getInsertTimestamp(),
-                data.getTelemetryPlanId(),
-                ObjectUtil.isNotNull(data.getDeleteFlag()) && data.getDeleteFlag());
-    }
+    @Override
+    public void saveBatch(List<BParamData> paramDataList) throws Exception {
+        if (CollectionUtil.isEmpty(paramDataList)) {
+            log.error("TD批量入库函数传入List为空！");
+            return;
+        }
 
-    private String getSaveBatchSql(List<BParamData> paramDataList) throws Exception {
-        StringBuffer sqlBuff = new StringBuffer("INSERT INTO ");
+        StringBuffer sqlBuff = new StringBuffer(INSERT_SQL_HEADER);
         List<List<BParamData>> splitList = CollectionUtil.split(paramDataList, 1500);
         int splitSize = splitList.size();
 
@@ -83,38 +75,83 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         for (List<BParamData> saveList : splitList) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 StringBuffer subSqlBuff = new StringBuffer();
-                for (BParamData bParamData : saveList) {
-                    if (ObjectUtil.isNull(bParamData)) {
+                for (BParamData paramData : saveList) {
+                    /* 数据正确性校验 */
+                    // 判断数据是否为空
+                    if (ObjectUtil.isNull(paramData)) {
                         continue;
                     }
-                    if(bParamData.getSatelliteTime().isAfter(now)){
-                        errorParamDataList.add(bParamData);
+                    // 判断数据字段是合理性,主要为三个字段satelliteId、paramId、satelliteTime
+                    Long satelliteId = paramData.getSatelliteId();
+                    Long paramId = paramData.getParamId();
+                    LocalDateTime satelliteTime = paramData.getSatelliteTime();
+                    if (ObjectUtil.isNull(satelliteId)
+                            || ObjectUtil.isNull(paramId)
+                            || ObjectUtil.isNull(satelliteTime)
+                            || satelliteTime.isAfter(now)) {
+                        errorParamDataList.add(paramData);
                         continue;
                     }
-                    subSqlBuff.append(getSaveOneSql(bParamData));
+
+                    /* 生产插入SQL，低可读性高性能拼接 */
+                    subSqlBuff.append(" b_param_data_")
+                            .append(satelliteId)
+                            .append("_")
+                            .append(paramData.getParamId())
+                            .append(FIELDS)
+                            .append("(")
+                            .append("'").append(paramData.getSatelliteTimestamp()).append("'")
+                            .append(",")
+                            .append(paramData.getRawValue())
+                            .append(",")
+                            .append(paramData.getParamValue())
+                            .append(",")
+                            .append(paramData.getParamValueDetail())
+                            .append(",")
+                            .append(paramData.getDelayFlag())
+                            .append(",")
+                            .append(paramData.getErrorFlag())
+                            .append(",")
+                            .append("'").append(paramData.getInsertTimestamp()).append("'")
+                            .append(",")
+                            .append(paramData.getTaskId())
+                            .append(")");
                 }
                 sqlBuff.append(subSqlBuff);
-                //错误数据存储
-                if(CollectionUtil.isNotEmpty(errorParamDataList)){
-                    BParamData errorData = errorParamDataList.get(0);
-                    SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_PARAM,errorParamDataList,errorData.getTelemetryPlanId(),errorData.getSatelliteId());
-                    rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
-                }
                 latch.countDown();
             });
         }
         latch.await();
-        return sqlBuff.toString();
+
+        /* 避免插入空数据 */
+        if (!INSERT_SQL_HEADER.equals(sqlBuff.toString())) {
+            // log.info("执行SQL：{}", sqlBuff);
+            try {
+                this.jdbcTemplate.execute(sqlBuff.toString());
+            } catch (UncategorizedSQLException e) {
+                log.error("遥测参数数据批量入库异常！存在遥测参数表未分区！");
+                String cause = e.getCause().getMessage();
+                /* 如果表不存在则自动建表 */
+                if (cause.contains("Table does not exist")) {
+                    // 根据建立对应参数分区
+                    partition(paramDataList);
+                }
+                /* 重试入库 */
+                this.saveBatch(paramDataList);
+            }
+        }
+
+        /* 错误数据存储 */
+        if (CollectionUtil.isNotEmpty(errorParamDataList)) {
+            BParamData errorData = errorParamDataList.get(0);
+            SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_PARAM, errorParamDataList, errorData.getTaskId(), errorData.getSatelliteId());
+            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
+        }
     }
 
     @Override
-    public void saveBatch(List<BParamData> paramDataList) throws Exception {
-        if (CollectionUtil.isEmpty(paramDataList)) {
-            log.error("TD批量入库函数传入List为空！");
-            return;
-        }
-        String saveBatchSql = this.getSaveBatchSql(paramDataList);
-        this.jdbcTemplate.execute(saveBatchSql);
+    public void createSTable() {
+        this.tdParamDataMapper.createSTable();
     }
 
     @Override
@@ -153,11 +190,6 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             e.printStackTrace();
         }
         log.info("TD数据库：b_param_data表分区完毕！");
-    }
-
-    @Override
-    public void createSTable() {
-        this.tdParamDataMapper.createSTable();
     }
 
     @Override

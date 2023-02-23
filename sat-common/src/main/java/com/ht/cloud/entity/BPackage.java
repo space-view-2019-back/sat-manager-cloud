@@ -24,10 +24,10 @@ public class BPackage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键-UUID
+     * 主键-雪花算法
      */
-    @TableId(type = IdType.ASSIGN_UUID)
-    private String id;
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
 
     /**
      * 星上包代号
@@ -89,7 +89,7 @@ public class BPackage implements Serializable {
      */
     public static BPackage convertBCustomizedPackage(BCustomizedPackage customizedPackage) {
         BPackage pkg = new BPackage();
-        pkg.setId(customizedPackage.getId().toString());
+        pkg.setId(customizedPackage.getId());
         pkg.setPkgCode(customizedPackage.getPkgCode());
         pkg.setPkgDesc("_"+customizedPackage.getPkgDesc());
         pkg.setSatelliteId(customizedPackage.getSatelliteId());
@@ -104,11 +104,11 @@ public class BPackage implements Serializable {
      */
     public static BPackage convertRUserSubscribeGroup(RUserSubscribeGroup ety) {
         BPackage pkg = new BPackage();
-        pkg.setId(ety.getId().toString());
+        pkg.setId(ety.getId());
         pkg.setPkgCode(ety.getGroupName());
         pkg.setPkgDesc("");
         pkg.setSatelliteId(ety.getSatelliteId());
-        pkg.setTempPackageName(pkg.getId());
+        pkg.setTempPackageName(pkg.getId().toString());
         pkg.setSort(2);
         return pkg;
     }

@@ -13,6 +13,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  * @since 2022-07-29
  */
 @DS("pgnew")
-public interface BCustomizedParamMapper extends BaseMapper<BCustomizedParam> {
+public interface PGBCustomizedParamMapper extends BaseMapper<BCustomizedParam> {
 
 }

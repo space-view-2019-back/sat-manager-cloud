@@ -2,6 +2,7 @@ package com.ht.cloud.bo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParamData;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,6 +31,11 @@ public class HealthCheckMessageBO {
      * 遥测帧数据（传递用于遥测帧星时校准后入库）
      */
     private BFrameData frameData;
+
+    /**
+     * 遥测包数据
+     */
+    private List<BPackageData> packageDataList;
 
     /**
      * 实时遥测参数

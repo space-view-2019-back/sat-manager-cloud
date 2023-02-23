@@ -347,7 +347,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 等待多线程执行完毕 */
         countDownLatch.await(30, TimeUnit.SECONDS);
-        Long telemetryPlanIdId = healthCheckMessage.getFrameData().getTelemetryPlanId();
+        Long telemetryPlanIdId = healthCheckMessage.getFrameData().getTaskId();
         /* 数据统一处理 */
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
         IOBoundThreadPoolSingleton.getInstance().execute(() -> {
@@ -596,7 +596,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         if (ObjectUtil.isNull(frameData)) {
             return;
         }
-        Long planId = frameData.getTelemetryPlanId();
+        Long planId = frameData.getTaskId();
         String frameDataJson = JacksonUtil.toJsonString(frameData);
 
         /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图，存活时长半小时 */

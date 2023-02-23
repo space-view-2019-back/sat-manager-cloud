@@ -414,14 +414,19 @@ public class RedisGlobalConstant {
     public static final String LIST_SMC_MIGRATE_POSTGRE_PARAMDATA = "SMC:MIGRATE:POSTGRE:PARAMDATA";
 
     /**
-     * 同步入库到TD中的遥测参数
-     */
-    public static final String LIST_SMC_MIGRATE_TDENGINE_PARAMDATA = "SMC:MIGRATE:TDENGINE:PARAMDATA";
-
-    /**
      * 同步入库到TD中的遥测帧数据
      */
     public static final String LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA = "SMC:MIGRATE:TDENGINE:FRAMEDATA";
+
+    /**
+     * 同步入库到TD中的遥测包数据
+     */
+    public static final String LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA = "SMC:MIGRATE:TDENGINE:PACKAGEDATA";
+
+    /**
+     * 同步入库到TD中的遥测参数
+     */
+    public static final String LIST_SMC_MIGRATE_TDENGINE_PARAMDATA = "SMC:MIGRATE:TDENGINE:PARAMDATA";
 
     /*
      * ===================== sat-AIT模块Redis Keys========================================

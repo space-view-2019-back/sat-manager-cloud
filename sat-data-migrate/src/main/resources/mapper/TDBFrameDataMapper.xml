@@ -7,26 +7,30 @@
         USING
             b_frame_data(satellite_id) TAGS (#{satelliteId})
         VALUES
-            (#{satelliteTimestamp},#{frameData},#{delayFlag},#{insertTimestamp},#{isValid},#{telemetryPlanId},#{deleteFlag})
+            (#{satelliteTimestamp},#{frameData},#{frameCount},#{delayFlag},#{validFlag},#{insertTimestamp},#{taskId})
     </insert>
+
+    <update id="createSTable">
+        CREATE STABLE IF NOT EXISTS
+            b_frame_data (
+            satellite_time TIMESTAMP,
+            frame_data NCHAR(3072),
+            frame_count INT,
+            delay_flag TINYINT,
+            valid_flag BOOL,
+            insert_time TIMESTAMP,
+            task_id BIGINT
+            )
+        TAGS
+            (satellite_id BIGINT)
+    </update>
 
     <update id="createChildTable">
         CREATE TABLE IF NOT EXISTS
             b_frame_data_${ satelliteId }
         USING
-            b_frame_data tags ( #{ satelliteId } )
-    </update>
-
-    <update id="createSTable">
-        CREATE TABLE IF NOT EXISTS
-                b_frame_data (
-                "satellite_time" timestamp,
-                "frame_data" nchar(2048),
-                "delay_flag" INT,
-                "insert_time" timestamp  ,
-                "is_valid" bool,
-                "telemetry_plan_id" bigint,
-                "delete_flag" bool
-                ) tags(satellite_id bigint)
+            b_frame_data
+        TAGS
+            ( #{ satelliteId } )
     </update>
 </mapper>

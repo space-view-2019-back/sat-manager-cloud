@@ -414,7 +414,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      * 判断包星时是否重复，重复自动累加1ms
      */
     private void fixSatelliteTime() {
-        String pkgId = this.getPkg().getId();
+        String pkgId = this.getPkg().getId().toString();
         IRedisService redisService = ServiceUtil.serviceUtil.redisService;
         String accurateSatTime = DateUtil.formatAccurately(this.satelliteTime);
         Object satTimeCountObj = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_PKG_SATTIME, pkgId), accurateSatTime);

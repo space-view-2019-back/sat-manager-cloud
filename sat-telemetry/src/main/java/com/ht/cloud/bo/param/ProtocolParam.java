@@ -206,10 +206,9 @@ public class ProtocolParam {
             paramData.setInsertTime(parseConfig.getFrameInsertTime());
             paramData.setParamId(this.param.getId());
             paramData.setSatelliteId(this.satellite.getId());
-            paramData.setTelemetryPlanId(parseConfig.getTelemetryPlanId());
+            paramData.setTaskId(parseConfig.getTelemetryPlanId());
             paramData.setParseConfig(parseConfig);
             paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());
-            paramData.setDeleteFlag(false);
             return paramData;
         } catch (Exception e) {
             String cnName = this.satellite.getCnName();

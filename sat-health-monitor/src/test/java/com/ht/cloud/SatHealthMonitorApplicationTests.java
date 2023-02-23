@@ -85,7 +85,7 @@ public class SatHealthMonitorApplicationTests {
         /* 构造当前数据 */
         BParamData currentData = new BParamData();
         currentData.setParamValue(10.0);
-        currentData.setTelemetryPlanId(3L);
+        currentData.setTaskId(3L);
         currentData.setParamId(paramId);
         currentData.setSatelliteId(satelliteId);
         currentData.setSatelliteTime(LocalDateTime.now());

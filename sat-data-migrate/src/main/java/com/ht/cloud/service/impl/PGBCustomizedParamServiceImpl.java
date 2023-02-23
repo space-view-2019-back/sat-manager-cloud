@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.dao.mapper.BCustomizedParamMapper;
+import com.ht.cloud.dao.mapper.PGBCustomizedParamMapper;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.service.IPGBCustomizedParamService;
 import org.springframework.stereotype.Service;
@@ -15,6 +15,6 @@ import org.springframework.stereotype.Service;
  * @since 2022-07-29
  */
 @Service
-public class PGBCustomizedParamServiceImpl extends ServiceImpl<BCustomizedParamMapper, BCustomizedParam> implements IPGBCustomizedParamService {
+public class PGBCustomizedParamServiceImpl extends ServiceImpl<PGBCustomizedParamMapper, BCustomizedParam> implements IPGBCustomizedParamService {
 
 }

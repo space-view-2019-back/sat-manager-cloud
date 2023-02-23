@@ -1,6 +1,7 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -24,7 +25,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -77,6 +77,9 @@ public class SatDataMigrateApplicationTests {
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
+    private ITDBPackageDataService tdPackageDataService;
+
+    @Autowired
     private ITDBParamDataService tdParamDataService;
 
     @Autowired
@@ -88,7 +91,114 @@ public class SatDataMigrateApplicationTests {
     @Autowired
     private IRedisService redisService;
 
-    final Long satelliteId = 1L;
+    final Long satelliteId = 18L;
+
+    @Test
+    public void testInsertFrameData() throws Exception {
+        tdFrameDataService.createSTable();
+        ThreadUtil.safeSleep(2000);
+
+        BFrameData frameData1 = new BFrameData();
+        frameData1.setSatelliteTime(LocalDateTime.now());
+        frameData1.setFrameData("1111");
+        frameData1.setFrameCount(1);
+        frameData1.setDelayFlag(0);
+        frameData1.setValidFlag(true);
+        frameData1.setInsertTime(LocalDateTime.now());
+        frameData1.setTaskId(1L);
+        frameData1.setSatelliteId(1L);
+
+        BFrameData frameData2 = new BFrameData();
+        frameData2.setSatelliteTime(LocalDateTime.now());
+        frameData2.setFrameData("2222");
+        frameData2.setFrameCount(1);
+        frameData2.setDelayFlag(0);
+        frameData2.setValidFlag(true);
+        frameData2.setInsertTime(LocalDateTime.now());
+        frameData2.setTaskId(2L);
+        frameData2.setSatelliteId(2L);
+
+        ArrayList<BFrameData> list = new ArrayList<>();
+        list.add(frameData1);
+        list.add(frameData2);
+        tdFrameDataService.saveBatch(list);
+    }
+
+    @Test
+    public void testInsertPackageData() throws Exception {
+        tdPackageDataService.createSTable();
+        ThreadUtil.safeSleep(2000);
+
+        BPackage pkg1 = new BPackage();
+        pkg1.setId(11L);
+        pkg1.setSatelliteId(11L);
+        BPackageData packageData1 = new BPackageData();
+        packageData1.setSatelliteTime(LocalDateTime.now());
+        packageData1.setInsertTime(LocalDateTime.now());
+        packageData1.setPackageData("1111111111");
+        packageData1.setDelayFlag(false);
+        packageData1.setValidFlag(false);
+        packageData1.setPackageId(11L);
+        packageData1.setTaskId(11L);
+        packageData1.setSatelliteId(11L);
+        packageData1.setBPackage(new BPackage());
+        packageData1.setBPackage(pkg1);
+
+        BPackage pkg2 = new BPackage();
+        pkg2.setId(12L);
+        pkg2.setSatelliteId(12L);
+        BPackageData packageData2 = new BPackageData();
+        packageData2.setSatelliteTime(LocalDateTime.now());
+        packageData2.setInsertTime(LocalDateTime.now());
+        packageData2.setPackageData("2222222222");
+        packageData2.setDelayFlag(false);
+        packageData2.setValidFlag(false);
+        packageData2.setPackageId(12L);
+        packageData2.setTaskId(12L);
+        packageData2.setSatelliteId(12L);
+        packageData2.setBPackage(new BPackage());
+        packageData2.setBPackage(pkg2);
+
+        ArrayList<BPackageData> list = new ArrayList<>();
+        list.add(packageData1);
+        list.add(packageData2);
+        tdPackageDataService.saveBatch(list);
+    }
+
+    @Test
+    public void testInsertParamData() throws Exception {
+        tdParamDataService.createSTable();
+        ThreadUtil.safeSleep(2000);
+
+        BParamData paramData1 = new BParamData();
+        paramData1.setSatelliteTime(LocalDateTime.now());
+        paramData1.setInsertTime(LocalDateTime.now());
+        paramData1.setRawValue("11");
+        paramData1.setParamValue(11.0D);
+        paramData1.setParamValueDetail("11");
+        paramData1.setDelayFlag(false);
+        paramData1.setErrorFlag((short) 0);
+        paramData1.setParamId(11L);
+        paramData1.setSatelliteId(11L);
+        paramData1.setTaskId(0L);
+
+        BParamData paramData2 = new BParamData();
+        paramData2.setSatelliteTime(LocalDateTime.now());
+        paramData2.setInsertTime(LocalDateTime.now());
+        paramData2.setRawValue("22");
+        paramData2.setParamValue(22.0D);
+        paramData2.setParamValueDetail("22");
+        paramData2.setDelayFlag(false);
+        paramData2.setErrorFlag((short) 0);
+        paramData2.setParamId(12L);
+        paramData2.setSatelliteId(12L);
+        paramData2.setTaskId(0L);
+
+        ArrayList<BParamData> list = new ArrayList<>();
+        list.add(paramData1);
+        list.add(paramData2);
+        tdParamDataService.saveBatch(list);
+    }
 
     @Test
     public void createAndPartition() {
@@ -337,14 +447,14 @@ public class SatDataMigrateApplicationTests {
     @Test
     public void migrateBPackage() {
         /* 移除pg原数据 */
-        pgBPackageService.lambdaUpdate().eq(PGBPackage::getSatelliteId, satelliteId).remove();
+        pgBPackageService.lambdaUpdate().eq(BPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
         List<MSBPkg> msBPkgs = msBPkgService.list();
         /* 将遥测包数据入库 */
-        List<PGBPackage> pgBPackageList = new ArrayList<>();
+        List<BPackage> pgBPackageList = new ArrayList<>();
         msBPkgs.forEach(msBPkg -> {
-            PGBPackage tempPGBPackage = new PGBPackage();
-            tempPGBPackage.setId(UUID.randomUUID().toString());
+            BPackage tempPGBPackage = new BPackage();
+            tempPGBPackage.setId(IdUtil.getSnowflake(0, 0).nextId());
             tempPGBPackage.setPkgFlag(msBPkg.getPkgFlag());
             tempPGBPackage.setPkgLen(msBPkg.getPkgLen());
             tempPGBPackage.setPkgDesc(msBPkg.getPkgDesc());

@@ -4,11 +4,9 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.service.IPGBParamDataService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -18,13 +16,13 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
-import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -47,19 +45,24 @@ public class RunAtStart implements ApplicationRunner {
     private IPGBParamDataService pgParamDataService;
 
     @Autowired
-    private ITDBParamDataService tdParamDataService;
+    private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
-    private ITDBFrameDataService tdFrameDataService;
+    private ITDBPackageDataService tdPackageDataService;
+
+    @Autowired
+    private ITDBParamDataService tdParamDataService;
 
     @Override
     public void run(ApplicationArguments args) {
         /* [遥测参数]Redis—>PG同步服务 */
         new Thread(this::syncParamDataToPg).start();
-        /* [遥测参数]Redis—>TD同步服务 */
-        new Thread(this::syncParamDataToTd).start();
         /* [遥测帧]Redis—>TD同步服务 */
         new Thread(this::syncFrameDataToTd).start();
+        /* [遥测帧]Redis—>TD同步服务 */
+        new Thread(this::syncPackageDataToTd).start();
+        /* [遥测参数]Redis—>TD同步服务 */
+        new Thread(this::syncParamDataToTd).start();
     }
 
     /**
@@ -99,12 +102,14 @@ public class RunAtStart implements ApplicationRunner {
      * [遥测参数]Redis—>TD同步服务
      */
     public void syncParamDataToTd() {
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
-        final long batchSize = 50000;
-        final int singleThreadSize = 5000;
+        final int threadNum = 10;
+        final int batchSize = 30000;
+
+        final int singleThreadSize = batchSize / threadNum;
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(threadNum);
+
         TimeInterval timer = DateUtil.timer();
         AtomicBoolean isSaveSuccess = new AtomicBoolean();
-
         for (; ; ) {
             try {
                 long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA);
@@ -119,7 +124,8 @@ public class RunAtStart implements ApplicationRunner {
                         , 0, operateSize - 1
                 );
 
-                List<BParamData> paramDataList = paramDataJsons.stream()
+                List<BParamData> paramDataList = paramDataJsons
+                        .stream()
                         .map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class))
                         .collect(Collectors.toList());
 
@@ -132,15 +138,6 @@ public class RunAtStart implements ApplicationRunner {
                     fixedThreadPool.execute(() -> {
                         try {
                             this.tdParamDataService.saveBatch(dataToSave);
-                        } catch (UncategorizedSQLException e) {
-                            log.error("[遥测参数]Redis—>TD同步服务：数据批量入库异常！存在参数未分区！");
-                            String cause = e.getCause().getMessage();
-                            /* 如果表不存在则自动建表 */
-                            if (cause.contains("Table does not exist")) {
-                                // 根据建立对应参数分区
-                                this.tdParamDataService.partition(dataToSave);
-                            }
-                            isSaveSuccess.set(false);
                         } catch (Exception e) {
                             isSaveSuccess.set(false);
                             log.error("[遥测参数]Redis—>TD同步服务：数据批量入库异常！", e);
@@ -148,8 +145,12 @@ public class RunAtStart implements ApplicationRunner {
                         countDownLatch.countDown();
                     });
                 }
-                countDownLatch.await();
-                log.info("[遥测参数]Redis—>TD同步服务：每万条同步耗时{}ms", timer.intervalMs() / (batchSize / 10000));
+
+                // 等待3分钟，超时则失败
+                countDownLatch.await(180, TimeUnit.SECONDS);
+
+                long timeCost = timer.intervalMs();
+                log.info("[遥测参数]Redis—>TD同步服务：同步{}条数据耗时{}ms，插入速度{}条/s", operateSize, timeCost, (1000.0 / timeCost) * operateSize);
 
                 if (isSaveSuccess.get()) {
                     redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, operateSize);
@@ -164,10 +165,56 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     /**
+     * [遥测包]Redis—>TD同步服务
+     */
+    public void syncPackageDataToTd() {
+        final long batchSize = 1000;
+        TimeInterval timer = DateUtil.timer();
+        boolean success;
+
+        for (; ; ) {
+            try {
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA);
+                if (dataSize == 0) {
+                    log.info("[遥测包]Redis—>TD同步服务：无数据等待中...");
+                    ThreadUtil.safeSleep(5000);
+                    continue;
+                }
+                long operateSize = Math.min(dataSize, batchSize);
+                List<BPackageData> packageDataList = redisService
+                        .lRange(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, 0, operateSize - 1)
+                        .stream()
+                        .map(e -> JacksonUtil.parseObject(e.toString(), BPackageData.class))
+                        .collect(Collectors.toList());
+
+                timer.restart();
+                try {
+                    this.tdPackageDataService.saveBatch(packageDataList);
+                    success = true;
+                } catch (Exception e) {
+                    success = false;
+                    log.error("[遥测包]Redis—>TD同步服务：数据批量入库异常！", e);
+                }
+                long timeCost = timer.intervalMs();
+                log.info("[遥测包]Redis—>TD同步服务：同步{}条数据耗时{}ms，插入速度{}条/s", operateSize, timeCost, (1000.0 / timeCost) * operateSize);
+
+                if (success) {
+                    redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, operateSize);
+                } else {
+                    log.error("[遥测包]Redis—>TD同步服务：数据同步失败，数据保留在Redis中");
+                }
+                log.info("[遥测包]Redis—>TD同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("[遥测包]Redis—>TD同步服务：数据同步异常！", e);
+            }
+        }
+    }
+
+    /**
      * [遥测帧]Redis—>TD同步服务
      */
     public void syncFrameDataToTd() {
-        final long batchSize = 100;
+        final long batchSize = 300;
         TimeInterval timer = DateUtil.timer();
         boolean success;
 
@@ -194,7 +241,8 @@ public class RunAtStart implements ApplicationRunner {
                     success = false;
                     log.error("[遥测帧]Redis—>TD同步服务：数据批量入库异常！", e);
                 }
-                log.info("[遥测帧]Redis—>TD同步服务：同步{}条数据耗时{}ms", operateSize, timer.intervalMs());
+                long timeCost = timer.intervalMs();
+                log.info("[遥测帧]Redis—>TD同步服务：同步{}条数据耗时{}ms，插入速度{}条/s", operateSize, timeCost, (1000.0 / timeCost) * operateSize);
 
                 if (success) {
                     redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, operateSize);
