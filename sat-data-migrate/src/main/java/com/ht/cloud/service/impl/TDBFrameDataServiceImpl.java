@@ -12,7 +12,9 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IPGBSatelliteService;
 import com.ht.cloud.service.ITDBFrameDataService;
+//import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +50,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     private TDBFrameDataMapper tdFrameDataMapper;
 
     @Autowired
-    public RocketMQService rocketMQService;
+    private RocketMQService rocketMQService;
 
     private final static String INSERT_SQL_HEADER = "INSERT INTO";
     private final static String FIELDS = " (satellite_time,frame_data,frame_count,delay_flag,valid_flag,insert_time,task_id) VALUES ";
@@ -90,7 +92,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     .append("(")
                     .append("'").append(frameData.getSatelliteTimestamp()).append("'")
                     .append(",")
-                    .append(frameData.getFrameData())
+                    .append("'").append(frameData.getFrameData()).append("'")
                     .append(",")
                     .append(frameData.getFrameCount())
                     .append(",")

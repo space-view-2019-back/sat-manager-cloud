@@ -20,6 +20,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
@@ -876,7 +877,7 @@ public class ParamDataController {
                 TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, now, false, false, true, false);
                 ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                         false, satelliteTime, telemetryParseConfig,
-                        ObjectUtil.isNull(customizedParam.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL
+                        ObjectUtil.isNull(customizedParam.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL
                 );
 
                 /* 解析协议类型自定义参数 */
@@ -887,17 +888,29 @@ public class ParamDataController {
                 /* 缓存数据 */
                 CacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
 
-                /* 发送数据到MQ */
-                HealthCheckMessageBO healthCheckMessage = new HealthCheckMessageBO();
-                healthCheckMessage.setSatelliteId(satelliteId);
-                healthCheckMessage.setParamDataList(Collections.singletonList(paramData));
-                healthCheckMessage.setSatelliteTime(satelliteTime);
-                healthCheckMessage.setFrameInsertTime(now);
-                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
             } catch (Exception e) {
                 e.printStackTrace();
             }
         });
+
+        BParamData firstParamData = paramDatas.get(0);
+        BPackageData pkgData = new BPackageData();
+        pkgData.setDelayFlag(firstParamData.getDelayFlag());
+        pkgData.setPackageId(customizedPackage.getId());
+        pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
+        pkgData.setSatelliteId(firstParamData.getSatelliteId());
+        pkgData.setTaskId(null);
+        pkgData.setInsertTime(firstParamData.getInsertTime());
+        pkgData.setValidFlag(Boolean.TRUE);
+        pkgData.setParamDataList(paramDatas);
+
+        /* 发送数据到MQ */
+        HealthCheckMessageBO healthCheckMessage = new HealthCheckMessageBO();
+        healthCheckMessage.setSatelliteId(satelliteId);
+        healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
+        healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
+        healthCheckMessage.setFrameInsertTime(now);
+        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
     }
 
     /**

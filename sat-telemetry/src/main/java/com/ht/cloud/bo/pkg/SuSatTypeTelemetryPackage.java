@@ -6,11 +6,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
@@ -70,13 +68,14 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     }
 
     @Override
-    public List<BParamData> unpack(LocalDateTime paramInsertTime) {
+    public BPackageData unpack(LocalDateTime paramInsertTime) {
         /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
         long satelliteId = this.frame.getSatelliteId();
+
         List<BParam> params = ServiceUtil.getCustomRedisService().getPkgParams(satelliteId, this.pkg.getPkgCode());
         if (CollectionUtil.isEmpty(params)) {
             log.error("{},无此类型包（{}）参数", satelliteCnName, this.pkg.getPkgCode());
-            return new ArrayList<>();
+            return null;
         }
 
         /* 如果是固定遥测包，且所解析参数为星时，则将最新星时放到Redis中备用 */
@@ -85,7 +84,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 getSatelliteTime();
             } catch (Exception e) {
                 log.error(String.format("[%s]获取星时失败！", satelliteCnName), e);
-                return new ArrayList<>();
+                return null;
             }
         }
 
@@ -93,18 +92,31 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         Object satelliteTimeJson = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), this.isDelayed ? "delayedSatelliteTime" : "satelliteTime");
         if (satelliteTimeJson == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
             log.error("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包已被丢弃！", satelliteCnName);
-            return new ArrayList<>();
+            return null;
         }
+        // 提取一些参数解析公共配置
+        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
+
+        /*  包数据组装 */
+        BPackageData pkgData = new BPackageData();
+        pkgData.setPackageData(packageData);
+        pkgData.setDelayFlag(isDelayed);
+        pkgData.setPackageId(pkg.getId());
+        pkgData.setBPackage(pkg);
+        pkgData.setSatelliteId(this.frame.getSatelliteId());
+        pkgData.setTaskId(parseConfig.getTelemetryPlanId());
+        pkgData.setInsertTime(paramInsertTime);
+        pkgData.setValidFlag(this.frame.getIsValid());
+
+        /* 塞入星时  */
         LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
+        pkgData.setSatelliteTime(satelliteTime);
 
         /* 遥测包各参数解析 */
         int bParamListLength = params.size();
         List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
         final CountDownLatch latch = new CountDownLatch(bParamListLength);
-
-        // 提取一些参数解析公共配置
-        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
-        BParamData.SaveDataSource saveDataSource = BParamData.SaveDataSource.TD_ENGINE;
+        SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
 
         for (int i = 0; i < bParamListLength; i++) {
             int finalI = i;
@@ -137,7 +149,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         } catch (Exception e) {
         }
 
-        return paramDataList;
+        pkgData.setParamDataList(paramDataList);
+        return pkgData;
     }
 
     public void getSatelliteTime() throws Exception {
@@ -163,4 +176,6 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 , this.isDelayed ? "delayedSatelliteTime" : "satelliteTime"
                 , DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"), 600);
     }
+
+
 }

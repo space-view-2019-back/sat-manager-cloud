@@ -14,6 +14,7 @@ import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
@@ -199,7 +200,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
     @Override
     public void verifyContinuity() {
-        this.frameCount = HexUtil.bin2Long(this.channelCount);
+        this.frameCount = HexUtil.bin2Int(this.channelCount);
         Object preFrameJson;
         if (retransmitFlag) {
             preFrameJson = super.getDelayTelemetryFrame(this.satelliteId);
@@ -288,8 +289,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public HealthCheckMessageBO unpackPackages() {
         /* 定义存储实遥和延遥数据List */
-        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
-        List<BParamData> delayedParamDataList = Collections.synchronizedList(new ArrayList<>());
+        List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>());
+        List<BPackageData> delayedPackageDataList = Collections.synchronizedList(new ArrayList<>());
 
         /* 获取解析配置 */
         LocalDateTime frameInsertTime = parseConfig.getFrameInsertTime();
@@ -302,11 +303,14 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                 boolean delayed = pkg.getDelayFlag();
                 // 解析普通包
                 try {
-                    List<BParamData> unpackedData = pkg.unpack(frameInsertTime);
-                    if (delayed) {
-                        delayedParamDataList.addAll(unpackedData);
-                    } else {
-                        paramDataList.addAll(unpackedData);
+                    BPackageData unpackedData = pkg.unpack(frameInsertTime);
+                    /* 空包直接丢了 */
+                    if(ObjectUtil.isNotNull(unpackedData)){
+                        if (delayed) {
+                            delayedPackageDataList.add(unpackedData);
+                        } else {
+                            packageDataList.add(unpackedData);
+                        }
                     }
                 } catch (Exception e) {
                     log.error("遥测包解析失败！", e);
@@ -350,6 +354,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             log.info("遥测帧星时缓存值为空！");
             redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, currentSatTime + "_1");
         }
+
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
         frameData.setDelayFlag(this.retransmitFlag ? 2 : 1);
@@ -358,14 +363,17 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         frameData.setSatelliteId(this.satelliteId);
         frameData.setValidFlag(valid);
         frameData.setTaskId(telemetryPlanId);
+        frameData.setFrameCount(frameCount);
+
 
         /* 组装FrameMessageBO */
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();
         frameMsg.setSatelliteId(this.satelliteId);
-        frameMsg.setParamDataList(paramDataList);
-        frameMsg.setDelayedParamDataList(delayedParamDataList);
+        frameMsg.setPackageDataList(packageDataList);
+        frameMsg.setDelayedPackageDataList(delayedPackageDataList);
         frameMsg.setSatelliteTime(this.satelliteTime);
         frameMsg.setFrameInsertTime(frameInsertTime);
+        frameMsg.setParseConfig(parseConfig);
         frameMsg.setFrameData(frameData);
         return frameMsg;
     }

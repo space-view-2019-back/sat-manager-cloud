@@ -22,10 +22,10 @@ import java.time.LocalDateTime;
 
 @Getter
 @Setter
-public class YT1CParamDataFactory extends CustomizedParamDataFactory {
+public class YTParamDataFactory extends CustomizedParamDataFactory {
     private Long satelliteId;
 
-    public YT1CParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
+    public YTParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
         super(satellite, param, paramDataConfig);
         this.satelliteId = this.getSatellite().getId();
     }

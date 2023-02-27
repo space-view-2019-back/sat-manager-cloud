@@ -7,11 +7,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BPackage;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
@@ -75,29 +73,43 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
 
 
     @Override
-    public List<BParamData> unpack(LocalDateTime paramInsertTime) {
+    public BPackageData unpack(LocalDateTime paramInsertTime) {
+        /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
+        Long satelliteId = satellite.getId();
+
         /* 遥测包校验 */
         if (!this.valid) {
-            return new ArrayList<>();
+            return null;
         }
 
         /* 获取星时 */
         this.satelliteTime = parseSatelliteTime(this.satelliteTimeBin);
         if (ObjectUtil.isNull(this.satelliteTime)) {
-            return new ArrayList<>();
+            return null;
         }
 
         /* 包星时相同智能累加 */
         fixSatelliteTime();
 
-        /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
-        Long satelliteId = satellite.getId();
         String satelliteCnName = satellite.getCnName();
         List<BParam> params = ServiceUtil.getCustomRedisService().getPkgParams(satelliteId, this.pkg.getPkgCode());
         if (CollectionUtil.isEmpty(params)) {
             log.error("[{}]无此类型包[{}]参数", satelliteCnName, this.pkg.getPkgCode());
-            return new ArrayList<>();
+            return null;
         }
+
+        // 提取一些参数解析公共配置
+        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
+        BPackageData pkgData = new BPackageData();
+        pkgData.setPackageData(dataBin);
+        pkgData.setDelayFlag(delayFlag);
+        pkgData.setPackageId(pkg.getId());
+        pkgData.setBPackage(pkg);
+        pkgData.setSatelliteId(this.frame.getSatelliteId());
+        pkgData.setTaskId(parseConfig.getTelemetryPlanId());
+        pkgData.setInsertTime(parseConfig.getFrameInsertTime());
+        pkgData.setValidFlag(valid);
+        pkgData.setSatelliteTime(this.satelliteTime);
 
         /* 遥测包各参数解析 */
         int bParamListLength = params.size();
@@ -105,8 +117,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         final CountDownLatch latch = new CountDownLatch(bParamListLength);
 
         /* 提取一些参数解析公共配置 */
-        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
-        BParamData.SaveDataSource saveDataSource = BParamData.SaveDataSource.TD_ENGINE;
+        SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
 
         /* ait基础库配置参数解析位置时是从6B开始的，把星时直接算到数据域中了 */
         dataBin = satelliteTimeBin + dataBin;
@@ -143,8 +154,8 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         } catch (Exception e) {
         }
 
-
-        return paramDataList;
+        pkgData.setParamDataList(paramDataList);
+        return pkgData;
     }
 
     /**

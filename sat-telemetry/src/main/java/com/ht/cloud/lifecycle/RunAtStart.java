@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
  **/
 
 @Slf4j
+@Order(1)
 @Component
 public class RunAtStart implements ApplicationRunner {
     @Autowired
@@ -58,6 +60,9 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBCustomizedParamService customizedParamService;
 
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
+
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
@@ -71,6 +76,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheTemperatureRules();
         this.cacheFrameExpireTime();
         this.cacheCustomizedParams();
+        this.cacheCustomizedPackage();
     }
 
     /**
@@ -219,5 +225,19 @@ public class RunAtStart implements ApplicationRunner {
                     satIdCustomizedParamsMap.put(satId.toString(), JacksonUtil.toJsonString(params));
                 });
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS, satIdCustomizedParamsMap);
+    }
+
+    /**
+     * 缓存自定义包到redis
+     */
+    public void cacheCustomizedPackage() {
+        Map<String, String> satIdCustomizedPackageMap = new HashMap<>();
+        this.customizedPackageService
+                .list()
+                .stream()
+                .forEach((cusPkg) -> {
+                    satIdCustomizedPackageMap.put(cusPkg.getId().toString(), JacksonUtil.toJsonString(cusPkg));
+                });
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE, satIdCustomizedPackageMap);
     }
 }

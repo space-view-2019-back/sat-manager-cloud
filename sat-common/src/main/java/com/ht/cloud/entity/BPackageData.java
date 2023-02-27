@@ -1,5 +1,6 @@
 package com.ht.cloud.entity;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -7,12 +8,14 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.DateUtil;
 import lombok.*;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -107,6 +110,11 @@ public class BPackageData implements Serializable {
     private Timestamp satelliteTimestamp;
 
     /**
+     * 包下面解析出来的数据
+     */
+    @TableField(exist = false)
+    private List<BParamData> paramDataList;
+    /**
      * TD查询出数据的中转插入时间
      */
     @TableField(exist = false)
@@ -138,34 +146,4 @@ public class BPackageData implements Serializable {
         this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
     }
 
-    @AllArgsConstructor
-    public enum SaveDataSource {
-        NONE(1, "不入库"),
-        TD_ENGINE(2, "TD数据库"),
-        POSTGRE_SQL(3, "PG数据库");
-
-        @Setter
-        @EnumValue
-        private Integer type;
-
-        @Getter
-        @Setter
-        private String desc;
-
-        @JsonCreator
-        public static SaveDataSource getEnumByType(Integer type) {
-            SaveDataSource[] enums = SaveDataSource.values();
-            for (SaveDataSource temp : enums) {
-                if (temp.type.equals(type)) {
-                    return temp;
-                }
-            }
-            return null;
-        }
-
-        @JsonValue
-        public Integer getType() {
-            return type;
-        }
-    }
 }

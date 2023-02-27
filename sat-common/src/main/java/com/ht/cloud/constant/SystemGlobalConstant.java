@@ -32,4 +32,10 @@ public class SystemGlobalConstant {
     public static final String LIVE = "LIVE";
 
     public static final String LAST_ONE = "limit 1 offset 0";
+
+    public static final String LAST_100 = "limit 100 offset 0";
+
+    public static final String LAST_1000 = "limit 1000 offset 0";
+
+    public static final String LAST_FMT = "limit %s offset %s";
 }

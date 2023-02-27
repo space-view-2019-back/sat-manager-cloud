@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BFrameData;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -47,4 +48,5 @@ public interface ITDBFrameDataService {
      * 清除分区
      */
     void dropTable(Long satelliteId);
+
 }

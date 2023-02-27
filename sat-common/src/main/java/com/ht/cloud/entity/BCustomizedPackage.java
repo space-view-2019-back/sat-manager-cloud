@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -72,7 +73,10 @@ public class BCustomizedPackage implements Serializable {
      * 获取TimeConfig对象
      */
     public TimeConfig getTimeConfigObj() {
-        return JacksonUtil.parseObject(timeConfig, TimeConfig.class);
+        if(StrUtil.isNotEmpty(timeConfig)){
+            return JacksonUtil.parseObject(timeConfig, TimeConfig.class);
+        }
+        return null;
     }
 
     @Data

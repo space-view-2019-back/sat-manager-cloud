@@ -16,6 +16,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -150,7 +151,7 @@ public class SatTelemetryApplicationTests {
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(1L, LocalDateTime.now(), false, false, true, false);
         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                 false, LocalDateTime.now(), telemetryParseConfig,
-                BParamData.SaveDataSource.POSTGRE_SQL
+                SaveDataSource.POSTGRE_SQL
         );
 
         ProtocolParam protocolParam = ProtocolParam.make(satellite, param, "B5", paramDataConfig);

@@ -7,6 +7,8 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.SaveDataSource;
+import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -46,8 +48,6 @@ public class CustomizedParamDataFactory {
      * 通过反射创建自定义参数解析工厂
      */
     public static CustomizedParamDataFactory make(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
-        final Long satelliteId = satellite.getId();
-
         CustomizedParamHandleTypeEnum handleType = param.getHandleType();
         switch (handleType) {
             case FORMULA:
@@ -60,10 +60,9 @@ public class CustomizedParamDataFactory {
                     log.error("CustomizedParamDataFactory创建子类失败！", e);
                 }
             case FUNCTION:
-                final String enName = satellite.getEnName();
                 try {
                     return (CustomizedParamDataFactory)
-                            Class.forName(String.format("com.ht.cloud.factory.%sParamDataFactory", enName))
+                            Class.forName(String.format("com.ht.cloud.factory.%sParamDataFactory", param.getParser()))
                                     .getConstructor(BSatellite.class, BCustomizedParam.class, ProtocolParam.ParamDataConfig.class)
                                     .newInstance(satellite, param, paramDataConfig);
                 } catch (Exception e) {
@@ -144,11 +143,11 @@ public class CustomizedParamDataFactory {
         paramData.setSatelliteTime(this.paramDataConfig.getSatelliteTime());
         paramData.setInsertTime(parseConfig.getFrameInsertTime());
         paramData.setParamId(this.param.getId());
+        paramData.setPackageId(this.param.getCustomizedPackageId());
         paramData.setSatelliteId(this.satellite.getId());
         paramData.setTaskId(parseConfig.getTelemetryPlanId());
-        paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? BParamData.SaveDataSource.TD_ENGINE : BParamData.SaveDataSource.POSTGRE_SQL);
+        paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL);
         paramData.setParam(param);
-        paramData.setParseConfig(parseConfig);
         paramData.setParaName(this.param.getParaName());
         paramData.setParaCode(this.param.getParaCode());
         return paramData;

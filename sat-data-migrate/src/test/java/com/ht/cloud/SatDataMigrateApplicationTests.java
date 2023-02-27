@@ -1,10 +1,15 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.text.csv.CsvReadConfig;
+import cn.hutool.core.text.csv.CsvReader;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -12,6 +17,7 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,8 +27,11 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.io.File;
+import java.io.FileReader;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -77,10 +86,10 @@ public class SatDataMigrateApplicationTests {
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
-    private ITDBPackageDataService tdPackageDataService;
+    private ITDBParamDataService tdParamDataService;
 
     @Autowired
-    private ITDBParamDataService tdParamDataService;
+    private ITDBPackageDataService itdbPackageDataService;
 
     @Autowired
     private IPGBParamDataService pgParamDataService;
@@ -89,7 +98,17 @@ public class SatDataMigrateApplicationTests {
     private IPGBSatelliteService pgSatelliteService;
 
     @Autowired
+    private IPGBFrameDataService pgFrameDataService;
+
+    @Autowired
+    private RocketMQService rocketMQService;
+
+//    @Autowired
+//    private IBFixLogService fixLogService;
+
+    @Autowired
     private IRedisService redisService;
+
 
     final Long satelliteId = 18L;
 
@@ -126,7 +145,7 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void testInsertPackageData() throws Exception {
-        tdPackageDataService.createSTable();
+        itdbPackageDataService.createSTable();
         ThreadUtil.safeSleep(2000);
 
         BPackage pkg1 = new BPackage();
@@ -162,7 +181,7 @@ public class SatDataMigrateApplicationTests {
         ArrayList<BPackageData> list = new ArrayList<>();
         list.add(packageData1);
         list.add(packageData2);
-        tdPackageDataService.saveBatch(list);
+        itdbPackageDataService.saveBatch(list);
     }
 
     @Test
@@ -201,12 +220,13 @@ public class SatDataMigrateApplicationTests {
     }
 
     @Test
-    public void createAndPartition() {
+    public void createSTable() {
         tdFrameDataService.createSTable();
         tdParamDataService.createSTable();
-        ThreadUtil.safeSleep(2000);
-        tdFrameDataService.partition();
-        tdParamDataService.partition();
+        itdbPackageDataService.createSTable();
+//        ThreadUtil.safeSleep(2000);
+//        tdFrameDataService.partition();
+//        tdParamDataService.partition();
     }
 
     @Test
@@ -509,5 +529,97 @@ public class SatDataMigrateApplicationTests {
             pgBInstructionList.add(pgBInstruction);
         });
         pgBInstructionService.saveBatch(pgBInstructionList);
+    }
+
+    @Test
+    public void fixObsData() {
+//        List<BSatellite> satelliteList = pgSatelliteService.list();
+//        String frameDataDownloadPath = "C:\\data\\plan_frame_dat\\";
+//        Map<Long,String> regexpMap =  satelliteList.stream().filter(item->CollectionUtil.isNotEmpty(item.getTelemetryParseConfigMap())).collect(Collectors.toMap(item->item.getId(),item->item.getTelemetryParseConfig("遥测帧正则", String.class).toString()));
+//        Map<Long,BSatellite> satelliteMap =  satelliteList.stream().filter(item->CollectionUtil.isNotEmpty(item.getTelemetryParseConfigMap())).collect(Collectors.toMap(item->item.getId(),item->item));
+//        List<File> fileList = Arrays.asList(FileUtil.ls(frameDataDownloadPath));
+//        fileList.forEach(file -> {
+//            try {
+//                int fileCount =  fixLogService.lambdaQuery().eq(BFixLog::getFileName,file.getName()).count();
+//                if(fileCount < 1){
+//                    //未处理，开始处理
+//                    byte[] dataBuf = new byte[4096];
+//                    BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(file));
+//                    inputStream.read(dataBuf);
+//                    String telemetryData = HexUtil.bytesToHex(dataBuf);
+//                    regexpMap.forEach((satId,frameRegex)->{
+//                        boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telemetryData), frameRegex);
+//                        if(isSuccessFrame) {
+//                            BSatellite satellite =  satelliteMap.get(satId);
+//                            BFixLog fixLog =  new BFixLog(satId,LocalDateTime.now(),file.getName());
+//                            log.info("【{}】处理文件{}",satellite.getEnName(),file.getName());
+//                            fixLogService.save(fixLog);
+//                            String binData = HexUtil.bytesToBin(FileUtil.readBytes(file));
+//                            List<BFrameData> frameDataList = new ArrayList<>();
+//                            RegexUtil.getAll(frameRegex,binData).forEach(item->{
+//                                String hexData =  HexUtil.bin2Hex(item);
+//                                BFrameData frameData = new BFrameData();
+//                                frameData.setTelemetryPlanId(fixLog.getId());
+//                                frameData.setSatelliteId(satId);
+//                                frameData.setFrameData(hexData);
+//                                frameDataList.add(frameData);
+//                            });
+//                            pgFrameDataService.saveBatch(frameDataList);
+//                        }
+//                    });
+//                }
+//            } catch (Exception e) {
+//                e.printStackTrace();
+//            }
+//        });
+    }
+
+//    @Test
+//    public void pushFrameData() {
+//        List<BSatellite> satelliteList = pgSatelliteService.lambdaQuery().in(BSatellite::getId,Arrays.asList(1L)).list();
+//        Map<Long,BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+//        Map<Long,BFixLog> fixLogMap = fixLogService.lambdaQuery().eq(BFixLog::getType,2).list().stream().collect(Collectors.toMap(item->item.getSatelliteId(),e->e));
+//        satelliteMap.forEach((satId,satellite)->{
+//            AtomicLong emptyCount = new AtomicLong(0);
+//            BFixLog fixLog =  fixLogMap.getOrDefault(satId,new BFixLog(satId,"0"));
+//            boolean isStart = true;
+//            while(isStart){
+//                List<BFrameData> frameDataList = pgFrameDataService.lambdaQuery()
+//                        .gt(BFrameData::getId,Long.valueOf(fixLog.getFileName()))
+//                        .eq(BFrameData::getSatelliteId,satelliteId).orderByAsc(BFrameData::getId).last(SystemGlobalConstant.LAST_1000).list();
+//                if(CollectionUtil.isNotEmpty(frameDataList)){
+//                    log.info("开始导入 {} 数据,共{}条",satellite.getCnName(),frameDataList.size());
+//                    frameDataList.forEach(frameData->{
+//                        /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
+//                        TcpDataMessage tcpData = new TcpDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
+//                                new TelemetryParseConfig(frameData.getTelemetryPlanId(), frameData.getInsertTime()));
+//                        tcpData.getParseConfig().setPushByWebsocket(false);
+//                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+//                        ThreadUtil.safeSleep(20);
+//                        fixLog.setFileName(String.valueOf(frameData.getId()));
+//                    });
+//                    emptyCount.addAndGet(frameDataList.size());
+//                    fixLogService.saveOrUpdate(fixLog);
+//                }else{
+//                    isStart = false;
+//                }
+//            }
+//            log.info("完成导入 {} 数据,共{}条",satellite.getCnName(),emptyCount.get());
+//        });
+//    }
+
+
+    @Test
+    public void analysisCvs() throws Exception {
+        CsvReadConfig csvReadConfig = new CsvReadConfig();
+        csvReadConfig.setSkipEmptyRows(true);
+        csvReadConfig.setContainsHeader(true);
+
+        CsvReader reader = new CsvReader(csvReadConfig);
+        List<BFrameData> frameDataList =  reader.read(new FileReader(new File("C:\\data\\backupData13.csv")), BFrameData.class);
+
+        frameDataList.forEach(item->{
+            System.out.println(item.getId());
+        });
     }
 }

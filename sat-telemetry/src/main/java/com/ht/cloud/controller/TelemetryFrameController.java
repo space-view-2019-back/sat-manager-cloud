@@ -10,6 +10,7 @@ import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
@@ -309,7 +310,8 @@ public class TelemetryFrameController {
         for (String telemetryFrame : telemetryFrameList) {
             TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
             try {
-                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                /* 修改为走MQ，避免阻塞 */
+                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
             }

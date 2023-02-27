@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -87,11 +88,15 @@ public class BFrameData implements Serializable {
     @TableField(exist = false)
     private Timestamp satelliteTimestamp;
 
+    @TableField(exist = false)
+    private Long telemetryPlanId;
+
     /**
      * TD查询出数据的中转插入时间
      */
     @TableField(exist = false)
     private Timestamp insertTimestamp;
+
 
     public void setSatelliteTime(LocalDateTime satelliteTime) {
         this.satelliteTime = satelliteTime;

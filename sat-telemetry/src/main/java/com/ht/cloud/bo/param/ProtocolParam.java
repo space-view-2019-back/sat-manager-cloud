@@ -4,10 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.NumberSystemEnum;
-import com.ht.cloud.enums.ParamValueTypeEnum;
-import com.ht.cloud.enums.ProcIdTypeEnum;
-import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
@@ -207,7 +204,6 @@ public class ProtocolParam {
             paramData.setParamId(this.param.getId());
             paramData.setSatelliteId(this.satellite.getId());
             paramData.setTaskId(parseConfig.getTelemetryPlanId());
-            paramData.setParseConfig(parseConfig);
             paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());
             return paramData;
         } catch (Exception e) {
@@ -623,6 +619,6 @@ public class ProtocolParam {
         /**
          * 入库数据源
          */
-        private BParamData.SaveDataSource saveDataSource;
+        private SaveDataSource saveDataSource;
     }
 }
