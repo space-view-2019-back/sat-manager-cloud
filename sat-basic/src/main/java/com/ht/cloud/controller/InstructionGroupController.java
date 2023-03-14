@@ -97,7 +97,10 @@ public class InstructionGroupController {
         if(ObjectUtil.isNull(instructionGroup)){
             return CommonResponse.error("分组ID错误！！！");
         }
-        List<BInstruction> instructionList = instructionService.lambdaQuery().select(BInstruction::getId,BInstruction::getStatus).eq(BInstruction::getGroupId,groupId).list();
+        List<BInstruction> instructionList = instructionService.lambdaQuery()
+                .select(BInstruction::getId,BInstruction::getStatus)
+                .eq(BInstruction::isDelete,Boolean.FALSE)
+                .eq(BInstruction::getGroupId,groupId).list();
         if(CollectionUtil.isEmpty(instructionList)){
             instructionGroupService.removeById(groupId);
         }else{

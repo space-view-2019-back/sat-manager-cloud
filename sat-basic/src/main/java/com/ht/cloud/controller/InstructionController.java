@@ -334,7 +334,7 @@ public class InstructionController {
         switch (dataDto.getStatus()){
             case VERIFY_FAIL:
                 log.info("校验失败...");
-                normalOperate(curUserId,now,instructionList,InstructionAddStatusEnum.VERIFY);
+                normalOperate(curUserId,now,instructionList,InstructionAddStatusEnum.VERIFY_FAIL);
                 break;
             case APPLY:
                 log.info("校验成功...审核中");
