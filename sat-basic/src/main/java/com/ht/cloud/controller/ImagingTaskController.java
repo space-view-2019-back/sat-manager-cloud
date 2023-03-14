@@ -376,11 +376,11 @@ public class ImagingTaskController {
             BBlockCategory blockCategory = blockCategoryList.get(i);
             /* 获取指令类型 */
             Integer type = blockCategory.getType();
-            Integer insType = null;
+            InstructionTypeEnum insType = null;
             if (type == 1) {
-                insType = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType();
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK;
             } else if (type == 2) {
-                insType = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getType();
+                insType = InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK;
             }
 
             /* 构建圈次指令对象 */

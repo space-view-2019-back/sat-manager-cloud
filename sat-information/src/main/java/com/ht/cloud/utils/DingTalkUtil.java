@@ -1,8 +1,10 @@
 package com.ht.cloud.utils;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.ht.cloud.bo.DingTalkMessage;
 import org.apache.commons.lang3.StringUtils;
 
 import com.alibaba.fastjson.JSON;
@@ -45,11 +47,11 @@ public class DingTalkUtil {
 
 	//获取token,每两小时失效
 	private static String getToken(BDingTalkRobot robot) {
-	    String riedsKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN, robot.getId());
-	    Object keyObj =  ServiceUtil.instance.getRedisService().get(riedsKey);
-	    if(ObjectUtil.isNotEmpty(keyObj)){
-	        return keyObj.toString();
-	    }
+//	    String riedsKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN, robot.getId());
+//	    Object keyObj =  ServiceUtil.instance.getRedisService().get(riedsKey);
+//	    if(ObjectUtil.isNotEmpty(keyObj)){
+//	        return keyObj.toString();
+//	    }
 		try {
 			DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/gettoken");
 			OapiGettokenRequest req = new OapiGettokenRequest();
@@ -61,7 +63,7 @@ public class DingTalkUtil {
 			JSONObject json = JSON.parseObject(rsp.getBody());
 			String token = json.getString("access_token");
 			//90 min
-			ServiceUtil.instance.getRedisService().set(riedsKey, token, 5400);
+//			ServiceUtil.instance.getRedisService().set(riedsKey, token, 5400);
 			return token;
 		} catch (ApiException e) {
 			e.printStackTrace();
@@ -186,11 +188,15 @@ public class DingTalkUtil {
 	
 	public static void test(){
 	    BDingTalkRobot robot = new BDingTalkRobot();
-        robot.setSignKey("dingiywkapsy7bbjquuy");
-        robot.setWebhook("xCxIavA9N7G0y2lyISwOTQ5o1j5daS6mglp_kQP-yQ2_3D-p9LeMkuH9SiZa4OI7");
-        getToken(robot);
-        Long deptId = getListsub(robot,"开发");
-        createDingNotify(robot,getUserList(robot,deptId,0L,"Roy"),"123123123");
+        robot.setSignKey("SEC735cd869fcc9f89de892beb55b5944614e934a10388e2af1fe9023ec6c908bf6");
+        robot.setWebhook("https://oapi.dingtalk.com/robot/send?access_token=fbfe27795feb60d612a167825bef7e58372bd5fc2cb5413ee6706950c7c5d8d4");
+//        getToken(robot);
+//        createDingNotify(robot,"15918997464","姿态安全异常，请注意！！！");
+		DingTalkMessage msg = new DingTalkMessage();
+		msg.setTitle("姿态安全故障");
+		msg.setContent("姿态安全异常，请注意！！！");
+		msg.setMobileList(Arrays.asList("15918997464"));
+		RobotHelperUtil.sendMessageByMarkdown(msg,robot);
     }
 
 

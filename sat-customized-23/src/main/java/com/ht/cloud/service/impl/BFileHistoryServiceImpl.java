@@ -13,6 +13,7 @@ import cn.hutool.extra.ssh.Sftp;
 import cn.hutool.http.HttpRequest;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.ChannelDatPushInfo;
+import com.ht.cloud.bo.DataTransThreadBO;
 import com.ht.cloud.config.SftpMonitor;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -25,6 +26,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.FileTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.thread.DataTransThread;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FileVo;
 import com.jcraft.jsch.Session;
@@ -98,41 +100,32 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         List<BFtpConfig> ftpList = ftpConfigService.lambdaQuery().eq(BFtpConfig::getSatelliteCatlogNum, "46355").eq(BFtpConfig::getFunction, 1).list();
         List<BSatellite> satelliteList = enumerateService.getSatelliteList();
         for (BFtpConfig ftpConfig : ftpList) {
-            for (BSatellite item : satelliteList) {
-                String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase(), item.getEnName());
+            for (BSatellite satellite : satelliteList) {
+                String redisLockKey = String.format(redisKey, ftpConfig.getType().concat(ftpConfig.getId().toString()).toUpperCase(), satellite.getEnName());
                 Object obj = redisService.get(redisLockKey);
                 if (obj != null) {
                     continue;
                 }
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
                     redisService.set(redisLockKey, 1, 60 * 30);
-//                Sftp ftp = null;
                     try {
-//                    Session session = JschUtil.createSession(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
-//                    Sftp ftp = JschUtil.createSftp(session);
-                        String uploadPath = String.format(ftpConfig.getUploadPath(), item.getEnName());
-                        log.info("开始扫描{},路径{}", item.getCnName(), uploadPath);
-//                        List<String> checkFileList = ftp.lsFiles(uploadPath);
-                        String reg =  FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType()) ? item.getLabelName():ftpConfig.getFilePrefix();
+                        String uploadPath = String.format(ftpConfig.getUploadPath(), satellite.getEnName());
+                        if(!FileUtil.exist(uploadPath)){
+                            FileUtil.mkdir(uploadPath);
+                        }
+                        log.info("开始扫描{},路径{}", satellite.getCnName(), uploadPath);
+                        String reg =  FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType()) ? satellite.getLabelName():ftpConfig.getFilePrefix();
                         List<FileVo> files = Stream.of(com.ht.cloud.utils.FileUtil.ls(uploadPath)).filter(file -> file.getName().startsWith(reg)).map(file -> {
                             return new FileVo(file.getName(), file.lastModified());
                         }).collect(Collectors.toList());
-
-//                        List<FileVo> files = checkFileList.stream().filter(fName -> fName.startsWith(item.getEnName())).map(fileName -> {
-//                            return new FileVo(fileName);
-//                        }).collect(Collectors.toList());
                         if (CollectionUtil.isNotEmpty(files)) {
-//                            for (FileVo fileVo:files) {
-//                                String fileSrcPath = uploadPath + "/" + fileVo.getFileName();
-//                                fileVo.setUpdateTime(getUpdateTime(ftp, fileSrcPath));
-//                            }
                             files.sort((a, b) -> a.getUpdateTime().compareTo(b.getUpdateTime()));
                             String key = ftpConfig.getType().concat(ftpConfig.getId().toString());
-                            String fileTimeKey = String.format(RedisGlobalConstant.STRING_SMC_FTP_FILE_TIME, item.getEnName());
+                            String fileTimeKey = String.format(RedisGlobalConstant.STRING_SMC_FTP_FILE_TIME, satellite.getEnName());
                             Object cacheFileTime = redisService.hGet(fileTimeKey, key);
                             //redis 没有缓存最后处理时间，拿最近文件记录的插入时间作为缓存
                             if (ObjectUtil.isEmpty(cacheFileTime)) {
-                                BFileHistory dbHistory = fileHistoryService.lambdaQuery().eq(BFileHistory::getFtpId, ftpConfig.getId()).eq(BFileHistory::getSatelliteCatlogNum,String.valueOf(item.getId())).eq(BFileHistory::getStatus, 4).orderByDesc(BFileHistory::getInsertTime).last("limit 1 offset 0").one();
+                                BFileHistory dbHistory = fileHistoryService.lambdaQuery().eq(BFileHistory::getFtpId, ftpConfig.getId()).eq(BFileHistory::getSatelliteCatlogNum,String.valueOf(satellite.getId())).eq(BFileHistory::getStatus, 4).orderByDesc(BFileHistory::getInsertTime).last("limit 1 offset 0").one();
                                 if (ObjectUtil.isNotEmpty(dbHistory)) {
                                     cacheFileTime = dbHistory.getInsertTime().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
                                     redisService.hSet(fileTimeKey, key, cacheFileTime.toString());
@@ -141,7 +134,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                 }
                             }
                             Long startTime = Long.valueOf(cacheFileTime.toString());
-                            log.info("{} redis 缓存最后处理时间：{}",item.getEnName(),DateUtil.formatByDefault(startTime));
+                            log.info("{} redis 缓存最后处理时间：{}",satellite.getEnName(),DateUtil.formatByDefault(startTime));
                             List<FileVo> saveFileList = files.stream().filter(fileVo -> fileVo.getUpdateTime() > startTime)
                                     .filter(fileVo -> {
                                         String timeCacheKey = String.format(RedisGlobalConstant.HASH_SMC_FTP_FILE_TIME_CACHE, fileVo.getFileName());
@@ -164,33 +157,22 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                     }).collect(Collectors.toList());
                             List<BFileHistory> saveFile = new ArrayList<>();
                             for (FileVo fileVo : saveFileList) {
-                                String fileSrcPath = uploadPath + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
-                                File downFile = FileUtil.file(fileTarPath);
-//                                log.info("{} 下载目标文件#{}，下载至#{},文件最后更新时间 {}",ftpConfig.getName(),fileSrcPath,fileTarPath,DateUtil.formatByDefault(fileVo.getUpdateTime()));
-//                                ftp.download(fileSrcPath, downFile);
-                                FileUtil.copy(new File(fileSrcPath), downFile, true);
                                 redisService.hSet(fileTimeKey, key, fileVo.getUpdateTime());
-                                BFileHistory ety = generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
-                                ety.setSatelliteCatlogNum(String.valueOf(item.getId()));
-                                //数传的立即处理下载
-                                if (FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType())) {
-                                    handleDataTransDownload(ety);
+                                if(!FileUtil.exist(ftpConfig.getDownloadPath())){
+                                    FileUtil.mkdir(ftpConfig.getDownloadPath());
                                 }
-                                saveFile.add(ety);
-                            }
-                            if (CollectionUtil.isNotEmpty(saveFile)) {
-                                log.info("{} 扫描完成，保存文件数量{}", ftpConfig.getName(), saveFile.size());
-                                ThreadUtil.safeSleep(Math.random() * 1000);
-                                fileHistoryService.saveBatch(saveFile);
+                                String fileSrcPath = uploadPath + "/" + fileVo.getFileName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + fileVo.getFileName();
+                                ServiceUtil.serviceUtil.getNewSingleThreadPoolMap().get(satellite.getId()).execute(
+                                        new DataTransThread(DataTransThreadBO.builder().srcPath(fileSrcPath)
+                                                .copyPath(fileTarPath)
+                                                .satellite(satellite)
+                                                .ftpConfig(ftpConfig).build()));
                             }
                         }
                     } catch (Exception e) {
                         log.error("下载文件异常：" + ftpConfig.getName(), e);
                     } finally {
                         redisService.del(redisLockKey);
-//                    if(null != ftp) {
-//                        ftp.close();
-//                    }
                     }
                 });
             }
@@ -221,7 +203,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Override
     public void handleFtpFile() {
         String redisKey = "SMC:CUST23:LOCK:HANDLEFILE:%s";
-        FileTypeEnum[] fileEnums = {FileTypeEnum.LEO_DOWNLOAD, FileTypeEnum.DATA_TRANS_DOWNLOAD};
+        FileTypeEnum[] fileEnums = {FileTypeEnum.LEO_DOWNLOAD};
         for (FileTypeEnum fileEnum : fileEnums) {
             String redisLockKey = String.format(redisKey, fileEnum.getType().toUpperCase());
             Object obj = redisService.get(redisLockKey);

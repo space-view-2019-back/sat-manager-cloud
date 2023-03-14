@@ -186,8 +186,6 @@ public class BParam implements Serializable, Cloneable {
     @TableField(exist = false)
     private String fromPackage;
 
-
-    //###############
     @TableField(exist = false)
     private String pkgCode;
 

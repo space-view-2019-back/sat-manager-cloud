@@ -2,10 +2,15 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.service.*;
+import lombok.Getter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * @program: sat-manager-cloud
@@ -15,6 +20,7 @@ import javax.annotation.PostConstruct;
  **/
 
 @Component
+@Getter
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil serviceUtil;
@@ -58,12 +64,28 @@ public class ServiceUtil {
     @Autowired
     public IGateWayService gateWayService;
 
+    @Autowired
+    public IBTaskDataService taskDataService;
+
+    @Autowired
+    public RocketMQService rocketMQService;
+
+    @Autowired
+    private IBFileHistoryService fileHistoryService;
+
+
     @PostConstruct
     public void init() {
         serviceUtil = this;
+        enumerateService.getSatelliteList().forEach(item->{
+            newSingleThreadPoolMap.put(item.getId(), Executors.newSingleThreadExecutor());
+        });
     }
 
     public static IRedisService getRedisService() {
         return ServiceUtil.serviceUtil.redisService;
     }
+
+    public Map<Long, ExecutorService> newSingleThreadPoolMap = new HashMap<>();
+
 }

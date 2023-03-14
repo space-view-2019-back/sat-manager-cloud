@@ -12,12 +12,10 @@ import com.ht.cloud.bo.HttpMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dto.SaveAutoJobDto;
 import com.ht.cloud.dto.task.BatchSaveTelemetryInsDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.InsSendTypeEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.enums.TaskTypeEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
@@ -235,7 +233,7 @@ public class TelemetryPlanController {
         }
         telemetryPlanService.saveOrUpdate(ety);
         removeScheduleJobByPlanId(ety.getId());
-        saveScheduleJob(ety, satellite, curUserId);
+        saveScheduleJob( satellite, curUserId,ety);
 
         if (!CollectionUtils.isEmpty(taskPlan.getDetailList())) {
             List<Long> unRemoveInsId = new ArrayList<>();
@@ -284,25 +282,46 @@ public class TelemetryPlanController {
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
-    private void saveScheduleJob(BTelemetryPlan ety, BSatellite satellite, Long curUserId) {
-        // 新建对应圈次quartz任务
-        SScheduleJob tempScheduleJob = new SScheduleJob();
-        LocalDateTime startTime = ety.getScheduledStartTime();
-//           startTime = LocalDateTime.now().plusMinutes(10);
-        startTime = startTime.minusMinutes(SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE);
-        tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime + "tid:" + ety.getId());
-        tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
-        tempScheduleJob.setBeanName("quartzJob");
-        tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
-        tempScheduleJob.setStatus(1);
-        tempScheduleJob.setDeleteFlag(0);
-        tempScheduleJob.setCreatedTime(LocalDateTime.now());
-        tempScheduleJob.setCreatorId(curUserId);
-        tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
-        scheduleJobService.add(tempScheduleJob);
+    @RequestMapping("/saveScheduleJob")
+    private CommonResponse<?> saveScheduleJob(@RequestBody SaveAutoJobDto saveAutoJobDto) {
+        if (!saveAutoJobDto.isRemove()) {
+            List<Long> removeJobIdList = new ArrayList<>();
+            saveAutoJobDto.getPlanDataMap().values().stream().forEach(bTelemetryPlans -> {
+                removeJobIdList.addAll(bTelemetryPlans.stream().map(item -> item.getId()).collect(Collectors.toList()));
+            });
+            Long[] removeJobId = removeJobIdList.toArray(new Long[]{});
+            removeScheduleJobByPlanId(removeJobId);
+        }
+        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, saveAutoJobDto.getPlanDataMap().keySet()).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        satelliteMap.forEach((satKey, satellite) -> {
+            saveAutoJobDto.getPlanDataMap().values().stream().forEach(bTelemetryPlans -> {
+                saveScheduleJob(satellite, saveAutoJobDto.getCurUserId(), saveAutoJobDto.getPlanDataMap().get(satKey).toArray(new BTelemetryPlan[]{}));
+            });
+        });
+        return CommonResponse.success();
     }
 
-    private RTelemetryPlanInstruction generateTelemetryPlanInstruction(Integer instructionSendType, String content, String description, Integer insType,
+    private void saveScheduleJob( BSatellite satellite, Long curUserId,BTelemetryPlan ... planList) {
+        for (BTelemetryPlan ety :    planList) {
+            // 新建对应圈次quartz任务
+            SScheduleJob tempScheduleJob = new SScheduleJob();
+            LocalDateTime startTime = ety.getScheduledStartTime();
+            startTime = startTime.minusMinutes(SystemGlobalConstant.MIN_AHEAD_OF_SCHEDULE);
+            tempScheduleJob.setJobName(satellite.getCnName() + "入境提示消息" + startTime + "tid:" + ety.getId());
+            tempScheduleJob.setCronExpression(DateUtil.toCorn(startTime));
+            tempScheduleJob.setBeanName("quartzJob");
+            tempScheduleJob.setMethodName("sendTelemetryPlanToDingTalk");
+            tempScheduleJob.setStatus(1);
+            tempScheduleJob.setDeleteFlag(0);
+            tempScheduleJob.setCreatedTime(LocalDateTime.now());
+            tempScheduleJob.setCreatorId(curUserId);
+            tempScheduleJob.setInvokeParam("{\"id\":" + ety.getId() + "}");
+            scheduleJobService.add(tempScheduleJob);
+        }
+
+    }
+
+    private RTelemetryPlanInstruction generateTelemetryPlanInstruction(Integer instructionSendType, String content, String description, InstructionTypeEnum insType,
                                                                        TaskTypeEnum taskTypeEnum, Integer sort, Long insId, Long taskId, Long telemetryPlanId, Long curUserId, Long satelliteId) {
         RTelemetryPlanInstruction addTelPlanIns = new RTelemetryPlanInstruction();
         addTelPlanIns.setDescription(description);
@@ -319,7 +338,7 @@ public class TelemetryPlanController {
         addTelPlanIns.setInsertTime(LocalDateTime.now());
         addTelPlanIns.setContent(content);
         //指令包装
-        CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType());
+        CommonResponse<String> generateRet = satInstructionFeignService.generateInstruction(satelliteId, content, addTelPlanIns.getInstructionType().getType());
         if (generateRet.isStatus()) {
             addTelPlanIns.setContentBlock(generateRet.getInfo());
         }
@@ -446,7 +465,7 @@ public class TelemetryPlanController {
             curUserId = userController.getUserInfo(token).getId();
         }
         BSatellite satellite = satelliteService.getById(ety.getSatelliteId());
-        saveScheduleJob(ety, satellite, curUserId);
+        saveScheduleJob(satellite, curUserId,ety);
         List<RTelemetryPlanInstruction> planIns = telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
                 .in(RTelemetryPlanInstruction::getTelemetryPlanId, planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
@@ -542,7 +561,7 @@ public class TelemetryPlanController {
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
-    private void removeScheduleJobByPlanId(Long... telemetryPlanId) {
+    public void removeScheduleJobByPlanId(Long... telemetryPlanId) {
         List<SScheduleJob> scheduleJob = this.getScheduleJobByPlanId(telemetryPlanId);
         if (CollectionUtil.isNotEmpty(scheduleJob)) {
             for (SScheduleJob jbo : scheduleJob) {

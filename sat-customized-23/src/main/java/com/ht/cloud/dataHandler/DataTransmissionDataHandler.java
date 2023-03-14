@@ -582,11 +582,11 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                                                     successCountMap .get(fixConfig.getSubChannel()).incrementAndGet();
                                                 }else{
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
-//                                            log.info("{}错误的数据@@{},时间@@{} ",subChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
+//                                                    log.info("{}错误@@{},时间@@{} ",fixChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
                                                 }
                                             } catch (Exception e) {
                                                 errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
-//                                        log.error( "{} @@ 时间解析错误 ： {}",subChannel,e.getMessage());
+                                        log.error( "{} @@ 时间解析错误 ： {}",fixChannel,e.getMessage());
                                             }
                                         }
                                     });

@@ -1,8 +1,5 @@
 package com.ht.cloud.bo;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.ReceiveStatusEnum;
 import com.ht.cloud.enums.TaskNotifyTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,10 +9,7 @@ import lombok.NoArgsConstructor;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Data
 @Builder

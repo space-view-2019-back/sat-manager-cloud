@@ -1,5 +1,6 @@
 package com.ht.cloud.vo;
 
+import com.ht.cloud.enums.InstructionTypeEnum;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -10,7 +11,7 @@ public class TaskPlanDetailVO {
     /**
      * 指令类型
      */
-    Integer insType;
+    InstructionTypeEnum insType;
 
     /**
      * 发送类型

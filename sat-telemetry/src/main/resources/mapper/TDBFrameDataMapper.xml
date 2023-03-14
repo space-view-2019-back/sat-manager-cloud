@@ -8,8 +8,8 @@
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
+            valid_flag,
+            task_id,
             delete_flag,
             satellite_id
         FROM
@@ -26,8 +26,8 @@
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
+            valid_flag,
+            task_id,
             delete_flag,
             satellite_id
         FROM
@@ -45,8 +45,8 @@
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
+            valid_flag,
+            task_id,
             delete_flag,
             satellite_id
         from

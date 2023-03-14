@@ -3,11 +3,13 @@ package com.ht.cloud.utils;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.service.*;
+import lombok.Getter;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.io.File;
 import java.util.Map;
 
 /**
@@ -17,6 +19,7 @@ import java.util.Map;
  * @create: 2020-09-02
  **/
 @Component
+@Getter
 public class ServiceUtil {
 
     /* 用于调用 @Autowired注入的参数 */
@@ -71,6 +74,7 @@ public class ServiceUtil {
     @PostConstruct
     public void init() {
         serviceUtil = this;
+        initTempPath();
     }
 
 
@@ -92,6 +96,17 @@ public class ServiceUtil {
     public void resetParamRulesCache2() {
         paramRulesMap = null;
         getParamRulesCache();
+    }
+
+    public String tempPath = "";
+
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempPath= tempFile.getParent()+File.separator;
+            tempFile.deleteOnExit();
+        }catch (Exception e) {
+        }
     }
 
     /**

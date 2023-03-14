@@ -15,6 +15,7 @@ import com.ht.cloud.bo.instruction.InstructionFactory;
 import com.ht.cloud.bo.instruction.UploadInstruction;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -69,6 +70,8 @@ public class InstructionController {
     private IBSatelliteService satelliteService;
     @Autowired
     private IBInstructionService instructionService;
+    @Autowired
+    private IBInstructionGroupService instructionGroupService;
     @Autowired
     private IBStationService stationService;
     @Autowired
@@ -423,7 +426,7 @@ public class InstructionController {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     if(!InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(ins.getType())){
-                        CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType());
+                        CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType().getType());
                         ins.setContentBlock(generateRet.getInfo());
                     }else{
                         ins.setContentBlock("直接指令暂不支持查看");
@@ -500,11 +503,11 @@ public class InstructionController {
                 /* 实体生成 */
                 RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
                 String unBlockContent = null, desc = null;
-                Integer insType = null;
+                InstructionTypeEnum insType = null;
                 InsertInsCustomBlockVo dataBloc = insVo.getDataBlock();
                 if (null != dataBloc) {
                     unBlockContent = dataBloc.getContent();
-                    insType = dataBloc.getInsType();
+                    insType = InstructionTypeEnum.getEnum(dataBloc.getInsType());
                     desc = dataBloc.getDescription();
                 } else {
                     Long insId = insVo.getId();
@@ -588,18 +591,18 @@ public class InstructionController {
      */
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
-        Map<String, List<BInstruction>> insMap = instructionService.lambdaQuery().
-                eq(BInstruction::getSatelliteId, satelliteId).
+       List<BInstructionGroup> instructionGroupList =  instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId,satelliteId).orderByDesc(BInstructionGroup::getCode).list();
+       CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
+       Map<Long, List<BInstruction>> insMap = instructionService.lambdaQuery()
+               .select(BInstruction::getCode,BInstruction::getName,BInstruction::getContent, BInstruction::getIsDisable)
+               . eq(BInstruction::getSatelliteId, satelliteId).
                 orderByAsc(BInstruction::getCategory, BInstruction::getCode).
-                list().stream().collect(Collectors.groupingBy(BInstruction::getCategory));
-
+                list().stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
         /* 对Map进行排序 */
         Map<String, List<BInstruction>> sortedInsMap = new LinkedHashMap<>();
-        insMap.entrySet()
-                .stream()
-                .sorted(Map.Entry.comparingByKey())
-                .forEachOrdered(e -> sortedInsMap.put(e.getKey(), e.getValue()));
-
+        instructionGroupList.forEach(group -> {
+            sortedInsMap.put(group.showCode(),insMap.get(group.getId()));
+        });
         return CommonResponse.success(sortedInsMap);
     }
 
@@ -620,7 +623,7 @@ public class InstructionController {
         return CommonResponse.success(insInfo);
     }
 
-    private CommonResponse<String> generateInstructionBlock(Long satelliteId, String content, Integer insType) {
+    public CommonResponse<String> generateInstructionBlock(Long satelliteId, String content, Integer insType) {
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
         switch (insTypeEnum) {
@@ -952,7 +955,7 @@ public class InstructionController {
             sort = curIns.getSort() + 1;
         }
         log.info("{} 数据库圈次指令当前顺序为：{}", telemetryPlanId, sort);
-        ety.setInstructionType(dataBlock.getInsType());
+        ety.setInstructionType(InstructionTypeEnum.getEnum(dataBlock.getInsType()));
         ety.setContent(dataBlock.getContent());
         ety.setInstructionId(null);
         ety.setDescription(dataBlock.getDescription());
@@ -1016,7 +1019,7 @@ public class InstructionController {
         List<RTelemetryPlanInstruction> lists = telemetryPlanInstructionService.lambdaQuery().in(RTelemetryPlanInstruction::getId, idList).list();
         for (RTelemetryPlanInstruction rTelemetryPlanInstruction : lists) {
             BInstruction ins = instructionService.lambdaQuery().eq(BInstruction::getId, rTelemetryPlanInstruction.getInstructionId()).one();
-            CommonResponse<String> generateRet = generateInstruction(ins.getSatelliteId(), ins.getContent(), rTelemetryPlanInstruction.getInstructionType());
+            CommonResponse<String> generateRet = generateInstruction(ins.getSatelliteId(), ins.getContent(), rTelemetryPlanInstruction.getInstructionType().getType());
             if (generateRet.isStatus()) {
                 String conct = generateRet.getInfo();
                 telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getContent, ins.getContent())
@@ -1029,12 +1032,24 @@ public class InstructionController {
     }
 
     @RequestMapping(value = "/check")
-    public CommonResponse<Object> check() {
-        ServiceUtil.util.instructionRuleService.getEntityByCache(InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, 12L, null, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+    public CommonResponse<Object> check(Long satelliteId) {
+        BSatellite satellite =  satelliteService.getById(satelliteId);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.INDIRECT_INSTRUCTION);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.INDIRECT_INSTRUCTION);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
+        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
+        return CommonResponse.success("");
+    }
+
+    public void checkStart(BSatellite satellite,InstructionStageTypeEnum typeEnum,InstructionTypeEnum instructionTypeEnum) {
+        log.info("{}===={}+++++++++++++{}",satellite.getCnName(), typeEnum.getDescription(),instructionTypeEnum.getDesc());
+        ServiceUtil.util.instructionRuleService.getEntityByCache(typeEnum, satellite.getId(), null, instructionTypeEnum.getType())
                 .forEach(rule -> {
                     if (null != rule.getParamId()) {
-                        BParam test = ServiceUtil.util.paramService.getById(rule.getParamId());
-                        log.info("{} 单个==> {}", test.getParaCode(), JacksonUtil.toJsonString(test));
+                        BParam test = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId,rule.getParamId()).eq(BParam::getSatelliteId,satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
+                        log.info("{} 单个==> {}", test.getParaCode(), rule.getRuleDesc());
                         log.info("=================");
                     } else {
                         String ruleDescCalc = rule.getRuleDesc(), ruleDesc = rule.getRuleDesc();
@@ -1050,8 +1065,8 @@ public class InstructionController {
                                 if (!paramIdList.contains(paramId)) {
                                     paramIdList.add(paramId);
                                 }
-                                BParam param = ServiceUtil.util.paramService.getById(paramId);
-                                log.info("{} 表达式==>> {}", paramId, JacksonUtil.toJsonString(param));
+                                BParam param = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId,paramId).eq(BParam::getSatelliteId,satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
+//                                log.info("{} 表达式==>> {}", paramId, JacksonUtil.toJsonString(param));
                                 if (null != param) {
                                     int idIndex = ruleDesc.indexOf(parId) + parId.length();
                                     String apendIdStr = ruleDesc.substring(0, idIndex), parVal = paramIdArr[parIndex + 1];
@@ -1079,11 +1094,11 @@ public class InstructionController {
                         if (StringUtils.isNotEmpty(ruleDesc)) {
                             calcDesc.append(ruleDesc);
                         }
-                        Boolean result = ParamValidateUtil.executeJsScript(ruleDescCalc, Boolean.class);
-                        log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
+//                        Boolean result = ParamValidateUtil.executeJsScript(ruleDescCalc, Boolean.class);
+//                        log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
+                        log.info("表达式计算==={}========={}",  calcDesc);
                     }
                 });
-        return CommonResponse.error("");
     }
 
     /**
@@ -1123,7 +1138,7 @@ public class InstructionController {
      */
     @RequestMapping(value = "/disableInstruction")
     public CommonResponse<?> disableInstruction(Long id) {
-        this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
+//        this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
         return CommonResponse.success();
     }
 
@@ -1182,7 +1197,7 @@ public class InstructionController {
                     .id(IdUtil.getSnowflake(0, 0).nextId())
                     .code(uploadInstruction.getCode())
                     .name(uploadInstruction.getName())
-                    .type(3)
+                    .type(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK)
                     .content(dataBlock)
                     .isDisable(false)
                     .satelliteId(satelliteId)
@@ -1218,7 +1233,7 @@ public class InstructionController {
         AtomicInteger sortIndex = new AtomicInteger(lastSort);
         instructions.forEach(instruction -> {
             planInstructions.add(RTelemetryPlanInstruction.builder()
-                    .instructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getType())
+                    .instructionType(InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK)
                     .content(instruction.getContent())
                     .instructionId(instruction.getId())
                     .sort(sortIndex.getAndIncrement())

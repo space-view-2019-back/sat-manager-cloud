@@ -41,23 +41,23 @@ public class BInstructionRuleServiceImpl extends ServiceImpl<BInstructionRuleMap
     @Override
     public List<BInstructionRule> getEntityByCache(InstructionStageTypeEnum typeEnum, Long satelliteId,
                                                    Long instructionId, Integer instructionType) {
-        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
-                String.format(StringUtil.RULE_KEY_FMT, typeEnum.getStageType(), instructionType), instructionId);
-        Object redisObj = redisService.get(redisKey);
-        if (ObjectUtils.isEmpty(redisObj)) {
+//        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID, satelliteId,
+//                String.format(StringUtil.RULE_KEY_FMT, typeEnum.getStageType(), instructionType), instructionId);
+//        Object redisObj = redisService.get(redisKey);
+//        if (ObjectUtils.isEmpty(redisObj)) {
             List<BInstructionRule> ety = lambdaQuery().eq(BInstructionRule::getStageType, typeEnum.getStageType())
                     .eq(BInstructionRule::getSatelliteId, satelliteId)
                     .eq(ObjectUtils.isNotEmpty(instructionId), BInstructionRule::getAssociatedInstructionId, instructionId)
                     .eq(BInstructionRule::getInstructionType, instructionType)
 //                    .eq(BInstructionRule::getStatus, true)
                     .orderByAsc(BInstructionRule::getSort).list();
-            if (CollectionUtil.isNotEmpty(ety)) {
-                redisService.set(redisKey, JacksonUtil.toJsonString(ety));
-            }
+//            if (CollectionUtil.isNotEmpty(ety)) {
+//                redisService.set(redisKey, JacksonUtil.toJsonString(ety));
+//            }
             return ety;
-        }
-        return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {
-        });
+//        }
+//        return JacksonUtil.parseObject(redisObj.toString(), new TypeReference<List<BInstructionRule>>() {
+//        });
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.ht.cloud.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -99,5 +100,12 @@ public class MSBParam implements Serializable {
     @TableField("MODIFY_DESC")
     private String modifyDesc;
 
+    @TableField(exist = false)
+    private String pkgCode;
+
+    public void setParaCode(String paraCode) {
+        this.paraCode = paraCode;
+        this.pkgCode = RegexUtil.getAll("[A-Z]{0,5}",this.paraCode).get(0);
+    }
 
 }

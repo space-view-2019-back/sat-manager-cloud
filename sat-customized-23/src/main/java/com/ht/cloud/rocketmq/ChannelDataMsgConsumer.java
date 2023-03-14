@@ -49,15 +49,15 @@ public class ChannelDataMsgConsumer {
                 .eq(BSatellite::getStatus,Boolean.TRUE)
                 .list();
         /* 创建卫星topic订阅 */
-        satellites.forEach(satellite -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    makeConsumer(satellite);
-                } catch (Exception e) {
-                    log.error(satellite.getCnName() + "虚拟信道Consumer创建失败！", e);
-                }
-            });
-        });
+//        satellites.forEach(satellite -> {
+//            CachedThreadPoolSingleton.getInstance().execute(() -> {
+//                try {
+//                    makeConsumer(satellite);
+//                } catch (Exception e) {
+//                    log.error(satellite.getCnName() + "虚拟信道Consumer创建失败！", e);
+//                }
+//            });
+//        });
     }
 
     public void makeConsumer(BSatellite satellite) throws Exception {

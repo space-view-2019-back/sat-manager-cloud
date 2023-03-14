@@ -4,6 +4,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.InstructionAddStatusEnum;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
@@ -41,7 +42,6 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.cacheSatelliteIdInstruction();
         this.cacheInstructionIdBInstructionMap();
         this.initSystemUser();
     }
@@ -54,21 +54,22 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 缓存圈次 key satelliteId  HASH_SMC_INSTRUCTION_SATELLITE_ID
      */
-    public void cacheSatelliteIdInstruction() {
-        List<BInstruction> list = instructionService.list();
-        Map<Long, List<BInstruction>> instructionMap = list.stream().collect(Collectors.groupingBy(BInstruction::getSatelliteId));
-        Map<String, String> satelliteInsMap = new HashMap<>();
-        instructionMap.forEach((key, Ins) -> {
-            satelliteInsMap.put(String.valueOf(key), JacksonUtil.toJsonString(Ins));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, satelliteInsMap);
-    }
+//    public void cacheSatelliteIdInstruction() {
+//        List<BInstruction> list = instructionService.list();
+//        Map<Long, List<BInstruction>> instructionMap = list.stream().collect(Collectors.groupingBy(BInstruction::getSatelliteId));
+//        Map<String, String> satelliteInsMap = new HashMap<>();
+//        instructionMap.forEach((key, Ins) -> {
+//            satelliteInsMap.put(String.valueOf(key), JacksonUtil.toJsonString(Ins));
+//        });
+//        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_SATELLITE_ID, satelliteInsMap);
+//    }
 
     /**
      * 缓存key-instructionId,value-BInstruction的Map
      */
     public void cacheInstructionIdBInstructionMap() {
-        Map<String, String> IdBInstructionMap = instructionService.list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
+        Map<String, String> IdBInstructionMap = instructionService.lambdaQuery().eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
+                .eq(BInstruction::isDelete,false).eq(BInstruction::getIsDisable,false).list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, IdBInstructionMap);
     }
 }

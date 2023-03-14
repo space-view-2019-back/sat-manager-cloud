@@ -10,7 +10,7 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            telemetry_plan_id,
+            taskId,
             param_id,
             satellite_id
         FROM
@@ -40,7 +40,7 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            telemetry_plan_id,
+            taskId,
             param_id,
             satellite_id
         FROM

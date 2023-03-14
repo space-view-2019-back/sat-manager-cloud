@@ -365,7 +365,7 @@ public class RedisGlobalConstant {
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
-    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
+//    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次

@@ -334,8 +334,8 @@ public class SatTelemetryApplicationTests {
         FramePlayBackConfig config = new FramePlayBackConfig();
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTime.now(),
                 false, false, true, false);
-        config.setSatelliteId(14L);
-        config.setFilePath("D:\\Desktop\\设计文档\\微厘S7S8\\20220905解扰遥测\\S7测控\\2022年9月\\20220901_000000.dat");
+        config.setSatelliteId(21L);
+        config.setFilePath("E:\\test_data\\frame\\" +"YT-F.dat");
         config.setParseConfig(parseConfig);
         config.setInterval(200);
         telemetryFrameController.playBackByDat(config);

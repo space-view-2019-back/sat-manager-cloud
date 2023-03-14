@@ -211,7 +211,6 @@ public class TelemetryFrameController {
             }
             currentTime = currentTime.plusSeconds(1);
         }
-
         /*
          * let timeArr = []
          * let rightArr = []

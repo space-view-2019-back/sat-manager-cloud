@@ -2,7 +2,6 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.entity.BParamData;
 
 /**
  * <p>

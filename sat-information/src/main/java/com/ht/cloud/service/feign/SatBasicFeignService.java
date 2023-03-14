@@ -1,9 +1,11 @@
 package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dto.SaveAutoJobDto;
 import com.ht.cloud.entity.SUser;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
@@ -56,4 +58,8 @@ public interface SatBasicFeignService {
 
     @PostMapping("/telemetryPlan/separateTasks")
     CommonResponse<Object> separateTasks(@RequestParam("combineId") Long combineId);
+
+    @PostMapping("/telemetryPlan/saveScheduleJob")
+    CommonResponse<Object> saveScheduleJob(@RequestBody SaveAutoJobDto autoJobDto);
+
 }
