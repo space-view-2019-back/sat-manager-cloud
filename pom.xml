@@ -58,7 +58,7 @@
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
-        <taos-jdbcdriver.version>3.0.4</taos-jdbcdriver.version>
+        <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version>
         <poi-ooxml.version>5.2.2</poi-ooxml.version>
         <sa-token.version>1.30.0</sa-token.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
