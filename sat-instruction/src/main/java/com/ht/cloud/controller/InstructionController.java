@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
@@ -593,11 +594,20 @@ public class InstructionController {
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
        List<BInstructionGroup> instructionGroupList =  instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId,satelliteId).orderByDesc(BInstructionGroup::getCode).list();
        CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
-       Map<Long, List<BInstruction>> insMap = instructionService.lambdaQuery()
-               .select(BInstruction::getCode,BInstruction::getName,BInstruction::getContent, BInstruction::getIsDisable)
-               . eq(BInstruction::getSatelliteId, satelliteId).
-                orderByAsc(BInstruction::getCategory, BInstruction::getCode).
-                list().stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
+       List<BInstruction> instructionList = instructionService.lambdaQuery()
+                .eq(BInstruction::getSatelliteId, satelliteId)
+                .eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
+                .eq(BInstruction::getIsDisable, Boolean.FALSE)
+                .eq(BInstruction::isDelete, Boolean.FALSE)
+                .orderByAsc(BInstruction::getCode).
+                list();
+        Map<Long, List<BInstruction>> insMap = instructionList.stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
+        instructionList.forEach(item->{
+            item.clearUpdateInfo();
+            item.setGroupId(null);
+            item.setStatus(null);
+            item.setOperateType(null);
+        });
         /* 对Map进行排序 */
         Map<String, List<BInstruction>> sortedInsMap = new LinkedHashMap<>();
         instructionGroupList.forEach(group -> {
