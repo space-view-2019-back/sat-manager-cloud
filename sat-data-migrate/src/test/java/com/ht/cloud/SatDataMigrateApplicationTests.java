@@ -105,9 +105,6 @@ public class SatDataMigrateApplicationTests {
     private RocketMQService rocketMQService;
 
     @Autowired
-    private IBFixLogService fixLogService;
-
-    @Autowired
     private IRedisService redisService;
 
     final Long satelliteId = 18L;
