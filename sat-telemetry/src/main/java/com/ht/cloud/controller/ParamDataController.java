@@ -466,12 +466,11 @@ public class ParamDataController {
                 , DateUtil.format(searchTimeRange[0], "yyyyMMddHHmmss")
                 , DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
         /* 将中文字符转码，否则在response中会变成???? */
-        try {
-            fileName = new String(fileName.getBytes(StandardCharsets.UTF_8), "ISO8859-1");
-        } catch (UnsupportedEncodingException e) {
-            log.error("Excel导出文件名转码失败！", e);
-        }
-
+//        try {
+//            fileName = new String(fileName.getBytes(StandardCharsets.UTF_8), "ISO8859-1");
+//        } catch (UnsupportedEncodingException e) {
+//            log.error("Excel导出文件名转码失败！", e);
+//        }
         AtomicInteger excelDataIndex = new AtomicInteger(1);
         int count = 0;
         for (LocalDateTime[] searchTimes : searchTimeSplits) {
