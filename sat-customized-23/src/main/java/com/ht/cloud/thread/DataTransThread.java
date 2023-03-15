@@ -426,12 +426,12 @@ public class DataTransThread extends Thread {
                 ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
                 //放到数传任务管理
                 BTaskData taskData = new BTaskData(
-                        TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
+                        TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE,
                         canFrameDatFile.getName(), FileUtil.size(canFrameDatFile),
                         FilePathTypeEnum.OBS, bucketName, bucketFilePath,
                         TaskDataStatusEnum.HANDLE_SUCCESS,
                         LocalDateTime.now(), LocalDateTime.now(),
-                        TaskTypeEnum.TELEMETRY_PLAN, transmissionTask.getTelemetryPlanId(),
+                        TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTask.getId(),
                         IdUtil.getSnowflake(0, 0).nextId());
                 taskData.setSatelliteId(satellite.getId());
                 ServiceUtil.serviceUtil.getTaskDataService().save(taskData);
