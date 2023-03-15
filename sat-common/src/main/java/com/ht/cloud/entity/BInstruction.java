@@ -134,6 +134,11 @@ public class BInstruction implements Serializable {
         }
     }
 
+    public void clearUpdateInfo() {
+        this.updateInfo = StrUtil.EMPTY;
+        this.updateInfoDTO = null;
+    }
+
     public void saveChangeInfo(){
         this.updateInfo = JacksonUtil.toJsonString(updateInfoDTO);
     }
