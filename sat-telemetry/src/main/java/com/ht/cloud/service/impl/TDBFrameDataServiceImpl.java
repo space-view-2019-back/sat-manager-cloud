@@ -24,7 +24,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     private TDBFrameDataMapper frameDataMapper;
 
     @Override
-    public List<BFrameData> query(Long satelliteId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime) {
+    public List<BFrameData> query(Long satelliteId,Long taskId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime) {
         if (timeType == 1) {
             return frameDataMapper.queryBySatelliteTime(satelliteId, DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
         } else if (timeType == 2) {
@@ -33,7 +33,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
             /* 先根据星时查询（插入时间外扩3天），再根据插入时间查 */
             startTime = insertStartTime.minusDays(3);
             endTime = insertEndTime.plusDays(3);
-            return frameDataMapper.queryByInsertTime(satelliteId
+            return frameDataMapper.queryByInsertTime(satelliteId,taskId
                     , DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime)
                     , DateUtil.formatByDefault(insertStartTime), DateUtil.formatByDefault(insertEndTime));
         }

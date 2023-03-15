@@ -23,6 +23,7 @@ public interface TDBFrameDataMapper {
 
     List<BFrameData> queryByInsertTime(
             @Param("satelliteId") Long satelliteId,
+            @Param("taskId") Long taskId,
             @Param("satelliteStartTime") String startTime,
             @Param("satelliteEndTime") String endTime,
             @Param("insertStartTime") String insertStartTime,

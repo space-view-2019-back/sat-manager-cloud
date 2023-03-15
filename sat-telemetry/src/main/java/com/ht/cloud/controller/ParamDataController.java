@@ -40,6 +40,7 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -722,8 +723,10 @@ public class ParamDataController {
 
         /* 输出Excel字节流到页面， response为HttpServletResponse对象 */
         response.setContentType("application/vnd.ms-excel;charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
-        response.setHeader("File-Name", fileName);
+//        response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
+//        response.setHeader("File-Name", fileName);
+        response.setHeader("Content-Disposition", "attachment;filename=" +  URLEncoder.encode(fileName, "UTF-8"));
+        response.setHeader("File-Name",  URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         tempFile.deleteOnExit();
         ServletOutputStream out = response.getOutputStream();

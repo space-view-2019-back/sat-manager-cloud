@@ -33,6 +33,9 @@
         WHERE
             satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+            <if test="taskId != null">
+                AND task_id = #{taskId}
+            </if>
         ORDER BY
             satellite_time
     </select>
