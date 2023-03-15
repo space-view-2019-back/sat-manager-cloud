@@ -263,7 +263,7 @@ public class InstructionController {
                 BInstructionGroup instructionGroup =  new BInstructionGroup();
                 String[] catInfos = category.split("-");
                 instructionGroup.setCode(catInfos[0]);
-                instructionGroup.setName("-"+catInfos[1]);
+                instructionGroup.setName(catInfos[1]);
                 instructionGroup.setSatelliteId(satellite.getId());
                 BInstructionGroup dbInstructionGroup  = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId,instructionGroup.getSatelliteId())
                         .eq(BInstructionGroup::getCode,instructionGroup.getCode())
