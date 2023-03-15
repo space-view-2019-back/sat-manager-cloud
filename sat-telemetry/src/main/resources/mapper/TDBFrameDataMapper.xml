@@ -10,7 +10,6 @@
             insert_time as insertTimestamp,
             valid_flag,
             task_id,
-            delete_flag,
             satellite_id
         FROM
             b_frame_data_${satelliteId}
@@ -28,7 +27,6 @@
             insert_time as insertTimestamp,
             valid_flag,
             task_id,
-            delete_flag,
             satellite_id
         FROM
             b_frame_data_${satelliteId}
@@ -47,10 +45,10 @@
             insert_time as insertTimestamp,
             valid_flag,
             task_id,
-            delete_flag,
             satellite_id
         from
              b_frame_data_${satelliteId}
         order by satellite_time  desc limit 1
     </select>
+
 </mapper>
