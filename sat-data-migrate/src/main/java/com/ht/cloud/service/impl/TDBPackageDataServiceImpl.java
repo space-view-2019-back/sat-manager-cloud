@@ -108,7 +108,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
 
         /* 避免插入空数据 */
         if (!INSERT_SQL_HEADER.equals(sqlBuff.toString())) {
-            log.info("执行SQL：{}", sqlBuff);
+//            log.info("执行SQL：{}", sqlBuff);
             try {
                 this.jdbcTemplate.execute(sqlBuff.toString());
             } catch (UncategorizedSQLException e) {

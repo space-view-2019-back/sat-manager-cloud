@@ -128,7 +128,6 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
                     ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
                     BParamData paramData = protocolParam.unpack();
-
                     if (ObjectUtil.isNotNull(paramData)) {
                         if (!this.isDelayed) {
                             // 仅缓存实遥数据
