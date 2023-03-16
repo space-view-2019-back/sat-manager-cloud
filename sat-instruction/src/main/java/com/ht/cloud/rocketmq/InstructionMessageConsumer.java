@@ -137,7 +137,7 @@ public class InstructionMessageConsumer {
     @PostConstruct
     public void init() throws Exception {
         try {
-//            start();
+            start();
         } catch (Exception e) {
             log.info(e.getMessage(), e);
         }
