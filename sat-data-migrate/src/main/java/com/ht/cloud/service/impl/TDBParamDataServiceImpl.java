@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -64,7 +66,6 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             log.error("TD批量入库函数传入List为空！");
             return;
         }
-
         StringBuffer sqlBuff = new StringBuffer(INSERT_SQL_HEADER);
         List<List<BParamData>> splitList = CollectionUtil.split(paramDataList, 1500);
         int splitSize = splitList.size();
@@ -92,7 +93,6 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                         errorParamDataList.add(paramData);
                         continue;
                     }
-
                     /* 生产插入SQL，低可读性高性能拼接 */
                     subSqlBuff.append(" b_param_data_")
                             .append(satelliteId)
@@ -100,7 +100,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                             .append(paramData.getParamId())
                             .append(FIELDS)
                             .append("(")
-                            .append("'").append(paramData.getSatelliteTimestamp()).append("'")
+                            .append(paramData.getSatelliteTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                             .append(",")
                             .append("'").append(paramData.getRawValue()).append("'")
                             .append(",")
@@ -112,7 +112,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                             .append(",")
                             .append(paramData.getErrorFlag())
                             .append(",")
-                            .append("'").append(paramData.getInsertTimestamp()).append("'")
+                            .append(paramData.getInsertTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                             .append(",")
                             .append(paramData.getTaskId())
                             .append(")");
@@ -223,4 +223,5 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public void dropTable(Long satelliteId, Long paramId) {
         tdParamDataMapper.dropTable(satelliteId, paramId);
     }
+
 }

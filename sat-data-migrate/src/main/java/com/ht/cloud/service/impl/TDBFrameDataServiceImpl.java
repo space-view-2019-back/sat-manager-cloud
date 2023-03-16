@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -82,13 +83,12 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                 errorFrameDataList.add(frameData);
                 return;
             }
-
             /* 生产插入SQL，低可读性高性能拼接 */
             sqlBuff.append(" b_frame_data_")
                     .append(satelliteId)
                     .append(FIELDS)
                     .append("(")
-                    .append("'").append(frameData.getSatelliteTimestamp()).append("'")
+                    .append(frameData.getSatelliteTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                     .append(",")
                     .append("'").append(frameData.getFrameData()).append("'")
                     .append(",")
@@ -98,7 +98,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     .append(",")
                     .append(frameData.getValidFlag())
                     .append(",")
-                    .append("'").append(frameData.getInsertTimestamp()).append("'")
+                    .append(frameData.getInsertTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                     .append(",")
                     .append(frameData.getTaskId())
                     .append(")");
