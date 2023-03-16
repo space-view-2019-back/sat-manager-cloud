@@ -364,10 +364,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         List<String> pkgDescList = outputPackages.stream()
                 .map(e -> (e.isDelayed() ? "延时" : "实时") + e.getPkg().getPkgDesc())
                 .collect(Collectors.toList());
-
         log.info("卫星[{}]拆包成功，共拆出[{}]个包：{}", this.satelliteCnName, pkgDescList.size(), pkgDescList);
-
-        //0223###包入库
     }
 
     /**

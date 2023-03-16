@@ -198,13 +198,13 @@ public abstract class BaseTelemetryFrame {
      * @param frameMessage 用于健康判读的参数/遥测帧消息
      */
     public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
-        AtomicInteger count = new AtomicInteger(0);
-        frameMessage.getPackageDataList().forEach(packageData -> {
-            log.info("{} 实时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(), packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
-        });
-        frameMessage.getDelayedPackageDataList().forEach(packageData -> {
-            log.info("{} 延时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(),packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
-        });
+//        AtomicInteger count = new AtomicInteger(0);
+//        frameMessage.getPackageDataList().forEach(packageData -> {
+//            log.info("{} 实时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(), packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
+//        });
+//        frameMessage.getDelayedPackageDataList().forEach(packageData -> {
+//            log.info("{} 延时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(),packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
+//        });
         String satelliteId = frameMessage.getSatelliteId().toString();
         ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
     }
