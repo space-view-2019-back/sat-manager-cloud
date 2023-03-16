@@ -1,6 +1,5 @@
 package com.ht.cloud.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 
@@ -12,9 +11,10 @@ import java.util.List;
  * </p>
  *
  * @author JiachengLai
- * @since 2023-02-19
+ * @since 2022-01-13
  */
-public interface ITDBPackageDataService extends IService<BPackageData> {
+public interface ITDBPackageDataService {
+
     /**
      * 批量插入
      *
@@ -23,14 +23,14 @@ public interface ITDBPackageDataService extends IService<BPackageData> {
     void saveBatch(List<BPackageData> packageDataList) throws Exception;
 
     /**
+     * 参数表分区
+     */
+    void partition();
+
+    /**
      * 创建超级表
      */
     void createSTable();
-
-    /**
-     * 遥测包表分区
-     */
-    void partition();
 
     /**
      * 遥测包表分区
@@ -41,4 +41,5 @@ public interface ITDBPackageDataService extends IService<BPackageData> {
      * 删除子分区
      */
     void dropTable(Long satelliteId, Long packageId);
+
 }

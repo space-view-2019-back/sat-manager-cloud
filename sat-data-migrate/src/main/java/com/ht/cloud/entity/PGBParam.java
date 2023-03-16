@@ -99,5 +99,9 @@ public class PGBParam implements Serializable {
      */
     private Long satelliteId;
 
+    /**
+     * 包ID
+     */
+    private Long pkgId;
 
 }

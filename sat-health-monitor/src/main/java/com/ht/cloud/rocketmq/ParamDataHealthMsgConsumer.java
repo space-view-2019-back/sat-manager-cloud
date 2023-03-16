@@ -2,6 +2,7 @@ package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.stream.CollectorUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CheckSubscribe;
@@ -12,6 +13,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -173,10 +175,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         if (ObjectUtil.isNull(frameData)) {
             return;
         }
-        List<BParamData> paramDataList = healthCheckMessage.getParamDataList();
-        if (CollectionUtil.isNotEmpty(paramDataList)) {
+        List<BPackageData> packageDataList = healthCheckMessage.getPackageDataList();
+        if (CollectionUtil.isNotEmpty(packageDataList)) {
             // 判断实遥参数是否被校时，若被校时则遥测帧使用校时时间
-            LocalDateTime correctedSatelliteTime = paramDataList.get(0).getCorrectedSatelliteTime();
+            LocalDateTime correctedSatelliteTime = packageDataList.get(0).getCorrectedSatelliteTime();
             if (ObjectUtil.isNotNull(correctedSatelliteTime)) {
                 frameData.setSatelliteTime(correctedSatelliteTime);
             }
@@ -188,12 +190,12 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
     }
 
     /**
-     * 处理实时遥测参数
+     * 处理实时遥测参数及包
      */
     private void handleParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
         TimeInterval timeInterval = new TimeInterval();
-        List<BParamData> paramDataList = healthCheckMessage.getParamDataList();
-        if (CollectionUtil.isEmpty(paramDataList)) {
+        List<BPackageData> packageDataList = healthCheckMessage.getPackageDataList();
+        if (CollectionUtil.isEmpty(packageDataList)) {
             return;
         }
 
@@ -217,8 +219,18 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
         List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
+        /* 解析配置获取 */
+        TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
+        List<BParamData> paramDataList = new ArrayList<>();
+        healthCheckMessage.getPackageDataList().forEach(packageData->{
+            if(CollectionUtil.isNotEmpty(packageData.getParamDataList())){
+                paramDataList.addAll(packageData.getParamDataList());
+                packageData.setParamDataList(Collections.emptyList());
+            }
+        });
+
         /* 将Redis中现有值存起来，并将新进值放入Redis */
-        if (paramDataList.get(0).getParseConfig().getHealthCheck()) {
+        if (parseConfig.getHealthCheck()) {
             // 存入现有值为之前值
             timeInterval.start("1");
             List<Object> paramIds = new ArrayList<>(paramDataList.stream().map(e -> e.getParamId().toString()).collect(Collectors.toList()));
@@ -241,6 +253,24 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
             log.info("将当前值存储RedisCurrent耗时{}ms", timeInterval.intervalMs("3"));
         }
+        /* 获取首包 */
+        BPackageData packageData = healthCheckMessage.getPackageDataList().get(0);
+        /* 星时校准 */
+        if (parseConfig.getCorrectSatelliteTime()) {
+            boolean changeSatelliteTime = this.correctSatelliteTime(packageData, timeDuration, timeOffsetRange);
+            /* 星时改变，全部入PG */
+            if(changeSatelliteTime){
+                paramDataList.forEach(paramData -> {
+                    paramData.setSaveDataSource(packageData.getSaveDataSource());
+                    paramData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
+                });
+                savePackageDataToPG(healthCheckMessage.getPackageDataList());
+            }else{
+                savePackageDataToTD(healthCheckMessage.getPackageDataList());
+            }
+        }else{
+            savePackageDataToTD(healthCheckMessage.getPackageDataList());
+        }
 
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
@@ -252,12 +282,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     Long paramId = paramData.getParamId();
                     BParam param = ServiceUtil.getBParam(paramId);
                     String paramIdStr = paramId.toString();
-                    TelemetryParseConfig parseConfig = paramData.getParseConfig();
-
-                    /* 星时校准 */
-                    if (parseConfig.getCorrectSatelliteTime()) {
-                        this.correctSatelliteTime(paramData, timeDuration, timeOffsetRange);
-                    }
 
                     /* 触发判读订阅 */
                     Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
@@ -271,13 +295,12 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                         String paramDataJson = JacksonUtil.toJsonString(paramData);
 
                         /* 记录到持久化List */
-                        BParamData.SaveDataSource saveDataSource = paramData.getSaveDataSource();
-                        if (BParamData.SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
+                        SaveDataSource saveDataSource = paramData.getSaveDataSource();
+                        if (SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
                             paramDataListToTD.add(paramDataJson);
-                        } else if (BParamData.SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
+                        } else if (SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
                             paramDataListToPG.add(paramDataJson);
                         }
-
                         /* 记录推送到websocket的信息 */
                         if (parseConfig.getPushByWebsocket()) {
                             paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, paramDataJson));
@@ -295,10 +318,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     String checkedParamDataJson = JacksonUtil.toJsonString(checkedParamData);
 
                     /* 持久化对象 */
-                    BParamData.SaveDataSource saveDataSource = paramData.getSaveDataSource();
-                    if (BParamData.SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
+                    SaveDataSource saveDataSource = paramData.getSaveDataSource();
+                    if (SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
                         paramDataListToTD.add(checkedParamDataJson);
-                    } else if (BParamData.SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
+                    } else if (SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
                         paramDataListToPG.add(checkedParamDataJson);
                     }
 
@@ -346,7 +369,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }
 
         /* 等待多线程执行完毕 */
-        countDownLatch.await(30, TimeUnit.SECONDS);
+        countDownLatch.await(600, TimeUnit.SECONDS);
         Long telemetryPlanIdId = healthCheckMessage.getFrameData().getTaskId();
         /* 数据统一处理 */
         this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
@@ -363,8 +386,8 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
      * 处理延时遥测参数
      */
     private void handleDelayedParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
-        List<BParamData> delayedParamDataList = healthCheckMessage.getDelayedParamDataList();
-        if (CollectionUtil.isEmpty(delayedParamDataList)) {
+        List<BPackageData> packageDataList = healthCheckMessage.getDelayedPackageDataList();
+        if (CollectionUtil.isEmpty(packageDataList)) {
             return;
         }
 
@@ -391,49 +414,58 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         List<String> paramDataListToTD = Collections.synchronizedList(new LinkedList<>());// 入库TD的遥测参数
         Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
 
-        /* 数据处理 */
-        int paramDataSize = delayedParamDataList.size();
-        CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
-        for (final BParamData paramData : delayedParamDataList) {
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    /* 获取参数信息 */
-                    Long paramId = paramData.getParamId();
-                    String paramIdStr = paramId.toString();
-                    TelemetryParseConfig parseConfig = paramData.getParseConfig();
+        /*  解析配置获取  */
+        TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
+        List<BParamData> delayedParamDataList = new ArrayList<>();
+        healthCheckMessage.getDelayedPackageDataList().forEach(packageData->{
+            if(CollectionUtil.isNotEmpty(packageData.getParamDataList())){
+                delayedParamDataList.addAll(packageData.getParamDataList());
+                packageData.setParamDataList(Collections.emptyList());
+            }
+        });
 
-                    /* 星时校准 */
-                    if (parseConfig.getCorrectSatelliteTime()) {
-                        try {
-                            this.correctDelayedSatelliteTime(paramData, timeDuration, realTimeOffsetRange, delayedTimeDuration, timeOffsetRange);
-                        } catch (Exception e) {
-                            // 抛出校时异常数据直接丢弃
-                            log.error("延时遥测校时异常！", e);
-                            return;
-                        }
-                    }
-
-                    /* 延遥直接入库与缓存历史值 */
-                    String paramDataJson = JacksonUtil.toJsonString(paramData);
-                    BParamData.SaveDataSource saveDataSource = paramData.getSaveDataSource();
-                    if (BParamData.SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
-                        paramDataListToTD.add(paramDataJson);
-                    } else if (BParamData.SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
-                        paramDataListToPG.add(paramDataJson);
-                    }
-
-                    delayedParamDataMapToRedis.put(paramIdStr, paramDataJson);
-                } catch (Exception e) {
-                    log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
-                } finally {
-                    countDownLatch.countDown();
+        /* 获取首包 */
+        BPackageData packageData = healthCheckMessage.getDelayedPackageDataList().get(0);
+        /* 星时校准 */
+        if (parseConfig.getCorrectSatelliteTime()) {
+            try{
+                boolean changeSatelliteTime = this.correctDelayedSatelliteTime(packageData, timeDuration, realTimeOffsetRange, delayedTimeDuration, timeOffsetRange);
+                /* 星时改变，全部入PG */
+                if(changeSatelliteTime){
+                    delayedParamDataList.forEach(paramData -> {
+                        paramData.setSaveDataSource(packageData.getSaveDataSource());
+                        paramData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
+                    });
+                    savePackageDataToPG(healthCheckMessage.getDelayedPackageDataList());
+                }else{
+                    savePackageDataToTD(healthCheckMessage.getDelayedPackageDataList());
                 }
-            });
+            } catch (Exception e) {
+                // 抛出校时异常数据直接丢弃
+                log.error("延时遥测校时异常！", e);
+                return;
+            }
+        }else{
+            savePackageDataToTD(healthCheckMessage.getDelayedPackageDataList());
         }
-
-        /* 等待多线程执行完毕 */
-        countDownLatch.await(30, TimeUnit.SECONDS);
-
+        /* 数据处理 */
+        for (final BParamData paramData : delayedParamDataList) {
+            try {
+                /* 获取参数信息 */
+                String paramIdStr = paramData.getParamId().toString();
+                /* 延遥直接入库与缓存历史值 */
+                String paramDataJson = JacksonUtil.toJsonString(paramData);
+                SaveDataSource saveDataSource = paramData.getSaveDataSource();
+                if (SaveDataSource.TD_ENGINE.equals(saveDataSource)) {
+                    paramDataListToTD.add(paramDataJson);
+                } else if (SaveDataSource.POSTGRE_SQL.equals(saveDataSource)) {
+                    paramDataListToPG.add(paramDataJson);
+                }
+                delayedParamDataMapToRedis.put(paramIdStr, paramDataJson);
+            } catch (Exception e) {
+                log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), ServiceUtil.getBParam(paramData).getParaCode()), e);
+            }
+        }
         /* 数据统一处理 */
         this.cacheDelayedParamDataList(delayedParamDataMapToRedis);// 缓存延时历史参数值到Redis
         this.saveParamDataToPG(paramDataListToPG); // 缓存待持久化数据到Redis
@@ -442,37 +474,41 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
     /**
      * 校准实遥星时
+     *
+     * 返回 false 星时没有改变
+     *     true  星时改变 需要入PG
      */
-    public void correctSatelliteTime(BParamData paramData, long timeDuration, long timeOffsetRange) {
+    public boolean correctSatelliteTime(BPackageData packageData, long timeDuration, long timeOffsetRange) {
         if (Math.abs(timeDuration) >= timeOffsetRange) {
             /* 校准遥测参数星时 */
-            LocalDateTime satelliteTime = paramData.getSatelliteTime();
+            LocalDateTime satelliteTime = packageData.getSatelliteTime();
             LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeDuration);
-            paramData.setCorrectedSatelliteTime(correctedSatelliteTime);
+            packageData.setCorrectedSatelliteTime(correctedSatelliteTime);
 
             /* 如果数据需要入库，星时校准数据改为入PG数据库 */
-            if (!BParamData.SaveDataSource.NONE.equals(paramData.getSaveDataSource())) {
-                paramData.setSaveDataSource(BParamData.SaveDataSource.POSTGRE_SQL);
+            if (!SaveDataSource.NONE.equals(packageData.getSaveDataSource())) {
+                packageData.setSaveDataSource(SaveDataSource.POSTGRE_SQL);
             }
-
-            log.info("实时遥测{}已进行星时校准,原:{},当前:{}",
-                    ServiceUtil.getBParam(paramData).getParaCode(),
+            log.info("实时遥测{}包已进行星时校准,原:{},当前:{}",
+                    packageData.getBPackage().getPkgDesc(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );
+            return true;
         }
+        return false;
     }
 
     /**
      * 校准延遥星时
      *
-     * @param paramData           遥测参数值
+     * @param packageData           遥测包数值
      * @param realtimeDuration    实遥星时与帧插入时间差值
      * @param realtimeOffsetRange 实时星时允许的最大时间差值
      * @param timeDuration        延遥星时与帧插入时间差值
      * @param timeOffsetRange     延遥星时允许的最大时间差值
      */
-    public void correctDelayedSatelliteTime(BParamData paramData,
+    public boolean correctDelayedSatelliteTime( BPackageData packageData,
                                             long realtimeDuration, long realtimeOffsetRange,
                                             long timeDuration, long timeOffsetRange) throws Exception {
         /* 进行延遥星时校准,校准后直接入库，无需健康判读 */
@@ -481,11 +517,10 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 // 如果实时遥测星时正确，则无法校准延时遥测星时
                 throw new RuntimeException("实时遥测星时正确，无法校准延时遥测星时！");
             }
-
             /* 延遥星时校准 */
-            LocalDateTime satelliteTime = paramData.getSatelliteTime();
+            LocalDateTime satelliteTime = packageData.getSatelliteTime();
             LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(realtimeDuration);
-            paramData.setCorrectedSatelliteTime(correctedSatelliteTime);
+            packageData.setCorrectedSatelliteTime(correctedSatelliteTime);
 
             /* 校准后延遥星时大于当前时间10分钟,忽略此条数据不入库 */
             if (LocalDateTime.now().plusMinutes(10).isBefore(correctedSatelliteTime)) {
@@ -493,16 +528,17 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
 
             /* 如果数据需要入库，星时校准数据改为入PG数据库 */
-            if (!BParamData.SaveDataSource.NONE.equals(paramData.getSaveDataSource())) {
-                paramData.setSaveDataSource(BParamData.SaveDataSource.POSTGRE_SQL);
+            if (!SaveDataSource.NONE.equals(packageData.getSaveDataSource())) {
+                packageData.setSaveDataSource(SaveDataSource.POSTGRE_SQL);
             }
 
-            log.info("延时遥测{}已进行星时校准,原:{},当前:{}",
-                    ServiceUtil.getBParam(paramData).getParaCode(),
+            log.info("延时遥测包{}已进行星时校准,原:{},当前:{}",
+                    packageData.getBPackage().getPkgDesc(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );
         }
+        return true;
     }
 
     /**
@@ -604,6 +640,22 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 将frameData置入数据同步队列 */
         redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, frameDataJson);
+    }
+
+    public void savePackageDataToTD(List<BPackageData> packageDataList) {
+        if (CollectionUtil.isEmpty(packageDataList)) {
+            return;
+        }
+        /* 将BPackageData置入数据同步队列 */
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, packageDataList.stream().map(item->JacksonUtil.toJsonString(item)).collect(Collectors.toList()).toArray());
+    }
+
+    public void savePackageDataToPG(List<BPackageData> packageDataList) {
+        if (CollectionUtil.isEmpty(packageDataList)) {
+            return;
+        }
+        /* 将BPackageData置入数据同步队列 */
+        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA, packageDataList.stream().map(item->JacksonUtil.toJsonString(item)).collect(Collectors.toList()).toArray());
     }
 
     /**

@@ -33,4 +33,22 @@
         TAGS
             ( #{ satelliteId } )
     </update>
+
+    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BFrameData">
+        SELECT
+            satellite_time as satelliteTimeStamp,
+            frame_data,
+            delay_flag,
+            insert_time as insertTimestamp,
+            is_valid,
+            telemetry_plan_id,
+            delete_flag,
+            satellite_id
+        FROM
+            b_frame_data_${satelliteId}
+        WHERE
+            satellite_time BETWEEN #{startTime} AND #{endTime}
+        ORDER BY
+            satellite_time desc
+    </select>
 </mapper>

@@ -4,12 +4,14 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.extra.ssh.Sftp;
 import com.ht.cloud.bo.ChannelDatPushInfo;
+import com.ht.cloud.bo.DataTransThreadBO;
 import com.ht.cloud.config.SftpMonitor;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.thread.DataTransThread;
 import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -63,7 +65,6 @@ public class FtpFileController {
             log.error(String.format("卫星ID%s不接受处理!", satelliteId));
             return CommonResponse.error(String.format("卫星ID%s不接受处理!", satelliteId));
         }
-
         File datFile = new File(path);
         if(!datFile.exists()
                 || !path.contains(pathSatellite.getEnName())){
@@ -72,11 +73,16 @@ public class FtpFileController {
         }
         BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "寰宇数传文件下载").last(SystemGlobalConstant.LAST_ONE).one();
         String copyPath = ftpConfig.getDownloadPath()+File.separator+datFile.getName();
-        log.info("{} 复制至 {}",path,copyPath);
-        FileUtil.copy(datFile, new File(copyPath), true);
-        log.info("开始调用服务处理数传文件#{}",copyPath);
+//        log.info("{} 复制至 {}",path,copyPath);
+//        FileUtil.copy(datFile, new File(copyPath), true);
+        log.info("处理数传文件#{}添加至队列",copyPath);
         try {
-            dataTransmissionController.handleDataTransmissionFile(satelliteId, null, copyPath);
+//            dataTransmissionController.handleDataTransmissionFile(satelliteId, null, copyPath);
+            ServiceUtil.serviceUtil.getNewSingleThreadPoolMap().get(pathSatellite.getId()).execute(
+                    new DataTransThread(DataTransThreadBO.builder().srcPath(path)
+                            .copyPath(copyPath)
+                            .satellite(pathSatellite)
+                            .ftpConfig(ftpConfig).build()));
         }catch (Exception e) {
             //处理失败...
             log.error("处理数传文件出错", e);

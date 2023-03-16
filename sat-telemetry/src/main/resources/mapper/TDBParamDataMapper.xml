@@ -10,7 +10,7 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            telemetry_plan_id,
+            task_id,
             param_id,
             satellite_id
         FROM
@@ -27,7 +27,6 @@
             <if test="isDelay != null">
                 AND delay_flag = #{isDelay}
             </if>
-            AND delete_flag = false
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
     </select>
 
@@ -40,7 +39,7 @@
             delay_flag,
             error_flag,
             insert_time AS insertTimestamp,
-            telemetry_plan_id,
+            task_id,
             param_id,
             satellite_id
         FROM
@@ -59,7 +58,6 @@
             </if>
             AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
-            AND delete_flag = false
     </select>
 
     <select id="getLast" resultType="com.ht.cloud.entity.BParamData">
@@ -67,7 +65,6 @@
             LAST(*)
         FROM
             b_param_data_${satelliteId}_${paramId}
-        WHERE
-            delete_flag = true
     </select>
+
 </mapper>

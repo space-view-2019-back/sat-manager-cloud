@@ -19,4 +19,8 @@ public class TelemetryUtil {
                         JacksonUtil::toJsonString,
                         (e1, e2) -> e2));
     }
+
+    public static boolean isSuccessBinFrame(String frame, String reg) {
+        return RegexUtil.test(frame, reg);
+    }
 }

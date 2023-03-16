@@ -17,12 +17,21 @@ public class SelectVO {
 
     private String id;
 
+    private String subId;
+
     private List<SelectVO> children = new ArrayList<>();
 
     public SelectVO(String label, String value) {
         super();
         this.label = label;
         this.value = value;
+    }
+
+    public SelectVO(String label, String value,String subId) {
+        super();
+        this.label = label;
+        this.value = value;
+        this.subId = subId;
     }
 
     public String getId(){

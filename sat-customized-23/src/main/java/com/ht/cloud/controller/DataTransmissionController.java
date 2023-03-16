@@ -185,7 +185,6 @@ public class DataTransmissionController {
         /* 数传文件解析 */
         try {
             dataHandler.handleFile();
-
             /* 将datFile状态置为解析成功 */
             this.dataTransmissionTaskService.lambdaUpdate()
                     .eq(BDataTransmissionTask::getId, taskId)

@@ -1,10 +1,18 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.text.csv.CsvReadConfig;
+import cn.hutool.core.text.csv.CsvReader;
 import cn.hutool.core.util.IdUtil;
+import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
+import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
+import com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DataSourceProperty;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -12,6 +20,7 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,10 +30,11 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import javax.sql.DataSource;
+import java.io.File;
+import java.io.FileReader;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -77,10 +87,10 @@ public class SatDataMigrateApplicationTests {
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
-    private ITDBPackageDataService tdPackageDataService;
+    private ITDBParamDataService tdParamDataService;
 
     @Autowired
-    private ITDBParamDataService tdParamDataService;
+    private ITDBPackageDataService itdbPackageDataService;
 
     @Autowired
     private IPGBParamDataService pgParamDataService;
@@ -89,124 +99,21 @@ public class SatDataMigrateApplicationTests {
     private IPGBSatelliteService pgSatelliteService;
 
     @Autowired
+    private IPGBFrameDataService pgFrameDataService;
+
+    @Autowired
+    private RocketMQService rocketMQService;
+
+    @Autowired
     private IRedisService redisService;
 
     final Long satelliteId = 18L;
 
     @Test
-    public void testInsertFrameData() throws Exception {
-        tdFrameDataService.createSTable();
-        ThreadUtil.safeSleep(2000);
-
-        BFrameData frameData1 = new BFrameData();
-        frameData1.setSatelliteTime(LocalDateTime.now());
-        frameData1.setFrameData("1111");
-        frameData1.setFrameCount(1);
-        frameData1.setDelayFlag(0);
-        frameData1.setValidFlag(true);
-        frameData1.setInsertTime(LocalDateTime.now());
-        frameData1.setTaskId(1L);
-        frameData1.setSatelliteId(1L);
-
-        BFrameData frameData2 = new BFrameData();
-        frameData2.setSatelliteTime(LocalDateTime.now());
-        frameData2.setFrameData("2222");
-        frameData2.setFrameCount(1);
-        frameData2.setDelayFlag(0);
-        frameData2.setValidFlag(true);
-        frameData2.setInsertTime(LocalDateTime.now());
-        frameData2.setTaskId(2L);
-        frameData2.setSatelliteId(2L);
-
-        ArrayList<BFrameData> list = new ArrayList<>();
-        list.add(frameData1);
-        list.add(frameData2);
-        tdFrameDataService.saveBatch(list);
-    }
-
-    @Test
-    public void testInsertPackageData() throws Exception {
-        tdPackageDataService.createSTable();
-        ThreadUtil.safeSleep(2000);
-
-        BPackage pkg1 = new BPackage();
-        pkg1.setId(11L);
-        pkg1.setSatelliteId(11L);
-        BPackageData packageData1 = new BPackageData();
-        packageData1.setSatelliteTime(LocalDateTime.now());
-        packageData1.setInsertTime(LocalDateTime.now());
-        packageData1.setPackageData("1111111111");
-        packageData1.setDelayFlag(false);
-        packageData1.setValidFlag(false);
-        packageData1.setPackageId(11L);
-        packageData1.setTaskId(11L);
-        packageData1.setSatelliteId(11L);
-        packageData1.setBPackage(new BPackage());
-        packageData1.setBPackage(pkg1);
-
-        BPackage pkg2 = new BPackage();
-        pkg2.setId(12L);
-        pkg2.setSatelliteId(12L);
-        BPackageData packageData2 = new BPackageData();
-        packageData2.setSatelliteTime(LocalDateTime.now());
-        packageData2.setInsertTime(LocalDateTime.now());
-        packageData2.setPackageData("2222222222");
-        packageData2.setDelayFlag(false);
-        packageData2.setValidFlag(false);
-        packageData2.setPackageId(12L);
-        packageData2.setTaskId(12L);
-        packageData2.setSatelliteId(12L);
-        packageData2.setBPackage(new BPackage());
-        packageData2.setBPackage(pkg2);
-
-        ArrayList<BPackageData> list = new ArrayList<>();
-        list.add(packageData1);
-        list.add(packageData2);
-        tdPackageDataService.saveBatch(list);
-    }
-
-    @Test
-    public void testInsertParamData() throws Exception {
-        tdParamDataService.createSTable();
-        ThreadUtil.safeSleep(2000);
-
-        BParamData paramData1 = new BParamData();
-        paramData1.setSatelliteTime(LocalDateTime.now());
-        paramData1.setInsertTime(LocalDateTime.now());
-        paramData1.setRawValue("11");
-        paramData1.setParamValue(11.0D);
-        paramData1.setParamValueDetail("11");
-        paramData1.setDelayFlag(false);
-        paramData1.setErrorFlag((short) 0);
-        paramData1.setParamId(11L);
-        paramData1.setSatelliteId(11L);
-        paramData1.setTaskId(0L);
-
-        BParamData paramData2 = new BParamData();
-        paramData2.setSatelliteTime(LocalDateTime.now());
-        paramData2.setInsertTime(LocalDateTime.now());
-        paramData2.setRawValue("22");
-        paramData2.setParamValue(22.0D);
-        paramData2.setParamValueDetail("22");
-        paramData2.setDelayFlag(false);
-        paramData2.setErrorFlag((short) 0);
-        paramData2.setParamId(12L);
-        paramData2.setSatelliteId(12L);
-        paramData2.setTaskId(0L);
-
-        ArrayList<BParamData> list = new ArrayList<>();
-        list.add(paramData1);
-        list.add(paramData2);
-        tdParamDataService.saveBatch(list);
-    }
-
-    @Test
-    public void createAndPartition() {
+    public void createSTable() {
         tdFrameDataService.createSTable();
         tdParamDataService.createSTable();
-        ThreadUtil.safeSleep(2000);
-        tdFrameDataService.partition();
-        tdParamDataService.partition();
+        itdbPackageDataService.createSTable();
     }
 
     @Test
@@ -278,22 +185,59 @@ public class SatDataMigrateApplicationTests {
         log.info("PG—TD迁移服务：卫星{}迁移数据已迁移完成...", satelliteCnName);
     }
 
+    @Autowired
+    private DynamicRoutingDataSource dynamicRoutingDataSource;
+
+    @Autowired
+    private DefaultDataSourceCreator dataSourceCreator;
+
     @Test
     public void migrateAll() {
-        this.migrateBParam();
-        this.migrateBCurve();
-        this.migrateBCurvePoint();
-        this.migrateBPackage();
-        this.migrateBCommand();
+        Map<Long,String> databaseUrl = new HashMap<>();
+        databaseUrl.put(16L,"YT_1_A_T");
+        databaseUrl.put(17L,"YT_1_B_T");
+        databaseUrl.put(20L,"YT_1_E_T");
+        databaseUrl.put(21L,"YT_1_F_T");
+
+        String dataBasesLock = "sqlserver",dataBasesUrl="jdbc:sqlserver://127.0.0.1;databaseName=";
+        DataSourceProperty dataSourceProperty = new DataSourceProperty();
+        dataSourceProperty.setUsername("sa");
+        dataSourceProperty.setPassword("QxsjCloud");
+        dataSourceProperty.setDriverClassName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+
+        databaseUrl.forEach((satelliteId,databases)->{
+            clearSatelliteData(satelliteId);
+            log.info("开始迁移AIT {}数据至PG@@ {}",databases,satelliteId);
+            dataSourceProperty.setUrl(dataBasesUrl+databases);
+            DataSource dataSource = dataSourceCreator.createDataSource(dataSourceProperty);
+            dynamicRoutingDataSource.addDataSource(dataBasesLock, dataSource);
+            List<BPackage> packageList = this.migrateBPackage(satelliteId);
+            this.migrateBParam(satelliteId,packageList);
+            this.migrateBCurve(satelliteId);
+            this.migrateBCurvePoint(satelliteId);
+            this.migrateBCommand(satelliteId);
+        });
+
+    }
+
+    private void clearSatelliteData(Long satelliteId){
+        log.info("清空 {}数据",satelliteId);
+        pgBPackageService.lambdaUpdate().eq(BPackage::getSatelliteId,satelliteId).remove();
+        pgBParamService.lambdaUpdate().eq(PGBParam::getSatelliteId,satelliteId).remove();
+        pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId,satelliteId).remove();
+        pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId,satelliteId).remove();
+        pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
     }
 
     /**
      * 迁移b_param表数据
      */
-    @Test
-    public void migrateBParam() {
+    public void migrateBParam(Long satelliteId, List<BPackage> packageList) {
+        Map<String, Long> satPkgMap = packageList.stream().collect(Collectors.toMap(BPackage::getPkgCode,BPackage::getId));
+        /*  先过滤掉与包无关的数据 */
+        List<MSBParam> msParams = msBParamService.list()
+                .stream().filter(item-> satPkgMap.containsKey(item.getPkgCode())).collect(Collectors.toList());
         List<PGBParam> pgParams = pgBParamService.lambdaQuery().eq(PGBParam::getSatelliteId, satelliteId).list();
-        List<MSBParam> msParams = msBParamService.list();
         if (CollectionUtil.isEmpty(pgParams)) {
             /* 若PG库中无对应卫星参数，则直接迁移 */
             List<PGBParam> pgbParamsToSave = new ArrayList<>();
@@ -320,7 +264,6 @@ public class SatDataMigrateApplicationTests {
                 if (tempParaMask.length() >> 1 != actualByteLen) {
                     log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
                 }
-
                 PGBParam tempPGParam = new PGBParam();
                 tempPGParam.setParaCode(paraCode);
                 tempPGParam.setParaName(paraName);
@@ -336,6 +279,7 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
                 tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
                 tempPGParam.setSatelliteId(satelliteId);
+                tempPGParam.setPkgId(satPkgMap.get(msParam.getPkgCode()));
                 pgbParamsToSave.add(tempPGParam);
             });
             pgBParamService.saveBatch(pgbParamsToSave);
@@ -369,7 +313,6 @@ public class SatDataMigrateApplicationTests {
                 if (tempParaMask.length() >> 1 != actualByteLen) {
                     log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
                 }
-
                 PGBParam tempPGParam = new PGBParam();
                 Long pgOriginId = pgCodeIdMap.get(paraCode);
                 if (pgOriginId != null) {
@@ -389,6 +332,7 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
                 tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
                 tempPGParam.setSatelliteId(satelliteId);
+                tempPGParam.setPkgId(satPkgMap.get(msParam.getPkgCode()));
                 pgbParamsToSave.add(tempPGParam);
             });
             pgBParamService.saveBatch(pgbParamsToSave);
@@ -398,8 +342,7 @@ public class SatDataMigrateApplicationTests {
     /**
      * 迁移曲线表
      */
-    @Test
-    public void migrateBCurve() {
+    public void migrateBCurve(Long satelliteId) {
         /* 移除pg原数据 */
         pgBCurveService.lambdaUpdate().eq(PGBCurve::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurve  */
@@ -421,8 +364,7 @@ public class SatDataMigrateApplicationTests {
     /**
      * 迁移曲线点表
      */
-    @Test
-    public void migrateBCurvePoint() {
+    public void migrateBCurvePoint(Long satelliteId) {
         /* 移除pg原数据 */
         pgBCurvePointService.lambdaUpdate().eq(PGBCurvePoint::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCurvePoint  */
@@ -444,8 +386,7 @@ public class SatDataMigrateApplicationTests {
     /**
      * 迁移遥测包表
      */
-    @Test
-    public void migrateBPackage() {
+    public  List<BPackage> migrateBPackage(Long satelliteId) {
         /* 移除pg原数据 */
         pgBPackageService.lambdaUpdate().eq(BPackage::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BPKG  */
@@ -464,13 +405,13 @@ public class SatDataMigrateApplicationTests {
             pgBPackageList.add(tempPGBPackage);
         });
         pgBPackageService.saveBatch(pgBPackageList);
+        return pgBPackageList;
     }
 
     /**
      * 迁移指令表
      */
-    @Test
-    public void migrateBCommand() {
+    public void migrateBCommand(Long satelliteId) {
         final String indirectInstructionSign = "20060001"; // 间接指令的标志
         /* 移除pg中原数据 */
         pgBInstructionService.lambdaUpdate().eq(PGBInstruction::getSatelliteId, satelliteId).remove();
@@ -484,7 +425,6 @@ public class SatDataMigrateApplicationTests {
             String cmdCodeHeader = cmdCode.substring(0, 1);
             pgBInstruction.setCode(cmdCode);
             pgBInstruction.setName(msBCommand.getCmdName());
-
             Integer cmdLeng = msBCommand.getCmdLeng();
             String cmdContent = msBCommand.getCmdContent();
             if (cmdLeng == 0 && StrUtil.isEmpty(cmdContent)) { /* 直接指令 */
@@ -509,5 +449,97 @@ public class SatDataMigrateApplicationTests {
             pgBInstructionList.add(pgBInstruction);
         });
         pgBInstructionService.saveBatch(pgBInstructionList);
+    }
+
+    @Test
+    public void fixObsData() {
+//        List<BSatellite> satelliteList = pgSatelliteService.list();
+//        String frameDataDownloadPath = "C:\\data\\plan_frame_dat\\";
+//        Map<Long,String> regexpMap =  satelliteList.stream().filter(item->CollectionUtil.isNotEmpty(item.getTelemetryParseConfigMap())).collect(Collectors.toMap(item->item.getId(),item->item.getTelemetryParseConfig("遥测帧正则", String.class).toString()));
+//        Map<Long,BSatellite> satelliteMap =  satelliteList.stream().filter(item->CollectionUtil.isNotEmpty(item.getTelemetryParseConfigMap())).collect(Collectors.toMap(item->item.getId(),item->item));
+//        List<File> fileList = Arrays.asList(FileUtil.ls(frameDataDownloadPath));
+//        fileList.forEach(file -> {
+//            try {
+//                int fileCount =  fixLogService.lambdaQuery().eq(BFixLog::getFileName,file.getName()).count();
+//                if(fileCount < 1){
+//                    //未处理，开始处理
+//                    byte[] dataBuf = new byte[4096];
+//                    BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(file));
+//                    inputStream.read(dataBuf);
+//                    String telemetryData = HexUtil.bytesToHex(dataBuf);
+//                    regexpMap.forEach((satId,frameRegex)->{
+//                        boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telemetryData), frameRegex);
+//                        if(isSuccessFrame) {
+//                            BSatellite satellite =  satelliteMap.get(satId);
+//                            BFixLog fixLog =  new BFixLog(satId,LocalDateTime.now(),file.getName());
+//                            log.info("【{}】处理文件{}",satellite.getEnName(),file.getName());
+//                            fixLogService.save(fixLog);
+//                            String binData = HexUtil.bytesToBin(FileUtil.readBytes(file));
+//                            List<BFrameData> frameDataList = new ArrayList<>();
+//                            RegexUtil.getAll(frameRegex,binData).forEach(item->{
+//                                String hexData =  HexUtil.bin2Hex(item);
+//                                BFrameData frameData = new BFrameData();
+//                                frameData.setTelemetryPlanId(fixLog.getId());
+//                                frameData.setSatelliteId(satId);
+//                                frameData.setFrameData(hexData);
+//                                frameDataList.add(frameData);
+//                            });
+//                            pgFrameDataService.saveBatch(frameDataList);
+//                        }
+//                    });
+//                }
+//            } catch (Exception e) {
+//                e.printStackTrace();
+//            }
+//        });
+    }
+
+    @Test
+    public void pushFrameData() {
+        List<BSatellite> satelliteList = pgSatelliteService.lambdaQuery().in(BSatellite::getId,Arrays.asList(9L,12L,13L)).list();
+        Map<Long,BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+//        Map<Long,BFixLog> fixLogMap = fixLogService.lambdaQuery().eq(BFixLog::getType,2).list().stream().collect(Collectors.toMap(item->item.getSatelliteId(),e->e));
+        satelliteMap.forEach((satId,satellite)->{
+            AtomicLong emptyCount = new AtomicLong(0);
+            boolean isStart = true;
+            while(isStart){
+                List<BFrameData> frameDataList = pgFrameDataService.lambdaQuery()
+                        .eq(BFrameData::getSatelliteId,satId)
+                        .list();
+                if(CollectionUtil.isNotEmpty(frameDataList)){
+                    frameDataList.forEach(frameData->{
+                        emptyCount.incrementAndGet();
+                        /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
+//                        TcpDataMessage tcpData = new TcpDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
+//                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime()));
+//                        tcpData.getParseConfig().setPushByWebsocket(false);
+//                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+//                        ThreadUtil.safeSleep(20);
+//                        log.info("开始导入 {} 数据,共{}条",satellite.getCnName(),emptyCount.get());
+//                        fixLog.setFileName(String.valueOf(frameData.getId()));
+                    });
+//                    fixLogService.saveOrUpdate(fixLog);
+                    isStart = false;
+                }else{
+                    isStart = false;
+                }
+            }
+            log.info("完成导入 {} 数据,共{}条",satellite.getCnName(),emptyCount.get());
+        });
+    }
+
+
+    @Test
+    public void analysisCvs() throws Exception {
+        CsvReadConfig csvReadConfig = new CsvReadConfig();
+        csvReadConfig.setSkipEmptyRows(true);
+        csvReadConfig.setContainsHeader(true);
+
+        CsvReader reader = new CsvReader(csvReadConfig);
+        List<BFrameData> frameDataList =  reader.read(new FileReader(new File("C:\\data\\backupData13.csv")), BFrameData.class);
+
+        frameDataList.forEach(item->{
+            System.out.println(item.getId());
+        });
     }
 }

@@ -798,7 +798,7 @@ public class InstructionSendThread extends Thread {
 
         InstructionDataMessage sendData = new InstructionDataMessage();
         BeanUtils.copyProperties(currInstruction, sendData);
-        String contentBlock = ServiceUtil.util.instructionService.generateInstruction(instructionData.getSatelliteId(), currInstruction.getContent(), currInstruction.getInstructionType());
+        String contentBlock = ServiceUtil.util.instructionService.generateInstruction(instructionData.getSatelliteId(), currInstruction.getContent(), currInstruction.getInstructionType().getType());
         sendData.setRawContent(contentBlock);
         sendData.setSatelliteId(instructionData.getSatelliteId());
         sendData.setProviderId(instructionData.getProviderId());
@@ -1088,13 +1088,13 @@ public class InstructionSendThread extends Thread {
         LinkedList<BInstructionRule> rules = new LinkedList<>();
         /* 公共前后判规则获取 */
         List<BInstructionRule> commonAfterRules =
-                ServiceUtil.util.instructionRuleService.getEntityByCache(common, instructionData.getSatelliteId(), null, currInstruction.getInstructionType());
+                ServiceUtil.util.instructionRuleService.getEntityByCache(common, instructionData.getSatelliteId(), null, currInstruction.getInstructionType().getType());
         ruleDataArrange(rules, commonAfterRules);
         /* 若为直接/间接指令，需要去找指令对应的指令判断规则 */
         if (InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(currInstruction.getInstructionType())
                 || InstructionTypeEnum.INDIRECT_INSTRUCTION.getType().equals(currInstruction.getInstructionType())) {
             List<BInstructionRule> beforRules = ServiceUtil.util.instructionRuleService.getEntityByCache(other,
-                    instructionData.getSatelliteId(), currInstruction.getInstructionId(), currInstruction.getInstructionType());
+                    instructionData.getSatelliteId(), currInstruction.getInstructionId(), currInstruction.getInstructionType().getType());
             ruleDataArrange(rules, beforRules);
         }
         return rules;
@@ -1346,7 +1346,7 @@ public class InstructionSendThread extends Thread {
         insMsg.setProcessing(true);
         pushCurrentQueueMessage();
         try {
-            String contentBlock = ServiceUtil.util.instructionService.generateInstruction(instructionData.getSatelliteId(), ins.getContent(), ins.getInstructionType());
+            String contentBlock = ServiceUtil.util.instructionService.generateInstruction(instructionData.getSatelliteId(), ins.getContent(), ins.getInstructionType().getType());
             sendData.setRawContent(contentBlock);
             sendData.setSatelliteId(instructionData.getSatelliteId());
             sendData.setTelemetryPlanInstructionId(instructionData.getTelemetryPlanInstructionId());
@@ -1423,7 +1423,7 @@ public class InstructionSendThread extends Thread {
                 //相应与当日零时的积秒，单位s
                 urlParam.add(String.valueOf(duration.getSeconds()));
                 //指令类型
-                int type = planIns.getInstructionType();
+                int type = planIns.getInstructionType().getType();
                 //寰宇要求指令块和数据块都给0
                 if(type > 2) {
                     type = 0;

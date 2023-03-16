@@ -1,14 +1,14 @@
 package com.ht.cloud.lifecycle;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import com.ht.cloud.bo.DataTransThreadBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.netty.factory.NettyClientFactory;
-import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
-import com.ht.cloud.service.IBFileHistoryService;
-import com.ht.cloud.service.IDCustomizedEnumerate23Service;
-import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.*;
+import com.ht.cloud.thread.DataTransThread;
 import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -47,6 +47,9 @@ public class RunAtStart implements ApplicationRunner {
     private IDCustomizedEnumerate23Service customizedEnumerate23Service;
 
     @Autowired
+    private IRedisService redisService;
+
+    @Autowired
     IBDataTransmissionFrameConfigService dataTransmissionFrameConfigService;
 
     /**
@@ -70,6 +73,16 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         CacheUtil.initCache();
         NettyClientFactory.startTcpClient();
+    }
+
+    private void initHandleQueue() {
+        Map<Object, Object> handleQueueMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_2CUSTOMIZED23_DATA_PKG_QUEUE);
+        if (CollectionUtil.isNotEmpty(handleQueueMap)) {
+            handleQueueMap.values().forEach(queueVal -> {
+                DataTransThreadBO handleInfo = JacksonUtil.parseObject(queueVal.toString(), DataTransThreadBO.class);
+                ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(handleInfo.getSatellite().getId()).execute(new DataTransThread(handleInfo));
+            });
+        }
     }
 
     /**

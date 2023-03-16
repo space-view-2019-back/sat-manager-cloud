@@ -1,9 +1,11 @@
 package com.ht.cloud.bo;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -38,14 +40,9 @@ public class HealthCheckMessageBO {
     private List<BPackageData> packageDataList;
 
     /**
-     * 实时遥测参数
+     * 延时遥测包数据
      */
-    private List<BParamData> paramDataList;
-
-    /**
-     * 延时遥测参数
-     */
-    private List<BParamData> delayedParamDataList;
+    private List<BPackageData> delayedPackageDataList;
 
     /**
      * 遥测帧实遥星时
@@ -58,5 +55,11 @@ public class HealthCheckMessageBO {
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime frameInsertTime;
+
+    /**
+     * 遥测解析配置
+     */
+    @TableField(exist = false)
+    private TelemetryParseConfig parseConfig;
 
 }

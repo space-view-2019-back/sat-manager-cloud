@@ -7,6 +7,7 @@ import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -32,6 +33,8 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
+
+    private Long pkgId;
 
     /**
      * 参数代号
@@ -182,6 +185,14 @@ public class BParam implements Serializable, Cloneable {
 
     @TableField(exist = false)
     private String fromPackage;
+
+    @TableField(exist = false)
+    private String pkgCode;
+
+    public void setParaCode(String paraCode) {
+        this.paraCode = paraCode;
+        this.pkgCode = RegexUtil.getAll("[A-Z]{0,5}",this.paraCode).get(0);
+    }
 
     /**
      * 将BCustomizedParam对象转换为BParam对象

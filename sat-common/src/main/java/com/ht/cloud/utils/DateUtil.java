@@ -207,6 +207,10 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return init.plusWeeks(week).plusSeconds(second).plusHours(8);
     }
 
+    public static LocalDateTime getPointTime(LocalDateTime init, int week, long second) {
+        return init.plusWeeks(week).plusSeconds(second).plusHours(8);
+    }
+
     /**
      * 比较两个LocalDateTime
      * date1 <  date2 -1

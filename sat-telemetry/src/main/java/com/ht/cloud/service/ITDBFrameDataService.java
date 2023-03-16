@@ -18,7 +18,7 @@ public interface ITDBFrameDataService {
     /**
      * 查询遥测帧数据
      */
-    List<BFrameData> query(Long satelliteId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime);
+    List<BFrameData> query(Long satelliteId,Long taskId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime);
 
     /**
      * 查询最新的遥测帧数据

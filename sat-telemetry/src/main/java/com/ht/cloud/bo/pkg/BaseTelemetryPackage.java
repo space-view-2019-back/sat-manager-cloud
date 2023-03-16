@@ -1,5 +1,6 @@
 package com.ht.cloud.bo.pkg;
 
+import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParamData;
 
 import java.time.LocalDateTime;
@@ -17,5 +18,5 @@ public abstract class BaseTelemetryPackage {
     /**
      * 解析遥测包内的遥测参数
      */
-    abstract List<BParamData> unpack(LocalDateTime paramInsertTime);
+    abstract BPackageData unpack(LocalDateTime paramInsertTime);
 }

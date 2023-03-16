@@ -47,4 +47,5 @@ public interface ITDBFrameDataService {
      * 清除分区
      */
     void dropTable(Long satelliteId);
+
 }

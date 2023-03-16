@@ -13,6 +13,7 @@ import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.RouterVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -171,6 +172,13 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         parentIdMenusMap.forEach((parentMenuId, childrenMenu) -> {
             if (!SystemGlobalConstant.TOP_MENU_ID.equals(parentMenuId)) {
                 SMenu parentMenu = idsMenuMap.get(parentMenuId);
+                if(ObjectUtil.isNull(parentMenu)){
+                    log.error("错误的ID {}",parentMenuId);
+                    childrenMenu.forEach(item->{
+                        log.error("错误的 childrenMenu ID {}", JacksonUtil.toJsonString(item));
+                    });
+                    return;
+                }
                 parentMenu.setChildren(childrenMenu);
                 parentMenuList.add(parentMenu);
             } else {

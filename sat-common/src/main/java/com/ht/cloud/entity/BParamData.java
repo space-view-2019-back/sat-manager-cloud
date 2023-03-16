@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.*;
@@ -96,10 +97,10 @@ public class BParamData implements Serializable {
     private Long taskId;
 
     /**
-     * 遥测解析配置
+     * 包ID，用于自定义参数划分到具体包下面
      */
     @TableField(exist = false)
-    TelemetryParseConfig parseConfig;
+    private Long packageId;
 
     /**
      * 入库数据源，数据默认入TD
@@ -163,34 +164,4 @@ public class BParamData implements Serializable {
         this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
     }
 
-    @AllArgsConstructor
-    public enum SaveDataSource {
-        NONE(1, "不入库"),
-        TD_ENGINE(2, "TD数据库"),
-        POSTGRE_SQL(3, "PG数据库");
-
-        @Setter
-        @EnumValue
-        private Integer type;
-
-        @Getter
-        @Setter
-        private String desc;
-
-        @JsonCreator
-        public static SaveDataSource getEnumByType(Integer type) {
-            SaveDataSource[] enums = SaveDataSource.values();
-            for (SaveDataSource temp : enums) {
-                if (temp.type.equals(type)) {
-                    return temp;
-                }
-            }
-            return null;
-        }
-
-        @JsonValue
-        public Integer getType() {
-            return type;
-        }
-    }
 }

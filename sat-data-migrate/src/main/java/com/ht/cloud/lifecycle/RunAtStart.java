@@ -53,13 +53,18 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private ITDBParamDataService tdParamDataService;
 
+    @Autowired
+    private IPGBPackageDataService pgPackageDataService;
+
     @Override
     public void run(ApplicationArguments args) {
+        /* [遥测包]Redis—>PG同步服务 */
+        new Thread(this::syncPackageDataToPg).start();
         /* [遥测参数]Redis—>PG同步服务 */
         new Thread(this::syncParamDataToPg).start();
         /* [遥测帧]Redis—>TD同步服务 */
         new Thread(this::syncFrameDataToTd).start();
-        /* [遥测帧]Redis—>TD同步服务 */
+        /* [遥测包]Redis—>TD同步服务 */
         new Thread(this::syncPackageDataToTd).start();
         /* [遥测参数]Redis—>TD同步服务 */
         new Thread(this::syncParamDataToTd).start();
@@ -94,6 +99,36 @@ public class RunAtStart implements ApplicationRunner {
                 log.info("[遥测参数]Redis—>PG同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
             } catch (Exception e) {
                 log.error("[遥测参数]Redis—>PG同步服务：数据同步异常！", e);
+            }
+        }
+    }
+
+    /**
+     * [遥测包]Redis—>PG同步服务
+     */
+    public void syncPackageDataToPg() {
+        final long batchSize = 10000;
+        for (; ; ) {
+            try {
+                long dataSize = redisService.lSize(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA);
+                if (dataSize == 0) {
+                    log.info("[遥测包]Redis—>PG同步服务：无数据等待中...");
+                    ThreadUtil.safeSleep(5000);
+                    continue;
+                }
+                long operateSize = Math.min(dataSize, batchSize);
+                List<Object> paramDataJsons = redisService.lRange(
+                        RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA
+                        , 0, operateSize - 1
+                );
+                List<BPackageData> paramDataList = paramDataJsons.stream()
+                        .map(e -> JacksonUtil.parseObject(e.toString(), BPackageData.class))
+                        .collect(Collectors.toList());
+                this.pgPackageDataService.saveBatch(paramDataList);
+                redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA, operateSize);
+                log.info("[遥测包]Redis—>PG同步服务：数据同步中，同步数{},余量{}", operateSize, dataSize - operateSize);
+            } catch (Exception e) {
+                log.error("[遥测包]Redis—>PG同步服务：数据同步异常！", e);
             }
         }
     }
@@ -186,7 +221,6 @@ public class RunAtStart implements ApplicationRunner {
                         .stream()
                         .map(e -> JacksonUtil.parseObject(e.toString(), BPackageData.class))
                         .collect(Collectors.toList());
-
                 timer.restart();
                 try {
                     this.tdPackageDataService.saveBatch(packageDataList);
@@ -197,7 +231,6 @@ public class RunAtStart implements ApplicationRunner {
                 }
                 long timeCost = timer.intervalMs();
                 log.info("[遥测包]Redis—>TD同步服务：同步{}条数据耗时{}ms，插入速度{}条/s", operateSize, timeCost, (1000.0 / timeCost) * operateSize);
-
                 if (success) {
                     redisService.ltrim(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, operateSize);
                 } else {

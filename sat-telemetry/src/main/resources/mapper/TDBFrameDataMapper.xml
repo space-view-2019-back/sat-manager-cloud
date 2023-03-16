@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBFrameDataMapper">
+
     <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BFrameData">
         SELECT
             satellite_time as satelliteTimeStamp,
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
-            delete_flag,
+            valid_flag,
+            task_id,
             satellite_id
         FROM
             b_frame_data_${satelliteId}
         WHERE
             satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         ORDER BY
-            satellite_time
+            satellite_time desc
     </select>
 
     <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BFrameData">
@@ -25,15 +25,17 @@
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
-            delete_flag,
+            valid_flag,
+            task_id,
             satellite_id
         FROM
             b_frame_data_${satelliteId}
         WHERE
             satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+            <if test="taskId != null">
+                AND task_id = #{taskId}
+            </if>
         ORDER BY
             satellite_time
     </select>
@@ -44,12 +46,12 @@
             frame_data,
             delay_flag,
             insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
-            delete_flag,
+            valid_flag,
+            task_id,
             satellite_id
         from
              b_frame_data_${satelliteId}
         order by satellite_time  desc limit 1
     </select>
+
 </mapper>

@@ -1,11 +1,13 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.NettyOperEnum;
@@ -23,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -348,6 +351,17 @@ public class TcpServiceController {
         log.info("generateHeartBeatData ==>> {}",clientInfo.getProviderFactory().generateHeartBeatData(satellite));
         return CommonResponse.success();
     }
-    
+
+
+    /**
+     * TCP 断线重连
+     *
+     * @return 执行结果 CommonResponse
+     */
+    @RequestMapping(value = "/testMq",  method = {RequestMethod.POST,RequestMethod.GET})
+    public CommonResponse<Boolean> testMq() {
+        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG, LocalDateTimeUtil.formatNormal(LocalDateTime.now()));
+        return CommonResponse.success();
+    }
 
 }

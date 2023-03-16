@@ -71,6 +71,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     public CommonResponse<?> handleTaskData(BTaskData taskData, TaskDataHandleDTO handleInfo, TaskDataTypeEnum parentEnum) {
         switch (parentEnum) {
             case TELEMETRY_FRAME_FILE:
+            case CAN_TELEMETRY_FRAME_FILE:
                 return handleTelemetryFile(taskData, handleInfo);
             default:
                 lambdaUpdate().set(BTaskData::getGroupId, handleInfo.getGroupId()).eq(BTaskData::getId, taskData.getId()).update();
@@ -104,18 +105,13 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     }
 
     private CommonResponse<?> handleTelemetryFile(BTaskData taskData, TaskDataHandleDTO handleInfo) {
-        BTelemetryPlan telPlan = telemetryPlanService.getById(taskData.getTaskId());
-        if (ObjectUtil.isEmpty(telPlan)) {
-            log.error("{} 未匹配到圈次", taskData.getTaskId());
-            return CommonResponse.error("未匹配到圈次");
-        }
         FramePlayBackConfig config = new FramePlayBackConfig();
         config.setObsFilePath(taskData.getPath());
         config.setBucketName(taskData.getPathConfig());
         config.setSatelliteId(taskData.getSatelliteId());
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
-                telPlan.getId(),
+                taskData.getTaskId(),
                 LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"),
                 Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)),
                 Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)),

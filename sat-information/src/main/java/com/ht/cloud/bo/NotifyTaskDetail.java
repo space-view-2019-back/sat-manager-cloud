@@ -1,10 +1,6 @@
 package com.ht.cloud.bo;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.TaskAddTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -13,7 +9,6 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * <p>
@@ -36,7 +31,7 @@ public class NotifyTaskDetail implements Serializable {
     /**
      * 类型
      */
-    @NotNull(message = "类型必填")
+    @NotNull(message = "任務类型必填")
     private TaskAddTypeEnum type;
 
     /**

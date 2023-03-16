@@ -15,7 +15,8 @@ public enum TaskDataTypeEnum{
     IMAGING_TASK_FILE(3, "成像数据"),
     AIS_FILE(4, "AIS数据"),
     CAN_FILE(5, "CAN数据"),
-    DCS_FILE(6, "DCS数据");
+    DCS_FILE(6, "DCS数据"),
+    CAN_TELEMETRY_FRAME_FILE(7, "CAN遥测帧数据"),;
 
     @Setter
     @EnumValue

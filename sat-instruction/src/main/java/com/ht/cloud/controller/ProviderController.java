@@ -103,7 +103,7 @@ public class ProviderController {
         String desc = "寰宇指令_" + name;
         BTelemetryPlan telemetryPlan = plans.get(0);
         RTelemetryPlanInstruction ins = new RTelemetryPlanInstruction();
-        ins.setInstructionType(type);
+        ins.setInstructionType(InstructionTypeEnum.getEnum(type) );
         ins.setContent(content);
         ins.setSort(0);
         ins.setDescription(desc);

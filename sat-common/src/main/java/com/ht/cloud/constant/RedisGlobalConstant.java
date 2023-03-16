@@ -74,6 +74,12 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
 
     /**
+     * 自定义遥测包缓存
+     * field-satelliteId value-customizedParams
+     */
+    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE = "SMC:TELEMETRY:CUSTOMIZED_PACKAGE";
+
+    /**
      * 圈次遥测帧缓存
      * %s为圈次id
      */
@@ -359,7 +365,7 @@ public class RedisGlobalConstant {
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
-    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
+//    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
 
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
@@ -422,6 +428,11 @@ public class RedisGlobalConstant {
      * 同步入库到TD中的遥测包数据
      */
     public static final String LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA = "SMC:MIGRATE:TDENGINE:PACKAGEDATA";
+
+    /**
+     * 同步入库到PG中的遥测包数据
+     */
+    public static final String LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA = "SMC:MIGRATE:POSTGRE:PACKAGEDATA";
 
     /**
      * 同步入库到TD中的遥测参数

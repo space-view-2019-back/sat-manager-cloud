@@ -77,6 +77,11 @@ public class BCustomizedParam implements Serializable {
     private Long customizedPackageId;
 
     /**
+     * 解析器
+     */
+    private String parser;
+
+    /**
      * 健康状态判读时是否与上一圈比较
      */
     private Boolean isCompareWithPrevious;
