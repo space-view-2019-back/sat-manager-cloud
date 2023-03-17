@@ -4,13 +4,14 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
-import com.ht.cloud.entity.*;
+import com.ht.cloud.entity.BPackage;
+import com.ht.cloud.entity.BPackageData;
+import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.service.IPGBPackageService;
+import com.ht.cloud.service.ITDBPackageDataService;
+import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.ServiceLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,8 +19,8 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -84,7 +85,6 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
                 errorPackageDataList.add(packageData);
                 return;
             }
-
             /* 生产插入SQL，低可读性高性能拼接 */
             sqlBuff.append(" b_package_data_")
                     .append(satelliteId)
@@ -92,7 +92,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
                     .append(packageId)
                     .append(FIELDS)
                     .append("(")
-                    .append("'").append(packageData.getSatelliteTimestamp()).append("'")
+                    .append(packageData.getSatelliteTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                     .append(",")
                     .append("'").append(packageData.getPackageData()).append("'")
                     .append(",")
@@ -100,7 +100,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
                     .append(",")
                     .append(packageData.getValidFlag())
                     .append(",")
-                    .append("'").append(packageData.getInsertTimestamp()).append("'")
+                    .append(packageData.getInsertTime().toInstant(ZoneOffset.of("+8")).toEpochMilli())
                     .append(",")
                     .append(packageData.getTaskId())
                     .append(")");
