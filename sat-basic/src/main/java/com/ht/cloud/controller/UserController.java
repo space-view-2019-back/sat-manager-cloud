@@ -170,7 +170,7 @@ public class UserController {
         SaSession session = StpUtil.getSessionByLoginId(userId, true);
         session.set("userInfo", user);
         /* 获取用户权限 */
-//        this.refreshPermission(userId);
+        this.refreshPermission(userId);
         /* 更新登录时间 */
         userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
         /* 获取当前登录用户Token，并返还给前端 */
