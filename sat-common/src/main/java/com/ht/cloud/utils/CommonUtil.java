@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
@@ -112,6 +114,10 @@ public class CommonUtil {
             }
         }
         return null;
+    }
+
+    public static long getUnixTime(LocalDateTime dateTime){
+        return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
     }
     
 }

@@ -13,6 +13,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * <p>
@@ -188,6 +189,19 @@ public class BParam implements Serializable, Cloneable {
 
     @TableField(exist = false)
     private String pkgCode;
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        BParam bParam = (BParam) o;
+        return Objects.equals(id, bParam.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
 
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;

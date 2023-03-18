@@ -73,4 +73,6 @@ public interface IBParamDataService extends IService<BParamData> {
      * @param endTime     数据结束时间
      */
     Boolean exist(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    List<BParamData> getParamDataFromPackage(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
 }

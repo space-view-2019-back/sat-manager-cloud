@@ -26,7 +26,7 @@ public interface TDBPackageDataMapper {
     @Delete("DROP TABLE IF EXISTS b_package_data_${satelliteId}_${satelliteId}")
     void dropTable(@Param("satelliteId") Long satelliteId,@Param("packageId") Long packageId);
 
-    @Select("CREATE STABLE b_package_data (satellite_time timestamp,package_data nchar(1024), delay_flag TINYINT,valid_flag bool, insert_time timestamp  ) tags(satellite_id bigint,package_id bigint)")
+    @Select("CREATE STABLE b_package_data (satellite_time timestamp,package_data nchar(1024), delay_flag bool,valid_flag bool, insert_time timestamp,task_id bigint) tags(satellite_id bigint,package_id bigint)")
     void createSTable();
 
 }

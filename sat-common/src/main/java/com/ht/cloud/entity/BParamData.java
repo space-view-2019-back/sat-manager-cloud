@@ -140,12 +140,16 @@ public class BParamData implements Serializable {
 
     public void setSatelliteTime(LocalDateTime satelliteTime) {
         this.satelliteTime = satelliteTime;
-        this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
+        if(null != satelliteTime){
+            this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
+        }
     }
 
     public void setInsertTime(LocalDateTime insertTime) {
         this.insertTime = insertTime;
-        this.insertTimestamp = Timestamp.valueOf(insertTime);
+        if(null != insertTime){
+            this.insertTimestamp = Timestamp.valueOf(insertTime);
+        }
     }
 
     /**

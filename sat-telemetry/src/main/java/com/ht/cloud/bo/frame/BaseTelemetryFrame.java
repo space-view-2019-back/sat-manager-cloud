@@ -1,6 +1,7 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
@@ -198,6 +199,7 @@ public abstract class BaseTelemetryFrame {
      * @param frameMessage 用于健康判读的参数/遥测帧消息
      */
     public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
+//        log.info("时间》》》 {}", LocalDateTimeUtil.formatNormal(frameMessage.getSatelliteTime()));
 //        AtomicInteger count = new AtomicInteger(0);
 //        frameMessage.getPackageDataList().forEach(packageData -> {
 //            log.info("{} 实时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(), packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());

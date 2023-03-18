@@ -97,9 +97,12 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
             log.error("[{}]无此类型包[{}]参数", satelliteCnName, this.pkg.getPkgCode());
             return null;
         }
+        /* ait基础库配置参数解析位置时是从6B开始的，把星时直接算到数据域中了 */
+        dataBin = satelliteTimeBin + dataBin;
 
         // 提取一些参数解析公共配置
         TelemetryParseConfig parseConfig = this.frame.getParseConfig();
+
         BPackageData pkgData = new BPackageData();
         pkgData.setPackageData(dataBin);
         pkgData.setDelayFlag(delayFlag);
@@ -111,50 +114,47 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         pkgData.setValidFlag(valid);
         pkgData.setSatelliteTime(this.satelliteTime);
 
-        /* 遥测包各参数解析 */
-        int bParamListLength = params.size();
-        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
-        final CountDownLatch latch = new CountDownLatch(bParamListLength);
+        /* 需要解析参数时，再进行解析 */
+        if(parseConfig.isParseParam()){
+            /* 遥测包各参数解析 */
+            int bParamListLength = params.size();
+            List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
+            final CountDownLatch latch = new CountDownLatch(bParamListLength);
+            /* 提取一些参数解析公共配置 */
+            SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+            /* 参数解析 */
+            for (int i = 0; i < bParamListLength; i++) {
+                int finalI = i;
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    BParam bParam = params.get(finalI);
+                    try {
+                        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                                this.delayFlag, satelliteTime, parseConfig, saveDataSource);
 
-        /* 提取一些参数解析公共配置 */
-        SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, dataBin, NumberSystemEnum.BIN, paramDataConfig);
+                        BParamData paramData = protocolParam.unpack();
 
-        /* ait基础库配置参数解析位置时是从6B开始的，把星时直接算到数据域中了 */
-        dataBin = satelliteTimeBin + dataBin;
-
-        /* 参数解析 */
-        for (int i = 0; i < bParamListLength; i++) {
-            int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BParam bParam = params.get(finalI);
-                try {
-                    ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                            this.delayFlag, satelliteTime, parseConfig, saveDataSource);
-
-                    ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, dataBin, NumberSystemEnum.BIN, paramDataConfig);
-                    BParamData paramData = protocolParam.unpack();
-
-                    if (ObjectUtil.isNotNull(paramData)) {
-                        if (!this.delayFlag) {
-                            // 仅缓存实遥数据
-                            CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                        if (ObjectUtil.isNotNull(paramData)) {
+                            if (!this.delayFlag) {
+                                // 仅缓存实遥数据
+                                CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                            }
+                            paramDataList.add(paramData);
                         }
-                        paramDataList.add(paramData);
+                    } catch (Exception e) {
+                        log.error(String.format("[%s]中参数[%s]解析异常", satelliteCnName, bParam.getParaCode()), e);
+                    } finally {
+                        latch.countDown();
                     }
-                } catch (Exception e) {
-                    log.error(String.format("[%s]中参数[%s]解析异常", satelliteCnName, bParam.getParaCode()), e);
-                } finally {
-                    latch.countDown();
-                }
-            });
-        }
+                });
+            }
 
-        try {
-            latch.await();
-        } catch (Exception e) {
+            try {
+                latch.await();
+            } catch (Exception e) {
+            }
+            pkgData.setParamDataList(paramDataList);
         }
-
-        pkgData.setParamDataList(paramDataList);
         return pkgData;
     }
 
