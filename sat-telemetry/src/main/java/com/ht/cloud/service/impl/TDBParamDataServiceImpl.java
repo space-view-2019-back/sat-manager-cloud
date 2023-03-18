@@ -75,7 +75,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             }
             return tdPkgParamData;
         }
-        return null;
+        return retList;
     }
 
     @Override
