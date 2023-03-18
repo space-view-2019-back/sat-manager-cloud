@@ -8,14 +8,15 @@
             delay_flag,
             insert_time as insertTimestamp,
             task_id,
+            package_id,
             package_data
         FROM
             b_package_data
         WHERE
             satellite_id =   #{satelliteId}
-            and package_id in
-            <foreach collection='packageIdSet' item='id' open='(' separator=',' close=')'>
-             #{id}
+            and
+            <foreach collection='packageIdSet' item='id' open='(' separator='or' close=')'>
+                package_id =  #{id}
             </foreach>
             and satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
             <if test=" null != insertTimeStart">

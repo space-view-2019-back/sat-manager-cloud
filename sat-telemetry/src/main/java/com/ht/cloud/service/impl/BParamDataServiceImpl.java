@@ -68,22 +68,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         }
         /* td数据 */
         List<BParamData> tdData = tdParamDataService.query(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
-        if(CollectionUtil.isEmpty(tdData)){
-            /* 没有数据直接去查包解析，有数据时间塞到TD里面  */
-            /* 后期可以指定策略，匹配到需要解析时间段的包  */
-            List<BParamData> tdPkgParamData = getParamDataFromPackage(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
-            if(CollectionUtil.isEmpty(tdData)){
-                CachedThreadPoolSingleton.getInstance().execute(()->{
-                    log.info("推送包解析数据入库 {} # {}", LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
-                    List<String> jsonList = tdPkgParamData.stream().map(item-> JacksonUtil.toJsonString(item)).collect(Collectors.toList());
-                    redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, jsonList.toArray() );
-                });
-            }
-            paramDataList.addAll(tdPkgParamData);
-        }else{
-            paramDataList.addAll(tdData);
-        }
-
+        paramDataList.addAll(tdData);
         return paramDataList;
     }
 
