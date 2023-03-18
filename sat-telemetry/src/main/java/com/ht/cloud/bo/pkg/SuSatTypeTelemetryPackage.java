@@ -112,43 +112,43 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         LocalDateTime satelliteTime = DateUtil.toLocalDateTime(satelliteTimeJson.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
         pkgData.setSatelliteTime(satelliteTime);
 
-        /* 遥测包各参数解析 */
-        int bParamListLength = params.size();
-        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
-        final CountDownLatch latch = new CountDownLatch(bParamListLength);
-        SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+        /* 需要解析参数时，再进行解析 */
+        if(parseConfig.isParseParam()){
+            /* 遥测包各参数解析 */
+            int bParamListLength = params.size();
+            List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
+            final CountDownLatch latch = new CountDownLatch(bParamListLength);
+            SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+            for (int i = 0; i < bParamListLength; i++) {
+                int finalI = i;
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    BParam bParam = params.get(finalI);
+                    try {
+                        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                                this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
-        for (int i = 0; i < bParamListLength; i++) {
-            int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BParam bParam = params.get(finalI);
-                try {
-                    ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                            this.isDelayed, satelliteTime, parseConfig, saveDataSource);
-
-                    ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
-                    BParamData paramData = protocolParam.unpack();
-                    if (ObjectUtil.isNotNull(paramData)) {
-                        if (!this.isDelayed) {
-                            // 仅缓存实遥数据
-                            CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
+                        BParamData paramData = protocolParam.unpack();
+                        if (ObjectUtil.isNotNull(paramData)) {
+                            if (!this.isDelayed) {
+                                // 仅缓存实遥数据
+                                CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                            }
+                            paramDataList.add(paramData);
                         }
-                        paramDataList.add(paramData);
+                    } catch (Exception e) {
+                        log.error(String.format("%s中参数%s解析异常", satelliteCnName, bParam.getParaCode()), e);
+                    } finally {
+                        latch.countDown();
                     }
-                } catch (Exception e) {
-                    log.error(String.format("%s中参数%s解析异常", satelliteCnName, bParam.getParaCode()), e);
-                } finally {
-                    latch.countDown();
-                }
-            });
+                });
+            }
+            try {
+                latch.await();
+            } catch (Exception e) {
+            }
+            pkgData.setParamDataList(paramDataList);
         }
-
-        try {
-            latch.await();
-        } catch (Exception e) {
-        }
-
-        pkgData.setParamDataList(paramDataList);
         return pkgData;
     }
 

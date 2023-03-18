@@ -7,7 +7,6 @@ package com.ht.cloud.bo.frame;
  * @create: 2021-03-16
  **/
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -18,7 +17,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.*;
@@ -32,7 +30,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;

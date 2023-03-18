@@ -2,6 +2,7 @@ package com.ht.cloud.bo.param;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.ParamCacheData;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
@@ -157,7 +158,6 @@ public class ProtocolParam {
                     paraLen, paraOffset, paraMask,
                     e.getMessage()));
         }
-
         /* 构造ProtocolParam */
         ProtocolParam protocolParam = new ProtocolParam();
         protocolParam.setRawValue(rawValue);
@@ -178,20 +178,28 @@ public class ProtocolParam {
         if (ProcIdTypeEnum.UNKNOWN.equals(procIdType)) {
             return null;
         }
-
         String rawValue = this.getRawValue();
         Boolean delayFlag = paramDataConfig.getDelayFlag();
-
         try {
-            /* 转换源码值 */
-            Double rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
-
-            /* 源码值解析值根据协议转换为工程值 */
-            Double paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
-
-            /* 工程值格式化 */
-            String paramValueDetail = getParamValueDetail(this.param, paramValue);
-
+            Double rawValueDetail = null,paramValue=null;
+            String paramValueDetail = null;
+            /* 先拿历史缓存 */
+            ParamCacheData cacheData = ServiceUtil.getParamCacheData(param.getId(),rawValue,delayFlag);
+            if(ObjectUtil.isNotNull(cacheData)){
+                rawValueDetail = cacheData.getRawValueDetail();
+                /* 源码值解析值根据协议转换为工程值 */
+                paramValue = cacheData.getParamValue();
+                /* 工程值格式化 */
+                paramValueDetail = cacheData.getParamValueDetail();
+            }else{
+                /* 转换源码值 */
+                rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
+                /* 源码值解析值根据协议转换为工程值 */
+                paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
+                /* 工程值格式化 */
+                paramValueDetail = getParamValueDetail(this.param, paramValue);
+                ServiceUtil.putParamCacheData(param.getId(),rawValue,delayFlag,paramValue,paramValueDetail,rawValueDetail);
+            }
             /* 构建BParamData对象 */
             TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();
             BParamData paramData = new BParamData();

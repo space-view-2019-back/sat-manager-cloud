@@ -211,7 +211,6 @@ public class ParamDataController {
         if (ArrayUtil.isEmpty(searchTimeRange)) {
             return CommonResponse.validateError("传入查询时间范围searchTimeRange为空！");
         }
-
         /* 历史数据查询 */
         Long satelliteId = queryCondition.getSatelliteId();
         Integer paramType = queryCondition.getParamType();

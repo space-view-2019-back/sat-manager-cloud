@@ -184,7 +184,6 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
         }
         this.saveFrameDataToTD(frameData);
-
         log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
         log.info("==================================================");
     }
@@ -228,30 +227,31 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                 packageData.setParamDataList(Collections.emptyList());
             }
         });
-
         /* 将Redis中现有值存起来，并将新进值放入Redis */
         if (parseConfig.getHealthCheck()) {
             // 存入现有值为之前值
             timeInterval.start("1");
             List<Object> paramIds = new ArrayList<>(paramDataList.stream().map(e -> e.getParamId().toString()).collect(Collectors.toList()));
-            List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
-            Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
-            preParamDataJsonList.forEach(paramDataJson -> {
-                if (ObjectUtil.isNotNull(paramDataJson)) {
-                    BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
-                    preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
-                }
-            });
-            redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
-            log.info("将Redis中当前值存入RedisPre耗时{}ms", timeInterval.intervalMs("1"));
-            // 转换当前值
-            timeInterval.start("2");
-            Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
-            log.info("实时遥测参数转换Redis存储格式耗时{}ms", timeInterval.intervalMs("2"));
-            // 存入当前值到Redis
-            timeInterval.start("3");
-            redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
-            log.info("将当前值存储RedisCurrent耗时{}ms", timeInterval.intervalMs("3"));
+            if(CollectionUtil.isNotEmpty(paramIds)){
+                List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
+                Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
+                preParamDataJsonList.forEach(paramDataJson -> {
+                    if (ObjectUtil.isNotNull(paramDataJson)) {
+                        BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
+                        preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
+                    }
+                });
+                redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
+                log.info("将Redis中当前值存入RedisPre耗时{}ms", timeInterval.intervalMs("1"));
+                // 转换当前值
+                timeInterval.start("2");
+                Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
+                log.info("实时遥测参数转换Redis存储格式耗时{}ms", timeInterval.intervalMs("2"));
+                // 存入当前值到Redis
+                timeInterval.start("3");
+                redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+                log.info("将当前值存储RedisCurrent耗时{}ms", timeInterval.intervalMs("3"));
+            }
         }
         /* 获取首包 */
         BPackageData packageData = healthCheckMessage.getPackageDataList().get(0);
@@ -271,7 +271,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         }else{
             savePackageDataToTD(healthCheckMessage.getPackageDataList());
         }
-
+        if(CollectionUtil.isEmpty(paramDataList)){
+            return;
+        }
         /* 数据处理 */
         int paramDataSize = paramDataList.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
@@ -447,6 +449,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
             }
         }else{
             savePackageDataToTD(healthCheckMessage.getDelayedPackageDataList());
+        }
+        if(CollectionUtil.isEmpty(delayedParamDataList)){
+            return;
         }
         /* 数据处理 */
         for (final BParamData paramData : delayedParamDataList) {
