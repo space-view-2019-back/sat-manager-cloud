@@ -168,11 +168,16 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         LocalDateTime now = LocalDateTime.now();
         for (BParam bParam :pramsList){
             List<BPackageData> packageDataList = paramGroupMap.get(bParam);
-            Boolean isDelayed = packageDataList.get(0).getDelayFlag();
+            /* 可能没有对应的包数据 */
+            if(CollectionUtil.isEmpty(packageDataList)){
+                paramLatch.countDown();
+                continue;
+            }
             List<List<BPackageData>> splitList = CollectionUtil.split(packageDataList, 200);
+            ProtocolParam.ParamDataConfig delayParamDataConfig = new ProtocolParam.ParamDataConfig(true, now, parseConfig, saveDataSource);
+            ProtocolParam.ParamDataConfig normalParamDataConfig = new ProtocolParam.ParamDataConfig(false, now, parseConfig, saveDataSource);
             //每个参数起一个线程
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(isDelayed, now, parseConfig, saveDataSource);
                  //每200个包再起一个线程
                 int splitSize = splitList.size();
                 CountDownLatch packageLatch = new CountDownLatch(splitSize);
@@ -180,7 +185,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         for(BPackageData packageData:splitPackageDataList){
                             try {
-                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), NumberSystemEnum.BIN, paramDataConfig);
+                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), NumberSystemEnum.BIN, packageData.getDelayFlag()?delayParamDataConfig:normalParamDataConfig);
                                 BParamData paramData = protocolParam.unpack();
                                 if (ObjectUtil.isNotNull(paramData)) {
                                     paramDataList.add(paramData);
