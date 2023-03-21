@@ -381,29 +381,29 @@ public class DataTransThread extends Thread {
         try {
             this.generateDataMetaInfoFile(transmissionTask, station, files);
         } catch (Exception e) {
-            log.error("发送DataMetaInfo文件到达通知失败");
+            log.error("发送DataMetaInfo文件到达通知失败",e);
         }
         try {
             sendDataMetaInfoArriveMsg(newOccFile,"MCS_GNOSLV0");
         } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败");
+            log.error("发送Occ文件到达通知失败",e);
         }
         try {
-            sendDataMetaInfoArriveMsg(newOccFile,"MCS_GNOGNSS");
+            sendDataMetaInfoArriveMsg(newPosFile,"MCS_GNOGNSS");
         } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败");
+            log.error("发送Pos文件到达通知失败",e);
         }
         try {
-            sendDataMetaInfoArriveMsg(newOccFile,"MCS_GNOSTM");
+            sendDataMetaInfoArriveMsg(tmxxFile,"MCS_GNOSTM");
         } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败");
+            log.error("发送TMxx文件到达通知失败",e);
         }
         try {
             if(!isQx01){
-                sendDataMetaInfoArriveMsg(newOccFile,"MCS_MDLV0");
+                sendDataMetaInfoArriveMsg(newMdFile,"MCS_MDLV0");
             }
         } catch (Exception e) {
-            log.error("发送MD文件到达通知失败");
+            log.error("发送MD文件到达通知失败",e);
         }
         /* 从CAN数据中获取遥测帧数据 */
         try {
@@ -627,10 +627,10 @@ public class DataTransThread extends Thread {
         file.setFileType(fileType);
         file.setMd5(SecureUtil.md5(metaInfoFile));
         file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
-        System.out.println("发送DataMetaInfo文件到达通知入参：" + JSON.toJSON(file));
+        log.info("发送DataMetaInfo文件到达通知入参：" + JSON.toJSON(file));
         String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
         String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
-        System.out.println("发送DataMetaInfo文件到达通知返回：" + result);
+        log.info("发送DataMetaInfo文件到达通知返回：" + result);
     }
 
     private File getMdData(File canFile, String outPath) {

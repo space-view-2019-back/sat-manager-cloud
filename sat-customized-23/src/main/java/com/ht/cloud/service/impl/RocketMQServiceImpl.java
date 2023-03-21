@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
  * @date 2021年4月14日
  */
 @Slf4j
-//@Service
+@Service
 public class RocketMQServiceImpl implements RocketMQService {
 
     @Autowired
