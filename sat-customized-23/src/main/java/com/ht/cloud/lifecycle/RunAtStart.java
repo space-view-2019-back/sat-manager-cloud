@@ -73,6 +73,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         CacheUtil.initCache();
         NettyClientFactory.startTcpClient();
+        initHandleQueue();
     }
 
     private void initHandleQueue() {

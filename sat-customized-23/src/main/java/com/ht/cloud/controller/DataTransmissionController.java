@@ -6,6 +6,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.file.FileWriter;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.extra.ftp.AbstractFtp;
@@ -50,6 +51,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 
 /**
@@ -562,24 +564,24 @@ public class DataTransmissionController {
         try {
             this.sendOccArriveMsg(newOccFile);
         } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败");
+            log.error("发送Occ文件到达通知失败",e);
         }
         try {
             this.sendPosArriveMsg(newPosFile);
         } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败");
+            log.error("发送Pos文件到达通知失败",e);
         }
         try {
             this.sendTMxxArriveMsg(tmxxFile);
         } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败");
+            log.error("发送TMxx文件到达通知失败",e);
         }
         try {
             if(!isQx01){
                 this.sendMdArriveMsg(newMdFile);
             }
         } catch (Exception e) {
-            log.error("发送MD文件到达通知失败");
+            log.error("发送MD文件到达通知失败",e);
         }
         /* 从CAN数据中获取遥测帧数据 */
         try {
@@ -919,4 +921,37 @@ public class DataTransmissionController {
         return gpsTimeArr;
     }
 
+
+    public static void main(String[] args) {
+
+        String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230313202737.477.HYWXMJD.100.0963.dat";
+//        String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230314092047.456.HYWXMJD.100.0971.dat";
+        String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(canFile)) ,reg="0B9F000B[0-9A-Z]{24}";
+
+        List<String> mdData = RegexUtil.getAll(reg,hexData);
+        long checkCount = 0,last =0,first=0;
+        AtomicLong successCount = new AtomicLong(1),errorCount = new AtomicLong();
+        for (String data:mdData) {
+            String transData =   data.substring(0,14).replaceAll("0B9F000B","");
+            if("02".equals(transData.substring(0,2))){
+                long curCount =  HexUtil.hexToLong(transData.substring(2));
+                if(checkCount > 1){
+                    long subCount = curCount - checkCount;
+                    if(subCount > 1){
+                        System.out.println("误差==>> " +(subCount-1));
+                        errorCount.addAndGet(subCount-1);
+                    }else{
+                        successCount.incrementAndGet();
+                    }
+                }else{
+                    first = curCount;
+                }
+                checkCount = curCount;
+//                System.out.println("===>>> "+curCount);
+                last = checkCount;
+            }
+        }
+        System.out.println(NumberUtil.div(errorCount.get(),(last-first)));
+        System.out.println("22222222222222");
+    }
 }
