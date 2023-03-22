@@ -952,7 +952,7 @@ public class TelemetryPlanController {
             item.setStationInfo(stationMap.getOrDefault(item.getReceiveStationId(),"未知-未知"));
             item.setHasError( redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,item.getId())));
             item.setSatellite(satelliteMap.get(item.getSatelliteId()));
-            long betweenMinutes =  LocalDateTimeUtil.between(now,item.getScheduledStartTime(), ChronoUnit.MINUTES);
+            long betweenMinutes =  LocalDateTimeUtil.between(item.getScheduledStartTime(),now, ChronoUnit.MINUTES);
             item.setBetweenMinutes(betweenMinutes);
             if(ObjectUtil.isNotNull(item.getActualStartTime())){
                 if(ObjectUtil.isNotNull(item.getActualEndTime())){
