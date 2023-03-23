@@ -308,9 +308,9 @@ public class TelemetryFrameController {
             TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
             try {
                 /* 修改为走MQ，避免阻塞 */
-//                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
                 /* 遥测帧解析 */
-                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+//                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
             }
