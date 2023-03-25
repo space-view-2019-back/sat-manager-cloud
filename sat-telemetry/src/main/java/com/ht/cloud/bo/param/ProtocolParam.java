@@ -181,25 +181,29 @@ public class ProtocolParam {
         String rawValue = this.getRawValue();
         Boolean delayFlag = paramDataConfig.getDelayFlag();
         try {
-            Double rawValueDetail = null,paramValue=null;
-            String paramValueDetail = null;
             /* 先拿历史缓存 */
-            ParamCacheData cacheData = ServiceUtil.getParamCacheData(param.getId(),rawValue,delayFlag);
-            if(ObjectUtil.isNotNull(cacheData)){
-                rawValueDetail = cacheData.getRawValueDetail();
-                /* 源码值解析值根据协议转换为工程值 */
-                paramValue = cacheData.getParamValue();
-                /* 工程值格式化 */
-                paramValueDetail = cacheData.getParamValueDetail();
-            }else{
-                /* 转换源码值 */
-                rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
-                /* 源码值解析值根据协议转换为工程值 */
-                paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
-                /* 工程值格式化 */
-                paramValueDetail = getParamValueDetail(this.param, paramValue);
-                ServiceUtil.putParamCacheData(param.getId(),rawValue,delayFlag,paramValue,paramValueDetail,rawValueDetail);
-            }
+//            ParamCacheData cacheData = ServiceUtil.getParamCacheData(param.getId(),rawValue,delayFlag);
+//            if(ObjectUtil.isNotNull(cacheData)){
+//                rawValueDetail = cacheData.getRawValueDetail();
+//                /* 源码值解析值根据协议转换为工程值 */
+//                paramValue = cacheData.getParamValue();
+//                /* 工程值格式化 */
+//                paramValueDetail = cacheData.getParamValueDetail();
+//            }else{
+//                /* 转换源码值 */
+//                rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
+//                /* 源码值解析值根据协议转换为工程值 */
+//                paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
+//                /* 工程值格式化 */
+//                paramValueDetail = getParamValueDetail(this.param, paramValue);
+//                ServiceUtil.putParamCacheData(param.getId(),rawValue,delayFlag,paramValue,paramValueDetail,rawValueDetail);
+//            }
+            /* 转换源码值 */
+            Double rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
+            /* 源码值解析值根据协议转换为工程值 */
+            Double paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
+            /* 工程值格式化 */
+            String paramValueDetail = getParamValueDetail(this.param, paramValue);
             /* 构建BParamData对象 */
             TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();
             BParamData paramData = new BParamData();
