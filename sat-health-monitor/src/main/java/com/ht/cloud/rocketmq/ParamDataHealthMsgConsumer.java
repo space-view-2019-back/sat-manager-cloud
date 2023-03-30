@@ -404,11 +404,13 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         LocalDateTime frameInsertTime = healthCheckMessage.getFrameInsertTime();
         long timeDuration = Duration.between(realtimeSatelliteTime, frameInsertTime).getSeconds();
 
+        /* 获取首包 */
+        BPackageData packageData = healthCheckMessage.getDelayedPackageDataList().get(0);
 
         /* 获取延时遥测允许的星时偏移量 */
         Integer timeOffsetRange = satellite.getDelayOffsetRange();
         /* 获取当前帧的插入时间与星时，根据其差值判断卫星星时是否复位，来进行星时校准 */
-        LocalDateTime delayedSatelliteTime = healthCheckMessage.getSatelliteTime();
+        LocalDateTime delayedSatelliteTime = packageData.getSatelliteTime();
         long delayedTimeDuration = Duration.between(delayedSatelliteTime, frameInsertTime).getSeconds();
 
         /* 生成数据存储Collection */
@@ -419,15 +421,13 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /*  解析配置获取  */
         TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
         List<BParamData> delayedParamDataList = new ArrayList<>();
-        healthCheckMessage.getDelayedPackageDataList().forEach(packageData->{
-            if(CollectionUtil.isNotEmpty(packageData.getParamDataList())){
-                delayedParamDataList.addAll(packageData.getParamDataList());
-                packageData.setParamDataList(Collections.emptyList());
+        healthCheckMessage.getDelayedPackageDataList().forEach(pkgData->{
+            if(CollectionUtil.isNotEmpty(pkgData.getParamDataList())){
+                delayedParamDataList.addAll(pkgData.getParamDataList());
+                pkgData.setParamDataList(Collections.emptyList());
             }
         });
 
-        /* 获取首包 */
-        BPackageData packageData = healthCheckMessage.getDelayedPackageDataList().get(0);
         /* 星时校准 */
         if (parseConfig.getCorrectSatelliteTime()) {
             try{
@@ -437,6 +437,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     delayedParamDataList.forEach(paramData -> {
                         paramData.setSaveDataSource(packageData.getSaveDataSource());
                         paramData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
+                    });
+                    healthCheckMessage.getDelayedPackageDataList().forEach(pkgData->{
+                        pkgData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
                     });
                     savePackageDataToPG(healthCheckMessage.getDelayedPackageDataList());
                 }else{
@@ -542,8 +545,9 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
                     DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
             );
+            return true;
         }
-        return true;
+        return false;
     }
 
     /**
