@@ -471,7 +471,7 @@ public class DataTransThread extends Thread {
         log.info("提取MD数据");
         String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(aisSrcFile)) ,reg="0EAF000E[0-9A-Z]{16}";
         List<String> aisDataList = RegexUtil.getAll(reg,hexData);
-        String aisFileName = FileUtil.getName(transmissionTask.getDatFilePath()).replaceAll(".dat","_AIS.dat");
+        String aisFileName = FileUtil.getName(transmissionTask.getDatFilePath()).replaceAll(".dat","_AIS.dat").replaceAll("TM","YT");
         File aisFile = new File(aisSrcFile.getParent()+File.separator+aisFileName);
         try {
             aisFile.createNewFile();
