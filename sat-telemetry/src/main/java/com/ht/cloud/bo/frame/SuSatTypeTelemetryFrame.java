@@ -26,8 +26,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -43,6 +47,7 @@ import java.util.stream.Collectors;
 @Setter
 @NoArgsConstructor
 public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
+
     private String frame;                                           // 遥测帧数据(Hex)
     private String frameBin;                                        // 遥测帧数据(Hex)
 
@@ -107,7 +112,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
         /* 提取数据 */
         this.extract();
-
         /* 数据解密及校验 */
         this.isValid = this.decryptAndVerify();
         if (!this.isValid) {
@@ -340,11 +344,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 } else {
                     this.packages.add(pkg);
                 }
-
                 /* 去除已拆包数据 */
                 this.allPackageData = this.allPackageData.substring(this.packageHeaderLength + packageDataBinLen);
             }
-
             count++;
         }
     }
@@ -413,9 +415,17 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         BPackageData fixedPackageDatas = this.unpackFixedPackages(); // 这段代码位置不能变
         packageDataList.add(fixedPackageDatas);
 
+        LocalDateTime frameInsertTime = parseConfig.getFrameInsertTime();
         /* 解析除延时固定遥测包之外的其他包 */
         Boolean skipDelayedPackage = parseConfig.getSkipDelayedPackage();
-        LocalDateTime frameInsertTime = parseConfig.getFrameInsertTime();
+
+        /* 解析延时固定遥测包，按顺序解，因为可能上一帧有一个，当前帧又有一个，延遥星时用当前帧的 */
+        if (!skipDelayedPackage) {
+            this.delayedFixedPackages.forEach(pkg -> {
+                delayedPackageDataList.add(pkg.unpack(frameInsertTime));
+            });
+        }
+
         Long telemetryPlanId = parseConfig.getTelemetryPlanId();
         CountDownLatch countDownLatch = new CountDownLatch(this.packages.size());
         this.packages.forEach(pkg -> {
@@ -448,10 +458,6 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             countDownLatch.await();
         } catch (Exception e) {
             e.printStackTrace();
-        }
-        /* 解析延时固定遥测包，按顺序解，因为可能上一帧有一个，当前帧又有一个，延遥星时用当前帧的 */
-        if (!skipDelayedPackage) {
-            this.delayedFixedPackages.forEach(pkg -> delayedPackageDataList.add(pkg.unpack(frameInsertTime)));
         }
 
         /* 获取当前帧星时 */
@@ -501,4 +507,5 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private BPackageData unpackFixedPackages() {
         return this.fixedPackage.unpack(this.getParseConfig().getFrameInsertTime());
     }
+
 }
