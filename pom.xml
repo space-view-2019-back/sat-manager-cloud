@@ -30,6 +30,8 @@
         <module>xxl-job-core</module>
         <module>xxl-job-executor</module>
 <!--        <module>sat-ait</module>-->
+        <module>sat-param-parse-26</module>
+        <module>sat-data-monitor-23</module>
     </modules>
 
     <parent>
