@@ -1,0 +1,18 @@
+package com.ht.cloud.bo.xml;
+
+
+import com.ht.cloud.annotation.XmlFiled;
+import com.ht.cloud.enums.XmlFiledTypeEnum;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class PhysicsDetailList {
+
+    @XmlFiled(value = "PhysicsDetailList",type = XmlFiledTypeEnum.ONLY_VALUE)
+    private String value;
+
+}
