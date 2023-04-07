@@ -1,0 +1,14 @@
+server:
+  port: 8961
+spring:
+  application:
+    name: sat-data-monitor-23
+sat-ftp:
+  #受带宽影响，每次上传一个
+  ftp-host: ftp.qxsjcloud.com
+  ftp-port: 21
+  ftp-user: ftpadmin
+  ftp-pwd: Guanli@2021
+  scan-path: '/home/land/qxData/szdfh/originData/'
+  scan-reg: '[A-Z0-9_]{14,20}_SC_.*.dat'
+  upload-path: '/raw_data/TM-1_history/'

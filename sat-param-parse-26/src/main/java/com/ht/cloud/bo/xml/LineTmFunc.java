@@ -1,0 +1,25 @@
+package com.ht.cloud.bo.xml;
+
+
+import com.ht.cloud.annotation.XmlFiled;
+import com.ht.cloud.enums.XmlFiledTypeEnum;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@XmlFiled("TmFunc")
+public class LineTmFunc extends TmFunc {
+
+    @XmlFiled(value = "比例系数k1",type = XmlFiledTypeEnum.FILED)
+    private String lineK1;
+
+    @XmlFiled(value = "偏移量b",type = XmlFiledTypeEnum.FILED)
+    private String lineB;
+
+    public LineTmFunc(String name, String code, String lineK1, String lineB) {
+        super(name, code);
+        this.lineK1 = lineK1;
+        this.lineB = lineB;
+    }
+}
