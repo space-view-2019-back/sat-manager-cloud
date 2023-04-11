@@ -1,6 +1,9 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.exception.ParamDataNullException;
@@ -28,6 +31,13 @@ public class CacheUtil {
     private static Map<String, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
 
     /**
+     * 遥测参数解析映射存储
+     * key-参数id
+     * value-CaffeineCache<rawValue,ParamProcessCache>
+     */
+    private static Cache<Long, Cache<String, ParamProcessCache>> paramIdCaffeineCacheMap = Caffeine.newBuilder().build();
+
+    /**
      * paramIdParamDataMap数据超时时间，单位秒
      */
     private static final Integer PARAMID_PARAMDATA_MAP_EXPIRE_TIME = 120;
@@ -45,6 +55,37 @@ public class CacheUtil {
             return;
         }
         paramIdParamDataMap.put(satelliteId + "_" + paramId, paramData);
+    }
+
+    /**
+     * 获取参数解析缓存
+     *
+     * @param paramId  参数id
+     * @param rawValue 源码值
+     */
+    public static ParamProcessCache getParamProcessCache(Long paramId, String rawValue) {
+        Cache<String, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
+        if (ObjectUtil.isNull(rawValueParamProcessCacheMap)) {
+            return null;
+        }
+        return rawValueParamProcessCacheMap.getIfPresent(rawValue);
+    }
+
+    /**
+     * 缓存参数解析映射
+     */
+    public static void putParamProcessCache(Long paramId, String rawValue, Double paramValue, String paramValueDetail) {
+        Cache<String, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
+        /* 先判断对应参数是否存在缓存 */
+        if (ObjectUtil.isNull(rawValueParamProcessCacheMap)) {
+            rawValueParamProcessCacheMap = Caffeine
+                    .newBuilder()
+                    .maximumSize(256)
+                    .build();
+            paramIdCaffeineCacheMap.put(paramId, rawValueParamProcessCacheMap);
+        }
+        /* 将源码值与工程值映射关系置入缓存 */
+        rawValueParamProcessCacheMap.put(rawValue, new ParamProcessCache(paramValue, paramValueDetail));
     }
 
     /**
@@ -135,4 +176,5 @@ public class CacheUtil {
         ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
         return customRedisService.getSatelliteTime(satelliteId);
     }
+
 }

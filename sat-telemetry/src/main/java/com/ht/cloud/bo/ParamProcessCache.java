@@ -28,19 +28,9 @@ import java.time.LocalDateTime;
 @Builder
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class ParamCacheData implements Serializable {
+public class ParamProcessCache implements Serializable {
 
     private static final long serialVersionUID = 1L;
-
-    /**
-     * 源码值
-     */
-    private String rawValue;
-
-    /**
-     * 源码值转换
-     */
-    private Double rawValueDetail;
 
     /**
      * 工程值
