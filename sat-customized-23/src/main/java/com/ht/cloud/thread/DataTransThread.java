@@ -15,10 +15,7 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import com.alibaba.fastjson.JSON;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.DataTransThreadBO;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.*;
 import com.ht.cloud.config.SftpMonitor;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -113,10 +110,22 @@ public class DataTransThread extends Thread {
         ServiceUtil.serviceUtil.getFileHistoryService().save(fileHistory);
     }
 
+
+    private void sendErrorMsg (String dingMsg){
+        try {
+            DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName() + " " + DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
+                    dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
+            ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
+        }catch (Exception e){
+            log.info("信息推送失败{}",dingMsg,e);
+        }
+    }
+
     private void handleDataTransDownload(BFileHistory ety,String sourceFilePath) {
         Matcher matcher = RegexUtil.getMatcher("20[0-9]{6}_[0-9]{6}", sourceFilePath);
         if (!matcher.find()) {
             log.error(String.format("数传文件%s中不存在数传任务实际开始时间!", sourceFilePath));
+            sendErrorMsg("文件格式命名错误=>> "+sourceFilePath);
             return;
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
@@ -138,6 +147,7 @@ public class DataTransThread extends Thread {
                 log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
             } else {
                 log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+                sendErrorMsg("未知地面站标识=>> "+bitMark);
             }
         }
         /* 获取对应的数传任务 */
@@ -178,6 +188,7 @@ public class DataTransThread extends Thread {
             String errorInfo = "获取不到数传文件" + sourceFilePath + "对应的数传任务，已自动创建对应任务";
             log.info(errorInfo);
             transmissionTask = dataTransmissionTask;
+            sendErrorMsg(errorInfo+"，任务代号>>> "+dataTransmissionTask.getCode());
         } else {
             transmissionTask = transmissionTasks.get(0);
             taskId = transmissionTask.getId();
@@ -217,6 +228,7 @@ public class DataTransThread extends Thread {
                     .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                     .update();
             log.error("数传文件{}解析失败", sourceFilePath);
+            sendErrorMsg("数传文件"+transmissionTask.getCode()+"解析失败");
             return;
         }
 
