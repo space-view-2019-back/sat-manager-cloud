@@ -591,7 +591,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/batchRemove")
-    public CommonResponse<Object> batchRemove(@RequestParam("ids") LinkedList<Long> ids) {
+    public CommonResponse<Object> batchRemove(@RequestParam("ids") LinkedList<Long> ids, HttpServletRequest request) {
         if (CollectionUtils.isEmpty(ids)) {
             return CommonResponse.error("请填写需要移除的圈次ID");
         }
@@ -612,6 +612,13 @@ public class TelemetryPlanController {
                     .remove();
         }
         removeScheduleJobByPlanId(ids.toArray(new Long[]{}));
+
+        SUser user = userController.getUserInfo(StpUtil.getToken(request));
+        ids.forEach(planId->{
+            //记录日志
+            SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.BASIC_TELEMETRY_PLAN_REMOVE, user.getUsername() + "删除圈次", planId, user.getId());
+            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+        });
         telemetryPlanService.removeByIds(ids);
         return CommonResponse.success();
     }
@@ -952,7 +959,7 @@ public class TelemetryPlanController {
             item.setStationInfo(stationMap.getOrDefault(item.getReceiveStationId(),"未知-未知"));
             item.setHasError( redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR,item.getId())));
             item.setSatellite(satelliteMap.get(item.getSatelliteId()));
-            long betweenMinutes =  LocalDateTimeUtil.between(item.getScheduledStartTime(),now, ChronoUnit.MINUTES);
+            long betweenMinutes =  LocalDateTimeUtil.between(now,item.getScheduledStartTime(), ChronoUnit.MINUTES);
             item.setBetweenMinutes(betweenMinutes);
             if(ObjectUtil.isNotNull(item.getActualStartTime())){
                 if(ObjectUtil.isNotNull(item.getActualEndTime())){
@@ -960,6 +967,7 @@ public class TelemetryPlanController {
                     endCount.getAndIncrement();
                 }else{
                     startCount.getAndIncrement();
+                    item.setBetweenMinutes(-betweenMinutes);
                 }
             }else{
                 if(betweenMinutes > 0 && betweenMinutes <= threshold ){

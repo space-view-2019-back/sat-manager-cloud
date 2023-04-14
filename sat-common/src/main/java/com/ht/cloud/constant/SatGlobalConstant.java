@@ -47,4 +47,9 @@ public class SatGlobalConstant {
      */
     public static final String SAT_MIGRATE = "sat_migrate";
 
+    /**
+     * "基础微服务"
+     */
+    public static final String SAT_BASIC = "sat_basic";
+
 }
