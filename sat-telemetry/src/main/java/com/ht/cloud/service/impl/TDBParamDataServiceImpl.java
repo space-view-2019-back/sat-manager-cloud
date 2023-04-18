@@ -48,9 +48,9 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         } else if (delayFlag == 3) {
             isDelay = true;
         }
-        List<BParamData>  retList = new ArrayList<>();
+        List<BParamData>  paramDataList = new ArrayList<>();
         if (timeType == 1) {
-            retList = paramDataMapper.queryBySatelliteTime(satelliteId, paramIds, isDelay
+            paramDataList = paramDataMapper.queryBySatelliteTime(satelliteId, paramIds, isDelay
                     , DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
         } else if (timeType == 2) {
             LocalDateTime insertStartTime = startTime;
@@ -58,24 +58,11 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             /* 先根据星时查询（插入时间外扩3天），再根据插入时间查 */
             startTime = insertStartTime.minusDays(3);
             endTime = insertEndTime.plusDays(3);
-            retList = paramDataMapper.queryByInsertTime(satelliteId, paramIds, isDelay
+            paramDataList = paramDataMapper.queryByInsertTime(satelliteId, paramIds, isDelay
                     , DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime)
                     , DateUtil.formatByDefault(insertStartTime), DateUtil.formatByDefault(insertEndTime));
         }
-        if(CollectionUtil.isEmpty(retList)){
-            /* 没有数据直接去查包解析，有数据时间塞到TD里面  */
-            /* 后期可以指定策略，匹配到需要解析时间段的包  */
-            List<BParamData> tdPkgParamData = paramDataService.getParamDataFromPackage(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
-            if(CollectionUtil.isNotEmpty(tdPkgParamData)){
-                log.info("推送包解析数据入库 {} # {}", LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
-                CachedThreadPoolSingleton.getInstance().execute(()->{
-                    List<String> jsonList = tdPkgParamData.stream().map(item-> JacksonUtil.toJsonString(item)).collect(Collectors.toList());
-                    redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, jsonList.toArray() );
-                });
-            }
-            return tdPkgParamData;
-        }
-        return retList;
+        return paramDataService.getParamDataFromPackage(paramDataList ,satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
     }
 
     @Override

@@ -28,4 +28,26 @@
         ORDER BY  satellite_time desc
     </select>
 
+    <select id="getPackageListLength" resultType="com.ht.cloud.dto.CountPackageData">
+        select
+        package_id as packageId,
+        count(1) as ct
+        FROM
+        b_package_data
+        WHERE
+        satellite_id =   #{satelliteId}
+        and
+        <foreach collection='packageIdSet' item='id' open='(' separator='or' close=')'>
+            package_id =  #{id}
+        </foreach>
+        and satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+        <if test=" null != insertTimeStart">
+            and insert_time BETWEEN #{insertTimeStart} AND #{insertTimeEnd}
+        </if>
+        <if test=" null != delayFlag">
+            and delay_flag = #{delayFlag}
+        </if>
+        group by package_id
+    </select>
+
 </mapper>

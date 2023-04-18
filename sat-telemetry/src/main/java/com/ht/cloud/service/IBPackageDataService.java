@@ -5,6 +5,7 @@ import com.ht.cloud.entity.BPackageData;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -18,4 +19,6 @@ import java.util.Set;
 public interface IBPackageDataService extends IService<BPackageData> {
 
     List<BPackageData> getPackageList(Long satelliteId, Set<Long> packageIdSet, Integer timeType, Boolean queryDelayFlag, LocalDateTime startTime, LocalDateTime endTime);
+
+    Map<Long,Long> getPackageListLength(Long satelliteId, Set<Long> packageIdSet, Integer timeType, Boolean queryDelayFlag, LocalDateTime startTime, LocalDateTime endTime);
 }

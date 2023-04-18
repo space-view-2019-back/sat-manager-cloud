@@ -1,17 +1,19 @@
 package com.ht.cloud.service.impl;
 
-import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BPackageDataMapper;
+import com.ht.cloud.dto.CountPackageData;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.service.IBPackageDataService;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.utils.CommonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -36,4 +38,16 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
         }
         return packageDataMapper.getPackageList(satelliteId,packageIdSet,queryDelayFlag,CommonUtil.getUnixTime(startTime),CommonUtil.getUnixTime(endTime),insertTimeStart,insertTimeEnd);
     }
+
+    @Override
+    public Map<Long,Long> getPackageListLength(Long satelliteId, Set<Long> packageIdSet, Integer timeType, Boolean queryDelayFlag, LocalDateTime startTime, LocalDateTime endTime) {
+        Long insertTimeStart = null,insertTimeEnd = null;
+        if(timeType != 1){
+            insertTimeStart = CommonUtil.getUnixTime(startTime.minusDays(3)) ;
+            insertTimeEnd = CommonUtil.getUnixTime(endTime.minusDays(3));
+        }
+        List<CountPackageData>  packageData =   packageDataMapper.getPackageListLength(satelliteId,packageIdSet,queryDelayFlag,CommonUtil.getUnixTime(startTime),CommonUtil.getUnixTime(endTime),insertTimeStart,insertTimeEnd);
+        return packageData.stream().collect(Collectors.toMap(CountPackageData::getPackageId,CountPackageData::getCt));
+    }
+
 }
