@@ -150,21 +150,19 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                 paramCount.getAndIncrement();
                 checkFrameCountSize.put(item.getParamId(),paramCount);
             });
-
             checkFrameCountSize.forEach((paramId,paramSize)->{
-               Long pkgSize =  packageCount.get(paramPkgIdMap.get(paramId));
-               /*  数量一致，不需要特殊处理 */
-               if(ObjectUtil.isNotNull(pkgSize) && paramSize.get() >= pkgSize.longValue()){
-                   paramList.remove(paramId);
-                   paramPkgIdMap.remove(paramId);
-               }
+                Long pkgSize =  packageCount.get(paramPkgIdMap.get(paramId));
+                /*  数量一致，不需要特殊处理 */
+                if(ObjectUtil.isNotNull(pkgSize) && paramSize.get() >= pkgSize.longValue()){
+                    paramPkgIdMap.remove(paramId);
+                }
             });
-
         }
         /* 数量足够，和包数目一致，不需要再解析一遍 */
-        if(CollectionUtil.isEmpty(paramList)){
+        if(CollectionUtil.isEmpty(paramPkgIdMap)){
             return  paramDataList;
         }
+        packageIdSet = paramPkgIdMap.values().stream().collect(Collectors.toSet());
         List<BPackageData> packageDataList = packageDataService.getPackageList(satelliteId,packageIdSet,timeType,queryDelayFlag,startTime,endTime);
         if(CollectionUtil.isEmpty(packageDataList)){
             return  paramDataList;
@@ -172,7 +170,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         Map<Long,List<BPackageData>> packageGroupMap =  packageDataList.stream().collect(Collectors.groupingBy(BPackageData::getPackageId));
         Map<BParam,List<BPackageData>> paramDataGroupMap = new HashMap<>();
         /* 追加到MaP里面 */
-        paramList.forEach(bParam -> {
+        paramList.stream().filter(item->paramPkgIdMap.containsKey(item.getId())).forEach(bParam -> {
             paramDataGroupMap.put(bParam,packageGroupMap.get(bParam.getPkgId()));
         });
         BSatellite satellite = satelliteService.getById(satelliteId);
