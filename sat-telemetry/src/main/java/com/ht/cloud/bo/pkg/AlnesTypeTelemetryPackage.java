@@ -8,7 +8,7 @@ import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
@@ -131,7 +131,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                                 this.delayFlag, satelliteTime, parseConfig, saveDataSource);
 
-                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, dataBin, NumberSystemEnum.BIN, paramDataConfig);
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, dataBin, RadixEnum.BIN, paramDataConfig);
                         BParamData paramData = protocolParam.unpack();
 
                         if (ObjectUtil.isNotNull(paramData)) {

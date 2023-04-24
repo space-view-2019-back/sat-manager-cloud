@@ -6,6 +6,7 @@ import com.ht.cloud.entity.BDataBlockType;
 import com.ht.cloud.entity.BDataBlockTypeDetail;
 import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.entity.RDataBlockInstructionCategoryType;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.utils.*;
 
 import java.time.Duration;
@@ -304,7 +305,7 @@ public class NormalInstruction extends BaseInstruction {
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
         /* 内容加扰 */
-        String encryptedData = CalculateUtil.xor(data, 16, this.xorKey, 16, 16); // 加扰后注入数据
+        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, this.xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
         crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));

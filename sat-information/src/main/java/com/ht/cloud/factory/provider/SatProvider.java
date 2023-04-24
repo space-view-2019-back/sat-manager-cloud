@@ -11,6 +11,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InformationSubTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
@@ -284,7 +285,7 @@ public class SatProvider extends BaseProvider {
             SecretKey keyInfo = JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
             useSecretKey = keyInfo.getKey();
         }
-        String xorInfo = CalculateUtil.xor(telemetryHexData, 16, useSecretKey, 16, 16);
+        String xorInfo = CalculateUtil.xor(telemetryHexData, RadixEnum.HEX, useSecretKey, RadixEnum.HEX, RadixEnum.HEX);
         log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}", telemetryHexData, useSecretKey, xorInfo);
         return xorInfo;
     }

@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 
+import com.ht.cloud.enums.RadixEnum;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.script.ScriptEngine;
@@ -25,11 +26,11 @@ public class CalculateUtil {
      * @param radix2      异或内容2进制（仅支持2进制与16进制）
      * @param resultRadix 结果进制（仅支持2进制与16进制）
      */
-    public static String xor(String v1, Integer radix1, String v2, Integer radix2, Integer resultRadix) {
+    public static String xor(String v1, RadixEnum radix1, String v2, RadixEnum radix2, RadixEnum resultRadix) {
         /* 计算v1字节数 */
-        final int v1ByteLen = radix1 == 16 ? 2 : 8;
+        final int v1ByteLen = radix1 == RadixEnum.HEX ? 2 : 8;
         /* v2拆分成单字节 */
-        final int v2ByteLen = radix2 == 16 ? 2 : 8;
+        final int v2ByteLen = radix2 == RadixEnum.HEX ? 2 : 8;
         String[] v2ByteArr = StrUtil.splitByFixLength(v2, v2ByteLen).toArray(new String[]{});
 
         int index = 0;
@@ -42,7 +43,7 @@ public class CalculateUtil {
                 if (i >= v1Len) {
                     break;
                 }
-                result.append(CacheUtil.getSingleByteXorResult(v1.substring(i, index), v2ByteArr[j], resultRadix));
+                result.append(CacheUtil.getSingleByteXorResult(v1.substring(i, index), v2ByteArr[j], resultRadix.getType()));
             }
         }
 

@@ -13,7 +13,7 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -25,13 +25,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
-
-import static org.apache.commons.lang3.ArrayUtils.toArray;
 
 /**
  * <p>
@@ -209,7 +206,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         for(BPackageData packageData:splitPackageDataList){
                             try {
-                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), NumberSystemEnum.BIN, packageData.getDelayFlag()?delayParamDataConfig:normalParamDataConfig);
+                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), RadixEnum.BIN, packageData.getDelayFlag() ? delayParamDataConfig : normalParamDataConfig);
                                 BParamData paramData = protocolParam.unpack();
                                 if (ObjectUtil.isNotNull(paramData)) {
                                     paramDataList.add(paramData);

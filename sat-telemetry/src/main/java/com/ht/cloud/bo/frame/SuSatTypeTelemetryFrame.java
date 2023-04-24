@@ -11,12 +11,14 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -193,7 +195,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public void decrypt() {
         /* SuSatTypeTelemetry解密方法为双字节异或 */
         String xorKey = (String) this.satellite.getTelemetryParseConfig("异或码(hex)", String.class);
-        this.decryptedData = CalculateUtil.xor(this.encryptedData, 2, xorKey, 16, 2);
+        this.decryptedData = CalculateUtil.xor(this.encryptedData, RadixEnum.BIN, xorKey, RadixEnum.HEX, RadixEnum.BIN);
     }
 
     public boolean verify() {

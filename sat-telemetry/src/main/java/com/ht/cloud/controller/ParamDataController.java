@@ -19,7 +19,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
@@ -865,8 +865,8 @@ public class ParamDataController {
         customizedParams.forEach(customizedParam -> {
             BCustomizedPackage.TimeConfig timeConfigObj = customizedPackage.getTimeConfigObj();
             try {
-                String second = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getSecondLen(), timeConfigObj.getSecondOffset(), timeConfigObj.getSecondMask());
-                String millisecond = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getMillisecondLen(), timeConfigObj.getMillisecondOffset(), timeConfigObj.getMillisecondMask());
+                String second = ProtocolParam.extractRawValue(packageData, RadixEnum.HEX, timeConfigObj.getSecondLen(), timeConfigObj.getSecondOffset(), timeConfigObj.getSecondMask());
+                String millisecond = ProtocolParam.extractRawValue(packageData, RadixEnum.HEX, timeConfigObj.getMillisecondLen(), timeConfigObj.getMillisecondOffset(), timeConfigObj.getMillisecondMask());
                 /* 获取当前星时 */
                 LocalDateTime satelliteTime = timeConfigObj.getBaseTime()
                         .plusSeconds(Long.parseLong(second, 16))
@@ -880,7 +880,7 @@ public class ParamDataController {
                 );
 
                 /* 解析协议类型自定义参数 */
-                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam, packageData, NumberSystemEnum.HEX, paramDataConfig);
+                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam, packageData, RadixEnum.HEX, paramDataConfig);
                 BParamData paramData = protocolParam.unpack();
                 paramDatas.add(paramData);
 

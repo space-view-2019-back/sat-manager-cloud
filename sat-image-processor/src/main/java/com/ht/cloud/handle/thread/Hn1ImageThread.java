@@ -5,6 +5,7 @@ import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
 import com.ht.cloud.util.ArrayUtils;
@@ -83,7 +84,7 @@ public class Hn1ImageThread extends Thread {
                         /*去除头部和尾部进行异或加解密*/
                         // log.info("{}###index {} length ===>> {} ",index,startIndex,imageData.length());
                         imageData = imageData.substring(IMAGE_DATA_START.length(), imageData.length() - IMAGE_DATA_END.length());
-                        imageData = CalculateUtil.xor(imageData, 16, XOR_KEY, 16, 16);
+                        imageData = CalculateUtil.xor(imageData, RadixEnum.HEX, XOR_KEY, RadixEnum.HEX, RadixEnum.HEX);
                         imageData = IMAGE_DATA_START.concat(imageData).concat(IMAGE_DATA_END);
                         byte[] dataByte = HexUtil.hexToBytes(imageData);
                         short[] curData = null;

@@ -119,7 +119,7 @@ public class ProtocolParam {
      * @param packageDataSystem 遥测包进制类型
      * @param paramDataConfig   生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, NumberSystemEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, RadixEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
         /* 将BCustomizedParam转换为BParam */
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
@@ -138,7 +138,7 @@ public class ProtocolParam {
      * @param packageDataSystem 遥测包进制类型
      * @param paramDataConfig   生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param, String packageData, NumberSystemEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BParam param, String packageData, RadixEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
         /* 提取rawValue */
         String rawValue;
         Integer paraLen = param.getParaLen();
@@ -228,7 +228,7 @@ public class ProtocolParam {
      * @param param          遥测参数
      * @return 源码值（十六进制）
      */
-    public static String extractRawValue(String data, NumberSystemEnum dataSystemType, BParam param) throws Exception {
+    public static String extractRawValue(String data, RadixEnum dataSystemType, BParam param) throws Exception {
         return extractRawValue(data, dataSystemType, param.getParaLen(), param.getParaOffset(), param.getParaMask());
     }
 
@@ -242,7 +242,7 @@ public class ProtocolParam {
      * @param paraMask       参数掩码值
      * @return 源码值（十六进制）
      */
-    public static String extractRawValue(String data, NumberSystemEnum dataSystemType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
+    public static String extractRawValue(String data, RadixEnum dataSystemType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
         if (paraLen == 0 || StrUtil.isEmpty(paraMask)) {
             throw new RuntimeException(String.format(
                     "paraLen不能为0，且paraMask不能为空！[paraLen:%s，paraMask:%s]",

@@ -9,6 +9,7 @@ import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.bo.ImageConfig;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.handle.thread.Hn1ImageThread;
 import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
 import com.ht.cloud.util.FfmpegUtil;
@@ -242,7 +243,7 @@ public class Hn02ImageProcessor extends ImageProcessor {
             TimeInterval time =  DateUtil.timer();
             String lockKey = ""+compressionChip+"_"+fCacheCount;
             pngLockMap.put(lockKey, 1);
-            String imageData = CalculateUtil.xor(imageHexData, 16, XOR_KEY1, 16, 16);
+            String imageData = CalculateUtil.xor(imageHexData, RadixEnum.HEX, XOR_KEY1, RadixEnum.HEX, RadixEnum.HEX);
             String filePath = String.format(TEMP_PATH_FMT, compressionChip, fCacheCount, "dat");
             FileUtil.writeBytes(HexUtil.hexToBytes(imageData), filePath);
             String mp4Path = filePath.substring(0,filePath.length()-4).concat(".mp4");
@@ -342,7 +343,7 @@ public class Hn02ImageProcessor extends ImageProcessor {
            posList.forEach(pos->{
                String imageData = imageAreaBuff.substring(pos, pos+1024);
                String useXorKey = xorSyncHeader.equals(imageData.substring(0, 8)) ? XOR_KEY1:XOR_KEY2;
-               imageData = CalculateUtil.xor(imageData, 16, useXorKey, 16, 16);
+               imageData = CalculateUtil.xor(imageData, RadixEnum.HEX, useXorKey, RadixEnum.HEX, RadixEnum.HEX);
                int endPos = imageData.indexOf(imageEndHeader);
                if(endPos > -1) {
                    jpgData.append(imageData, 0, endPos + imageEndHeader.length());

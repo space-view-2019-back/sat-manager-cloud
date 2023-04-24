@@ -7,7 +7,7 @@ import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.NumberSystemEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.DateUtil;
@@ -127,7 +127,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                                 this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
-                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, NumberSystemEnum.BIN, paramDataConfig);
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, RadixEnum.BIN, paramDataConfig);
                         BParamData paramData = protocolParam.unpack();
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.isDelayed) {
@@ -162,9 +162,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /* 获取星时参数解析规则 */
         BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode);
-        String second = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, secondParam);
+        String second = ProtocolParam.extractRawValue(this.packageData, RadixEnum.BIN, secondParam);
         BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode);
-        String millisecond = ProtocolParam.extractRawValue(this.packageData, NumberSystemEnum.BIN, millisecondParam);
+        String millisecond = ProtocolParam.extractRawValue(this.packageData, RadixEnum.BIN, millisecondParam);
         /* 获取当前星时 */
         LocalDateTime satelliteTime = baseTime
                 .plusSeconds(Long.parseLong(second, 16))
