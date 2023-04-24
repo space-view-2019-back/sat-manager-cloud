@@ -10,9 +10,9 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.Setter;
@@ -113,7 +113,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         pkgData.setSatelliteTime(satelliteTime);
 
         /* 需要解析参数时，再进行解析 */
-        if(parseConfig.isParseParam()){
+        if (parseConfig.isParseParam()) {
             /* 遥测包各参数解析 */
             int bParamListLength = params.size();
             List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
@@ -132,7 +132,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.isDelayed) {
                                 // 仅缓存实遥数据
-                                CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                                TelemetryCacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
                             }
                             paramDataList.add(paramData);
                         }

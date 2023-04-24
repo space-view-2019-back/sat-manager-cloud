@@ -58,16 +58,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
 
     /**
-     * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
-     */
-    public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
-
-    /**
-     * 去重所用遥测帧过期时间
-     */
-    public static final String STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME = "SMC:TELEMETRY:CACHE:FRAMEEXPIRETIME";
-
-    /**
      * 自定义遥测参数缓存
      * field-satelliteId value-customizedParams
      */

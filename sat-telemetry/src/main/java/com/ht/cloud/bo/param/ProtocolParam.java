@@ -185,7 +185,7 @@ public class ProtocolParam {
             Double rawValueDetail, paramValue;
             String paramValueDetail;
             /* 先拿历史缓存 */
-            ParamProcessCache paramProcessCache = CacheUtil.getParamProcessCache(paramId, rawValue);
+            ParamProcessCache paramProcessCache = TelemetryCacheUtil.getParamProcessCache(paramId, rawValue);
             if (ObjectUtil.isNotNull(paramProcessCache)) {
                 paramValue = paramProcessCache.getParamValue();
                 paramValueDetail = paramProcessCache.getParamValueDetail();
@@ -196,7 +196,7 @@ public class ProtocolParam {
                 paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
                 /* 工程值格式化 */
                 paramValueDetail = getParamValueDetail(this.param, paramValue);
-                CacheUtil.putParamProcessCache(paramId, rawValue, paramValue, paramValueDetail);
+                TelemetryCacheUtil.putParamProcessCache(paramId, rawValue, paramValue, paramValueDetail);
             }
             /* 构建BParamData对象 */
             TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();

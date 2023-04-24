@@ -22,10 +22,10 @@ import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -38,10 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
-import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -887,7 +885,7 @@ public class ParamDataController {
                 paramDatas.add(paramData);
 
                 /* 缓存数据 */
-                CacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
+                TelemetryCacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
 
             } catch (Exception e) {
                 e.printStackTrace();

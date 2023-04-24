@@ -137,7 +137,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.delayFlag) {
                                 // 仅缓存实遥数据
-                                CacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                                TelemetryCacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
                             }
                             paramDataList.add(paramData);
                         }

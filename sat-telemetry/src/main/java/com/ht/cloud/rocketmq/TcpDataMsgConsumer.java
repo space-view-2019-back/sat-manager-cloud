@@ -44,8 +44,8 @@ public class TcpDataMsgConsumer {
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
         consumer.setConsumeThreadMin(1); // 最小消费线程数
         consumer.setConsumeThreadMax(1); // 最大消费线程数
+        consumer.setPullThresholdForTopic(-1); // 拉消息本地队列缓存消息最大数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
-        consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, "*");
         consumer.setMessageListener((MessageListenerConcurrently) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
@@ -66,7 +66,7 @@ public class TcpDataMsgConsumer {
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
-                    log.error(e.getMessage(),e);
+                    log.error(e.getMessage(), e);
                     /* 记录解析异常日志 */
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);

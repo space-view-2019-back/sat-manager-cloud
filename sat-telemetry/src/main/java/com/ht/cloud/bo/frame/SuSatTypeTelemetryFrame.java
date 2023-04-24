@@ -11,7 +11,6 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
@@ -26,12 +25,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -198,7 +193,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public void decrypt() {
         /* SuSatTypeTelemetry解密方法为双字节异或 */
         String xorKey = (String) this.satellite.getTelemetryParseConfig("异或码(hex)", String.class);
-        this.decryptedData = CalculateUtil.doubleByteXorForBin(this.encryptedData, xorKey);
+        this.decryptedData = CalculateUtil.xor(this.encryptedData, 2, xorKey, 16, 2);
     }
 
     public boolean verify() {
@@ -440,7 +435,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 try {
                     BPackageData unpackedData = pkg.unpack(frameInsertTime);
                     /* 空包直接丢了 */
-                    if(ObjectUtil.isNotNull(unpackedData)){
+                    if (ObjectUtil.isNotNull(unpackedData)) {
                         if (delayed) {
                             delayedPackageDataList.add(unpackedData);
                         } else {

@@ -2,9 +2,7 @@ package com.ht.cloud.vo;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.LocalDateTime;
 
@@ -17,7 +15,9 @@ import java.time.LocalDateTime;
 
 @Getter
 @Setter
+@Builder
 @NoArgsConstructor
+@AllArgsConstructor
 public class TelemetryParseConfig {
 
     /**
@@ -52,7 +52,7 @@ public class TelemetryParseConfig {
     private Boolean skipDelayedPackage = false;
 
     /**
-     *  是否解析参数
+     * 是否解析参数
      */
     private boolean parseParam = true;
 

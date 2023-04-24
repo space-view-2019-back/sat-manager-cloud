@@ -68,6 +68,8 @@
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.3.1</aviator.version>
         <caffeine.version>2.9.3</caffeine.version>
+        <jmh.version>1.36</jmh.version>
+        <commons-math3.version>3.6.1</commons-math3.version>
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
     </properties>
 
@@ -181,6 +183,18 @@
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
             <version>${caffeine.version}</version>
+        </dependency>
+        <!-- JMH基准测试 -->
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-core</artifactId>
+            <version>${jmh.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-generator-annprocess</artifactId>
+            <version>${jmh.version}</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 

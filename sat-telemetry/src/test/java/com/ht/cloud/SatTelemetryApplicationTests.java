@@ -5,10 +5,6 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.orbit.GPSData;
-import com.ht.cloud.bo.orbit.OrbitElement;
-import com.ht.cloud.bo.orbit.OrbitParam;
-import com.ht.cloud.bo.orekit.TLE;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -30,13 +26,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -78,65 +74,25 @@ public class SatTelemetryApplicationTests {
     @Autowired
     private IBSatelliteService satelliteService;
 
-    @Autowired
-    private IBTleService tleService;
-
     @Test
-    public void getLatestTLE() {
-        BTle latest = tleService.getLatest(19L, DateUtil.toLocalDateTime("2023-01-09 13:20:27"));
-    }
-
-    @Test
-    public void calcA() throws Exception {
-        OrekitUtil.configureOrekit();
-        Long satelliteId = 18L;
-        TLE tle = new TLE(
-                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
-                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
-        );
-        double zd063 = 6864281;
-        // Float zd063 = CacheUtil.getParamValueStrictly(satelliteId, "ZD063").floatValue();
-        double revsPerDay = tle.getRevsPerDay();
-        Double a = Math.abs((zd063 / 1000) - (42241.097730 / Math.pow(revsPerDay, 2.0 / 3.0)));
-        System.out.println(a);
-    }
-
-    @Test
-    public void calcU() throws Exception {
-        Long satelliteId = 18L;
-        TLE tle = new TLE(
-                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
-                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
-        );
-
-        double epoch = tle.getEpoch();
-        double perigeeArgumentDeg = tle.getPerigeeArgumentDeg();
-        double meanAnomalyDeg = tle.getMeanAnomalyDeg();
-        double revsPerDay = tle.getRevsPerDay();
-
-        double zd062 = 287.5290;
-        double yy001 = 191696450;
-        double yy002 = 469.0f;
-        Double u = Math.abs(zd062 - (perigeeArgumentDeg + meanAnomalyDeg + (revsPerDay / 240.0) * (yy001 + (yy002 / 1000) - 86400 * (2190 + epoch))) % 360);
-    }
-
-    @Test
-    public void calcΩ() throws Exception {
-        Long satelliteId = 18L;
-        TLE tle = new TLE(
-                "1 55137U 23003E   23028.54861297  .00022004  00000+0  97039-3 0  9994",
-                "2 55137  97.2709 117.9787 0013050 224.5824 265.4639 15.21721219  2933"
-        );
-
-        double zd059 = 117.8540;
-        double yy001 = 191684386;
-        double yy002 = 469;
-
-        double epoch = tle.getEpoch();
-        double iDeg = tle.getIDeg();
-        double raanDeg = tle.getRaanDeg();
-        Double revsPerDay = tle.getRevsPerDay();
-        Double Ω = Math.abs(zd059 - raanDeg + 0.013336763 * Math.pow(revsPerDay, 7.0 / 3) * ((yy001 + yy002 / 1000) / 86400 - 2190 - epoch) * Math.cos(Math.PI * iDeg / 180));
+    public void produceData() throws Exception {
+        AtomicLong count = new AtomicLong();
+        while (true) {
+            String frame = "1ACFFC1D76980735B4C703551202F20006001300C2000600C72508D30DD608D57E9409D709D709D70DD609637BCF09D608C009D608D61CD608D608D608D609D71917CED73210A1D749D7491B3B6509D7092809D709F72977A97729D709F789578957895789576FD709D709D709D709D709D7E89B9648964896489648A9D709D709D72917CED71B280ED14FD609D709D728D709D709D7D8DE00BB09C4C9B4099900E500F509EF09CF0994015C09DB0170017E0FB00FB8016709DD0BF309DD09DD09DD0AD6092909DA09DA00B609DC09DC09DC01DE018A018A01B60E5F0EDD0F560F5109DA09CF09DAEA4728D709F909D72A176AD71AD702D0FFD609D709D709D709D709D709D709D709D7A41738D732FF2ABFAF74AB75944996D709D70975AB7909F701D20CD008A83CEC58D7087909D701D20CD73E8B2FD709CE17D609C209D608D61DD608D608EA57BF2ED70D176AD73BD609D709D709D709D709D709D709D707D791E609D709D709D777D50BB108ABF540096609D709D709D7004C0C25FB8B09D409D709CEC91109D809D709C709DA09D709D709D709D729E709CFC91109D809D709C709DB09D709D709D709D729E70DCEF0D709D809D709D71A5704C21DD70E8309D729670DE7F0F709C60EE2E4F70A8213D5FBD709D712D7CBCF04D70DC7F0F709EC2970AC971997E5F509D709D7F6D709D789D7895789D709D709D7FAB2";
+            FramePlayBackConfig config = new FramePlayBackConfig();
+            TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                    .telemetryPlanId(1514840777177522177L)
+                    .healthCheck(false)
+                    .pushByWebsocket(false)
+                    .correctSatelliteTime(false)
+                    .skipDelayedPackage(false)
+                    .build();
+            config.setSatelliteId(18L);
+            config.setHexData(frame);
+            config.setParseConfig(parseConfig);
+            telemetryFrameController.playBackByString(config);
+            log.info("===============================解析到第{}帧===============================", count.incrementAndGet());
+        }
     }
 
     @Test
@@ -214,67 +170,6 @@ public class SatTelemetryApplicationTests {
         }
     }
 
-    public static void main(String[] args) {
-        /* 以下基准时间和参数均为QX-1的 */
-        LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = DateUtil.toLocalDateTime("2022-06-15 10:20:27").minusHours(8); // 星时UTC
-        double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
-        Float[] Qbi = new Float[]{0.7204f, 0.4361f, -0.3465f, 0.4130f}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        Float[] gpsR = new Float[]{-3610633.3000f, 4822004.8000f, 3277614.3000f}; // YS003-YS005
-        Float[] gpsV = new Float[]{-915.3090f, 3838.9560f, -6616.0220f}; // YS006-YS008
-
-        /* 计算各种儒略日 */
-        final double dT_UTCTAI = 37;
-        double JdTDB = OrbitDateUtil.toJDTDB(satelliteTime, dT_UTCTAI);
-        final double dT = 0.591162;
-        double JdUT1 = OrbitDateUtil.toJDUT1(satelliteTime, dT);
-        double JC = OrbitDateUtil.getJC(satelliteTime, dT_UTCTAI);
-
-        /* 计算格林尼治平恒星时(h) */
-        Double dGMST = OrbitUtil.GMST(JdUT1, JC);
-
-        /* 计算J2000到ECF的旋转四元数，获取qQEI */
-        Float[] qQEI = new Float[4];
-        OrbitUtil.J20002ECF(JdTDB, dGMST, qQEI);
-
-        /* GPS数据转换，获取Ri、Vi和OE */
-        // 构建GPSData
-        GPSData gpsData = new GPSData();
-        gpsData.setR(gpsR);
-        gpsData.setV(gpsV);
-        gpsData.setBFlagValid(true);
-        gpsData.setGPSTime(gpsTime);  // YS001的值，绝对定位时间整秒
-        // 进行GPS数据转换
-        Float[] Ri = new Float[3];
-        Float[] Vi = new Float[3];
-        OrbitElement OE_GPS = new OrbitElement();
-        OrbitParam OrbPram_GPS = new OrbitParam();
-        OrbitUtil.GPSConversion(gpsData, true, qQEI, Ri, Vi, null, OE_GPS, OrbPram_GPS);
-
-        /* 计算轨道系相对惯性系的姿态四元素Qoi */
-        // 获取Qoi
-        Float[] h = new Float[3];
-        Float[] Qoi = new Float[4];
-        OrbitUtil.OrbFrame(OE_GPS, null, Ri, Vi, h, Qoi, null);
-
-        /* 计算Qoi和闭环使用四元数Qbi(ZA031~ZA034)的误差四元数Qerr */
-        Float[] Qerr = new Float[4];
-        OrbitMathUtil.QConjProd(Qoi, Qbi, Qerr);
-
-        /* 误差四元数Qerr转三轴欧拉角 */
-        Float[][] pMtx = OrbitMathUtil.Q2C(Qerr);
-        Float[] EU = new Float[3];
-        OrbitMathUtil.C2Eu321(pMtx, EU);
-
-        /* 结果输出 */
-        System.out.println("Qbi：" + Arrays.toString(Qbi));
-        System.out.println("Rg：" + Arrays.toString(gpsR));
-        System.out.println("Vg：" + Arrays.toString(gpsV));
-        System.out.println("QOI：" + Arrays.toString(Qoi));
-        System.out.println("Qerr：" + Arrays.toString(Qerr));
-        System.out.println("EU：" + Arrays.toString(EU));
-    }
-
     @Test
     public void testA() throws IllegalAccessException, NoSuchMethodException {
         // Double aDouble = AviatorUtil.executeDouble(1L, "$.param('xs012')");
@@ -338,12 +233,12 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
-        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTime.now(),
-                false, false, true, false);
-        config.setSatelliteId(16L);
-        config.setFilePath("E:\\test_data\\YT(1)\\" +"YT-A.dat");
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1645697210588700673L, LocalDateTime.now(),
+                false, false, false, false);
+        config.setSatelliteId(18L);
+        config.setFilePath("E:\\canTelemetryFrame_1612657622295646208_20230110110700_01.dat");
         config.setParseConfig(parseConfig);
-        config.setInterval(200);
+        config.setInterval(0);
         telemetryFrameController.playBackByDat(config);
         JacksonUtil.toJsonString(config);
     }
@@ -365,7 +260,7 @@ public class SatTelemetryApplicationTests {
     public void testQueryFrame() {
         LocalDateTime start = DateUtil.toLocalDateTime("2021-10-14 19:03:53", "yyyy-MM-dd HH:mm:ss");
         LocalDateTime end = DateUtil.toLocalDateTime("2021-10-15 19:03:53", "yyyy-MM-dd HH:mm:ss");
-        List<BFrameData> query = tdFrameDataService.query(8L,null, 2, start, end);
+        List<BFrameData> query = tdFrameDataService.query(8L, null, 2, start, end);
         log.info(query.toString());
     }
 
