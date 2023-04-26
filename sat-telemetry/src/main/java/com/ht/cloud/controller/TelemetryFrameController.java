@@ -17,7 +17,6 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -303,7 +302,7 @@ public class TelemetryFrameController {
         /* 遥测解析 */
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, insertTime
                 , needCorrectTime, needHealthCheck, needPushByWebSocket, skipDelayedPackage);
-        telemetryParseConfig.setParseParam(parseConfig.isParseParam());
+        telemetryParseConfig.setParseParam(parseConfig.getParseParam());
         for (String telemetryFrame : telemetryFrameList) {
             TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
             try {

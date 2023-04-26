@@ -2,7 +2,6 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -13,11 +12,9 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -125,72 +122,70 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     }
 
     @Override
-    public List<BParamData> getParamDataFromPackage(List<BParamData> paramDataList,Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
-        Map<Long,BParam> paramMap = paramService.lambdaQuery().in(BParam::getId,paramIds).eq(BParam::getSatelliteId,satelliteId).list().stream().collect(Collectors.toMap(BParam::getId,e->e));
-        if(CollectionUtil.isEmpty(paramMap)){
+    public List<BParamData> getParamDataFromPackage(List<BParamData> paramDataList, Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
+        Map<Long, BParam> paramMap = paramService.lambdaQuery().in(BParam::getId, paramIds).eq(BParam::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BParam::getId, e -> e));
+        if (CollectionUtil.isEmpty(paramMap)) {
             return paramDataList;
         }
         List<BParam> paramList = paramMap.values().stream().collect(Collectors.toList());
-        Map<Long,Long> paramPkgIdMap = paramList.stream().collect(Collectors.toMap(BParam::getId,BParam::getPkgId));
-        Boolean queryDelayFlag= null;
-        if(delayFlag != 1){
+        Map<Long, Long> paramPkgIdMap = paramList.stream().collect(Collectors.toMap(BParam::getId, BParam::getPkgId));
+        Boolean queryDelayFlag = null;
+        if (delayFlag != 1) {
             queryDelayFlag = delayFlag == 3;
         }
         Set<Long> packageIdSet = paramPkgIdMap.values().stream().collect(Collectors.toSet());
 
-        if(CollectionUtil.isNotEmpty(paramDataList)){
+        if (CollectionUtil.isNotEmpty(paramDataList)) {
             //校验是否数据齐全
-            Map<Long,Long> packageCount = packageDataService.getPackageListLength(satelliteId,packageIdSet,timeType,queryDelayFlag,startTime,endTime);
-            Map<Long,AtomicLong> checkFrameCountSize = new HashMap<>();
-            paramDataList.stream().forEach(item->{
-                AtomicLong paramCount =  checkFrameCountSize.getOrDefault(item.getParamId(),new AtomicLong(0));
+            Map<Long, Long> packageCount = packageDataService.getPackageListLength(satelliteId, packageIdSet, timeType, queryDelayFlag, startTime, endTime);
+            Map<Long, AtomicLong> checkFrameCountSize = new HashMap<>();
+            paramDataList.stream().forEach(item -> {
+                AtomicLong paramCount = checkFrameCountSize.getOrDefault(item.getParamId(), new AtomicLong(0));
                 paramCount.getAndIncrement();
-                checkFrameCountSize.put(item.getParamId(),paramCount);
+                checkFrameCountSize.put(item.getParamId(), paramCount);
             });
-            checkFrameCountSize.forEach((paramId,paramSize)->{
-                Long pkgSize =  packageCount.get(paramPkgIdMap.get(paramId));
+            checkFrameCountSize.forEach((paramId, paramSize) -> {
+                Long pkgSize = packageCount.get(paramPkgIdMap.get(paramId));
                 /*  数量一致，不需要特殊处理 */
-                if(ObjectUtil.isNotNull(pkgSize) && paramSize.get() >= pkgSize.longValue()){
+                if (ObjectUtil.isNotNull(pkgSize) && paramSize.get() >= pkgSize.longValue()) {
                     paramPkgIdMap.remove(paramId);
                 }
             });
         }
         /* 数量足够，和包数目一致，不需要再解析一遍 */
-        if(CollectionUtil.isEmpty(paramPkgIdMap)){
-            return  paramDataList;
+        if (CollectionUtil.isEmpty(paramPkgIdMap)) {
+            return paramDataList;
         }
         packageIdSet = paramPkgIdMap.values().stream().collect(Collectors.toSet());
-        List<BPackageData> packageDataList = packageDataService.getPackageList(satelliteId,packageIdSet,timeType,queryDelayFlag,startTime,endTime);
-        if(CollectionUtil.isEmpty(packageDataList)){
-            return  paramDataList;
+        List<BPackageData> packageDataList = packageDataService.getPackageList(satelliteId, packageIdSet, timeType, queryDelayFlag, startTime, endTime);
+        if (CollectionUtil.isEmpty(packageDataList)) {
+            return paramDataList;
         }
-        Map<Long,List<BPackageData>> packageGroupMap =  packageDataList.stream().collect(Collectors.groupingBy(BPackageData::getPackageId));
-        Map<BParam,List<BPackageData>> paramDataGroupMap = new HashMap<>();
+        Map<Long, List<BPackageData>> packageGroupMap = packageDataList.stream().collect(Collectors.groupingBy(BPackageData::getPackageId));
+        Map<BParam, List<BPackageData>> paramDataGroupMap = new HashMap<>();
         /* 追加到MaP里面 */
-        paramList.stream().filter(item->paramPkgIdMap.containsKey(item.getId())).forEach(bParam -> {
-            paramDataGroupMap.put(bParam,packageGroupMap.get(bParam.getPkgId()));
+        paramList.stream().filter(item -> paramPkgIdMap.containsKey(item.getId())).forEach(bParam -> {
+            paramDataGroupMap.put(bParam, packageGroupMap.get(bParam.getPkgId()));
         });
         BSatellite satellite = satelliteService.getById(satelliteId);
-        return getParamData(packageDataList.size(), satellite,paramDataGroupMap,startTime,endTime);
+        return getParamData(packageDataList.size(), satellite, paramDataGroupMap, startTime, endTime);
     }
 
 
-
-    private List<BParamData> getParamData(int size, BSatellite satellite, Map<BParam,List<BPackageData>> paramGroupMap,LocalDateTime startTime, LocalDateTime endTime) {
-        TimeInterval timer = DateUtil.timer();
-        Set<BParam> pramsList  = paramGroupMap.keySet();
+    private List<BParamData> getParamData(int size, BSatellite satellite, Map<BParam, List<BPackageData>> paramGroupMap, LocalDateTime startTime, LocalDateTime endTime) {
+        Set<BParam> params = paramGroupMap.keySet();
         /* 遥测包各参数解析 */
-        int bParamListLength = pramsList.size();
+        int bParamListLength = params.size();
         // 提取一些参数解析公共配置
         TelemetryParseConfig parseConfig = new TelemetryParseConfig();
         List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch paramLatch = new CountDownLatch(bParamListLength);
         SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
         LocalDateTime now = LocalDateTime.now();
-        for (BParam bParam :pramsList){
-            List<BPackageData> packageDataList = paramGroupMap.get(bParam);
+        for (BParam param : params) {
+            List<BPackageData> packageDataList = paramGroupMap.get(param);
             /* 可能没有对应的包数据 */
-            if(CollectionUtil.isEmpty(packageDataList)){
+            if (CollectionUtil.isEmpty(packageDataList)) {
                 paramLatch.countDown();
                 continue;
             }
@@ -199,14 +194,14 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
             ProtocolParam.ParamDataConfig normalParamDataConfig = new ProtocolParam.ParamDataConfig(false, now, parseConfig, saveDataSource);
             //每个参数起一个线程
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                 //每200个包再起一个线程
+                //每200个包再起一个线程
                 int splitSize = splitList.size();
                 CountDownLatch packageLatch = new CountDownLatch(splitSize);
                 for (List<BPackageData> splitPackageDataList : splitList) {
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
-                        for(BPackageData packageData:splitPackageDataList){
+                        for (BPackageData packageData : splitPackageDataList) {
                             try {
-                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), RadixEnum.BIN, packageData.getDelayFlag() ? delayParamDataConfig : normalParamDataConfig);
+                                ProtocolParam protocolParam = ProtocolParam.make(satellite, param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, packageData.getPackageData(), packageData.getDelayFlag() ? delayParamDataConfig : normalParamDataConfig);
                                 BParamData paramData = protocolParam.unpack();
                                 if (ObjectUtil.isNotNull(paramData)) {
                                     paramDataList.add(paramData);
@@ -215,7 +210,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                                     paramData.setTaskId(packageData.getTaskId());
                                 }
                             } catch (Exception e) {
-                                log.error(String.format("%s包中参数%s解析异常", satellite.getCnName(), bParam.getParaCode()), e);
+                                log.error(String.format("%s包中参数%s解析异常", satellite.getCnName(), param.getParaCode()), e);
                             }
                         }
                         packageLatch.countDown();
@@ -234,10 +229,10 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         } catch (Exception e) {
 
         }
-        log.info("推送{}包解析数据入库 {} # {}",size, LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            List<String> jsonList = paramDataList.stream().map(item-> JacksonUtil.toJsonString(item)).collect(Collectors.toList());
-            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, jsonList.toArray() );
+        log.info("推送{}包解析数据入库 {} # {}", size, LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            List<String> jsonList = paramDataList.stream().map(item -> JacksonUtil.toJsonString(item)).collect(Collectors.toList());
+            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, jsonList.toArray());
         });
         return paramDataList;
     }

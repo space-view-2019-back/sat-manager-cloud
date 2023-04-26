@@ -7,7 +7,6 @@ import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.DateUtil;
@@ -113,7 +112,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         pkgData.setSatelliteTime(satelliteTime);
 
         /* 需要解析参数时，再进行解析 */
-        if (parseConfig.isParseParam()) {
+        if (parseConfig.getParseParam()) {
             /* 遥测包各参数解析 */
             int bParamListLength = params.size();
             List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
@@ -122,22 +121,22 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             for (int i = 0; i < bParamListLength; i++) {
                 int finalI = i;
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    BParam bParam = params.get(finalI);
+                    BParam param = params.get(finalI);
                     try {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                                 this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
-                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, this.packageData, RadixEnum.BIN, paramDataConfig);
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.packageData, paramDataConfig);
                         BParamData paramData = protocolParam.unpack();
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.isDelayed) {
                                 // 仅缓存实遥数据
-                                TelemetryCacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                                TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
                             }
                             paramDataList.add(paramData);
                         }
                     } catch (Exception e) {
-                        log.error(String.format("%s中参数%s解析异常", satelliteCnName, bParam.getParaCode()), e);
+                        log.error(String.format("%s中参数%s解析异常", satelliteCnName, param.getParaCode()), e);
                     } finally {
                         latch.countDown();
                     }
@@ -162,9 +161,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /* 获取星时参数解析规则 */
         BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode);
-        String second = ProtocolParam.extractRawValue(this.packageData, RadixEnum.BIN, secondParam);
+        String second = ProtocolParam.extractRawValue(this.packageData, secondParam);
         BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode);
-        String millisecond = ProtocolParam.extractRawValue(this.packageData, RadixEnum.BIN, millisecondParam);
+        String millisecond = ProtocolParam.extractRawValue(this.packageData, millisecondParam);
         /* 获取当前星时 */
         LocalDateTime satelliteTime = baseTime
                 .plusSeconds(Long.parseLong(second, 16))

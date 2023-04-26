@@ -234,7 +234,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     public Boolean checkContinuous() {
-        this.frameCount = Integer.parseInt(this.frameCountBin, 2);
+        this.frameCount = HexUtil.toIntDec(this.frameCountBin, RadixEnum.BIN);
         /* 获取上一帧数据 */
         Object preFrameJson = super.getTelemetryFrame(this.satelliteId);
         if (preFrameJson == null || StrUtil.isEmpty(preFrameJson.toString())) {
@@ -264,7 +264,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             }
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
-        int packageHeaderIndexDec = Integer.parseInt(this.packageHeaderIndex, 2);// 当前帧起始包index
+        int packageHeaderIndexDec = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.BIN);// 当前帧起始包index
         this.allPackageData = this.decryptedData.substring(packageHeaderIndexDec << 3);
     }
 
@@ -314,7 +314,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             pkg.setPackageCount(pkgMatcher.group(6));
             String packageLen = pkgMatcher.group(7);
             pkg.setPackageLen(packageLen);
-            int packageDataBinLen = (Integer.parseInt(packageLen, 2) + 1) << 3;
+            int packageDataBinLen = (HexUtil.toIntDec(packageLen, RadixEnum.BIN) + 1) << 3;
             String packageData = StrUtil.subWithLength(this.allPackageData, this.packageHeaderLength, packageDataBinLen);
             pkg.setPackageData(packageData);
             /* 判断当前遥测包类型 */

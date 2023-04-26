@@ -34,6 +34,7 @@ public class TelemetryCacheUtil extends CacheUtil {
      * 遥测参数解析映射存储
      * key-参数id
      * value-CaffeineCache<rawValue,ParamProcessCache>
+     * 单星内存占用约50MB
      */
     private static Cache<Long, Cache<String, ParamProcessCache>> paramIdCaffeineCacheMap = Caffeine.newBuilder().build();
 

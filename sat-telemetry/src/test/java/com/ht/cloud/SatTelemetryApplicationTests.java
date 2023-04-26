@@ -1,6 +1,7 @@
 package com.ht.cloud;
 
 import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.HealthCheckMessageBO;
@@ -31,6 +32,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -75,6 +79,61 @@ public class SatTelemetryApplicationTests {
     private IBSatelliteService satelliteService;
 
     @Test
+    public void fixBParam() throws InterruptedException {
+        ExecutorService executorService = Executors.newFixedThreadPool(20);
+        List<BParam> params = paramService.lambdaQuery().eq(BParam::getSatelliteId, 18L).list();
+
+        AtomicLong count = new AtomicLong(1);
+        int paramNum = params.size();
+        CountDownLatch countDownLatch = new CountDownLatch(paramNum);
+        params.forEach(param -> {
+            executorService.execute(() -> {
+                Integer paraOffset = param.getParaOffset();
+                Integer paraLen = param.getParaLen();
+                // log.info("====当前进度{}/{}", count.getAndIncrement(), paramNum);
+                if (ObjectUtil.isNull(param.getParaMask())) {
+                    countDownLatch.countDown();
+                    return;
+                }
+
+                String paraMask = param.getParaMask().replace("0x", "");
+                if (paraOffset < 0 || paraLen <= 0 || StrUtil.isEmpty(paraMask)) {
+                    countDownLatch.countDown();
+                    return;
+                }
+
+                /* 校验paraMask长度 */
+                boolean errorMask = false;
+                int rawValueHexLen = param.getParaLen() << 1;
+                if (paraMask.length() != rawValueHexLen) {
+                    log.info("{}", param.getParaCode());
+                    errorMask = true;
+                    paraMask = StrUtil.padPre(paraMask, rawValueHexLen, '0');
+                }
+
+                /* 计算位起始与结束地址 */
+                int bitStart = paraOffset << 3;
+                int bitEnd = paraOffset << 3;
+
+                String markBin = HexUtil.hex2Bin(paraMask);
+                bitStart += markBin.indexOf("1");
+                bitEnd += (markBin.lastIndexOf("1") + 1);
+
+
+                paramService.lambdaUpdate()
+                        .eq(BParam::getId, param.getId())
+                        .set(BParam::getRawValueHexLen, rawValueHexLen)
+                        .set(BParam::getBitStart, bitStart)
+                        .set(BParam::getBitEnd, bitEnd)
+                        .set(errorMask, BParam::getParaMask, "0x" + paraMask)
+                        .update();
+                countDownLatch.countDown();
+            });
+        });
+        countDownLatch.await();
+    }
+
+    @Test
     public void produceData() throws Exception {
         AtomicLong count = new AtomicLong();
         while (true) {
@@ -86,6 +145,7 @@ public class SatTelemetryApplicationTests {
                     .pushByWebsocket(false)
                     .correctSatelliteTime(false)
                     .skipDelayedPackage(false)
+                    .parseParam(true)
                     .build();
             config.setSatelliteId(18L);
             config.setHexData(frame);
@@ -110,7 +170,7 @@ public class SatTelemetryApplicationTests {
                 SaveDataSource.POSTGRE_SQL
         );
 
-        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, "B5", paramDataConfig);
+        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, ProtocolParam.DataTypeEnum.RAW_VALUE, "B5", paramDataConfig);
         BParamData paramData = protocolParam.unpack();
         System.out.println();
 

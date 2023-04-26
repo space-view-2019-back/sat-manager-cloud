@@ -54,7 +54,7 @@ public class TelemetryParseConfig {
     /**
      * 是否解析参数
      */
-    private boolean parseParam = true;
+    private Boolean parseParam = true;
 
     public TelemetryParseConfig(Long telemetryPlanId, LocalDateTime frameInsertTime) {
         this.telemetryPlanId = telemetryPlanId;

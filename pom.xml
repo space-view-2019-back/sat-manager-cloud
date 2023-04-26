@@ -56,7 +56,6 @@
         <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
         <rocketmq.version>2.2.0</rocketmq.version>
         <rocketmq-client.version>4.8.0</rocketmq-client.version>
-        <logstash-logback-encoder.version>6.1</logstash-logback-encoder.version>
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
@@ -250,12 +249,6 @@
                 <groupId>com.alibaba</groupId>
                 <artifactId>druid-spring-boot-starter</artifactId>
                 <version>${druid.version}</version>
-            </dependency>
-            <!-- logstash-logback-encoder -->
-            <dependency>
-                <groupId>net.logstash.logback</groupId>
-                <artifactId>logstash-logback-encoder</artifactId>
-                <version>${logstash-logback-encoder.version}</version>
             </dependency>
             <!-- TDengine Driver-->
             <dependency>

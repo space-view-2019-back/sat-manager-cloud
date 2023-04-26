@@ -8,7 +8,6 @@ import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
@@ -115,7 +114,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         pkgData.setSatelliteTime(this.satelliteTime);
 
         /* 需要解析参数时，再进行解析 */
-        if(parseConfig.isParseParam()){
+        if (parseConfig.getParseParam()) {
             /* 遥测包各参数解析 */
             int bParamListLength = params.size();
             List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
@@ -126,23 +125,23 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
             for (int i = 0; i < bParamListLength; i++) {
                 int finalI = i;
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    BParam bParam = params.get(finalI);
+                    BParam param = params.get(finalI);
                     try {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                                 this.delayFlag, satelliteTime, parseConfig, saveDataSource);
 
-                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), bParam, dataBin, RadixEnum.BIN, paramDataConfig);
+                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, dataBin, paramDataConfig);
                         BParamData paramData = protocolParam.unpack();
 
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.delayFlag) {
                                 // 仅缓存实遥数据
-                                TelemetryCacheUtil.cacheParamData(satelliteId, bParam.getId(), paramData);
+                                TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
                             }
                             paramDataList.add(paramData);
                         }
                     } catch (Exception e) {
-                        log.error(String.format("[%s]中参数[%s]解析异常", satelliteCnName, bParam.getParaCode()), e);
+                        log.error(String.format("[%s]中参数[%s]解析异常", satelliteCnName, param.getParaCode()), e);
                     } finally {
                         latch.countDown();
                     }

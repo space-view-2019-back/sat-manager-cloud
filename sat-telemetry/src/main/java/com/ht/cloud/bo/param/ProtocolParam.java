@@ -1,6 +1,9 @@
 package com.ht.cloud.bo.param;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -91,40 +94,17 @@ public class ProtocolParam {
      * 构建根据解析协议解析的遥测参数对象
      *
      * @param satellite       对应卫星
-     * @param param           遥测参数
-     * @param rawValue        参数源码值（hex）
+     * @param customizedParam 用户自定义解析参数
+     * @param dataTypeEnum    数据类型（支持源码值与遥测包数据）
+     * @param packageData     遥测包数据
      * @param paramDataConfig 生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param, String rawValue, ParamDataConfig paramDataConfig) throws Exception {
-        /* 构造ProtocolParam */
-        ProtocolParam protocolParam = new ProtocolParam();
-        protocolParam.setRawValue(rawValue);
-        protocolParam.setParaValueType(param.getParaValueType());
-        protocolParam.setRawValueType(param.getRawValueType());
-        protocolParam.setProcId(param.getProcId());
-        protocolParam.setProcDesc(param.getProcDesc());
-        protocolParam.setParaUnit(param.getParaUnit());
-        protocolParam.setParam(param);
-        protocolParam.setSatellite(satellite);
-        protocolParam.setParamDataConfig(paramDataConfig);
-        return protocolParam;
-    }
-
-    /**
-     * 构建根据解析协议解析的遥测参数对象
-     *
-     * @param satellite         对应卫星
-     * @param customizedParam   用户自定义解析参数
-     * @param packageData       遥测包数据
-     * @param packageDataSystem 遥测包进制类型
-     * @param paramDataConfig   生成BParamData对象的配置
-     */
-    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, String packageData, RadixEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, DataTypeEnum dataTypeEnum, String packageData, ParamDataConfig paramDataConfig) throws Exception {
         /* 将BCustomizedParam转换为BParam */
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
         /* 构建ProtocolParam */
-        ProtocolParam protocolParam = make(satellite, param, packageData, packageDataSystem, paramDataConfig);
+        ProtocolParam protocolParam = make(satellite, param, DataTypeEnum.PACKAGE_DATA, packageData, paramDataConfig);
         protocolParam.setCustomizedParam(customizedParam);
         return protocolParam;
     }
@@ -132,32 +112,42 @@ public class ProtocolParam {
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
-     * @param satellite         对应卫星
-     * @param packageData       遥测包数据
-     * @param param             遥测参数
-     * @param packageDataSystem 遥测包进制类型
-     * @param paramDataConfig   生成BParamData对象的配置
+     * @param satellite       对应卫星
+     * @param dataTypeEnum    数据类型（支持源码值与遥测包数据）
+     * @param data            遥测包数据（要求rawValue为16进制，packageData为2进制）
+     * @param param           遥测参数
+     * @param paramDataConfig 生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param, String packageData, RadixEnum packageDataSystem, ParamDataConfig paramDataConfig) throws Exception {
-        /* 提取rawValue */
+    public static ProtocolParam make(BSatellite satellite, BParam param, DataTypeEnum dataTypeEnum, String data, ParamDataConfig paramDataConfig) throws Exception {
         String rawValue;
-        Integer paraLen = param.getParaLen();
-        Integer paraOffset = param.getParaOffset();
-        String paraMask = param.getParaMask();
-        try {
-            rawValue = extractRawValue(packageData, packageDataSystem, paraLen, paraOffset, paraMask);
-        } catch (NumberFormatException e) {
-            // 补全报错讯息
-            throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取位置超出遥测包长度！请检查参数规则是否正确！paraLen：[%s],paraOffset：[%s]，paraMask：[%s]",
-                    satellite.getCnName(), param.getParaCode(),
-                    paraLen, paraOffset, paraMask));
-        } catch (Exception e) {
-            // 补全报错讯息
-            throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取异常！paraLen：[%s],paraOffset：[%s]，paraMask：[%s]，原因：[%s]",
-                    satellite.getCnName(), param.getParaCode(),
-                    paraLen, paraOffset, paraMask,
-                    e.getMessage()));
+        switch (dataTypeEnum) {
+            case PACKAGE_DATA:
+                /* 提取rawValue */
+                Integer bitStart = param.getBitStart();
+                Integer bitEnd = param.getBitEnd();
+                Integer rawValueHexLen = param.getRawValueHexLen();
+                try {
+                    rawValue = extractRawValue(data, bitStart, bitEnd, rawValueHexLen);
+                } catch (NumberFormatException e) {
+                    // 补全报错讯息
+                    throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取位置超出遥测包长度！请检查参数规则是否正确！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]",
+                            satellite.getCnName(), param.getParaCode(),
+                            bitStart, bitEnd, rawValueHexLen));
+                } catch (Exception e) {
+                    // 补全报错讯息
+                    throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取异常！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]，原因：[%s]",
+                            satellite.getCnName(), param.getParaCode(),
+                            bitStart, bitEnd, rawValueHexLen,
+                            e.getMessage()));
+                }
+                break;
+            case RAW_VALUE:
+                rawValue = data;
+                break;
+            default:
+                throw new RuntimeException("传入数据类型错误！");
         }
+
         /* 构造ProtocolParam */
         ProtocolParam protocolParam = new ProtocolParam();
         protocolParam.setRawValue(rawValue);
@@ -223,66 +213,25 @@ public class ProtocolParam {
     /**
      * 获取参数二进制源码值
      *
-     * @param data           原始数据
-     * @param dataSystemType 数据进制类型
-     * @param param          遥测参数
+     * @param data  原始数据
+     * @param param 遥测参数配置
      * @return 源码值（十六进制）
      */
-    public static String extractRawValue(String data, RadixEnum dataSystemType, BParam param) throws Exception {
-        return extractRawValue(data, dataSystemType, param.getParaLen(), param.getParaOffset(), param.getParaMask());
+    public static String extractRawValue(String data, BParam param) throws Exception {
+        return HexUtil.toFixedLengthHexString(HexUtil.toLongDec(data.substring(param.getBitStart(), param.getBitEnd()), RadixEnum.BIN), param.getRawValueHexLen());
     }
 
     /**
      * 获取参数二进制源码值
      *
      * @param data           原始数据
-     * @param dataSystemType 数据进制类型
-     * @param paraLen        参数字节长度
-     * @param paraOffset     参数字节偏移量
-     * @param paraMask       参数掩码值
+     * @param bitStart       数据位起始位置
+     * @param bitEnd         数据位结束位置
+     * @param rawValueHexLen 源码值16进制长度
      * @return 源码值（十六进制）
      */
-    public static String extractRawValue(String data, RadixEnum dataSystemType, Integer paraLen, Integer paraOffset, String paraMask) throws Exception {
-        if (paraLen == 0 || StrUtil.isEmpty(paraMask)) {
-            throw new RuntimeException(String.format(
-                    "paraLen不能为0，且paraMask不能为空！[paraLen:%s，paraMask:%s]",
-                    paraLen, paraMask));
-        }
-
-        /* 处理掩码 */
-        paraMask = paraMask.trim().substring(2);// 去掉0x
-        int paraMaskLength = paraMask.length();
-
-        /* 根据值和掩码得出值 */
-        String rawValue;
-        Long rawValueLong = null;
-        switch (dataSystemType) {
-            case BIN:
-                rawValue = StrUtil.subWithLength(data, paraOffset << 3, paraLen << 3);
-                rawValueLong = Long.parseLong(rawValue, 2);
-                break;
-            case HEX:
-                rawValue = StrUtil.subWithLength(data, paraOffset << 1, paraLen << 1);
-                rawValueLong = Long.parseLong(rawValue, 16);
-                break;
-        }
-
-        Long paraMaskLong = Long.parseLong(paraMask, 16);
-        long tempResultLong = rawValueLong & paraMaskLong;
-
-        /* 根据掩码值中末尾0的个数获得源码二进制值所占位 */
-        String paraMaskBinStr = HexUtil.toFixedLengthBinString(paraMaskLong, paraMaskLength << 2);// 掩码值的二进制字符串
-        int valueOffset = 0;
-        for (int j = paraMaskBinStr.length() - 1; j >= 0; j--) {
-            if (paraMaskBinStr.charAt(j) == '0') {
-                valueOffset++;
-            } else {
-                break;
-            }
-        }
-        Long resultLong = tempResultLong >> valueOffset;
-
-        return HexUtil.toFixedLengthHexString(resultLong, paraMaskLength);
+    public static String extractRawValue(String data, Integer bitStart, Integer bitEnd, Integer rawValueHexLen) throws Exception {
+        return HexUtil.toFixedLengthHexString(HexUtil.toLongDec(data.substring(bitStart, bitEnd), RadixEnum.BIN), rawValueHexLen);
     }
 
     /**
@@ -297,7 +246,7 @@ public class ProtocolParam {
 
         /* 如果解析类型是曲线，不管工程值类型基础库中配的是什么，都直接转10进制 */
         if (ProcIdTypeEnum.CURVE == procIdType) {
-            return (double) Long.parseLong(rawValue, 16);
+            return (double) HexUtil.toLongDec(rawValue, RadixEnum.HEX);
         }
 
         String rawValueBin = HexUtil.hex2Bin(rawValue);
@@ -308,7 +257,7 @@ public class ProtocolParam {
                     // 第一位为符号位 截取出来得到最终值
                     char sign = rawValueBin.charAt(0);// 符号位
                     String numStr = rawValueBin.substring(1);// 数值
-                    rawValueDetail = (double) (Integer.parseInt(numStr, 2) * (sign == '0' ? 1 : -1));
+                    rawValueDetail = (double) (HexUtil.toIntDec(numStr, RadixEnum.BIN) * (sign == '0' ? 1 : -1));
                 } else { // 双精度
                     // 转为double
                     rawValueDetail = HexUtil.radixStr2Double(rawValueBin, 2);
@@ -318,7 +267,7 @@ public class ProtocolParam {
                 /* 浮点数可能用于的处理方法为 浮点、曲线、温度 */
                 if (ProcIdTypeEnum.TEMPERATURE == procIdType || ProcIdTypeEnum.COMPLEMENT_CURVE == procIdType) { // 温度/补码曲线
                     // 转为无符号整形
-                    rawValueDetail = (double) Long.parseLong(rawValueBin, 2);
+                    rawValueDetail = (double) HexUtil.toLongDec(rawValueBin, RadixEnum.BIN);
                 } else {
                     // 转为float
                     rawValueDetail = Double.valueOf(HexUtil.radixStr2Float(rawValueBin, 2));
@@ -326,13 +275,13 @@ public class ProtocolParam {
                 break;
             case UNSIGNED_INTEGER:// 无符号整数
                 // 转为Long达到无符号整数目的
-                rawValueDetail = (double) Long.parseLong(rawValueBin, 2);
+                rawValueDetail = (double) HexUtil.toLongDec(rawValueBin, RadixEnum.BIN);
                 break;
             case SIGNED_INTEGER:// 有符号整数_最高位: 符号位
                 // 第一位为符号位 截取出来得到最终值
                 char sign = rawValueBin.charAt(0);// 符号位
                 String numBinStr = rawValueBin.substring(1);// 数值位
-                rawValueDetail = (double) (Integer.parseInt(numBinStr, 2) * (sign == '0' ? 1 : -1));// 转Integer
+                rawValueDetail = (double) (HexUtil.toIntDec(numBinStr, RadixEnum.BIN) * (sign == '0' ? 1 : -1));// 转Integer
                 break;
             default:
         }
@@ -348,7 +297,7 @@ public class ProtocolParam {
      * @param procIdType     工程值转换协议
      */
     public static Double getParamValue(BParam param, Double rawValueDetail, ProcIdTypeEnum procIdType, Boolean delayFlag) throws Exception {
-        Double paramValue = null;
+        Double paramValue;
 
         switch (procIdType) {
             case COMPLEMENT:           // 补码
@@ -415,7 +364,7 @@ public class ProtocolParam {
             int rawValueBinStrDataLength = rawValueBinStrLen - 1;
             String rawValueBinStr = HexUtil.toFixedLengthBinString(rawValueInt, rawValueBinStrDataLength);
             String complement = HexUtil.getComplementBinStr(true, rawValueBinStr, rawValueBinStrDataLength).substring(1);// 去掉符号位
-            return (double) (Long.parseLong(complement, 2) * -1);
+            return (double) (HexUtil.toLongDec(complement, RadixEnum.BIN) * -1);
         } else {// 若源码值为正，补码为其本身
             return (double) rawValueInt;
         }
@@ -435,7 +384,7 @@ public class ProtocolParam {
         }
         BCurve bCurve = JacksonUtil.parseObject(bCurveJson.toString(), BCurve.class);
 
-        /*  计算曲线 */
+        /* 计算曲线 */
         Object bCurvePoints = ServiceUtil.serviceUtil.redisService.hGet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), bCurve.getId());
         if (ObjectUtil.isNull(bCurvePoints)) {
@@ -578,7 +527,7 @@ public class ProtocolParam {
             return rawValueDetail;
         } else {
             String paraValueHex = HexUtil.asciiHexToStr(Long.toHexString(rawValueDetail.longValue()));
-            return (double) Long.parseLong(paraValueHex, 16);
+            return (double) HexUtil.toLongDec(paraValueHex, RadixEnum.HEX);
         }
     }
 
@@ -626,5 +575,35 @@ public class ProtocolParam {
          * 入库数据源
          */
         private SaveDataSource saveDataSource;
+    }
+
+    @AllArgsConstructor
+    public enum DataTypeEnum {
+        RAW_VALUE(1, "源码值"),
+        PACKAGE_DATA(2, "包数据");
+
+        @Setter
+        @EnumValue
+        private Integer type;
+
+        @Getter
+        @Setter
+        private String desc;
+
+        @JsonCreator
+        public static DataTypeEnum getEnumByType(Integer type) {
+            DataTypeEnum[] enums = DataTypeEnum.values();
+            for (DataTypeEnum temp : enums) {
+                if (temp.type.equals(type)) {
+                    return temp;
+                }
+            }
+            return null;
+        }
+
+        @JsonValue
+        public Integer getType() {
+            return type;
+        }
     }
 }

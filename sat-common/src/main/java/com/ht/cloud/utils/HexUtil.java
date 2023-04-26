@@ -1,6 +1,11 @@
 package com.ht.cloud.utils;
 
 
+import cn.hutool.core.util.ObjectUtil;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.ht.cloud.enums.RadixEnum;
+
 import java.math.BigInteger;
 
 /**
@@ -11,6 +16,42 @@ import java.math.BigInteger;
  **/
 
 public class HexUtil extends cn.hutool.core.util.HexUtil {
+    /**
+     * 各进制与十进制的转换关系存储
+     * 测试存满约占16.9MB内容
+     */
+    private static final Cache<String, Integer> radixIntDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+    /**
+     * 各进制与十进制的转换关系存储
+     * 测试存满约占19.4MB内容
+     */
+    private static final Cache<String, Long> radixLongDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+
+    /**
+     * 将各进制转换为十进制
+     */
+    public static Integer toIntDec(String val, RadixEnum radix) {
+        Integer dec = radixIntDecMap.getIfPresent(val);
+        if (ObjectUtil.isNotNull(dec)) {
+            return dec;
+        }
+        int result = Integer.parseInt(val, radix.getType());
+        radixIntDecMap.put(val, result);
+        return result;
+    }
+
+    /**
+     * 将各进制转换为十进制
+     */
+    public static Long toLongDec(String val, RadixEnum radix) {
+        Long dec = radixLongDecMap.getIfPresent(val);
+        if (ObjectUtil.isNotNull(dec)) {
+            return dec;
+        }
+        long result = Long.parseLong(val, radix.getType());
+        radixLongDecMap.put(val, result);
+        return result;
+    }
 
     /**
      * hex To byte array double[].
