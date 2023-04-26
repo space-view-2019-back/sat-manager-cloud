@@ -1,10 +1,10 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
-import com.ht.cloud.entity.BFrameData;
-import org.apache.ibatis.annotations.*;
-
-import java.util.List;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /**
  * <p>

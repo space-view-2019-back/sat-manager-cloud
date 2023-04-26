@@ -2,12 +2,11 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.PGBParam;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -157,10 +156,10 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public void partition() {
         log.info("TD数据库：b_param_data表开始分区...");
-        List<PGBParam> paramList = pgParamService.list();
+        List<BParam> paramList = pgParamService.list();
 
         pgCustomizedParamService.list().forEach(bCustomizedParam -> {
-            PGBParam param = new PGBParam();
+            BParam param = new BParam();
             param.setSatelliteId(bCustomizedParam.getSatelliteId());
             param.setId(bCustomizedParam.getId());
             paramList.add(param);
@@ -172,7 +171,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         for (int i = 0; i < paramDataNum; i++) {
             int finalI = i;
             fixedThreadPool.execute(() -> {
-                PGBParam param = paramList.get(finalI);
+                BParam param = paramList.get(finalI);
                 Long paramId = param.getId();
                 Long satelliteId = param.getSatelliteId();
                 try {

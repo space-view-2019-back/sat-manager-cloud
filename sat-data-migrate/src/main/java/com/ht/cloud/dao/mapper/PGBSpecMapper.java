@@ -2,17 +2,17 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.PGBSpec;
+import com.ht.cloud.entity.BSpec;
 
 /**
  * <p>
- *  Mapper 接口
+ * Mapper 接口
  * </p>
  *
  * @author JiachengLai
  * @since 2021-06-16
  */
 @DS("pgnew")
-public interface PGBSpecMapper extends BaseMapper<PGBSpec> {
+public interface PGBSpecMapper extends BaseMapper<BSpec> {
 
 }

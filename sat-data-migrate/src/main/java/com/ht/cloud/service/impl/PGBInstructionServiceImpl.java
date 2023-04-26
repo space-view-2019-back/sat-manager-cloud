@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.PGBInstructionMapper;
-import com.ht.cloud.entity.PGBInstruction;
+import com.ht.cloud.entity.BInstruction;
 import com.ht.cloud.service.IPGBInstructionService;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +15,6 @@ import org.springframework.stereotype.Service;
  * @since 2021-07-12
  */
 @Service
-public class PGBInstructionServiceImpl extends ServiceImpl<PGBInstructionMapper, PGBInstruction> implements IPGBInstructionService {
+public class PGBInstructionServiceImpl extends ServiceImpl<PGBInstructionMapper, BInstruction> implements IPGBInstructionService {
 
 }
