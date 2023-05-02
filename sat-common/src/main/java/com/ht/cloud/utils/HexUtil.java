@@ -6,7 +6,9 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.enums.RadixEnum;
 
+import javax.xml.bind.DatatypeConverter;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 
 /**
  * @program: sat_manager
@@ -16,6 +18,16 @@ import java.math.BigInteger;
  **/
 
 public class HexUtil extends cn.hutool.core.util.HexUtil {
+    /**
+     * 一个字节用二进制表示需8个字符
+     */
+    public static final Integer ONE_BYTE_BIN_STR_LEN = 8;
+
+    /**
+     * 一个字节用十六进制表示需2个字符
+     */
+    public static final Integer ONE_BYTE_HEX_STR_LEN = 2;
+
     /**
      * 各进制与十进制的转换关系存储
      * 测试存满约占16.9MB内容
@@ -85,14 +97,11 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 16进制字符串转2进制字符串
      */
     public static String hex2Bin(String hex) {
-        final String[] dictionary = {
-                "0000", "0001", "0010", "0011",
-                "0100", "0101", "0110", "0111",
-                "1000", "1001", "1010", "1011",
-                "1100", "1101", "1110", "1111",
-        };
-        StringBuilder stringBuilder = new StringBuilder();
-        for (char c : hex.toCharArray()) {
+        final int len = hex.length();
+        final char[] hexChars = hex.toCharArray();
+        final char[] binChars = new char[len << 2];
+        for (int i = 0, j = 0; i < len; i++, j += 4) {
+            final char c = hexChars[i];
             int index;
             if (c >= 'A' && c <= 'F') {
                 index = c - 55; // c - 'A' + 10
@@ -101,11 +110,14 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             } else if (c >= 'a' && c <= 'f') {
                 index = c - 87; // c - 'a' + 10
             } else {
-                throw new RuntimeException("错误的十六进制字符：" + c);
+                throw new IllegalArgumentException("错误的十六进制字符：" + c);
             }
-            stringBuilder.append(dictionary[index]);
+            binChars[j] = (index & 0b1000) != 0 ? '1' : '0';
+            binChars[j + 1] = (index & 0b0100) != 0 ? '1' : '0';
+            binChars[j + 2] = (index & 0b0010) != 0 ? '1' : '0';
+            binChars[j + 3] = (index & 0b0001) != 0 ? '1' : '0';
         }
-        return stringBuilder.toString();
+        return new String(binChars);
     }
 
     /**
@@ -115,9 +127,17 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         if (StrUtil.isBlank(bin)) {
             return "";
         }
-        int length = (int) Math.ceil(bin.length() / 4.0);
-        String hex = new BigInteger(bin, 2).toString(16);
-        return StrUtil.padPre(hex.toUpperCase(), length, '0');
+        /* 使用这种写法替代 (int) Math.ceil(bin.length() / 4.0) */
+        int length = (bin.length() + 3) / 4;
+
+        String result = DatatypeConverter.printHexBinary(HexUtil.binToBytes(bin));
+
+        /* DatatypeConverter.printHexBinary算出的结果会多出'0' */
+        int resultLen = result.length();
+        if (resultLen > length) {
+            result = result.substring(resultLen - length);
+        }
+        return result;
     }
 
     /**
@@ -234,14 +254,28 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      **/
     public static byte[] binToBytes(String bin) {
         int binLen = bin.length();
+
+        /* 若传入二进制不为整字节，则补为整字节 */
         if (binLen % 8 != 0) {
-            throw new RuntimeException("传入的二进制字符串长度不为整字节数！");
+            binLen = ((binLen + 7) / 8) << 3;
+            bin = StrUtil.padPre(bin, binLen, '0');
         }
-        byte[] b = new byte[binLen >> 3];
-        for (int i = 0; i < b.length; i++) {
-            b[i] = Long.valueOf(StrUtil.subWithLength(bin, i << 3, 8), 2).byteValue();
+        /* 二进制转byte[] */
+        ByteBuffer buf = ByteBuffer.allocate(binLen >> 3);
+        int bitIndex = 7;
+        byte curByte = 0;
+        for (int i = 0; i < binLen; i++) {
+            if (bin.charAt(i) == '1') {
+                curByte |= 1 << bitIndex;
+            }
+            bitIndex--;
+            if (bitIndex < 0) {
+                buf.put(curByte);
+                bitIndex = 7;
+                curByte = 0;
+            }
         }
-        return b;
+        return buf.array();
     }
 
     /**
@@ -261,39 +295,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             index += 2;
         }
         return byteArray;
-    }
-
-    /**
-     * 十六进制转倒叙byte数组
-     */
-    public static byte[] hexToFlipBytes(String hexString) {
-        hexString = hexString.toLowerCase();
-        int index = 0, byteLength = hexString.length() >> 1;
-        final byte[] byteArray = new byte[byteLength];
-        for (int i = 0; i < hexString.length(); i++) {
-            if (index > hexString.length() - 1) {
-                return byteArray;
-            }
-            byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
-            byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
-            byteArray[byteLength - i - 1] = (byte) (highDit << 4 | lowDit);
-            index += 2;
-        }
-        return byteArray;
-    }
-
-    /**
-     * hex To byte array byte[].
-     */
-    public static int[] hexToInts(String hexString) {
-        hexString = hexString.toLowerCase();
-        final int[] intArray = new int[hexString.length() / 4];
-        int index = 0;
-        for (int i = 0; i < hexString.length(); i = i + 4) {
-            intArray[index] = hexToInt(hexString.substring(i, i + 4));
-            index++;
-        }
-        return intArray;
     }
 
     /**
@@ -356,18 +357,5 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             charArray[c4i] = c2;
         }
         return new String(charArray);
-    }
-
-    /**
-     * 十六进制字符串转Long
-     */
-    public static Long parseMask(String mask) {
-        if (mask.startsWith("0x")) {
-            mask = mask.substring(2);
-        }
-        /* 解决0x30这种情况，先转2进制再去0 */
-        String binStr = Long.toBinaryString(Long.decode(mask.toUpperCase())).replaceAll("0", "");
-        /* MaskHex转换后+1才是最大值 */
-        return Long.parseLong(binStr, 2) + 1;
     }
 }

@@ -104,7 +104,7 @@ public class ProtocolParam {
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
         /* 构建ProtocolParam */
-        ProtocolParam protocolParam = make(satellite, param, DataTypeEnum.PACKAGE_DATA, packageData, paramDataConfig);
+        ProtocolParam protocolParam = make(satellite, param, dataTypeEnum, packageData, paramDataConfig);
         protocolParam.setCustomizedParam(customizedParam);
         return protocolParam;
     }

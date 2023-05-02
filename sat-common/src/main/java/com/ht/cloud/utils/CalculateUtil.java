@@ -18,7 +18,8 @@ import javax.script.ScriptException;
 @Slf4j
 public class CalculateUtil {
     /**
-     * 十六进制字符串双字节异或
+     * 字符串多字节异或
+     * HexUtil
      *
      * @param v1          异或内容1（要求 v1字节数 >= v2字节数）
      * @param radix1      异或内容1进制（仅支持2进制与16进制）
@@ -28,18 +29,21 @@ public class CalculateUtil {
      */
     public static String xor(String v1, RadixEnum radix1, String v2, RadixEnum radix2, RadixEnum resultRadix) {
         /* 计算v1字节数 */
-        final int v1ByteLen = radix1 == RadixEnum.HEX ? 2 : 8;
+        final int v1OneByteStrLen = radix1 == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN;
+        final int v1Len = v1.length();
+        final int v1ByteNum = v1Len / v1OneByteStrLen;
         /* v2拆分成单字节 */
-        final int v2ByteLen = radix2 == RadixEnum.HEX ? 2 : 8;
-        String[] v2ByteArr = StrUtil.splitByFixLength(v2, v2ByteLen).toArray(new String[]{});
+        final int v2OneByteStrLen = radix2 == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN;
+        String[] v2ByteArr = StrUtil.splitByFixLength(v2, v2OneByteStrLen).toArray(new String[]{});
+        final int v2ByteNum = v2ByteArr.length;
 
         int index = 0;
-        StringBuilder result = new StringBuilder();
-        for (int i = 0, v1Len = v1.length(); i < v1Len; i = index) {
+        StringBuilder result = new StringBuilder(v1ByteNum * (resultRadix == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN));
+        for (int i = 0; i < v1Len; i = index) {
             // 第二层循环故意写成fori以提高性能
-            for (int j = 0, v2ByteNum = v2ByteArr.length; j < v2ByteNum; j++) {
+            for (int j = 0; j < v2ByteNum; j++) {
                 i = index;
-                index += v1ByteLen;
+                index += v1OneByteStrLen;
                 if (i >= v1Len) {
                     break;
                 }
@@ -51,7 +55,7 @@ public class CalculateUtil {
     }
 
     /**
-     * 计算累加校验和
+     * 计算累加校验和（获取双字节异或结果）
      *
      * @param hexData 计算内容，十六进制
      */
