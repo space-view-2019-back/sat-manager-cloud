@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.http.Header;
+import cn.hutool.http.HttpRequest;
 import com.alibaba.fastjson.JSONObject;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,7 +49,8 @@ public class DataPlatformUtil {
         paramMap.put("path", obsPath);
         paramMap.put("satelliteId", satelliteId);
         initToken();
-        HttpUtil.post(REQ_URL+"/ais/data/playbackByObs", paramMap);
+        HttpRequest.post(REQ_URL+"/ais/data/playbackByObs").header(Header.AUTHORIZATION, TOKEN)
+                .form(paramMap).execute().body();
     }
 
 }
