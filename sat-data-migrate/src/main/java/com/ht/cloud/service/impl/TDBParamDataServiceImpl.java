@@ -219,14 +219,14 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     }
 
     @Override
-    public void partitionAit(List<PGBParam> paramDataList) {
+    public void partitionAit(List<BParam> paramDataList) {
         int paramDataNum = paramDataList.size();
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
         CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
         for (int i = 0; i < paramDataNum; i++) {
             int finalI = i;
             fixedThreadPool.execute(() -> {
-                PGBParam paramData = paramDataList.get(finalI);
+                BParam paramData = paramDataList.get(finalI);
                 Long paramId = paramData.getId();
                 Long satelliteId = paramData.getSatelliteId();
                 try {

@@ -13,7 +13,6 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -185,17 +184,17 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
 
     private List<BParamData> getParamData(int size, BSatellite satellite, Map<BParam, List<BPackageData>> paramGroupMap, LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer();
-        Set<BParam> pramsList = paramGroupMap.keySet();
+        Set<BParam> params = paramGroupMap.keySet();
         /* 遥测包各参数解析 */
-        int bParamListLength = pramsList.size();
+        int bParamListLength = params.size();
         // 提取一些参数解析公共配置
         TelemetryParseConfig parseConfig = new TelemetryParseConfig();
         List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch paramLatch = new CountDownLatch(bParamListLength);
         SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
         LocalDateTime now = LocalDateTime.now();
-        for (BParam bParam : pramsList) {
-            List<BPackageData> packageDataList = paramGroupMap.get(bParam);
+        for (BParam param : params) {
+            List<BPackageData> packageDataList = paramGroupMap.get(param);
             /* 可能没有对应的包数据 */
             if (CollectionUtil.isEmpty(packageDataList)) {
                 paramLatch.countDown();
@@ -213,7 +212,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         for (BPackageData packageData : splitPackageDataList) {
                             try {
-                                ProtocolParam protocolParam = ProtocolParam.make(satellite, bParam, packageData.getPackageData(), NumberSystemEnum.BIN, packageData.getDelayFlag() ? delayParamDataConfig : normalParamDataConfig);
+                                ProtocolParam protocolParam = ProtocolParam.make(satellite, param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, packageData.getPackageData(), packageData.getDelayFlag() ? delayParamDataConfig : normalParamDataConfig);
                                 BParamData paramData = protocolParam.unpack();
                                 if (ObjectUtil.isNotNull(paramData)) {
                                     paramDataList.add(paramData);
@@ -222,7 +221,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                                     paramData.setTaskId(packageData.getTaskId());
                                 }
                             } catch (Exception e) {
-                                log.error(String.format("%s包中参数%s解析异常", satellite.getCnName(), bParam.getParaCode()), e);
+                                log.error(String.format("%s包中参数%s解析异常", satellite.getCnName(), param.getParaCode()), e);
                             }
                         }
                         packageLatch.countDown();

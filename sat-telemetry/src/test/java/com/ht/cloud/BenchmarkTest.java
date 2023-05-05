@@ -23,7 +23,7 @@ public class BenchmarkTest {
 
     @Benchmark
     public void test() {
-        CalculateUtil.xor(hex2Bin, 2, "09D7", 16, 2);
+//        CalculateUtil.xor(hex2Bin, 2, "09D7", 16, 2);
     }
 
     public static void main(String[] args) throws Exception {

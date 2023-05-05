@@ -19,13 +19,12 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.enums.NumberSystemEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -38,10 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
-import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -723,8 +720,8 @@ public class ParamDataController {
         response.setContentType("application/vnd.ms-excel;charset=UTF-8");
 //        response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
 //        response.setHeader("File-Name", fileName);
-        response.setHeader("Content-Disposition", "attachment;filename=" +  URLEncoder.encode(fileName, "UTF-8"));
-        response.setHeader("File-Name",  URLEncoder.encode(fileName, "UTF-8"));
+        response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, "UTF-8"));
+        response.setHeader("File-Name", URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         tempFile.deleteOnExit();
         ServletOutputStream out = response.getOutputStream();
@@ -833,13 +830,13 @@ public class ParamDataController {
     /**
      * 解析协议类型自定义包
      *
-     * @param satelliteId 卫星id
-     * @param packageName 自定义包名称
-     * @param packageData 自定义包数据（Hex）
-     * @param planId      圈次id
+     * @param satelliteId    卫星id
+     * @param packageName    自定义包名称
+     * @param packageDataBin 自定义包数据（bin）
+     * @param planId         圈次id
      */
     @RequestMapping("/handleCustomizedPackage")
-    public void handleCustomizedPackage(Long satelliteId, String packageName, String packageData, Long planId) {
+    public void handleCustomizedPackage(Long satelliteId, String packageName, String packageDataBin, Long planId) {
         BSatellite satellite = this.satelliteService.getById(satelliteId);
 
         /* 查询自定义包 */
@@ -862,13 +859,12 @@ public class ParamDataController {
 
         /* 解析自定义包 */
         LocalDateTime now = LocalDateTime.now();
-
         List<BParamData> paramDatas = new ArrayList<>();
         customizedParams.forEach(customizedParam -> {
             BCustomizedPackage.TimeConfig timeConfigObj = customizedPackage.getTimeConfigObj();
             try {
-                String second = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getSecondLen(), timeConfigObj.getSecondOffset(), timeConfigObj.getSecondMask());
-                String millisecond = ProtocolParam.extractRawValue(packageData, NumberSystemEnum.HEX, timeConfigObj.getMillisecondLen(), timeConfigObj.getMillisecondOffset(), timeConfigObj.getMillisecondMask());
+                String second = ProtocolParam.extractRawValue(packageDataBin, timeConfigObj.getSecondBitEnd(), timeConfigObj.getSecondBitStart(), timeConfigObj.getSecondHexLen());
+                String millisecond = ProtocolParam.extractRawValue(packageDataBin, timeConfigObj.getMillisecondBitEnd(), timeConfigObj.getMillisecondBitStart(), timeConfigObj.getMillisecondHexLen());
                 /* 获取当前星时 */
                 LocalDateTime satelliteTime = timeConfigObj.getBaseTime()
                         .plusSeconds(Long.parseLong(second, 16))
@@ -882,12 +878,12 @@ public class ParamDataController {
                 );
 
                 /* 解析协议类型自定义参数 */
-                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam, packageData, NumberSystemEnum.HEX, paramDataConfig);
+                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam, ProtocolParam.DataTypeEnum.PACKAGE_DATA, packageDataBin, paramDataConfig);
                 BParamData paramData = protocolParam.unpack();
                 paramDatas.add(paramData);
 
                 /* 缓存数据 */
-                CacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
+                TelemetryCacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
 
             } catch (Exception e) {
                 e.printStackTrace();

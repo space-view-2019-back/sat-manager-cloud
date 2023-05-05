@@ -303,7 +303,7 @@ public class TelemetryFrameController {
         /* 遥测解析 */
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, insertTime
                 , needCorrectTime, needHealthCheck, needPushByWebSocket, skipDelayedPackage);
-        telemetryParseConfig.setParseParam(parseConfig.isParseParam());
+        telemetryParseConfig.setParseParam(parseConfig.getParseParam());
         callMqTelemetryFrame(satelliteId,telemetryFrameList,telemetryParseConfig,config);
         return CommonResponse.success();
     }
