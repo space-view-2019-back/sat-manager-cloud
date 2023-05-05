@@ -14,6 +14,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -315,6 +316,12 @@ public class RoleController {
                 retMap.put("assignRoles", assignRoleList.stream().map(item -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList()));
             }
         }
+        return CommonResponse.success(retMap);
+    }
+
+    @GetMapping(value = "/getAllRole")
+    public CommonResponse<?> getAllRole(@RequestParam Long satelliteId) {
+        Map<Long, String> retMap =  rRoleService.getRoleList(satelliteId).stream().collect(Collectors.toMap(RRole::getId,RRole::getRoleName));
         return CommonResponse.success(retMap);
     }
 

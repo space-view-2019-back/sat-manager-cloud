@@ -235,6 +235,7 @@ public class BParam implements Serializable, Cloneable {
         param.setCustomizedParam(customizedParam);
         param.setFromPackage(customizedParam.getCustomizedPackageId().toString());
         param.setType(2);
+        param.setPkgId(customizedParam.getCustomizedPackageId());
         return param;
     }
 

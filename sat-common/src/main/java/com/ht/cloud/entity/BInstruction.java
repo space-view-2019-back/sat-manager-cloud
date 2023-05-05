@@ -1,11 +1,12 @@
 package com.ht.cloud.entity;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ht.cloud.dto.InstructionUpdateInfoDTO;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.enums.InstructionAddStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.OperateTypeEnum;
@@ -14,6 +15,10 @@ import com.ht.cloud.utils.StrUtil;
 import lombok.*;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -25,6 +30,7 @@ import java.io.Serializable;
  */
 @Data
 @Builder
+@NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BInstruction implements Serializable {
@@ -74,11 +80,6 @@ public class BInstruction implements Serializable {
     private Boolean isDisable = false;
 
     /**
-     * 物理删除
-     */
-    private boolean delete = false;
-
-    /**
      * satellite表id
      */
     private Long satelliteId;
@@ -95,26 +96,33 @@ public class BInstruction implements Serializable {
     private Long groupId;
 
     /**
+     * 校对人
+     */
+    private Long verifyId;
+
+    /**
+     * 审核人
+     */
+    private String applyInfo;
+
+    /**
      * 指令当前状态
      */
     private InstructionAddStatusEnum status;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private LocalDateTime updateTime;
 
     /**
      * 操作类型（会记录最后一个类型）
      */
     private OperateTypeEnum operateType;
 
-    /**
-     * 更新信息
-     */
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String updateInfo;
-
     @TableField(exist = false)
     private String groupInfo;
 
     @TableField(exist = false)
-    private InstructionUpdateInfoDTO updateInfoDTO;
+    private SInstructionUpdateLog updateLog;
 
     @TableField(exist = false)
     private String satelliteName;
@@ -125,26 +133,41 @@ public class BInstruction implements Serializable {
     @TableField(exist = false)
     private String typeDesc;
 
-    public void setUpdateInfo(String updateInfo) {
-        this.updateInfo = updateInfo;
-        if(StrUtil.isEmpty(updateInfo)){
-            this.updateInfoDTO = new InstructionUpdateInfoDTO();
+    @TableField(exist = false)
+    private List<InstructionApplyInfoDTO> applyInfoList;
+
+    public void setApplyInfo(String applyInfo) {
+        this.applyInfo = applyInfo;
+        if(StrUtil.isNotEmpty(applyInfo)){
+            this.applyInfoList = JacksonUtil.jsonToList(applyInfo,InstructionApplyInfoDTO.class);
         }else{
-            this.updateInfoDTO = JacksonUtil.parseObject(updateInfo,InstructionUpdateInfoDTO.class);
+            applyInfoList = new ArrayList<>();
         }
     }
 
-    public void clearUpdateInfo() {
-        this.updateInfo = StrUtil.EMPTY;
-        this.updateInfoDTO = null;
+    public void changeApplyStatus(Long userId,InstructionAddStatusEnum status) {
+        applyInfoList.stream().filter(item->item.getId().equals(userId)).forEach(item->item.setStatus(status));
     }
 
-    public void saveChangeInfo(){
-        this.updateInfo = JacksonUtil.toJsonString(updateInfoDTO);
+    public boolean isApplyFinish() {
+        if(CollectionUtil.isEmpty(applyInfoList)){
+            return false;
+        }
+       return applyInfoList.stream().filter(item->InstructionAddStatusEnum.APPLY_SUCCESS.equals(item.getStatus()) ).count()
+                == applyInfoList.size();
     }
 
-    public BInstruction() {
-        this.updateInfoDTO = new InstructionUpdateInfoDTO();
+    public void saveApplyInfo(){
+        this.applyInfo = applyInfoJson();
+    }
+
+    public String applyInfoJson(){
+        return JacksonUtil.toJsonString(applyInfoList);
+    }
+
+    public void saveApplyInfoList(List<InstructionApplyInfoDTO> applyInfoList){
+        this.applyInfoList = applyInfoList;
+        this.applyInfo = JacksonUtil.toJsonString(applyInfoList);
     }
 
 }

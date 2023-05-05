@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -315,7 +317,9 @@ public class BSatellite implements Serializable {
     @SuppressWarnings(value = "unchecked")
     public void setTelemetryParseConfig(String telemetryParseConfig) {
         this.telemetryParseConfig = telemetryParseConfig;
-        this.telemetryParseConfigMap = (Map<String, String>) JacksonUtil.parseObject(telemetryParseConfig, Map.class);
+        if(StrUtil.isNotEmpty(telemetryParseConfig)){
+            this.telemetryParseConfigMap = (Map<String, String>) JacksonUtil.parseObject(telemetryParseConfig, Map.class);
+        }
     }
 
     public Object getTelemetryParseConfig(String key, Class<?> clazz) {

@@ -11,10 +11,7 @@ import com.ht.cloud.controller.WeatherController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.hy.ReqWorkPlanVO;
 import com.ht.cloud.vo.hy.ResultWorkPlanVO;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +22,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import scala.Int;
 
 import javax.annotation.Resource;
 import java.time.Duration;
@@ -83,19 +81,70 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private WeatherController weatherController;
 
+    @Autowired
+    private IBInstructionService instructionService;
+
+    @Autowired
+    private IBInstructionGroupService instructionGroupService;
+
     @Override
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
         initStationProvider();
-
         /*对应缓存写入内存*/
         ServiceUtil.serviceUtil.resetParamRuleEtyCache2();
         ServiceUtil.serviceUtil.resetParamRulesCache2();
-
+        initReportParamIdMap();
         initParamCodeMap();
         refreshWeather();
     }
 
+    private void initReportParamIdMap() {
+        ServiceUtil.serviceUtil.setParamDescMap(paramService.lambdaQuery().select(BParam::getId,BParam::getProcDesc).eq(BParam::getProcId,77).list().stream()
+                .filter(item-> StrUtil.isNotEmpty(item.getProcDesc())).collect(Collectors.toMap(BParam::getId,e->paramInfoMap(e.getProcDesc()))));
+    }
+
+    private Map<Integer,String> paramInfoMap(String proDesc){
+        Map<Integer,String> retMap = new HashMap<>();
+        StrUtil.split(proDesc.replaceAll(StrUtil.SPACE,StrUtil.EMPTY),"|").forEach(item->{
+            String[] itemInfo =  item.split("-");
+            if(itemInfo.length  == 2){
+                try{
+                    retMap.put(Integer.valueOf(itemInfo[0]),itemInfo[1]);
+                }catch (Exception e){
+                    log.error("错误描述值{}",item);
+                }
+            }
+        });
+       return retMap;
+    }
+
+    public void fixInsGroup() {
+        Map<Long, List<BInstruction>> satInsGroupMap = instructionService.lambdaQuery().isNull(BInstruction::getGroupId).list().stream().collect(Collectors.groupingBy(BInstruction::getSatelliteId));
+        List<BInstructionGroup> addGroups = new ArrayList<>();
+        satInsGroupMap.forEach((satId, satIns) -> {
+            Map<String, List<BInstruction>> insGroupMap = satIns.stream().collect(Collectors.groupingBy(BInstruction::getCategory));
+            insGroupMap.forEach((category, groupIns) -> {
+                BInstructionGroup instructionGroup = new BInstructionGroup();
+                String[] catInfos = category.split("_");
+                instructionGroup.setCode(catInfos[0]);
+                if (catInfos.length > 1) {
+                    instructionGroup.setName(catInfos[1]);
+                }
+                instructionGroup.setSatelliteId(satId);
+                instructionGroup.setDescription("系统根据老数据，自动添加");
+                instructionGroup.setCreateUserId(0L);
+                instructionGroup.setCreateTime(LocalDateTime.now());
+                instructionGroup.setId(IdUtil.getSnowflakeNextId());
+                groupIns.forEach(instruction -> {
+                    instruction.setGroupId(instructionGroup.getId());
+                });
+                instructionService.updateBatchById(groupIns);
+                addGroups.add(instructionGroup);
+            });
+        });
+        instructionGroupService.saveBatch(addGroups);
+    }
 
     private void initParamCodeMap() {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();

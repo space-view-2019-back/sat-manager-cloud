@@ -1,15 +1,19 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.bo.SatelliteKeyGroup;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.service.*;
 import lombok.Getter;
+import lombok.Setter;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -70,6 +74,9 @@ public class ServiceUtil {
     private volatile Map<Object, Object> paramRuleEtyMap;
 
     private volatile Map<Object, Object> paramRulesMap;
+
+    @Setter
+    private  Map<Long,  Map<Integer, String>> paramDescMap;
 
     @PostConstruct
     public void init() {
@@ -136,5 +143,13 @@ public class ServiceUtil {
             }
         }
         return paramRuleEtyMap;
+    }
+
+    public List<SatelliteKeyGroup> getKeyGroups(List<String> checkIds){
+        List<SatelliteKeyGroup> retList = new ArrayList<>();
+        checkIds.forEach(item->{
+            retList.add(SatelliteKeyGroup.makeGroup(item));
+        });
+        return  retList;
     }
 }

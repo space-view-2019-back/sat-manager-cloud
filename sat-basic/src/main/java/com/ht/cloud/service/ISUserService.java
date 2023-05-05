@@ -2,6 +2,9 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.user.UserCacheInfo;
+import com.ht.cloud.bo.user.UserCachePackage;
+import com.ht.cloud.bo.user.UserCacheParam;
 import com.ht.cloud.dto.user.QueryUserDTO;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.SMenu;
@@ -76,7 +79,7 @@ public interface ISUserService extends IService<SUser> {
     /**
      * 获取用户参数（角色参数+用户申请参数）
      */
-    List<BParam> getParams(Long userId, Set<Long> roleIds);
+    UserCacheInfo getParamCacheInfo(Long userId, Set<Long> roleIds);
 
     /**
      * 根据资源代号，获取对应的用户

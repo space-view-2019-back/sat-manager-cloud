@@ -35,4 +35,5 @@ public class ConstellationController {
         List<BConstellation> constellationList = constellationService.list();
         return CommonResponse.success(constellationList);
     }
+
 }

@@ -24,13 +24,6 @@ import java.util.stream.Collectors;
 public class ExcelUtils {
 
     public static void transExcelFile(String dataJson, List<ImportExcel> excelCfg, String fileName, String tmpPath, HttpServletResponse response) {
-//         dataJson = "[{\"id\":\"214323312\",\"stmStime\":\"2022-11-13 12:18:15.795\",\"stmItime\":\"2022-11-13 12:18:15.795\",\"stmCode\":\"BBB00001\",\"stmBin\":2,\"stmValue\":2,\"stmFlag\":48,\"satelliteDesc\":\"海南1号/批次1/海南1号_1\",\"paraDataGroup\":{},\"paraDataList\":[{\"id\":\"100001\",\"stmStime\":\"2022-11-13 12:18:16.122\",\"stmItime\":\"2022-11-13 12:18:16.122\",\"stmCode\":\"AAA00001\",\"stmBin\":1,\"stmValue\":1,\"stmFlag\":48},{\"id\":\"100002\",\"stmStime\":\"2022-11-13 12:18:16.122\",\"stmItime\":\"2022-11-13 12:18:16.122\",\"stmCode\":\"AAA00001\",\"stmBin\":1,\"stmValue\":1,\"stmFlag\":48},{\"id\":\"100003\",\"stmStime\":\"2022-11-13 12:18:16.122\",\"stmItime\":\"2022-11-13 12:18:16.122\",\"stmCode\":\"AAA00001\",\"stmBin\":1,\"stmValue\":1,\"stmFlag\":48}]},{\"stmItime\":\"2022-11-13 12:18:16.122\",\"satelliteDesc\":\"海南1号/批次1/海南1号_1\",\"paraDataGroup\":{\"AAA00001\":{\"id\":\"214322437\",\"stmStime\":\"2022-11-13 12:18:16.122\",\"stmItime\":\"2022-11-13 12:18:16.122\",\"stmCode\":\"AAA00001\",\"stmBin\":1,\"stmValue\":1,\"stmFlag\":48,\"paraDataGroup\":{}}}},{\"id\":\"214323312\",\"stmStime\":\"2022-11-13 12:18:15.795\",\"stmItime\":\"2022-11-13 12:18:15.795\",\"stmCode\":\"BBB00001\",\"stmBin\":2,\"stmValue\":2,\"stmFlag\":48,\"satelliteDesc\":\"海南1号/批次1/海南1号_1\"}]";
-//          excelCfg = new ArrayList<>();
-//        excelCfg.add(ImportExcel.builder().name("ID").fieldList(Arrays.asList("id")).joinType(ExcelJoinType.EMPTY).build());
-//        excelCfg.add(ImportExcel.builder().name("groupID").fieldList(Arrays.asList("paraDataGroup:AAA00001:id")).joinType(ExcelJoinType.EMPTY).build());
-//        excelCfg.add(ImportExcel.builder().name("时间").fieldList(Arrays.asList("stmStime")).joinType(ExcelJoinType.EMPTY).build());
-//        excelCfg.add(ImportExcel.builder().name("描述").fieldList(Arrays.asList("stmStime","stmCode")).joinType(ExcelJoinType.ROW_BRACKETS_JOIN).build());
-//        excelCfg.add(ImportExcel.builder().name("ID集合").fieldList(Arrays.asList("paraDataList:id,stmItime,stmValue")).joinType(ExcelJoinType.COLUMN_CR_JOIN).build());
         List<List<String>> rows = new ArrayList<>();
         List<String> headerRow = excelCfg.stream().map(item->item.getName()).collect(Collectors.toList());
         rows.add(headerRow);

@@ -348,6 +348,11 @@ public class RedisGlobalConstant {
 
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
 
+    /**
+     * 用户登录 包缓存信息
+     */
+    public static final String HASH_SMC_USER_SATELLITE_CACHE = "SMC:USER:USER:SATELLITE_CACHE:%s:%s";
+
     public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
 
     public static final String STRING_SMC_USER_MOBILE_LOGIN = "SMC:USER:MOBILE_LOGIN:%s";
@@ -467,4 +472,12 @@ public class RedisGlobalConstant {
      * 参数缓存
      */
     public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
+
+
+    /*
+     * ===================== sat-basic模块Redis Keys========================================
+     */
+
+    public static String STRING_SMC_BASIC_PARAM_REPORT = "SMC:ASIC:PARAM_REPORT:%s";
+
 }

@@ -99,7 +99,6 @@ public class InstructionGroupController {
         }
         List<BInstruction> instructionList = instructionService.lambdaQuery()
                 .select(BInstruction::getId,BInstruction::getStatus)
-                .eq(BInstruction::isDelete,Boolean.FALSE)
                 .eq(BInstruction::getGroupId,groupId).list();
         if(CollectionUtil.isEmpty(instructionList)){
             instructionGroupService.removeById(groupId);

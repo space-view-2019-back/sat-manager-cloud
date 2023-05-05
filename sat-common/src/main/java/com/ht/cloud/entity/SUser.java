@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.bo.user.UserCacheParam;
 import com.ht.cloud.enums.GenderEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.vo.RouterVO;
@@ -124,12 +125,6 @@ public class SUser implements Serializable {
      */
     @TableField(exist = false)
     private String satellites;
-
-    /**
-     * 用户参数
-     */
-    @TableField(exist = false)
-    private List<BParam> params;
 
     /**
      * 用户角色id
