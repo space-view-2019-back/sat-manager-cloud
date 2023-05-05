@@ -69,7 +69,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     public void cacheInstructionIdBInstructionMap() {
         Map<String, String> IdBInstructionMap = instructionService.lambdaQuery().eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
-                .eq(BInstruction::isDelete,false).eq(BInstruction::getIsDisable,false).list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
+                .eq(BInstruction::getIsDisable,false).list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, IdBInstructionMap);
     }
 }

@@ -1,25 +1,38 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.param.*;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dto.param.ParamJoinParamDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
-import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.enums.*;
+import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatOrekitFeignService;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.ParamTotalVo;
+import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
+import com.ht.cloud.vo.param.ParamJoinParamVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.*;
 
+import javax.validation.Valid;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestController
 @RequestMapping("/param")
 public class ParamController {
@@ -37,6 +50,9 @@ public class ParamController {
     private IBSatelliteService satelliteService;
 
     @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
     private ISRoleTemplateService roleTemplateService;
 
     @Autowired
@@ -51,6 +67,24 @@ public class ParamController {
     @Autowired
     private IBCustomizedParamService customizedParamService;
 
+    @Autowired
+    private SatOrekitFeignService satOrekitFeignService;
+
+    @Autowired
+    private IRedisService redisService;
+
+    @Autowired
+    private IBParamReportService paramReportService;
+
+    @Autowired
+    private IRParamReportPermissionService paramReportPermissionService;
+
+
+    @Autowired
+    private IBParamConditionService paramConditionService;
+
+    @Autowired
+    private IRParamConditionPermissionService paramConditionPermissionService;
 
     /**
      * 获取用户参数分配信息
@@ -220,6 +254,341 @@ public class ParamController {
          Long errorCount = satelliteList.stream().filter(item->item.isError()).count();
          Long normalCount = satelliteList.size() - errorCount;
         return CommonResponse.success(ParamTotalVo.builder().errorCount(errorCount.intValue()).exceptionCount(0).normalCount(normalCount.intValue()).warningCount(0).build());
+    }
+
+
+    /**
+     * 获取周期统计下拉框
+     */
+    @PostMapping("/getCycleTotalSelect")
+    public CommonResponse<List<SelectVO>> getCycleTotalSelect( @RequestParam("satelliteId") Long satelliteId,
+                                                         @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
+                                                         @RequestParam("endTime")  @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
+        List<SelectVO> retList = new ArrayList<>();
+//        CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
+//        if(response.isStatus()){
+//            retList.add(new SelectVO(response.getInfo()+ReportCycleTypeEnum.ORBIT.getDesc(),ReportCycleTypeEnum.ORBIT.getType().toString()));
+//        }
+        ReportCycleTypeEnum[] enums = ReportCycleTypeEnum.values();
+        for (ReportCycleTypeEnum temp : enums) {
+            if (!temp.equals(ReportCycleTypeEnum.ORBIT)) {
+                retList.add(new SelectVO(temp.getDesc(),temp.getType().toString()));
+            }
+        }
+        return CommonResponse.success(retList);
+    }
+
+    /**
+     * 查询报表
+     * @param queryBO
+     * @return
+     */
+    @PostMapping("/queryReportDetail")
+    public CommonResponse<List<List<ReportTotalDetailBO>>> queryReportDetail(@Valid @RequestBody ReportQueryBO queryBO) {
+        String queryMd5 =  MD5Utils.toMD5(JacksonUtil.toJsonString(queryBO.toString()));
+        if(redisService.hasKey(queryMd5)){
+            return CommonResponse.error("请勿重复查询");
+        }
+        redisService.set(queryMd5,"true",60);
+        try{
+            if(ReportCycleTypeEnum.ORBIT.equals(queryBO.getCycleType()) ){
+                /* 确认周期没问题 */
+                CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(queryBO.getSatelliteId(),DateUtil.formatByDefault(queryBO.getStartTime()),DateUtil.formatByDefault(queryBO.getEndTime()));
+                if(!response.isStatus()){
+                    log.error("{} 未查询到当前轨道数据",queryBO.getSatelliteId());
+                    return CommonResponse.success();
+                }
+                queryBO.setOrbitCycle(response.getInfo());
+            }
+            for (ReportParamQueryBO paramQueryBO:  queryBO.getParamList()) {
+                String errorMsg = ValidateUtil.valid(paramQueryBO.getJoinParamList());
+                /* 参数校验 */
+                if(StrUtil.isNotEmpty(errorMsg)){
+                    return CommonResponse.error(errorMsg);
+                }
+            }
+            try {
+                return  CommonResponse.success(paramReportService.calcReport(queryBO));
+            } catch (ParamDataNullException e) {
+                return  CommonResponse.error(e.getMessage());
+            }
+        }catch (Exception e){
+            log.error("查询错误》》",e);
+        }finally {
+            redisService.del(queryMd5);
+        }
+        return  CommonResponse.success();
+    }
+
+
+    /**
+     * 获取报表详情
+     * @param reportId
+     * @return
+     */
+    @PostMapping("/showReportDetail")
+    public CommonResponse<List<List<ReportTotalDetailBO>>> showReportDetail(@RequestParam Long reportId) {
+        BParamReport bParamReport = paramReportService.lambdaQuery().select(BParamReport::getReportContent).eq(BParamReport::getId,reportId).last(SystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isNull(bParamReport)){
+            return CommonResponse.error("报表不存在");
+        }
+        return CommonResponse.success(JacksonUtil.parseObject(bParamReport.getReportContent(), new TypeReference<List<List<ReportTotalDetailBO>>>() {}));
+    }
+
+    /**
+     * 获取参数查询详情
+     * @param conditionId
+     * @param satelliteId
+     * @return
+     */
+    @PostMapping("/showConditionDetail")
+    public CommonResponse<ReportQueryBO> showConditionDetail(@RequestParam Long conditionId,@RequestParam Long satelliteId) {
+        BParamCondition paramCondition = paramConditionService.lambdaQuery().select(BParamCondition::getConditionContent,BParamCondition::getConditionType,BParamCondition::getSatelliteId).eq(BParamCondition::getId,conditionId).last(SystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isNull(paramCondition)){
+            return CommonResponse.error("报表不存在");
+        }
+        BSatellite satellite = satelliteService.getSatellite(satelliteId);
+        if(ObjectUtil.isNull(satellite)){
+            return CommonResponse.error("卫星不存在");
+        }
+        ReportQueryBO queryBO = JacksonUtil.parseObject(paramCondition.getConditionContent(), ReportQueryBO.class);
+        /* 星座转换，需要转换查询 */
+        if(ReportConditionTypeEnum.CONSTELLATION.equals(paramCondition.getConditionType())
+            && satellite.getId().equals(paramCondition.getSatelliteId())){
+            Set<Long> paramIdSet = new HashSet<>();
+            queryBO.getParamList().forEach(param->{
+                paramIdSet.add(param.getParamId());
+                if(CollectionUtil.isNotEmpty(param.getJoinParamList())){
+                    param.getJoinParamList().forEach(joinParam->{
+                        paramIdSet.add(joinParam.getParamId());
+                    });
+                }
+            });
+            if(CollectionUtil.isNotEmpty(paramIdSet)){
+              List<BParam> srcParamList =  paramService.lambdaQuery().select(BParam::getId,BParam::getParaCode).in(BParam::getId,paramIdSet).list();
+              List<BParam> tarParamList =  paramService.lambdaQuery().select(BParam::getId,BParam::getParaCode).eq(BParam::getSatelliteId,satellite.getId())
+                      .in(BParam::getParaCode, srcParamList.stream().map(BParam::getParaCode).collect(Collectors.toSet())).list();
+              if(srcParamList.size() != tarParamList.size()){
+                  return CommonResponse.error("当前星座存在参数代号不一致的情况，请检查参数！！！");
+              }
+              /*   ID 映射 */
+              Map<String,Long>  tarParamMap = tarParamList.stream().collect(Collectors.toMap(BParam::getParaCode,BParam::getId));
+              Map<Long,Long> transParamMap = srcParamList.stream().collect(Collectors.toMap(BParam::getId,e->tarParamMap.get(e.getParaCode())));
+                queryBO.getParamList().forEach(param->{
+                    param.setParamId(transParamMap.get(param.getParamId()));
+                    if(CollectionUtil.isNotEmpty(param.getJoinParamList())){
+                        param.getJoinParamList().forEach(joinParam->{
+                            joinParam.setParamId(transParamMap.get(joinParam.getParamId()));
+                        });
+                    }
+                });
+            }
+        }
+        return CommonResponse.success(queryBO);
+    }
+
+    /**
+     *校验内容查询条件是否切换
+     */
+    @PostMapping("/checkUpdateReport")
+    public CommonResponse<Boolean> checkSaveReport(@Valid @RequestBody ValidReportTotalBO totalBO) {
+        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo().toString()),jsonMd5=MD5Utils.toMD5(queryJson);
+        /* 避免参数修改 */
+        BParamReport paramReport =  paramReportService.lambdaQuery().eq(BParamReport::getId,totalBO.getId()).last(SystemGlobalConstant.LAST_ONE).one();
+        if(ObjectUtil.isNotNull(paramReport)){
+            boolean haveReport = paramReport.getReportMd5().equals(jsonMd5);
+            return CommonResponse.success(haveReport);
+        }
+        return CommonResponse.success(false);
+    }
+
+    /**
+     * 更新报表内容
+     * @param totalBO
+     * @return
+     */
+    @PostMapping("/updateReport")
+    public CommonResponse<?> updateReport(@Valid @RequestBody SaveReportTotalBO totalBO) {
+        SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        /* 二次权限判断 */
+        List<BParamReport>  reportList  =   paramReportService.getParamReportList(totalBO.getId(),loginUser);
+        if(ObjectUtil.isNull(totalBO.getId())){
+            return CommonResponse.error("报表ID不存在");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        /* 避免参数修改 */
+        BParamReport paramReport =  reportList.get(0);
+        String totalJson = JacksonUtil.toJsonString(totalBO.getTotalDetailList());
+        paramReport.setReportContent(totalJson);
+        paramReport.setUpdateTime(now);
+        paramReport.setUpdateUserId(loginUser.getId());
+        paramReportService.updateById(paramReport);
+        return CommonResponse.success();
+    }
+
+    /**
+     * 保存或更新
+     * @param totalBO
+     * @return
+     */
+    @PostMapping("/saveOrUpdateReport")
+    public CommonResponse<?> saveOrUpdateReport(@Valid @RequestBody ReportTotalBO totalBO) {
+        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo())
+                ,jsonMd5=MD5Utils.toMD5(queryJson),
+                jsonMd5Key = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,jsonMd5);
+        SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        List<RParamReportPermission> reportPermissionList = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        /* 避免参数修改 */
+        BParamReport paramReport =  null;
+        if(ObjectUtil.isNotNull(totalBO.getId())){
+            /* 二次权限判断 */
+            List<BParamReport>  reportList  =   paramReportService.getParamReportList(totalBO.getId(),loginUser);
+            if(CollectionUtil.isEmpty(reportList)){
+                return CommonResponse.error("无权限修改");
+            }
+            paramReport = reportList.get(0);
+        }else{
+            if(CollectionUtil.isEmpty(totalBO.getTotalDetailList())){
+               return CommonResponse.error("统计数据必填");
+            }
+            paramReport = new BParamReport();
+            paramReport.setId(IdUtil.getSnowflakeNextId());
+            paramReport.setCreateTime(now);
+            paramReport.setCreateUserId(loginUser.getId());
+            String  totalJson = JacksonUtil.toJsonString(totalBO.getTotalDetailList());
+            paramReport.setReportContent(totalJson);
+            redisService.set(jsonMd5Key,totalJson);
+        }
+        BeanUtil.copyProperties(totalBO,paramReport,"id");
+        paramReport.setReportMd5(jsonMd5);
+        paramReport.setReportCondition(queryJson);
+        Long reportId = paramReport.getId();
+        if(!ReportPermissionTypeEnum.PUBLIC.equals(totalBO.getPermissionType())){
+            if(StrUtil.isNotEmpty(totalBO.getPermissionInfo())){
+                Arrays.stream(totalBO.getPermissionInfo().split(",")).forEach(item->{
+                    reportPermissionList.add(new RParamReportPermission(reportId,Long.valueOf(item)));
+                });
+                paramReport.setPermissionInfo(totalBO.getPermissionInfo());
+            }else{
+                paramReport.setPermissionInfo(StrUtil.EMPTY);
+            }
+            /* 默认添加自己 */
+            reportPermissionList.add(new RParamReportPermission(reportId,Long.valueOf(loginUser.getId())));
+        }
+        paramReport.setUpdateTime(now);
+        paramReport.setUpdateUserId(loginUser.getId());
+        paramReportService.saveOrUpdate(paramReport);
+        paramReportPermissionService.lambdaUpdate().eq(RParamReportPermission::getParamReportId,reportId).remove();
+        if(CollectionUtil.isNotEmpty(reportPermissionList)){
+            paramReportPermissionService.saveBatch(reportPermissionList);
+        }
+        return CommonResponse.success(paramReport.getId());
+    }
+
+
+    /**
+     * 保存或更新查询条件
+     * @param totalBO
+     * @return
+     */
+    @PostMapping("/saveOrUpdateCondition")
+    public CommonResponse<?> saveOrUpdatCondition(@Valid @RequestBody ReportConditionBO totalBO) {
+        totalBO.getQueryInfo().setSatelliteId(totalBO.getSatelliteId());
+        String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo());
+        SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        List<RParamConditionPermission> permissionList = new ArrayList<>();
+        LocalDateTime now = LocalDateTime.now();
+        /* 避免参数修改 */
+        BParamCondition paramCondition =  null;
+        if(ObjectUtil.isNotNull(totalBO.getId())){
+            /* 二次权限判断 */
+            List<BParamCondition>  reportList  =   paramConditionService.getParamConditionList(totalBO.getId(),loginUser);
+            if(CollectionUtil.isEmpty(reportList)){
+                return CommonResponse.error("无权限修改");
+            }
+            paramCondition = reportList.get(0);
+        }else{
+            paramCondition = new BParamCondition();
+            paramCondition.setId(IdUtil.getSnowflakeNextId());
+            paramCondition.setCreateTime(now);
+            paramCondition.setCreateUserId(loginUser.getId());
+        }
+        BeanUtil.copyProperties(totalBO,paramCondition,"id");
+        Long paramConditionId = paramCondition.getId();
+        if(!ReportPermissionTypeEnum.PUBLIC.equals(totalBO.getPermissionType())){
+            if(StrUtil.isNotEmpty(totalBO.getPermissionInfo())){
+                Arrays.stream(totalBO.getPermissionInfo().split(",")).forEach(item->{
+                    permissionList.add(new RParamConditionPermission(paramConditionId,Long.valueOf(item)));
+                });
+                paramCondition.setPermissionInfo(totalBO.getPermissionInfo());
+            }else{
+                paramCondition.setPermissionInfo(StrUtil.EMPTY);
+            }
+            /* 默认添加自己 */
+            permissionList.add(new RParamConditionPermission(paramConditionId,Long.valueOf(loginUser.getId())));
+        }
+        paramCondition.setConditionContent(queryJson);
+        paramCondition.setUpdateTime(now);
+        paramCondition.setUpdateUserId(loginUser.getId());
+        paramConditionService.saveOrUpdate(paramCondition);
+        if(CollectionUtil.isNotEmpty(permissionList)){
+            paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId,paramConditionId).remove();
+            paramConditionPermissionService.saveBatch(permissionList);
+        }
+        return CommonResponse.success();
+    }
+
+    @GetMapping("/getConditionList")
+    public CommonResponse<List<BParamCondition>> getConditionList(@RequestParam Long satelliteId) {
+        SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success(paramConditionService.getParamConditionList(null,satelliteId,loginUser));
+    }
+
+    @GetMapping("/getReportList")
+    public CommonResponse<List<BParamReport>> getReportList(@RequestParam Long satelliteId) {
+        SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success(paramReportService.getParamReportList(null,satelliteId,loginUser));
+    }
+
+    /**
+     * 移除参数查询条件
+     * @param conditionId
+     * @return
+     */
+    @PostMapping("/removeParamCondition")
+    public CommonResponse<?> removeParamCondition(@RequestParam Long conditionId) {
+        paramConditionService.removeById(conditionId);
+        paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId,conditionId).remove();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 移除报表
+     * @param reportId
+     * @return
+     */
+    @PostMapping("/removeParamReport")
+    public CommonResponse<?> removeParamReport(@RequestParam Long reportId) {
+        paramReportService.removeById(reportId);
+        paramReportPermissionService.lambdaUpdate().eq(RParamReportPermission::getParamReportId,reportId).remove();
+        return CommonResponse.success();
+    }
+
+    /**
+     * 参数关联参数
+     * @param query
+     * @return
+     */
+    @RequestMapping("/joinParam")
+    public CommonResponse<ParamJoinParamVO> joinParam(@Valid @RequestBody ParamJoinParamDTO query) {
+        if(ObjectUtil.isNull(query.getEndTime())){
+            query.setEndTime(LocalDateTime.now());
+        }
+        if(ObjectUtil.isNull(query.getEndTime())){
+            query.setEndTime(query.getEndTime().minusDays(7));
+        }
+        return paramService.joinParam(query);
     }
 
 }

@@ -66,5 +66,8 @@
         FROM
             b_param_data_${satelliteId}_${paramId}
     </select>
+    <select id="runSql" resultType="com.ht.cloud.vo.ParamReportVO">
+        ${sql}
+    </select>
 
 </mapper>

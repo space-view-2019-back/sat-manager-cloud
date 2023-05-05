@@ -1,12 +1,13 @@
 package com.ht.cloud.dto.ins;
 
+import com.ht.cloud.dto.InstructionApplyInfoDTO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.annotation.RegEx;
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -17,7 +18,7 @@ public class ImportInsExcelDTO {
      * 分组
      */
     @NotBlank(message = "指令分组不能为空")
-    @Pattern(regexp = "^[A-Z]{1,3}[-][\\s\\S]{2,6}$", message = "指令分组格式错误。EG:AB-测试")
+//    @Pattern(regexp = "^[A-Z]{1,3}[-][\\s\\S]{2,6}$", message = "指令分组格式错误。EG:AB-测试")
     private String group;
 
     /**
@@ -51,4 +52,25 @@ public class ImportInsExcelDTO {
     @NotBlank(message = "指令内容不能为空")
     private String insContent;
 
+    @NotBlank(message = "校对人不能为空")
+    private String verifyInfo;
+
+    @NotBlank(message = "审核人不能为空")
+    private String applyInfo;
+
+    private Long verifyId;
+
+    private List<InstructionApplyInfoDTO> applyInfoList = new ArrayList<>();
+
+
+    public ImportInsExcelDTO(String group, String fileCode, String insCode, String insName, String insType, String insContent, String verifyInfo, String applyInfo) {
+        this.group = group;
+        this.fileCode = fileCode;
+        this.insCode = insCode;
+        this.insName = insName;
+        this.insType = insType;
+        this.insContent = insContent;
+        this.verifyInfo = verifyInfo;
+        this.applyInfo = applyInfo;
+    }
 }

@@ -2,6 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.vo.ParamReportVO;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -34,4 +35,6 @@ public interface TDBParamDataMapper {
             @Param("insertEndTime") String insertEndTime);
 
     BParamData getLast(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
+
+    List<ParamReportVO> runSql(@Param("sql") String sql);
 }

@@ -3,7 +3,10 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.dto.param.ParamJoinParamDTO;
 import com.ht.cloud.entity.BParam;
+import com.ht.cloud.vo.param.ParamJoinParamVO;
 
 import java.util.List;
 
@@ -17,4 +20,6 @@ import java.util.List;
  */
 public interface IBParamService extends IService<BParam> {
     IPage<BParam> queryBySatellites(Page<BParam> page, List<Long> satelliteIds);
+
+    CommonResponse<ParamJoinParamVO> joinParam(ParamJoinParamDTO query);
 }

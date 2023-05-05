@@ -35,8 +35,6 @@ public class BParam implements Serializable, Cloneable {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    private Long pkgId;
-
     /**
      * 参数代号
      */
@@ -113,6 +111,26 @@ public class BParam implements Serializable, Cloneable {
     private Boolean isCompareWithPrevious;
 
     /**
+     * 遥测包id，对应b_package表id
+     */
+    private Long pkgId;
+
+    /**
+     * 包中位起始位置
+     */
+    private Integer bitStart;
+
+    /**
+     * 包中位结束地址
+     */
+    private Integer bitEnd;
+
+    /**
+     * 源码值十六进制长度
+     */
+    private Integer rawValueHexLen;
+
+    /**
      * 参数所属卫星
      */
     @TableField(exist = false)
@@ -179,7 +197,7 @@ public class BParam implements Serializable, Cloneable {
     private BCustomizedParam customizedParam;
 
     /**
-     *  参数类型  1：系统  2：自定义转换 3：参数订阅
+     * 参数类型  1：系统  2：自定义转换 3：参数订阅
      */
     @TableField(exist = false)
     private int type = 1;
@@ -205,7 +223,7 @@ public class BParam implements Serializable, Cloneable {
 
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;
-        this.pkgCode = RegexUtil.getAll("[A-Z]{0,5}",this.paraCode).get(0);
+        this.pkgCode = RegexUtil.getAll("[A-Z]{0,5}", this.paraCode).get(0);
     }
 
     /**
@@ -235,6 +253,7 @@ public class BParam implements Serializable, Cloneable {
         param.setCustomizedParam(customizedParam);
         param.setFromPackage(customizedParam.getCustomizedPackageId().toString());
         param.setType(2);
+        param.setPkgId(customizedParam.getCustomizedPackageId());
         return param;
     }
 

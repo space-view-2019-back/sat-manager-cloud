@@ -1,5 +1,7 @@
 package com.ht.cloud;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
@@ -154,9 +156,9 @@ public class SatTelemetryApplicationTests {
                 SaveDataSource.POSTGRE_SQL
         );
 
-        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, "B5", paramDataConfig);
-        BParamData paramData = protocolParam.unpack();
-        System.out.println();
+//        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, "B5", paramDataConfig);
+//        BParamData paramData = protocolParam.unpack();
+//        System.out.println();
 
     }
 
@@ -338,10 +340,13 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playBackDat() {
         FramePlayBackConfig config = new FramePlayBackConfig();
-        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTime.now(),
-                false, false, true, false);
-        config.setSatelliteId(16L);
-        config.setFilePath("E:\\test_data\\YT(1)\\" +"YT-A.dat");
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(1514840777177522177L, LocalDateTimeUtil.parse("2023-04-22 03:35:57.912", DatePattern.NORM_DATETIME_MS_PATTERN),
+                true, false, true, false);
+        config.setSatelliteId(19L);
+        parseConfig.setParseParam(true);
+//        config.setFilePath("E:\\test_data\\YT(1)\\" +"YT-A.dat");
+        String path = "E:\\test_data\\frame\\02\\" +"planFrameData_寰宇_寰宇卫星鸡西12米_天目星座(02)_2023年04月22日20时47分36秒";
+        config.setFilePath(path+".dat");
         config.setParseConfig(parseConfig);
         config.setInterval(200);
         telemetryFrameController.playBackByDat(config);

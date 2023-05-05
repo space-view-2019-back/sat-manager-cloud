@@ -26,6 +26,14 @@ public interface RRoleMapper extends BaseMapper<RRole> {
             + "where rr.template_id = srt.id order by satellite_id desc")
     List<RRole> getRoleList();
 
+    @Select("select  "
+            + "    rr.id as id, "
+            + "    srt.name as roleName "
+            + " from "
+            + "    s_role_template srt, r_role rr  "
+            + "where rr.template_id = srt.id and rr.satellite_id= #{satelliteId} order by srt.name desc")
+    List<RRole> getRoleListBySatelliteId(@Param("satelliteId") Long satelliteId);
+
     @Select("SELECT"
             + "    * "
             + "FROM"

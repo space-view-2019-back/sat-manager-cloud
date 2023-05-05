@@ -200,6 +200,57 @@ public class SatelliteController {
         return CommonResponse.success(constellationNameSatelliteInfoMap);
     }
 
+    @PostMapping(value = "/queryConstellationGroup")
+    public CommonResponse<?> queryConstellationGroup() {
+
+        /* 根据卫星ID对param进行分组 */
+        Map<Long, List<BParam>> satelliteIdBParamsMap = paramService.lambdaQuery()
+                .select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId)
+                .orderByAsc(BParam::getParaCode).list()
+                .stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
+
+        Map<Long, List<BPackage>> satIdBPkgsMap = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        Map<Long, BSatellite> idBSatelliteMap = satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        Map<Long, BConstellation> idBConstellationMap = constellationService.list().stream().collect(Collectors.toMap(BConstellation::getId, e -> e));
+
+        Map<String, Map<String, Map<String, List<BParam>>>> constellationNameSatelliteInfoMap = new HashMap<>();
+        satelliteIdBParamsMap.forEach((satId, bParams) -> {
+            List<BPackage> packages = satIdBPkgsMap.get(satId);
+            Map<String, BPackage> pkgCodeBPkgMap = packages.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+            Map<String, List<BParam>> pkgNameBParamsMap = bParams.stream().collect(Collectors.groupingBy(e -> {
+                String pkgCode = e.getParaCode().substring(0, 2);
+                BPackage bPackage = pkgCodeBPkgMap.get(pkgCode);
+                if (bPackage == null) {
+                    return pkgCode + "_未知包";
+                }
+                return pkgCode + bPackage.getPkgDesc();
+            }));
+
+            /* Map根据遥测包名排序 */
+            Map<String, List<BParam>> sortedPkgNameBParamsMap = new LinkedHashMap<>();
+            pkgNameBParamsMap.entrySet().stream().sorted(
+                            Map.Entry.comparingByKey())
+                    .forEachOrdered(e -> sortedPkgNameBParamsMap.put(e.getKey(), e.getValue()));
+
+            BSatellite currentSat = idBSatelliteMap.get(satId);
+
+
+            String constellationName = idBConstellationMap.get(currentSat.getConstellationId()).getConstellationName();
+            Map<String, Map<String, List<BParam>>> satNamePkgInfoMap = constellationNameSatelliteInfoMap.get(constellationName);
+            if (CollectionUtil.isEmpty(satNamePkgInfoMap)) {
+                /* 生成 key-卫星名称 value-key为包名称，value-为包中包含的所有遥测参数 的Map */
+                Map<String, Map<String, List<BParam>>> satNamePackageInfoMap = new HashMap<>();
+                satNamePackageInfoMap.put(currentSat.getCnName(), sortedPkgNameBParamsMap);
+                constellationNameSatelliteInfoMap.put(constellationName, satNamePackageInfoMap);
+            } else {
+                satNamePkgInfoMap.put(currentSat.getCnName(), sortedPkgNameBParamsMap);
+            }
+        });
+
+        return CommonResponse.success(constellationNameSatelliteInfoMap);
+    }
+
     /**
      * 启用/禁用卫星
      *

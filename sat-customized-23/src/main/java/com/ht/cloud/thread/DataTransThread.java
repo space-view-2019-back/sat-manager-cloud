@@ -57,6 +57,8 @@ public class DataTransThread extends Thread {
 
     private BSatellite satellite;
 
+    private DataTransThreadBO transThreadBO;
+
     private BDataTransmissionTask transmissionTask;
 
     public DataTransThread(DataTransThreadBO transThreadBO) {
@@ -64,9 +66,11 @@ public class DataTransThread extends Thread {
         this.copyPath = transThreadBO.getCopyPath();
         this.ftpConfig = transThreadBO.getFtpConfig();
         this.satellite = transThreadBO.getSatellite();
+        this.transThreadBO = transThreadBO;
         String handleJson = JacksonUtil.toJsonString(transThreadBO);
         log.info("@@{}添加至队列，等待分包，待处理", JacksonUtil.toJsonString(transThreadBO));
         ServiceUtil.serviceUtil.redisService.hSet(RedisGlobalConstant.HASH_SMC_2CUSTOMIZED23_DATA_PKG_QUEUE, copyPath, handleJson);
+        setName(satellite.getCnName());
     }
 
     @Override
@@ -103,7 +107,8 @@ public class DataTransThread extends Thread {
             }catch (Exception e) {
                 //处理失败...
                 fileHistory.setStatus(99);
-                log.error("处理数传文件出错",e);
+                log.error("处理数传文件出错");
+                e.printStackTrace();
             }
             fileHistory.setUpdateTime(LocalDateTime.now());
         }
@@ -259,7 +264,30 @@ public class DataTransThread extends Thread {
         } catch (Exception e) {
             log.error("推送CAN数据失败", e);
         }
-        channelHandle(outputFolderPath, station);
+        if(!transThreadBO.isOnlyHandleAis()){
+            channelHandle(outputFolderPath, station);
+        }
+        channelHandleAis(outputFolderPath);
+        /* 处理DCS数据、空帧、实时遥测数据 */
+        FileUtil.del(outputFolderPath + "DCS数据.dat");
+        FileUtil.del(outputFolderPath + "空帧.dat");
+        FileUtil.del(outputFolderPath + "实时遥测数据.dat");
+    }
+
+    private void channelHandleAis(String outputFolderPath) {
+        File canFile = new File(outputFolderPath + "CAN数据.dat");
+        /* 生成从CAN中提取的AIS参数 */
+        List<Long> analysisCanAisList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_AIS_LIST"), Long.class);
+        if(analysisCanAisList.contains(satellite.getId())){
+            getAisData(canFile);
+        }
+        if (canFile.exists()) {
+            boolean remove = canFile.delete();
+            if(!remove){
+                canFile.deleteOnExit();
+                log.info("CAN刪除失敗");
+            }
+        }
     }
 
 
@@ -395,27 +423,11 @@ public class DataTransThread extends Thread {
         } catch (Exception e) {
             log.error("发送DataMetaInfo文件到达通知失败",e);
         }
-        try {
-            sendDataMetaInfoArriveMsg(newOccFile,"MCS_GNOSLV0");
-        } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败",e);
-        }
-        try {
-            sendDataMetaInfoArriveMsg(newPosFile,"MCS_GNOGNSS");
-        } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败",e);
-        }
-        try {
-            sendDataMetaInfoArriveMsg(tmxxFile,"MCS_GNOSTM");
-        } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败",e);
-        }
-        try {
-            if(!isQx01){
-                sendDataMetaInfoArriveMsg(newMdFile,"MCS_MDLV0");
-            }
-        } catch (Exception e) {
-            log.error("发送MD文件到达通知失败",e);
+        sendDataMetaInfoArriveMsg(newOccFile,"MCS_GNOSLV0");
+        sendDataMetaInfoArriveMsg(newPosFile,"MCS_GNOGNSS");
+        sendDataMetaInfoArriveMsg(tmxxFile,"MCS_GNOSTM");
+        if(!isQx01){
+            sendDataMetaInfoArriveMsg(newMdFile,"MCS_MDLV0");
         }
         /* 从CAN数据中获取遥测帧数据 */
         try {
@@ -435,6 +447,7 @@ public class DataTransThread extends Thread {
                 config.setObsFilePath(bucketFilePath);
                 config.setParseConfig(parseConfig);
                 config.setInterval(30);
+                config.setCanData(true);
                 ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
                 //放到数传任务管理
                 BTaskData taskData = new BTaskData(
@@ -452,35 +465,10 @@ public class DataTransThread extends Thread {
         } catch (Exception e) {
             log.info("获取CAN数据文件中的遥测帧失败！", e);
         }
-        /* 生成从CAN中提取的AIS参数 */
-        List<Long> analysisCanAisList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_AIS_LIST"), Long.class);
-        if(analysisCanAisList.contains(satellite.getId())){
-            getAisData(canFile);
-        }
-        if (canFile.exists()) {
-            boolean remove = canFile.delete();
-            if(!remove){
-                canFile.deleteOnExit();
-                log.info("CAN刪除失敗");
-            }
-        }
-        /* 处理DCS数据、空帧、实时遥测数据 */
-        File dcsFile = new File(outputFolderPath + "DCS数据.dat");
-        if (dcsFile.exists()) {
-            dcsFile.delete();
-        }
-        File emptyFile = new File(outputFolderPath + "空帧.dat");
-        if (emptyFile.exists()) {
-            emptyFile.delete();
-        }
-        File telemetryFile = new File(outputFolderPath + "实时遥测数据.dat");
-        if (telemetryFile.exists()) {
-            telemetryFile.delete();
-        }
     }
 
     private void getAisData(File aisSrcFile) {
-        log.info("提取AIS数据");
+        log.info("{} 提取AIS数据",satellite.getEnName());
         String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(aisSrcFile)) ,reg="0EAF000E[0-9A-Z]{16}";
         List<String> aisDataList = RegexUtil.getAll(reg,hexData);
         String aisFileName = FileUtil.getName(transmissionTask.getDatFilePath()).replaceAll(".dat","_AIS.dat").replaceAll("TM","YT");
@@ -489,20 +477,29 @@ public class DataTransThread extends Thread {
             aisFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(aisFile, true));
             for(String data : aisDataList){
-                outputStream.write(HexUtil.hexToBytes(data.substring(10)));
+                if(data.startsWith("0EAF000E49")){
+                    outputStream.write(HexUtil.hexToBytes(data.substring(10,16)));
+                }if(data.startsWith("0EAF000E00")){
+                    outputStream.write(HexUtil.hexToBytes(data.substring(14)));
+                }else{
+                    outputStream.write(HexUtil.hexToBytes(data.substring(10)));
+                }
             }
             outputStream.close();
         } catch (Exception e) {
-            log.error("AIS文件创建失败！");
+            log.error("AIS文件创建失败！",e);
         }
+        log.info("{} 提取AIS完成上传至OBS",satellite.getEnName());
         String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
         HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, aisFile);
-        DataTransFileInfo pushInfo = new DataTransFileInfo();
-        pushInfo.setSroucePath(bucketFilePath);
-        pushInfo.setOutPath(aisFileName);
-        pushInfo.setSatelliteId(satellite.getId());
-        ServiceUtil.serviceUtil.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
         pushAis(aisFile,aisFileName);
+        log.info("通知数据平台处理AIS数据");
+        try{
+            DataPlatformUtil.playAis(bucketFilePath,satellite.getId());
+        }catch (Exception e){
+            log.info("通知数据平台处理AIS数据失败！！！",e);
+        }
+
     }
 
     private void pushAis(File channeDatFile, String aisFileName) {
@@ -510,6 +507,7 @@ public class DataTransThread extends Thread {
         if(channeDatFile.length() < limitLength) {
             log.error("{} 数据小于 {} Kb ,暂不推送至【瓯海星】", aisFileName, limitLength / 1024);
             channeDatFile.delete();
+            ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"，数据过小，不推送至瓯海星 "+channeDatFile.length(),transmissionTask.getId(),satellite.getId()));
             return;
         }
         log.info("{} 推送至【瓯海星】",aisFileName);
@@ -521,9 +519,11 @@ public class DataTransThread extends Thread {
                     ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
                     channeDatFile.delete();
                     ftp.close();
+                    ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"推送至瓯海星【成功】 ",transmissionTask.getId(),satellite.getId()));
                 }
             }catch (Exception e){
                 log.error("{} 推送至【瓯海星】失敗",aisFileName,e);
+                ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"推送至瓯海星【失败】 ",transmissionTask.getId(),satellite.getId()));
             }finally {
                 channeDatFile.delete();
             }
@@ -594,6 +594,7 @@ public class DataTransThread extends Thread {
         stationInfo.setAltitude(station.getAltitude());
         dataMetaInfoFile.setStation(stationInfo);
         dataMetaInfoFile.setIsUrgent(false);
+        dataMetaInfoFile.setQuality(task.getDatFileQuality().doubleValue());
 
         List<DataMetaInfoFileContent> fileContents = new ArrayList<>();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
@@ -627,22 +628,26 @@ public class DataTransThread extends Thread {
     }
 
     private void sendDataMetaInfoArriveMsg(File metaInfoFile,String fileType) {
-        RestTemplate restTemplate = new RestTemplate();
-        HttpHeaders headers = new HttpHeaders();
-        MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
-        headers.setContentType(type);
-        headers.add("Accept", MediaType.APPLICATION_JSON.toString());
-        DataFile file = new DataFile();
-        file.setFileName(metaInfoFile.getName());
-        file.setFileSize(String.valueOf(metaInfoFile.length()));
-        file.setFilePath(metaInfoFile.getAbsolutePath());
-        file.setFileType(fileType);
-        file.setMd5(SecureUtil.md5(metaInfoFile));
-        file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
-        log.info("发送DataMetaInfo文件到达通知入参：" + JSON.toJSON(file));
-        String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
-        String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
-        log.info("发送DataMetaInfo文件到达通知返回：" + result);
+        try{
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            MediaType type = MediaType.parseMediaType("application/json; charset=UTF-8");
+            headers.setContentType(type);
+            headers.add("Accept", MediaType.APPLICATION_JSON.toString());
+            DataFile file = new DataFile();
+            file.setFileName(metaInfoFile.getName());
+            file.setFileSize(String.valueOf(metaInfoFile.length()));
+            file.setFilePath(metaInfoFile.getAbsolutePath());
+            file.setFileType(fileType);
+            file.setMd5(SecureUtil.md5(metaInfoFile));
+            file.setCreateTime(LocalDateTimeUtil.format(LocalDateTime.now(), "yyyy-MM-dd HH:mm:ss"));
+            log.info("发送"+fileType+"文件到达通知入参：" + JSON.toJSON(file));
+            String arriveMsgInterfaceUrl = CacheUtil.getEnum23Value("ArriveMsgInterfaceUrl");
+            String result = restTemplate.postForObject(arriveMsgInterfaceUrl, file, String.class);
+            log.info("发送"+fileType+"文件到达通知返回：" + result);
+        }catch (Exception e){
+            log.error("发送文件【%s】到达通知失败",fileType,e);
+        }
     }
 
     private File getMdData(File canFile, String outPath) {
@@ -852,6 +857,7 @@ public class DataTransThread extends Thread {
     public class DataMetaInfoFile {
         private Long satelliteId;
         private Long cycleId;
+        private Double quality;
         private StationInfo station;
         private List<DataMetaInfoFileContent> dataInfo;
         private Boolean isUrgent;

@@ -304,7 +304,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                 try {
                     BPackageData unpackedData = pkg.unpack(frameInsertTime);
                     /* 空包直接丢了 */
-                    if(ObjectUtil.isNotNull(unpackedData)){
+                    if (ObjectUtil.isNotNull(unpackedData)) {
                         if (delayed) {
                             delayedPackageDataList.add(unpackedData);
                         } else {

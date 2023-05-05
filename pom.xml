@@ -56,7 +56,6 @@
         <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
         <rocketmq.version>2.2.0</rocketmq.version>
         <rocketmq-client.version>4.8.0</rocketmq-client.version>
-        <logstash-logback-encoder.version>6.1</logstash-logback-encoder.version>
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
@@ -68,6 +67,8 @@
         <netty-all.version>4.1.72.Final</netty-all.version>
         <aviator.version>5.3.1</aviator.version>
         <caffeine.version>2.9.3</caffeine.version>
+        <jmh.version>1.36</jmh.version>
+        <commons-math3.version>3.6.1</commons-math3.version>
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
     </properties>
 
@@ -182,6 +183,18 @@
             <artifactId>caffeine</artifactId>
             <version>${caffeine.version}</version>
         </dependency>
+        <!-- JMH基准测试 -->
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-core</artifactId>
+            <version>${jmh.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-generator-annprocess</artifactId>
+            <version>${jmh.version}</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -236,12 +249,6 @@
                 <groupId>com.alibaba</groupId>
                 <artifactId>druid-spring-boot-starter</artifactId>
                 <version>${druid.version}</version>
-            </dependency>
-            <!-- logstash-logback-encoder -->
-            <dependency>
-                <groupId>net.logstash.logback</groupId>
-                <artifactId>logstash-logback-encoder</artifactId>
-                <version>${logstash-logback-encoder.version}</version>
             </dependency>
             <!-- TDengine Driver-->
             <dependency>

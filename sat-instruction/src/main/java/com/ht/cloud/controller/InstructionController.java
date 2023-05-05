@@ -598,12 +598,10 @@ public class InstructionController {
                 .eq(BInstruction::getSatelliteId, satelliteId)
                 .eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
                 .eq(BInstruction::getIsDisable, Boolean.FALSE)
-                .eq(BInstruction::isDelete, Boolean.FALSE)
                 .orderByAsc(BInstruction::getCode).
                 list();
         Map<Long, List<BInstruction>> insMap = instructionList.stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
         instructionList.forEach(item->{
-            item.clearUpdateInfo();
             item.setGroupId(null);
             item.setStatus(null);
             item.setOperateType(null);

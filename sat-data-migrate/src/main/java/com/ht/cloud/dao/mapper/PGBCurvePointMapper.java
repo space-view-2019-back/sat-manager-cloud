@@ -2,7 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.PGBCurvePoint;
+import com.ht.cloud.entity.BCurvePoint;
 
 /**
  * <p>
@@ -13,6 +13,6 @@ import com.ht.cloud.entity.PGBCurvePoint;
  * @since 2021-06-16
  */
 @DS("pgnew")
-public interface PGBCurvePointMapper extends BaseMapper<PGBCurvePoint> {
+public interface PGBCurvePointMapper extends BaseMapper<BCurvePoint> {
 
 }

@@ -2,11 +2,8 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.PGBPackageDataMapper;
-import com.ht.cloud.dao.mapper.PGBParamDataMapper;
 import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.IPGBPackageDataService;
-import com.ht.cloud.service.IPGBParamDataService;
 import org.springframework.stereotype.Service;
 
 /**

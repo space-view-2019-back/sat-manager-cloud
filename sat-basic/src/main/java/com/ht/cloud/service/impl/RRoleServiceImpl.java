@@ -44,6 +44,11 @@ public class RRoleServiceImpl extends ServiceImpl<RRoleMapper, RRole> implements
     }
 
     @Override
+    public List<RRole> getRoleList(Long satelliteId) {
+        return roleMapper.getRoleListBySatelliteId(satelliteId);
+    }
+
+    @Override
     public List<RRole> getRoleAssignInfo(Long userId) {
         return roleMapper.getRoleAssignInfo(userId);
     }

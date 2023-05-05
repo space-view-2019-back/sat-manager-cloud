@@ -1,8 +1,5 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-import java.io.Serializable;
-
 import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -12,6 +9,9 @@ import com.ht.cloud.enums.InstructionAddStatusEnum;
 import com.ht.cloud.enums.OperateTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -69,6 +69,11 @@ public class SInstructionUpdateLog implements Serializable {
     private Long createUserId;
 
     /**
+     * 审核人
+     */
+    private String applyInfo;
+
+    /**
      * 创建时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
@@ -76,4 +81,5 @@ public class SInstructionUpdateLog implements Serializable {
 
     @TableField(exist = false)
     private SUser userInfo;
+
 }

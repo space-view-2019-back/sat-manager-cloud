@@ -2,12 +2,11 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.PGBParam;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -157,10 +156,10 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public void partition() {
         log.info("TD数据库：b_param_data表开始分区...");
-        List<PGBParam> paramList = pgParamService.list();
+        List<BParam> paramList = pgParamService.list();
 
         pgCustomizedParamService.list().forEach(bCustomizedParam -> {
-            PGBParam param = new PGBParam();
+            BParam param = new BParam();
             param.setSatelliteId(bCustomizedParam.getSatelliteId());
             param.setId(bCustomizedParam.getId());
             paramList.add(param);
@@ -172,7 +171,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         for (int i = 0; i < paramDataNum; i++) {
             int finalI = i;
             fixedThreadPool.execute(() -> {
-                PGBParam param = paramList.get(finalI);
+                BParam param = paramList.get(finalI);
                 Long paramId = param.getId();
                 Long satelliteId = param.getSatelliteId();
                 try {
@@ -202,6 +201,33 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
             fixedThreadPool.execute(() -> {
                 BParamData paramData = paramDataList.get(finalI);
                 Long paramId = paramData.getParamId();
+                Long satelliteId = paramData.getSatelliteId();
+                try {
+                    tdParamDataMapper.createChildTable(satelliteId, paramId);
+                    log.info("TD数据库：已创建表名为b_param_data_{}_{}的分区", satelliteId, paramId);
+                } catch (Exception e) {
+                    log.error("TD数据库：创建表名为b_param_data_" + satelliteId + "_" + paramId + "的分区失败！", e);
+                }
+                countDownLatch.countDown();
+            });
+        }
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public void partitionAit(List<BParam> paramDataList) {
+        int paramDataNum = paramDataList.size();
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
+        CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
+        for (int i = 0; i < paramDataNum; i++) {
+            int finalI = i;
+            fixedThreadPool.execute(() -> {
+                BParam paramData = paramDataList.get(finalI);
+                Long paramId = paramData.getId();
                 Long satelliteId = paramData.getSatelliteId();
                 try {
                     tdParamDataMapper.createChildTable(satelliteId, paramId);

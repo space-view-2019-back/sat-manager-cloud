@@ -2,9 +2,13 @@ package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.dto.ParamReportQueryDTO;
+import com.ht.cloud.vo.ParamReportVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+
+import java.util.List;
 
 /**
  * Description:
@@ -18,4 +22,6 @@ public interface SatTelemetryFeignService {
     @PostMapping("/telemetryFrame/playBackObsDat")
     CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config);
 
+    @PostMapping("/paramData/paramReport")
+    CommonResponse<List<ParamReportVO>> paramReport(@RequestBody ParamReportQueryDTO queryDTO);
 }

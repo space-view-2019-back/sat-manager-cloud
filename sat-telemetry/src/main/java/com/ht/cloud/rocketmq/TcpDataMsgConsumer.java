@@ -1,10 +1,12 @@
 package com.ht.cloud.rocketmq;
 
+import cn.hutool.core.lang.hash.Hash;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -20,6 +22,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -38,7 +42,24 @@ public class TcpDataMsgConsumer {
 
     @PostConstruct
     public void consume() throws Exception {
-        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
+        Map<String, String> topicMap = new HashMap<>();
+        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
+        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
+
+        topicMap.forEach((topic, group) -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    startConsumer(topic, group);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        });
+
+    }
+
+    private void startConsumer(String topic, String group) throws Exception {
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
@@ -46,7 +67,7 @@ public class TcpDataMsgConsumer {
         consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
         consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, "*");
+        consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerConcurrently) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
                 if (messageExt == null) {
@@ -66,7 +87,7 @@ public class TcpDataMsgConsumer {
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
-                    log.error(e.getMessage(),e);
+                    log.error(e.getMessage(), e);
                     /* 记录解析异常日志 */
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);

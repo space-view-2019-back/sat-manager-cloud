@@ -21,8 +21,9 @@ public interface SInstructionUpdateLogMapper extends BaseMapper<SInstructionUpda
             "select max(id) from s_instruction_update_log " +
             "where ins_id  in " +
              " <foreach collection='updateIdList' item='id' open='(' separator=',' close=')'>"+
-             " #{id}" + " </foreach>"
-            + "group by ins_id) "
+             " #{id}" + " </foreach>" +
+            " and before_ins_info is not null"
+            + " group by ins_id) "
             + "</script>")
     List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList, Integer operateType);
 

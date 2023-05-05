@@ -1,6 +1,8 @@
 package com.ht.cloud.utils;
 
-import cn.hutool.core.util.StrUtil;
+
+import com.ht.cloud.enums.RadixEnum;
+import lombok.extern.slf4j.Slf4j;
 
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
@@ -13,176 +15,47 @@ import javax.script.ScriptException;
  * @create: 2020-05-22
  **/
 
+@Slf4j
 public class CalculateUtil {
-
     /**
-     * 十六进制字符串双字节异或
+     * 字符串多字节异或
+     * HexUtil
      *
-     * @param xorContent 双字节异或的内容,十六进制
-     * @param xorKey     被双字节异或的字符串,十六进制
+     * @param v1          异或内容1（要求 v1字节数 >= v2字节数）
+     * @param radix1      异或内容1进制（仅支持2进制与16进制）
+     * @param v2          异或内容2
+     * @param radix2      异或内容2进制（仅支持2进制与16进制）
+     * @param resultRadix 结果进制（仅支持2进制与16进制）
      */
-    public static String doubleByteXorForHex(String xorContent, String xorKey) {
-        if (xorKey.length() != 4) {
-            throw new RuntimeException("用来双字节异或的值不为双字节！");
-        }
-
-        /* 大量字符串拼接用StringBuilder优化效率 */
-        StringBuilder decryptedDataSB = new StringBuilder();
+    public static String xor(String v1, RadixEnum radix1, String v2, RadixEnum radix2, RadixEnum resultRadix) {
+        /* 计算v1字节数 */
+        final int v1OneByteStrLen = radix1 == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN;
+        final int v1Len = v1.length();
+        final int v1ByteNum = v1Len / v1OneByteStrLen;
+        /* v2拆分成单字节 */
+        final int v2OneByteStrLen = radix2 == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN;
+        String[] v2ByteArr = StrUtil.splitByFixLength(v2, v2OneByteStrLen).toArray(new String[]{});
+        final int v2ByteNum = v2ByteArr.length;
 
         int index = 0;
-        int len = xorContent.length();
-        int stepLen = 12;// 步进stepLen/2字节
-
-        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
-        Long xorValue = Long.parseLong(tripleXorHexValue, 16);// 6个字节
-
-
-        while (index < len) {
-            if (index + stepLen > len) {
-                if (index == len) {
-                    continue;
+        StringBuilder result = new StringBuilder(v1ByteNum * (resultRadix == RadixEnum.HEX ? HexUtil.ONE_BYTE_HEX_STR_LEN : HexUtil.ONE_BYTE_BIN_STR_LEN));
+        for (int i = 0; i < v1Len; i = index) {
+            // 第二层循环故意写成fori以提高性能
+            for (int j = 0; j < v2ByteNum; j++) {
+                i = index;
+                index += v1OneByteStrLen;
+                if (i >= v1Len) {
+                    break;
                 }
-                stepLen = (len - index);
-                xorValue = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
+                result.append(CacheUtil.getSingleByteXorResult(v1.substring(i, index), v2ByteArr[j], resultRadix.getType()));
             }
-
-            // 取stepLen/2个字节
-            String calcByte = xorContent.substring(index, index + stepLen);
-            // 进行双字节异或操作
-            String decryptedDataTemp = "";
-
-            decryptedDataTemp = HexUtil.toFixedLengthHexString(Long.parseLong(calcByte, 16) ^ xorValue, stepLen);
-            decryptedDataSB.append(decryptedDataTemp);
-
-            index += stepLen;
         }
 
-        return decryptedDataSB.toString();
+        return result.toString();
     }
 
     /**
-     * 十六进制字符串多字节异或
-     *
-     * @param xorContent 双字节异或的内容,十六进制
-     * @param xorKey     被字节异或的字符串,十六进制
-     */
-    public static String xor8ByteHex(String xorContent, String xorKey) {
-        /* 大量字符串拼接用StringBuilder优化效率 */
-        StringBuilder decryptedDataSB = new StringBuilder();
-
-        int index = 0;
-        int len = xorContent.length();
-        int stepLen = xorKey.length();// 被字节异或字符串长度
-
-        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
-        Long xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, 8), 16),
-                xorValue2 = Long.parseLong(tripleXorHexValue.substring(8), 16);
-        while (index < len) {
-            if (index + stepLen > len) {
-                if (index == len) {
-                    continue;
-                }
-                stepLen = (len - index);
-                if (stepLen > 8) {
-                    xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, 8), 16);
-                    xorValue2 = Long.parseLong(tripleXorHexValue.substring(8, stepLen), 16);
-                } else {
-                    xorValue1 = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
-                }
-            }
-            // 截取需要计算的字节字符串
-            String calcByte = xorContent.substring(index, index + stepLen);
-            if (stepLen > 8) {
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0, 8), 16) ^ xorValue1, 8));
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(8), 16) ^ xorValue2, stepLen - 8));
-            } else {
-                decryptedDataSB.append(HexUtil.toFixedLengthHexString(Long.parseLong(calcByte.substring(0, stepLen), 16) ^ xorValue1, 8));
-            }
-            index += stepLen;
-        }
-        return decryptedDataSB.toString();
-    }
-
-    /**
-     * 十六进制字符串多字节异或
-     *
-     * @param xorContent 双字节异或的内容,十六进制
-     * @param xorKey     被字节异或的字符串,十六进制
-     */
-    public static String xorForHex(String xorContent, String xorKey) {
-        /* 大量字符串拼接用StringBuilder优化效率 */
-        StringBuilder decryptedDataSB = new StringBuilder();
-
-        int index = 0;
-        int len = xorContent.length();
-        int stepLen = xorKey.length();// 被字节异或字符串长度
-
-        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
-        Long xorValue = Long.parseLong(tripleXorHexValue, 16);
-
-        while (index < len) {
-            if (index + stepLen > len) {
-                if (index == len) {
-                    continue;
-                }
-                stepLen = (len - index);
-                xorValue = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
-            }
-            // 截取需要计算的字节字符串
-            String calcByte = xorContent.substring(index, index + stepLen);
-            // 进行字节异或操作
-            String decryptedDataTemp = "";
-            decryptedDataTemp = HexUtil.toFixedLengthHexString(Long.parseLong(calcByte, 16) ^ xorValue, stepLen);
-            decryptedDataSB.append(decryptedDataTemp);
-            index += stepLen;
-        }
-        return decryptedDataSB.toString();
-    }
-
-    /**
-     * 十六进制字符串双字节异或
-     *
-     * @param xorContent 双字节异或的内容,二进制
-     * @param xorKey     被双字节异或的字符串,十六进制
-     */
-    public static String doubleByteXorForBin(String xorContent, String xorKey) {
-        if (xorKey.length() != 4) {
-            throw new RuntimeException("用来双字节异或的值不为双字节！");
-        }
-
-        StringBuilder decryptedDataSB = new StringBuilder();
-
-        /* 传进来的是二进制字符故除4 */
-        int len = xorContent.length() >> 2;
-
-        /* 一次异或6个字节，以减少循环次数 */
-        int stepLen = 12;// 步进stepLen/2字节
-        String tripleXorHexValue = StrUtil.repeatByLength(xorKey, stepLen);
-        long xorValue = Long.parseLong(tripleXorHexValue, 16);// 6个字节
-
-        int index = 0;
-        while (index < len) {
-            if (index + stepLen > len) {
-                stepLen = (len - index);
-                xorValue = Long.parseLong(tripleXorHexValue.substring(0, stepLen), 16);
-            }
-
-            // 取stepLen/2个字节
-            String calcByte = xorContent.substring(index << 2, (index + stepLen) << 2);
-            // 进行双字节异或操作
-            String decryptedDataTemp = "";
-
-            decryptedDataTemp = HexUtil.toFixedLengthBinString(Long.parseLong(calcByte, 2) ^ xorValue, stepLen << 2);
-            decryptedDataSB.append(decryptedDataTemp);
-
-            index += stepLen;
-        }
-
-        return decryptedDataSB.toString();
-    }
-
-    /**
-     * 计算累加校验和
+     * 计算累加校验和（获取双字节异或结果）
      *
      * @param hexData 计算内容，十六进制
      */

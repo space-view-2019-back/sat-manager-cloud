@@ -18,6 +18,8 @@ public interface IRRoleService extends IService<RRole> {
 
     List<RRole> getRoleList();
 
+    List<RRole> getRoleList(Long satelliteId);
+
     List<RRole> getRoleAssignInfo(Long userId);
 
     /**

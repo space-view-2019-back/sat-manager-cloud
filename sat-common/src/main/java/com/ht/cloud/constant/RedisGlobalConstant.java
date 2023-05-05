@@ -58,16 +58,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
 
     /**
-     * 缓存已解析过的遥测帧，key-satelliteID field-遥测帧 value-1
-     */
-    public static final String HASH_SMC_TELEMETRY_UNPACKED_FRAME = "SMC:TELEMETRY:CACHE:UNPACKED_FRAME:%s";
-
-    /**
-     * 去重所用遥测帧过期时间
-     */
-    public static final String STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME = "SMC:TELEMETRY:CACHE:FRAMEEXPIRETIME";
-
-    /**
      * 自定义遥测参数缓存
      * field-satelliteId value-customizedParams
      */
@@ -348,6 +338,11 @@ public class RedisGlobalConstant {
 
     public static final String HASH_SMC_USER_USER = "SMC:USER:USER:USERID";
 
+    /**
+     * 用户登录 包缓存信息
+     */
+    public static final String HASH_SMC_USER_SATELLITE_CACHE = "SMC:USER:USER:SATELLITE_CACHE:%s:%s";
+
     public static final String STRING_SMC_USER_DINGDING_TOKEN = "SMC:USER:DINGDING_TOKEN";
 
     public static final String STRING_SMC_USER_MOBILE_LOGIN = "SMC:USER:MOBILE_LOGIN:%s";
@@ -467,4 +462,12 @@ public class RedisGlobalConstant {
      * 参数缓存
      */
     public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
+
+
+    /*
+     * ===================== sat-basic模块Redis Keys========================================
+     */
+
+    public static String STRING_SMC_BASIC_PARAM_REPORT = "SMC:ASIC:PARAM_REPORT:%s";
+
 }

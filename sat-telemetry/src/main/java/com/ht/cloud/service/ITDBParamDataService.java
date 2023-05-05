@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.vo.ParamReportVO;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,4 +34,6 @@ public interface ITDBParamDataService {
      * @param paramId     参数id
      */
     BParamData getLast(Long satelliteId, Long paramId);
+
+    List<ParamReportVO> runSql(String sql);
 }

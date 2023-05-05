@@ -503,7 +503,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 Map<String, Object> paramMap = new HashMap<>();
                 paramMap.put("satelliteId", 13L);
                 paramMap.put("packageName", "星敏广播包");
-                paramMap.put("packageData", ancillaryData);
+                paramMap.put("packageData", HexUtil.hex2Bin(ancillaryData));
                 paramMap.put("planId", this.dataTransmissionTaskId);
                 HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
                         String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", backendUrl),

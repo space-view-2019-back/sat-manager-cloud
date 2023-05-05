@@ -22,6 +22,7 @@ public enum ServiceLogTypeEnum {
 
     /* sat-data-transmission */
     DATA_TRANSMISSION_PARSE(SatGlobalConstant.SAT_DATA_TRANSMISSION, 301, true, "数传解析"),
+    DATA_TRANSMISSION_AIS_OHX_PUSH(SatGlobalConstant.SAT_DATA_TRANSMISSION, 302, false, "瓯海星AIS推送"),
 
     /* sat-task */
     TASK_MANAGE(SatGlobalConstant.SAT_TASK, 401, true, "任务管理"),
@@ -59,7 +60,8 @@ public enum ServiceLogTypeEnum {
     SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包"),
 
     /*sat_basic*/
-    BASIC_TELEMETRY_PLAN_REMOVE(SatGlobalConstant.SAT_BASIC, 1201, true, "圈次计划删除");
+    BASIC_TELEMETRY_PLAN_REMOVE(SatGlobalConstant.SAT_BASIC, 1201, true, "圈次计划删除"),
+    BASIC_INS_REMOVE(SatGlobalConstant.SAT_BASIC, 1202, true, "指令删除");
 
     /**
      * 对应的微服务名

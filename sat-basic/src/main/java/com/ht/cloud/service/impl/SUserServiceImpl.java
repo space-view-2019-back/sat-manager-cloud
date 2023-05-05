@@ -5,6 +5,10 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.bo.user.UserCacheInfo;
+import com.ht.cloud.bo.user.UserCachePackage;
+import com.ht.cloud.bo.user.UserCacheParam;
+import com.ht.cloud.bo.user.UserCacheSatellite;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dao.mapper.SUserMapper;
 import com.ht.cloud.dto.user.QueryUserDTO;
@@ -15,6 +19,7 @@ import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.RouterVO;
+import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -63,6 +68,12 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
 
     @Autowired
     private ICustomRedisService customRedisService;
+
+    @Autowired
+    private IBPackageService packageService;
+
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
 
     @Override
     public Page<SUser> listPage(QueryUserDTO query) {
@@ -335,7 +346,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     }
 
     @Override
-    public List<BParam> getParams(Long userId, Set<Long> roleIds) {
+    public UserCacheInfo getParamCacheInfo(Long userId, Set<Long> roleIds) {
         Set<Long> paramIds = new HashSet<>();
         Set<Long> cusParamIds = new HashSet<>();
         if (CollectionUtil.isNotEmpty(roleIds)) {
@@ -384,23 +395,61 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         default:
                     }
                 });
-        List<BParam> retParamList = new ArrayList<>();
-
+        List<UserCacheParam> normalParamList = new ArrayList<>();
+        /* 正常参数 */
         if (CollectionUtil.isNotEmpty(paramIds)) {
             Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
             paramIds.forEach(paramId -> {
                 BParam param = idBParamMap.get(paramId);
-                if(ObjectUtil.isNotNull(param)){
-                    retParamList.add(param);
+                if(ObjectUtil.isNotNull(param) && ObjectUtil.isNotNull( param.getPkgId())){
+                    normalParamList.add(UserCacheParam.newCacheParam(param));
                 }else{
                     log.error("出现错误参数，请留意检查！！！【{}】",paramId);
                 }
             });
         }
+        UserCacheInfo userCacheInfo = new UserCacheInfo();
+       if(CollectionUtil.isNotEmpty(normalParamList)){
+            Set<Long> packageIdSet = normalParamList.stream().map(item->item.getPkgId()).collect(Collectors.toSet());
+            Map<Long,List<UserCachePackage>> cachePackageMap = packageService.lambdaQuery().in(BPackage::getId,packageIdSet).list().stream().map(item->UserCachePackage.newCachePackage(item))
+                    .collect(Collectors.groupingBy(UserCachePackage::getSatelliteId));
+            Map<Long,List<UserCacheParam>> cacheParamMap =  normalParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getPkgId));
+            cachePackageMap.forEach((satId,pkgList)->{
+               Collections.sort(pkgList, Comparator.comparing(UserCachePackage::getPkgCode));
+               UserCacheSatellite cacheSatellite = new UserCacheSatellite(satId);
+               cacheSatellite.setCachePackageList(pkgList);
+               pkgList.forEach((pkgInfo)->{
+                   List<UserCacheParam> cacheParamList =  cacheParamMap.get(pkgInfo.getId());
+                   Collections.sort(cacheParamList, Comparator.comparing(UserCacheParam::getParaCode));
+                   pkgInfo.setCacheParamList(cacheParamList);
+               });
+               userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
+           });
+       }
+        List<UserCacheParam> customizedParamList = new ArrayList<>();
+        /* 自定义参数 */
         customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, userId).or(CollectionUtil.isNotEmpty(cusParamIds), item -> item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
-            retParamList.add(BParam.convertBCustomizedParam(item));
+            customizedParamList.add(UserCacheParam.newCacheParam(BParam.convertBCustomizedParam(item)));
         });
-        return retParamList;
+        if(CollectionUtil.isNotEmpty(customizedParamList)){
+            Set<Long> packageIdSet = customizedParamList.stream().map(item->item.getPkgId()).collect(Collectors.toSet());
+            Map<Long,List<UserCachePackage>> cachePackageMap = customizedPackageService.lambdaQuery().in(BCustomizedPackage::getId,packageIdSet).list().stream()
+                    .map(item->UserCachePackage.newCachePackage(BPackage.convertBCustomizedPackage(item)))
+                    .collect(Collectors.groupingBy(UserCachePackage::getSatelliteId));
+            Map<Long,List<UserCacheParam>> cacheParamMap =  customizedParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getPkgId));
+            cachePackageMap.forEach((satId,pkgList)->{
+                Collections.sort(pkgList, Comparator.comparing(UserCachePackage::getPkgCode));
+                UserCacheSatellite cacheSatellite = userCacheInfo.getCacheSatelliteMap().getOrDefault(satId,new UserCacheSatellite(satId));
+                cacheSatellite.getCachePackageList().addAll(pkgList);
+                pkgList.forEach((pkgInfo)->{
+                    List<UserCacheParam> cacheParamList =  cacheParamMap.get(pkgInfo.getId());
+                    Collections.sort(cacheParamList, Comparator.comparing(UserCacheParam::getParaCode));
+                    pkgInfo.getCacheParamList().addAll(cacheParamList);
+                });
+                userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
+            });
+        }
+        return userCacheInfo;
     }
 
     @Override

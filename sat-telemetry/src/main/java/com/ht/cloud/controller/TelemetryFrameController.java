@@ -303,21 +303,27 @@ public class TelemetryFrameController {
         /* 遥测解析 */
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, insertTime
                 , needCorrectTime, needHealthCheck, needPushByWebSocket, skipDelayedPackage);
-        telemetryParseConfig.setParseParam(parseConfig.isParseParam());
+        telemetryParseConfig.setParseParam(parseConfig.getParseParam());
+        callMqTelemetryFrame(satelliteId,telemetryFrameList,telemetryParseConfig,config);
+        return CommonResponse.success();
+    }
+
+    private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList,TelemetryParseConfig telemetryParseConfig,FramePlayBackConfig playBackConfig){
         for (String telemetryFrame : telemetryFrameList) {
             TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
             try {
-                /* 修改为走MQ，避免阻塞 */
-                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
-                /* 遥测帧解析 */
-//                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
+                if(playBackConfig.isCanData()){
+                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                }else{
+                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
             }
-            ThreadUtil.safeSleep(config.getInterval());
+            ThreadUtil.safeSleep(playBackConfig.getInterval());
         }
 
-        return CommonResponse.success();
     }
 
     @RequestMapping("/playBackByDat")

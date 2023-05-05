@@ -2,7 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.PGBInstruction;
+import com.ht.cloud.entity.BInstruction;
 
 /**
  * <p>
@@ -13,6 +13,6 @@ import com.ht.cloud.entity.PGBInstruction;
  * @since 2021-07-12
  */
 @DS("pgnew")
-public interface PGBInstructionMapper extends BaseMapper<PGBInstruction> {
+public interface PGBInstructionMapper extends BaseMapper<BInstruction> {
 
 }

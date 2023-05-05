@@ -11,11 +11,11 @@ import lombok.Setter;
  * 进制类型
  */
 @AllArgsConstructor
-public enum NumberSystemEnum {
-    BIN(1, "二进制"),
-    OCT(2, "八进制"),
-    DEC(3, "十进制"),
-    HEX(4, "十六进制");
+public enum RadixEnum {
+    BIN(2, "二进制"),
+    OCT(8, "八进制"),
+    DEC(10, "十进制"),
+    HEX(16, "十六进制");
 
     @Setter
     @EnumValue
@@ -26,9 +26,9 @@ public enum NumberSystemEnum {
     private String desc;
 
     @JsonCreator
-    public static NumberSystemEnum getEnumByType(Integer type) {
-        NumberSystemEnum[] enums = NumberSystemEnum.values();
-        for (NumberSystemEnum temp : enums) {
+    public static RadixEnum getEnumByType(Integer type) {
+        RadixEnum[] enums = RadixEnum.values();
+        for (RadixEnum temp : enums) {
             if (temp.type.equals(type)) {
                 return temp;
             }
