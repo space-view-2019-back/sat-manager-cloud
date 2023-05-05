@@ -236,7 +236,7 @@ public class DataTransThread extends Thread {
             sendErrorMsg("数传文件"+transmissionTask.getCode()+"解析失败");
             return;
         }
-
+        transmissionTask =  ServiceUtil.serviceUtil.getDataTransmissionTaskService().getById(taskId);
         /* 文件名中获取不到地面站，尝试从任务中获取地面站 */
         if (ObjectUtil.isNull(station)) {
             /* 若文件名中无站点标识 */
@@ -244,7 +244,6 @@ public class DataTransThread extends Thread {
             Long stationId = transmissionTask.getStationId();
             station = ServiceUtil.serviceUtil.getStationService().getById(stationId);
         }
-
         /* 文件名与任务中均无地面站，设地面站为未知 */
         if (ObjectUtil.isNull(station)) {
             station = new BStation();
@@ -513,14 +512,14 @@ public class DataTransThread extends Thread {
         log.info("{} 推送至【瓯海星】",aisFileName);
         CachedThreadPoolSingleton.getInstance().execute(()->{
             try{
-//                BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-//                if(ObjectUtil.isNotNull(ftpConfig)){
-//                    Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-//                    ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
-//                    channeDatFile.delete();
-//                    ftp.close();
-//                    ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"推送至瓯海星【成功】 ",transmissionTask.getId(),satellite.getId()));
-//                }
+                BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
+                if(ObjectUtil.isNotNull(ftpConfig)){
+                    Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                    ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
+                    channeDatFile.delete();
+                    ftp.close();
+                    ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"推送至瓯海星【成功】 ",transmissionTask.getId(),satellite.getId()));
+                }
             }catch (Exception e){
                 log.error("{} 推送至【瓯海星】失敗",aisFileName,e);
                 ServiceUtil.serviceUtil.serviceLogService.save(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.DATA_TRANSMISSION_AIS_OHX_PUSH,aisFileName+"推送至瓯海星【失败】 ",transmissionTask.getId(),satellite.getId()));
