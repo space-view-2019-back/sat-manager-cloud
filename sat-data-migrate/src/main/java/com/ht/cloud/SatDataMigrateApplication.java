@@ -13,7 +13,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  **/
 
 @EnableDiscoveryClient
-@EnableFeignClients
+//@EnableFeignClients
 @SpringBootApplication
 public class SatDataMigrateApplication {
     public static void main(String[] args) {

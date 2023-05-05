@@ -220,6 +220,33 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     }
 
     @Override
+    public void partitionAit(List<PGBParam> paramDataList) {
+        int paramDataNum = paramDataList.size();
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
+        CountDownLatch countDownLatch = new CountDownLatch(paramDataNum);
+        for (int i = 0; i < paramDataNum; i++) {
+            int finalI = i;
+            fixedThreadPool.execute(() -> {
+                PGBParam paramData = paramDataList.get(finalI);
+                Long paramId = paramData.getId();
+                Long satelliteId = paramData.getSatelliteId();
+                try {
+                    tdParamDataMapper.createChildTable(satelliteId, paramId);
+                    log.info("TD数据库：已创建表名为b_param_data_{}_{}的分区", satelliteId, paramId);
+                } catch (Exception e) {
+                    log.error("TD数据库：创建表名为b_param_data_" + satelliteId + "_" + paramId + "的分区失败！", e);
+                }
+                countDownLatch.countDown();
+            });
+        }
+        try {
+            countDownLatch.await();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
     public void dropTable(Long satelliteId, Long paramId) {
         tdParamDataMapper.dropTable(satelliteId, paramId);
     }

@@ -152,17 +152,21 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
             });
             checkFrameCountSize.forEach((paramId,paramSize)->{
                 Long pkgSize =  packageCount.get(paramPkgIdMap.get(paramId));
+                log.info("{} 参数目 {}, {}包数目{} ",paramId,paramSize,paramPkgIdMap.get(paramId),pkgSize);
                 /*  数量一致，不需要特殊处理 */
-                if(ObjectUtil.isNotNull(pkgSize) && paramSize.get() >= pkgSize.longValue()){
+                if(ObjectUtil.isNotNull(pkgSize) && Math.abs( paramSize.get()- pkgSize.longValue()) < 10){
                     paramPkgIdMap.remove(paramId);
                 }
             });
+        }else{
+            paramDataList = new ArrayList<>();
         }
         /* 数量足够，和包数目一致，不需要再解析一遍 */
         if(CollectionUtil.isEmpty(paramPkgIdMap)){
             return  paramDataList;
         }
         packageIdSet = paramPkgIdMap.values().stream().collect(Collectors.toSet());
+        log.info("待解析包{}",packageIdSet);
         List<BPackageData> packageDataList = packageDataService.getPackageList(satelliteId,packageIdSet,timeType,queryDelayFlag,startTime,endTime);
         if(CollectionUtil.isEmpty(packageDataList)){
             return  paramDataList;
@@ -174,7 +178,8 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
             paramDataGroupMap.put(bParam,packageGroupMap.get(bParam.getPkgId()));
         });
         BSatellite satellite = satelliteService.getById(satelliteId);
-        return getParamData(packageDataList.size(), satellite,paramDataGroupMap,startTime,endTime);
+        paramDataList.addAll(getParamData(packageDataList.size(), satellite,paramDataGroupMap,startTime,endTime));
+        return paramDataList;
     }
 
 
@@ -237,7 +242,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
         } catch (Exception e) {
 
         }
-        log.info("推送{}包解析数据入库 {} # {}",size, LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime));
+        log.info("推送{}包解析数据入库 {} # {},解析耗时{}",size, LocalDateTimeUtil.formatNormal(startTime), LocalDateTimeUtil.formatNormal(endTime),timer.intervalMs());
         CachedThreadPoolSingleton.getInstance().execute(()->{
             List<String> jsonList = paramDataList.stream().map(item-> JacksonUtil.toJsonString(item)).collect(Collectors.toList());
             redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, jsonList.toArray() );

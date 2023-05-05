@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.PGBParam;
 
 import java.util.List;
 
@@ -34,6 +35,11 @@ public interface ITDBParamDataService {
      * 参数表分区
      */
     void partition(List<BParamData> paramDataList);
+
+    /**
+     * 参数表分区
+     */
+    void partitionAit(List<PGBParam> paramDataList);
 
     /**
      * 删除子分区

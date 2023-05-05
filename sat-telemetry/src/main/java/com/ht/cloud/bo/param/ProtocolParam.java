@@ -208,6 +208,7 @@ public class ProtocolParam {
             paramData.setSatelliteTime(paramDataConfig.getSatelliteTime());
             paramData.setInsertTime(parseConfig.getFrameInsertTime());
             paramData.setParamId(this.param.getId());
+            paramData.setParaCode(this.param.getParaCode());
             paramData.setSatelliteId(this.satellite.getId());
             paramData.setTaskId(parseConfig.getTelemetryPlanId());
             paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());

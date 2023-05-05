@@ -304,20 +304,26 @@ public class TelemetryFrameController {
         TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, insertTime
                 , needCorrectTime, needHealthCheck, needPushByWebSocket, skipDelayedPackage);
         telemetryParseConfig.setParseParam(parseConfig.isParseParam());
+        callMqTelemetryFrame(satelliteId,telemetryFrameList,telemetryParseConfig,config);
+        return CommonResponse.success();
+    }
+
+    private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList,TelemetryParseConfig telemetryParseConfig,FramePlayBackConfig playBackConfig){
         for (String telemetryFrame : telemetryFrameList) {
             TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
             try {
-                /* 修改为走MQ，避免阻塞 */
-                ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
-                /* 遥测帧解析 */
-//                TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
+                if(playBackConfig.isCanData()){
+                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                }else{
+                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
             }
-            ThreadUtil.safeSleep(config.getInterval());
+            ThreadUtil.safeSleep(playBackConfig.getInterval());
         }
 
-        return CommonResponse.success();
     }
 
     @RequestMapping("/playBackByDat")
@@ -356,12 +362,13 @@ public class TelemetryFrameController {
      * 回放对应圈次的遥测帧
      */
     @RequestMapping("/playBackByPlanId")
-    public CommonResponse<?> playBackByPlanId(Long telemetryPlanId, Integer interval) {
+    public CommonResponse<?> playBackByPlanId(@RequestBody FramePlayBackConfig config) {
+        TelemetryParseConfig parseConfig = config.getParseConfig();
+        Long telemetryPlanId  = parseConfig.getTelemetryPlanId();
         BTelemetryPlan plan = this.telemetryPlanService.getById(telemetryPlanId);
         if (ObjectUtil.isNull(plan)) {
             return CommonResponse.error("指定回放的测控圈次不存在！");
         }
-
         LocalDateTime queryStartTime = plan.getActualStartTime();
         LocalDateTime actualEndTime = plan.getActualEndTime();
         LocalDateTime queryEndTime = ObjectUtil.isNull(actualEndTime) ? plan.getScheduledEndTime() : actualEndTime;
@@ -372,16 +379,11 @@ public class TelemetryFrameController {
                         .filter(e -> telemetryPlanId.equals(e.getTaskId()))
                         .sorted(Comparator.comparing(BFrameData::getInsertTime))
                         .collect(Collectors.toList());
-
-        for (BFrameData frameData : frameDataList) {
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(telemetryPlanId, frameData.getInsertTime());
-            config.setSatelliteId(satelliteId);
-            config.setParseConfig(parseConfig);
-            config.setHexData(frameData.getFrameData());
-            telemetryFrameController.playBackByString(config);
-            ThreadUtil.safeSleep(interval);
-        }
+        config.setSatelliteId(satelliteId);
+        frameDataList.forEach(frameData->{
+            parseConfig.setFrameInsertTime(frameData.getInsertTime());
+            callMqTelemetryFrame(satelliteId,Arrays.asList(frameData.getFrameData()),parseConfig,config);
+        });
         return CommonResponse.success();
     }
 
@@ -393,8 +395,13 @@ public class TelemetryFrameController {
         boolean delayFlag = false;
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         Boolean automaticJudge = (Boolean) satellite.getTelemetryParseConfig("判断遥测类型", Boolean.class);
-        automaticJudge = true;
         if (automaticJudge) {
+            /* 获取并设定本圈次初始化星时 */
+//            LocalDateTime currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
+//            LocalDateTimeUtil.between(currentSatTime,LocalDateTime.now(),ChronoUnit.)
+
+
+
             String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
             Object planJsonObj = redisService.get(telemetryKey);
             Long planId = null;
@@ -413,7 +420,6 @@ public class TelemetryFrameController {
             } else {
                 planId = JacksonUtil.parseObject(planJsonObj, Long.class);
             }
-
             /* 获取并设定本圈次初始化星时 */
             LocalDateTime currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
             log.info("currentSatTime==>>> {} ",LocalDateTimeUtil.formatNormal(currentSatTime));
@@ -434,7 +440,6 @@ public class TelemetryFrameController {
                 }
             }
         }
-
         return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, delayFlag, Arrays.asList(packageHexList)));
     }
 

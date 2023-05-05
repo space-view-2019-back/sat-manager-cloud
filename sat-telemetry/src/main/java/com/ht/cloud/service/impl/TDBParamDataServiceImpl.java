@@ -11,6 +11,7 @@ import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.vo.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -68,5 +69,10 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public BParamData getLast(Long satelliteId, Long paramId) {
         return paramDataMapper.getLast(satelliteId, paramId);
+    }
+
+    @Override
+    public List<ParamReportVO> runSql(String sql) {
+        return paramDataMapper.runSql(sql);
     }
 }
