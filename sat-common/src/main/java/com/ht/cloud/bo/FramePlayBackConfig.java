@@ -51,4 +51,6 @@ public class FramePlayBackConfig {
      * 是否删除源文件
      */
     Boolean removeSourceFile = false;
+
+    boolean canData = false;
 }

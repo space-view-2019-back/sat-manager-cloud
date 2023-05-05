@@ -68,6 +68,9 @@ public class ServiceUtil {
     public IBTaskDataService taskDataService;
 
     @Autowired
+    public ISServiceLogService serviceLogService;
+
+    @Autowired
     public RocketMQService rocketMQService;
 
     @Autowired

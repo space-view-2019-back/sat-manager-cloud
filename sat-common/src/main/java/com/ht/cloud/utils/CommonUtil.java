@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import cn.hutool.core.bean.BeanUtil;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dto.PageDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
@@ -118,6 +121,19 @@ public class CommonUtil {
 
     public static long getUnixTime(LocalDateTime dateTime){
         return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
+    }
+
+    public static <T> PageDTO<T>  calcPageLimit(PageDTO pageDTO){
+        if(pageDTO.getCurrentPage() < 1){
+            pageDTO.setCurrentPage(1);
+        }
+        if(pageDTO.getPageSize() < 1000){
+            pageDTO.setPageSize(1000);
+        }
+        PageDTO retPage = new PageDTO<>();
+        pageDTO.setLimitSql(String.format(SystemGlobalConstant.LAST_FMT,pageDTO.getPageSize(),(pageDTO.getCurrentPage()-1)*pageDTO.getPageSize()));
+        BeanUtil.copyProperties(pageDTO,retPage);
+        return retPage;
     }
     
 }

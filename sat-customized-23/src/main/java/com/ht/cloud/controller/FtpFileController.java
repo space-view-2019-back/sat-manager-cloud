@@ -56,7 +56,7 @@ public class FtpFileController {
      *  手动解析文件
      */
     @RequestMapping(value = "/scan")
-    public CommonResponse<Object> scan(@RequestParam("path") String path,@RequestParam("satelliteId") Long satelliteId) {
+    public CommonResponse<Object> scan(@RequestParam("path") String path,@RequestParam("satelliteId") Long satelliteId,boolean onlyHandleAis) {
         log.info("{} 接口通知推送 {} ",satelliteId,path);
         Map<Long, BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
         BSatellite pathSatellite    = satelliteMap.get(satelliteId);
@@ -82,6 +82,7 @@ public class FtpFileController {
                     new DataTransThread(DataTransThreadBO.builder().srcPath(path)
                             .copyPath(copyPath)
                             .satellite(pathSatellite)
+                            .onlyHandleAis(onlyHandleAis)
                             .ftpConfig(ftpConfig).build()));
         }catch (Exception e) {
             //处理失败...

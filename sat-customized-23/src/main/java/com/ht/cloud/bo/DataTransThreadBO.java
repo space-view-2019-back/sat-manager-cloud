@@ -20,4 +20,13 @@ public class DataTransThreadBO {
     private BFtpConfig ftpConfig;
 
     private BSatellite satellite;
+
+    private boolean onlyHandleAis = false;
+
+    public DataTransThreadBO(String srcPath, String copyPath, BFtpConfig ftpConfig, BSatellite satellite) {
+        this.srcPath = srcPath;
+        this.copyPath = copyPath;
+        this.ftpConfig = ftpConfig;
+        this.satellite = satellite;
+    }
 }
