@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.PGBInstruction;
+import com.ht.cloud.entity.BInstruction;
 
 /**
  * <p>
@@ -11,6 +11,6 @@ import com.ht.cloud.entity.PGBInstruction;
  * @author JiachengLai
  * @since 2021-07-12
  */
-public interface IPGBInstructionService extends IService<PGBInstruction> {
+public interface IPGBInstructionService extends IService<BInstruction> {
 
 }

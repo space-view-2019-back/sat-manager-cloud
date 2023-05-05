@@ -1,51 +1,41 @@
- package com.ht.cloud.handle;
-
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
-
-import org.opencv.core.Core;
-import org.opencv.core.Mat;
-import org.opencv.imgcodecs.Imgcodecs;
-
-import com.ht.cloud.bo.BandDataInfo;
-import com.ht.cloud.bo.BandTiffInfo;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.ImageConfig;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.handle.thread.Hn1ImageThread;
-import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
-import com.ht.cloud.util.FfmpegUtil;
-import com.ht.cloud.util.FileUtils;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.CalculateUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StrUtil;
+package com.ht.cloud.handle;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.BandDataInfo;
+import com.ht.cloud.bo.BandTiffInfo;
+import com.ht.cloud.bo.DataTransFileInfo;
+import com.ht.cloud.bo.ImageConfig;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.handle.thread.Hn1ImageThread;
+import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
+import com.ht.cloud.util.FfmpegUtil;
+import com.ht.cloud.util.FileUtils;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.opencv.core.Core;
+import org.opencv.core.Mat;
+import org.opencv.imgcodecs.Imgcodecs;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 后面可以改多线程实现
  */
 @Slf4j
-public class Hn02ImageProcessor extends ImageProcessor{
-    
-    public Hn02ImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
-        super(satellite,fileInfo);
+public class Hn02ImageProcessor extends ImageProcessor {
+
+    public Hn02ImageProcessor(BSatellite satellite, DataTransFileInfo fileInfo) {
+        super(satellite, fileInfo);
     }
     
     private static Map<String,String> imageModel = new HashMap<>();
@@ -253,8 +243,8 @@ public class Hn02ImageProcessor extends ImageProcessor{
             TimeInterval time =  DateUtil.timer();
             String lockKey = ""+compressionChip+"_"+fCacheCount;
             pngLockMap.put(lockKey, 1);
-            String imageData = CalculateUtil.xor8ByteHex(imageHexData, XOR_KEY1);
-            String filePath = String.format(TEMP_PATH_FMT, compressionChip,fCacheCount,"dat");
+            String imageData = CalculateUtil.xor(imageHexData, RadixEnum.HEX, XOR_KEY1, RadixEnum.HEX, RadixEnum.HEX);
+            String filePath = String.format(TEMP_PATH_FMT, compressionChip, fCacheCount, "dat");
             FileUtil.writeBytes(HexUtil.hexToBytes(imageData), filePath);
             String mp4Path = filePath.substring(0,filePath.length()-4).concat(".mp4");
             FfmpegUtil.transferMp4(filePath,mp4Path);
@@ -348,15 +338,15 @@ public class Hn02ImageProcessor extends ImageProcessor{
         List<Integer> posList = RegexUtil.getPosList(imageSyncHeader1, imageAreaBuff.toString());
         posList.addAll(RegexUtil.getPosList(imageSyncHeader2, imageAreaBuff.toString()));
        if(CollectionUtil.isNotEmpty(posList)) {
-           posList.sort((a,b)->{return a.compareTo(b);});
+           posList.sort(Integer::compareTo);
            StringBuilder jpgData = new StringBuilder();
            posList.forEach(pos->{
                String imageData = imageAreaBuff.substring(pos, pos+1024);
                String useXorKey = xorSyncHeader.equals(imageData.substring(0, 8)) ? XOR_KEY1:XOR_KEY2;
-               imageData = CalculateUtil.xor8ByteHex(imageData, useXorKey);
+               imageData = CalculateUtil.xor(imageData, RadixEnum.HEX, useXorKey, RadixEnum.HEX, RadixEnum.HEX);
                int endPos = imageData.indexOf(imageEndHeader);
                if(endPos > -1) {
-                   jpgData.append(imageData.substring(0,endPos+imageEndHeader.length()));
+                   jpgData.append(imageData, 0, endPos + imageEndHeader.length());
                    generateTiff(jpgData.toString());
                }else {
                    jpgData.append(imageData);

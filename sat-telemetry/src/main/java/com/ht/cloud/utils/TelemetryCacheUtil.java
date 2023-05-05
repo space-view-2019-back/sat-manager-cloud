@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @create: 2022-07-20
  **/
 @Slf4j
-public class CacheUtil {
+public class TelemetryCacheUtil extends CacheUtil {
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
      * key - satelliteId_paramId
@@ -35,8 +35,16 @@ public class CacheUtil {
      * 遥测参数解析映射存储
      * key-参数id
      * value-CaffeineCache<rawValue,ParamProcessCache>
+     * 单星内存占用约50MB
      */
     private static Cache<Long, Cache<String, ParamProcessCache>> paramIdCaffeineCacheMap = Caffeine.newBuilder().build();
+
+    /**
+     * 遥测帧数据缓存
+     * key-satelliteId
+     * value-CaffeineCache<frame,flag>
+     */
+    private static Cache<Long, Cache<String, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
 
     /**
      * paramIdParamDataMap数据超时时间，单位秒
@@ -56,6 +64,31 @@ public class CacheUtil {
             return;
         }
         paramIdParamDataMap.put(satelliteId + "_" + paramId, paramData);
+    }
+
+    /**
+     * 判断遥测帧是否重复
+     */
+    public static Boolean isFrameExist(Long satelliteId, String frame) {
+        Cache<String, Integer> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
+        if (ObjectUtil.isNull(frameCacheMap)) {
+            return false;
+        }
+        return ObjectUtil.isNotNull(frameCacheMap.getIfPresent(frame));
+    }
+
+    public static void recordFrame(Long satelliteId, String frame) {
+        Cache<String, Integer> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
+        /* 先判断对应卫星是否存在帧缓存Map */
+        if (ObjectUtil.isNull(frameCacheMap)) {
+            frameCacheMap = Caffeine
+                    .newBuilder()
+                    .maximumSize(256)
+                    .build();
+            satelliteIdFrameCacheMap.put(satelliteId, frameCacheMap);
+        }
+        /* 将源码值与工程值映射关系置入缓存 */
+        frameCacheMap.put(frame, 1);
     }
 
     /**

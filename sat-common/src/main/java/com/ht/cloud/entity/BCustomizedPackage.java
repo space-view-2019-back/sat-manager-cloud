@@ -73,7 +73,7 @@ public class BCustomizedPackage implements Serializable {
      * 获取TimeConfig对象
      */
     public TimeConfig getTimeConfigObj() {
-        if(StrUtil.isNotEmpty(timeConfig)){
+        if (StrUtil.isNotEmpty(timeConfig)) {
             return JacksonUtil.parseObject(timeConfig, TimeConfig.class);
         }
         return null;
@@ -82,34 +82,34 @@ public class BCustomizedPackage implements Serializable {
     @Data
     public static class TimeConfig {
         /**
-         * 秒值字节偏移量
+         * 秒值字节开始索引
          */
-        private Integer secondOffset;
+        private Integer secondBitStart;
 
         /**
-         * 秒值字节长度
+         * 秒值字节结束索引
          */
-        private Integer secondLen;
+        private Integer secondBitEnd;
 
         /**
-         * 秒值字节掩码
+         * 秒值十六进制字符串长度
          */
-        private String secondMask;
+        private Integer secondHexLen;
 
         /**
-         * 毫秒值字节偏移量
+         * 毫秒值字节开始索引
          */
-        private Integer millisecondOffset;
+        private Integer millisecondBitStart;
 
         /**
-         * 毫秒值字节长度
+         * 毫秒值节结束索引
          */
-        private Integer millisecondLen;
+        private Integer millisecondBitEnd;
 
         /**
-         * 毫秒值字节掩码
+         * 毫秒值十六进制字符串长度
          */
-        private String millisecondMask;
+        private Integer millisecondHexLen;
 
         /**
          * 基准时间

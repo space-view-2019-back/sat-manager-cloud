@@ -4,7 +4,7 @@ import com.googlecode.aviator.annotation.Function;
 import com.googlecode.aviator.annotation.Import;
 import com.googlecode.aviator.annotation.ImportScope;
 import com.ht.cloud.utils.AviatorUtil;
-import com.ht.cloud.utils.CacheUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import org.springframework.stereotype.Component;
 
 /**
@@ -27,6 +27,6 @@ public class FormulaParser extends BaseFormulaParser {
      */
     @Function(rename = "param")
     public static Double getParamDataValue(Long satelliteId, String paramCode) {
-        return CacheUtil.getParamValue(satelliteId, paramCode);
+        return TelemetryCacheUtil.getParamValue(satelliteId, paramCode);
     }
 }

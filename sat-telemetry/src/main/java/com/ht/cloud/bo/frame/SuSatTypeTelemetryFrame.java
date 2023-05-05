@@ -18,6 +18,7 @@ import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -26,12 +27,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -198,7 +195,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public void decrypt() {
         /* SuSatTypeTelemetry解密方法为双字节异或 */
         String xorKey = (String) this.satellite.getTelemetryParseConfig("异或码(hex)", String.class);
-        this.decryptedData = CalculateUtil.doubleByteXorForBin(this.encryptedData, xorKey);
+        this.decryptedData = CalculateUtil.xor(this.encryptedData, RadixEnum.BIN, xorKey, RadixEnum.HEX, RadixEnum.BIN);
     }
 
     public boolean verify() {
@@ -237,7 +234,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     public Boolean checkContinuous() {
-        this.frameCount = Integer.parseInt(this.frameCountBin, 2);
+        this.frameCount = HexUtil.toIntDec(this.frameCountBin, RadixEnum.BIN);
         /* 获取上一帧数据 */
         Object preFrameJson = super.getTelemetryFrame(this.satelliteId);
         if (preFrameJson == null || StrUtil.isEmpty(preFrameJson.toString())) {
@@ -267,7 +264,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             }
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
-        int packageHeaderIndexDec = Integer.parseInt(this.packageHeaderIndex, 2);// 当前帧起始包index
+        int packageHeaderIndexDec = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.BIN);// 当前帧起始包index
         this.allPackageData = this.decryptedData.substring(packageHeaderIndexDec << 3);
     }
 
@@ -317,7 +314,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             pkg.setPackageCount(pkgMatcher.group(6));
             String packageLen = pkgMatcher.group(7);
             pkg.setPackageLen(packageLen);
-            int packageDataBinLen = (Integer.parseInt(packageLen, 2) + 1) << 3;
+            int packageDataBinLen = (HexUtil.toIntDec(packageLen, RadixEnum.BIN) + 1) << 3;
             String packageData = StrUtil.subWithLength(this.allPackageData, this.packageHeaderLength, packageDataBinLen);
             pkg.setPackageData(packageData);
             /* 判断当前遥测包类型 */
@@ -440,7 +437,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 try {
                     BPackageData unpackedData = pkg.unpack(frameInsertTime);
                     /* 空包直接丢了 */
-                    if(ObjectUtil.isNotNull(unpackedData)){
+                    if (ObjectUtil.isNotNull(unpackedData)) {
                         if (delayed) {
                             delayedPackageDataList.add(unpackedData);
                         } else {

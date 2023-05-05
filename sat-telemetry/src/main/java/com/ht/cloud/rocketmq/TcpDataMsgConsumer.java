@@ -42,14 +42,14 @@ public class TcpDataMsgConsumer {
 
     @PostConstruct
     public void consume() throws Exception {
-        Map<String,String> topicMap = new HashMap<>();
-        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG,RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
-        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG,RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
+        Map<String, String> topicMap = new HashMap<>();
+        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
+        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
 
-        topicMap.forEach((topic,group)->{
-            CachedThreadPoolSingleton.getInstance().execute(()->{
+        topicMap.forEach((topic, group) -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    startConsumer(topic,group);
+                    startConsumer(topic, group);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -57,7 +57,8 @@ public class TcpDataMsgConsumer {
         });
 
     }
-    private  void startConsumer(String topic,String group)throws Exception{
+
+    private void startConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
@@ -86,7 +87,7 @@ public class TcpDataMsgConsumer {
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
-                    log.error(e.getMessage(),e);
+                    log.error(e.getMessage(), e);
                     /* 记录解析异常日志 */
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);

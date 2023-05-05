@@ -1,7 +1,6 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
@@ -13,6 +12,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -123,13 +122,13 @@ public abstract class BaseTelemetryFrame {
         }
         List<BPackageData> packageDataList = new ArrayList<>();
         /*   如果存在自定义参数 ,按包聚合  */
-        if(CollectionUtil.isNotEmpty(paramDatas)){
-            Map<Long,List<BParamData>> paramDataMap = paramDatas.stream().collect(Collectors.groupingBy(BParamData::getPackageId));
-            paramDataMap.forEach((packageId,paramDataList)->{
+        if (CollectionUtil.isNotEmpty(paramDatas)) {
+            Map<Long, List<BParamData>> paramDataMap = paramDatas.stream().collect(Collectors.groupingBy(BParamData::getPackageId));
+            paramDataMap.forEach((packageId, paramDataList) -> {
                 Object redisObj = ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE, String.valueOf(packageId));
-                if(ObjectUtil.isNotNull(redisObj)){
+                if (ObjectUtil.isNotNull(redisObj)) {
                     BParamData firstParamData = paramDataList.get(0);
-                    BCustomizedPackage customizedPackage = JacksonUtil.parseObject(redisObj.toString(),BCustomizedPackage.class);
+                    BCustomizedPackage customizedPackage = JacksonUtil.parseObject(redisObj.toString(), BCustomizedPackage.class);
                     BPackageData pkgData = new BPackageData();
                     pkgData.setSatelliteTime(firstParamData.getSatelliteTime());
                     pkgData.setDelayFlag(firstParamData.getDelayFlag());
@@ -219,19 +218,10 @@ public abstract class BaseTelemetryFrame {
      * @param frame       遥测帧内容
      */
     public Boolean isDuplicated(Long satelliteId, String frame) {
-        /* 小于0，直接默認不去重*/
-        int frameExpireTime = Integer.parseInt(ServiceUtil.serviceUtil.redisService.get(RedisGlobalConstant.STRING_SMC_TELEMETRY_FRAME_EXPIRE_TIME).toString());
-        if(frameExpireTime < 0){
-            return false;
-        }
-        Object unpackedFlag = ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame);
-        if (ObjectUtil.isNotNull(unpackedFlag)) {
-            /* 重新计时 */
-            ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame, 1, frameExpireTime);
+        if (TelemetryCacheUtil.isFrameExist(satelliteId, frame)) {
             return true;
         }
-        /* 记录已解析帧 */
-        ServiceUtil.serviceUtil.redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_UNPACKED_FRAME, satelliteId), frame, 1, frameExpireTime);
+        TelemetryCacheUtil.recordFrame(satelliteId, frame);
         return false;
     }
 }

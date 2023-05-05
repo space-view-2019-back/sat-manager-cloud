@@ -1,14 +1,5 @@
 package com.ht.cloud.factory.provider;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.utils.*;
-import org.apache.commons.lang3.StringUtils;
-
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.InstructionData;
 import com.ht.cloud.bo.SecretKey;
@@ -16,13 +7,21 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InformationSubTypeEnum;
 import com.ht.cloud.enums.InformationTypeEnum;
 import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
-
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 @Slf4j
 public class SatProvider extends BaseProvider {
@@ -38,7 +37,7 @@ public class SatProvider extends BaseProvider {
                 return null;
             }
             msg.setSatellite(providerTcp.getTempSatellite());
-            msg.setTypeEnum(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())? InformationTypeEnum.DATA_TRANS:InformationTypeEnum.TELEMETRY);
+            msg.setTypeEnum(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType()) ? InformationTypeEnum.DATA_TRANS : InformationTypeEnum.TELEMETRY);
             msg.setSendSrc(provider.getSrcMark());
             msg.setDataLength(Integer.valueOf(dataLengthConfig.getHandleDetail()));
             return msg;
@@ -90,7 +89,7 @@ public class SatProvider extends BaseProvider {
     }
 
     @Override
-    public InstructionData generateInstructionData(String sendData,BSatellite satellite) {
+    public InstructionData generateInstructionData(String sendData, BSatellite satellite) {
         // 目标地址,天链使用配置地址，其他使地面站来源地址
         String tarHex = provider.getTarMark();
         if (!provider.getIsUseTarMark()) {
@@ -141,7 +140,7 @@ public class SatProvider extends BaseProvider {
     }
 
     @Override
-    public String generateTransData(String frameData,BSatellite satellite) {
+    public String generateTransData(String frameData, BSatellite satellite) {
         /* 心跳信息格式 */
         LocalDateTime now = LocalDateTime.now();
         StringBuffer hexData = new StringBuffer();
@@ -171,16 +170,17 @@ public class SatProvider extends BaseProvider {
 
     /**
      * 实时数传不支持多星公用
+     *
      * @param sourceByte
      * @return
      */
     @Override
     public NettyMessage sourceDataTrans(byte[] sourceByte) {
-        NettyMessage nettyMessage = new NettyMessage(InformationTypeEnum.DATA_TRANS,StrUtil.EMPTY,StrUtil.EMPTY,getProviderTcp().getTempSatellite());
+        NettyMessage nettyMessage = new NettyMessage(InformationTypeEnum.DATA_TRANS, StrUtil.EMPTY, StrUtil.EMPTY, getProviderTcp().getTempSatellite());
         cacheByte = ArrayUtil.addAll(cacheByte, sourceByte);
         int dataBufLen = cacheByte.length;
         byte[] frameHeader = HexUtil.hexToBytes(satelliteConfig.getHandleDetail());
-        int frameHeaderLen = frameHeader.length,endPos = -1;
+        int frameHeaderLen = frameHeader.length, endPos = -1;
         int frameLenExceptHeader = Integer.valueOf(dataLengthConfig.getHandleDetail());
         int matchedHeaderCount = 0; // 符合头计数,一个个字节取匹配
         for (int handleIndex = 0; handleIndex < dataBufLen; handleIndex++) {
@@ -210,17 +210,17 @@ public class SatProvider extends BaseProvider {
                 endPos = handleIndex + 1 + frameLenExceptHeader;
                 /* 剩余长度足够存放数据域 */
                 byte[] receiveDataByte = Arrays.copyOfRange(cacheByte, handleIndex + 1 - frameHeader.length, endPos);
-                nettyMessage.getTransDatas().add(DataTransmissionMessageBO.makeFrame(HexUtil.bytesToHex(receiveDataByte),LocalDateTime.now()));
+                nettyMessage.getTransDatas().add(DataTransmissionMessageBO.makeFrame(HexUtil.bytesToHex(receiveDataByte), LocalDateTime.now()));
                 handleIndex = handleIndex + frameLenExceptHeader;
                 matchedHeaderCount = 0;
                 continue;
             }
         }
-        if(endPos > 0){
-            if(endPos >cacheByte.length ){
+        if (endPos > 0) {
+            if (endPos > cacheByte.length) {
                 cacheByte = new byte[]{};
-            }else{
-                cacheByte = Arrays.copyOfRange(cacheByte,endPos,cacheByte.length);
+            } else {
+                cacheByte = Arrays.copyOfRange(cacheByte, endPos, cacheByte.length);
             }
         }
         return nettyMessage;
@@ -266,7 +266,7 @@ public class SatProvider extends BaseProvider {
     }
 
     @Override
-    public String generateTelemetryDemoData(String telemetryData,BSatellite satellite) {
+    public String generateTelemetryDemoData(String telemetryData, BSatellite satellite) {
         LocalDateTime now = LocalDateTime.now();
         StringBuffer telemetryHexData = new StringBuffer();
         telemetryHexData.append("01").append(HexUtil.reverseHex(getTodaySumMinutesHex(now, timeConfig.getCodeLength())))
@@ -280,12 +280,12 @@ public class SatProvider extends BaseProvider {
          * 没有指定密钥，使用自动生成的密钥
          */
         String useSecretKey = SECRECY_KEY;
-        if(StrUtil.isEmpty(useSecretKey)){
+        if (StrUtil.isEmpty(useSecretKey)) {
             Object keyObj = ServiceUtil.instance.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, provider.getId().toString());
             SecretKey keyInfo = JacksonUtil.parseObject(keyObj.toString(), SecretKey.class);
             useSecretKey = keyInfo.getKey();
         }
-        String xorInfo = CalculateUtil.xorForHex(telemetryHexData, useSecretKey);
+        String xorInfo = CalculateUtil.xor(telemetryHexData, RadixEnum.HEX, useSecretKey, RadixEnum.HEX, RadixEnum.HEX);
         log.info("加密前信息{} \r\n 使用密钥{}加解密，\r\n 加解密之后的数据为{}", telemetryHexData, useSecretKey, xorInfo);
         return xorInfo;
     }
@@ -312,11 +312,11 @@ public class SatProvider extends BaseProvider {
     public void parseDataContent(String headData, NettyMessage msg, String hexData) {
         if (getIsSourceData()) {
             String receiveData = headData + hexData;
-            if(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())){
-                msg.setTransDatas(Arrays.asList(DataTransmissionMessageBO.makeFrame(receiveData,LocalDateTime.now())));
-            }else{
+            if (ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())) {
+                msg.setTransDatas(Arrays.asList(DataTransmissionMessageBO.makeFrame(receiveData, LocalDateTime.now())));
+            } else {
                 msg.setTelemetryData(headData + hexData);
-                log.info("{}直连TCP　{} ",providerTcp.getType().getDesc(), msg.toString());
+                log.info("{}直连TCP　{} ", providerTcp.getType().getDesc(), msg.toString());
             }
             return;
         }
@@ -342,8 +342,8 @@ public class SatProvider extends BaseProvider {
                          * 2022-06-16
                          */
                         String frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
-                        if(!TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telHexData), frameRegex)) {
-                        	telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
+                        if (!TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telHexData), frameRegex)) {
+                            telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }
                         msg.setTelemetryData(telHexData);
                     }
@@ -355,7 +355,7 @@ public class SatProvider extends BaseProvider {
                 String hexAckData =
                         StrUtil.subWithLength(hexData, ackConfig.getCodeOffset(), ackConfig.getCodeLength());
                 msg.setSuccessAck("CC".equals(hexAckData));
-                log.info("应答消息==》》{}",String.format(LOG_FMT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
+                log.info("应答消息==》》{}", String.format(LOG_FMT, ackConfig.getName(), hexAckData, msg.isSuccessAck()));
                 break;
 
             case DATA_TRANS:

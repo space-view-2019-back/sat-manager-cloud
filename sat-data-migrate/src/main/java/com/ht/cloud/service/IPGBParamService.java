@@ -1,16 +1,16 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.PGBParam;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BParam;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author JiachengLai
  * @since 2021-06-16
  */
-public interface IPGBParamService extends IService<PGBParam> {
+public interface IPGBParamService extends IService<BParam> {
 
 }
