@@ -396,51 +396,12 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/repackageToAlnesFrame")
     public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
-        boolean delayFlag = false;
         BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
-        Boolean automaticJudge = (Boolean) satellite.getTelemetryParseConfig("判断遥测类型", Boolean.class);
-        automaticJudge = true;
-        if (automaticJudge) {
-            String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
-            Object planJsonObj = redisService.get(telemetryKey);
-            Long planId = null;
-            if (ObjectUtils.isEmpty(planJsonObj)) {
-                LocalDateTime now = LocalDateTime.now();
-                List<BTelemetryPlan> plans = telemetryPlanService.lambdaQuery()
-                        .eq(BTelemetryPlan::getSatelliteId, satelliteId)
-                        .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
-                        .isNull(BTelemetryPlan::getActualEndTime)
-                        .eq(BTelemetryPlan::getStatus, TaskStatusEnum.NORMAL.getStatus())
-                        .orderByAsc(BTelemetryPlan::getScheduledStartTime)
-                        .list();
-                if (CollectionUtil.isNotEmpty(plans)) {
-                    planId = plans.get(0).getId();
-                }
-            } else {
-                planId = JacksonUtil.parseObject(planJsonObj, Long.class);
-            }
-
-            /* 获取并设定本圈次初始化星时 */
-            LocalDateTime currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
-            log.info("currentSatTime==>>> {} ",LocalDateTimeUtil.formatNormal(currentSatTime));
-            if (ObjectUtil.isNotNull(planId)) {
-                LocalDateTime planInitSatTime;
-                String planIdStr = planId.toString();
-                Object planInitSatTimeObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_PLAN_INITSATTIME, planIdStr);
-                if (ObjectUtil.isNull(planInitSatTimeObj)) {
-                    BFrameData lastFrame = ServiceUtil.serviceUtil.tdFrameDataService.queryLast(satelliteId);
-                    planInitSatTime = ObjectUtil.isNull(lastFrame) ? currentSatTime : lastFrame.getSatelliteTime();
-                    redisService.hSet(RedisGlobalConstant.HASH_SMC_TELEMETRY_PLAN_INITSATTIME, planIdStr, DateUtil.formatAccurately(planInitSatTime), 1800);
-                } else {
-                    planInitSatTime = DateUtil.toLocalDateTime(planInitSatTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
-                }
-                planInitSatTime = planInitSatTime.minusMinutes(10);
-                if (currentSatTime.isBefore(planInitSatTime)) {
-                    delayFlag = true;
-                }
-            }
-        }
-
+        /* 获取并设定本圈次初始化星时 */
+        LocalDateTime nowTime = LocalDateTime.now(), currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
+        Long betweenSeconds = LocalDateTimeUtil.between(currentSatTime,nowTime,ChronoUnit.SECONDS);
+        boolean delayFlag = betweenSeconds > 180;
+        log.info("currentSatTime==>>> {} ,是否延遥{}",LocalDateTimeUtil.formatNormal(currentSatTime),delayFlag);
         return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, delayFlag, Arrays.asList(packageHexList)));
     }
 
