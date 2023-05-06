@@ -1104,6 +1104,9 @@ public class UserController {
         userSatList.forEach(satId->{
             String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satId);
             Object redisObj = redisService.get(redisKey);
+            if(ObjectUtil.isEmpty(redisObj)){
+                return;
+            }
             UserCacheSatellite userCacheSatellite =  JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
             LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap();
             List<String> showPackageList = new ArrayList<>();
