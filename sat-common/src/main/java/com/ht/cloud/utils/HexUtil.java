@@ -5,6 +5,8 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.enums.RadixEnum;
+import lombok.AllArgsConstructor;
+import lombok.Data;
 
 import javax.xml.bind.DatatypeConverter;
 import java.math.BigInteger;
@@ -32,23 +34,24 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 各进制与十进制的转换关系存储
      * 测试存满约占16.9MB内容
      */
-    private static final Cache<String, Integer> radixIntDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+    private static final Cache<RadixString, Integer> radixIntDecMap = Caffeine.newBuilder().maximumSize(99999).build();
     /**
      * 各进制与十进制的转换关系存储
      * 测试存满约占19.4MB内容
      */
-    private static final Cache<String, Long> radixLongDecMap = Caffeine.newBuilder().maximumSize(99999).build();
+    private static final Cache<RadixString, Long> radixLongDecMap = Caffeine.newBuilder().maximumSize(99999).build();
 
     /**
      * 将各进制转换为十进制
      */
     public static Integer toIntDec(String val, RadixEnum radix) {
-        Integer dec = radixIntDecMap.getIfPresent(val);
+        RadixString radixString = new RadixString(radix, val);
+        Integer dec = radixIntDecMap.getIfPresent(radixString);
         if (ObjectUtil.isNotNull(dec)) {
             return dec;
         }
         int result = Integer.parseInt(val, radix.getType());
-        radixIntDecMap.put(val, result);
+        radixIntDecMap.put(radixString, result);
         return result;
     }
 
@@ -56,12 +59,13 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 将各进制转换为十进制
      */
     public static Long toLongDec(String val, RadixEnum radix) {
-        Long dec = radixLongDecMap.getIfPresent(val);
+        RadixString radixString = new RadixString(radix, val);
+        Long dec = radixLongDecMap.getIfPresent(radixString);
         if (ObjectUtil.isNotNull(dec)) {
             return dec;
         }
         long result = Long.parseLong(val, radix.getType());
-        radixLongDecMap.put(val, result);
+        radixLongDecMap.put(radixString, result);
         return result;
     }
 
@@ -357,5 +361,13 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             charArray[c4i] = c2;
         }
         return new String(charArray);
+    }
+
+    @Data
+    @AllArgsConstructor
+    public static class RadixString {
+        private RadixEnum radixEnum;
+
+        private String val;
     }
 }
