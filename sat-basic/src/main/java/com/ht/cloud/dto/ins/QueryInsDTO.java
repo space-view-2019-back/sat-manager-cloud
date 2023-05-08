@@ -33,6 +33,8 @@ public class QueryInsDTO {
      */
     private Long satelliteId;
 
+    private boolean showDetail = false;
+
     /**
     * 登录用户
     * */

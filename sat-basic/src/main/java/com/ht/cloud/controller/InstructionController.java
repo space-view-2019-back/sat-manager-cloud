@@ -555,6 +555,26 @@ public class InstructionController {
                 .eq(ObjectUtil.isNotNull(query.getStatus()),BInstruction::getStatus,query.getStatus())
                 .eq(ObjectUtil.isNotNull(query.getType()),BInstruction::getType,query.getType())
                 .orderByAsc(BInstruction::getCode).list();
+
+        if(CollectionUtil.isNotEmpty(instructionGroupList) && query.isShowDetail()){
+            Map<Long,String>  groupMap = instructionGroupService.lambdaQuery().in(BInstructionGroup::getId,instructionGroupList.stream().map(item->item.getGroupId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BInstructionGroup::getId,BInstructionGroup::showCode));
+            Map<Long,String>  satelliteNameMap = satelliteService.lambdaQuery().in(BSatellite::getId,instructionGroupList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet())).list().stream()
+                    .collect(Collectors.toMap(BSatellite::getId,BSatellite::getCnName));
+            List<Long> updateIdList =   instructionGroupList.stream().filter(item-> OperateTypeEnum.UPDATE.equals(item.getOperateType())).map(item->item.getId()).collect(Collectors.toList());
+            if(CollectionUtil.isNotEmpty(updateIdList)){
+                Map<Long,SInstructionUpdateLog> updateLogMap =  instructionUpdateLogService.getLastLogList(updateIdList,OperateTypeEnum.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId,item->item));
+                instructionGroupList.forEach(instruction -> {
+                    instruction.setUpdateLog(updateLogMap.get(instruction.getId()));
+                });
+            }
+            instructionGroupList.forEach(instruction -> {
+                instruction.setGroupInfo(groupMap.get(instruction.getGroupId()));
+                instruction.setSatelliteName(satelliteNameMap.get(instruction.getSatelliteId()));
+                instruction.setStatusDesc(instruction.getStatus().getDesc());
+                instruction.setTypeDesc(instruction.getType().getDesc());
+            });
+        }
+
         return CommonResponse.success(instructionGroupList);
     }
 
