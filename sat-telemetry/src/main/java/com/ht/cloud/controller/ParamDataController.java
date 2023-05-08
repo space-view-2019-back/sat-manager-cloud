@@ -17,6 +17,7 @@ import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.ParamReportQueryDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
@@ -25,6 +26,7 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.TelemetryCacheUtil;
+import com.ht.cloud.vo.ParamReportVO;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 import java.io.File;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
@@ -825,6 +828,21 @@ public class ParamDataController {
                 .eq(BParamData::getTaskId, planId)
                 .remove();
         return CommonResponse.success();
+    }
+
+    @RequestMapping("/queryReportDetail")
+    public CommonResponse<List<ParamReportVO>> queryReportDetail(@Valid @RequestBody ParamReportQueryDTO queryDTO) {
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
+        if(redisService.hasKey(redisKey)){
+            try{
+                return CommonResponse.success(tdParamDataService.runSql(queryDTO.getSql()));
+            }catch (Exception e){
+                log.error("查询错误==》》{}",queryDTO.getSql());
+            }finally {
+                redisService.del(redisKey);
+            }
+        }
+        return CommonResponse.error("请求参数错误");
     }
 
     /**
