@@ -444,7 +444,7 @@ public class InstructionController {
                     SInstructionUpdateLog updateLog =  updateLogMap.get(instruction.getId());
                     BInstruction updateIns = JacksonUtil.parseObject(updateLog.getAfterInsInfo(),BInstruction.class);
                     updateIns.setId(instruction.getId());
-                    updateIns.setStatus(InstructionAddStatusEnum.APPLY);
+                    updateIns.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
                     updateIns.setUpdateTime(now);
                     updateIns.setApplyInfoList(instruction.getApplyInfoList());
                     SInstructionUpdateLog addLog =  new SInstructionUpdateLog();
@@ -455,7 +455,7 @@ public class InstructionController {
                     addLog.setInsId(updateIns.getId());
                     addLog.setCreateUserId(curUserId);
                     addLog.setId(null);
-                    batchUpdateInsList.add(instruction);
+                    batchUpdateInsList.add(updateIns);
                     /* 添加缓存信息 */
                     redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,instruction.getId().toString(),JacksonUtil.toJsonString(instruction));
                 });
@@ -473,7 +473,9 @@ public class InstructionController {
         if(CollectionUtil.isNotEmpty(batchUpdateInsList)){
             instructionService.updateBatchById(batchUpdateInsList);
         }
-
+        addLogList.forEach(item->{
+            item.setDescription(dataDto.getDescription());
+        });
         instructionUpdateLogService.saveBatch(addLogList);
         return CommonResponse.success();
     }
@@ -483,8 +485,10 @@ public class InstructionController {
             if( InstructionAddStatusEnum.APPLY.equals( bInstruction.getStatus())){
                 InstructionAddStatusEnum statusEnum =  success?InstructionAddStatusEnum.APPLY_SUCCESS:InstructionAddStatusEnum.APPLY_FAIL;
                 bInstruction.changeApplyStatus(curUserId,statusEnum);
-                if( bInstruction.isApplyFinish()){
+                if(success && bInstruction.isApplyFinish()){
                     bInstruction.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
+                }else if(!success){
+                    bInstruction.setStatus(InstructionAddStatusEnum.APPLY_FAIL);
                 }
             }else{
                 bInstruction.setStatus(success?InstructionAddStatusEnum.APPLY:InstructionAddStatusEnum.VERIFY_FAIL);
@@ -555,6 +559,26 @@ public class InstructionController {
                 .eq(ObjectUtil.isNotNull(query.getStatus()),BInstruction::getStatus,query.getStatus())
                 .eq(ObjectUtil.isNotNull(query.getType()),BInstruction::getType,query.getType())
                 .orderByAsc(BInstruction::getCode).list();
+
+        if(CollectionUtil.isNotEmpty(instructionGroupList) && query.isShowDetail()){
+            Map<Long,String>  groupMap = instructionGroupService.lambdaQuery().in(BInstructionGroup::getId,instructionGroupList.stream().map(item->item.getGroupId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BInstructionGroup::getId,BInstructionGroup::showCode));
+            Map<Long,String>  satelliteNameMap = satelliteService.lambdaQuery().in(BSatellite::getId,instructionGroupList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet())).list().stream()
+                    .collect(Collectors.toMap(BSatellite::getId,BSatellite::getCnName));
+            List<Long> updateIdList =   instructionGroupList.stream().filter(item-> OperateTypeEnum.UPDATE.equals(item.getOperateType())).map(item->item.getId()).collect(Collectors.toList());
+            if(CollectionUtil.isNotEmpty(updateIdList)){
+                Map<Long,SInstructionUpdateLog> updateLogMap =  instructionUpdateLogService.getLastLogList(updateIdList,OperateTypeEnum.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId,item->item));
+                instructionGroupList.forEach(instruction -> {
+                    instruction.setUpdateLog(updateLogMap.get(instruction.getId()));
+                });
+            }
+            instructionGroupList.forEach(instruction -> {
+                instruction.setGroupInfo(groupMap.get(instruction.getGroupId()));
+                instruction.setSatelliteName(satelliteNameMap.get(instruction.getSatelliteId()));
+                instruction.setStatusDesc(instruction.getStatus().getDesc());
+                instruction.setTypeDesc(instruction.getType().getDesc());
+            });
+        }
+
         return CommonResponse.success(instructionGroupList);
     }
 

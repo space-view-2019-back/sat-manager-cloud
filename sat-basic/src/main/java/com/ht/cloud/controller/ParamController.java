@@ -265,10 +265,10 @@ public class ParamController {
                                                          @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
                                                          @RequestParam("endTime")  @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         List<SelectVO> retList = new ArrayList<>();
-//        CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
-//        if(response.isStatus()){
-//            retList.add(new SelectVO(response.getInfo()+ReportCycleTypeEnum.ORBIT.getDesc(),ReportCycleTypeEnum.ORBIT.getType().toString()));
-//        }
+        CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
+        if(response.isStatus()){
+            retList.add(new SelectVO(response.getInfo()+ReportCycleTypeEnum.ORBIT.getDesc(),ReportCycleTypeEnum.ORBIT.getType().toString()));
+        }
         ReportCycleTypeEnum[] enums = ReportCycleTypeEnum.values();
         for (ReportCycleTypeEnum temp : enums) {
             if (!temp.equals(ReportCycleTypeEnum.ORBIT)) {
