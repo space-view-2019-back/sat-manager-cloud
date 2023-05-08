@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * @program: sat-manager-cloud
@@ -66,6 +68,35 @@ public class PropagateController {
         log.info("推导卫星[{}]轨道周期成功！时间[{}]的任务对应的轨道周期为[{}]！", satellite.getCnName(), taskStartTime, propagatePeriodNum);
 
         return CommonResponse.success(propagatePeriodNum);
+    }
+
+    /**
+     * 获取时间段的平均推到周期
+     * @param satelliteId
+     * @param startTime
+     * @param endTime
+     * @return
+     */
+    @RequestMapping("/getOrbitalPeriod")
+    public CommonResponse<Long> getOrbitalPeriod(
+            Long satelliteId,
+            @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
+            @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
+        /* 获取卫星轨道周期计数偏移量 */
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("当前卫星不存在两行数");
+        }
+        List<BTle> tleList = tleService.lambdaQuery().select(BTle::getTleLine2).select(BTle::getSatelliteId).between(BTle::getTleTime, startTime, endTime).list();
+        if (CollectionUtil.isEmpty(tleList)) {
+            return CommonResponse.error("当前卫星不存在两行数");
+        }
+        AtomicLong orbitalPeriodTotal = new AtomicLong(0L);
+        tleList.forEach(bTle -> {
+            orbitalPeriodTotal.getAndAdd(bTle.getOrbitalPeriod());
+        });
+        //计算出平均周期的纳秒值并转化为分钟
+        return CommonResponse.success(TimeUnit.NANOSECONDS.toMinutes((orbitalPeriodTotal.get() / tleList.size())));
     }
 
     /**
