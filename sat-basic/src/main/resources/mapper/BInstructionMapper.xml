@@ -5,9 +5,13 @@
     <select id="getManageList" resultType="com.ht.cloud.entity.BInstruction">
         select *
         from b_instruction
-        where satellite_id = #{query.satelliteId}
-          and ( status = 1 and verify_id = #{query.loginId})
-           or  ( status = 3 and apply_info ~ #{query.loginIdStr})
+        <where>
+            <if test="query.satelliteId != null">
+                and satellite_id = #{query.satelliteId}
+            </if>
+            and (( status = 1 and verify_id = #{query.loginId})
+            or  ( status = 3 and apply_info ~ #{query.loginIdStr}))
+        </where>
     </select>
 
     <select id="getOperateInsList" resultType="com.ht.cloud.entity.BInstruction">

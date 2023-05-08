@@ -22,6 +22,6 @@ public interface SatTelemetryFeignService {
     @PostMapping("/telemetryFrame/playBackObsDat")
     CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config);
 
-    @PostMapping("/paramData/paramReport")
+    @PostMapping("/paramData/queryReportDetail")
     CommonResponse<List<ParamReportVO>> paramReport(@RequestBody ParamReportQueryDTO queryDTO);
 }

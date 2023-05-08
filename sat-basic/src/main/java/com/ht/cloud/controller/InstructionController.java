@@ -444,7 +444,7 @@ public class InstructionController {
                     SInstructionUpdateLog updateLog =  updateLogMap.get(instruction.getId());
                     BInstruction updateIns = JacksonUtil.parseObject(updateLog.getAfterInsInfo(),BInstruction.class);
                     updateIns.setId(instruction.getId());
-                    updateIns.setStatus(InstructionAddStatusEnum.APPLY);
+                    updateIns.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
                     updateIns.setUpdateTime(now);
                     updateIns.setApplyInfoList(instruction.getApplyInfoList());
                     SInstructionUpdateLog addLog =  new SInstructionUpdateLog();
@@ -455,7 +455,7 @@ public class InstructionController {
                     addLog.setInsId(updateIns.getId());
                     addLog.setCreateUserId(curUserId);
                     addLog.setId(null);
-                    batchUpdateInsList.add(instruction);
+                    batchUpdateInsList.add(updateIns);
                     /* 添加缓存信息 */
                     redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,instruction.getId().toString(),JacksonUtil.toJsonString(instruction));
                 });
@@ -473,7 +473,9 @@ public class InstructionController {
         if(CollectionUtil.isNotEmpty(batchUpdateInsList)){
             instructionService.updateBatchById(batchUpdateInsList);
         }
-
+        addLogList.forEach(item->{
+            item.setDescription(dataDto.getDescription());
+        });
         instructionUpdateLogService.saveBatch(addLogList);
         return CommonResponse.success();
     }
@@ -483,8 +485,10 @@ public class InstructionController {
             if( InstructionAddStatusEnum.APPLY.equals( bInstruction.getStatus())){
                 InstructionAddStatusEnum statusEnum =  success?InstructionAddStatusEnum.APPLY_SUCCESS:InstructionAddStatusEnum.APPLY_FAIL;
                 bInstruction.changeApplyStatus(curUserId,statusEnum);
-                if( bInstruction.isApplyFinish()){
+                if(success && bInstruction.isApplyFinish()){
                     bInstruction.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
+                }else if(!success){
+                    bInstruction.setStatus(InstructionAddStatusEnum.APPLY_FAIL);
                 }
             }else{
                 bInstruction.setStatus(success?InstructionAddStatusEnum.APPLY:InstructionAddStatusEnum.VERIFY_FAIL);
