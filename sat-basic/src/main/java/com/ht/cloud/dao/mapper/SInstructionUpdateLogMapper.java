@@ -2,6 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.ht.cloud.entity.SInstructionUpdateLog;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -17,14 +18,7 @@ import java.util.List;
 public interface SInstructionUpdateLogMapper extends BaseMapper<SInstructionUpdateLog> {
 
 
-    @Select("<script> SELECT * from s_instruction_update_log where id in( " +
-            "select max(id) from s_instruction_update_log " +
-            "where ins_id  in " +
-             " <foreach collection='updateIdList' item='id' open='(' separator=',' close=')'>"+
-             " #{id}" + " </foreach>" +
-            " and before_ins_info is not null"
-            + " group by ins_id) "
-            + "</script>")
-    List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList, Integer operateType);
+
+    List<SInstructionUpdateLog> getLastLogList(@Param("updateIdList") List<Long> updateIdList, @Param("operateType") Integer operateType);
 
 }
