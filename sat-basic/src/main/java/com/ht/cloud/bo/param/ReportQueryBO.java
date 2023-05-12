@@ -22,12 +22,10 @@ public class ReportQueryBO implements Serializable {
     @NotNull(message = "卫星ID必填")
     private Long satelliteId;
 
-    @NotNull(message = "周期必填")
+    @NotNull(message = "周期类型必填")
     private ReportCycleTypeEnum cycleType;
 
-    /**
-     * 类型为轨道是，缓存当前值
-     */
+    @NotNull(message = "周期必填")
     private Integer orbitCycle;
 
     @NotNull(message = "开始时间必填")

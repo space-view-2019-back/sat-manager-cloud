@@ -266,6 +266,7 @@ public class ParamController {
                                                          @RequestParam("endTime")  @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         List<SelectVO> retList = new ArrayList<>();
         CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
+        log.info("返回数据==》》》{}",JacksonUtil.toJsonString(response));
         if(response.isStatus()){
             retList.add(new SelectVO(response.getInfo()+ReportCycleTypeEnum.ORBIT.getDesc(),ReportCycleTypeEnum.ORBIT.getType().toString()));
         }
@@ -298,7 +299,7 @@ public class ParamController {
                     log.error("{} 未查询到当前轨道数据",queryBO.getSatelliteId());
                     return CommonResponse.success();
                 }
-                queryBO.setOrbitCycle(response.getInfo());
+                queryBO.setOrbitCycle(response.getInfo()*queryBO.getOrbitCycle());
             }
             for (ReportParamQueryBO paramQueryBO:  queryBO.getParamList()) {
                 String errorMsg = ValidateUtil.valid(paramQueryBO.getJoinParamList());
@@ -354,7 +355,7 @@ public class ParamController {
         ReportQueryBO queryBO = JacksonUtil.parseObject(paramCondition.getConditionContent(), ReportQueryBO.class);
         /* 星座转换，需要转换查询 */
         if(ReportConditionTypeEnum.CONSTELLATION.equals(paramCondition.getConditionType())
-            && satellite.getId().equals(paramCondition.getSatelliteId())){
+            && !satellite.getId().equals(paramCondition.getSatelliteId())){
             Set<Long> paramIdSet = new HashSet<>();
             queryBO.getParamList().forEach(param->{
                 paramIdSet.add(param.getParamId());
@@ -366,14 +367,33 @@ public class ParamController {
             });
             if(CollectionUtil.isNotEmpty(paramIdSet)){
               List<BParam> srcParamList =  paramService.lambdaQuery().select(BParam::getId,BParam::getParaCode).in(BParam::getId,paramIdSet).list();
-              List<BParam> tarParamList =  paramService.lambdaQuery().select(BParam::getId,BParam::getParaCode).eq(BParam::getSatelliteId,satellite.getId())
-                      .in(BParam::getParaCode, srcParamList.stream().map(BParam::getParaCode).collect(Collectors.toSet())).list();
-              if(srcParamList.size() != tarParamList.size()){
-                  return CommonResponse.error("当前星座存在参数代号不一致的情况，请检查参数！！！");
+                Map<String,Long>  tarParamMap = new HashMap<>();
+                Map<Long,Long> transParamMap =  new HashMap<>();
+              if(CollectionUtil.isEmpty(srcParamList)){
+                  //可能是自定义的
+                    List<BCustomizedParam> cusParamList =  customizedParamService.lambdaQuery().select(BCustomizedParam::getId,BCustomizedParam::getParaCode).in(BCustomizedParam::getId,paramIdSet).list();
+                  if(CollectionUtil.isEmpty(cusParamList)){
+                      return CommonResponse.error("保存的参数有误，请检查！！！"+JacksonUtil.toJsonString(paramIdSet));
+                  }
+                  List<BCustomizedParam> tarParamList =  customizedParamService.lambdaQuery().select(BCustomizedParam::getId,BCustomizedParam::getParaCode)
+                          .eq(BCustomizedParam::getSatelliteId,satellite.getId())
+                          .in(BCustomizedParam::getParaCode, cusParamList.stream().map(BCustomizedParam::getParaCode).collect(Collectors.toSet())).list();
+                  if(cusParamList.size() != tarParamList.size()){
+                      return CommonResponse.error("当前星座存在(自定义)参数代号不一致的情况，请检查参数！！！");
+                  }
+                  tarParamMap.putAll(tarParamList.stream().collect(Collectors.toMap(BCustomizedParam::getParaCode,BCustomizedParam::getId)));
+                  transParamMap.putAll(cusParamList.stream().collect(Collectors.toMap(BCustomizedParam::getId,e->tarParamMap.get(e.getParaCode()))));
+              }else{
+                  List<BParam> tarParamList =  paramService.lambdaQuery().select(BParam::getId,BParam::getParaCode).eq(BParam::getSatelliteId,satellite.getId())
+                          .in(BParam::getParaCode, srcParamList.stream().map(BParam::getParaCode).collect(Collectors.toSet())).list();
+                  if(srcParamList.size() != tarParamList.size()){
+                      return CommonResponse.error("当前星座存在参数代号不一致的情况，请检查参数！！！");
+                  }
+                  tarParamMap.putAll(tarParamList.stream().collect(Collectors.toMap(BParam::getParaCode,BParam::getId)));
+                  transParamMap.putAll(srcParamList.stream().collect(Collectors.toMap(BParam::getId,e->tarParamMap.get(e.getParaCode()))));
               }
+
               /*   ID 映射 */
-              Map<String,Long>  tarParamMap = tarParamList.stream().collect(Collectors.toMap(BParam::getParaCode,BParam::getId));
-              Map<Long,Long> transParamMap = srcParamList.stream().collect(Collectors.toMap(BParam::getId,e->tarParamMap.get(e.getParaCode())));
                 queryBO.getParamList().forEach(param->{
                     param.setParamId(transParamMap.get(param.getParamId()));
                     if(CollectionUtil.isNotEmpty(param.getJoinParamList())){

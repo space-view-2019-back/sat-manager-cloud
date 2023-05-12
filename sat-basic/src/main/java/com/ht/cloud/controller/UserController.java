@@ -310,7 +310,6 @@ public class UserController {
     }
 
 
-
     private void asyncPushReleaseLog(Long userId) {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             RUserMessage userMessage = userMessageService.lambdaQuery().eq(RUserMessage::getLabel, "系统更新").orderByDesc(RUserMessage::getInsertTime).last("limit 1 offset 0").one();

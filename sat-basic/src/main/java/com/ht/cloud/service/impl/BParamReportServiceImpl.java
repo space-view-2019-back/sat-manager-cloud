@@ -85,7 +85,6 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
            throw  new ParamDataNullException("报表长度不能超过30，当前"+timeQueryList.size() );
        }
        List<String> titleList = timeQueryList.stream().map(item->LocalDateTimeUtil.format(item.getStartTime(),item.getCycleType().getTimeFmt())).collect(Collectors.toList());
-
        //先赋值，后做行列计算
       ConcurrentHashMap<Integer,List<List<ReportTotalDetailBO>>> reportTotalMap = new ConcurrentHashMap<>();
       int paramSize =   queryBO.getParamList().size();
@@ -119,8 +118,7 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                             reportTotalMap.put(reportIndex,getCountTotal(reportQuery,titleList,timeQueryList,joinBuff,fromBuff,joinWhereBuff));
                             break;
                         case RANG:
-                            String[] rangInfo = reportQuery.getValidInfo().split(",");
-                            reportTotalMap.put(reportIndex,getRangTotal(reportQuery,titleList,timeQueryList,joinBuff,fromBuff,joinWhereBuff,rangInfo));
+                            reportTotalMap.put(reportIndex,getRangTotal(reportQuery,titleList,timeQueryList,joinBuff,fromBuff,joinWhereBuff,reportQuery.getValidInfo()));
                             break;
                         case STATUS:
                             reportTotalMap.put(reportIndex,getStatusTotal(reportQuery,titleList,timeQueryList,joinBuff,fromBuff,joinWhereBuff,reportQuery.getValidInfo()));
@@ -177,23 +175,24 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<ReportQueryBO> splitQueryTime(ReportQueryBO queryBO) {
         List<ReportQueryBO> retList = new ArrayList<>();
+        int splitIdx = queryBO.getOrbitCycle();
         if(ReportCycleTypeEnum.ORBIT.equals(queryBO.getCycleType())){
-            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MILLIS)/queryBO.getOrbitCycle();
+            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MILLIS)/splitIdx;
             for (int index = 0; index <= betweenSize; index++) {
-                retList.add(new ReportQueryBO(queryBO.getStartTime().plusMinutes(index*queryBO.getOrbitCycle()),queryBO.getStartTime().plusMinutes((index+1)*queryBO.getOrbitCycle()),queryBO.getCycleType()));
+                retList.add(new ReportQueryBO(queryBO.getStartTime().plusMinutes(index*splitIdx),queryBO.getStartTime().plusMinutes((index+1)*splitIdx),queryBO.getCycleType()));
             }
         }else if(ReportCycleTypeEnum.DAY.equals(queryBO.getCycleType())){
-            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.DAYS);
+            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.DAYS)/splitIdx;
             LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(queryBO.getStartTime());
             for (int index = 0; index <= betweenSize; index++) {
-                retList.add(new ReportQueryBO(startTime.plusDays(index),startTime.plusDays(index+1),queryBO.getCycleType()));
+                retList.add(new ReportQueryBO(startTime.plusDays(index*splitIdx),startTime.plusDays((index+1*splitIdx)),queryBO.getCycleType()));
             }
         }
         else if(ReportCycleTypeEnum.MONTH.equals(queryBO.getCycleType())){
-            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MONTHS);
+            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MONTHS)/splitIdx;
             LocalDateTime startTime = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(queryBO.getStartTime(), DatePattern.NORM_MONTH_PATTERN),DatePattern.NORM_MONTH_PATTERN);
             for (int index = 0; index <= betweenSize; index++) {
-                retList.add(new ReportQueryBO(startTime.plusMonths(index),queryBO.getStartTime().plusMonths(index+1),queryBO.getCycleType()));
+                retList.add(new ReportQueryBO(startTime.plusMonths(index*splitIdx),queryBO.getStartTime().plusMonths((index+1*splitIdx)),queryBO.getCycleType()));
             }
         }
         return  retList;
@@ -209,9 +208,12 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
     }
 
     private List<List<ReportTotalDetailBO>> getRangTotal(ReportParamQueryBO paramBo,List<String> titleList,
-                                                   List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String[] rangInfo) {
-        String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg , '%s' as time",
-                mainWhere = String.format(" and  t1.param_value >= %s and t1.param_value <= %s ",rangInfo[0],rangInfo[1]);
+                                                   List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String validInfo) {
+        String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg , '%s' as time",mainWhere = StrUtil.EMPTY;
+        if(StrUtil.isNotEmpty(validInfo)){
+            String[] rangInfo = validInfo.split(",");
+            mainWhere = String.format(" and  t1.param_value >= %s and t1.param_value <= %s ",rangInfo[0],rangInfo[1]);
+        }
         Map<String,List<ParamReportVO>> reportGroup =  createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,StrUtil.EMPTY);
         return appendLineData(paramBo,titleList,reportGroup,false);
     }
@@ -336,7 +338,11 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
         redisService.set(redisKey,"1",30);
         CommonResponse<List<ParamReportVO>> response = satTelemetryFeignService.paramReport(queryDTO);
-        return  response.getInfo().stream().collect(Collectors.groupingBy(ParamReportVO::getTime));
+        if(response.isStatus()){
+            return  response.getInfo().stream().collect(Collectors.groupingBy(ParamReportVO::getTime));
+        }
+        log.error("查询错误,请检查");
+       return new HashMap<>();
     }
 
     private static List<ReportTotalDetailBO> getDefaultTitle(List<String> titleList) {
