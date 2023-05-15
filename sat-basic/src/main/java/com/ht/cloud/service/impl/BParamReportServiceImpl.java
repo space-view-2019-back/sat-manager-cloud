@@ -158,7 +158,6 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         result.setTotalType(ReportTotalTypeEnum.RESULT);
         reportList.addAll(appendLineData(result,titleList,emptyMap,true));
 
-
         ReportParamQueryBO exceptionResult = new ReportParamQueryBO();
         exceptionResult.setTotalType(ReportTotalTypeEnum.EXCEPTION_RESULT);
         reportList.addAll( appendLineData(exceptionResult,titleList,emptyMap,true));
@@ -177,7 +176,7 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         List<ReportQueryBO> retList = new ArrayList<>();
         int splitIdx = queryBO.getOrbitCycle();
         if(ReportCycleTypeEnum.ORBIT.equals(queryBO.getCycleType())){
-            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MILLIS)/splitIdx;
+            Long betweenSize   = LocalDateTimeUtil.between(queryBO.getStartTime(),queryBO.getEndTime(), ChronoUnit.MINUTES)/splitIdx;
             for (int index = 0; index <= betweenSize; index++) {
                 retList.add(new ReportQueryBO(queryBO.getStartTime().plusMinutes(index*splitIdx),queryBO.getStartTime().plusMinutes((index+1)*splitIdx),queryBO.getCycleType()));
             }
@@ -200,7 +199,9 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<List<ReportTotalDetailBO>> getStatusTotal(ReportParamQueryBO paramBo,List<String> titleList,
                                                      List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String validInfo) {
-        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail ,'%s' as time",
+       // 2.4的 group 不支持double，float，也不支持和as的用法，所以改成自己换算时间！！！！
+        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail",
+//        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail ,'%s' as time",
 //                mainWhere = String.format(" and t1.param_value in (%s) ",validInfo);
                 mainWhere =  StrUtil.EMPTY;
         Map<String,List<ParamReportVO>> reportGroup =   createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere," group by t1.param_value_detail ");
@@ -209,7 +210,8 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<List<ReportTotalDetailBO>> getRangTotal(ReportParamQueryBO paramBo,List<String> titleList,
                                                    List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String validInfo) {
-        String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg , '%s' as time",mainWhere = StrUtil.EMPTY;
+//        String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg , '%s' as time",mainWhere = StrUtil.EMPTY;
+        String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg ",mainWhere = StrUtil.EMPTY;
         if(StrUtil.isNotEmpty(validInfo)){
             String[] rangInfo = validInfo.split(",");
             mainWhere = String.format(" and  t1.param_value >= %s and t1.param_value <= %s ",rangInfo[0],rangInfo[1]);
@@ -220,7 +222,8 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<List<ReportTotalDetailBO>> getCountTotal(ReportParamQueryBO paramBo,List<String> titleList,
                                                     List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff) {
-        String querySql =" LAST(t1.param_value) as lastCount, '%s' as time ",
+//        String querySql =" LAST(t1.param_value) as lastCount, '%s' as time ",
+        String querySql =" LAST(t1.param_value) as lastCount",
                 mainWhere = StrUtil.EMPTY;
         Map<String,List<ParamReportVO>> reportGroup =  createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,StrUtil.EMPTY);
         return appendLineData(paramBo,titleList,reportGroup,false);
@@ -321,28 +324,45 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
     private Map<String,List<ParamReportVO>> createQuerySql(List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff
             ,String querySql,String mainWhere,String groupSql){
         // 查询条件+表+关联条件+时间条件+过滤条件+关联过滤条件
-        StringBuffer runSqlBuffer = new StringBuffer();
+//        StringBuffer runSqlBuffer = new StringBuffer();
+        Map<String,List<ParamReportVO>> retMap = new HashMap<>();
         timeQueryList.forEach(timeQuery->{
             boolean isEmptyJoin = StrUtil.isEmpty(joinBuff);
-            runSqlBuffer.append(String.format("UNION ALL select %s %s where %s t1.satellite_time >= %s and t1.satellite_time <= %s %s %s %s",
-                    String.format(querySql,LocalDateTimeUtil.format(timeQuery.getStartTime(),timeQuery.getCycleType().getTimeFmt()))
-                    ,fromBuff.toString(),
+//            runSqlBuffer.append(String.format("UNION ALL select %s %s where %s t1.satellite_time >= %s and t1.satellite_time <= %s %s %s %s",
+//                    String.format(querySql,LocalDateTimeUtil.format(timeQuery.getStartTime(),timeQuery.getCycleType().getTimeFmt()))
+//                    ,fromBuff.toString(),
+//                    !isEmptyJoin ? joinBuff.substring(4) +" and ":joinBuff.toString(),
+//                    CommonUtil.getUnixTime(timeQuery.getStartTime()),
+//                    CommonUtil.getUnixTime(timeQuery.getEndTime()),
+//                    mainWhere,joinWhereBuff.toString(),groupSql));
+            StringBuffer runSqlBuffer  = new StringBuffer().append(String.format("select %s %s where %s t1.satellite_time >= %s and t1.satellite_time <= %s %s %s %s",
+                    querySql,fromBuff.toString(),
                     !isEmptyJoin ? joinBuff.substring(4) +" and ":joinBuff.toString(),
                     CommonUtil.getUnixTime(timeQuery.getStartTime()),
                     CommonUtil.getUnixTime(timeQuery.getEndTime()),
                     mainWhere,joinWhereBuff.toString(),groupSql));
+            log.info("run sql ==>>> {}",runSqlBuffer);
+            ParamReportQueryDTO queryDTO = new ParamReportQueryDTO(IdUtil.getSnowflakeNextId(),runSqlBuffer.toString());
+            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
+            redisService.set(redisKey,"1",30);
+            CommonResponse<List<ParamReportVO>> response = satTelemetryFeignService.paramReport(queryDTO);
+            if(response.isStatus()){
+                retMap.put(LocalDateTimeUtil.format(timeQuery.getStartTime(),timeQuery.getCycleType().getTimeFmt()),response.getInfo());
+            }else{
+                log.error("查询错误,请检查");
+            }
         });
-        String runSql =runSqlBuffer.substring(9);
-        log.info("run sql ==>>> {}",runSql);
-        ParamReportQueryDTO queryDTO = new ParamReportQueryDTO(IdUtil.getSnowflakeNextId(),runSql);
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
-        redisService.set(redisKey,"1",30);
-        CommonResponse<List<ParamReportVO>> response = satTelemetryFeignService.paramReport(queryDTO);
-        if(response.isStatus()){
-            return  response.getInfo().stream().collect(Collectors.groupingBy(ParamReportVO::getTime));
-        }
-        log.error("查询错误,请检查");
-       return new HashMap<>();
+//        String runSql =runSqlBuffer.substring(9);
+//        log.info("run sql ==>>> {}",runSql);
+//        ParamReportQueryDTO queryDTO = new ParamReportQueryDTO(IdUtil.getSnowflakeNextId(),runSql);
+//        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
+//        redisService.set(redisKey,"1",30);
+//        CommonResponse<List<ParamReportVO>> response = satTelemetryFeignService.paramReport(queryDTO);
+//        if(response.isStatus()){
+//            return  response.getInfo().stream().collect(Collectors.groupingBy(ParamReportVO::getTime));
+//        }
+//        log.error("查询错误,请检查");
+       return retMap;
     }
 
     private static List<ReportTotalDetailBO> getDefaultTitle(List<String> titleList) {
