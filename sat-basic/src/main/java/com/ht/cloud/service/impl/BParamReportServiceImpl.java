@@ -200,10 +200,10 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<List<ReportTotalDetailBO>> getStatusTotal(ReportParamQueryBO paramBo,List<String> titleList,
                                                      List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String validInfo) {
-        String  querySql =" COUNT(t1.param_value) as ct,t1.param_value ,'%s' as time",
+        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail ,'%s' as time",
 //                mainWhere = String.format(" and t1.param_value in (%s) ",validInfo);
                 mainWhere =  StrUtil.EMPTY;
-        Map<String,List<ParamReportVO>> reportGroup =   createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere," group by t1.param_value ");
+        Map<String,List<ParamReportVO>> reportGroup =   createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere," group by t1.param_value_detail ");
         return appendLineData(paramBo,titleList,reportGroup,false);
     }
 

@@ -87,7 +87,7 @@ public class PropagateController {
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("当前卫星不存在两行数");
         }
-        List<BTle> tleList = tleService.lambdaQuery().select(BTle::getTleLine2).select(BTle::getSatelliteId).between(BTle::getTleTime, startTime, endTime).list();
+        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId,satelliteId).between(BTle::getTleTime, startTime, endTime).list();
         if (CollectionUtil.isEmpty(tleList)) {
             return CommonResponse.error("当前卫星不存在两行数");
         }
