@@ -25,6 +25,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.utils.CommonUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ParamReportVO;
@@ -81,8 +82,8 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
     public List<List<ReportTotalDetailBO>> calcReport(ReportQueryBO queryBO) throws ParamDataNullException {
         //先按日期分组
        List<ReportQueryBO> timeQueryList = splitQueryTime(queryBO);
-       if(timeQueryList.size() >30){
-           throw  new ParamDataNullException("报表长度不能超过30，当前"+timeQueryList.size() );
+       if(timeQueryList.size() >31){
+           throw  new ParamDataNullException("报表分割长度不能超过31，当前"+timeQueryList.size() );
        }
        List<String> titleList = timeQueryList.stream().map(item->LocalDateTimeUtil.format(item.getStartTime(),item.getCycleType().getTimeFmt())).collect(Collectors.toList());
        //先赋值，后做行列计算
@@ -94,7 +95,6 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
             int reportIndex = index;
             ReportParamQueryBO reportQuery = queryBO.getParamList().get(index);
             IOBoundThreadPoolSingleton.getInstance().execute(()->{
-
                 try {
                     String mainTable=getTag(satelliteId,reportQuery.getParamId(),1);
                     //根据查询条件生成查询SQL
@@ -106,11 +106,28 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                         joinWhereBuff.append(" and t1.delay_flag = ").append(queryBO.getDelayFlag());
                     }
                     if(CollectionUtil.isNotEmpty(reportQuery.getJoinParamList())){
-                        reportQuery.getJoinParamList().forEach(joinParam->{
+                        //过滤掉查询数值为空的配置
+                        reportQuery.getJoinParamList().stream().filter(item->StrUtil.isNotEmpty(item.getValidInfo())).forEach(joinParam->{
                             int count = joinCount.getAndIncrement();
                             fromBuff.append(",").append(getTag(satelliteId,joinParam.getParamId(),count));
                             joinBuff.append(" and ").append("t1.satellite_time=t").append(count).append(".satellite_time");
-                            joinWhereBuff.append(" and t").append(count).append(".param_value in(").append(joinParam.getValidInfo()).append(")");
+                            switch (joinParam.getTotalType()){
+                                case RANG:
+                                    String[] rangInfo = joinParam.getValidInfo().split(",");
+                                    if(StrUtil.isNotEmpty(rangInfo[0])){
+                                        joinWhereBuff.append(" and t").append(count).append(".param_value >= ").append(rangInfo[0]);
+                                    }
+                                    if(StrUtil.isNotEmpty(rangInfo[1])){
+                                        joinWhereBuff.append(" and t").append(count).append(".param_value <= ").append(rangInfo[1]);
+                                    }
+                                    break;
+                                case STATUS:
+                                    joinWhereBuff.append(" and t").append(count).append(".param_value in(").append(joinParam.getValidInfo()).append(")");
+                                    break;
+                                default:
+                                    log.error("暂不支持次查询");
+                                    break;
+                            }
                         });
                     }
                     switch (reportQuery.getTotalType()){
@@ -199,12 +216,30 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
 
     private List<List<ReportTotalDetailBO>> getStatusTotal(ReportParamQueryBO paramBo,List<String> titleList,
                                                      List<ReportQueryBO> timeQueryList,StringBuffer joinBuff, StringBuffer fromBuff,StringBuffer joinWhereBuff, String validInfo) {
-       // 2.4的 group 不支持double，float，也不支持和as的用法，所以改成自己换算时间！！！！
-        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail",
+       // 2.4的 group 不支持double，float，也不支持和as的用法，所以改成自己换算时间！！！！,group 也不支持join
+        String  querySql =" COUNT(t1.param_value) as ct,t1.param_value",
 //        String  querySql =" COUNT(t1.param_value_detail) as ct,t1.param_value_detail ,'%s' as time",
 //                mainWhere = String.format(" and t1.param_value in (%s) ",validInfo);
-                mainWhere =  StrUtil.EMPTY;
-        Map<String,List<ParamReportVO>> reportGroup =   createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere," group by t1.param_value_detail ");
+                mainWhere =  StrUtil.EMPTY,
+                groupSql = " group by t1.param_value ";
+        if(joinBuff.length()> 0){
+            querySql =" t1.param_value";
+            groupSql = StrUtil.EMPTY;
+        }
+        Map<String,List<ParamReportVO>> reportGroup =   createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,groupSql);
+        if(joinBuff.length()> 0 && CollectionUtil.isNotEmpty(reportGroup)){
+            //手动统计
+            Map<String,List<ParamReportVO>> calcMap = new HashMap<>();
+            reportGroup.forEach((timeKey,valueList)->{
+                List<ParamReportVO>  paramReportVOS = new ArrayList<>();
+                Map<Double,List<ParamReportVO>> paramGroup = valueList.stream().collect(Collectors.groupingBy(ParamReportVO::getParamValue));
+                paramGroup.forEach(( paramKey,countList)->{
+                    paramReportVOS.add(new ParamReportVO(timeKey, Long.valueOf(countList.size()),paramKey));
+                });
+                calcMap.put(timeKey,paramReportVOS);
+            });
+            reportGroup = calcMap;
+        }
         return appendLineData(paramBo,titleList,reportGroup,false);
     }
 
@@ -214,10 +249,19 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         String  querySql =" MAX(t1.param_value) as max,MIN(t1.param_value) as min,AVG(t1.param_value) as avg ",mainWhere = StrUtil.EMPTY;
         if(StrUtil.isNotEmpty(validInfo)){
             String[] rangInfo = validInfo.split(",");
-            mainWhere = String.format(" and  t1.param_value >= %s and t1.param_value <= %s ",rangInfo[0],rangInfo[1]);
+            if(StrUtil.isNotEmpty(rangInfo[0])){
+                mainWhere += String.format(" and  t1.param_value >= %s ",rangInfo[0]);
+            }
+            if(StrUtil.isNotEmpty(rangInfo[1])){
+                mainWhere += String.format(" and t1.param_value <= %s ",rangInfo[0]);
+            }
         }
         Map<String,List<ParamReportVO>> reportGroup =  createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,StrUtil.EMPTY);
         return appendLineData(paramBo,titleList,reportGroup,false);
+    }
+
+    public static void main(String[] args) {
+        System.out.println(JacksonUtil.toJsonString(",5".split(",")));
     }
 
     private List<List<ReportTotalDetailBO>> getCountTotal(ReportParamQueryBO paramBo,List<String> titleList,
@@ -304,7 +348,7 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                             Long sum = timeReport.stream().mapToLong(ParamReportVO::getCt).sum();
                             //待映射为具体的参数
                            valueList.addAll(timeReport.stream().map(item-> String.format("%s : %.2f",
-                                           paramMap.getOrDefault((int)item.getParamValue(),String.valueOf(item.getParamValue())),
+                                           paramMap.getOrDefault(item.getParamValue().intValue(),String.valueOf(item.getParamValue())),
                                    NumberUtil.mul(100, NumberUtil.div(item.getCt(),sum))) + "%" ).collect(Collectors.toList()));
                         }else{
                             valueList.add("--");

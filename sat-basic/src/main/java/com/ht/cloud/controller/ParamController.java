@@ -265,16 +265,16 @@ public class ParamController {
                                                          @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
                                                          @RequestParam("endTime")  @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         List<SelectVO> retList = new ArrayList<>();
-        CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
-        log.info("返回数据==》》》{}",JacksonUtil.toJsonString(response));
-        if(response.isStatus()){
-            retList.add(new SelectVO(response.getInfo()+ReportCycleTypeEnum.ORBIT.getDesc(),ReportCycleTypeEnum.ORBIT.getType().toString()));
-        }
         ReportCycleTypeEnum[] enums = ReportCycleTypeEnum.values();
         for (ReportCycleTypeEnum temp : enums) {
             if (!temp.equals(ReportCycleTypeEnum.ORBIT)) {
                 retList.add(new SelectVO(temp.getDesc(),temp.getType().toString()));
             }
+        }
+        CommonResponse<Integer> response= satOrekitFeignService.getOrbitalPeriod(satelliteId,DateUtil.formatByDefault(startTime),DateUtil.formatByDefault(endTime));
+        log.info("返回数据==》》》{}",JacksonUtil.toJsonString(response));
+        if(response.isStatus()){
+            retList.add(new SelectVO(String.format(ReportCycleTypeEnum.ORBIT.getDesc(),response.getInfo()),ReportCycleTypeEnum.ORBIT.getType().toString()));
         }
         return CommonResponse.success(retList);
     }
@@ -438,6 +438,9 @@ public class ParamController {
         LocalDateTime now = LocalDateTime.now();
         /* 避免参数修改 */
         BParamReport paramReport =  reportList.get(0);
+        if(!paramReport.getCreateUserId().equals(loginUser.getId())){
+            return CommonResponse.error("非创建人，不能修改报表！！！");
+        }
         String totalJson = JacksonUtil.toJsonString(totalBO.getTotalDetailList());
         paramReport.setReportContent(totalJson);
         paramReport.setUpdateTime(now);

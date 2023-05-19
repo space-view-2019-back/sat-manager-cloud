@@ -45,12 +45,9 @@ spring:
 feign:
   okhttp:
     enabled: true
-  client:
-    config:
-      sat-data-transmission:
-        connectTimeout: 10000
-        readTimeout: 10000
-
+ribbon:
+  ReadTimeout: 60000
+  ConnectTimeout: 60000
 mybatis-plus:
   mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
   type-aliases-package: com.ht.cloud.entity  # 注意：对应实体类的路径

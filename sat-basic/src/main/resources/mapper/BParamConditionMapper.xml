@@ -14,7 +14,8 @@
         permission_info,
         create_time,
         update_time,
-        permission_type
+        permission_type,
+        satellite_id
         from b_param_condition
         <where>
             <if test="satelliteId != null">
@@ -48,9 +49,13 @@
             permission_info,
             create_time,
             update_time,
-            permission_type
+            permission_type,
+            satellite_id
             from b_param_condition
             where permission_type = 2
+            <if test="satelliteId != null">
+                and satellite_id = #{satelliteId}
+            </if>
         </where>
         ) temp order by temp.update_time desc
     </select>

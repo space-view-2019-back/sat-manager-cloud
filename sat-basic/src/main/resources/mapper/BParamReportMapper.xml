@@ -13,7 +13,8 @@
                 update_time,
                 report_condition,
                 permission_info,
-                permission_type
+                permission_type,
+                satellite_id
             from b_param_report
         <where>
             <if test="satelliteId != null">
@@ -45,9 +46,13 @@
             update_time,
             report_condition,
             permission_info,
-            permission_type
+            permission_type,
+            satellite_id
             from b_param_report
             where permission_type = 2
+            <if test="satelliteId != null">
+                and satellite_id = #{satelliteId}
+            </if>
         </where>
 
 
