@@ -344,7 +344,6 @@ public class TelemetryFrameController {
     @RequestMapping("/playBackObsDat")
     public CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
-//        String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
         String tempPath = System.getProperty("java.io.tmpdir") + tempName;
         String obsFilePath = config.getObsFilePath();
         HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
