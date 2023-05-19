@@ -44,6 +44,7 @@ public class TelemetryDataThread extends Thread {
     private TelemetryReceiveBO receiveInfo;
 
     private boolean isReceiveTelemetry;
+    private Long TELEMETRY_TIME = 1000*60*10L;
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
@@ -57,6 +58,8 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveStart(NettyMessage msg) {
+        //全局数据接收标识：
+        ServiceUtil.instance.getRedisService().set(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY,Boolean.TRUE.toString(),TELEMETRY_TIME);
         //标识接收信息
         ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()), "1");
         //数据接收标识
@@ -112,7 +115,7 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getRedisService().hSet(tStaKey, msg.getSendSrc(), JacksonUtil.toJsonString(info));
             /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
             TcpDataMessage tcpData = new TcpDataMessage(satellite.getId(), msg.getTelemetryData(),
-                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), LocalDateTime.now()));
+                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), LocalDateTime.now()),true);
             ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
         } else {
             List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();

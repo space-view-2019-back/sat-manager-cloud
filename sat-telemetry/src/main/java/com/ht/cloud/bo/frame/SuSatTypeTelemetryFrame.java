@@ -11,6 +11,7 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -76,26 +77,28 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime satelliteTime;
 
-    public SuSatTypeTelemetryFrame(Long satelliteId, String frame, TelemetryParseConfig parseConfig) {
-        this.satelliteId = satelliteId;
+    public SuSatTypeTelemetryFrame(TcpDataMessage message) {
+        this.satelliteId = message.getSatelliteId();
 
         /* 设置遥测帧解析配置 */
+        this.parseConfig = message.getParseConfig();
         parseConfig.setFrameInsertTimeIfNull(LocalDateTime.now());
-        this.parseConfig = parseConfig;
 
         /* 获取当前星详情与解析规则 */
         this.satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         this.satelliteCnName = this.satellite.getCnName();
 
-        /* 输出解析日志 */
-        log.info("卫星[{}]开始遥测帧解析[{}]", this.satelliteCnName, frame);
+
 
         /* 获取包主导头长度 */
         this.packageHeaderLength = (Integer) satellite.getTelemetryParseConfig("包主导头bit长度", Integer.class);
 
         /* 设置帧数据 */
-        this.frame = frame;
+        this.frame = message.getMessage();
         this.frameBin = HexUtil.hex2Bin(frame);
+
+        /* 输出解析日志 */
+        log.info("实时遥测：{} 卫星[{}]开始遥测帧解析[{}]",message.isLiveData(), this.satelliteCnName, frame);
     }
 
     @Override

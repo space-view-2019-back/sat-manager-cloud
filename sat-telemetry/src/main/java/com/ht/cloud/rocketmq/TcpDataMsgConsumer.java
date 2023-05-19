@@ -1,6 +1,5 @@
 package com.ht.cloud.rocketmq;
 
-import cn.hutool.core.lang.hash.Hash;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -10,10 +9,11 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
-import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
-import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
+import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,16 +68,22 @@ public class TcpDataMsgConsumer {
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
         consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
         consumer.subscribe(topic, "*");
-        consumer.setMessageListener((MessageListenerConcurrently) (list, consumeConcurrentlyContext) -> {
+        consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
                 if (messageExt == null) {
-                    return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+                    return ConsumeOrderlyStatus.SUCCESS;
                 }
                 TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
                 if (ObjectUtil.isNull(tcpDataMessage)) {
-                    return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+                    return ConsumeOrderlyStatus.SUCCESS;
                 }
-
+                /* 非实时数据 */
+                if(!tcpDataMessage.isLiveData()){
+                    while (ServiceUtil.serviceUtil.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)){
+                        log.info("实时遥测过境！！！！ 回放数据暂停，实时遥测{}",tcpDataMessage.isLiveData());
+                        ThreadUtil.safeSleep(5*1000);
+                    }
+                }
                 /* 获取对应卫星 */
                 Long satelliteId = tcpDataMessage.getSatelliteId();
                 BSatellite satellite = JacksonUtil.parseObject(
@@ -93,7 +99,7 @@ public class TcpDataMsgConsumer {
                     log.info(logInfo);
                 }
             }
-            return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+            return ConsumeOrderlyStatus.SUCCESS;
         });
         consumer.start();
     }
