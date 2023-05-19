@@ -8,7 +8,6 @@ import com.ht.cloud.enums.RadixEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import javax.xml.bind.DatatypeConverter;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 
@@ -98,7 +97,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 16进制字符串转2进制字符串
+     * 16进制字符串转2进制字符串（已优化）
      */
     public static String hex2Bin(String hex) {
         final int len = hex.length();
@@ -106,42 +105,152 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         final char[] binChars = new char[len << 2];
         for (int i = 0, j = 0; i < len; i++, j += 4) {
             final char c = hexChars[i];
-            int index;
-            if (c >= 'A' && c <= 'F') {
-                index = c - 55; // c - 'A' + 10
-            } else if (c >= '0' && c <= '9') {
-                index = c - '0';
-            } else if (c >= 'a' && c <= 'f') {
-                index = c - 87; // c - 'a' + 10
-            } else {
-                throw new IllegalArgumentException("错误的十六进制字符：" + c);
+            switch (c) {
+                case '0': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case '1': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case '2': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case '3': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case '4': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case '5': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case '6': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case '7': {
+                    binChars[j] = '0';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case '8': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case '9': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case 'A':
+                case 'a': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case 'B':
+                case 'b': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '0';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case 'C':
+                case 'c': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case 'D':
+                case 'd': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '0';
+                    binChars[j + 3] = '1';
+                    break;
+                }
+                case 'E':
+                case 'e': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '0';
+                    break;
+                }
+                case 'F':
+                case 'f': {
+                    binChars[j] = '1';
+                    binChars[j + 1] = '1';
+                    binChars[j + 2] = '1';
+                    binChars[j + 3] = '1';
+                    break;
+                }
             }
-            binChars[j] = (index & 0b1000) != 0 ? '1' : '0';
-            binChars[j + 1] = (index & 0b0100) != 0 ? '1' : '0';
-            binChars[j + 2] = (index & 0b0010) != 0 ? '1' : '0';
-            binChars[j + 3] = (index & 0b0001) != 0 ? '1' : '0';
         }
         return new String(binChars);
     }
 
     /**
-     * 2进制字符串转16进制字符串
+     * 2进制字符串转16进制字符串（已优化）
      */
     public static String bin2Hex(String bin) {
-        if (StrUtil.isBlank(bin)) {
-            return "";
+        StringBuilder sb = new StringBuilder(bin);
+        while ((sb.length() & 3) != 0) {
+            sb.insert(0, '0');
         }
-        /* 使用这种写法替代 (int) Math.ceil(bin.length() / 4.0) */
-        int length = (bin.length() + 3) / 4;
 
-        String result = DatatypeConverter.printHexBinary(HexUtil.binToBytes(bin));
+        int binLen = sb.length();
+        char[] hexChars = new char[binLen >> 2];
+        int hexIndex = 0;
 
-        /* DatatypeConverter.printHexBinary算出的结果会多出'0' */
-        int resultLen = result.length();
-        if (resultLen > length) {
-            result = result.substring(resultLen - length);
+        for (int i = 0; i < binLen; i += 4) {
+            int value = 0;
+            for (int j = 0; j < 4; j++) {
+                value = (value << 1) + (sb.charAt(i + j) - '0');
+            }
+            hexChars[hexIndex++] = value < 10 ? (char) ('0' + value) : (char) ('A' - 10 + value);
         }
-        return result;
+
+        return new String(hexChars);
     }
 
     /**
