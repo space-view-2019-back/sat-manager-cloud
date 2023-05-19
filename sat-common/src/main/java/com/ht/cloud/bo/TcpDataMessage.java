@@ -30,4 +30,15 @@ public class TcpDataMessage {
      * 遥测帧解析配置
      */
     private TelemetryParseConfig parseConfig;
+
+    /**
+     * 是否是实时数据
+     */
+    private boolean liveData = false;
+
+    public TcpDataMessage(Long satelliteId, String message, TelemetryParseConfig parseConfig) {
+        this.satelliteId = satelliteId;
+        this.message = message;
+        this.parseConfig = parseConfig;
+    }
 }

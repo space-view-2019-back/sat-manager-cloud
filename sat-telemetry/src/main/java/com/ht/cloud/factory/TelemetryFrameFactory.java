@@ -22,8 +22,8 @@ public class TelemetryFrameFactory {
         final String handlerType = (String) satellite.getTelemetryParseConfig("处理器类型", String.class);
         try {
             return (BaseTelemetryFrame) Class.forName(String.format("com.ht.cloud.bo.frame.%sTelemetryFrame", handlerType))
-                    .getConstructor(Long.class, String.class, TelemetryParseConfig.class)
-                    .newInstance(satelliteId, message.getMessage(), message.getParseConfig());
+                    .getConstructor(TcpDataMessage.class)
+                    .newInstance(message);
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
         }

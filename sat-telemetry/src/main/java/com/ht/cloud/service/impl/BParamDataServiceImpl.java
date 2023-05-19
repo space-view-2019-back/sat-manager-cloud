@@ -62,10 +62,10 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
     public List<BParamData> combineQuery(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime) {
         List<BParamData> paramDataList = new ArrayList<>();
         /* pg数据 */
-        if (this.exist(satelliteId, paramIds, timeType, delayFlag, startTime, endTime)) {
-            List<BParamData> pgData = this.query(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
-            paramDataList.addAll(pgData);
-        }
+        //        if (this.exist(satelliteId, paramIds, timeType, delayFlag, startTime, endTime)) {
+        //            List<BParamData> pgData = this.query(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
+        //            paramDataList.addAll(pgData);
+        //        }
         /* td数据 */
         List<BParamData> tdData = tdParamDataService.query(satelliteId, paramIds, timeType, delayFlag, startTime, endTime);
         paramDataList.addAll(tdData);

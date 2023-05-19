@@ -314,9 +314,9 @@ public class TelemetryFrameController {
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
                 if(playBackConfig.isCanData()){
-                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
-                }else{
                     ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                }else{
+                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
                 }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
@@ -344,7 +344,8 @@ public class TelemetryFrameController {
     @RequestMapping("/playBackObsDat")
     public CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
-        String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
+//        String tempPath = System.getProperty("java.io.tmpdir") + File.separator + tempName;
+        String tempPath = System.getProperty("java.io.tmpdir") + tempName;
         String obsFilePath = config.getObsFilePath();
         HWOBSUtil.OBSResult result = HWOBSUtil.multipartDownload(config.getBucketName(), obsFilePath, tempPath);
         if (!result.getStatus()) {

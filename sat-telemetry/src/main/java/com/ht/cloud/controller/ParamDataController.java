@@ -477,6 +477,7 @@ public class ParamDataController {
 
             /* 历史数据查询 */
             List<Map<String, Object>> result = new ArrayList<>();
+
             List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimes[0], searchTimes[1]);
 
             if (timeType == 1) {

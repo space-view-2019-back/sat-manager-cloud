@@ -11,6 +11,7 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
+import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
@@ -18,7 +19,6 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -64,23 +64,23 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
     private List<AlnesTypeTelemetryPackage> packages;               // 帧数据域中包含的遥测数据包
 
-    public AlnesTypeTelemetryFrame(Long satelliteId, String frame, TelemetryParseConfig parseConfig) {
-        this.satelliteId = satelliteId;
+    public AlnesTypeTelemetryFrame(TcpDataMessage message) {
+        this.satelliteId = message.getSatelliteId();
 
         /* 设置遥测帧解析配置 */
+        this.parseConfig = message.getParseConfig();
         parseConfig.setFrameInsertTimeIfNull(LocalDateTime.now());
-        this.parseConfig = parseConfig;
 
         /* 获取当前星详情与解析规则 */
         this.satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
         this.satelliteCnName = this.satellite.getCnName();
 
-        /* 输出解析日志 */
-        log.info("卫星[{}]开始遥测帧解析[{}]", this.satelliteCnName, frame);
-
         /* 设置帧数据 */
-        this.frame = frame;
+        this.frame = message.getMessage();
         this.frameBin = HexUtil.hex2Bin(frame);
+
+        /* 输出解析日志 */
+        log.info("实时遥测：{} 卫星[{}]开始遥测帧解析[{}]",message.isLiveData(), this.satelliteCnName, frame);
     }
 
     @Override

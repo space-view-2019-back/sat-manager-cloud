@@ -110,6 +110,13 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INFORMATION_DENUMERATE_LABLE = "SMC:INFORMATION:DENUMERATE:LABLE:%S";
 
+
+    /**
+     * key-d_enumerate lable
+     * value - d_enumerate
+     */
+    public static String HASH_SMC_INFORMATION_RECEIVE_TELEMETRY = "SMC:INFORMATION:RECEIVE_TELEMETRY";
+
     /**
      * key-b_satellite id value - b_satellite
      */
