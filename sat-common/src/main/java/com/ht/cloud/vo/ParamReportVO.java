@@ -52,7 +52,7 @@ public class ParamReportVO {
     /**
      * 参数值
      */
-    private double paramValue;
+    private Double paramValue;
 
 
     public List<Double> rangValues(){
