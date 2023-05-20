@@ -15,7 +15,7 @@ public enum ReportCycleTypeEnum {
 	/**
 	 * 轨道
 	 */
-	ORBIT(1,0, DatePattern.NORM_DATETIME_MINUTE_PATTERN,"分/轨"),
+	ORBIT(1,0, DatePattern.NORM_DATETIME_MINUTE_PATTERN,"轨道周期(%s分)"),
 	/**
 	 * 天
 	 */
