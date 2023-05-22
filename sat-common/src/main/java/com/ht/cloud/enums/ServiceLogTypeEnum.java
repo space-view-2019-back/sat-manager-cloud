@@ -7,6 +7,7 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ServiceLogTypeEnum {
+
     /* sat-information */
     INFORMATION_TCP_TELEMETRY_RECEIVE(SatGlobalConstant.SAT_INFORMATION, 101, false, "TCP遥测接收"),
     INFORMATION_TCP_INSTRUCTION_ACK(SatGlobalConstant.SAT_INFORMATION, 102, false, "TCP指令应答"),
@@ -58,7 +59,13 @@ public enum ServiceLogTypeEnum {
     /*sat_migrate*/
     SAT_MIGRATE_ERROR_FRAME(SatGlobalConstant.SAT_MIGRATE, 1101, false, "错误遥测帧"),
     SAT_MIGRATE_ERROR_PARAM(SatGlobalConstant.SAT_MIGRATE, 1102, false, "错误遥测参"),
-    SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包");
+    SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包"),
+
+    /*sat_basic*/
+    BASIC_TELEMETRY_PLAN_REMOVE(SatGlobalConstant.SAT_BASIC, 1201, true, "圈次计划删除"),
+    BASIC_INS_REMOVE(SatGlobalConstant.SAT_BASIC, 1202, true, "指令删除");
+    ;
+
 
     /**
      * 对应的微服务名
