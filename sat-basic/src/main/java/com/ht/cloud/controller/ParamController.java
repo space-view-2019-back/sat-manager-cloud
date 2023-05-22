@@ -487,18 +487,18 @@ public class ParamController {
         paramReport.setReportMd5(jsonMd5);
         paramReport.setReportCondition(queryJson);
         Long reportId = paramReport.getId();
+        paramReport.setPermissionInfo(StrUtil.EMPTY);
         if(!ReportPermissionTypeEnum.PUBLIC.equals(totalBO.getPermissionType())){
             if(StrUtil.isNotEmpty(totalBO.getPermissionInfo())){
                 Arrays.stream(totalBO.getPermissionInfo().split(",")).forEach(item->{
                     reportPermissionList.add(new RParamReportPermission(reportId,Long.valueOf(item)));
                 });
                 paramReport.setPermissionInfo(totalBO.getPermissionInfo());
-            }else{
-                paramReport.setPermissionInfo(StrUtil.EMPTY);
             }
             /* 默认添加自己 */
             reportPermissionList.add(new RParamReportPermission(reportId,Long.valueOf(loginUser.getId())));
         }
+
         paramReport.setUpdateTime(now);
         paramReport.setUpdateUserId(loginUser.getId());
         paramReportService.saveOrUpdate(paramReport);
@@ -539,14 +539,13 @@ public class ParamController {
         }
         BeanUtil.copyProperties(totalBO,paramCondition,"id");
         Long paramConditionId = paramCondition.getId();
+        paramCondition.setPermissionInfo(StrUtil.EMPTY);
         if(!ReportPermissionTypeEnum.PUBLIC.equals(totalBO.getPermissionType())){
             if(StrUtil.isNotEmpty(totalBO.getPermissionInfo())){
                 Arrays.stream(totalBO.getPermissionInfo().split(",")).forEach(item->{
                     permissionList.add(new RParamConditionPermission(paramConditionId,Long.valueOf(item)));
                 });
                 paramCondition.setPermissionInfo(totalBO.getPermissionInfo());
-            }else{
-                paramCondition.setPermissionInfo(StrUtil.EMPTY);
             }
             /* 默认添加自己 */
             permissionList.add(new RParamConditionPermission(paramConditionId,Long.valueOf(loginUser.getId())));
@@ -555,8 +554,8 @@ public class ParamController {
         paramCondition.setUpdateTime(now);
         paramCondition.setUpdateUserId(loginUser.getId());
         paramConditionService.saveOrUpdate(paramCondition);
+        paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId,paramConditionId).remove();
         if(CollectionUtil.isNotEmpty(permissionList)){
-            paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId,paramConditionId).remove();
             paramConditionPermissionService.saveBatch(permissionList);
         }
         return CommonResponse.success();

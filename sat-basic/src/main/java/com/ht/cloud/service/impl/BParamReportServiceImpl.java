@@ -117,7 +117,7 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                                     if(StrUtil.isNotEmpty(rangInfo[0])){
                                         joinWhereBuff.append(" and t").append(count).append(".param_value >= ").append(rangInfo[0]);
                                     }
-                                    if(StrUtil.isNotEmpty(rangInfo[1])){
+                                    if(rangInfo.length > 1 &&  StrUtil.isNotEmpty(rangInfo[1])){
                                         joinWhereBuff.append(" and t").append(count).append(".param_value <= ").append(rangInfo[1]);
                                     }
                                     break;
@@ -252,8 +252,8 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
             if(StrUtil.isNotEmpty(rangInfo[0])){
                 mainWhere += String.format(" and  t1.param_value >= %s ",rangInfo[0]);
             }
-            if(StrUtil.isNotEmpty(rangInfo[1])){
-                mainWhere += String.format(" and t1.param_value <= %s ",rangInfo[0]);
+            if(rangInfo.length > 1 &&  StrUtil.isNotEmpty(rangInfo[1])){
+                mainWhere += String.format(" and t1.param_value <= %s ",rangInfo[1]);
             }
         }
         Map<String,List<ParamReportVO>> reportGroup =  createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,StrUtil.EMPTY);
