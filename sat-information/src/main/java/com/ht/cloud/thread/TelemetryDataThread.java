@@ -167,7 +167,7 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveSuspend() {
-        log.info("{}@暂停,预计出境:{}", providerTcp.getType().getDesc(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(10)));
+        log.info("{}==={}@暂停,预计出境:{}",satellite.getCnName(), providerTcp.getType().getDesc(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(10)));
         /* 状态不是开始，需要发送通知 */
         if (!ReceiveStatusEnum.SUSPEND.equals(receiveInfo.getStatus())) {
             LocalDateTime now = LocalDateTime.now();
@@ -206,7 +206,7 @@ public class TelemetryDataThread extends Thread {
 
     @Override
     public void run() {
-        int endMillis = 60 * 10 * 1000, sleep = 10 * 1000;
+        int endMillis = 60 * 1000  * 1, sleep = 10 * 1000;
         long subMillis = 0;
         /* 判断是否出境 */
         while (subMillis < endMillis) {
