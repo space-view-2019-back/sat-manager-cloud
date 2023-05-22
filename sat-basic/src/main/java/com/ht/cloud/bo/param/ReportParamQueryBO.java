@@ -26,8 +26,7 @@ public class ReportParamQueryBO implements Serializable {
      * 1-20 取值范围
      * 1,2,3 多个状态
      */
-    @NotEmpty(message = "校验信息必填")
-    @Pattern(regexp = "^[0-9,-.]{1,30}$", message = "关联参数，传参错误!! eg:1,2,3")
+    @Pattern(regexp = "^[0-9,-.]{0,30}$", message = "关联参数，传参错误!! eg:1,2,3")
     private String validInfo;
 
     private List<ReportParamQueryBO> joinParamList = new ArrayList<>();
