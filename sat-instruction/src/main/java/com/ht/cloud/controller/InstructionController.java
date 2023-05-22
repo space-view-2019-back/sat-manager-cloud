@@ -79,7 +79,8 @@ public class InstructionController {
     private IBTelemetryPlanService telemetryPlanService;
     @Autowired
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
-
+    @Autowired
+    private RocketMQService rocketMQService;
     /**
      * 获取指令发送队列
      */
@@ -1282,23 +1283,28 @@ public class InstructionController {
         if (ObjectUtils.isNotEmpty(objData)) {
             Long telemetryId = Long.parseLong(objData.toString());
             /* 先暂停*/
-            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
-            if (!susRet.isStatus()) {
-                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
-                return susRet;
-            }
-            /* 再插入指令，这里使用默认站点 */
-            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null,user);
-            if (!insertRet.isStatus()) {
-                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
-                return insertRet;
-            }
-            /* 继续发送 */
-            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
-            if (!resRet.isStatus()) {
-                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
-                return resRet;
-            }
+            //这里先写指令日志
+            SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
+                    String.format("telemetryId:%s,insertType:%s,insList:%s",telemetryId,insertType,insList),
+                    null, satelliteId);
+            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
+//            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
+//            if (!susRet.isStatus()) {
+//                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
+//                return susRet;
+//            }
+//            /* 再插入指令，这里使用默认站点 */
+//            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null,user);
+//            if (!insertRet.isStatus()) {
+//                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
+//                return insertRet;
+//            }
+//            /* 继续发送 */
+//            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
+//            if (!resRet.isStatus()) {
+//                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
+//                return resRet;
+//            }
             return CommonResponse.success();
         }
         return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
