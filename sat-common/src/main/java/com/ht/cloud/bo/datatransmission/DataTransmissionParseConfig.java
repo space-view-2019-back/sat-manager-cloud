@@ -265,11 +265,4 @@ public class DataTransmissionParseConfig {
         return this.channelMap.get(channel);
     }
 
-    public static void main(String[] args) {
-        DataTransmissionParseConfig config = JacksonUtil.parseObject("{\"fields\":[{\"name\":\"同步头\",\"bitLength\":32,\"type\":\"固定值\",\"detail\":\"00011010110011111111110000011101\"},{\"name\":\"版本号\",\"bitLength\":2,\"type\":\"固定值\",\"detail\":\"01\"},{\"name\":\"航天器标识符\",\"bitLength\":8,\"type\":\"固定值\",\"detail\":\"00010011\"},{\"name\":\"虚拟信道标识符\",\"bitLength\":6,\"type\":\"虚拟信道标识符\",\"detail\":\"{\\\"000001\\\":\\\"实时遥测数据\\\",\\\"000010\\\":\\\"定位数据\\\",\\\"000100\\\":\\\"科学数据\\\",\\\"001000\\\":\\\"CAN数据\\\",\\\"010000\\\":\\\"DCS数据\\\",\\\"111111\\\":\\\"空帧\\\"}\"},{\"name\":\"VCDU计数器\",\"bitLength\":24,\"type\":\"虚拟信道帧计数\"},{\"name\":\"回放标识\",\"bitLength\":1,\"type\":\"回放标识\"},{\"name\":\"保留位\",\"bitLength\":7,\"type\":\"固定值\",\"detail\":\"0000000\"},{\"name\":\"回放地址\",\"bitLength\":16,\"type\":\"回放地址\"},{\"name\":\"备用位\",\"bitLength\":2,\"type\":\"固定值\",\"detail\":\"11\"},{\"name\":\"流位数据指针\",\"bitLength\":14},{\"name\":\"BPDU位流数据域\",\"bitLength\":7040,\"type\":\"有效数据域\"},{\"name\":\"VCDU差错控制域\",\"bitLength\":16,\"type\":\"差错控制域\",\"detail\":\"{\\\"bitLength\\\":\\\"7120\\\",\\\"bitOffset\\\":\\\"32\\\",\\\"method\\\":\\\"CRC16CCITTFalse\\\"}\"},{\"name\":\"LDPC校验符号域\",\"bitLength\":1024}],\"frameLen\":1024,\"addressFrameNum\":64,\"channelCountCarryVal\":16777216,\"validateWhiteList\":[\"111111\"],\"crcWhiteList\":[\"000001\"],\"additionalHandle\":[\"extractCanTelemetryFrame\"],\"retransmitStrategies\":[{\"channel\":\"010000\",\"lostThreshold\":20,\"retryCount\":1,\"partition\":\"00\",\"insChannel\":\"14\"}]}", DataTransmissionParseConfig.class);
-        System.out.println(config);
-
-        List<DataTransmissionFrameField> dataTransmissionFrameFields = config.getTypeFieldsMap().get(DataTransmissionFieldTypeEnum.FIXED_VALUE);
-        System.out.println();
-    }
 }
