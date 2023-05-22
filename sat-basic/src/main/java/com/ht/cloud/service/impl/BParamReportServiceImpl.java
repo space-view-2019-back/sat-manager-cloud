@@ -113,12 +113,14 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                             joinBuff.append(" and ").append("t1.satellite_time=t").append(count).append(".satellite_time");
                             switch (joinParam.getTotalType()){
                                 case RANG:
-                                    String[] rangInfo = joinParam.getValidInfo().split(",");
-                                    if(StrUtil.isNotEmpty(rangInfo[0])){
-                                        joinWhereBuff.append(" and t").append(count).append(".param_value >= ").append(rangInfo[0]);
-                                    }
-                                    if(StrUtil.isNotEmpty(rangInfo[1])){
-                                        joinWhereBuff.append(" and t").append(count).append(".param_value <= ").append(rangInfo[1]);
+                                    if(StrUtil.isNotEmpty(joinParam.getValidInfo())){
+                                        String[] rangInfo = joinParam.getValidInfo().split(",");
+                                        if(StrUtil.isNotEmpty(rangInfo[0])){
+                                            joinWhereBuff.append(" and t").append(count).append(".param_value >= ").append(rangInfo[0]);
+                                        }
+                                        if(rangInfo.length > 1 &&  StrUtil.isNotEmpty(rangInfo[1])){
+                                            joinWhereBuff.append(" and t").append(count).append(".param_value <= ").append(rangInfo[1]);
+                                        }
                                     }
                                     break;
                                 case STATUS:
@@ -252,8 +254,8 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
             if(StrUtil.isNotEmpty(rangInfo[0])){
                 mainWhere += String.format(" and  t1.param_value >= %s ",rangInfo[0]);
             }
-            if(StrUtil.isNotEmpty(rangInfo[1])){
-                mainWhere += String.format(" and t1.param_value <= %s ",rangInfo[0]);
+            if(rangInfo.length > 1 &&  StrUtil.isNotEmpty(rangInfo[1])){
+                mainWhere += String.format(" and t1.param_value <= %s ",rangInfo[1]);
             }
         }
         Map<String,List<ParamReportVO>> reportGroup =  createQuerySql(timeQueryList,joinBuff,fromBuff,joinWhereBuff,querySql,mainWhere,StrUtil.EMPTY);
