@@ -15,4 +15,8 @@ public interface IDEnumerateService extends IService<DEnumerate> {
 
     String getValue(String labelName);
 
+    void initCacheMap();
+
+    DEnumerate getByCache(String label);
+
 }

@@ -78,6 +78,7 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheSatIdBDataTransmissionFrameConfigsMap();
         this.initHandleQueue();
         historyService.clearFtpFileLock();
+        this.enumerateService.initCacheMap();
     }
 
 

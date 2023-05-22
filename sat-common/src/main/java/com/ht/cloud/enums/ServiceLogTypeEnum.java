@@ -53,15 +53,12 @@ public enum ServiceLogTypeEnum {
     /*sat-instruction*/
     INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判"),
     INSTRUCTION_HY_API(SatGlobalConstant.SAT_INSTRUCTRION, 902, false, "寰宇遥控记录"),
+    INSTRUCTION_DATA_TRANS(SatGlobalConstant.SAT_INSTRUCTRION, 903, false, "智能重传指令记录"),
 
     /*sat_migrate*/
     SAT_MIGRATE_ERROR_FRAME(SatGlobalConstant.SAT_MIGRATE, 1101, false, "错误遥测帧"),
     SAT_MIGRATE_ERROR_PARAM(SatGlobalConstant.SAT_MIGRATE, 1102, false, "错误遥测参"),
-    SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包"),
-
-    /*sat_basic*/
-    BASIC_TELEMETRY_PLAN_REMOVE(SatGlobalConstant.SAT_BASIC, 1201, true, "圈次计划删除"),
-    BASIC_INS_REMOVE(SatGlobalConstant.SAT_BASIC, 1202, true, "指令删除");
+    SAT_MIGRATE_ERROR_PACKAGE(SatGlobalConstant.SAT_MIGRATE, 1103, false, "错误遥测包");
 
     /**
      * 对应的微服务名

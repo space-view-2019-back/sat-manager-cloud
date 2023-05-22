@@ -92,15 +92,15 @@ public class SatProvider extends BaseProvider {
     public InstructionData generateInstructionData(String sendData, BSatellite satellite) {
         // 目标地址,天链使用配置地址，其他使地面站来源地址
         String tarHex = provider.getTarMark();
-        if (!provider.getIsUseTarMark()) {
-            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satellite.getId()).concat("send");
-            tarHex = ServiceUtil.instance.getRedisService().get(statcionKey).toString();
-        }
         InstructionData insData = new InstructionData(tarHex);
         if (getIsSourceData()) {
             //直连遥测不需要包装，直接发送
             insData.setSendData(sendData);
             return insData;
+        }
+        if (!provider.getIsUseTarMark()) {
+            String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satellite.getId()).concat("send");
+            tarHex = ServiceUtil.instance.getRedisService().get(statcionKey).toString();
         }
         ProviderInfoType proInfo = hexInfoTypeMap.get(infoTypeMap.get(InformationTypeEnum.INSTRUCTION.getCode()));
         /* 遥控信息格式 */
@@ -188,7 +188,7 @@ public class SatProvider extends BaseProvider {
             if (matchedHeaderCount != frameHeaderLen) {
                 /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
                 if ((dataBufLen - handleIndex) < frameHeaderLen) {
-                    log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(cacheByte));
+//                    log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(cacheByte));
                     break;
                 }
                 /* 帧头匹配 */
