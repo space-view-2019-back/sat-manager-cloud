@@ -312,6 +312,21 @@ public class NormalInstruction extends BaseInstruction {
         return StrUtil.concat(true, bootCode, addressCode, methodCode, encryptedData, crc);
     }
 
+    @Override
+    public String generateInstructionBlock(String channel, String data) {
+        /* 主导头(版本号+通过标志+内务命令标志+空闲位+航天器识别字+虚拟信道识别字+帧长+帧序列号) */
+        String headerBin = StrUtil.concat(true,
+                "00", "0", "0", "00",
+                HexUtil.hex2Bin(this.satCode).substring(2),
+                HexUtil.hex2Bin(channel).substring(2),
+                this.getFrameLengthBin(data),
+                "00000000"
+        );
+        String header = HexUtil.bin2Hex(headerBin);
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + data); // 计算差错控制域
+        return header + data + errorControlCode;
+    }
+
     /**
      * 计算方式字
      *
@@ -338,7 +353,7 @@ public class NormalInstruction extends BaseInstruction {
      * @param data 遥测注入数据中的数据域（9、57、121、249字节）
      * @return 二进制帧长
      */
-    public String getFrameLengthBin(String data) {
+    public static String getFrameLengthBin(String data) {
         int dataByteLen = data.length() >> 1;
         if (!Arrays.asList(9, 57, 121, 249).contains(dataByteLen)) {
             throw new RuntimeException("遥测注入数据中的数据域长度不为9|57|121|249字节");

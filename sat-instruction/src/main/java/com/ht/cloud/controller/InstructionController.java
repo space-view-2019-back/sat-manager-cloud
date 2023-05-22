@@ -1304,4 +1304,18 @@ public class InstructionController {
         return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
     }
 
+    /**
+     * 将"遥控注入数据中的数据域"包装为“遥控注入数据”
+     *
+     * @param satelliteId 卫星id
+     * @param channel     虚拟信道识别字(十六进制)
+     * @param data        "遥控注入数据"中的数据域（十六进制）
+     */
+    @RequestMapping(value = "/generateInstructionBlock")
+    public CommonResponse<?> generateInstructionBlock(Long satelliteId, String channel, String data) {
+        InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
+        String instructionBlock = instructionFactory.getBaseInstruction().generateInstructionBlock(channel, data);
+        return CommonResponse.success(instructionBlock);
+    }
+
 }
