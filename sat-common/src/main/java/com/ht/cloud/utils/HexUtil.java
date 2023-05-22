@@ -234,7 +234,9 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      */
     public static String bin2Hex(String bin) {
         StringBuilder sb = new StringBuilder(bin);
-        while ((sb.length() & 3) != 0) {
+        int remainder = sb.length() & 3;
+        int blank = (remainder != 0) ? (4 - remainder) : 0;
+        for (int i = 0; i < blank; i++) {
             sb.insert(0, '0');
         }
 
@@ -243,10 +245,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         int hexIndex = 0;
 
         for (int i = 0; i < binLen; i += 4) {
-            int value = 0;
-            for (int j = 0; j < 4; j++) {
-                value = (value << 1) + (sb.charAt(i + j) - '0');
-            }
+            int value = (sb.charAt(i) - '0') << 3 |
+                    (sb.charAt(i + 1) - '0') << 2 |
+                    (sb.charAt(i + 2) - '0') << 1 |
+                    (sb.charAt(i + 3) - '0');
             hexChars[hexIndex++] = value < 10 ? (char) ('0' + value) : (char) ('A' - 10 + value);
         }
 
