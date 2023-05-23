@@ -117,17 +117,17 @@ public class BaseDataTransmissionDataHandler {
                 .collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getHandleType));
 
         /* 加载各类型配置 */
-        this.fixedValueConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FIXED_VALUE.getType());
-        this.virtualChannelConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL.getType()).get(0);
-        this.virtualChannelFrameCountConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL_FRAME_COUNT.getType()).get(0);
-        this.frameLengthConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FRAME_LENGTH.getType()).get(0);
-        this.effectiveDataConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.EFFECTIVE_DATA.getType()).get(0);
-        this.playbackFlagConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_FLAG.getType()).get(0);
+        this.fixedValueConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FIXED_VALUE);
+        this.virtualChannelConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL).get(0);
+        this.virtualChannelFrameCountConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL_FRAME_COUNT).get(0);
+        this.frameLengthConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FRAME_LENGTH).get(0);
+        this.effectiveDataConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.EFFECTIVE_DATA).get(0);
+        this.playbackFlagConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_FLAG).get(0);
 
-        List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_ADDRESS.getType());
+        List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_ADDRESS);
         this.playbackAddressConfig = CollectionUtil.isEmpty(playbackAddressConfigs) ? null : playbackAddressConfigs.get(0);
 
-        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE.getType());
+        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE);
         this.validateConfig = CollectionUtil.isEmpty(validateConfigs) ? null : validateConfigs.get(0);
     }
 }
