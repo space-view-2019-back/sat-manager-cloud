@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -52,7 +53,7 @@ public class BaseDataTransmissionDataHandler {
      * handleTypeFrameConfigsMap
      * key-handleType value-frameConfigsMap
      */
-    protected Map<Integer, List<BDataTransmissionFrameConfig>> handleTypeFrameConfigsMap;
+    protected Map<DataTransmissionConfigTypeEnum, List<BDataTransmissionFrameConfig>> handleTypeFrameConfigsMap;
 
     /**
      * 数传解析基本配置-数传帧长度配置

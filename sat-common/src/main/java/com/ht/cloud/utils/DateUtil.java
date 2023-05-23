@@ -283,6 +283,13 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return beijingTime.minusHours(8);
     }
 
+    /**
+     * 纳秒转毫秒
+     */
+    public static Double nano2ms(Long nano) {
+        return nano * 1.0 / 1000000;
+    }
+
     public static void main(String[] args) {
         LocalDateTime start = toLocalDateTime("2022-04-15 06:12:34");
         LocalDateTime end = toLocalDateTime("2022-04-30 07:56:12");

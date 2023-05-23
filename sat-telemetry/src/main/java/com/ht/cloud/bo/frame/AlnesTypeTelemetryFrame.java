@@ -69,7 +69,11 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 设置遥测帧解析配置 */
         this.parseConfig = message.getParseConfig();
-        parseConfig.setFrameInsertTimeIfNull(LocalDateTime.now());
+        if (ObjectUtil.isNull(this.parseConfig.getFrameInsertTime())) {
+            LocalDateTime now = LocalDateTime.now();
+            this.parseConfig.setFrameInsertTime(now);
+        }
+        this.insertTime = parseConfig.getFrameInsertTime();
 
         /* 获取当前星详情与解析规则 */
         this.satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
@@ -80,7 +84,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         this.frameBin = HexUtil.hex2Bin(frame);
 
         /* 输出解析日志 */
-        log.info("实时遥测：{} 卫星[{}]开始遥测帧解析[{}]",message.isLiveData(), this.satelliteCnName, frame);
+        log.info("实时遥测：{} 卫星[{}]开始遥测帧解析[{}]", message.getMessage(), this.satelliteCnName, frame);
     }
 
     @Override

@@ -78,10 +78,10 @@ public class TcpDataMsgConsumer {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
                 /* 非实时数据 */
-                if(!tcpDataMessage.isLiveData()){
-                    while (ServiceUtil.serviceUtil.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)){
-                        log.info("实时遥测过境！！！！ 回放数据暂停，实时遥测{}",tcpDataMessage.isLiveData());
-                        ThreadUtil.safeSleep(5*1000);
+                if (!tcpDataMessage.getRealtimeData()) {
+                    while (ServiceUtil.serviceUtil.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                        log.info("实时遥测过境！！！！ 回放数据暂停，实时遥测{}", tcpDataMessage.getRealtimeData());
+                        ThreadUtil.safeSleep(5 * 1000);
                     }
                 }
                 /* 获取对应卫星 */

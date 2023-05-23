@@ -18,7 +18,7 @@ import javax.script.ScriptException;
 @Slf4j
 public class CalculateUtil {
     /**
-     * 字符串多字节异或
+     * 字符串多字节异或（已优化）
      * HexUtil
      *
      * @param v1          异或内容1（要求 v1字节数 >= v2字节数）
@@ -77,47 +77,41 @@ public class CalculateUtil {
     }
 
     /**
-     * 计算累加校验和
+     * 计算累加校验和（已优化）
      *
      * @param binData 计算内容，二进制
      */
-    public static String getCheckSumForBin(String binData) {
+    public static String calcCheckSumForBin(String binData) {
         int len = binData.length();
-
         int index = 0;
-        int total = 0;
+        long total = 0;
+
         while (index < len) {
-            // 双字节累加
-            String s = binData.substring(index, index + 16);
-            total += Integer.parseInt(s, 2);
+            // 展开内部循环并使用位运算和索引计算
+            long value = ((binData.charAt(index) - '0') << 15)
+                    | ((binData.charAt(index + 1) - '0') << 14)
+                    | ((binData.charAt(index + 2) - '0') << 13)
+                    | ((binData.charAt(index + 3) - '0') << 12)
+                    | ((binData.charAt(index + 4) - '0') << 11)
+                    | ((binData.charAt(index + 5) - '0') << 10)
+                    | ((binData.charAt(index + 6) - '0') << 9)
+                    | ((binData.charAt(index + 7) - '0') << 8)
+                    | ((binData.charAt(index + 8) - '0') << 7)
+                    | ((binData.charAt(index + 9) - '0') << 6)
+                    | ((binData.charAt(index + 10) - '0') << 5)
+                    | ((binData.charAt(index + 11) - '0') << 4)
+                    | ((binData.charAt(index + 12) - '0') << 3)
+                    | ((binData.charAt(index + 13) - '0') << 2)
+                    | ((binData.charAt(index + 14) - '0') << 1)
+                    | (binData.charAt(index + 15) - '0');
+
+            total += value;
             index += 16;
         }
 
-        /*取低2字节*/
-        int mod = total & 0xFFFF;
-        return HexUtil.toFixedLengthBinString(mod, 16);
-    }
-
-    /**
-     * 计算累加校验和
-     *
-     * @param hexData 计算内容，十六进制
-     */
-    public static String getCheckSumForHex(String hexData) {
-        int len = hexData.length();
-
-        int index = 0;
-        int total = 0;
-        while (index < len) {
-            // 双字节累加
-            String s = hexData.substring(index, index + 4);
-            total += Integer.parseInt(s, 16);
-            index += 4;
-        }
-
-        /*取低2字节*/
-        int mod = total & 0xFFFF;
-        return HexUtil.toFixedLengthHexString(mod, 4);
+        // 取低2字节
+        long mod = total & 0xFFFF;
+        return HexUtil.toFixedLengthBinString((int) mod, 16);
     }
 
     /**

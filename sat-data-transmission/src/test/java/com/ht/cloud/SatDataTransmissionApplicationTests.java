@@ -2,9 +2,10 @@ package com.ht.cloud;
 
 import cn.hutool.core.io.FileUtil;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -12,12 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
-import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
@@ -89,24 +87,5 @@ public class SatDataTransmissionApplicationTests {
         String source = "D:\\MV04_02300301_SC_20220720_002302_00000_0001.dat";
         String output = "E:\\Download\\output\\";
         dataTransmissionController.handleDataTransmissionFile(13L, null, source, output);
-    }
-
-    @Test
-    public void testExtractHN2AncillaryData() {
-        String canFilePath = "E:\\Download\\CAN数据.dat";
-        List<String> ancillaryDataList = DataTransmissionDataHandler.extractHN2AncillaryData(new File(canFilePath));
-
-        /* 解析辅助数据 */
-        ancillaryDataList.forEach(ancillaryData -> {
-            Map<String, Object> paramMap = new HashMap<>();
-            paramMap.put("satelliteId", 13L);
-            paramMap.put("packageName", "星敏广播包");
-            paramMap.put("packageData", ancillaryData);
-            paramMap.put("planId", 1L);
-            HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
-                    String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", "http://127.0.0.1:7000"),
-                    JacksonUtil.toJsonString(paramMap),
-                    null);
-        });
     }
 }

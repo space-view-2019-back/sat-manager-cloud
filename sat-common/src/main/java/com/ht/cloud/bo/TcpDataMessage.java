@@ -34,7 +34,7 @@ public class TcpDataMessage {
     /**
      * 是否是实时数据
      */
-    private boolean liveData = false;
+    private Boolean realtimeData = false;
 
     public TcpDataMessage(Long satelliteId, String message, TelemetryParseConfig parseConfig) {
         this.satelliteId = satelliteId;
