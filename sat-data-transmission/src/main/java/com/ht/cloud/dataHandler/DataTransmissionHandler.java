@@ -171,7 +171,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
             DataTransmissionFrame currentFrame = new DataTransmissionFrame(this.satelliteId, buf, this.parseConfig);
             this.handleFrame(currentFrame);
         }catch (Exception e){
-            log.error(e.getMessage());
+            log.error(e.getMessage(),e);
         }
     }
 

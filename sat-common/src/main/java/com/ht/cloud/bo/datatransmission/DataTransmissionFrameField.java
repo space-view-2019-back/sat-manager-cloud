@@ -1,8 +1,10 @@
 package com.ht.cloud.bo.datatransmission;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.Map;
 
@@ -14,6 +16,7 @@ import java.util.Map;
  **/
 
 @Data
+@NoArgsConstructor
 public class DataTransmissionFrameField {
 
     /**
@@ -48,12 +51,20 @@ public class DataTransmissionFrameField {
 
     public void setDetail(String detail) {
         this.detail = detail;
-
-        switch (type) {
-            case CHANNEL:
-            case ERROR_CONTROL_CODE:
-                this.detailMap = JacksonUtil.jsonToMap(this.detail, String.class, String.class);
-                break;
+        if(ObjectUtil.isNotNull(type)){
+            switch (type) {
+                case CHANNEL:
+                case ERROR_CONTROL_CODE:
+                    this.detailMap = JacksonUtil.jsonToMap(this.detail, String.class, String.class);
+                    break;
+            }
         }
+    }
+
+    public DataTransmissionFrameField(String name, Integer bitLength, DataTransmissionFieldTypeEnum type, String detail) {
+        this.name = name;
+        this.bitLength = bitLength;
+        this.type = type;
+        setDetail(detail);
     }
 }

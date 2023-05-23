@@ -60,5 +60,4 @@ public class BDataTransmissionFrameConfig implements Serializable {
      */
     private Long satelliteId;
 
-
 }
