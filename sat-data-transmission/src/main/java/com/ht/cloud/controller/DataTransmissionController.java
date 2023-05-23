@@ -1,29 +1,17 @@
 package com.ht.cloud.controller;
 
-import java.io.File;
-import java.time.LocalDateTime;
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.stream.Collectors;
-
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
-import com.ht.cloud.bo.ChannelDatPushInfo;
-import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.DataTransmissionTaskVO;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -33,19 +21,24 @@ import com.ht.cloud.entity.BTaskData;
 import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
-import com.ht.cloud.service.IBDataTransmissionTaskService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.thread.DataHandleInfo;
 import com.ht.cloud.thread.DataHandleThread;
 import com.ht.cloud.util.ServiceUtil;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.DataTransmissionTaskVO;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.File;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -159,7 +152,7 @@ public class DataTransmissionController {
                 .set(BDataTransmissionTask::getUpdateTime, LocalDateTime.now())
                 .set(BDataTransmissionTask::getDatFileSize, new File(sourceFilePath).length())
                 .update();
-        DataTransmissionDataHandler dataHandler = new DataTransmissionDataHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
+        DataTransmissionHandler dataHandler = new DataTransmissionHandler(satelliteId, taskId, sourceFilePath, outputFolderPath);
         /* 数传文件解析 */
         try {
             dataHandler.handleFile();

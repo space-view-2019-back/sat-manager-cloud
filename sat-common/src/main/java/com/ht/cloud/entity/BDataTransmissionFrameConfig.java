@@ -1,5 +1,6 @@
 package com.ht.cloud.entity;
 
+import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -42,7 +43,7 @@ public class BDataTransmissionFrameConfig implements Serializable {
     /**
      * 处理方式类型
      */
-    private Integer handleType;
+    private DataTransmissionConfigTypeEnum handleType;
 
     /**
      * 处理方式内容
@@ -58,6 +59,5 @@ public class BDataTransmissionFrameConfig implements Serializable {
      * 卫星id
      */
     private Long satelliteId;
-
 
 }

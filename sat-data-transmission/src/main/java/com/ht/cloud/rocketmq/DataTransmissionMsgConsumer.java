@@ -8,7 +8,7 @@ import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.FilePathTypeEnum;
@@ -36,6 +36,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -77,7 +79,7 @@ public class DataTransmissionMsgConsumer {
     /**
      * key-taskId value-数传处理器
      */
-    private static final Map<Long, DataTransmissionDataHandler> idHandlerMap = new ConcurrentHashMap<>();
+    private static final Map<Long, DataTransmissionHandler> idHandlerMap = new ConcurrentHashMap<>();
 
     /**
      * key-taskId value-数传输出流
@@ -115,6 +117,7 @@ public class DataTransmissionMsgConsumer {
     }
 
     public void makeConsumer(BSatellite satellite) throws Exception {
+        log.info("创建实时数传监听 {}",satellite.getCnName());
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DATA_TRANSMISSION_MSG_GROUP.concat(String.valueOf(satellite.getId())));
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024);
@@ -212,7 +215,7 @@ public class DataTransmissionMsgConsumer {
         String rootPath = ServiceUtil.getRootPath();
         String outputPath = StrUtil.concat(false, rootPath, satelliteEnName, File.separator, fileName.split("\\.")[0], File.separator);
         // 生成处理器
-        DataTransmissionDataHandler handler = new DataTransmissionDataHandler(satelliteId, taskId, outputPath);
+        DataTransmissionHandler handler = new DataTransmissionHandler(satelliteId, taskId, outputPath);
         idHandlerMap.put(taskId, handler);
 
         /* 创建实时数传记录流 */
@@ -237,7 +240,7 @@ public class DataTransmissionMsgConsumer {
         taskData.setSize(0L); // 此时还不知道文件大小，接收完成后更新
         taskData.setPathType(FilePathTypeEnum.OBS);
         taskData.setPathConfig("data-transmission-raw-data");
-        taskData.setPath(String.format("%s/%s/%s", SystemGlobalConstant.LIVE, satelliteEnName, fileName));
+        taskData.setPath(String.format("%s/%s/%s", "LIVE_DATA", satelliteEnName, fileName));
         taskData.setInsertTime(now);
         taskData.setUpdateTime(now);
         taskData.setTaskType(TaskTypeEnum.DATA_TRANSMISSION_TASK);
@@ -280,9 +283,18 @@ public class DataTransmissionMsgConsumer {
         String rootPath = ServiceUtil.getRootPath();
         String outputPath = StrUtil.concat(false, rootPath, satellite.getEnName(), File.separator, taskDataName.split("\\.")[0]);
         this.dataTransmissionController.autoHandleChannelDat(outputPath, taskDataId);
+        AtomicInteger atomicInteger = new AtomicInteger(idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().size());
+        idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().forEach((name,buffer)->{
+            log.info("{} ID {}  getHandling==>>> {}",name,buffer.getRetransmitHandler().getRandId(),buffer.getRetransmitHandler().getHandling());
+            if(!buffer.getRetransmitHandler().getHandling()){
+                atomicInteger.decrementAndGet();
+            }
+        });
 
-        // 解除关联
-        idHandlerMap.remove(taskId);
+        if(atomicInteger.get() < 1){
+            // 解除关联
+            idHandlerMap.remove(taskId);
+        }
 
         /* 移除taskId相关关联数据 */
         BufferedOutputStream outputStream = idOutputStreamMap.get(taskId);

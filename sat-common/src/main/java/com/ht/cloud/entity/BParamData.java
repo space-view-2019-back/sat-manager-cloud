@@ -168,4 +168,13 @@ public class BParamData implements Serializable {
         this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
     }
 
+    @Override
+    public String toString() {
+        return "BParamData{" +
+                "rawValue='" + rawValue + '\'' +
+                ", paramValue=" + paramValue +
+                ", paramValueDetail='" + paramValueDetail + '\'' +
+                ", paraCode='" + paraCode + '\'' +
+                '}';
+    }
 }

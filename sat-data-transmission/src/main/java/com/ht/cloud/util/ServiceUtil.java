@@ -77,6 +77,9 @@ public class ServiceUtil {
     
     public Map<Long,ExecutorService> newSingleThreadPoolMap = new HashMap<>();
 
+    @Autowired
+    public IBDataTransmissionQualityLogService dataTransmissionQualityLogService;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;

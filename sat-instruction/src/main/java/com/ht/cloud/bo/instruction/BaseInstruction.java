@@ -51,6 +51,14 @@ public abstract class BaseInstruction {
     public abstract String generateRemoteControlFrame(String data);
 
     /**
+     * 生成“遥控注入数据”
+     *
+     * @param channel 虚拟信道识别字(十六进制)
+     * @param data    "遥控注入数据"中的数据域（十六进制）
+     */
+    public abstract String generateInstructionBlock(String channel, String data);
+
+    /**
      * 根据指令模板生成模板指令
      *
      * @param blockCategories 指令模板对应的指令/数据块
