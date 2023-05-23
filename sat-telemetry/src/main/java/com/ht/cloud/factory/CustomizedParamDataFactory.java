@@ -8,7 +8,6 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
-import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -93,13 +92,11 @@ public class CustomizedParamDataFactory {
         Double paramValue;
         switch (handleTypeEnum) {
             case FORMULA: {
-                String handleDesc = StrUtil.deleteWhitespace(customizedParam.getHandleDesc());
-                paramValue = this.produceByFormula(handleDesc);
+                paramValue = this.produceByFormula(customizedParam.getHandleDesc());
             }
             break;
             case FUNCTION: {
-                String handleDesc = StrUtil.deleteWhitespace(customizedParam.getHandleDesc());
-                paramValue = this.produceByFunction(handleDesc);
+                paramValue = this.produceByFunction(customizedParam.getHandleDesc());
             }
             break;
             case PROTOCOL: {
