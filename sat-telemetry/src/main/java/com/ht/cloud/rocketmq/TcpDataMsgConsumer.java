@@ -66,7 +66,7 @@ public class TcpDataMsgConsumer {
         consumer.setConsumeThreadMin(1); // 最小消费线程数
         consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
-        consumer.setPullThresholdForTopic(3000); // 拉消息本地队列缓存消息最大数
+        consumer.setPullThresholdForTopic(5000); // 拉消息本地队列缓存消息最大数
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {

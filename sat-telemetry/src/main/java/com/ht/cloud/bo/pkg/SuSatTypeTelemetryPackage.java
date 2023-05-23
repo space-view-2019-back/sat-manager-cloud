@@ -126,8 +126,10 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
                                 this.isDelayed, satelliteTime, parseConfig, saveDataSource);
 
-                        ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.packageData, paramDataConfig);
-                        BParamData paramData = protocolParam.unpack();
+                        BParamData paramData = ProtocolParam.make(this.frame.getSatellite(), param,
+                                        ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.packageData,
+                                        paramDataConfig)
+                                .unpack();
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.isDelayed) {
                                 // 仅缓存实遥数据

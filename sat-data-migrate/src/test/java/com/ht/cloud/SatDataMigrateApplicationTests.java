@@ -16,7 +16,6 @@ import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
@@ -302,6 +301,16 @@ public class SatDataMigrateApplicationTests {
                 if (tempParaMask.length() >> 1 != actualByteLen) {
                     log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
                 }
+
+                /* 处理ParaUnit */
+                String paraUnit = msParam.getParaUnit();
+                if (ObjectUtil.isNotNull(paraUnit)) {
+                    paraUnit = StrUtil.deleteWhitespace(paraUnit);
+                    if (StrUtil.isBlank(paraUnit.replaceAll("-", ""))) {
+                        paraUnit = null;
+                    }
+                }
+
                 BParam tempPGParam = new BParam();
                 tempPGParam.setParaCode(paraCode);
                 tempPGParam.setParaName(paraName);
@@ -311,9 +320,9 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setParaOffset(offset1);
                 tempPGParam.setParaMask(paraMask);
                 tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
-                tempPGParam.setProcDesc(msParam.getProcDesc());
+                tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
                 tempPGParam.setUpdateTime(msParam.getUpdateTime());
-                tempPGParam.setParaUnit(msParam.getParaUnit());
+                tempPGParam.setParaUnit(paraUnit);
                 tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
                 tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
                 tempPGParam.setSatelliteId(satelliteId);
@@ -357,6 +366,16 @@ public class SatDataMigrateApplicationTests {
                 if (pgOriginId != null) {
                     tempPGParam.setId(pgOriginId);
                 }
+
+                /* 处理ParaUnit */
+                String paraUnit = msParam.getParaUnit();
+                if (ObjectUtil.isNotNull(paraUnit)) {
+                    paraUnit = StrUtil.deleteWhitespace(paraUnit);
+                    if (StrUtil.isBlank(paraUnit.replaceAll("-", ""))) {
+                        paraUnit = null;
+                    }
+                }
+
                 tempPGParam.setParaCode(paraCode);
                 tempPGParam.setParaName(paraName);
                 tempPGParam.setParaValueType(ParamValueTypeEnum.getEnumByType(msParam.getParaValueType()));
@@ -365,9 +384,9 @@ public class SatDataMigrateApplicationTests {
                 tempPGParam.setParaOffset(offset1);
                 tempPGParam.setParaMask(paraMask);
                 tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
-                tempPGParam.setProcDesc(msParam.getProcDesc());
+                tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
                 tempPGParam.setUpdateTime(msParam.getUpdateTime());
-                tempPGParam.setParaUnit(msParam.getParaUnit());
+                tempPGParam.setParaUnit(paraUnit);
                 tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
                 tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
                 tempPGParam.setSatelliteId(satelliteId);

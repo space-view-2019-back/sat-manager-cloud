@@ -8,7 +8,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
@@ -38,31 +41,6 @@ public class ProtocolParam {
      * 参数源码值（十六进制）
      */
     private String rawValue;
-
-    /**
-     * 工程值类型
-     */
-    private ParamValueTypeEnum paraValueType;
-
-    /**
-     * 源码值类型
-     */
-    private RawValueTypeEnum rawValueType;
-
-    /**
-     * 参数解析协议
-     */
-    private ProcIdTypeEnum procId;
-
-    /**
-     * 参数解析协议描述
-     */
-    private String procDesc;
-
-    /**
-     * 工程值单位
-     */
-    private String paraUnit;
 
     /**
      * 遥测参数
@@ -151,11 +129,6 @@ public class ProtocolParam {
         /* 构造ProtocolParam */
         ProtocolParam protocolParam = new ProtocolParam();
         protocolParam.setRawValue(rawValue);
-        protocolParam.setParaValueType(param.getParaValueType());
-        protocolParam.setRawValueType(param.getRawValueType());
-        protocolParam.setProcId(param.getProcId());
-        protocolParam.setProcDesc(param.getProcDesc());
-        protocolParam.setParaUnit(param.getParaUnit());
         protocolParam.setParam(param);
         protocolParam.setSatellite(satellite);
         protocolParam.setParamDataConfig(paramDataConfig);
@@ -164,7 +137,7 @@ public class ProtocolParam {
 
     public BParamData unpack() throws Exception {
         /* 存在未知解析协议直接忽略，不用解析 */
-        ProcIdTypeEnum procIdType = this.getProcId();
+        ProcIdTypeEnum procIdType = this.param.getProcId();
         if (ProcIdTypeEnum.UNKNOWN.equals(procIdType)) {
             return null;
         }
@@ -181,7 +154,7 @@ public class ProtocolParam {
                 paramValueDetail = paramProcessCache.getParamValueDetail();
             } else {
                 /* 转换源码值 */
-                rawValueDetail = getRawValueDetail(rawValue, rawValueType, this.procId);
+                rawValueDetail = getRawValueDetail(rawValue, this.param.getRawValueType(), procIdType);
                 /* 源码值解析值根据协议转换为工程值 */
                 paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
                 /* 工程值格式化 */
@@ -219,7 +192,7 @@ public class ProtocolParam {
      * @return 源码值（十六进制）
      */
     public static String extractRawValue(String data, BParam param) throws Exception {
-        return HexUtil.toFixedLengthHexString(HexUtil.toLongDec(data.substring(param.getBitStart(), param.getBitEnd()), RadixEnum.BIN), param.getRawValueHexLen());
+        return extractRawValue(data, param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen());
     }
 
     /**
@@ -232,7 +205,7 @@ public class ProtocolParam {
      * @return 源码值（十六进制）
      */
     public static String extractRawValue(String data, Integer bitStart, Integer bitEnd, Integer rawValueHexLen) throws Exception {
-        return HexUtil.toFixedLengthHexString(HexUtil.toLongDec(data.substring(bitStart, bitEnd), RadixEnum.BIN), rawValueHexLen);
+        return HexUtil.bin2Hex(data.substring(bitStart, bitEnd), rawValueHexLen);
     }
 
     /**
@@ -261,7 +234,7 @@ public class ProtocolParam {
                     rawValueDetail = (double) (HexUtil.toIntDec(numStr, RadixEnum.BIN) * (sign == '0' ? 1 : -1));
                 } else { // 双精度
                     // 转为double
-                    rawValueDetail = HexUtil.radixStr2Double(rawValueBin, 2);
+                    rawValueDetail = HexUtil.bin2Double(rawValueBin);
                 }
                 break;
             case FLOAT:// 浮点数
@@ -271,7 +244,7 @@ public class ProtocolParam {
                     rawValueDetail = (double) HexUtil.toLongDec(rawValueBin, RadixEnum.BIN);
                 } else {
                     // 转为float
-                    rawValueDetail = Double.valueOf(HexUtil.radixStr2Float(rawValueBin, 2));
+                    rawValueDetail = Double.valueOf(HexUtil.bin2Float(rawValueBin));
                 }
                 break;
             case UNSIGNED_INTEGER:// 无符号整数
@@ -297,7 +270,10 @@ public class ProtocolParam {
      * @param rawValueDetail 源码值详情
      * @param procIdType     工程值转换协议
      */
-    public static Double getParamValue(BParam param, Double rawValueDetail, ProcIdTypeEnum procIdType, Boolean delayFlag) throws Exception {
+    public static Double getParamValue(BParam param,
+                                       Double rawValueDetail,
+                                       ProcIdTypeEnum procIdType,
+                                       Boolean delayFlag) throws Exception {
         Double paramValue;
 
         switch (procIdType) {
@@ -314,8 +290,7 @@ public class ProtocolParam {
                 paramValue = handleCurveType(param, rawValueDetail);
                 break;
             case COMPLEMENT_CURVE:     // 补码曲线
-                Double complement = handleComplement(param, rawValueDetail);
-                paramValue = handleCurveType(param, complement);
+                paramValue = handleCurveType(param, handleComplement(param, rawValueDetail));
                 break;
             case TEMPERATURE:          // 温度
                 paramValue = handleTemperature(param, rawValueDetail, delayFlag);
@@ -338,44 +313,50 @@ public class ProtocolParam {
         if (procId == ProcIdTypeEnum.DESCRIPTION ||
                 (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
             return this.handleDescription(param, paramValue.longValue());
-        } else {
-            /* 若值中有科学计数e */
-            BigDecimal bigDecimal = new BigDecimal(paramValue);
-            String paramValueStr = bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-
-            /* 若值无小数，则去掉.0  */
-            if (paramValueStr.endsWith(".0000")) {
-                paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
-            }
-            /* 非描述类型直接加个单位 */
-            return StrUtil.concat(true, paramValueStr, param.getParaUnit());
         }
+
+        /* 若值中有科学计数e */
+        BigDecimal bigDecimal = new BigDecimal(paramValue);
+        String paramValueStr = bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
+
+        /* 若值无小数，则去掉.0  */
+        if (paramValueStr.endsWith(".0000")) {
+            paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
+        }
+
+        /* 非描述类型直接加个单位 */
+        String paraUnit = param.getParaUnit();
+        if (ObjectUtil.isNull(paraUnit)) {
+            return paramValueStr;
+        }
+        return paramValueStr + paraUnit;
     }
 
     /**
-     * 处理补码
+     * 处理补码，将源码值转化为对应的补码
+     * 正数直接返回
+     * 负数取反+1
      */
     public static Double handleComplement(BParam param, Double rawValueDetail) throws Exception {
-        long rawValueInt = rawValueDetail.longValue();
-        boolean isNegative = rawValueInt < 0;
-
-        if (isNegative) {
-            rawValueInt = Math.abs(rawValueInt);
-            int rawValueBinStrLen = param.getParaMask().trim().substring(2).length() << 2;
-            int rawValueBinStrDataLength = rawValueBinStrLen - 1;
-            String rawValueBinStr = HexUtil.toFixedLengthBinString(rawValueInt, rawValueBinStrDataLength);
-            String complement = HexUtil.getComplementBinStr(true, rawValueBinStr, rawValueBinStrDataLength).substring(1);// 去掉符号位
-            return (double) (HexUtil.toLongDec(complement, RadixEnum.BIN) * -1);
-        } else {// 若源码值为正，补码为其本身
-            return (double) rawValueInt;
+        if (rawValueDetail >= 0) {
+            return rawValueDetail;
         }
+
+        long rawValueLong = rawValueDetail.longValue();
+        /* 去除符号位 */
+        rawValueLong = -rawValueLong;
+        /* 取反，再加1 */
+        long mask = (1L << ((param.getRawValueHexLen() << 2) - 1)) - 1;
+        long complement = ((~rawValueLong) & mask) + 1;  // Directly compute the two's complement using bit operations
+        /* 加上符号位 */
+        return (double) -complement;
     }
 
     /**
      * 处理曲线
      */
     public static Double handleCurveType(BParam param, Double rawValueType) throws Exception {
-        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
+        String procDesc = param.getProcDesc();
         long satelliteId = param.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
         Object bCurveJson = ServiceUtil.serviceUtil.redisService.hGet(
@@ -524,10 +505,11 @@ public class ProtocolParam {
      * 处理外挂类型
      */
     public static Double handleOtherHandler(BParam param, Double rawValueDetail) {
-        if (StrUtil.isNotBlank(param.getProcDesc())) {// 若ProcDesc不为空则为外挂处理类型中的描述类型
+        if (StrUtil.isNotBlank(param.getProcDesc())) {
+            // 若ProcDesc不为空则为外挂处理类型中的描述类型
             return rawValueDetail;
         } else {
-            String paraValueHex = HexUtil.asciiHexToStr(Long.toHexString(rawValueDetail.longValue()));
+            String paraValueHex = HexUtil.hex2ASCII(Long.toHexString(rawValueDetail.longValue()));
             return (double) HexUtil.toLongDec(paraValueHex, RadixEnum.HEX);
         }
     }
@@ -536,14 +518,12 @@ public class ProtocolParam {
      * 处理描述值
      */
     private String handleDescription(BParam param, Long paramValue) {
-        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
         /* 处理描述的proc_desc */
-        String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
+        String[] splitProcDesc = param.getProcDesc().split("\\|"); // 根据|将每种描述分隔开
         for (String procDescTemp : splitProcDesc) {
-            String[] split = procDescTemp.split("-");
             // 匹配原码对应的描述
-            if (split[0].equals(paramValue.toString())) {
-                return paramValue + "-" + split[1];
+            if (procDescTemp.startsWith(paramValue + "-")) {
+                return procDescTemp;
             }
         }
         return paramValue.toString();
