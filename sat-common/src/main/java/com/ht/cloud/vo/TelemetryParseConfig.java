@@ -1,6 +1,5 @@
 package com.ht.cloud.vo;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
 
@@ -68,11 +67,5 @@ public class TelemetryParseConfig {
         this.healthCheck = healthCheck;
         this.pushByWebsocket = pushByWebsocket;
         this.skipDelayedPackage = skipDelayedPackage;
-    }
-
-    public void setFrameInsertTimeIfNull(LocalDateTime frameInsertTime) {
-        if (ObjectUtil.isNull(this.frameInsertTime)) {
-            this.frameInsertTime = frameInsertTime;
-        }
     }
 }

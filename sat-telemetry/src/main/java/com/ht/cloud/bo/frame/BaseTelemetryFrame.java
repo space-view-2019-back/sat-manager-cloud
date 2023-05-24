@@ -2,6 +2,8 @@ package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -17,6 +19,7 @@ import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -36,21 +39,25 @@ public abstract class BaseTelemetryFrame {
     /**
      * 遥测帧所属卫星id
      */
+    @JsonIgnore
     protected Long satelliteId;
 
     /**
      * 遥测帧所属卫星
      */
+    @JsonIgnore
     protected BSatellite satellite;
 
     /**
      * 遥测帧所属卫星中文名
      */
+    @JsonIgnore
     protected String satelliteCnName;
 
     /**
      * 遥测帧解析配置
      */
+    @JsonIgnore
     protected TelemetryParseConfig parseConfig;
 
     /**
@@ -62,6 +69,12 @@ public abstract class BaseTelemetryFrame {
      * 帧计数
      */
     protected Integer frameCount;
+
+    /**
+     * 插入时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    protected LocalDateTime insertTime;
 
     /**
      * 遥测帧解包
@@ -150,16 +163,10 @@ public abstract class BaseTelemetryFrame {
      * 缓存遥测帧数据
      */
     public void cacheTelemetryFrame(BaseTelemetryFrame frame) {
-        /* 仅仅缓存需要使用的字段提升性能 */
-        SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
-        cacheFrame.setFrameCount(frame.getFrameCount());
-        cacheFrame.setLeftData(frame.getLeftData());
-        cacheFrame.setParseConfig(frame.getParseConfig());
-
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
                 "telemetryFrame",
-                JacksonUtil.toJsonString(cacheFrame));
+                JacksonUtil.toJsonString(frame));
     }
 
     /**
@@ -173,16 +180,10 @@ public abstract class BaseTelemetryFrame {
      * 缓存遥测帧数据（延时）
      */
     public void cacheDelayedTelemetryFrame(BaseTelemetryFrame frame) {
-        /* 仅仅缓存需要使用的字段提升性能 */
-        SuSatTypeTelemetryFrame cacheFrame = new SuSatTypeTelemetryFrame();
-        cacheFrame.setFrameCount(frame.getFrameCount());
-        cacheFrame.setLeftData(frame.getLeftData());
-        cacheFrame.setParseConfig(frame.getParseConfig());
-
         ServiceUtil.serviceUtil.redisService.hSet(
                 String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
                 "delayedTelemetryFrame",
-                JacksonUtil.toJsonString(cacheFrame));
+                JacksonUtil.toJsonString(frame));
     }
 
     /**
