@@ -17,7 +17,7 @@ import lombok.Setter;
 @AllArgsConstructor
 public enum DataTransmissionConfigTypeEnum {
 
-    FFRAME_LENGTH(0, "遥测帧长度"),
+    FRAME_LENGTH(0, "遥测帧长度"),
     FIXED_VALUE(1, "固定值"),
     CHANNEL(2, "虚拟信道标识符"),
     CHANNEL_COUNT(3, "虚拟信道帧计数"),
