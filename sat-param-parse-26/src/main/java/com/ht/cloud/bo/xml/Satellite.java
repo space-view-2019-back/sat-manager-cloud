@@ -28,6 +28,12 @@ public class Satellite {
     @XmlFiled(value = "Revision",type = XmlFiledTypeEnum.FILED)
     private Revision revision;
 
+    @XmlFiled(value = "TmFrames",type = XmlFiledTypeEnum.FILED)
+    private TmFrames tmFrames;
+
+    @XmlFiled(value = "FrameZones",type = XmlFiledTypeEnum.FILED)
+    private FrameZones frameZones;
+
     @XmlFiled(value = "Operators",type = XmlFiledTypeEnum.FILED)
     private List<Operator> operators;
 

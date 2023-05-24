@@ -2,6 +2,7 @@ package com.ht.cloud.bo.xml;
 
 
 import com.ht.cloud.annotation.XmlFiled;
+import com.ht.cloud.enums.XmlFiledTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,10 +12,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class Revision {
 
-    @XmlFiled("Version")
+    @XmlFiled(value = "Version",type = XmlFiledTypeEnum.FILED)
     private String version;
 
-    @XmlFiled("Date")
+    @XmlFiled(value = "Date",type = XmlFiledTypeEnum.FILED)
     private String date;
 
 }

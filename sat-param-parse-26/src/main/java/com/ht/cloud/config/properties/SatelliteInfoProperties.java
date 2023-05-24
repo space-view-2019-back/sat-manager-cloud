@@ -30,6 +30,17 @@ public class SatelliteInfoProperties {
 
     private String satHeader;
 
+    private String byteLen;
+
+    private String bitRate;
+
+    /**
+     * 固定遥测区
+     */
+    private String regulaMark;
+
+    private  FrameConfigProperties frameCfg;
+
     private SatellitePackageProperties packageInfo;
 
 }
