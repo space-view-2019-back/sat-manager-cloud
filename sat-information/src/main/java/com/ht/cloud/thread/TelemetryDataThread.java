@@ -44,7 +44,7 @@ public class TelemetryDataThread extends Thread {
     private TelemetryReceiveBO receiveInfo;
 
     private boolean isReceiveTelemetry;
-    private Long TELEMETRY_TIME = 1000*60*10L;
+    private Long TELEMETRY_TIME = 60*10L;
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
