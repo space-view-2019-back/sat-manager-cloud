@@ -82,28 +82,51 @@ rocketmq:
 satellite:
   out-path: E:\test_data\
   satelliteInfos:
-    XX_1_A_M:
+    DSZY_AA_M:
       driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
-      url: jdbc:sqlserver://127.0.0.1;databaseName=DZ_1_A_M
+      url: jdbc:sqlserver://127.0.0.1;databaseName=DSZY_AA_M
       username: sa
       password: QxsjCloud
-      sat-name: XX_1_A_M
-      sat-header: XX_1_A_M
-      package-info:
-        version: 版本号#3
-        type: 类型#1
-        sub-header: 副导头标识#1
-        app-mark: 应用过程标识符#11#包识别符
-        group-mark: 分组标志#2
-        package-count: 源包序列计数#14
-        package-length: 包长#16#包长度@包识别符
-    XX_1_A_T:
-      driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
-      url: jdbc:sqlserver://127.0.0.1;databaseName=DZ_1_A_T
-      username: sa
-      password: QxsjCloud
-      sat-name: XX_1_A_T
-      sat-header: XX_1_A_T
+      sat-name: DSZY_AA_M
+      sat-header: DSZY_AA_M
+      byte-len: 512
+      bit-rate: 4096
+      regula-mark: 30
+      frame-cfg:
+        sync:
+          name: 帧同步码
+          byte-len: 4
+          role: SynCode
+          value: 1ACFFC1D
+          start-byte: 0
+        mark:
+          name: 卫星识别码
+          byte-len: 2
+          role: SCID
+        regular:
+          name: 固定遥测区
+          byte-len: 24
+          role: InsertZone
+          start-byte: 6
+          end-byte: 29
+        count:
+          name: 帧计数
+          byte-len: 1
+          role: FrameCounter
+        header:
+          name: 主导头
+          byte-len: 1
+        data:
+          name: 帧数据域
+          byte-len: 452
+          role: PacketZone
+        calc:
+          name: 差错控制域
+          byte-len: 2
+          role: CheckZone
+        sign:
+          name: 数字签名序列
+          byte-len: 26
       package-info:
         version: 版本号#3
         type: 类型#1

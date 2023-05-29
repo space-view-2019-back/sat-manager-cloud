@@ -225,7 +225,6 @@ public class BSatellite implements Serializable {
     /**
      * 实时数传件通知地址
      */
-    @TableField(exist = false)
     private String datNotifyUrl;
 
     /**

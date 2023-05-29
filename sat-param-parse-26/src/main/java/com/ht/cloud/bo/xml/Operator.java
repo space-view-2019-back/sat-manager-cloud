@@ -13,9 +13,9 @@ import lombok.NoArgsConstructor;
 public class Operator {
 
     @XmlFiled
-    private String desc;
+    private String name;
 
     @XmlFiled
-    private String name;
+    private String desc;
 
 }
