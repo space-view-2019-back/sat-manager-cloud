@@ -37,13 +37,29 @@ public class ServiceUtil {
     @Autowired
     public IBTleService tleService;
 
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBPackageService packageService;
+
+    public static Boolean ready = false;
+
     @PostConstruct
     public void init() {
         serviceUtil = this;
+        ready = true;
     }
 
     public static ICustomRedisService getCustomRedisService() {
         return ServiceUtil.serviceUtil.customRedisService;
     }
 
+    public static IBSatelliteService getSatelliteService() {
+        return ServiceUtil.serviceUtil.satelliteService;
+    }
+
+    public static IBPackageService getPackageService() {
+        return ServiceUtil.serviceUtil.packageService;
+    }
 }

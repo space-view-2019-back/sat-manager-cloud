@@ -13,11 +13,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -125,11 +123,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             // 避免循环引用问题
             preFrame.setPreFrame(null);
         }
-        if (this.retransmitFlag) {
-            this.cacheDelayedTelemetryFrame(this);
-        } else {
-            this.cacheTelemetryFrame(this);
-        }
+
+        TelemetryCacheUtil.cacheAlnesTypeTelemetryFrame(this.retransmitFlag, this);
 
         /* 生成自定义参数（全为实时遥测） */
         // timer.start("自定义参数解析计时");
@@ -204,16 +199,10 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void verifyContinuity() {
         this.frameCount = HexUtil.bin2Int(this.channelCount);
-        Object preFrameJson;
-        if (retransmitFlag) {
-            preFrameJson = super.getDelayTelemetryFrame(this.satelliteId);
-        } else {
-            preFrameJson = super.getTelemetryFrame(this.satelliteId);
-        }
-        if (ObjectUtil.isNull(preFrameJson)) {
+        this.preFrame = TelemetryCacheUtil.getAlnesTypeTelemetryFrame(this.satelliteId, retransmitFlag);
+        if (ObjectUtil.isNull(preFrame)) {
             return;
         }
-        this.preFrame = JacksonUtil.parseObject(preFrameJson, AlnesTypeTelemetryFrame.class);
         /* 计算帧计数循环最大值 */
         int circleNum = 2 << (this.channelCount.length() - 1);
         /* 判断遥测帧是否连续 */
@@ -278,7 +267,6 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         return packages;
     }
 
-    @Override
     public void printPackages() {
         List<String> pkgDescList = this.packages.stream()
                 .map(e -> (e.getDelayFlag() ? "延时" : "实时") + e.getPkg().getPkgDesc())
@@ -329,33 +317,29 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 获取当前帧星时 */
-        this.satelliteTime = this.retransmitFlag ?
-                ServiceUtil.getCustomRedisService().getDelayedSatelliteTime(satelliteId) :
-                ServiceUtil.getCustomRedisService().getSatelliteTime(satelliteId);
+        this.satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, this.retransmitFlag);
 
         /* 生产BFrameData */
-        IRedisService redisService = ServiceUtil.serviceUtil.redisService;
-        String hashKey = this.retransmitFlag ? "delayedSatelliteTimeCount" : "satelliteTimeCount";
-        Object cachedFrameSatTime = redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey);
+        String cachedFrameSatTime = TelemetryCacheUtil.getAlnesSatelliteTimeCount(satelliteId, this.retransmitFlag);
         String currentSatTime = DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         if (ObjectUtil.isNotNull(cachedFrameSatTime)) {
-            String[] split = cachedFrameSatTime.toString().split("_");
+            String[] split = cachedFrameSatTime.split("_");
             if (currentSatTime.equals(split[0])) {
                 /* 如果存在星时重复帧 */
                 int count = Integer.parseInt(split[1]);
                 this.satelliteTime = this.satelliteTime.plusNanos(count * 1000000L);// 若帧星时重复+n ms
                 cachedFrameSatTime = currentSatTime + "_" + (++count);
-                redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, cachedFrameSatTime);
+                TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, cachedFrameSatTime);
                 log.info("遥测帧星时重复+1ms，原来{},现在{}", currentSatTime, DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"));
             } else {
                 /* 如果不存在星时重复帧 */
                 log.info("遥测帧星时不重复，原来{},现在{}", cachedFrameSatTime, currentSatTime + "_1");
-                redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, currentSatTime + "_1");
+                TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
             }
         } else {
             /* 如果不存在重复星时帧 */
             log.info("遥测帧星时缓存值为空！");
-            redisService.hSet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), hashKey, currentSatTime + "_1");
+            TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
         }
 
         BFrameData frameData = new BFrameData();

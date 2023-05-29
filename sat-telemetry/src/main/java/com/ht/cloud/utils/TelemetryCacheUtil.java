@@ -4,16 +4,24 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.bo.ParamProcessCache;
+import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
+import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
+import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud-custom-package
@@ -46,9 +54,78 @@ public class TelemetryCacheUtil extends CacheUtil {
     private static Cache<Long, Cache<String, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
 
     /**
+     * 卫星与遥测包基础数据缓存
+     * key-satelliteId
+     * value-List<BPackage>
+     */
+    private static Map<Long, List<BPackage>> satIdPkgsMap;
+
+    /**
+     * 遥测包基础数据缓存
+     * key-satelliteId+pkgFlag
+     * value-BPackage
+     */
+    private static Map<String, BPackage> pkgFlagPkgsMap;
+
+    /**
+     * 卫星遥测帧解析对象缓存
+     * key-satelliteId
+     * value-SuSatTypeTelemetryFrame
+     */
+    private static Map<Long, SuSatTypeTelemetryFrame> suSatTypeTelemetryFrameCache = new HashMap<>();
+
+    /**
+     * 卫星遥测帧解析对象缓存
+     * key-satelliteId+delayFlag
+     * value-AlnesTypeTelemetryFrame
+     */
+    private static Map<String, AlnesTypeTelemetryFrame> alnesTypeTelemetryFrameCache = new HashMap<>();
+
+    /**
+     * 微厘遥测星时重复计数
+     */
+    private static Map<String, String> alnesSatelliteTimeCountCache = new HashMap<>();
+
+    /**
+     * 卫星实遥/延遥当前解析星上时间缓存
+     * key-satelliteId+delayFlag
+     * value-SatelliteTime
+     */
+    private static Cache<String, LocalDateTime> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    /**
+     * 遥测包匹配模式缓存
+     * key-satelliteId
+     * value-Pattern
+     */
+    private static Map<Long, Pattern> pkgPatternCache = new HashMap<>();
+
+    /**
      * paramIdParamDataMap数据超时时间，单位秒
      */
     private static final Integer PARAMID_PARAMDATA_MAP_EXPIRE_TIME = 120;
+
+    /**
+     * 缓存是否建立完毕
+     */
+    public static Boolean ready = false;
+
+    static {
+        /* 等待ServiceUtil初始化完毕 */
+        while (!ServiceUtil.ready) {
+            ThreadUtil.safeSleep(500);
+            log.info("========等待ServiceUtil初始化完成中...==========");
+        }
+        log.info("========遥测解析微服务热点数据创建中...==========");
+        buildSatIdPkgListCache();
+        log.info("========卫星ID-遥测包映射创建完毕...==========");
+        buildPkgFlagPkgsCache();
+        log.info("========PkgFlag-Pkgs映射创建完毕...==========");
+        buildPkgPatternCache();
+        log.info("========pkgPatternCache映射创建完毕...==========");
+        ready = true;
+        log.info("========遥测解析微服务热点数据创建完毕==========");
+    }
 
     /**
      * 缓存卫星遥测参数数据
@@ -62,7 +139,7 @@ public class TelemetryCacheUtil extends CacheUtil {
             log.error("禁止缓存卫星延遥数据！");
             return;
         }
-        paramIdParamDataMap.put(satelliteId + "_" + paramId, paramData);
+        paramIdParamDataMap.put(satelliteId + paramId.toString(), paramData);
     }
 
     /**
@@ -129,7 +206,7 @@ public class TelemetryCacheUtil extends CacheUtil {
      * @param satelliteTime 当前帧星时
      */
     public static BParamData getParamData(Long satelliteId, Long paramId, LocalDateTime satelliteTime) {
-        BParamData paramData = paramIdParamDataMap.get(satelliteId + "_" + paramId);
+        BParamData paramData = paramIdParamDataMap.get(satelliteId + paramId);
         if (ObjectUtil.isNull(paramData)) {
             return null;
         }
@@ -148,7 +225,7 @@ public class TelemetryCacheUtil extends CacheUtil {
      * @param paramId     参数id
      */
     public static BParamData getParamData(Long satelliteId, Long paramId) {
-        LocalDateTime satelliteTime = ServiceUtil.getCustomRedisService().getSatelliteTime(satelliteId);
+        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, true);
         if (ObjectUtil.isNull(satelliteTime)) {
             log.error("获取[{}_{}]遥测参数数据失败！原因：卫星实遥星时为空！", satelliteId, paramId);
             return null;
@@ -201,13 +278,129 @@ public class TelemetryCacheUtil extends CacheUtil {
     }
 
     /**
-     * 获取卫星星时
-     *
-     * @param satelliteId 卫星id
+     * 建立遥测包正则匹配模式缓存
      */
-    public static LocalDateTime getSatelliteTime(Long satelliteId) {
-        ICustomRedisService customRedisService = BaseServiceUtil.getCustomRedisService();
-        return customRedisService.getSatelliteTime(satelliteId);
+    public static void buildPkgPatternCache() {
+        List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery().
+                like(BSatellite::getTelemetryParseConfig, "\"处理器类型\":\"SuSatType\"")
+                .list();
+
+        satellites.forEach(satellite -> {
+            Long satelliteId = satellite.getId();
+            List<BPackage> packages = satIdPkgsMap.get(satelliteId);
+
+            StringBuilder regexBuilder = new StringBuilder("00000(.{1})00(");
+            for (BPackage pkg : packages) {
+                String pkgFlag = pkg.getPkgFlag();
+                regexBuilder.append(HexUtil.hex2Bin(pkgFlag)).append("|");
+            }
+            regexBuilder.deleteCharAt(regexBuilder.length() - 1);
+            regexBuilder.append(")11");
+
+            Pattern pattern = Pattern.compile(regexBuilder.toString());
+            pkgPatternCache.put(satelliteId, pattern);
+        });
     }
 
+    /**
+     * 获取遥测包数据模式缓存
+     */
+    public static Pattern getPkgMatcher(Long satelliteId) {
+        return pkgPatternCache.get(satelliteId);
+    }
+
+    /**
+     * 建立遥测包基础数据缓存
+     */
+    public static void buildPkgFlagPkgsCache() {
+        pkgFlagPkgsMap = new HashMap<>();
+        satIdPkgsMap.forEach((satelliteId, packages) -> {
+            packages.forEach(pkg -> {
+                String pkgFlag = pkg.getPkgFlag();
+                pkgFlagPkgsMap.put(satelliteId + pkgFlag, pkg);
+                pkgFlagPkgsMap.put(satelliteId + HexUtil.hex2Bin(pkgFlag), pkg);
+            });
+        });
+    }
+
+    /**
+     * 获取遥测包基础数据缓存
+     *
+     * @param satelliteId 卫星id
+     * @param pkgCode     遥测包标识
+     */
+    public static BPackage getPackage(Long satelliteId, String pkgCode) {
+        return pkgFlagPkgsMap.get(satelliteId + pkgCode);
+    }
+
+    /**
+     * 建立satId与pkgList之间的缓存
+     */
+    public static void buildSatIdPkgListCache() {
+        satIdPkgsMap = ServiceUtil.getPackageService()
+                .lambdaQuery()
+                .orderByAsc(BPackage::getUpdateTime)
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(BPackage::getSatelliteId));
+    }
+
+    /**
+     * 缓存各星遥测帧解析对象
+     */
+    public static void cacheSuSatTypeTelemetryFrame(SuSatTypeTelemetryFrame frame) {
+        suSatTypeTelemetryFrameCache.put(frame.getSatelliteId(), frame);
+    }
+
+    /**
+     * 获取各星遥测帧解析对象缓存
+     */
+    public static SuSatTypeTelemetryFrame getSuSatTypeTelemetryFrame(Long satelliteId) {
+        return suSatTypeTelemetryFrameCache.get(satelliteId);
+    }
+
+    /**
+     * 缓存各星遥测帧解析对象
+     */
+    public static void cacheAlnesTypeTelemetryFrame(Boolean isDelay, AlnesTypeTelemetryFrame frame) {
+        alnesTypeTelemetryFrameCache.put(frame.getSatelliteId().toString() + isDelay, frame);
+    }
+
+    /**
+     * 获取各星遥测帧解析对象缓存
+     *
+     * @param satelliteId 卫星id
+     * @param isDelay     true-回放帧 false-实时帧
+     */
+    public static AlnesTypeTelemetryFrame getAlnesTypeTelemetryFrame(Long satelliteId, Boolean isDelay) {
+        return alnesTypeTelemetryFrameCache.get(satelliteId.toString() + isDelay);
+    }
+
+    /**
+     * 缓存微厘星时重复计数
+     */
+    public static void cacheAlnesSatelliteTimeCount(Long satelliteId, Boolean isDelay, String satelliteRecord) {
+        alnesSatelliteTimeCountCache.put(satelliteId.toString() + isDelay, satelliteRecord);
+    }
+
+    /**
+     * 获取微厘星时重复计数缓存
+     */
+    public static String getAlnesSatelliteTimeCount(Long satelliteId, Boolean isDelay) {
+        return alnesSatelliteTimeCountCache.get(satelliteId.toString() + isDelay);
+    }
+
+    /**
+     * 缓存卫星实遥/延遥当前解析星上时间
+     */
+    public static void cacheSatelliteTime(Long satelliteId, Boolean delayFlag, LocalDateTime satelliteTime) {
+        satelliteTimeCache.put(satelliteId.toString() + delayFlag, satelliteTime);
+    }
+
+    /**
+     * 获取卫星实遥/延遥当前解析星上时间缓存
+     */
+    public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delayFlag) {
+        return satelliteTimeCache.getIfPresent(satelliteId.toString() + delayFlag);
+    }
 }

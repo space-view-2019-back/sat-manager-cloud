@@ -1,6 +1,5 @@
 package com.ht.cloud.lifecycle;
 
-import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
@@ -33,10 +32,6 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     private IBParamService paramService;
-
-    @Autowired
-    private IBPackageService packageService;
-
     @Autowired
     private IBCurveService curveService;
 
@@ -62,7 +57,6 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
         this.cacheBSatellites();
-        this.cachePkgFlagBPkgMap();
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
@@ -71,20 +65,6 @@ public class RunAtStart implements ApplicationRunner {
         this.cacheTemperatureRules();
         this.cacheCustomizedParams();
         this.cacheCustomizedPackage();
-    }
-
-    /**
-     * 缓存key-pkgFlag value-bPkg的Map
-     */
-    public void cachePkgFlagBPkgMap() {
-        Map<Long, List<BPackage>> collect = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
-        collect.forEach((satelliteId, packageList) -> {
-            Map<String, String> pkgCodeBPkgMap = new HashMap<>();
-            packageList.forEach(pkg -> {
-                pkgCodeBPkgMap.put(pkg.getPkgFlag(), JSON.toJSONString(pkg));
-            });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
-        });
     }
 
     /**

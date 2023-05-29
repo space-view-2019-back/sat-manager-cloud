@@ -34,7 +34,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△a
      */
     public Double produceDeltaA() throws ParamDataNullException {
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId);
+        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, true);
         BTle bTle = ServiceUtil.serviceUtil.tleService.getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
@@ -47,7 +47,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△u
      */
     public Double produceDeltaU() throws ParamDataNullException {
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId);
+        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, true);
         BTle bTle = ServiceUtil.serviceUtil.tleService.getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
@@ -66,7 +66,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△Ω
      */
     public Double produceDeltaΩ() throws ParamDataNullException {
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId);
+        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, true);
         BTle bTle = ServiceUtil.serviceUtil.tleService.getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 

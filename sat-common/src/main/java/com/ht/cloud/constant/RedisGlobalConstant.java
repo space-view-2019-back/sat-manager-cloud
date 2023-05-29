@@ -10,19 +10,6 @@ public class RedisGlobalConstant {
      * ===================== sat-telemetry模块Redis Keys========================================
      */
     /**
-     * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义
-     * field-satelliteTime 实时遥测星时
-     * field-delayedSatelliteTime 延时遥测星时
-     * field-telemetryFrame 历史遥测帧数据
-     */
-    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
-
-    /**
-     * key-satelliteId field-pkgFlag value-bPkgJson
-     */
-    public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
-
-    /**
      * key-satelliteId field-pkgCode(paramCode.substring(0,2)) value-bParamsJson
      */
     public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";

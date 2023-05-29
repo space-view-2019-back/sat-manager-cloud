@@ -161,19 +161,14 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      * 校验遥测包是否正确
      */
     public Boolean validate() {
-        String typeHex = HexUtil.bin2Hex(this.typeBin);
         if (!validateTypeAndLen(this.satellite, this.typeBin, this.lenBin)) {
             return false;
         }
-        Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, this.satellite.getId()),
-                typeHex
-        );
-        this.pkg = JacksonUtil.parseObject(pkgObj.toString(), BPackage.class);
+        this.pkg = TelemetryCacheUtil.getPackage(satellite.getId(), typeBin);
         int pkgDataBinLen = this.len << 3;
         int dataBinLen = this.dataBin.length() + 80; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
         if (dataBinLen != pkgDataBinLen) {
-            log.error("{}包类型({})数据长度[{}]与包长度[{}]不一致！", this.satellite.getCnName(), typeHex, dataBinLen, pkgDataBinLen);
+            log.error("{}包类型({})数据长度[{}]与包长度[{}]不一致！", this.satellite.getCnName(), HexUtil.bin2Hex(this.typeBin), dataBinLen, pkgDataBinLen);
             return false;
         }
         return true;
@@ -183,20 +178,15 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      * 校验遥测包的类型与长度与数据库配置是否一致
      */
     public static Boolean validateTypeAndLen(BSatellite satellite, String typeBin, String lenBin) {
-        String typeHex = HexUtil.bin2Hex(typeBin);
-        Object pkgObj = ServiceUtil.serviceUtil.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satellite.getId()),
-                typeHex
-        );
-        if (ObjectUtil.isNull(pkgObj)) {
-            log.error("{}包类型({})不存在！", satellite.getCnName(), typeHex);
+        BPackage pkg = TelemetryCacheUtil.getPackage(satellite.getId(), typeBin);
+        if (ObjectUtil.isNull(pkg)) {
+            log.error("{}包类型({})不存在！", satellite.getCnName(), HexUtil.hex2Bin(typeBin));
             return false;
         }
-        BPackage pkg = JacksonUtil.parseObject(pkgObj, BPackage.class);
         int len = HexUtil.bin2Int(lenBin); // 信息类型+信息长度+信息时间=80b
         Integer pkgLen = pkg.getPkgLen();
         if (!pkgLen.equals(len)) {
-            log.error("{}包类型({})包长度与数据库配置不一致，当前包长度[{}]，数据库配置包长度[{}]！", satellite.getCnName(), typeHex, len, pkgLen);
+            log.error("{}包类型({})包长度与数据库配置不一致，当前包长度[{}]，数据库配置包长度[{}]！", satellite.getCnName(), HexUtil.hex2Bin(typeBin), len, pkgLen);
             return false;
         }
         return true;
@@ -311,10 +301,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         }
 
         /* 将星时放入缓存 */
-        ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satellite.getId())
-                , this.frame.getRetransmitFlag() ? "delayedSatelliteTime" : "satelliteTime"
-                , DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"), 600);
+        TelemetryCacheUtil.cacheSatelliteTime(satellite.getId(), this.frame.getRetransmitFlag(), satelliteTime);
         return satelliteTime;
     }
 

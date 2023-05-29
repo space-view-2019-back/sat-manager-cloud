@@ -3,7 +3,6 @@ package com.ht.cloud.bo.frame;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -39,25 +38,21 @@ public abstract class BaseTelemetryFrame {
     /**
      * 遥测帧所属卫星id
      */
-    @JsonIgnore
     protected Long satelliteId;
 
     /**
      * 遥测帧所属卫星
      */
-    @JsonIgnore
     protected BSatellite satellite;
 
     /**
      * 遥测帧所属卫星中文名
      */
-    @JsonIgnore
     protected String satelliteCnName;
 
     /**
      * 遥测帧解析配置
      */
-    @JsonIgnore
     protected TelemetryParseConfig parseConfig;
 
     /**
@@ -80,11 +75,6 @@ public abstract class BaseTelemetryFrame {
      * 遥测帧解包
      */
     public abstract void unpack() throws Exception;
-
-    /**
-     * 输出遥测帧解析出的遥测包
-     */
-    public abstract void printPackages();
 
     /**
      * 解析遥测包
@@ -157,40 +147,6 @@ public abstract class BaseTelemetryFrame {
             });
         }
         return packageDataList;
-    }
-
-    /**
-     * 缓存遥测帧数据
-     */
-    public void cacheTelemetryFrame(BaseTelemetryFrame frame) {
-        ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
-                "telemetryFrame",
-                JacksonUtil.toJsonString(frame));
-    }
-
-    /**
-     * 缓存遥测帧数据
-     */
-    public Object getTelemetryFrame(Long satelliteId) {
-        return ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "telemetryFrame");
-    }
-
-    /**
-     * 缓存遥测帧数据（延时）
-     */
-    public void cacheDelayedTelemetryFrame(BaseTelemetryFrame frame) {
-        ServiceUtil.serviceUtil.redisService.hSet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, frame.getSatelliteId()),
-                "delayedTelemetryFrame",
-                JacksonUtil.toJsonString(frame));
-    }
-
-    /**
-     * 缓存遥测帧数据（延时）
-     */
-    public Object getDelayTelemetryFrame(Long satelliteId) {
-        return ServiceUtil.serviceUtil.redisService.hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "delayedTelemetryFrame");
     }
 
     /**

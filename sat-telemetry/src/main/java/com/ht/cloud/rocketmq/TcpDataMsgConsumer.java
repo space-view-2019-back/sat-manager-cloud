@@ -2,6 +2,7 @@ package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -9,6 +10,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -48,6 +50,9 @@ public class TcpDataMsgConsumer {
 
         topicMap.forEach((topic, group) -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
+                while (!TelemetryCacheUtil.ready) {
+                    ThreadUtil.safeSleep(500);
+                }
                 try {
                     startConsumer(topic, group);
                 } catch (Exception e) {

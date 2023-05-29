@@ -6,7 +6,6 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -83,14 +82,4 @@ public interface ICustomRedisService extends IRedisService {
      * 根据遥测包代号获取遥测包参数
      */
     List<BParam> getPkgParams(Long satelliteId, String pkgCode);
-
-    /**
-     * 获取卫星实遥星时
-     */
-    LocalDateTime getSatelliteTime(Long satelliteId);
-
-    /**
-     * 获取卫星延时星时
-     */
-    LocalDateTime getDelayedSatelliteTime(Long satelliteId);
 }

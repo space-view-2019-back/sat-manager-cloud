@@ -9,11 +9,9 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,23 +114,5 @@ public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomR
         }
         return JacksonUtil.parseObject(pkgParams.toString(), new TypeReference<List<BParam>>() {
         });
-    }
-
-    @Override
-    public LocalDateTime getSatelliteTime(Long satelliteId) {
-        Object satelliteTimeObj = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "satelliteTime");
-        if (ObjectUtil.isNull(satelliteTimeObj)) {
-            return null;
-        }
-        return DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
-    }
-
-    @Override
-    public LocalDateTime getDelayedSatelliteTime(Long satelliteId) {
-        Object satelliteTimeObj = hGet(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satelliteId), "delayedSatelliteTime");
-        if (ObjectUtil.isNull(satelliteTimeObj)) {
-            return null;
-        }
-        return DateUtil.toLocalDateTime(satelliteTimeObj.toString(), "yyyy-MM-dd HH:mm:ss.SSS");
     }
 }
