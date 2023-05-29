@@ -3,14 +3,12 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -103,7 +101,7 @@ public class ProviderController {
         String desc = "寰宇指令_" + name;
         BTelemetryPlan telemetryPlan = plans.get(0);
         RTelemetryPlanInstruction ins = new RTelemetryPlanInstruction();
-        ins.setInstructionType(InstructionTypeEnum.getEnum(type) );
+        ins.setInstructionType(InstructionTypeEnum.getEnum(type));
         ins.setContent(content);
         ins.setSort(0);
         ins.setDescription(desc);
@@ -123,16 +121,13 @@ public class ProviderController {
 
         //保存指令日志记录
         Long instructionId = ins.getId();
-        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, satellite.getId()),
-                "satelliteTime");
+        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
         /* 插入指令变更日志 */
         STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
         instructionLog.setNewValue(ins.getSendStatus());
         instructionLog.setNewDesc(desc + ins.getSendDesc());
         try {
-            instructionLog.setSatelliteTime(ObjectUtils.isEmpty(currentSatelliteTime) ? LocalDateTime.now() :
-                    DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+            instructionLog.setSatelliteTime(ObjectUtils.isEmpty(currentSatelliteTime) ? LocalDateTime.now() : currentSatelliteTime);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
             instructionLog.setInsertTime(LocalDateTime.now());
