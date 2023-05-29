@@ -16,11 +16,28 @@ import java.time.LocalDateTime;
 
 @Data
 public abstract class BaseTelemetryPackage {
-    protected BSatellite satellite;               // 所属卫星
-    protected TelemetryParseConfig parseConfig;     // 解析配置
+    /**
+     * 所属卫星
+     */
+    protected BSatellite satellite;
+
+    /**
+     * 遥测解析配置
+     */
+    protected TelemetryParseConfig parseConfig;
+
+    /**
+     * 当前包对应星上时间
+     */
+    protected LocalDateTime satelliteTime;
+
+    /**
+     * 当前包对应插入时间
+     */
+    protected LocalDateTime insertTime;
 
     /**
      * 解析遥测包内的遥测参数
      */
-    abstract BPackageData unpack(LocalDateTime paramInsertTime);
+    abstract BPackageData unpack();
 }

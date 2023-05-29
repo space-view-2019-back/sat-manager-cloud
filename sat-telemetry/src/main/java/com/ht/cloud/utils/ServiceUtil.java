@@ -43,6 +43,9 @@ public class ServiceUtil {
     @Autowired
     private IBPackageService packageService;
 
+    @Autowired
+    private IBParamService paramService;
+
     public static Boolean ready = false;
 
     @PostConstruct
@@ -61,5 +64,9 @@ public class ServiceUtil {
 
     public static IBPackageService getPackageService() {
         return ServiceUtil.serviceUtil.packageService;
+    }
+
+    public static IBParamService getParamService() {
+        return ServiceUtil.serviceUtil.paramService;
     }
 }

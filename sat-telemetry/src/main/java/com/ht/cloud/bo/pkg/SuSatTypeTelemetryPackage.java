@@ -47,21 +47,17 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     private Boolean delay;                      // 是否是延遥,true-延时 false-实时
     private Boolean valid;                      // 正确性标识,true-正确包 false-错误包
     private BPackage pkg;                       // 对应的遥测包
-
-    List<BParam> params = new ArrayList<>();    // 遥测数据包中的参数表
-
-    private LocalDateTime satelliteTime;
-    private LocalDateTime insertTime;
+    private List<BParam> params;                // 遥测包对应的遥测参数
 
     public SuSatTypeTelemetryPackage(BSatellite satellite, TelemetryParseConfig parseConfig,
                                      BPackage pkg, Boolean delay, Boolean valid,
-                                     String packageData, String data) {
+                                     String data) {
         this.satellite = satellite;
         this.parseConfig = parseConfig;
         this.pkg = pkg;
+        this.params = TelemetryCacheUtil.getPkgBParams(pkg.getId());
         this.delay = delay;
         this.valid = valid;
-        this.packageData = packageData;
         this.data = data;
     }
 
@@ -84,13 +80,20 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     public static PackageSearchResult searchAll(BSatellite satellite, TelemetryParseConfig parseConfig,
                                                 SuSatTypeTelemetryFrame preFrame,
                                                 Boolean frameValid, String searchData,
-                                                Integer searchIndex) {
-        Long satelliteId = satellite.getId();
+                                                Integer searchIndex)
+            throws Exception {
         PackageSearchResult packageSearchResult = new PackageSearchResult();
+        packageSearchResult.setSatellite(satellite);
+        packageSearchResult.setSatelliteId(satellite.getId());
+        packageSearchResult.setParseConfig(parseConfig);
+
+
+        Long satelliteId = satellite.getId();
         int searchDataLen = searchData.length();
         Matcher pkgMatcher = TelemetryCacheUtil.getPkgMatcher(satelliteId).matcher(searchData);
-        boolean checkLeftPkg = true; // 用于判断是否上帧遗留包
+        int pkcCount = -1; // 用于判断是否上帧遗留包
         while (pkgMatcher.find(searchIndex)) {
+            pkcCount++;
             /* 获取遥测包类型 */
             String packageType = pkgMatcher.group(2);
             BPackage pkg = TelemetryCacheUtil.getPackage(satelliteId, packageType);
@@ -123,20 +126,23 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             }
             searchIndex = dataEnd;
 
+            /* 判断是否跳过延遥包 */
+            if (parseConfig.getSkipDelayedPackage() && delay) {
+                continue;
+            }
+
             /* 获取包数据域 */
             String data = searchData.substring(dataStart, dataEnd);
+            SuSatTypeTelemetryPackage suSatTypeTelemetryPackage = new SuSatTypeTelemetryPackage(satellite, parseConfig, pkg, delay, frameValid, data);
 
-            SuSatTypeTelemetryPackage suSatTypeTelemetryPackage = new SuSatTypeTelemetryPackage(satellite, parseConfig, pkg, delay, frameValid, data, data);
-
-            /* 判断是否上一遥测帧遗留包 */
-            if (checkLeftPkg && ObjectUtil.isNotNull(preFrame)) {
+            /* 判断是否上一遥测帧遗留包,只有处理第一个遥测包时判断 */
+            if (pkcCount == 0 && ObjectUtil.isNotNull(preFrame)) {
                 String preFrameLeftData = preFrame.getLeftData();
                 if (StrUtil.isNotBlank(preFrameLeftData)) {
+                    /* 设置遗留包解析配置为上一帧解析配置 */
+                    suSatTypeTelemetryPackage.setParseConfig(preFrame.getParseConfig());
                     packageSearchResult.setLeftPackage(suSatTypeTelemetryPackage);
                 }
-            } else {
-                /* 只有处理第一个遥测包时判断 */
-                checkLeftPkg = false;
             }
 
             /* 判断是否为延时固定遥测包 */
@@ -157,94 +163,87 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     }
 
     @Override
-    public BPackageData unpack(LocalDateTime paramInsertTime) {
-        /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
-        long satelliteId = this.satellite.getId();
-
-        List<BParam> params = ServiceUtil.getCustomRedisService().getPkgParams(satelliteId, this.pkg.getPkgCode());
-        if (CollectionUtil.isEmpty(params)) {
+    public BPackageData unpack() {
+        /* 判断遥测包内是否存在遥测参数 */
+        List<BParam> bParams = this.getParams();
+        if (CollectionUtil.isEmpty(bParams)) {
             log.error("{},无此类型包（{}）参数", this.satellite.getCnName(), this.pkg.getPkgCode());
-            return null;
-        }
-
-        /* 如果是固定遥测包，且所解析参数为星时，则将最新星时放到Redis中备用 */
-        if (this.isFixedPackage()) {
-            try {
-                getSatelliteTime();
-            } catch (Exception e) {
-                log.error(String.format("[%s]获取星时失败！", this.satellite.getCnName()), e);
-                return null;
-            }
-        }
-
-        /* 获取当时星时 */
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, this.delay);
-
-        if (satelliteTime == null) { // 若项目刚启动可能存在暂无延时遥测星时问题
-            log.error("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包已被丢弃！", this.satellite.getCnName());
             return null;
         }
 
         /*  包数据组装 */
         BPackageData pkgData = new BPackageData();
-        pkgData.setPackageData(data);
-        pkgData.setDelayFlag(delay);
-        pkgData.setPackageId(pkg.getId());
-        pkgData.setBPackage(pkg);
-        pkgData.setSatelliteId(satelliteId);
-        pkgData.setTaskId(parseConfig.getTelemetryPlanId());
-        pkgData.setInsertTime(paramInsertTime);
+        pkgData.setPackageData(this.data);
+        pkgData.setDelayFlag(this.delay);
         pkgData.setValidFlag(this.valid);
-        pkgData.setSatelliteTime(satelliteTime);
+        pkgData.setBPackage(this.pkg);
+        pkgData.setPackageId(this.pkg.getId());
+        pkgData.setSatelliteId(this.satellite.getId());
+        pkgData.setTaskId(this.parseConfig.getTelemetryPlanId());
+        pkgData.setInsertTime(this.insertTime);
+        pkgData.setSatelliteTime(this.satelliteTime);
 
-        /* 需要解析参数时，再进行解析 */
-        if (parseConfig.getParseParam()) {
-            /* 遥测包各参数解析 */
-            int bParamListLength = params.size();
-            List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
-            final CountDownLatch latch = new CountDownLatch(bParamListLength);
-            SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
-            for (int i = 0; i < bParamListLength; i++) {
-                int finalI = i;
-                CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    BParam param = params.get(finalI);
-                    if (param.getBitStart() == null) {
-                        log.info(String.format("%s中参数%s配置错误-->bitStart为空，已忽略！", this.satellite.getCnName(), param.getParaCode()));
-                        latch.countDown();
-                    }
-
-                    try {
-                        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                                this.delay, satelliteTime, parseConfig, saveDataSource);
-
-                        BParamData paramData = ProtocolParam.make(this.satellite, param,
-                                        ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.data,
-                                        paramDataConfig)
-                                .unpack();
-                        if (ObjectUtil.isNotNull(paramData)) {
-                            if (!this.delay) {
-                                // 仅缓存实遥数据
-                                TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
-                            }
-                            paramDataList.add(paramData);
-                        }
-                    } catch (Exception e) {
-                        log.error(String.format("%s中参数%s解析异常", this.satellite.getCnName(), param.getParaCode()), e);
-                    } finally {
-                        latch.countDown();
-                    }
-                });
-            }
-            try {
-                latch.await();
-            } catch (Exception e) {
-            }
-            pkgData.setParamDataList(paramDataList);
+        /* 判断是否需要进行参数解析 */
+        if (!parseConfig.getParseParam()) {
+            // 无需进行参数解析直接返回
+            return pkgData;
         }
+
+        /* 遥测包各参数解析 */
+        pkgData.setParamDataList(unpack(params));
         return pkgData;
     }
 
-    public void getSatelliteTime() throws Exception {
+    /**
+     * 遥测帧拆参
+     *
+     * @param params 需要解析的遥测参数
+     */
+    public List<BParamData> unpack(List<BParam> params) {
+        final Long satelliteId = this.satellite.getId();
+        final int bParamsNum = params.size();
+        final CountDownLatch latch = new CountDownLatch(bParamsNum);
+        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
+        SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
+
+        /* 遥测参数解析配置 */
+        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
+                this.delay, this.satelliteTime, this.parseConfig, saveDataSource);
+
+        for (int i = 0; i < bParamsNum; i++) {
+            int finalI = i;
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                BParam param = params.get(finalI);
+                try {
+                    BParamData paramData = ProtocolParam.make(this.satellite, param,
+                                    ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.data,
+                                    paramDataConfig)
+                            .unpack();
+                    if (ObjectUtil.isNotNull(paramData)) {
+                        if (!this.delay) {
+                            // 仅缓存实遥数据
+                            TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
+                        }
+                        paramDataList.add(paramData);
+                    }
+                } catch (Exception e) {
+                    log.error(String.format("%s中参数%s解析异常", this.satellite.getCnName(), param.getParaCode()), e);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        try {
+            latch.await();
+        } catch (Exception e) {
+        }
+        return paramDataList;
+    }
+
+    /**
+     * 从固定遥测包提取星时
+     */
+    public LocalDateTime extractSatelliteTime() throws Exception {
         /* 获取星时配置 */
         Long satelliteId = satellite.getId();
         String satelliteTimeCode = (String) satellite.getTelemetryParseConfig("星时参数代号", String.class);
@@ -256,40 +255,119 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         String second = ProtocolParam.extractRawValue(this.data, secondParam);
         BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode);
         String millisecond = ProtocolParam.extractRawValue(this.data, millisecondParam);
-        /* 获取当前星时 */
+
+        /* 计算当前星时 */
         LocalDateTime satelliteTime = baseTime
                 .plusSeconds(Long.parseLong(second, 16))
                 .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
-        /* 将星时放入缓存 */
+
+        /* 将解析出的星时置入缓存 */
         TelemetryCacheUtil.cacheSatelliteTime(satelliteId, this.delay, satelliteTime);
+        return satelliteTime;
     }
 
     @Data
     public static class PackageSearchResult {
+        /**
+         * 卫星对象
+         */
         private BSatellite satellite;
+        /**
+         * 卫星id
+         */
+        private Long satelliteId;
+        /**
+         * 遥测解析配置
+         */
+        private TelemetryParseConfig parseConfig;
+        /**
+         * 上一帧遗留遥测包
+         */
         private SuSatTypeTelemetryPackage leftPackage;
+        /**
+         * 实时固定遥测包
+         */
         private SuSatTypeTelemetryPackage fixedPackage;
+        /**
+         * 延遥固定遥测包
+         */
         private List<SuSatTypeTelemetryPackage> delayedFixedPackages = new ArrayList<>();
-        private List<SuSatTypeTelemetryPackage> packages = new ArrayList<>();
+        /**
+         * 遥测帧数据域中的遥测包（除去延遥固定遥测包、与上一帧遗留包）
+         */
+        private List<SuSatTypeTelemetryPackage> normalPackages = new ArrayList<>();
+        /**
+         * 上一帧遗留数据
+         */
         private String leftData;
 
-        public void addDelayedFixedPackage(SuSatTypeTelemetryPackage pkg) {
+        /**
+         * 需要拆参的遥测包
+         */
+        private List<SuSatTypeTelemetryPackage> handlePackages = new ArrayList<>();
+
+        public void setSatellite(BSatellite satellite) {
+            this.satellite = satellite;
+            this.satelliteId = satellite.getId();
+        }
+
+        public void setFixedPackage(SuSatTypeTelemetryPackage fixedPackage) throws Exception {
+            /* 提取星时 */
+            LocalDateTime satelliteTime = fixedPackage.extractSatelliteTime();
+            /* 设置插入时间*/
+            LocalDateTime frameInsertTime = fixedPackage.getParseConfig().getFrameInsertTime();
+            /* 设置包时间配置配置 */
+            fixedPackage.setParseTimeConfig(satelliteTime, frameInsertTime);
+            /* 设置包对象 */
+            this.fixedPackage = fixedPackage;
+            this.handlePackages.add(fixedPackage);
+        }
+
+        public void setLeftPackage(SuSatTypeTelemetryPackage leftPackage) {
+            /* 设置遗留包星时为上一帧星时 */
+            Boolean delay = leftPackage.getDelay();
+            LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(this.satelliteId, delay);
+            /* 设置遗留包插入时间为上一帧插入时间 */
+            LocalDateTime frameInsertTime = leftPackage.getParseConfig().getFrameInsertTime();
+            /* 设置包时间配置配置 */
+            leftPackage.setParseTimeConfig(satelliteTime, frameInsertTime);
+            /* 设置包对象 */
+            this.leftPackage = leftPackage;
+            this.handlePackages.add(leftPackage);
+        }
+
+        public void addDelayedFixedPackage(SuSatTypeTelemetryPackage pkg) throws Exception {
+            /* 提取星时 */
+            LocalDateTime satelliteTime = pkg.extractSatelliteTime();
+            /* 设置插入时间*/
+            LocalDateTime frameInsertTime = pkg.getParseConfig().getFrameInsertTime();
+            /* 设置包时间配置配置 */
+            pkg.setParseTimeConfig(satelliteTime, frameInsertTime);
+            /* 设置包对象 */
             this.delayedFixedPackages.add(pkg);
+            this.handlePackages.add(pkg);
         }
 
         public void addPackages(SuSatTypeTelemetryPackage pkg) {
-            this.packages.add(pkg);
+            /* 获取星时 */
+            Boolean delay = pkg.getDelay();
+            LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(this.satelliteId, delay);
+            if (delay && satelliteTime == null) {
+                log.error("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包{}已被丢弃！", this.satellite.getCnName(), pkg.getPkg().getPkgDesc());
+                return;
+            }
+
+            /* 设置插入时间*/
+            LocalDateTime frameInsertTime = pkg.getParseConfig().getFrameInsertTime();
+            /* 设置包时间配置配置 */
+            pkg.setParseTimeConfig(satelliteTime, frameInsertTime);
+            /* 设置包对象 */
+            this.normalPackages.add(pkg);
+            this.handlePackages.add(pkg);
         }
 
         public void printPackages() {
-            List<SuSatTypeTelemetryPackage> outputPackages = new ArrayList<>();
-            if (ObjectUtil.isNotNull(this.leftPackage)) {
-                outputPackages.add(this.leftPackage);
-            }
-            outputPackages.add(this.fixedPackage);
-            outputPackages.addAll(this.delayedFixedPackages);
-            outputPackages.addAll(this.packages);
-            List<String> pkgDescList = outputPackages.stream()
+            List<String> pkgDescList = handlePackages.stream()
                     .map(e -> (e.getDelay() ? "延时" : "实时") + e.getPkg().getPkgDesc())
                     .collect(Collectors.toList());
             log.info("卫星[{}]拆包成功，共拆出[{}]个包：{}", this.satellite.getCnName(), pkgDescList.size(), pkgDescList);

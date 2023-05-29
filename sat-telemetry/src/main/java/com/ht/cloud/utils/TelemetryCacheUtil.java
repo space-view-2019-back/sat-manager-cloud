@@ -68,6 +68,13 @@ public class TelemetryCacheUtil extends CacheUtil {
     private static Map<String, BPackage> pkgFlagPkgsMap;
 
     /**
+     * 遥测包对应的遥测参数缓存
+     * key-pkgId
+     * value-BParams
+     */
+    private static Map<Long, List<BParam>> pkgBParamsCache;
+
+    /**
      * 卫星遥测帧解析对象缓存
      * key-satelliteId
      * value-SuSatTypeTelemetryFrame
@@ -113,16 +120,13 @@ public class TelemetryCacheUtil extends CacheUtil {
     static {
         /* 等待ServiceUtil初始化完毕 */
         while (!ServiceUtil.ready) {
-            ThreadUtil.safeSleep(500);
-            log.info("========等待ServiceUtil初始化完成中...==========");
+            ThreadUtil.safeSleep(300);
         }
-        log.info("========遥测解析微服务热点数据创建中...==========");
+        log.info("========遥测解析微服务热点数据开始创建...==========");
         buildSatIdPkgListCache();
-        log.info("========卫星ID-遥测包映射创建完毕...==========");
         buildPkgFlagPkgsCache();
-        log.info("========PkgFlag-Pkgs映射创建完毕...==========");
         buildPkgPatternCache();
-        log.info("========pkgPatternCache映射创建完毕...==========");
+        buildPkgBParamsCache();
         ready = true;
         log.info("========遥测解析微服务热点数据创建完毕==========");
     }
@@ -300,6 +304,7 @@ public class TelemetryCacheUtil extends CacheUtil {
             Pattern pattern = Pattern.compile(regexBuilder.toString());
             pkgPatternCache.put(satelliteId, pattern);
         });
+        log.info("========pkgPatternCache映射创建完毕...==========");
     }
 
     /**
@@ -321,6 +326,7 @@ public class TelemetryCacheUtil extends CacheUtil {
                 pkgFlagPkgsMap.put(satelliteId + HexUtil.hex2Bin(pkgFlag), pkg);
             });
         });
+        log.info("========PkgFlag-Pkgs映射创建完毕...==========");
     }
 
     /**
@@ -334,6 +340,27 @@ public class TelemetryCacheUtil extends CacheUtil {
     }
 
     /**
+     * 建立遥测包与遥测参数的缓存
+     */
+    public static void buildPkgBParamsCache() {
+        pkgBParamsCache = ServiceUtil.getParamService()
+                .lambdaQuery()
+                .isNotNull(BParam::getPkgId)
+                .isNotNull(BParam::getBitStart)
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(BParam::getPkgId));
+        log.info("========PkgId-BParams映射创建完毕...==========");
+    }
+
+    /**
+     * 获取遥测包对应的遥测参数列表
+     */
+    public static List<BParam> getPkgBParams(Long pkgId) {
+        return pkgBParamsCache.get(pkgId);
+    }
+
+    /**
      * 建立satId与pkgList之间的缓存
      */
     public static void buildSatIdPkgListCache() {
@@ -343,12 +370,18 @@ public class TelemetryCacheUtil extends CacheUtil {
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BPackage::getSatelliteId));
+        log.info("========卫星ID-遥测包映射创建完毕...==========");
     }
 
     /**
      * 缓存各星遥测帧解析对象
      */
     public static void cacheSuSatTypeTelemetryFrame(SuSatTypeTelemetryFrame frame) {
+        SuSatTypeTelemetryFrame preFrame = frame.getPreFrame();
+        if (preFrame != null) {
+            /* 手动中断引用链，避免循环引用 */
+            preFrame.setPreFrame(null);
+        }
         suSatTypeTelemetryFrameCache.put(frame.getSatelliteId(), frame);
     }
 

@@ -284,7 +284,6 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         List<BPackageData> delayedPackageDataList = Collections.synchronizedList(new ArrayList<>());
 
         /* 获取解析配置 */
-        LocalDateTime frameInsertTime = parseConfig.getFrameInsertTime();
         Long telemetryPlanId = parseConfig.getTelemetryPlanId();
 
         /* 遥测包解析 */
@@ -294,7 +293,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                 boolean delayed = pkg.getDelayFlag();
                 // 解析普通包
                 try {
-                    BPackageData unpackedData = pkg.unpack(frameInsertTime);
+                    BPackageData unpackedData = pkg.unpack();
                     /* 空包直接丢了 */
                     if (ObjectUtil.isNotNull(unpackedData)) {
                         if (delayed) {
@@ -342,6 +341,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
         }
 
+        LocalDateTime frameInsertTime = this.getParseConfig().getFrameInsertTime();
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
         frameData.setDelayFlag(this.retransmitFlag ? 2 : 1);

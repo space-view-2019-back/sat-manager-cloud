@@ -43,7 +43,6 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
 
     private BPackage pkg;                           // 信息类型对应遥测包
     private Integer len;                            // 信息长度
-    private LocalDateTime satelliteTime;            // 信息星时
     private List<BParam> params;                    // 遥测包对应遥测参数
 
     @JsonIgnore
@@ -58,8 +57,11 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * @param dataBin 遥测包数据(bin)
      */
-    public AlnesTypeTelemetryPackage(AlnesTypeTelemetryFrame frame, String typeBin, String lenBin, String satelliteTimeBin, String dataBin) {
+    public AlnesTypeTelemetryPackage(AlnesTypeTelemetryFrame frame, TelemetryParseConfig parseConfig,
+                                     String typeBin, String lenBin, String satelliteTimeBin, String dataBin) {
         this.frame = frame;
+        this.parseConfig = parseConfig;
+        this.insertTime = this.parseConfig.getFrameInsertTime();
         this.satellite = frame.getSatellite();
         this.typeBin = typeBin;
         this.lenBin = lenBin;
@@ -72,7 +74,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
 
 
     @Override
-    public BPackageData unpack(LocalDateTime paramInsertTime) {
+    public BPackageData unpack() {
         /* 根据遥测数据包类型获取相应的遥测数据包内参数表 */
         Long satelliteId = satellite.getId();
 
@@ -100,8 +102,6 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         dataBin = satelliteTimeBin + dataBin;
 
         // 提取一些参数解析公共配置
-        TelemetryParseConfig parseConfig = this.frame.getParseConfig();
-
         BPackageData pkgData = new BPackageData();
         pkgData.setPackageData(dataBin);
         pkgData.setDelayFlag(delayFlag);
@@ -273,7 +273,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
             String satTimeBin = dataBin.substring(32, 80);
             // 截取遥测信息数据
             String infoBin = dataBin.substring(80, len);
-            pkgs.add(new AlnesTypeTelemetryPackage(frame, typeBin, lenBin, satTimeBin, infoBin));
+            pkgs.add(new AlnesTypeTelemetryPackage(frame, frame.getParseConfig(), typeBin, lenBin, satTimeBin, infoBin));
             // 去除掉数据域中已处理平台遥测信息
             dataBin = dataBin.substring(len);
         }
