@@ -6,7 +6,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.utils.JacksonUtil;
@@ -24,13 +23,6 @@ import java.util.Map;
  **/
 @Service
 public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomRedisService {
-
-    @Override
-    public BSatellite getSatellite(Long satelliteId) {
-        Object satelliteJson = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteId.toString());
-        return JacksonUtil.parseObject(satelliteJson, BSatellite.class);
-    }
-
     @Override
     public List<BCustomizedParam> getBCustomizedParams(Long satelliteId) {
         Object paramsJson = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS, satelliteId.toString());

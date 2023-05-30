@@ -2,15 +2,14 @@ package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -50,7 +49,7 @@ public class TcpDataMsgConsumer {
 
         topicMap.forEach((topic, group) -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                while (!TelemetryCacheUtil.ready) {
+                while (!CacheService.ready) {
                     ThreadUtil.safeSleep(500);
                 }
                 try {
@@ -89,17 +88,13 @@ public class TcpDataMsgConsumer {
                         ThreadUtil.safeSleep(5 * 1000);
                     }
                 }
-                /* 获取对应卫星 */
-                Long satelliteId = tcpDataMessage.getSatelliteId();
-                BSatellite satellite = JacksonUtil.parseObject(
-                        ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, String.valueOf(satelliteId)).toString(),
-                        BSatellite.class);
                 /* 遥测帧解析 */
                 try {
                     TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                     /* 记录解析异常日志 */
+                    BSatellite satellite = CacheService.getSatellite(tcpDataMessage.getSatelliteId());
                     String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
                     log.info(logInfo);
                 }

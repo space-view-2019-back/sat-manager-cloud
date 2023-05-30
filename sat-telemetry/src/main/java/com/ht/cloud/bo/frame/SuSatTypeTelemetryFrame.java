@@ -18,6 +18,7 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.enums.CheckSumDataTypeEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -76,7 +77,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.insertTime = parseConfig.getFrameInsertTime();
 
         /* 获取当前星详情与解析规则 */
-        this.satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        this.satellite = CacheService.getSatellite(satelliteId);
         this.satelliteCnName = this.satellite.getCnName();
 
         /* 设置帧数据 */
@@ -125,7 +126,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
 
         /* 缓存当前帧到Redis，作为下一帧遥测帧的上一帧遥测帧信息 */
-        TelemetryCacheUtil.cacheSuSatTypeTelemetryFrame(this);
+        CacheService.cacheSuSatTypeTelemetryFrame(this);
 
         /* 生成自定义参数（全为实时遥测） */
         timer.start("自定义参数解析计时");
@@ -216,7 +217,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public Boolean checkContinuous() {
         this.frameCount = HexUtil.toIntDec(this.frameCountBin, RadixEnum.BIN);
         /* 获取上一帧数据 */
-        this.preFrame = TelemetryCacheUtil.getSuSatTypeTelemetryFrame(this.satelliteId);
+        this.preFrame = CacheService.getSuSatTypeTelemetryFrame(this.satelliteId);
         if (this.preFrame == null) {
             return false;
         }
@@ -270,7 +271,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     private SuSatTypeTelemetryPackage getFixedTelemetryPackage() {
         /* 获取对应星固定遥测包的包代号 */
         return new SuSatTypeTelemetryPackage(this.satellite, this.parseConfig,
-                TelemetryCacheUtil.getPackage(satelliteId, "00110000"),
+                CacheService.getPackage(satelliteId, "00110000"),
                 false, this.isValid, this.fixedPackageData);
     }
 
@@ -311,7 +312,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 获取当前帧星时 */
-        this.satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, false);
+        this.satelliteTime = CacheService.getSatelliteTime(satelliteId, false);
         LocalDateTime frameInsertTime = this.getParseConfig().getFrameInsertTime();
 
         /* 生产BFrameData */

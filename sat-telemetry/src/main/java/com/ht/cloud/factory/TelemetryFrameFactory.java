@@ -3,8 +3,7 @@ package com.ht.cloud.factory;
 import com.ht.cloud.bo.TcpDataMessage;
 import com.ht.cloud.bo.frame.BaseTelemetryFrame;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
+import com.ht.cloud.service.impl.CacheService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -18,7 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 public class TelemetryFrameFactory {
     public static BaseTelemetryFrame makeTelemetryFrame(TcpDataMessage message) {
         final Long satelliteId = message.getSatelliteId();
-        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        BSatellite satellite = CacheService.getSatellite(satelliteId);
         final String handlerType = (String) satellite.getTelemetryParseConfig("处理器类型", String.class);
         try {
             return (BaseTelemetryFrame) Class.forName(String.format("com.ht.cloud.bo.frame.%sTelemetryFrame", handlerType))

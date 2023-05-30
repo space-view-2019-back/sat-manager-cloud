@@ -7,7 +7,11 @@ import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.OrbitDateUtil;
+import com.ht.cloud.utils.OrbitMathUtil;
+import com.ht.cloud.utils.OrbitUtil;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -55,18 +59,18 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 
         Long satelliteId = this.getSatellite().getId();
-        Float za031 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "ZA031").floatValue();
-        Float za032 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "ZA032").floatValue();
-        Float za033 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "ZA033").floatValue();
-        Float za034 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "ZA034").floatValue();
+        Float za031 = CacheService.getParamValueStrictly(satelliteId, "ZA031").floatValue();
+        Float za032 = CacheService.getParamValueStrictly(satelliteId, "ZA032").floatValue();
+        Float za033 = CacheService.getParamValueStrictly(satelliteId, "ZA033").floatValue();
+        Float za034 = CacheService.getParamValueStrictly(satelliteId, "ZA034").floatValue();
         Float[] Qbi = new Float[]{za031, za032, za033, za034}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        Float ys003 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS003").floatValue();
-        Float ys004 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS004").floatValue();
-        Float ys005 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS005").floatValue();
+        Float ys003 = CacheService.getParamValueStrictly(satelliteId, "YS003").floatValue();
+        Float ys004 = CacheService.getParamValueStrictly(satelliteId, "YS004").floatValue();
+        Float ys005 = CacheService.getParamValueStrictly(satelliteId, "YS005").floatValue();
         Float[] gpsR = new Float[]{ys003, ys004, ys005}; // YS003-YS005
-        Float ys006 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS006").floatValue();
-        Float ys007 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS007").floatValue();
-        Float ys008 = TelemetryCacheUtil.getParamValueStrictly(satelliteId, "YS008").floatValue();
+        Float ys006 = CacheService.getParamValueStrictly(satelliteId, "YS006").floatValue();
+        Float ys007 = CacheService.getParamValueStrictly(satelliteId, "YS007").floatValue();
+        Float ys008 = CacheService.getParamValueStrictly(satelliteId, "YS008").floatValue();
         Float[] gpsV = new Float[]{ys006, ys007, ys008}; // YS006-YS008
 
         /* 计算各种儒略日 */

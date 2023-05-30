@@ -12,6 +12,7 @@ import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
@@ -148,7 +149,7 @@ public class ProtocolParam {
             Double rawValueDetail, paramValue;
             String paramValueDetail;
             /* 先拿历史缓存 */
-            ParamProcessCache paramProcessCache = TelemetryCacheUtil.getParamProcessCache(paramId, rawValue);
+            ParamProcessCache paramProcessCache = CacheService.getParamProcessCache(paramId, rawValue);
             if (ObjectUtil.isNotNull(paramProcessCache)) {
                 paramValue = paramProcessCache.getParamValue();
                 paramValueDetail = paramProcessCache.getParamValueDetail();
@@ -159,7 +160,7 @@ public class ProtocolParam {
                 paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
                 /* 工程值格式化 */
                 paramValueDetail = getParamValueDetail(this.param, paramValue);
-                TelemetryCacheUtil.putParamProcessCache(paramId, rawValue, paramValue, paramValueDetail);
+                CacheService.putParamProcessCache(paramId, rawValue, paramValue, paramValueDetail);
             }
             /* 构建BParamData对象 */
             TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();

@@ -56,7 +56,6 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
-        this.cacheBSatellites();
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
@@ -158,17 +157,6 @@ public class RunAtStart implements ApplicationRunner {
             rules.forEach(e -> paramCodeRuleMap.put(e.getParamCode(), JacksonUtil.toJsonString(e)));
             this.redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paramCodeRuleMap);
         });
-    }
-
-    /**
-     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-     */
-    public void cacheBSatellites() {
-        Map<String, String> satelliteIdBSatelliteMap = new HashMap<>();
-        satelliteService.list().forEach(satellite -> {
-            satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteIdBSatelliteMap);
     }
 
     /**

@@ -17,6 +17,7 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -392,7 +393,7 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/repackageToAlnesFrame")
     public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
-        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        BSatellite satellite = CacheService.getSatellite(satelliteId);
         /* 获取并设定本圈次初始化星时 */
         LocalDateTime nowTime = LocalDateTime.now(), currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
         Long betweenSeconds = LocalDateTimeUtil.between(currentSatTime, nowTime, ChronoUnit.SECONDS);
@@ -409,7 +410,7 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/getSatelliteTime")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Boolean delay) {
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, delay);
+        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, delay);
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         return CommonResponse.success(formattedTime);
     }

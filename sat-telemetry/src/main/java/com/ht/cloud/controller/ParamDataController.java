@@ -22,10 +22,10 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.ParamReportVO;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
@@ -833,13 +833,13 @@ public class ParamDataController {
 
     @RequestMapping("/queryReportDetail")
     public CommonResponse<List<ParamReportVO>> queryReportDetail(@Valid @RequestBody ParamReportQueryDTO queryDTO) {
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT,queryDTO.getReportId());
-        if(redisService.hasKey(redisKey)){
-            try{
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT, queryDTO.getReportId());
+        if (redisService.hasKey(redisKey)) {
+            try {
                 return CommonResponse.success(tdParamDataService.runSql(queryDTO.getSql()));
-            }catch (Exception e){
-                log.error("查询错误==》》{}",queryDTO.getSql());
-            }finally {
+            } catch (Exception e) {
+                log.error("查询错误==》》{}", queryDTO.getSql());
+            } finally {
                 redisService.del(redisKey);
             }
         }
@@ -902,7 +902,7 @@ public class ParamDataController {
                 paramDatas.add(paramData);
 
                 /* 缓存数据 */
-                TelemetryCacheUtil.cacheParamData(satelliteId, customizedParam.getId(), paramData);
+                CacheService.cacheParamData(satelliteId, customizedParam.getId(), paramData);
 
             } catch (Exception e) {
                 e.printStackTrace();

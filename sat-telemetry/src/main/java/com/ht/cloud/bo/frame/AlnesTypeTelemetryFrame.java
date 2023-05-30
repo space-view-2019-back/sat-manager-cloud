@@ -16,6 +16,7 @@ import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -74,7 +75,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         this.insertTime = parseConfig.getFrameInsertTime();
 
         /* 获取当前星详情与解析规则 */
-        this.satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        this.satellite = CacheService.getSatellite(satelliteId);
         this.satelliteCnName = this.satellite.getCnName();
 
         /* 设置帧数据 */
@@ -124,7 +125,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             preFrame.setPreFrame(null);
         }
 
-        TelemetryCacheUtil.cacheAlnesTypeTelemetryFrame(this.retransmitFlag, this);
+        CacheService.cacheAlnesTypeTelemetryFrame(this.retransmitFlag, this);
 
         /* 生成自定义参数（全为实时遥测） */
         // timer.start("自定义参数解析计时");
@@ -199,7 +200,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public void verifyContinuity() {
         this.frameCount = HexUtil.bin2Int(this.channelCount);
-        this.preFrame = TelemetryCacheUtil.getAlnesTypeTelemetryFrame(this.satelliteId, retransmitFlag);
+        this.preFrame = CacheService.getAlnesTypeTelemetryFrame(this.satelliteId, retransmitFlag);
         if (ObjectUtil.isNull(preFrame)) {
             return;
         }
@@ -316,10 +317,10 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 获取当前帧星时 */
-        this.satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, this.retransmitFlag);
+        this.satelliteTime = CacheService.getSatelliteTime(satelliteId, this.retransmitFlag);
 
         /* 生产BFrameData */
-        String cachedFrameSatTime = TelemetryCacheUtil.getAlnesSatelliteTimeCount(satelliteId, this.retransmitFlag);
+        String cachedFrameSatTime = CacheService.getAlnesSatelliteTimeCount(satelliteId, this.retransmitFlag);
         String currentSatTime = DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         if (ObjectUtil.isNotNull(cachedFrameSatTime)) {
             String[] split = cachedFrameSatTime.split("_");
@@ -328,17 +329,17 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
                 int count = Integer.parseInt(split[1]);
                 this.satelliteTime = this.satelliteTime.plusNanos(count * 1000000L);// 若帧星时重复+n ms
                 cachedFrameSatTime = currentSatTime + "_" + (++count);
-                TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, cachedFrameSatTime);
+                CacheService.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, cachedFrameSatTime);
                 log.info("遥测帧星时重复+1ms，原来{},现在{}", currentSatTime, DateUtil.format(this.satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"));
             } else {
                 /* 如果不存在星时重复帧 */
                 log.info("遥测帧星时不重复，原来{},现在{}", cachedFrameSatTime, currentSatTime + "_1");
-                TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
+                CacheService.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
             }
         } else {
             /* 如果不存在重复星时帧 */
             log.info("遥测帧星时缓存值为空！");
-            TelemetryCacheUtil.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
+            CacheService.cacheAlnesSatelliteTimeCount(this.satelliteId, this.retransmitFlag, currentSatTime + "_1");
         }
 
         LocalDateTime frameInsertTime = this.getParseConfig().getFrameInsertTime();

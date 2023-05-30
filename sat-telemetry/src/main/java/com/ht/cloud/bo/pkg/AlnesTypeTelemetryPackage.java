@@ -11,6 +11,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
@@ -136,7 +137,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                         if (ObjectUtil.isNotNull(paramData)) {
                             if (!this.delayFlag) {
                                 // 仅缓存实遥数据
-                                TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
+                                CacheService.cacheParamData(satelliteId, param.getId(), paramData);
                             }
                             paramDataList.add(paramData);
                         }
@@ -164,7 +165,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         if (!validateTypeAndLen(this.satellite, this.typeBin, this.lenBin)) {
             return false;
         }
-        this.pkg = TelemetryCacheUtil.getPackage(satellite.getId(), typeBin);
+        this.pkg = CacheService.getPackage(satellite.getId(), typeBin);
         int pkgDataBinLen = this.len << 3;
         int dataBinLen = this.dataBin.length() + 80; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
         if (dataBinLen != pkgDataBinLen) {
@@ -178,7 +179,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      * 校验遥测包的类型与长度与数据库配置是否一致
      */
     public static Boolean validateTypeAndLen(BSatellite satellite, String typeBin, String lenBin) {
-        BPackage pkg = TelemetryCacheUtil.getPackage(satellite.getId(), typeBin);
+        BPackage pkg = CacheService.getPackage(satellite.getId(), typeBin);
         if (ObjectUtil.isNull(pkg)) {
             log.error("{}包类型({})不存在！", satellite.getCnName(), HexUtil.hex2Bin(typeBin));
             return false;
@@ -301,7 +302,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         }
 
         /* 将星时放入缓存 */
-        TelemetryCacheUtil.cacheSatelliteTime(satellite.getId(), this.frame.getRetransmitFlag(), satelliteTime);
+        CacheService.cacheSatelliteTime(satellite.getId(), this.frame.getRetransmitFlag(), satelliteTime);
         return satelliteTime;
     }
 
@@ -322,7 +323,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      */
     public static String repackageToFrame(Long satelliteId, Boolean delayFlag, List<String> packageHexList) {
         /* 获取卫星 */
-        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        BSatellite satellite = CacheService.getSatellite(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
             throw new RuntimeException(String.format("平台遥测包组帧错误，卫星id[%s]不存在！", satelliteId));
         }

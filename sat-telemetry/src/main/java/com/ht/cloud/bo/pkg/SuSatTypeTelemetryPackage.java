@@ -8,10 +8,10 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.Getter;
@@ -55,7 +55,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         this.satellite = satellite;
         this.parseConfig = parseConfig;
         this.pkg = pkg;
-        this.params = TelemetryCacheUtil.getPkgBParams(pkg.getId());
+        this.params = CacheService.getPkgBParams(pkg.getId());
         this.delay = delay;
         this.valid = valid;
         this.data = data;
@@ -90,13 +90,13 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         Long satelliteId = satellite.getId();
         int searchDataLen = searchData.length();
-        Matcher pkgMatcher = TelemetryCacheUtil.getPkgMatcher(satelliteId).matcher(searchData);
+        Matcher pkgMatcher = CacheService.getPkgMatcher(satelliteId).matcher(searchData);
         int pkcCount = -1; // 用于判断是否上帧遗留包
         while (pkgMatcher.find(searchIndex)) {
             pkcCount++;
             /* 获取遥测包类型 */
             String packageType = pkgMatcher.group(2);
-            BPackage pkg = TelemetryCacheUtil.getPackage(satelliteId, packageType);
+            BPackage pkg = CacheService.getPackage(satelliteId, packageType);
 
             /* 校验数据（通过校验包长） */
             int start = pkgMatcher.start();
@@ -222,7 +222,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                     if (ObjectUtil.isNotNull(paramData)) {
                         if (!this.delay) {
                             // 仅缓存实遥数据
-                            TelemetryCacheUtil.cacheParamData(satelliteId, param.getId(), paramData);
+                            CacheService.cacheParamData(satelliteId, param.getId(), paramData);
                         }
                         paramDataList.add(paramData);
                     }
@@ -262,7 +262,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
 
         /* 将解析出的星时置入缓存 */
-        TelemetryCacheUtil.cacheSatelliteTime(satelliteId, this.delay, satelliteTime);
+        CacheService.cacheSatelliteTime(satelliteId, this.delay, satelliteTime);
         return satelliteTime;
     }
 
@@ -326,7 +326,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         public void setLeftPackage(SuSatTypeTelemetryPackage leftPackage) {
             /* 设置遗留包星时为上一帧星时 */
             Boolean delay = leftPackage.getDelay();
-            LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(this.satelliteId, delay);
+            LocalDateTime satelliteTime = CacheService.getSatelliteTime(this.satelliteId, delay);
             /* 设置遗留包插入时间为上一帧插入时间 */
             LocalDateTime frameInsertTime = leftPackage.getParseConfig().getFrameInsertTime();
             /* 设置包时间配置配置 */
@@ -351,7 +351,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         public void addPackages(SuSatTypeTelemetryPackage pkg) {
             /* 获取星时 */
             Boolean delay = pkg.getDelay();
-            LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(this.satelliteId, delay);
+            LocalDateTime satelliteTime = CacheService.getSatelliteTime(this.satelliteId, delay);
             if (delay && satelliteTime == null) {
                 log.error("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包{}已被丢弃！", this.satellite.getCnName(), pkg.getPkg().getPkgDesc());
                 return;

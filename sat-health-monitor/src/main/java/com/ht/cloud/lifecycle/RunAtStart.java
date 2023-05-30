@@ -31,7 +31,6 @@ public class RunAtStart implements ApplicationRunner {
         ServiceUtil.util.getParamRulesCache();
         ServiceUtil.util.cacheParamIdBParamMap();
         ServiceUtil.util.getParamRuleEtyCache();
-        ServiceUtil.util.getSatelliteIdSatelliteCache();
         this.initUserParamCache();
     }
 

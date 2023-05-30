@@ -11,9 +11,9 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CustomizedParamDataFactory;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.TelemetryCacheUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -175,10 +175,10 @@ public abstract class BaseTelemetryFrame {
      * @param frame       遥测帧内容
      */
     public Boolean isDuplicated(Long satelliteId, String frame) {
-        if (TelemetryCacheUtil.isFrameExist(satelliteId, frame)) {
+        if (CacheService.isFrameExist(satelliteId, frame)) {
             return true;
         }
-        TelemetryCacheUtil.recordFrame(satelliteId, frame);
+        CacheService.recordFrame(satelliteId, frame);
         return false;
     }
 }

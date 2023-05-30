@@ -1,4 +1,4 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -12,7 +12,9 @@ import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -24,13 +26,21 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * @program: sat-manager-cloud-custom-package
- * @description: 缓存遥测解析微服务常用数据
- * @author: JiachengLai
- * @create: 2022-07-20
- **/
+ * <p>
+ * 服务实现类
+ * </p>
+ *
+ * @author JiachengLai
+ * @since 2021-03-25
+ */
 @Slf4j
-public class TelemetryCacheUtil extends CacheUtil {
+@Service
+public class CacheService extends CacheUtil {
+    /**
+     * 卫星对象缓存
+     */
+    private static Map<Long, BSatellite> satelliteCache;
+
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
      * key - satelliteId_paramId
@@ -123,12 +133,35 @@ public class TelemetryCacheUtil extends CacheUtil {
             ThreadUtil.safeSleep(300);
         }
         log.info("========遥测解析微服务热点数据开始创建...==========");
+        buildSatelliteCache();
         buildSatIdPkgListCache();
         buildPkgFlagPkgsCache();
         buildPkgPatternCache();
         buildPkgBParamsCache();
         ready = true;
         log.info("========遥测解析微服务热点数据创建完毕==========");
+    }
+
+    /**
+     * 建立卫星缓存
+     * key-satlliteId
+     * value-BSatellite
+     */
+    public static void buildSatelliteCache() {
+        satelliteCache = ServiceUtil.getSatelliteService()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BSatellite::getId, e -> e));
+        log.info("========SatelliteID-BSatellite映射创建完毕...==========");
+    }
+
+    /**
+     * 获取卫星缓存
+     *
+     * @param satelliteId 卫星id
+     */
+    public static BSatellite getSatellite(Long satelliteId) {
+        return satelliteCache.get(satelliteId);
     }
 
     /**
@@ -229,7 +262,7 @@ public class TelemetryCacheUtil extends CacheUtil {
      * @param paramId     参数id
      */
     public static BParamData getParamData(Long satelliteId, Long paramId) {
-        LocalDateTime satelliteTime = TelemetryCacheUtil.getSatelliteTime(satelliteId, true);
+        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, true);
         if (ObjectUtil.isNull(satelliteTime)) {
             log.error("获取[{}_{}]遥测参数数据失败！原因：卫星实遥星时为空！", satelliteId, paramId);
             return null;
@@ -436,4 +469,5 @@ public class TelemetryCacheUtil extends CacheUtil {
     public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delayFlag) {
         return satelliteTimeCache.getIfPresent(satelliteId.toString() + delayFlag);
     }
+
 }
