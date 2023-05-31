@@ -10,11 +10,11 @@ import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -34,12 +34,18 @@ import java.util.stream.Collectors;
  * @since 2021-03-25
  */
 @Slf4j
-@Service
 public class CacheService extends CacheUtil {
     /**
      * 卫星对象缓存
      */
     private static Map<Long, BSatellite> satelliteCache;
+
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-satelliteId+paramCode
+     * value-BParam
+     */
+    private static Map<String, BParam> paramCodeBParamCache;
 
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
@@ -111,6 +117,13 @@ public class CacheService extends CacheUtil {
     private static Cache<String, LocalDateTime> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
     /**
+     * 遥测帧匹配模式缓存
+     * key-satelliteId
+     * value-Pattern
+     */
+    private static Map<Long, Pattern> framePatternCache = new HashMap<>();
+
+    /**
      * 遥测包匹配模式缓存
      * key-satelliteId
      * value-Pattern
@@ -137,9 +150,30 @@ public class CacheService extends CacheUtil {
         buildSatIdPkgListCache();
         buildPkgFlagPkgsCache();
         buildPkgPatternCache();
+        buildFramePatternCache();
         buildPkgBParamsCache();
+        buildParamCodeBParamCache();
         ready = true;
         log.info("========遥测解析微服务热点数据创建完毕==========");
+    }
+
+    /**
+     * 建立satelliteID+paramCode-bParam映射缓存
+     */
+    public static void buildParamCodeBParamCache() {
+        paramCodeBParamCache = new HashMap<>();
+        ServiceUtil.getParamService().list()
+                .forEach(param -> {
+                    paramCodeBParamCache.put(param.getSatelliteId() + param.getParaCode(), param);
+                });
+        log.info("========satelliteID+paramCode-bParam映射创建完毕...==========");
+    }
+
+    /**
+     * 获取遥测参数配置
+     */
+    public static BParam getBParam(Long satelliteId, String paramCode) {
+        return paramCodeBParamCache.get(satelliteId + paramCode);
     }
 
     /**
@@ -152,7 +186,7 @@ public class CacheService extends CacheUtil {
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
-        log.info("========SatelliteID-BSatellite映射创建完毕...==========");
+        log.info("========satelliteID-bSatellite映射创建完毕...==========");
     }
 
     /**
@@ -205,6 +239,25 @@ public class CacheService extends CacheUtil {
     }
 
     /**
+     * 缓存参数解析映射
+     */
+    public static void putParamProcessCache(Long paramId, String rawValue, Double paramValue, String paramValueDetail) {
+        Cache<String, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
+        /* 先判断对应参数是否存在缓存 */
+        if (rawValueParamProcessCacheMap == null) {
+            rawValueParamProcessCacheMap = Caffeine
+                    .newBuilder()
+                    .maximumSize(40000)
+                    .build();
+            paramIdCaffeineCacheMap.put(paramId, rawValueParamProcessCacheMap);
+        }
+
+        /* 将源码值与工程值映射关系置入缓存 */
+        rawValueParamProcessCacheMap.put(rawValue, new ParamProcessCache(paramValue, paramValueDetail));
+    }
+
+
+    /**
      * 获取参数解析缓存
      *
      * @param paramId  参数id
@@ -212,27 +265,10 @@ public class CacheService extends CacheUtil {
      */
     public static ParamProcessCache getParamProcessCache(Long paramId, String rawValue) {
         Cache<String, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
-        if (ObjectUtil.isNull(rawValueParamProcessCacheMap)) {
+        if (rawValueParamProcessCacheMap == null) {
             return null;
         }
         return rawValueParamProcessCacheMap.getIfPresent(rawValue);
-    }
-
-    /**
-     * 缓存参数解析映射
-     */
-    public static void putParamProcessCache(Long paramId, String rawValue, Double paramValue, String paramValueDetail) {
-        Cache<String, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
-        /* 先判断对应参数是否存在缓存 */
-        if (ObjectUtil.isNull(rawValueParamProcessCacheMap)) {
-            rawValueParamProcessCacheMap = Caffeine
-                    .newBuilder()
-                    .maximumSize(256)
-                    .build();
-            paramIdCaffeineCacheMap.put(paramId, rawValueParamProcessCacheMap);
-        }
-        /* 将源码值与工程值映射关系置入缓存 */
-        rawValueParamProcessCacheMap.put(rawValue, new ParamProcessCache(paramValue, paramValueDetail));
     }
 
     /**
@@ -315,11 +351,35 @@ public class CacheService extends CacheUtil {
     }
 
     /**
+     * 建立遥测帧正则匹配模式缓存
+     */
+    public static void buildFramePatternCache() {
+        List<BSatellite> satellites = ServiceUtil.getSatelliteService()
+                .lambdaQuery()
+                .like(BSatellite::getTelemetryParseConfig, "遥测帧正则")
+                .list();
+
+        satellites.forEach(satellite -> {
+            String frameRegex = (String) satellite.getTelemetryParseConfig("遥测帧正则", String.class);
+            Pattern pattern = Pattern.compile(frameRegex);
+            framePatternCache.put(satellite.getId(), pattern);
+        });
+        log.info("========framePatternCache映射创建完毕...==========");
+    }
+
+    /**
+     * 获取遥测帧数据模式缓存
+     */
+    public static Pattern getFramePattern(Long satelliteId) {
+        return framePatternCache.get(satelliteId);
+    }
+
+    /**
      * 建立遥测包正则匹配模式缓存
      */
     public static void buildPkgPatternCache() {
-        List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery().
-                like(BSatellite::getTelemetryParseConfig, "\"处理器类型\":\"SuSatType\"")
+        List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery()
+                .like(BSatellite::getTelemetryParseConfig, "\"处理器类型\":\"SuSatType\"")
                 .list();
 
         satellites.forEach(satellite -> {
@@ -343,7 +403,7 @@ public class CacheService extends CacheUtil {
     /**
      * 获取遥测包数据模式缓存
      */
-    public static Pattern getPkgMatcher(Long satelliteId) {
+    public static Pattern getPkgPattern(Long satelliteId) {
         return pkgPatternCache.get(satelliteId);
     }
 
@@ -359,7 +419,7 @@ public class CacheService extends CacheUtil {
                 pkgFlagPkgsMap.put(satelliteId + HexUtil.hex2Bin(pkgFlag), pkg);
             });
         });
-        log.info("========PkgFlag-Pkgs映射创建完毕...==========");
+        log.info("========pkgFlag-pkgs映射创建完毕...==========");
     }
 
     /**
@@ -380,10 +440,11 @@ public class CacheService extends CacheUtil {
                 .lambdaQuery()
                 .isNotNull(BParam::getPkgId)
                 .isNotNull(BParam::getBitStart)
+                .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
-        log.info("========PkgId-BParams映射创建完毕...==========");
+        log.info("========pkgId-bParams映射创建完毕...==========");
     }
 
     /**

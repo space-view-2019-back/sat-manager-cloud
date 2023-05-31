@@ -7,10 +7,9 @@ import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
@@ -20,9 +19,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -77,20 +76,15 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         return "30".equals(this.pkg.getPkgFlag());
     }
 
-    public static PackageSearchResult searchAll(BSatellite satellite, TelemetryParseConfig parseConfig,
+    public static PackageSearchResult searchAll(PackageSearchResult packageSearchResult,
+                                                BSatellite satellite, TelemetryParseConfig parseConfig,
                                                 SuSatTypeTelemetryFrame preFrame,
                                                 Boolean frameValid, String searchData,
                                                 Integer searchIndex)
             throws Exception {
-        PackageSearchResult packageSearchResult = new PackageSearchResult();
-        packageSearchResult.setSatellite(satellite);
-        packageSearchResult.setSatelliteId(satellite.getId());
-        packageSearchResult.setParseConfig(parseConfig);
-
-
         Long satelliteId = satellite.getId();
         int searchDataLen = searchData.length();
-        Matcher pkgMatcher = CacheService.getPkgMatcher(satelliteId).matcher(searchData);
+        Matcher pkgMatcher = CacheService.getPkgPattern(satelliteId).matcher(searchData);
         int pkcCount = -1; // 用于判断是否上帧遗留包
         while (pkgMatcher.find(searchIndex)) {
             pkcCount++;
@@ -203,7 +197,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         final Long satelliteId = this.satellite.getId();
         final int bParamsNum = params.size();
         final CountDownLatch latch = new CountDownLatch(bParamsNum);
-        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
+        List<BParamData> paramDataList = new ArrayList<>(bParamsNum);
         SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
 
         /* 遥测参数解析配置 */
@@ -212,14 +206,14 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         for (int i = 0; i < bParamsNum; i++) {
             int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            CPUBoundThreadPoolSingleton.getInstance().execute(() -> {
                 BParam param = params.get(finalI);
                 try {
                     BParamData paramData = ProtocolParam.make(this.satellite, param,
                                     ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.data,
                                     paramDataConfig)
                             .unpack();
-                    if (ObjectUtil.isNotNull(paramData)) {
+                    if (paramData != null) {
                         if (!this.delay) {
                             // 仅缓存实遥数据
                             CacheService.cacheParamData(satelliteId, param.getId(), paramData);
@@ -234,7 +228,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
             });
         }
         try {
-            latch.await();
+            latch.await(30, TimeUnit.SECONDS);
         } catch (Exception e) {
         }
         return paramDataList;
@@ -250,16 +244,12 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         String satelliteTimeMillisecondCode = (String) satellite.getTelemetryParseConfig("星时毫秒值参数代号", String.class);
         LocalDateTime baseTime = (LocalDateTime) satellite.getTelemetryParseConfig("星时基准时间", LocalDateTime.class);
 
-        /* 获取星时参数解析规则 */
-        BParam secondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeCode);
-        String second = ProtocolParam.extractRawValue(this.data, secondParam);
-        BParam millisecondParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, satelliteTimeMillisecondCode);
-        String millisecond = ProtocolParam.extractRawValue(this.data, millisecondParam);
-
         /* 计算当前星时 */
+        String second = ProtocolParam.extractRawValue(this.data, CacheService.getBParam(satelliteId, satelliteTimeCode));
+        String millisecond = ProtocolParam.extractRawValue(this.data, CacheService.getBParam(satelliteId, satelliteTimeMillisecondCode));
         LocalDateTime satelliteTime = baseTime
                 .plusSeconds(Long.parseLong(second, 16))
-                .plusNanos(Long.parseLong(millisecond, 16) * 1000000);
+                .plusNanos(HexUtil.toLongDec(millisecond, RadixEnum.HEX) * 1000000);
 
         /* 将解析出的星时置入缓存 */
         CacheService.cacheSatelliteTime(satelliteId, this.delay, satelliteTime);

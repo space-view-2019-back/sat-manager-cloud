@@ -19,7 +19,10 @@ import com.ht.cloud.enums.CheckSumDataTypeEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.impl.CacheService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CalculateUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -98,9 +101,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 提取数据 */
-        // timer.start("遥测帧提取");
+        timer.start("遥测帧提取");
         this.extract();
-        // log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
+        log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
 
         /* 数据解密及校验 */
         timer.start("遥测帧解密&CRC计算");
@@ -109,7 +112,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             // 校验不通过，抛弃
             return;
         }
-        // log.info(String.format("遥测帧解密&CRC计算:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解密&CRC计算"))));
+        log.info(String.format("遥测帧解密&CRC计算:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解密&CRC计算"))));
 
         /* 判断遥测帧连续性，并进行相应操作 */
         this.verifyContinuity();
@@ -118,7 +121,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         timer.start("遥测帧拆包");
         this.unzipFrame();
         this.unzipFrameCost = DateUtil.nano2ms(timer.interval("遥测帧拆包"));
-        // log.info(String.format("遥测帧拆包:%s ms", this.unzipFrameCost));
+        log.info(String.format("遥测帧拆包:%s ms", this.unzipFrameCost));
 
         /* 遥测包解析 */
         timer.start("遥测包解析");
@@ -134,8 +137,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 false, satelliteTime, parseConfig, null);
         List<BPackageData> customizedPackageDatas = this.produceCustomizedParamDatas(this.satellite, paramDataConfig);
         frameMessage.getPackageDataList().addAll(customizedPackageDatas);
+        log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
 
-        // log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
         /* 发送解析后数据到MQ中 */
         timer.start("发送健康判读消息计时");
         this.sendHealthCheckMessage(frameMessage);
@@ -146,8 +149,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     public void extract() {
-        String frameRegex = (String) this.satellite.getTelemetryParseConfig("遥测帧正则", String.class);
-        Matcher matcher = RegexUtil.getMatcher(frameRegex, HexUtil.hex2Bin(frame));
+        Matcher matcher = CacheService.getFramePattern(this.satelliteId).matcher(HexUtil.hex2Bin(frame));
         if (!matcher.find()) {
             throw new RuntimeException("传入数据中不存在遥测帧信息");
         }
@@ -163,8 +165,11 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public Boolean decryptAndVerify() {
         boolean isValid = true;
         /* 正式环境一般传入加扰数据，这里对未加扰数据也做兼容处理 */
+        TimeInterval timer = new TimeInterval(true);
         // 数据解扰
+        timer.start("遥测帧解扰");
         this.decrypt();
+        log.info(String.format("遥测帧解扰:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解扰"))));
         /* 判断数据是否正确 */
         if (!this.verifyCheckSum()) {// 数据不正常，说明数据可能是未加扰数据
             String temp = this.decryptedData;
@@ -182,6 +187,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     public void decrypt() {
         /* SuSatTypeTelemetry解密方法为双字节异或 */
         String xorKey = (String) this.satellite.getTelemetryParseConfig("异或码(hex)", String.class);
+        if ("09D7".equals(xorKey)) {
+            this.decryptedData = CalculateUtil.xorFor09D7(this.encryptedData);
+            return;
+        }
         this.decryptedData = CalculateUtil.xor(this.encryptedData, RadixEnum.BIN, xorKey, RadixEnum.HEX, RadixEnum.BIN);
     }
 
@@ -251,12 +260,18 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      * 遥测帧数据拆分为遥测包
      */
     public void unzipFrame() throws Exception {
-        this.packageSearchResult = SuSatTypeTelemetryPackage.searchAll(
-                this.satellite, this.parseConfig, this.preFrame
-                , this.isValid, this.allPackageData,
-                this.packageDataSearchIndex);
+        this.packageSearchResult = new SuSatTypeTelemetryPackage.PackageSearchResult();
+        this.packageSearchResult.setSatellite(satellite);
+        this.packageSearchResult.setSatelliteId(satelliteId);
+        this.packageSearchResult.setParseConfig(parseConfig);
+
         /* 将固定遥测区数据转为固定遥测包 */
         this.packageSearchResult.setFixedPackage(this.getFixedTelemetryPackage());
+
+        /* 解析搜索遥测帧数据域 */
+        this.packageSearchResult = SuSatTypeTelemetryPackage.searchAll(packageSearchResult,
+                this.satellite, this.parseConfig, this.preFrame, this.isValid, this.allPackageData,
+                this.packageDataSearchIndex);
 
         /* 设置遗留数据 */
         this.leftData = this.packageSearchResult.getLeftData();

@@ -55,6 +55,24 @@ public class CalculateUtil {
     }
 
     /**
+     * 与09D7双字节异或
+     *
+     * @param v1 异或字符串
+     */
+    public static String xorFor09D7(String v1) {
+        final int v1Len = v1.length();
+        StringBuilder result = new StringBuilder(v1Len);
+        int start = 0;
+        while (start < v1Len) {
+            int end = start + 16;
+            result.append(CacheUtil.doubleByteXor09D7ResultMap.get(v1.substring(start, end)));
+            start = end;
+        }
+
+        return result.toString();
+    }
+
+    /**
      * 计算累加校验和（获取双字节异或结果）
      *
      * @param hexData 计算内容，十六进制

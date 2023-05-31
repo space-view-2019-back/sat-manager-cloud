@@ -52,7 +52,7 @@ public class CacheService extends CacheUtil {
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
-        log.info("========SatelliteID-BSatellite映射创建完毕...==========");
+        log.info("========satelliteID-bSatellite映射创建完毕...==========");
     }
 
     /**

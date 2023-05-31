@@ -78,7 +78,8 @@ public class ProtocolParam {
      * @param packageData     遥测包数据
      * @param paramDataConfig 生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam, DataTypeEnum dataTypeEnum, String packageData, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam,
+                                     DataTypeEnum dataTypeEnum, String packageData, ParamDataConfig paramDataConfig) throws Exception {
         /* 将BCustomizedParam转换为BParam */
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
@@ -97,26 +98,24 @@ public class ProtocolParam {
      * @param param           遥测参数
      * @param paramDataConfig 生成BParamData对象的配置
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param, DataTypeEnum dataTypeEnum, String data, ParamDataConfig paramDataConfig) throws Exception {
+    public static ProtocolParam make(BSatellite satellite, BParam param,
+                                     DataTypeEnum dataTypeEnum, String data, ParamDataConfig paramDataConfig) throws Exception {
         String rawValue;
         switch (dataTypeEnum) {
             case PACKAGE_DATA:
-                /* 提取rawValue */
-                Integer bitStart = param.getBitStart();
-                Integer bitEnd = param.getBitEnd();
-                Integer rawValueHexLen = param.getRawValueHexLen();
                 try {
-                    rawValue = extractRawValue(data, bitStart, bitEnd, rawValueHexLen);
+                    /* 提取rawValue */
+                    rawValue = extractRawValue(data, param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen());
                 } catch (NumberFormatException e) {
                     // 补全报错讯息
                     throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取位置超出遥测包长度！请检查参数规则是否正确！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]",
                             satellite.getCnName(), param.getParaCode(),
-                            bitStart, bitEnd, rawValueHexLen));
+                            param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen()));
                 } catch (Exception e) {
                     // 补全报错讯息
                     throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取异常！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]，原因：[%s]",
                             satellite.getCnName(), param.getParaCode(),
-                            bitStart, bitEnd, rawValueHexLen,
+                            param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen(),
                             e.getMessage()));
                 }
                 break;
@@ -138,11 +137,8 @@ public class ProtocolParam {
 
     public BParamData unpack() throws Exception {
         /* 存在未知解析协议直接忽略，不用解析 */
-        ProcIdTypeEnum procIdType = this.param.getProcId();
-        if (ProcIdTypeEnum.UNKNOWN.equals(procIdType)) {
-            return null;
-        }
         String rawValue = this.getRawValue();
+        ProcIdTypeEnum procIdType = this.param.getProcId();
         Boolean delayFlag = paramDataConfig.getDelayFlag();
         Long paramId = param.getId();
         try {
@@ -150,10 +146,11 @@ public class ProtocolParam {
             String paramValueDetail;
             /* 先拿历史缓存 */
             ParamProcessCache paramProcessCache = CacheService.getParamProcessCache(paramId, rawValue);
-            if (ObjectUtil.isNotNull(paramProcessCache)) {
+            if (paramProcessCache != null) {
                 paramValue = paramProcessCache.getParamValue();
                 paramValueDetail = paramProcessCache.getParamValueDetail();
             } else {
+                log.info("参数{}未命中，源码值类型{}，解析方式为{}", param.getParaCode() + "_" + param.getParaName(), param.getRawValueType(), param.getProcId());
                 /* 转换源码值 */
                 rawValueDetail = getRawValueDetail(rawValue, this.param.getRawValueType(), procIdType);
                 /* 源码值解析值根据协议转换为工程值 */
@@ -162,6 +159,7 @@ public class ProtocolParam {
                 paramValueDetail = getParamValueDetail(this.param, paramValue);
                 CacheService.putParamProcessCache(paramId, rawValue, paramValue, paramValueDetail);
             }
+
             /* 构建BParamData对象 */
             TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();
             BParamData paramData = new BParamData();
@@ -453,7 +451,7 @@ public class ProtocolParam {
         if (matcher.find()) {
             /* 若存在字母，则是基准电压是其他参数的值 */
             // 获取参数代号的对应参数
-            BParam matchedParam = ServiceUtil.getCustomRedisService().getBParam(satelliteId, referenceVoltage);
+            BParam matchedParam = CacheService.getBParam(satelliteId, referenceVoltage);
             if (ObjectUtil.isNull(matchedParam)) {
                 throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]不存在！", referenceVoltage));
             }
@@ -537,7 +535,6 @@ public class ProtocolParam {
     @Setter
     @AllArgsConstructor
     public static class ParamDataConfig {
-
         /**
          * 数据延遥标识
          */

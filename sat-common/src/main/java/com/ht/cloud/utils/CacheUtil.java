@@ -23,8 +23,11 @@ public class CacheUtil {
      */
     private static Map<SingleByteXorConfig, String> singleByteXorResultMap;
 
+    public static Map<String, String> doubleByteXor09D7ResultMap;
+
     static {
         initSingleByteXorResultMap();
+        initDoubleByteXor09D7ResultMap();
     }
 
     /**
@@ -49,6 +52,17 @@ public class CacheUtil {
                 singleByteXorResultMap.put(new SingleByteXorConfig(byteHex1, byteBin2, 16), hexResult);
                 singleByteXorResultMap.put(new SingleByteXorConfig(byteHex1, byteHex2, 16), hexResult);
             }
+        }
+    }
+
+    public static void initDoubleByteXor09D7ResultMap() {
+        doubleByteXor09D7ResultMap = new HashMap<>();
+        String xorKey = "09D7";
+        long xorKeyDec = Long.parseLong(xorKey, 16);
+        for (int i = 0; i <= 65535; i++) {
+            String byteBin1 = HexUtil.toFixedLengthBinString(i, 16);
+            String binResult = HexUtil.toFixedLengthBinString(i ^ xorKeyDec, 16);
+            doubleByteXor09D7ResultMap.put(byteBin1, binResult);
         }
     }
 

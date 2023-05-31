@@ -5,13 +5,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
-import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -323,7 +320,7 @@ public class BSatellite implements Serializable {
     @SuppressWarnings(value = "unchecked")
     public void setTelemetryParseConfig(String telemetryParseConfig) {
         this.telemetryParseConfig = telemetryParseConfig;
-        if(StrUtil.isNotEmpty(telemetryParseConfig)){
+        if (StrUtil.isNotEmpty(telemetryParseConfig)) {
             this.telemetryParseConfigMap = (Map<String, String>) JacksonUtil.parseObject(telemetryParseConfig, Map.class);
         }
     }
@@ -333,8 +330,9 @@ public class BSatellite implements Serializable {
         if (ObjectUtil.isNull(value)) {
             throw new RuntimeException(String.format("卫星遥测解析配置未设置[%s]！", key));
         }
-
-        if (clazz.equals(Integer.class)) {
+        if (clazz.equals(String.class)) {
+            return value;
+        } else if (clazz.equals(Integer.class)) {
             return Integer.parseInt(value);
         } else if (clazz.equals(Long.class)) {
             return Long.parseLong(value);
