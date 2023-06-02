@@ -18,16 +18,16 @@ import java.util.List;
 public interface TDBFrameDataMapper {
     List<BFrameData> queryBySatelliteTime(
             @Param("satelliteId") Long satelliteId,
-            @Param("startTime") String startTime,
-            @Param("endTime") String endTime);
+            @Param("startTime") Long startTime,
+            @Param("endTime") Long endTime);
 
     List<BFrameData> queryByInsertTime(
             @Param("satelliteId") Long satelliteId,
             @Param("taskId") Long taskId,
-            @Param("satelliteStartTime") String startTime,
-            @Param("satelliteEndTime") String endTime,
-            @Param("insertStartTime") String insertStartTime,
-            @Param("insertEndTime") String insertEndTime);
+            @Param("satelliteStartTime") Long startTime,
+            @Param("satelliteEndTime") Long endTime,
+            @Param("insertStartTime") Long insertStartTime,
+            @Param("insertEndTime") Long insertEndTime);
 
     BFrameData queryLast(@Param("satelliteId") Long satelliteId);
 }

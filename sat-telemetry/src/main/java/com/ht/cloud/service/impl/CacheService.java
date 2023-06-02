@@ -47,6 +47,14 @@ public class CacheService extends CacheUtil {
      */
     private static Map<String, BParam> paramCodeBParamCache;
 
+
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-paramId
+     * value-BParam
+     */
+    private static Map<Long, BParam> paramIdBParamCache;
+
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
      * key - satelliteId_paramId
@@ -82,6 +90,14 @@ public class CacheService extends CacheUtil {
      * value-BPackage
      */
     private static Map<String, BPackage> pkgFlagPkgsMap;
+
+
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-pkgId
+     * value-BPackage
+     */
+    private static Map<Long, BPackage> pkgIdBPackageCache;
 
     /**
      * 遥测包对应的遥测参数缓存
@@ -152,7 +168,9 @@ public class CacheService extends CacheUtil {
         buildPkgPatternCache();
         buildFramePatternCache();
         buildPkgBParamsCache();
+        buildPkgIdBPackageCache();
         buildParamCodeBParamCache();
+        buildParamIdBParamCache();
         ready = true;
         log.info("========遥测解析微服务热点数据创建完毕==========");
     }
@@ -175,6 +193,26 @@ public class CacheService extends CacheUtil {
     public static BParam getBParam(Long satelliteId, String paramCode) {
         return paramCodeBParamCache.get(satelliteId + paramCode);
     }
+
+    /**
+     * 建立satelliteID+paramCode-bParam映射缓存
+     */
+    public static void buildParamIdBParamCache() {
+        paramIdBParamCache = ServiceUtil
+                .getParamService()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BParam::getId, e -> e));
+        log.info("========paramId-bParam映射创建完毕...==========");
+    }
+
+    /**
+     * 获取遥测参数配置
+     */
+    public static BParam getBParam(Long paramId) {
+        return paramIdBParamCache.get(paramId);
+    }
+
 
     /**
      * 建立卫星缓存
@@ -428,8 +466,28 @@ public class CacheService extends CacheUtil {
      * @param satelliteId 卫星id
      * @param pkgCode     遥测包标识
      */
-    public static BPackage getPackage(Long satelliteId, String pkgCode) {
+    public static BPackage getBPackage(Long satelliteId, String pkgCode) {
         return pkgFlagPkgsMap.get(satelliteId + pkgCode);
+    }
+
+
+    /**
+     * 建立pkgId-bPackage映射缓存
+     */
+    public static void buildPkgIdBPackageCache() {
+        pkgIdBPackageCache = ServiceUtil
+                .getPackageService()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BPackage::getId, e -> e));
+        log.info("========pkgId-bPackage映射创建完毕...==========");
+    }
+
+    /**
+     * 获取遥测包配置
+     */
+    public static BPackage getBPackage(Long pkgId) {
+        return pkgIdBPackageCache.get(pkgId);
     }
 
     /**

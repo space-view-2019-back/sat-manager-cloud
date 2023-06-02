@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.TDBPackageDataMapper">
+    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BPackageData">
+        SELECT
+        satellite_time as satelliteTimeStamp,
+        package_data,
+        delay_flag,
+        insert_time as insertTimestamp,
+        valid_flag,
+        task_id,
+        package_id,
+        satellite_id
+        FROM
+        b_package_data
+        WHERE
+        satellite_id = #{satelliteId}
+        <if test="packageIds != null">
+            AND
+            package_id IN
+            <foreach collection="packageIds" item="packageId" separator="," open="(" close=")">
+                #{packageId}
+            </foreach>
+        </if>
+        <if test="isDelay != null">
+            AND delay_flag = #{isDelay}
+        </if>
+        AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+    </select>
+
+    <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BPackageData">
+        SELECT
+        satellite_time as satelliteTimeStamp,
+        package_data,
+        delay_flag,
+        insert_time as insertTimestamp,
+        valid_flag,
+        task_id,
+        package_id,
+        satellite_id
+        FROM
+        b_package_data
+        WHERE
+        satellite_id = #{satelliteId}
+        <if test="packageIds != null">
+            AND
+            package_id IN
+            <foreach collection="packageIds" item="packageId" separator="," open="(" close=")">
+                #{packageId}
+            </foreach>
+        </if>
+        <if test="isDelay != null">
+            AND delay_flag = #{isDelay}
+        </if>
+        AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
+        AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+    </select>
+
+</mapper>

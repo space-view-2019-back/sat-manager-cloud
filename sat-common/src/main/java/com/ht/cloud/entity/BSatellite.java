@@ -298,7 +298,6 @@ public class BSatellite implements Serializable {
     @TableField(exist = false)
     private Boolean isSatelliteInfoReminder;
 
-
     /**
      * 是否输出辅助文件
      */

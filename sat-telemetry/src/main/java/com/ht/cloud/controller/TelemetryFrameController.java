@@ -15,6 +15,7 @@ import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.impl.CacheService;
@@ -72,12 +73,12 @@ public class TelemetryFrameController {
      * @param searchTimeRange 查询时间范围
      */
     @RequestMapping("/query")
-    public CommonResponse<? extends Object> queryFrameQualityData(Long satelliteId, Integer timeType
+    public CommonResponse<? extends Object> queryFrameQualityData(Long satelliteId, TimeTypeEnum timeType
             , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
         if (satelliteId == null) {
             return CommonResponse.error("传入的satelliteId为空！");
         }
-        if (!Arrays.asList(1, 2).contains(timeType)) {
+        if (timeType != TimeTypeEnum.SATELLITE_TIME || timeType != TimeTypeEnum.INSERT_TIME) {
             return CommonResponse.error("传入的TimeType值需为 1-星上时间 或 2-插入时间！");
         }
         if (searchTimeRange.length != 2) {
@@ -109,7 +110,7 @@ public class TelemetryFrameController {
         LocalDateTime queryStartTime = ObjectUtil.isEmpty(actualStartTime) ? plan.getScheduledStartTime().minusMinutes(5) : actualStartTime;
         LocalDateTime actualEndTime = plan.getActualEndTime();
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-        List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), plan.getId(), 2, queryStartTime, queryEndTime);
+        List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), plan.getId(), TimeTypeEnum.INSERT_TIME, queryStartTime, queryEndTime);
 
         Long totalCount = (long) frameDataList.size();
         Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime, queryEndTime, ChronoUnit.SECONDS));
@@ -169,7 +170,7 @@ public class TelemetryFrameController {
             LocalDateTime actualEndTime = plan.getActualEndTime();
             boolean passing = ObjectUtil.isEmpty(actualEndTime);
             LocalDateTime queryEndTime = passing ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-            frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), 2, actualStartTime, queryEndTime);
+            frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, actualStartTime, queryEndTime);
             if (!passing && CollectionUtil.isNotEmpty(frameDataList)) {
                 // 如果过境完毕，将查询出的数据存入Redis缓存中，作为热点数据
                 redisService.lPushAll(frameDataRedisKey, 1800L, frameDataList.stream().map(JacksonUtil::toJsonString).toArray());
@@ -370,7 +371,7 @@ public class TelemetryFrameController {
         LocalDateTime queryEndTime = ObjectUtil.isNull(actualEndTime) ? plan.getScheduledEndTime() : actualEndTime;
         Long satelliteId = plan.getSatelliteId();
         List<BFrameData> frameDataList =
-                this.tdFrameDataService.query(satelliteId, plan.getId(), 2, queryStartTime, queryEndTime)
+                this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, queryStartTime, queryEndTime)
                         .stream()
                         .filter(e -> telemetryPlanId.equals(e.getTaskId()))
                         .sorted(Comparator.comparing(BFrameData::getInsertTime))

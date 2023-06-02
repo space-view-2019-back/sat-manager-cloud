@@ -1,5 +1,7 @@
 package com.ht.cloud;
 
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.utils.CalculateUtil;
 import com.ht.cloud.utils.HexUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.openjdk.jmh.annotations.*;
@@ -8,8 +10,6 @@ import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.concurrent.TimeUnit;
 
 @Fork(1)
@@ -22,33 +22,17 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class BenchmarkTest {
     String frame = "1ACFFC1D86D50735B405035417E0C200000019E0C200000005000010C005003B05A700400040EC2100000000FF0000002020A0A0A0200000200000000000000000660000000000000000000000E0209F9F9F9F9F9F9F9FA0000000000020C0050012000807410100000000211000000000D109096C0013C002004E09030930029600250029088A000C08A608B00660066608AA000A0228000A000A000A010400F400030003049F000E000B000B02CF000300030003000007050019002400030003000300900600002E000023C0020013000B07FE010000000000000000000000000000000004C00200320000000000000000000000000000000E000B200000000000007E020000000000000006000000000000000000000000007800000019C004000F000000000000000000000000000020000018C004000F00001000000000000000000000002000AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA064";
-    String xorKey = "1ACF";
     String bin = HexUtil.hex2Bin(frame);
-    // String bin = "1011001010011001011001110100010001100010000011011110110100110011";
-
-    double paramValue = 12.3456789;
+    String xorKey = "09D7";
 
     @Benchmark
     public void test1() {
-        BigDecimal bigDecimal = new BigDecimal(paramValue);
-        bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-    }
-
-    public static BigDecimal decimal = new BigDecimal(0);
-
-    static {
-        decimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
+        CalculateUtil.xor(bin, RadixEnum.BIN, xorKey, RadixEnum.HEX, RadixEnum.BIN);
     }
 
     @Benchmark
     public void test2() {
-        String.valueOf((Math.round(paramValue * Math.pow(10, 4)) / Math.pow(10, 4)));
-
-    }
-
-    @Benchmark
-    public void test3() {
-        double result = Math.round(paramValue * Math.pow(10, 4)) / Math.pow(10, 4);
+        CalculateUtil.xorFor09D7(bin);
     }
 
     public static void main(String[] args) throws Exception {

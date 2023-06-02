@@ -290,6 +290,13 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return nano * 1.0 / 1000000;
     }
 
+    /**
+     * 将LocalDateTime转UnixTimestamp
+     */
+    public static Long getUnixTime(LocalDateTime dateTime) {
+        return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
+    }
+
     public static void main(String[] args) {
         LocalDateTime start = toLocalDateTime("2022-04-15 06:12:34");
         LocalDateTime end = toLocalDateTime("2022-04-30 07:56:12");

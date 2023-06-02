@@ -107,15 +107,16 @@ public class BPackageData implements Serializable {
     private Timestamp satelliteTimestamp;
 
     /**
-     * 包下面解析出来的数据
-     */
-    @TableField(exist = false)
-    private List<BParamData> paramDataList;
-    /**
      * TD查询出数据的中转插入时间
      */
     @TableField(exist = false)
     private Timestamp insertTimestamp;
+
+    /**
+     * 包下面解析出来的数据
+     */
+    @TableField(exist = false)
+    private List<BParamData> paramDataList;
 
     public void setSatelliteTime(LocalDateTime satelliteTime) {
         this.satelliteTime = satelliteTime;

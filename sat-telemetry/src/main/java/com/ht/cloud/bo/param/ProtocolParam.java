@@ -14,7 +14,6 @@ import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -79,7 +78,8 @@ public class ProtocolParam {
      * @param paramDataConfig 生成BParamData对象的配置
      */
     public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam,
-                                     DataTypeEnum dataTypeEnum, String packageData, ParamDataConfig paramDataConfig) throws Exception {
+                                     DataTypeEnum dataTypeEnum, String packageData,
+                                     ParamDataConfig paramDataConfig) throws Exception {
         /* 将BCustomizedParam转换为BParam */
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
@@ -99,7 +99,8 @@ public class ProtocolParam {
      * @param paramDataConfig 生成BParamData对象的配置
      */
     public static ProtocolParam make(BSatellite satellite, BParam param,
-                                     DataTypeEnum dataTypeEnum, String data, ParamDataConfig paramDataConfig) throws Exception {
+                                     DataTypeEnum dataTypeEnum, String data,
+                                     ParamDataConfig paramDataConfig) throws Exception {
         String rawValue;
         switch (dataTypeEnum) {
             case PACKAGE_DATA:
@@ -135,11 +136,66 @@ public class ProtocolParam {
         return protocolParam;
     }
 
+    /**
+     * 构建根据解析协议解析的遥测参数对象，配合以下函数使用
+     * unpack(Long taskId, Boolean delayFlag, String rawValue,LocalDateTime satelliteTime, LocalDateTime insertTime,SaveDataSource saveDataSource)
+     *
+     * @param satellite 对应卫星
+     * @param param     遥测参数
+     */
+    public static ProtocolParam make(BSatellite satellite, BParam param) {
+        /* 构造ProtocolParam */
+        ProtocolParam protocolParam = new ProtocolParam();
+        protocolParam.setParam(param);
+        protocolParam.setSatellite(satellite);
+        return protocolParam;
+    }
+
+    /**
+     * 提取遥测包中指定参数源码值
+     */
+    public static String extractRawValue(BSatellite satellite, BParam param, DataTypeEnum dataTypeEnum, String data) {
+        String rawValue;
+        switch (dataTypeEnum) {
+            case PACKAGE_DATA:
+                try {
+                    /* 提取rawValue */
+                    rawValue = extractRawValue(data, param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen());
+                } catch (NumberFormatException e) {
+                    // 补全报错讯息
+                    throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取位置超出遥测包长度！请检查参数规则是否正确！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]",
+                            satellite.getCnName(), param.getParaCode(),
+                            param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen()));
+                } catch (Exception e) {
+                    // 补全报错讯息
+                    throw new RuntimeException(String.format("卫星[%s]参数[%s]源码值提取异常！bitStart：[%s],bitEnd：[%s]，rawValueHexLen：[%s]，原因：[%s]",
+                            satellite.getCnName(), param.getParaCode(),
+                            param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen(),
+                            e.getMessage()));
+                }
+                break;
+            case RAW_VALUE:
+                rawValue = data;
+                break;
+            default:
+                throw new RuntimeException("传入数据类型错误！");
+        }
+        return rawValue;
+    }
+
     public BParamData unpack() throws Exception {
+        return unpack(paramDataConfig.getTaskId(),
+                paramDataConfig.getDelayFlag(), this.getRawValue(),
+                paramDataConfig.getSatelliteTime(), paramDataConfig.getInsertTime(),
+                paramDataConfig.getSaveDataSource());
+    }
+
+    public BParamData unpack(Long taskId, Boolean delayFlag, String rawValue,
+                             LocalDateTime satelliteTime, LocalDateTime insertTime,
+                             SaveDataSource saveDataSource
+    ) throws Exception {
         /* 存在未知解析协议直接忽略，不用解析 */
-        String rawValue = this.getRawValue();
         ProcIdTypeEnum procIdType = this.param.getProcId();
-        Boolean delayFlag = paramDataConfig.getDelayFlag();
         Long paramId = param.getId();
         try {
             Double rawValueDetail, paramValue;
@@ -161,19 +217,18 @@ public class ProtocolParam {
             }
 
             /* 构建BParamData对象 */
-            TelemetryParseConfig parseConfig = paramDataConfig.getParseConfig();
             BParamData paramData = new BParamData();
             paramData.setRawValue(rawValue);
             paramData.setParamValue(paramValue);
             paramData.setParamValueDetail(paramValueDetail);
             paramData.setDelayFlag(delayFlag);
-            paramData.setSatelliteTime(paramDataConfig.getSatelliteTime());
-            paramData.setInsertTime(parseConfig.getFrameInsertTime());
+            paramData.setSatelliteTime(satelliteTime);
+            paramData.setInsertTime(insertTime);
             paramData.setParamId(this.param.getId());
             paramData.setParaCode(this.param.getParaCode());
             paramData.setSatelliteId(this.satellite.getId());
-            paramData.setTaskId(parseConfig.getTelemetryPlanId());
-            paramData.setSaveDataSource(paramDataConfig.getSaveDataSource());
+            paramData.setTaskId(taskId);
+            paramData.setSaveDataSource(saveDataSource);
             return paramData;
         } catch (Exception e) {
             String cnName = this.satellite.getCnName();
@@ -536,19 +591,24 @@ public class ProtocolParam {
     @AllArgsConstructor
     public static class ParamDataConfig {
         /**
+         * 任务id
+         */
+        private Long taskId;
+
+        /**
          * 数据延遥标识
          */
         private Boolean delayFlag;
 
         /**
-         * 星时
+         * 星上时间
          */
         private LocalDateTime satelliteTime;
 
         /**
-         * 遥测解析配置
+         * 插入时间
          */
-        private TelemetryParseConfig parseConfig;
+        private LocalDateTime insertTime;
 
         /**
          * 入库数据源

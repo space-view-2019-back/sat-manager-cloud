@@ -134,7 +134,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         /* 生成自定义参数（全为实时遥测） */
         timer.start("自定义参数解析计时");
         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                false, satelliteTime, parseConfig, null);
+                this.parseConfig.getTelemetryPlanId(),
+                false, satelliteTime, this.parseConfig.getFrameInsertTime(),
+                null);
         List<BPackageData> customizedPackageDatas = this.produceCustomizedParamDatas(this.satellite, paramDataConfig);
         frameMessage.getPackageDataList().addAll(customizedPackageDatas);
         log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
@@ -269,7 +271,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         this.packageSearchResult.setFixedPackage(this.getFixedTelemetryPackage());
 
         /* 解析搜索遥测帧数据域 */
-        this.packageSearchResult = SuSatTypeTelemetryPackage.searchAll(packageSearchResult,
+        SuSatTypeTelemetryPackage.searchAll(
+                this.packageSearchResult,
                 this.satellite, this.parseConfig, this.preFrame, this.isValid, this.allPackageData,
                 this.packageDataSearchIndex);
 
@@ -285,9 +288,10 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      */
     private SuSatTypeTelemetryPackage getFixedTelemetryPackage() {
         /* 获取对应星固定遥测包的包代号 */
-        return new SuSatTypeTelemetryPackage(this.satellite, this.parseConfig,
-                CacheService.getPackage(satelliteId, "00110000"),
-                false, this.isValid, this.fixedPackageData);
+        return new SuSatTypeTelemetryPackage(this.satellite,
+                this.parseConfig.getTelemetryPlanId(), this.parseConfig.getFrameInsertTime(),
+                CacheService.getBPackage(satelliteId, "00110000"),
+                false, this.isValid, true, this.fixedPackageData);
     }
 
     /**

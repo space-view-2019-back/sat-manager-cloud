@@ -1,17 +1,14 @@
 package com.ht.cloud.utils;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
-
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.PageDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -59,43 +56,46 @@ public class CommonUtil {
         }
         return true;
     }
-    
+
     /**
      * 根据子类型获取对应的参数值
+     *
      * @param options
      * @param subTypeEnum
      * @return
      */
-    public static String getOptionVal(List<TaskDataHandleTypeDTO> options,TaskDataSubTypeEnum subTypeEnum) {
-        for(TaskDataHandleTypeDTO option:options) {
-            if(CollectionUtil.isNotEmpty(option.getOptions())) {
-               String ret =  getOptionVal(option.getOptions(), subTypeEnum);
-               if(null != ret) {
-                   return ret;
-               }
+    public static String getOptionVal(List<TaskDataHandleTypeDTO> options, TaskDataSubTypeEnum subTypeEnum) {
+        for (TaskDataHandleTypeDTO option : options) {
+            if (CollectionUtil.isNotEmpty(option.getOptions())) {
+                String ret = getOptionVal(option.getOptions(), subTypeEnum);
+                if (null != ret) {
+                    return ret;
+                }
             }
-            if(subTypeEnum.getSubType().equals(option.getHandleType())) {
+            if (subTypeEnum.getSubType().equals(option.getHandleType())) {
                 return option.getSelected().get(0).toString();
             }
         }
         return null;
     }
+
     /**
      * 根据渠道返回处理类型
+     *
      * @param options
      * @param channel
      * @return
      */
-    public static int getTaskDataHandleType(List<TaskDataHandleTypeDTO> options,String channel) {
-        for(TaskDataTypeEnum checkEnum:TaskDataTypeEnum.values()) {
-            TaskDataHandleTypeDTO  option = getTaskDataHandleType(options, checkEnum.getType());
-            if(!TaskDataTypeEnum.IMAGING_TASK_FILE.equals(checkEnum)) {
-                if(null != option && channel.equals(option.getChannel())) {
+    public static int getTaskDataHandleType(List<TaskDataHandleTypeDTO> options, String channel) {
+        for (TaskDataTypeEnum checkEnum : TaskDataTypeEnum.values()) {
+            TaskDataHandleTypeDTO option = getTaskDataHandleType(options, checkEnum.getType());
+            if (!TaskDataTypeEnum.IMAGING_TASK_FILE.equals(checkEnum)) {
+                if (null != option && channel.equals(option.getChannel())) {
                     return checkEnum.getType();
                 }
-            }else {
-                for(TaskDataHandleTypeDTO subOption:option.getOptions().get(0).getOptions()) {
-                    if(channel.equals(subOption.getValue())) {
+            } else {
+                for (TaskDataHandleTypeDTO subOption : option.getOptions().get(0).getOptions()) {
+                    if (channel.equals(subOption.getValue())) {
                         return option.getHandleType();
                     }
                 }
@@ -103,37 +103,34 @@ public class CommonUtil {
         }
         return 0;
     }
-    
+
     /**
      * 根据处理类型返回配置信息
+     *
      * @param options
      * @param handleType
      * @return
      */
-    public static TaskDataHandleTypeDTO getTaskDataHandleType(List<TaskDataHandleTypeDTO> options,Integer handleType) {
-        for(TaskDataHandleTypeDTO option:options) {
-            if(option.getHandleType().equals(handleType)) {
+    public static TaskDataHandleTypeDTO getTaskDataHandleType(List<TaskDataHandleTypeDTO> options, Integer handleType) {
+        for (TaskDataHandleTypeDTO option : options) {
+            if (option.getHandleType().equals(handleType)) {
                 return option;
             }
         }
         return null;
     }
 
-    public static long getUnixTime(LocalDateTime dateTime){
-        return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
-    }
-
-    public static <T> PageDTO<T>  calcPageLimit(PageDTO pageDTO){
-        if(pageDTO.getCurrentPage() < 1){
+    public static <T> PageDTO<T> calcPageLimit(PageDTO pageDTO) {
+        if (pageDTO.getCurrentPage() < 1) {
             pageDTO.setCurrentPage(1);
         }
-        if(pageDTO.getPageSize() < 1000){
+        if (pageDTO.getPageSize() < 1000) {
             pageDTO.setPageSize(1000);
         }
         PageDTO retPage = new PageDTO<>();
-        pageDTO.setLimitSql(String.format(SystemGlobalConstant.LAST_FMT,pageDTO.getPageSize(),(pageDTO.getCurrentPage()-1)*pageDTO.getPageSize()));
-        BeanUtil.copyProperties(pageDTO,retPage);
+        pageDTO.setLimitSql(String.format(SystemGlobalConstant.LAST_FMT, pageDTO.getPageSize(), (pageDTO.getCurrentPage() - 1) * pageDTO.getPageSize()));
+        BeanUtil.copyProperties(pageDTO, retPage);
         return retPage;
     }
-    
+
 }

@@ -22,17 +22,17 @@ public interface TDBParamDataMapper {
             @Param("satelliteId") Long satelliteId,
             @Param("paramIds") Long[] paramIds,
             @Param("isDelay") Boolean isDelay,
-            @Param("satelliteStartTime") String startTime,
-            @Param("satelliteEndTime") String endTime);
+            @Param("satelliteStartTime") Long startTime,
+            @Param("satelliteEndTime") Long endTime);
 
     List<BParamData> queryByInsertTime(
             @Param("satelliteId") Long satelliteId,
             @Param("paramIds") Long[] paramIds,
             @Param("isDelay") Boolean isDelay,
-            @Param("satelliteStartTime") String startTime,
-            @Param("satelliteEndTime") String endTime,
-            @Param("insertStartTime") String insertStartTime,
-            @Param("insertEndTime") String insertEndTime);
+            @Param("satelliteStartTime") Long startTime,
+            @Param("satelliteEndTime") Long endTime,
+            @Param("insertStartTime") Long insertStartTime,
+            @Param("insertEndTime") Long insertEndTime);
 
     BParamData getLast(@Param("satelliteId") Long satelliteId, @Param("paramId") Long paramId);
 

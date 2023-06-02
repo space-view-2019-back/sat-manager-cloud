@@ -6,14 +6,13 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlayBackConfig;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.SaveDataSource;
+import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -68,6 +67,9 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private ITDBParamDataService tdBParamDataService;
+
+    @Autowired
+    private ITDBPackageDataService tdBPackageDataService;
 
     @Autowired
     private ITDBFrameDataService tdFrameDataService;
@@ -190,41 +192,6 @@ public class SatTelemetryApplicationTests {
     }
 
     @Test
-    public void testUnpackParam() throws Exception {
-        Long satelliteId = 15L;
-        BSatellite satellite = satelliteService.getById(satelliteId);
-        BParam param = paramService.lambdaQuery()
-                .eq(BParam::getSatelliteId, satelliteId)
-                .eq(BParam::getParaCode, "AD052")
-                .one();
-
-        TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(1L, LocalDateTime.now(), false, false, true, false);
-        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                false, LocalDateTime.now(), telemetryParseConfig,
-                SaveDataSource.POSTGRE_SQL
-        );
-
-        ProtocolParam protocolParam = ProtocolParam.make(satellite, param, ProtocolParam.DataTypeEnum.RAW_VALUE, "B5", paramDataConfig);
-        BParamData paramData = protocolParam.unpack();
-        System.out.println();
-
-    }
-
-    @Test
-    public void testUnpackFrame() {
-        Long satelliteId = 2L;
-        String frame = "1ACFFC1D8775146652C103712D183EC004057B003C4B8449518B6F09D240D7E1D61ED7F0D709D7094709D609CE099539DFC6984E18C6D709F8F6D709D709D709D709D709D709D709D709D7692809DB05D709C7FAAC099272D709D639288F3B40D6218049548B4C09D24CD7E1D5C7D7F0D709D7094709D609CE099626DAC6984E18C6D709F8F6D709D709D709D709D709D709D709D709D76D2809C505D709C3F06A09560DDF1D0D029EEF2833D67B2874D5D519F7FE46D709D70928F628F4D730D70A8FCF18463D9490EDD709D709D706310EC6E9283A256471A95C24310EC6E2283A2561D709D709D709D709D7A780513358262A52095713D709D709D719D9A12CF2DA09DB2ED718EB14DD03D779A779A7A8BE820700996D9DD13ED0415ED9694AC6D4F75509DDF07809C819D708C48DD708D7E4D76D9A60844B4B50E9A2D387518E4DA6B6479309247C6809D5DCC309D18FF405D708EF9BD30B0189D70FA92FDB09D6ADD70DE7FCD709DC1DB11D910B9722CF171709DE0DC7FCD7099209D709D638284036C7D68B8449518B6F09D240D7E1D60ED7F0D709D7094709D609CE099739DDC6984E1846D709F8F6D709D709D709D709D709D709D709D709D7692809D005D70DD3D35709560DDD79FB59636DD7ACD67E287ED59919F5FE46039A73F2910FCB50039273F19103CB5AD70B28F7D704D5BBD70FD709D719D30BB8F79979";
-        TcpDataMessage message = new TcpDataMessage(satelliteId, frame, new TelemetryParseConfig(1L, LocalDateTime.now()));
-        try {
-            message.getParseConfig().setHealthCheck(false);
-            TelemetryFrameFactory.makeTelemetryFrame(message).unpack();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-
-    @Test
     public void repackageToAlnesFrame() {
         telemetryFrameController.repackageToAlnesFrame(14L, new String[]{"50120015012C81CDF0E6363E0105008100B7000E80"});
     }
@@ -264,19 +231,6 @@ public class SatTelemetryApplicationTests {
         // Double aDouble = AviatorUtil.executeDouble(1L, "$.param('xs012')");
         Double aDouble = AviatorUtil.executeDouble(1L, "$.isIn('xs012',seq.array(java.lang.Long,2,3,4,5))");
         System.out.println();
-    }
-
-    @Test
-    public void overwriteTdData() {
-        LocalDateTime startTime = DateUtil.toLocalDateTime("2022-02-14 00:00:00");
-        LocalDateTime endTime = LocalDateTime.now().plusHours(8);
-        List<BParamData> dataList = tdBParamDataService.query(1L, null, 2, 1, startTime, endTime);
-        List<String> paramDataListJsonToSave = new ArrayList<>();
-        for (BParamData paramData : dataList) {
-            paramDataListJsonToSave.add(JacksonUtil.toJsonString(paramData));
-        }
-        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataListJsonToSave.toArray());
-        // System.out.println(paramDataListJsonToSave);
     }
 
     @Test
@@ -328,51 +282,51 @@ public class SatTelemetryApplicationTests {
         config.setFilePath("E:\\canTelemetryFrame_1612657622295646208_20230110110700_01.dat");
         config.setParseConfig(parseConfig);
         config.setInterval(0);
-        telemetryFrameController.playBackByDat(config);
+        for (int i = 0; i < 20; i++) {
+            telemetryFrameController.playBackByDat(config);
+        }
         JacksonUtil.toJsonString(config);
     }
 
     @Test
     public void testQuery() {
-        TimeInterval timer = DateUtil.timer();
-        Long[] paramIds = {1401213470677925888L, 1401213384988295168L, 1401213411735371776L, 1401213431540875264L, 1401213387643289600L, 1401213496879742976L, 1401213526567026688L, 1401213410552578048L, 1401213459126812672L, 1401213501401202688L};
-        LocalDateTime start = DateUtil.toLocalDateTime("2022-02-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2022-04-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        List<BParamData> dataList = tdBParamDataService.query(9L, paramIds, 1, 1, start, end);
-        // log.info(dataList.toString());
-        log.info("参数查询耗时:{}", timer.intervalMs());
+        for (int i = 0; i < 100; i++) {
+            TimeInterval timer = DateUtil.timer(true);
+            Long[] paramIds = {1608343082174038034L};
+            LocalDateTime start = DateUtil.toLocalDateTime("2023-05-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+            LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
+            List<BParamData> dataList = tdBParamDataService.queryFromPackage(
+                    18L, paramIds,
+                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
+                    start, end, 1);
+            log.info("参数查询耗时:{}ms", DateUtil.nano2ms(timer.interval()));
+        }
+    }
 
-        // paramDataController.queryLatest(1L, new String[]{"ZB209"});
+    @Test
+    public void testQueryPackage() {
+        TimeInterval timer = DateUtil.timer(true);
+        Long[] packageIds = {1626439459410870281L};
+        LocalDateTime start = DateUtil.toLocalDateTime("2023-05-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
+        List<BPackageData> dataList = tdBPackageDataService.fastQuery(
+                18L, packageIds,
+                TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
+                start, end, 24);
+        log.info("遥测包查询耗时:{}ms", DateUtil.nano2ms(timer.interval()));
     }
 
     @Test
     public void testQueryFrame() {
         LocalDateTime start = DateUtil.toLocalDateTime("2021-10-14 19:03:53", "yyyy-MM-dd HH:mm:ss");
         LocalDateTime end = DateUtil.toLocalDateTime("2021-10-15 19:03:53", "yyyy-MM-dd HH:mm:ss");
-        List<BFrameData> query = tdFrameDataService.query(8L, null, 2, start, end);
+        List<BFrameData> query = tdFrameDataService.query(8L, null, TimeTypeEnum.INSERT_TIME, start, end);
         log.info(query.toString());
     }
 
     @Test
     public void testMigratePlanData() {
         CommonResponse<?> commonResponse = paramDataController.migrateParamData(1L, 1402206295516868610L);
-    }
-
-    @Test
-    public void testQueryData() {
-        LocalDateTime start = DateUtil.toLocalDateTime("2022-04-12 20:55:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2022-04-12 21:00:00", "yyyy-MM-dd HH:mm:ss");
-        ParamDataController.QueryCondition condition = new ParamDataController.QueryCondition();
-        condition.setParamIds(new Long[]{1447495176380530706L, -1L});
-        condition.setParamType(2);
-        condition.setTimeType(1);
-        condition.setSatelliteId(8L);
-        condition.setShowInstructionInfo(true);
-        condition.setSearchTimeRange(new LocalDateTime[]{start, end});
-
-        CommonResponse<?> commonResponse = this.paramDataController.queryForTable(condition);
-
-        log.info(commonResponse.toString());
     }
 
     @Test

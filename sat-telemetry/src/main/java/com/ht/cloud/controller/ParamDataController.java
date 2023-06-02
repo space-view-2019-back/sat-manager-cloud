@@ -20,7 +20,9 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.ParamReportQueryDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.SaveDataSource;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.DateUtil;
@@ -173,8 +175,8 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         Long satelliteId = queryCondition.getSatelliteId();
-        Integer paramType = queryCondition.getParamType();
-        Integer timeType = queryCondition.getTimeType();
+        DelayFlagEnum paramType = queryCondition.getParamType();
+        TimeTypeEnum timeType = queryCondition.getTimeType();
         List<BParamData> paramDatas = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 根据星时与参数名去重 */
@@ -213,26 +215,13 @@ public class ParamDataController {
         }
         /* 历史数据查询 */
         Long satelliteId = queryCondition.getSatelliteId();
-        Integer paramType = queryCondition.getParamType();
-        Integer timeType = queryCondition.getTimeType();
+        DelayFlagEnum paramType = queryCondition.getParamType();
+        TimeTypeEnum timeType = queryCondition.getTimeType();
         Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
         Boolean accurateSatelliteTime = queryCondition.getAccurateSatelliteTime();
         List<Map<String, Object>> result = new ArrayList<>();
-        List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
-        if (timeType == 1) {
-            /* 根据星时与参数名去重 */
-            List<BParamData> distinctParamDatas = new ArrayList<>();
-            paramDatas.stream()
-                    .filter(distinctByKey(o -> {
-                        String distinctKey = o.getParamId() + "_";
-                        if (accurateSatelliteTime) {
-                            return distinctKey + DateUtil.formatAccurately(o.getSatelliteTime());
-                        }
-                        return distinctKey + DateUtil.formatByDefault(o.getSatelliteTime());
-                    }))
-                    .forEach(distinctParamDatas::add);
-            paramDatas = distinctParamDatas;
-
+        List<BParamData> paramDatas = tdParamDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1], 1);
+        if (timeType == TimeTypeEnum.SATELLITE_TIME) {
             /* 获取指令日志信息 */
             if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
                 LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
@@ -307,14 +296,7 @@ public class ParamDataController {
                 result.add(tempMap);
             });
 
-        } else if (timeType == 2) {
-            /* 根据插入时间与参数名去重 */
-            List<BParamData> distinctParamDatas = new ArrayList<>();
-            paramDatas.stream()
-                    .filter(distinctByKey(o -> o.getParamId() + "_" + DateUtil.formatByDefault(o.getInsertTime())))
-                    .forEach(distinctParamDatas::add);
-            paramDatas = distinctParamDatas;
-
+        } else if (timeType == TimeTypeEnum.INSERT_TIME) {
             /* 获取指令日志信息 */
             if (showInstructionInfo && CollectionUtil.isNotEmpty(paramDatas)) {
                 LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
@@ -395,8 +377,8 @@ public class ParamDataController {
 
         /* 获取导出配置 */
         Long satelliteId = queryCondition.getSatelliteId();
-        Integer paramType = queryCondition.getParamType();
-        Integer timeType = queryCondition.getTimeType();
+        DelayFlagEnum paramType = queryCondition.getParamType();
+        TimeTypeEnum timeType = queryCondition.getTimeType();
         Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
         Boolean accurateSatelliteTime = queryCondition.getAccurateSatelliteTime();
 
@@ -428,7 +410,7 @@ public class ParamDataController {
         List<Long> paramIdList = new ArrayList<>(Arrays.asList(paramIds));
         List<String> headerRow = new ArrayList<>();
         headerRow.add("序号");
-        headerRow.add(timeType == 1 ? "星上时间" : "插入时间");
+        headerRow.add(timeType == TimeTypeEnum.SATELLITE_TIME ? "星上时间" : "插入时间");
         for (Long paraId : paramIds) {
             BParam param = idBParamMap.get(paraId);
             if (showRawValue) {
@@ -440,8 +422,8 @@ public class ParamDataController {
             if (showParamValueDetail) {
                 headerRow.add(String.format("%s_%s(工程值详情)", param.getParaCode(), param.getParaName()));
             }
-            if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
-                headerRow.add(String.format("%s_%s", param.getParaCode(), timeType == 1 ? "插入时间" : "星上时间"));
+            if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime) || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
+                headerRow.add(String.format("%s_%s", param.getParaCode(), timeType == TimeTypeEnum.SATELLITE_TIME ? "插入时间" : "星上时间"));
             }
         }
         if (showInstructionInfo) {
@@ -480,7 +462,7 @@ public class ParamDataController {
 
             List<BParamData> paramDatas = paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimes[0], searchTimes[1]);
 
-            if (timeType == 1) {
+            if (timeType == TimeTypeEnum.SATELLITE_TIME) {
                 /* 根据星时与参数名去重 */
                 List<BParamData> distinctParamDatas = new ArrayList<>();
                 paramDatas.stream()
@@ -569,7 +551,7 @@ public class ParamDataController {
                     result.add(tempMap);
                 });
 
-            } else if (timeType == 2) {
+            } else if (timeType == TimeTypeEnum.INSERT_TIME) {
                 /* 根据插入时间与参数名去重 */
                 List<BParamData> distinctParamDatas = new ArrayList<>();
                 paramDatas.stream()
@@ -641,7 +623,7 @@ public class ParamDataController {
             result.forEach(detail -> {
                 List<String> row = new ArrayList<>();
                 row.add(String.valueOf(excelDataIndex.getAndIncrement())); // 数据序号
-                row.add(timeType == 1 ? detail.get("satelliteTime").toString() : detail.get("insertTime").toString()); // 星时/插入时间
+                row.add(timeType == TimeTypeEnum.SATELLITE_TIME ? detail.get("satelliteTime").toString() : detail.get("insertTime").toString()); // 星时/插入时间
                 for (Long paramId : paramIdList) {
                     BParamData paramData = (BParamData) detail.get(paramId.toString());
                     /* 指令日志信息 */
@@ -665,7 +647,8 @@ public class ParamDataController {
                             if (showParamValueDetail) {
                                 row.add("");
                             }
-                            if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
+                            if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime)
+                                    || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
                                 row.add("");
                             }
                             continue;
@@ -688,8 +671,9 @@ public class ParamDataController {
                         if (showParamValueDetail) {
                             row.add(paramData.getParamValueDetail());
                         }
-                        if ((timeType == 1 && showInsertTime) || (timeType == 2 && showSatelliteTime)) {
-                            row.add(timeType == 1 ? DateUtil.format(paramData.getInsertTime(), "yyyy-MM-dd HH:mm:ss.SSS") : DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                        if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime)
+                                || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
+                            row.add(timeType == TimeTypeEnum.SATELLITE_TIME ? DateUtil.format(paramData.getInsertTime(), "yyyy-MM-dd HH:mm:ss.SSS") : DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"));
                         }
                     }
                 }
@@ -754,15 +738,13 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         Long satelliteId = queryCondition.getSatelliteId();
-        Integer paramType = queryCondition.getParamType();
-        Integer timeType = queryCondition.getTimeType();
-        List<BParamData> paramDatas = this.paramDataService.combineQuery(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
-
-        /* 根据星时与参数名去重 */
-        List<BParamData> distinctParamDatas = new ArrayList<>();
-        paramDatas.stream()
-                .filter(distinctByKey(o -> o.getParamId() + "_" + o.getSatelliteTime()))
-                .forEach(distinctParamDatas::add);
+        DelayFlagEnum paramType = queryCondition.getParamType();
+        TimeTypeEnum timeType = queryCondition.getTimeType();
+        List<BParamData> paramDatas = this.tdParamDataService.
+                queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1], 1)
+                .stream()
+                .sorted(Comparator.comparing(BParamData::getSatelliteTime))
+                .collect(Collectors.toList());
 
         /* 处理为前端Table显示专用格式
          *  {
@@ -771,7 +753,7 @@ public class ParamDataController {
          *  }
          *  */
         Map<String, List<Object[]>> paramIdDataMap = new HashMap<>();
-        distinctParamDatas.forEach(paramData -> {
+        paramDatas.forEach(paramData -> {
             String paramId = paramData.getParamId().toString();
             paramIdDataMap.computeIfAbsent(paramId, k -> new ArrayList<>());
             paramIdDataMap.get(paramId).add(new Object[]{paramData.getSatelliteTime(), paramData.getParamValue(), paramData.getParamValueDetail()});
@@ -892,7 +874,8 @@ public class ParamDataController {
                 /* 生成遥测参数数据配置 */
                 TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, now, false, false, true, false);
                 ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                        false, satelliteTime, telemetryParseConfig,
+                        planId,
+                        false, satelliteTime, now,
                         ObjectUtil.isNull(customizedParam.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL
                 );
 
@@ -947,12 +930,12 @@ public class ParamDataController {
         /**
          * 参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
          */
-        private Integer paramType;
+        private DelayFlagEnum paramType;
 
         /**
          * 查询时间类型 1-星上时间 2-插入时间
          */
-        private Integer timeType;
+        private TimeTypeEnum timeType;
 
         /**
          * 查询时间范围

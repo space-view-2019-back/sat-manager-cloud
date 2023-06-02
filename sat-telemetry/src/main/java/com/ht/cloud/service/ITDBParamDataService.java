@@ -1,6 +1,8 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.vo.ParamReportVO;
 
 import java.time.LocalDateTime;
@@ -25,7 +27,9 @@ public interface ITDBParamDataService {
      * @param startTime   数据开始时间
      * @param endTime     数据结束时间
      */
-    List<BParamData> query(Long satelliteId, Long[] paramIds, Integer timeType, Integer delayFlag, LocalDateTime startTime, LocalDateTime endTime);
+    List<BParamData> query(Long satelliteId, Long[] paramIds,
+                           TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+                           LocalDateTime startTime, LocalDateTime endTime);
 
     /**
      * 获取某参数的最新值
@@ -35,5 +39,15 @@ public interface ITDBParamDataService {
      */
     BParamData getLast(Long satelliteId, Long paramId);
 
+    /**
+     * 执行SQL
+     */
     List<ParamReportVO> runSql(String sql);
+
+    /**
+     * 将遥测包解析成为遥测参数
+     */
+    List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
+                                      TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+                                      LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval);
 }

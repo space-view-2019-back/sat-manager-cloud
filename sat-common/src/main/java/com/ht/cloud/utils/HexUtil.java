@@ -259,8 +259,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * 2进制字符串转指定长度16进制字符串（已优化）
      */
     public static String bin2Hex(String bin, Integer targetLen) {
-        String hex = bin2Hex(bin);
-        return StrUtil.padPre(hex, targetLen, '0');
+        return StrUtil.padPre(bin2Hex(bin), targetLen, '0');
     }
 
     /**

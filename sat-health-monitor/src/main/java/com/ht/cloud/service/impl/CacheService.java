@@ -5,7 +5,6 @@ import com.ht.cloud.utils.CacheUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -19,7 +18,6 @@ import java.util.stream.Collectors;
  * @since 2021-03-25
  */
 @Slf4j
-@Service
 public class CacheService extends CacheUtil {
     /**
      * 卫星对象缓存

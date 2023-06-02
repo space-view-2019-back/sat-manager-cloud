@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,18 +25,21 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     private TDBFrameDataMapper frameDataMapper;
 
     @Override
-    public List<BFrameData> query(Long satelliteId,Long taskId, Integer timeType, LocalDateTime startTime, LocalDateTime endTime) {
-        if (timeType == 1) {
-            return frameDataMapper.queryBySatelliteTime(satelliteId, DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
-        } else if (timeType == 2) {
+    public List<BFrameData> query(Long satelliteId, Long taskId,
+                                  TimeTypeEnum timeType,
+                                  LocalDateTime startTime, LocalDateTime endTime) {
+        if (timeType == TimeTypeEnum.SATELLITE_TIME) {
+            return frameDataMapper.queryBySatelliteTime(satelliteId,
+                    DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
+        } else if (timeType == TimeTypeEnum.INSERT_TIME) {
             LocalDateTime insertStartTime = startTime;
             LocalDateTime insertEndTime = endTime;
             /* 先根据星时查询（插入时间外扩3天），再根据插入时间查 */
             startTime = insertStartTime.minusDays(3);
             endTime = insertEndTime.plusDays(3);
-            return frameDataMapper.queryByInsertTime(satelliteId,taskId
-                    , DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime)
-                    , DateUtil.formatByDefault(insertStartTime), DateUtil.formatByDefault(insertEndTime));
+            return frameDataMapper.queryByInsertTime(satelliteId, taskId
+                    , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime)
+                    , DateUtil.getUnixTime(insertStartTime), DateUtil.getUnixTime(insertEndTime));
         }
         return null;
     }

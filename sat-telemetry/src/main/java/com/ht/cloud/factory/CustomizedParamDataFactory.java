@@ -10,7 +10,6 @@ import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -131,18 +130,17 @@ public class CustomizedParamDataFactory {
         BParam param = BParam.convertBCustomizedParam(customizedParam);
 
         /* 生产BParamData */
-        TelemetryParseConfig parseConfig = this.paramDataConfig.getParseConfig();
         BParamData paramData = new BParamData();
         paramData.setRawValue(paramValueDetail);
         paramData.setParamValue(paramValue);
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setDelayFlag(false);
         paramData.setSatelliteTime(this.paramDataConfig.getSatelliteTime());
-        paramData.setInsertTime(parseConfig.getFrameInsertTime());
+        paramData.setInsertTime(paramDataConfig.getInsertTime());
         paramData.setParamId(this.param.getId());
         paramData.setPackageId(this.param.getCustomizedPackageId());
         paramData.setSatelliteId(this.satellite.getId());
-        paramData.setTaskId(parseConfig.getTelemetryPlanId());
+        paramData.setTaskId(paramDataConfig.getTaskId());
         paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL);
         paramData.setParam(param);
         paramData.setParaName(this.param.getParaName());

@@ -58,11 +58,13 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
     /**
      * @param dataBin 遥测包数据(bin)
      */
-    public AlnesTypeTelemetryPackage(AlnesTypeTelemetryFrame frame, TelemetryParseConfig parseConfig,
+    public AlnesTypeTelemetryPackage(AlnesTypeTelemetryFrame frame,
+                                     Long taskId, LocalDateTime insertTime, Boolean unpackParam,
                                      String typeBin, String lenBin, String satelliteTimeBin, String dataBin) {
         this.frame = frame;
-        this.parseConfig = parseConfig;
-        this.insertTime = this.parseConfig.getFrameInsertTime();
+        this.taskId = taskId;
+        this.insertTime = insertTime;
+        this.unpackParam = unpackParam;
         this.satellite = frame.getSatellite();
         this.typeBin = typeBin;
         this.lenBin = lenBin;
@@ -109,13 +111,13 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         pkgData.setPackageId(pkg.getId());
         pkgData.setBPackage(pkg);
         pkgData.setSatelliteId(this.frame.getSatelliteId());
-        pkgData.setTaskId(parseConfig.getTelemetryPlanId());
-        pkgData.setInsertTime(parseConfig.getFrameInsertTime());
+        pkgData.setTaskId(this.taskId);
+        pkgData.setInsertTime(this.insertTime);
         pkgData.setValidFlag(valid);
         pkgData.setSatelliteTime(this.satelliteTime);
 
         /* 需要解析参数时，再进行解析 */
-        if (parseConfig.getParseParam()) {
+        if (this.unpackParam) {
             /* 遥测包各参数解析 */
             int bParamListLength = params.size();
             List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>());
@@ -129,7 +131,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
                     BParam param = params.get(finalI);
                     try {
                         ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                                this.delayFlag, satelliteTime, parseConfig, saveDataSource);
+                                this.taskId, this.delayFlag, satelliteTime, this.insertTime, saveDataSource);
 
                         ProtocolParam protocolParam = ProtocolParam.make(this.frame.getSatellite(), param, ProtocolParam.DataTypeEnum.PACKAGE_DATA, dataBin, paramDataConfig);
                         BParamData paramData = protocolParam.unpack();
@@ -165,7 +167,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
         if (!validateTypeAndLen(this.satellite, this.typeBin, this.lenBin)) {
             return false;
         }
-        this.pkg = CacheService.getPackage(satellite.getId(), typeBin);
+        this.pkg = CacheService.getBPackage(satellite.getId(), typeBin);
         int pkgDataBinLen = this.len << 3;
         int dataBinLen = this.dataBin.length() + 80; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
         if (dataBinLen != pkgDataBinLen) {
@@ -179,7 +181,7 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
      * 校验遥测包的类型与长度与数据库配置是否一致
      */
     public static Boolean validateTypeAndLen(BSatellite satellite, String typeBin, String lenBin) {
-        BPackage pkg = CacheService.getPackage(satellite.getId(), typeBin);
+        BPackage pkg = CacheService.getBPackage(satellite.getId(), typeBin);
         if (ObjectUtil.isNull(pkg)) {
             log.error("{}包类型({})不存在！", satellite.getCnName(), HexUtil.hex2Bin(typeBin));
             return false;
@@ -274,7 +276,10 @@ public class AlnesTypeTelemetryPackage extends BaseTelemetryPackage {
             String satTimeBin = dataBin.substring(32, 80);
             // 截取遥测信息数据
             String infoBin = dataBin.substring(80, len);
-            pkgs.add(new AlnesTypeTelemetryPackage(frame, frame.getParseConfig(), typeBin, lenBin, satTimeBin, infoBin));
+            TelemetryParseConfig parseConfig = frame.getParseConfig();
+            pkgs.add(new AlnesTypeTelemetryPackage(frame,
+                    parseConfig.getTelemetryPlanId(), parseConfig.getFrameInsertTime(), parseConfig.getParseParam()
+                    , typeBin, lenBin, satTimeBin, infoBin));
             // 去除掉数据域中已处理平台遥测信息
             dataBin = dataBin.substring(len);
         }
