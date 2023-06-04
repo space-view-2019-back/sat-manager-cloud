@@ -1,6 +1,5 @@
 package com.ht.cloud.bo.pkg;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
 import com.ht.cloud.bo.param.ProtocolParam;
@@ -11,6 +10,7 @@ import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.Getter;
@@ -165,7 +165,7 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
     public BPackageData unpack() {
         /* 判断遥测包内是否存在遥测参数 */
         List<BParam> bParams = this.getParams();
-        if (CollectionUtil.isEmpty(bParams)) {
+        if (bParams == null) {
             log.error("{},无此类型包（{}）参数", this.satellite.getCnName(), this.pkg.getPkgCode());
             return null;
         }
@@ -205,23 +205,22 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>(bParamsNum));
         SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
 
-        /* 遥测参数解析配置 */
-        ProtocolParam.ParamDataConfig paramDataConfig = new ProtocolParam.ParamDataConfig(
-                this.taskId, this.delay, this.satelliteTime, this.insertTime, saveDataSource);
-
         for (int i = 0; i < bParamsNum; i++) {
             int finalI = i;
             CPUBoundThreadPoolSingleton.getInstance().execute(() -> {
                 BParam param = params.get(finalI);
+                Long paramId = param.getId();
+                ProtocolParam protocolParam = CacheService.getParamIdProtocolParamCache(paramId);
+
                 try {
-                    BParamData paramData = ProtocolParam.make(this.satellite, param,
-                                    ProtocolParam.DataTypeEnum.PACKAGE_DATA, this.data,
-                                    paramDataConfig)
-                            .unpack();
+                    String rawValue = ProtocolParam.extractRawValue(data, param);
+                    BParamData paramData = protocolParam.unpack(
+                            this.taskId, this.delay, rawValue,
+                            this.satelliteTime, this.insertTime, saveDataSource);
                     if (paramData != null) {
                         if (!this.delay) {
                             // 仅缓存实遥数据
-                            CacheService.cacheParamData(satelliteId, param.getId(), paramData);
+                            CacheService.cacheParamData(satelliteId, paramId, paramData);
                         }
                         paramDataList.add(paramData);
                     }
@@ -232,10 +231,8 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
                 }
             });
         }
-        try {
-            latch.await(30, TimeUnit.SECONDS);
-        } catch (Exception e) {
-        }
+
+        ThreadUtil.safeAwait(latch, 30, TimeUnit.SECONDS);
         return paramDataList;
     }
 
@@ -289,8 +286,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
         private List<SuSatTypeTelemetryPackage> delayedFixedPackages = new ArrayList<>();
         /**
          * 遥测帧数据域中的遥测包（除去延遥固定遥测包、与上一帧遗留包）
+         * 遥测包数量不会超过20，设定初始容量防止扩容
          */
-        private List<SuSatTypeTelemetryPackage> normalPackages = new ArrayList<>();
+        private List<SuSatTypeTelemetryPackage> normalPackages = new ArrayList<>(20);
         /**
          * 上一帧遗留数据
          */
@@ -298,8 +296,9 @@ public class SuSatTypeTelemetryPackage extends BaseTelemetryPackage {
 
         /**
          * 需要拆参的遥测包
+         * 遥测包数量不会超过20，设定初始容量防止扩容
          */
-        private List<SuSatTypeTelemetryPackage> handlePackages = new ArrayList<>();
+        private List<SuSatTypeTelemetryPackage> handlePackages = new ArrayList<>(20);
 
         public void setSatellite(BSatellite satellite) {
             this.satellite = satellite;

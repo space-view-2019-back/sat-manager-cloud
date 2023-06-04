@@ -72,6 +72,11 @@ public abstract class BaseTelemetryFrame {
     protected LocalDateTime insertTime;
 
     /**
+     * 遥测帧所属任务id
+     */
+    protected Long taskId;
+
+    /**
      * 遥测帧解包
      */
     public abstract void unpack() throws Exception;

@@ -6,6 +6,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
 import com.ht.cloud.bo.frame.SuSatTypeTelemetryFrame;
+import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -69,6 +70,13 @@ public class CacheService extends CacheUtil {
      * 单星内存占用约50MB
      */
     private static Cache<Long, Cache<String, ParamProcessCache>> paramIdCaffeineCacheMap = Caffeine.newBuilder().build();
+
+    /**
+     * 参数id与参数解析器映射缓存
+     * key-参数id
+     * value-ProtocolParam
+     */
+    private static Map<Long, ProtocolParam> paramIdProtocolParamMap = new HashMap<>();
 
     /**
      * 遥测帧数据缓存
@@ -171,6 +179,7 @@ public class CacheService extends CacheUtil {
         buildPkgIdBPackageCache();
         buildParamCodeBParamCache();
         buildParamIdBParamCache();
+        buildParamIdProtocolParamCache();
         ready = true;
         log.info("========遥测解析微服务热点数据创建完毕==========");
     }
@@ -587,6 +596,26 @@ public class CacheService extends CacheUtil {
      */
     public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delayFlag) {
         return satelliteTimeCache.getIfPresent(satelliteId.toString() + delayFlag);
+    }
+
+    /**
+     * 建立参数id与参数解析器映射缓存
+     */
+    public static void buildParamIdProtocolParamCache() {
+        paramIdBParamCache.forEach((paramId, param) -> {
+            BSatellite satellite = getSatellite(param.getSatelliteId());
+            paramIdProtocolParamMap.put(paramId, ProtocolParam.make(satellite, param));
+        });
+        log.info("========paramId-protocolParam映射创建完毕...==========");
+    }
+
+    /**
+     * 获取参数解析器
+     *
+     * @param paramId 参数id
+     */
+    public static ProtocolParam getParamIdProtocolParamCache(Long paramId) {
+        return paramIdProtocolParamMap.get(paramId);
     }
 
 }

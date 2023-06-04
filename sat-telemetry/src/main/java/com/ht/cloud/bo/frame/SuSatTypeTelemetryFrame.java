@@ -11,7 +11,6 @@ import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.bo.pkg.SuSatTypeTelemetryPackage;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
@@ -77,7 +76,8 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
             LocalDateTime now = LocalDateTime.now();
             this.parseConfig.setFrameInsertTime(now);
         }
-        this.insertTime = parseConfig.getFrameInsertTime();
+        this.insertTime = this.parseConfig.getFrameInsertTime();
+        this.taskId = this.parseConfig.getTelemetryPlanId();
 
         /* 获取当前星详情与解析规则 */
         this.satellite = CacheService.getSatellite(satelliteId);
@@ -288,9 +288,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
      */
     private SuSatTypeTelemetryPackage getFixedTelemetryPackage() {
         /* 获取对应星固定遥测包的包代号 */
-        return new SuSatTypeTelemetryPackage(this.satellite,
-                this.parseConfig.getTelemetryPlanId(), this.parseConfig.getFrameInsertTime(),
-                CacheService.getBPackage(satelliteId, "00110000"),
+        return new SuSatTypeTelemetryPackage(
+                this.satellite, this.taskId,
+                this.insertTime, CacheService.getBPackage(satelliteId, "00110000"),
                 false, this.isValid, true, this.fixedPackageData);
     }
 
@@ -300,7 +300,7 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
     @Override
     public HealthCheckMessageBO unpackPackages() {
         /* 定义存储实遥和延遥数据List */
-        List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>());
+        List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>(20));
         List<BPackageData> delayedPackageDataList = Collections.synchronizedList(new ArrayList<>());
         /* 遥测包解析 */
         List<SuSatTypeTelemetryPackage> packages = this.packageSearchResult.getHandlePackages();
@@ -310,12 +310,14 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
                 try {
                     BPackageData unpackedData = pkg.unpack();
                     /* 空包直接丢了 */
-                    if (ObjectUtil.isNotNull(unpackedData)) {
-                        if (pkg.getDelay()) {
-                            delayedPackageDataList.add(unpackedData);
-                        } else {
-                            packageDataList.add(unpackedData);
-                        }
+                    if (unpackedData == null) {
+                        return;
+                    }
+                    /* 区分实遥延遥包 */
+                    if (pkg.getDelay()) {
+                        delayedPackageDataList.add(unpackedData);
+                    } else {
+                        packageDataList.add(unpackedData);
                     }
                 } catch (Exception e) {
                     log.error("遥测包解析失败！", e);
@@ -332,17 +334,16 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 获取当前帧星时 */
         this.satelliteTime = CacheService.getSatelliteTime(satelliteId, false);
-        LocalDateTime frameInsertTime = this.getParseConfig().getFrameInsertTime();
 
         /* 生产BFrameData */
         BFrameData frameData = new BFrameData();
         frameData.setFrameData(this.frame);
         frameData.setDelayFlag(0);
         frameData.setSatelliteTime(this.satelliteTime);
-        frameData.setInsertTime(frameInsertTime);
+        frameData.setInsertTime(this.insertTime);
         frameData.setSatelliteId(this.satelliteId);
-        frameData.setValidFlag(isValid);
-        frameData.setTaskId(parseConfig.getTelemetryPlanId());
+        frameData.setValidFlag(this.isValid);
+        frameData.setTaskId(this.taskId);
         frameData.setFrameCount(frameCount);
 
         /* 组装FrameMessageBO */
@@ -351,9 +352,9 @@ public class SuSatTypeTelemetryFrame extends BaseTelemetryFrame {
         frameMsg.setPackageDataList(packageDataList);
         frameMsg.setDelayedPackageDataList(delayedPackageDataList);
         frameMsg.setSatelliteTime(this.satelliteTime);
-        frameMsg.setFrameInsertTime(frameInsertTime);
+        frameMsg.setFrameInsertTime(this.insertTime);
         frameMsg.setFrameData(frameData);
-        frameMsg.setParseConfig(parseConfig);
+        frameMsg.setParseConfig(this.parseConfig);
 
         return frameMsg;
     }
