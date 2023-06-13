@@ -2,13 +2,10 @@ package com.ht.cloud.bo;
 
 import cn.dev33.satoken.util.SaResult;
 import com.ht.cloud.enums.ErrorResponseEnum;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.nio.charset.StandardCharsets;
 
 /**
  * @program: sat_manager
@@ -42,24 +39,6 @@ public class CommonResponse<T> {
     private T info;
 
     /**
-     * 是否需要gzip压缩
-     */
-    private Boolean gzipped = false;
-
-    /**
-     * gzip阈值，
-     */
-    private static final Long GZIP_THRESHOLD = 1024 * 1024 * 1L;
-    // private static final Long GZIP_THRESHOLD = 1L;
-
-    public CommonResponse(boolean status, String code, String msg, T info) {
-        this.status = status;
-        this.code = code;
-        this.msg = msg;
-        this.info = info;
-    }
-
-    /**
      * 成功返回结果，不带任何数据
      */
     public static <T> CommonResponse<T> success() {
@@ -72,13 +51,7 @@ public class CommonResponse<T> {
      * @param data 接口返回的数据
      */
     public static <T> CommonResponse<T> success(T data) {
-        CommonResponse<T> response = new CommonResponse<>(true, null, null, data);
-        String dataJson = JacksonUtil.toJsonString(data);
-        int dataSize = dataJson.getBytes(StandardCharsets.UTF_8).length;
-        if (dataSize > GZIP_THRESHOLD) {
-            response.setGzipped(true);
-        }
-        return response;
+        return new CommonResponse<>(true, null, null, data);
     }
 
     /**

@@ -1,11 +1,9 @@
 package com.ht.cloud.config;
 
-import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ZipUtil;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
@@ -17,7 +15,6 @@ import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -26,7 +23,7 @@ import java.util.List;
  * @author: JiachengLai
  * @create: 2022-06-29
  **/
-
+@Slf4j
 public class ResponseDecorator extends ServerHttpResponseDecorator {
     public ResponseDecorator(ServerHttpResponse delegate) {
         super(delegate);
@@ -54,43 +51,18 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 join.read(content);
                 DataBufferUtils.release(join);// 释放掉内存
 
-                String bodyStr = new String(content, StandardCharsets.UTF_8);
-
                 /* 修改响应体 */
                 List<String> systemTag = responseHeaders.get("SystemTag");
-                if (CollectionUtil.isNotEmpty(systemTag) && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
-                    /* 仅有来自前端页面的请求才进行gzip压缩 */
-                    bodyStr = modifyBody(bodyStr);
+                if (CollectionUtil.isNotEmpty(systemTag)
+                        && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
+                    content = ZipUtil.gzip(content);
+                    responseHeaders.set("Content-Encoding", "gzip");
                 }
 
-                responseHeaders.setContentLength(bodyStr.getBytes().length);
-                return bufferFactory().wrap(bodyStr.getBytes());
+                responseHeaders.setContentLength(content.length);
+                return bufferFactory().wrap(content);
             }));
         }
         return super.writeWith(body);
-    }
-
-    /**
-     * 修饰返回数据
-     */
-    private String modifyBody(String bodyJson) {
-        /* 判断返回数据是否为CommonResponse */
-        Boolean isCommonResponse = CommonResponse.testJson(bodyJson);
-
-        /* 不是CommonResponse原样返回 */
-        if (!isCommonResponse) {
-            return bodyJson;
-        }
-
-        /* 是CommonResponse判断数据是否需要压缩 */
-        CommonResponse<Object> commonResponse = JacksonUtil.parseObject(bodyJson, CommonResponse.class);
-        if (commonResponse.getGzipped()) {
-            String infoJson = JacksonUtil.toJsonString(commonResponse.getInfo());
-            byte[] gzippedInfo = ZipUtil.gzip(infoJson, StandardCharsets.UTF_8.displayName());
-            commonResponse.setInfo(Base64.encode(gzippedInfo));
-            return JacksonUtil.toJsonString(commonResponse);
-        }
-
-        return bodyJson;
     }
 }
