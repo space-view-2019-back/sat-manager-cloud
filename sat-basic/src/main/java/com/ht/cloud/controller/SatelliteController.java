@@ -509,14 +509,15 @@ public class SatelliteController {
      */
     @RequestMapping(value = "/totalInfo")
     public CommonResponse<SatelliteTotalVo> totalInfo() {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
-        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());
+//        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+//        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());
+
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getId,BSatellite::getStatus,BSatellite::getConstellationId,BSatellite::getCnName,BSatellite::getLabelName,BSatellite::getLaunchTime,BSatellite::getAvatar,BSatellite::getRetireTime)
                 .isNotNull(BSatellite::getLaunchTime).list();
-       Map<Long,BConstellation> conMap =  constellationService.lambdaQuery().in(BConstellation::getId,satelliteList.stream().map(item->item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
+        Map<Long,BConstellation> conMap =  constellationService.lambdaQuery().in(BConstellation::getId,satelliteList.stream().map(item->item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
 
-        List<BSatellite> runSatelliteList = satelliteList.stream().filter(item-> satelliteIdSet.contains(item.getId()) && item.getStatus()).collect(Collectors.toList());
+        List<BSatellite> runSatelliteList = satelliteList.stream().filter(item-> /*satelliteIdSet.contains(item.getId()) &&*/ item.getStatus()).collect(Collectors.toList());
         AtomicLong runTime = new AtomicLong(0),
                       totalTime = new AtomicLong(0);
         LocalDateTime now  = LocalDateTime.now();
