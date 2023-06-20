@@ -640,7 +640,6 @@ public class UserController {
                 return CommonResponse.error("用户名已存在");
             }
             BeanUtil.copyProperties(operUser, user);
-            user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
             user.setCreateTime(LocalDateTime.now());
             user.setStatus(UserStatusEnum.ENABLED);
             userService.save(user);
@@ -649,12 +648,7 @@ public class UserController {
             if (ObjectUtil.isEmpty(user)) {
                 return CommonResponse.error("ID错误");
             }
-            BeanUtil.copyProperties(operUser, user, "password", "username");
-            // 修改用户
-            if (StrUtil.isNotEmpty(operUser.getPassword())) {
-                user.setPassword(new BCryptPasswordEncoder().encode(operUser.getPassword()));
-                StpUtil.logout(user.getId());
-            }
+            BeanUtil.copyProperties(operUser, user, "username");
             this.userService.updateById(user);
         }
         /* 推送至日志MQ */
@@ -1127,7 +1121,9 @@ public class UserController {
                     Set<Long> groupId =  paramList.stream().map(item->item.getGroupId()).collect(Collectors.toSet());
                     Map<Long,List<BParam>> subscribeParamGroup = paramList.stream().collect(Collectors.groupingBy(BParam::getGroupId));
                     userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item->{
-                        sortResultMap.put(UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo(),subscribeParamGroup.get(item.getId()));
+                       String packageInfo = UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo();
+                        sortResultMap.put(packageInfo,subscribeParamGroup.get(item.getId()));
+                        showPackageList.add(packageInfo);
                     });
                 }
             }

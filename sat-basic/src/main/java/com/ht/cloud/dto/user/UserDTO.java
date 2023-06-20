@@ -31,11 +31,6 @@ public class UserDTO {
     private String nickname;
 
     /**
-     * 用户密码
-     */
-    private String password;
-
-    /**
      * 用户手机号
      */
     @NotBlank(message = "手机号不能为空")
