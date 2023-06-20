@@ -1115,24 +1115,24 @@ public class UserController {
                     });
                 }
             });
-            if(isQueryGroup){
-                List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(),userSatList);
-                if(CollectionUtil.isNotEmpty(paramList)){
-                    Set<Long> groupId =  paramList.stream().map(item->item.getGroupId()).collect(Collectors.toSet());
-                    Map<Long,List<BParam>> subscribeParamGroup = paramList.stream().collect(Collectors.groupingBy(BParam::getGroupId));
-                    userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item->{
-                       String packageInfo = UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo();
-                        sortResultMap.put(packageInfo,subscribeParamGroup.get(item.getId()));
-                        showPackageList.add(packageInfo);
-                    });
-                }
-            }
             sortResultMap.put("packages", showPackageList);
             if(showParamIdMapping){
                 sortResultMap.put("paramIdMapping", paramIdMapping);
             }
             result.put(satId, sortResultMap);
         });
+        if(isQueryGroup){
+            List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(),userSatList);
+            if(CollectionUtil.isNotEmpty(paramList)){
+                Set<Long> groupId =  paramList.stream().map(item->item.getGroupId()).collect(Collectors.toSet());
+                Map<Long,List<BParam>> subscribeParamGroup = paramList.stream().collect(Collectors.groupingBy(BParam::getGroupId));
+                userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item->{
+                    String packageInfo = UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo();
+                    ((List<String>)result.get(item.getSatelliteId()).get("packages")).add(packageInfo);
+                    result.get(item.getSatelliteId()).put(packageInfo,subscribeParamGroup.get(item.getId()));
+                });
+            }
+        }
         return CommonResponse.success(result);
     }
 
