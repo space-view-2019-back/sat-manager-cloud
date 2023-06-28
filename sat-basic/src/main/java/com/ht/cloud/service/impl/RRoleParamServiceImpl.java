@@ -50,6 +50,12 @@ public class RRoleParamServiceImpl extends ServiceImpl<RRoleParamMapper, RRolePa
     }
 
     @Override
+    public List<String> getRoleParam(Set<Long> roleIds) {
+        return roleParamMapper.getRoleParam(roleIds);
+    }
+
+
+    @Override
     public Set<String> getAssignInfoByUserId(Long userId, boolean onlySat, List<Long> satelliteIds) {
         return roleParamMapper.getAssignInfoByUserId(userId, onlySat, satelliteIds);
     }
