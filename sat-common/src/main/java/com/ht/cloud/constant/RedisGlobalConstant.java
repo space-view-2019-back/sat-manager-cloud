@@ -51,15 +51,6 @@ public class RedisGlobalConstant {
      * value-TLE
      */
     public static final String HASH_SMC_TELEMETRY_TLE_CACHE = "SMC:TELEMETRY:TLE:CACHE";
-
-    /**
-     * 近期解析遥测包星时
-     * %s-pkgId
-     * key-包星时
-     * value-星时重复计数
-     */
-    public static final String HASH_SMC_TELEMETRY_PKG_SATTIME = "SMC:TELEMETRY:PKG:INITSATTIME:%s";
-
     /* ================== sat-information模块Redis Keys ======================= */
 
     /**
@@ -431,6 +422,22 @@ public class RedisGlobalConstant {
      * 参数缓存
      */
     public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
+
+
+    /**
+     * 数据存储
+     */
+    public static final String STRING_AIT_DATA_STORAGE = "SMC:AIT:DATA_STORAGE";
+
+    /**
+     * 消息接收
+     */
+    public static final String STRING_AIT_MESSAGE_RECEIVE = "SMC:AIT:MESSAGE_RECEIVE";
+
+    /**
+     * 消息发送
+     */
+    public static final String STRING_AIT_MESSAGE_SEND = "SMC:AIT:MESSAGE_SEND";
 
 
     /*

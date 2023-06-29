@@ -360,7 +360,7 @@ public class SatelliteController {
         } else {
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
         }
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, id.toString(), JacksonUtil.toJsonString(bSatellite));
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, bSatellite.getId().toString(), JacksonUtil.toJsonString(bSatellite));
         //记录日志
         Long satelliteId = bSatellite.getId();
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(satelliteId, bSatellite.getCnName(), "卫星信息变更", LocalDateTime.now());

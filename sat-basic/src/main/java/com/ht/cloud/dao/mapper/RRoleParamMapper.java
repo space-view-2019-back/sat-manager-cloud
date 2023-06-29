@@ -58,4 +58,6 @@ public interface RRoleParamMapper extends BaseMapper<RRoleParam> {
             + " and param_id is null")
     void deleteRoleSatParam(@Param("roleId") Long roleId);
 
+    List<String> getRoleParam(@Param("roleIds") Set<Long> roleIds);
+
 }

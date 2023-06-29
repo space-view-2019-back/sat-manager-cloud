@@ -35,14 +35,13 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
 
         if (body instanceof Flux) {
             Flux<DataBuffer> fluxBody = (Flux<DataBuffer>) body;
-
             /* 如果不是application/json类型数据，则可能为二进制数据直接返回 */
             HttpHeaders responseHeaders = getDelegate().getHeaders();
             List<String> contentType = responseHeaders.get("Content-Type");
-            if (!"application/json".equals(contentType.get(0))) {
+            if (CollectionUtil.isEmpty(contentType)
+                    || !contentType.contains("application/json")) {
                 return super.writeWith(body);
             }
-
             return super.writeWith(fluxBody.buffer().map(dataBuffers -> {
                 DataBufferFactory dataBufferFactory = new DefaultDataBufferFactory();
                 DataBuffer join = dataBufferFactory.join(dataBuffers);

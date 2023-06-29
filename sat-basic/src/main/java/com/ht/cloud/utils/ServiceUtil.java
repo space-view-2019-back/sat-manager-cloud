@@ -107,6 +107,8 @@ public class ServiceUtil {
 
     public String tempPath = "";
 
+    public String aitRedirectUrl = "";
+
     private void initTempPath() {
         try {
             File tempFile = File.createTempFile("test", ".dat");
@@ -115,6 +117,15 @@ public class ServiceUtil {
         }catch (Exception e) {
         }
     }
+
+
+    public String getAitRedirectUrl() {
+        if(StrUtil.isEmpty(aitRedirectUrl)){
+            aitRedirectUrl =  enumerateService.getValue("AIT_REDIRECT_URL");
+        }
+        return aitRedirectUrl;
+    }
+
 
     /**
      * 从缓存中拿取所有的参数规则缓存

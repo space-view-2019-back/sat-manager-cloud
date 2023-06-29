@@ -1,0 +1,42 @@
+package com.ht.cloud.config;
+
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.enums.ErrorResponseEnum;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseBody;
+
+@ControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
+	
+    @ResponseBody
+    @ExceptionHandler(value = Exception.class)
+    public CommonResponse<String> handleException(Exception e) {
+    	log.error(e.getMessage(),e);
+        return CommonResponse.error(ErrorResponseEnum.FAILED, e.getMessage());
+    }
+    
+    @ResponseBody
+    @ExceptionHandler(value = MethodArgumentNotValidException.class)
+    public CommonResponse<String> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
+        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED,e.getBindingResult().getFieldError().getDefaultMessage());
+    }
+    
+    @ResponseBody
+    @ExceptionHandler(value = HttpMessageNotReadableException.class)
+    public CommonResponse<String> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
+        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED,e.getMessage());
+    }
+
+    @ResponseBody
+    @ExceptionHandler(value = DbErrorException.class)
+    public CommonResponse<String> handleDbErrorException(HttpMessageNotReadableException e) {
+        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED,e.getMessage());
+    }
+
+}
+
