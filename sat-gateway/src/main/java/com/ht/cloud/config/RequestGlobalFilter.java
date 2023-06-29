@@ -18,8 +18,9 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        ResponseDecorator decorator = new ResponseDecorator(exchange.getResponse());
-        return chain.filter(exchange.mutate().response(decorator).build());
+        return chain.filter(exchange.mutate()
+                .response(new ResponseDecorator(exchange.getResponse()))
+                .build());
     }
 
     @Override

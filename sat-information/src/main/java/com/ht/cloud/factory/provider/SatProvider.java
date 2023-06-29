@@ -341,7 +341,7 @@ public class SatProvider extends BaseProvider {
                          * 异常遥测帧，头部追加1ACFFC1D，并移除后4字节
                          * 2022-06-16
                          */
-                        String frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
+                        String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
                         if (!TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telHexData), frameRegex)) {
                             telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }

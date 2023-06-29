@@ -34,7 +34,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
      */
     @Override
     public BTle getLatest(Long satelliteId, LocalDateTime time) {
-        IRedisService redisService = ServiceUtil.serviceUtil.redisService;
+        IRedisService redisService = ServiceUtil.util.redisService;
         // 获取给定时间最近的整小时
         String formattedTime = DateUtil.format(time, "yyyy-MM-dd HH:00:00");
         /* 判断Redis是否存在最近时刻的TLE */

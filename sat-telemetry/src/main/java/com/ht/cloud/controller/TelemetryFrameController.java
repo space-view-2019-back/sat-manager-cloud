@@ -5,16 +5,15 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.bo.FrameQualityData;
-import com.ht.cloud.bo.TcpDataMessage;
-import com.ht.cloud.bo.pkg.AlnesTypeTelemetryPackage;
+import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
@@ -233,7 +232,7 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByString")
-    public CommonResponse<?> playBackByString(@RequestBody FramePlayBackConfig config) {
+    public CommonResponse<?> playBackByString(@RequestBody FramePlaybackConfig config) {
         String hexData = config.getHexData();
         if (StrUtil.isEmpty(hexData)) {
             return CommonResponse.error("待回放数据为空！");
@@ -241,80 +240,36 @@ public class TelemetryFrameController {
 
         Long satelliteId = config.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
-
-        String frameRegex = (String) satellite.getTelemetryParseConfig("遥测帧正则", String.class);
-        Matcher matcher = RegexUtil.getMatcher(frameRegex, HexUtil.hex2Bin(hexData));
         List<String> telemetryFrameList = new ArrayList<>();
-        while (matcher.find()) {
-            telemetryFrameList.add(HexUtil.bin2Hex(matcher.group()));
+        /* 如果属于常规帧，则使用正则表达式匹配帧数据 */
+        if (BSatellite.FrameTypeEnum.REGULAR.equals(satellite.getFrameType())) {
+            String frameRegex = satellite.getRegularFrameParseConfig().getFrameRegex();
+            Matcher matcher = RegexUtil.getMatcher(frameRegex, hexData);
+            while (matcher.find()) {
+                telemetryFrameList.add(matcher.group());
+            }
+        } else {
+            telemetryFrameList.add(hexData);
         }
-
+        /* 校验帧数据是否存在 */
         if (CollectionUtil.isEmpty(telemetryFrameList)) {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
 
-        TelemetryParseConfig parseConfig = config.getParseConfig();
-        LocalDateTime insertTime = parseConfig.getFrameInsertTime();
-        Long planId = parseConfig.getTelemetryPlanId();
-        if (ObjectUtil.isNull(insertTime)) {
-            BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(planId);
-            if (ObjectUtil.isNotEmpty(telemetryPlan)) {
-                insertTime = telemetryPlan.getScheduledStartTime();
-            } else {
-                insertTime = LocalDateTime.now();
-            }
-        }
-
-        /* 配置初始化 */
-        // 设置是否星时校准
-        Boolean needCorrectTime = parseConfig.getCorrectSatelliteTime();
-        if (ObjectUtil.isNull(needCorrectTime)) {
-            needCorrectTime = false;
-            DEnumerate needCorrectTimeEnum = enumerateService.getByLabel("TelemetryPlaybackNeedCorrectTime");
-            if (ObjectUtil.isNotNull(needCorrectTimeEnum)) {
-                needCorrectTime = Boolean.valueOf(needCorrectTimeEnum.getValue());
-            }
-        }
-        // 设置是否健康判读
-        Boolean needHealthCheck = parseConfig.getHealthCheck();
-        if (ObjectUtil.isNull(needHealthCheck)) {
-            needHealthCheck = false;
-            DEnumerate needHealthCheckEnum = enumerateService.getByLabel("TelemetryPlaybackNeedHealthCheck");
-            if (ObjectUtil.isNotNull(needHealthCheckEnum)) {
-                needHealthCheck = Boolean.valueOf(needHealthCheckEnum.getValue());
-            }
-        }
-        // 设置是WebSocket推送
-        Boolean needPushByWebSocket = parseConfig.getPushByWebsocket();
-        if (ObjectUtil.isNull(needPushByWebSocket)) {
-            needPushByWebSocket = false;
-            DEnumerate needPushByWebSocketEnum = enumerateService.getByLabel("TelemetryPlaybackNeedPushByWebSocket");
-            if (ObjectUtil.isNotNull(needPushByWebSocketEnum)) {
-                needPushByWebSocket = Boolean.valueOf(needPushByWebSocketEnum.getValue());
-            }
-        }
-        // 设置是否跳过延遥解析
-        Boolean skipDelayedPackage = parseConfig.getSkipDelayedPackage();
-        if (ObjectUtil.isNull(skipDelayedPackage)) {
-            skipDelayedPackage = false;
-        }
         /* 遥测解析 */
-        TelemetryParseConfig telemetryParseConfig = new TelemetryParseConfig(planId, insertTime
-                , needCorrectTime, needHealthCheck, needPushByWebSocket, skipDelayedPackage);
-        telemetryParseConfig.setParseParam(parseConfig.getParseParam());
-        callMqTelemetryFrame(satelliteId, telemetryFrameList, telemetryParseConfig, config);
+        callMqTelemetryFrame(satelliteId, telemetryFrameList, config);
         return CommonResponse.success();
     }
 
-    private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, TelemetryParseConfig telemetryParseConfig, FramePlayBackConfig playBackConfig) {
+    private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
         for (String telemetryFrame : telemetryFrameList) {
-            TcpDataMessage tcpData = new TcpDataMessage(satelliteId, telemetryFrame, telemetryParseConfig);
+            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, telemetryFrame, playBackConfig.getParseConfig());
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                if (playBackConfig.isCanData()) {
-                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                if (playBackConfig.getParseConfig().dataTypeEnum.equals(TelemetryParseConfig.DataTypeEnum.CAN)) {
+                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                 } else {
-                    ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
                 }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
@@ -325,7 +280,7 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByDat")
-    public CommonResponse<?> playBackByDat(@RequestBody FramePlayBackConfig config) {
+    public CommonResponse<?> playbackByDat(@RequestBody FramePlaybackConfig config) {
         try {
             byte[] bytes = FileUtil.readBytes(config.getFilePath());
             config.setHexData(HexUtil.bytesToHex(bytes));
@@ -340,7 +295,7 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackObsDat")
-    public CommonResponse<?> playBackObsDat(@RequestBody FramePlayBackConfig config) {
+    public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
         String tempPath = System.getProperty("java.io.tmpdir") + tempName;
         String obsFilePath = config.getObsFilePath();
@@ -351,41 +306,8 @@ public class TelemetryFrameController {
 
         config.setFilePath(tempPath);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            telemetryFrameController.playBackByDat(config);
+            telemetryFrameController.playbackByDat(config);
         });
-        return CommonResponse.success();
-    }
-
-    /**
-     * 回放对应圈次的遥测帧
-     */
-    @RequestMapping("/playBackByPlanId")
-    public CommonResponse<?> playBackByPlanId(Long telemetryPlanId, Integer interval) {
-        BTelemetryPlan plan = this.telemetryPlanService.getById(telemetryPlanId);
-        if (ObjectUtil.isNull(plan)) {
-            return CommonResponse.error("指定回放的测控圈次不存在！");
-        }
-
-        LocalDateTime queryStartTime = plan.getActualStartTime();
-        LocalDateTime actualEndTime = plan.getActualEndTime();
-        LocalDateTime queryEndTime = ObjectUtil.isNull(actualEndTime) ? plan.getScheduledEndTime() : actualEndTime;
-        Long satelliteId = plan.getSatelliteId();
-        List<BFrameData> frameDataList =
-                this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, queryStartTime, queryEndTime)
-                        .stream()
-                        .filter(e -> telemetryPlanId.equals(e.getTaskId()))
-                        .sorted(Comparator.comparing(BFrameData::getInsertTime))
-                        .collect(Collectors.toList());
-
-        for (BFrameData frameData : frameDataList) {
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(telemetryPlanId, frameData.getInsertTime());
-            config.setSatelliteId(satelliteId);
-            config.setParseConfig(parseConfig);
-            config.setHexData(frameData.getFrameData());
-            telemetryFrameController.playBackByString(config);
-            ThreadUtil.safeSleep(interval);
-        }
         return CommonResponse.success();
     }
 
@@ -394,13 +316,8 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/repackageToAlnesFrame")
     public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
-        BSatellite satellite = CacheService.getSatellite(satelliteId);
-        /* 获取并设定本圈次初始化星时 */
-        LocalDateTime nowTime = LocalDateTime.now(), currentSatTime = parseSatelliteTime(satellite, HexUtil.hex2Bin(packageHexList[0].substring(8, 20)));
-        Long betweenSeconds = LocalDateTimeUtil.between(currentSatTime, nowTime, ChronoUnit.SECONDS);
-        boolean delayFlag = betweenSeconds > 180;
-        log.info("currentSatTime==>>> {} ,是否延遥{}", LocalDateTimeUtil.formatNormal(currentSatTime), delayFlag);
-        return CommonResponse.success(AlnesTypeTelemetryPackage.repackageToFrame(satelliteId, delayFlag, Arrays.asList(packageHexList)));
+        // TODO：去除此接口，无需再组帧了
+        return CommonResponse.success(packageHexList[0]);
     }
 
     /**
@@ -411,26 +328,8 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/getSatelliteTime")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Boolean delay) {
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, delay);
+        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.getEnum(delay));
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         return CommonResponse.success(formattedTime);
     }
-
-    /**
-     * 将信息时间bin转为星时
-     */
-    private LocalDateTime parseSatelliteTime(BSatellite satellite, String bin) {
-        LocalDateTime baseTime = (LocalDateTime) satellite.getTelemetryParseConfig("星时基准时间", LocalDateTime.class);
-        String satTimeRegex = (String) satellite.getTelemetryParseConfig("信息时间正则", String.class);
-        Matcher matcher = RegexUtil.getMatcher(satTimeRegex, bin);
-        matcher.find();
-        Long week = HexUtil.bin2Long(matcher.group(1));
-        Long second = HexUtil.bin2Long(matcher.group(2));
-        Long millionSecond = HexUtil.bin2Long(matcher.group(3));
-        return baseTime.plusWeeks(week)
-                .plusSeconds(second)
-                .plusNanos(millionSecond * 1000000)
-                .plusHours(8);
-    }
-
 }

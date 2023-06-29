@@ -3,7 +3,6 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.exception.ParamDataNullException;
@@ -23,12 +22,6 @@ import java.util.Map;
  **/
 @Service
 public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomRedisService {
-    @Override
-    public List<BCustomizedParam> getBCustomizedParams(Long satelliteId) {
-        Object paramsJson = hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS, satelliteId.toString());
-        return JacksonUtil.jsonToList(paramsJson, BCustomizedParam.class);
-    }
-
     @Override
     public Map<Long, BParam> getIdBParamMap() {
         Map<Long, BParam> idBParamMap = new HashMap<>();

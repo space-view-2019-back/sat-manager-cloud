@@ -15,12 +15,13 @@ import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import com.alibaba.fastjson.JSON;
-import com.ht.cloud.bo.*;
+import com.ht.cloud.bo.DataTransThreadBO;
+import com.ht.cloud.bo.DingTalkMessage;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.config.SftpMonitor;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
@@ -437,16 +438,16 @@ public class DataTransThread extends Thread {
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
             /*    判断是否回放CAN数据  */
             List<Long> analysisCanList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
-            if(analysisCanList.contains(transmissionTask.getSatelliteId())){
-                log.info("{} 开始回放CAN数据",transmissionTask.getSatelliteId());
-                FramePlayBackConfig config = new FramePlayBackConfig();
-                TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
-                config.setSatelliteId(transmissionTask.getSatelliteId());
-                config.setBucketName(bucketName);
-                config.setObsFilePath(bucketFilePath);
-                config.setParseConfig(parseConfig);
-                config.setInterval(30);
-                config.setCanData(true);
+            if(analysisCanList.contains(transmissionTask.getSatelliteId())) {
+                log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
+                TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                        transmissionTask.getId(),
+                        transmissionTask.getActualStartTime(),
+                        TelemetryParseConfig.DataTypeEnum.CAN);
+                FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
+                        transmissionTask.getSatelliteId(),
+                        bucketName, bucketFilePath,
+                        30, parseConfig);
                 ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
                 //放到数传任务管理
                 BTaskData taskData = new BTaskData(

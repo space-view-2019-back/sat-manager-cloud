@@ -7,13 +7,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.BTaskDataMapper;
 import com.ht.cloud.dto.TaskDataHandleDTO;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
 import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SServiceLog;
 import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.TaskDataStatusEnum;
@@ -105,20 +104,22 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     }
 
     private CommonResponse<?> handleTelemetryFile(BTaskData taskData, TaskDataHandleDTO handleInfo) {
-        FramePlayBackConfig config = new FramePlayBackConfig();
-        config.setObsFilePath(taskData.getPath());
-        config.setBucketName(taskData.getPathConfig());
-        config.setSatelliteId(taskData.getSatelliteId());
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
-        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
-                taskData.getTaskId(),
-                LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"),
-                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)),
-                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)),
-                Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)),
-                false);
-        config.setParseConfig(parseConfig);
-        config.setInterval(Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)));
+        TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                .telemetryPlanId(taskData.getTaskId())
+                .frameInsertTime(LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"))
+                .skipDelayedPackage(false)
+                .parseParam(true)
+                .parseCustomizedParam(true)
+                .sendToSatHealthMonitor(true)
+                .correctSatelliteTime(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)))
+                .healthCheck(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)))
+                .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
+                .build();
+        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(taskData.getSatelliteId(),
+                taskData.getPathConfig(), taskData.getPath(),
+                Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
+                parseConfig);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFeignService.playBackObsDat(config);
         });

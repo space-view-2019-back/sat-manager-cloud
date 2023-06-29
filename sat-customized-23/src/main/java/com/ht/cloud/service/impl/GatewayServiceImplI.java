@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IGateWayService;
 import com.ht.cloud.utils.HttpUtil;
@@ -52,7 +52,7 @@ public class GatewayServiceImplI implements IGateWayService {
     }
 
     @Override
-    public CommonResponse<Object> playBackObsDat(FramePlayBackConfig config) {
+    public CommonResponse<Object> playBackObsDat(FramePlaybackConfig config) {
         String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry/telemetryFrame/playBackObsDat";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,
@@ -62,7 +62,7 @@ public class GatewayServiceImplI implements IGateWayService {
     }
 
     @Override
-    public CommonResponse<Object> playBackString(FramePlayBackConfig config) {
+    public CommonResponse<Object> playBackString(FramePlaybackConfig config) {
         String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry/telemetryFrame/playBackByString";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,
@@ -72,7 +72,7 @@ public class GatewayServiceImplI implements IGateWayService {
     }
 
     @Override
-    public CommonResponse<Object> playBackString(String backendUrl, FramePlayBackConfig config) {
+    public CommonResponse<Object> playBackString(String backendUrl, FramePlaybackConfig config) {
         backendUrl = backendUrl + "/sat-telemetry/telemetryFrame/playBackByString";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,

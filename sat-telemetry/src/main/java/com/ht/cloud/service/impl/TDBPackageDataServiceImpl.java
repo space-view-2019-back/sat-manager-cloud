@@ -38,20 +38,19 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
     /**
      * 查询遥测包数据
      *
-     * @param satelliteId 卫星id
-     * @param packageIds  查询的遥测包id
-     * @param timeType    查询时间类型
-     * @param delayFlag   查询延遥类型
-     * @param startTime   查询开始时间
-     * @param endTime     查询结束时间
+     * @param packageIds 查询的遥测包id
+     * @param timeType   查询时间类型
+     * @param delayFlag  查询延遥类型
+     * @param startTime  查询开始时间
+     * @param endTime    查询结束时间
      */
     @Override
-    public List<BPackageData> query(Long satelliteId, Long[] packageIds,
+    public List<BPackageData> query(Long[] packageIds,
                                     TimeTypeEnum timeType, DelayFlagEnum delayFlag,
                                     LocalDateTime startTime, LocalDateTime endTime) {
         /* 根据星时查询 */
         if (timeType == TimeTypeEnum.SATELLITE_TIME) {
-            return packageDataMapper.queryBySatelliteTime(satelliteId, packageIds, delayFlag.isDelayed()
+            return packageDataMapper.queryBySatelliteTime(packageIds, delayFlag.isDelayed()
                     , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
         }
         /* 根据插入时间查询 */
@@ -60,13 +59,13 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         // 先根据星时查询（插入时间外扩3天），再根据插入时间查
         startTime = insertStartTime.minusDays(3);
         endTime = insertEndTime.plusDays(3);
-        return packageDataMapper.queryByInsertTime(satelliteId, packageIds, delayFlag.isDelayed()
+        return packageDataMapper.queryByInsertTime(packageIds, delayFlag.isDelayed()
                 , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime)
                 , DateUtil.getUnixTime(insertStartTime), DateUtil.getUnixTime(insertEndTime));
     }
 
     @Override
-    public List<BPackageData> fastQuery(Long satelliteId, Long[] packageIds,
+    public List<BPackageData> fastQuery(Long[] packageIds,
                                         TimeTypeEnum timeType, DelayFlagEnum delayFlag,
                                         LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval) {
         TimeInterval timer = DateUtil.timer(true);
@@ -89,14 +88,13 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
 
         /* 开始分页查询 */
         List<BPackageData> result = Collections.synchronizedList(new ArrayList<>());
-        // poolSize次查询数据均为0则视为查询完毕
         CountDownLatch countDownLatch = new CountDownLatch(splitSize);
         timeSplitList.forEach(timeCondition -> {
             threadPoolExecutor
                     .execute(() -> {
                         try {
                             log.info("开始查询..当前limit{}，offset{}", timeCondition[0], timeCondition[1]);
-                            List<BPackageData> packageDataList = this.query(satelliteId, packageIds,
+                            List<BPackageData> packageDataList = this.query(packageIds,
                                     timeType, delayFlag, timeCondition[0], timeCondition[1]);
                             log.info("查询完毕！当前limit{}，offset{},条数{}", timeCondition[0], timeCondition[1], packageDataList.size());
                             result.addAll(packageDataList);
@@ -111,5 +109,10 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         ThreadUtil.safeAwait(countDownLatch);
         log.info("遥测包查询耗时{}ms，查询数量{}条", DateUtil.nano2ms(timer.interval("遥测包查询耗时")), result.size());
         return result;
+    }
+
+    @Override
+    public BPackageData queryLatest(Long packageId) {
+        return packageDataMapper.queryLatest(packageId);
     }
 }

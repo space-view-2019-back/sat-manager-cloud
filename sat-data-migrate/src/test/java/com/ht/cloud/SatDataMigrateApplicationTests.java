@@ -18,7 +18,6 @@ import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -423,18 +422,6 @@ public class SatDataMigrateApplicationTests {
             errorMask = true;
             paraMask = StrUtil.padPre(paraMask, rawValueHexLen, '0');
         }
-
-        /* 计算位起始与结束地址 */
-        int bitStart = paraOffset << 3;
-        int bitEnd = paraOffset << 3;
-
-        String markBin = HexUtil.hex2Bin(paraMask);
-        bitStart += markBin.indexOf("1");
-        bitEnd += (markBin.lastIndexOf("1") + 1);
-
-        param.setBitStart(bitStart);
-        param.setBitEnd(bitEnd);
-        param.setRawValueHexLen(rawValueHexLen);
         if (errorMask) {
             param.setParaMask("0x" + paraMask);
         }
@@ -611,7 +598,7 @@ public class SatDataMigrateApplicationTests {
                     frameDataList.forEach(frameData->{
                         emptyCount.incrementAndGet();
                         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
-//                        TcpDataMessage tcpData = new TcpDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
+//                        TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
 //                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime()));
 //                        tcpData.getParseConfig().setPushByWebsocket(false);
 //                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);

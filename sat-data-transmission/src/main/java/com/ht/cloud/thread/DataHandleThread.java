@@ -1,21 +1,16 @@
 package com.ht.cloud.thread;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
-import cn.hutool.extra.ssh.JschUtil;
 import cn.hutool.extra.ssh.Sftp;
-import cn.hutool.http.HttpRequest;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -27,7 +22,6 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
-import com.jcraft.jsch.Session;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -40,7 +34,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -128,7 +121,7 @@ public class DataHandleThread extends Thread {
         if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                log.info("{}分包完成，调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),fTaskId);
+                log.info("{}分包完成，调用信息交互生日统计信息 {} ", handleInfo.getTaskData().getPath(), fTaskId);
                 ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
             });
         }
@@ -152,7 +145,7 @@ public class DataHandleThread extends Thread {
         boolean isPackHandly = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
 
         BDataTransmissionTask dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(taskId);
-        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask,satellite,FileUtil.ls(channelDatPath));
+        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask, satellite, FileUtil.ls(channelDatPath));
 
         for (File channeDatFile : FileUtil.ls(channelDatPath)) {
             if (channeDatFile.isFile()) {
@@ -241,7 +234,7 @@ public class DataHandleThread extends Thread {
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
-                pushAis(channelDatFile,aisFileName);
+                pushAis(channelDatFile, aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
             }
@@ -253,17 +246,17 @@ public class DataHandleThread extends Thread {
     }
 
     private void pushAis(File channeDatFile, String aisFileName) {
-        long limitLength = 1024*100;
-        if(channeDatFile.length() < limitLength) {
+        long limitLength = 1024 * 100;
+        if (channeDatFile.length() < limitLength) {
             log.error("{} 数据小于 {} Kb ,暂不推送至【瓯海星】", aisFileName, limitLength / 1024);
             return;
         }
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            log.info("{} 推送至【瓯海星】",aisFileName);
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            log.info("{} 推送至【瓯海星】", aisFileName);
             BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-            if(ObjectUtil.isNotNull(ftpConfig)){
+            if (ObjectUtil.isNotNull(ftpConfig)) {
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
+                ftp.put(channeDatFile.getPath(), ftpConfig.getUploadPath() + "/" + aisFileName, new SftpMonitor(channeDatFile.length(), aisFileName), Sftp.Mode.APPEND);
                 channeDatFile.delete();
                 ftp.close();
             }
@@ -355,14 +348,14 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLING);
         if (needPlayBackCanData) {
             /* 调用数据解析功能,按文件回放*/
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(dataTransmissionTask.getId(), dataTransmissionTask.getActualStartTime(),
-                    true, false, false, true);
-            config.setSatelliteId(satellite.getId());
-            config.setFilePath(canTelemetryFrameFile.getPath());
-            config.setParseConfig(parseConfig);
-            config.setInterval(30);
-            config.setRemoveSourceFile(true);
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                    dataTransmissionTask.getId(),
+                    dataTransmissionTask.getActualStartTime(),
+                    TelemetryParseConfig.DataTypeEnum.CAN);
+            FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
+                    satellite.getId(),
+                    canTelemetryFrameFile.getPath(), true,
+                    30, parseConfig);
             ServiceUtil.serviceUtil.satTelemetryFeignService.playBackByDat(config);
         }
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);

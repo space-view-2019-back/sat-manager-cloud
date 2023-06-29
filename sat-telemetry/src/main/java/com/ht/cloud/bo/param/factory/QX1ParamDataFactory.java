@@ -1,17 +1,17 @@
-package com.ht.cloud.factory;
+package com.ht.cloud.bo.param.factory;
 
-import com.ht.cloud.bo.orbit.GPSData;
-import com.ht.cloud.bo.orbit.OrbitElement;
-import com.ht.cloud.bo.orbit.OrbitParam;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.OrbitDateUtil;
 import com.ht.cloud.utils.OrbitMathUtil;
 import com.ht.cloud.utils.OrbitUtil;
+import com.ht.cloud.vo.orekit.GPSData;
+import com.ht.cloud.vo.orekit.OrbitElement;
+import com.ht.cloud.vo.orekit.OrbitParam;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -24,8 +24,8 @@ import java.time.LocalDateTime;
  **/
 
 public class QX1ParamDataFactory extends CustomizedParamDataFactory {
-    public QX1ParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
-        super(satellite, param, paramDataConfig);
+    public QX1ParamDataFactory(BSatellite satellite, BCustomizedParam param) {
+        super(satellite, param);
     }
 
     /**
@@ -55,22 +55,23 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
     private double produceEu(int index) throws ParamDataNullException {
         /* 以下基准时间和参数均为QX-1的 */
         LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = this.getParamDataConfig().getSatelliteTime().minusHours(8); // 星时UTC
+        LocalDateTime satelliteTime = CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME);
+        satelliteTime = satelliteTime.minusHours(8); // 星时UTC
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 
         Long satelliteId = this.getSatellite().getId();
-        Float za031 = CacheService.getParamValueStrictly(satelliteId, "ZA031").floatValue();
-        Float za032 = CacheService.getParamValueStrictly(satelliteId, "ZA032").floatValue();
-        Float za033 = CacheService.getParamValueStrictly(satelliteId, "ZA033").floatValue();
-        Float za034 = CacheService.getParamValueStrictly(satelliteId, "ZA034").floatValue();
+        float za031 = CacheService.getParamValue(satelliteId, "ZA031").floatValue();
+        float za032 = CacheService.getParamValue(satelliteId, "ZA032").floatValue();
+        float za033 = CacheService.getParamValue(satelliteId, "ZA033").floatValue();
+        float za034 = CacheService.getParamValue(satelliteId, "ZA034").floatValue();
         Float[] Qbi = new Float[]{za031, za032, za033, za034}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        Float ys003 = CacheService.getParamValueStrictly(satelliteId, "YS003").floatValue();
-        Float ys004 = CacheService.getParamValueStrictly(satelliteId, "YS004").floatValue();
-        Float ys005 = CacheService.getParamValueStrictly(satelliteId, "YS005").floatValue();
+        float ys003 = CacheService.getParamValue(satelliteId, "YS003").floatValue();
+        float ys004 = CacheService.getParamValue(satelliteId, "YS004").floatValue();
+        float ys005 = CacheService.getParamValue(satelliteId, "YS005").floatValue();
         Float[] gpsR = new Float[]{ys003, ys004, ys005}; // YS003-YS005
-        Float ys006 = CacheService.getParamValueStrictly(satelliteId, "YS006").floatValue();
-        Float ys007 = CacheService.getParamValueStrictly(satelliteId, "YS007").floatValue();
-        Float ys008 = CacheService.getParamValueStrictly(satelliteId, "YS008").floatValue();
+        float ys006 = CacheService.getParamValue(satelliteId, "YS006").floatValue();
+        float ys007 = CacheService.getParamValue(satelliteId, "YS007").floatValue();
+        float ys008 = CacheService.getParamValue(satelliteId, "YS008").floatValue();
         Float[] gpsV = new Float[]{ys006, ys007, ys008}; // YS006-YS008
 
         /* 计算各种儒略日 */

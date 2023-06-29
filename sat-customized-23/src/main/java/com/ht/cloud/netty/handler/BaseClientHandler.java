@@ -4,8 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BProviderTcp;
@@ -314,7 +313,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         /* 建立数传数据处理器 */
         if (ObjectUtil.isNull(CacheUtil.getHandler(satelliteId))) {
             BDataTransmissionTask currentTask = CacheUtil.getCurrentTask(satelliteId);
-            String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),ServiceUtil.serviceUtil.enumerateService.getSatelliteMap().get(satelliteId).getEnName(),DateUtil.format(taskStartTime, "yyyyMMdd") );
+            String outputFolderPath = String.format(CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), ServiceUtil.serviceUtil.enumerateService.getSatelliteMap().get(satelliteId).getEnName(), DateUtil.format(taskStartTime, "yyyyMMdd"));
             File outputFolder = new File(outputFolderPath);
             if (!outputFolder.exists()) {
                 outputFolder.mkdirs();
@@ -414,15 +413,20 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
         CacheUtil.telemetryFrameThreadPool.execute(() -> {
             log.info("{}数传帧{}中含有遥测帧,准备发送到遥测解析微服务...", this.providerTcp.getTcpDesc(), frame);
 
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(
-                    CacheUtil.getCurrentTask(satelliteId).getId(),
-                    LocalDateTime.now(),
-                    true, true, true, false);
-            config.setSatelliteId(satelliteId);
-            config.setHexData(frame);
-            config.setParseConfig(parseConfig);
-            config.setInterval(0);
+            TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                    .telemetryPlanId(CacheUtil.getCurrentTask(satelliteId).getId())
+                    .frameInsertTime(LocalDateTime.now())
+                    .skipDelayedPackage(false)
+                    .parseParam(true)
+                    .parseCustomizedParam(true)
+                    .sendToSatHealthMonitor(true)
+                    .correctSatelliteTime(true)
+                    .healthCheck(true)
+                    .pushByWebsocket(true)
+                    .build();
+            FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(
+                    satelliteId, frame,
+                    30, parseConfig);
             try {
                 CommonResponse<Object> response = ServiceUtil.serviceUtil.gateWayService.playBackString(CacheUtil.backendUrl, config);
                 if (response.isStatus()) {

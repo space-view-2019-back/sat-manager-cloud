@@ -1,19 +1,21 @@
 package com.ht.cloud.entity;
 
-import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.utils.DateUtil;
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -229,6 +231,16 @@ public class BSatellite implements Serializable {
      */
     private String dataTransmissionParseConfig;
 
+    /**
+     * 遥测帧解析配置（此字段必须放在frameType之前，否则调用frameType的setter时此字段为null）
+     */
+    private String frameParseConfig;
+
+    /**
+     * 遥测帧类型，1-普通帧 2-微厘帧
+     */
+    private FrameTypeEnum frameType;
+
 
     /*====================自定义参数=========================*/
 
@@ -310,37 +322,22 @@ public class BSatellite implements Serializable {
     @TableField(exist = false)
     private List<Long> robotIds;
 
-    /**
-     * 遥测解析配置Map
-     */
     @TableField(exist = false)
-    private Map<String, String> telemetryParseConfigMap;
+    private RegularFrameParseConfig regularFrameParseConfig;
 
-    @SuppressWarnings(value = "unchecked")
-    public void setTelemetryParseConfig(String telemetryParseConfig) {
-        this.telemetryParseConfig = telemetryParseConfig;
-        if (StrUtil.isNotEmpty(telemetryParseConfig)) {
-            this.telemetryParseConfigMap = (Map<String, String>) JacksonUtil.parseObject(telemetryParseConfig, Map.class);
-        }
-    }
+    @TableField(exist = false)
+    private ALNESFrameParseConfig alnesFrameParseConfig;
 
-    public Object getTelemetryParseConfig(String key, Class<?> clazz) {
-        String value = this.telemetryParseConfigMap.get(key);
-        if (ObjectUtil.isNull(value)) {
-            throw new RuntimeException(String.format("卫星遥测解析配置未设置[%s]！", key));
+    public void setFrameType(FrameTypeEnum frameType) {
+        this.frameType = frameType;
+        switch (frameType) {
+            case REGULAR:
+                this.regularFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, RegularFrameParseConfig.class);
+                break;
+            case ALNES:
+                this.alnesFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, ALNESFrameParseConfig.class);
+                break;
         }
-        if (clazz.equals(String.class)) {
-            return value;
-        } else if (clazz.equals(Integer.class)) {
-            return Integer.parseInt(value);
-        } else if (clazz.equals(Long.class)) {
-            return Long.parseLong(value);
-        } else if (clazz.equals(LocalDateTime.class)) {
-            return DateUtil.toLocalDateTime(value);
-        } else if (clazz.equals(Boolean.class)) {
-            return Boolean.valueOf(value);
-        }
-        return value;
     }
 
     @Override
@@ -370,4 +367,72 @@ public class BSatellite implements Serializable {
         return result;
     }
 
+    @Getter
+    @AllArgsConstructor
+    public enum FrameTypeEnum {
+        NULL(null),
+        REGULAR(1),
+        ALNES(2);
+
+        @Setter
+        @EnumValue
+        private Integer type;
+
+        @JsonCreator
+        public static FrameTypeEnum getEnumByType(Integer type) {
+            FrameTypeEnum[] enums = FrameTypeEnum.values();
+            for (FrameTypeEnum temp : enums) {
+                if (temp.type.equals(type)) {
+                    return temp;
+                }
+            }
+            return null;
+        }
+
+        @JsonValue
+        public Integer getType() {
+            return type;
+        }
+    }
+
+    /**
+     * 常规遥测帧解析配置
+     */
+    @Data
+    public static class RegularFrameParseConfig {
+        /**
+         * 遥测帧正则
+         */
+        private String frameRegex;
+
+        /**
+         * 计算差错控制域时使用的数据类型
+         * 使用加扰/解扰数据计算差错控制域
+         */
+        private String checkSumDataType;
+
+        /**
+         * 星时基准时间（UTC+8）
+         */
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+        private LocalDateTime satelliteTimeBaseTime;
+    }
+
+    /**
+     * 常规遥测帧解析配置
+     */
+    @Data
+    public static class ALNESFrameParseConfig {
+        /**
+         * 信息时间(bin)正则
+         */
+        private String satelliteInfoBinRegex;
+
+
+        /**
+         * 星时基准时间（UTC+8）
+         */
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+        private LocalDateTime satelliteTimeBaseTime;
+    }
 }

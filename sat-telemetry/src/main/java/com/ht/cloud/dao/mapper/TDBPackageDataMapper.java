@@ -18,14 +18,13 @@ import java.util.List;
 public interface TDBPackageDataMapper {
 
     List<BPackageData> queryBySatelliteTime(
-            @Param("satelliteId") Long satelliteId,
             @Param("packageIds") Long[] packageIds, @Param("isDelay") Boolean isDelay,
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime);
 
     List<BPackageData> queryByInsertTime(
-            @Param("satelliteId") Long satelliteId,
             @Param("packageIds") Long[] packageIds, @Param("isDelay") Boolean isDelay,
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
             @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);
 
+    BPackageData queryLatest(Long packageId);
 }

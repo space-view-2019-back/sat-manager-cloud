@@ -1,9 +1,9 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.orbit.GPSData;
-import com.ht.cloud.bo.orbit.OrbitElement;
-import com.ht.cloud.bo.orbit.OrbitParam;
 import com.ht.cloud.constant.OrbitConstant;
+import com.ht.cloud.vo.orekit.GPSData;
+import com.ht.cloud.vo.orekit.OrbitElement;
+import com.ht.cloud.vo.orekit.OrbitParam;
 
 /**
  * @program: sat-manager-cloud

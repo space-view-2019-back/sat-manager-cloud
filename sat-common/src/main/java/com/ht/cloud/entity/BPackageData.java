@@ -8,6 +8,7 @@ import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.DateUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
@@ -23,6 +24,7 @@ import java.util.List;
  * @since 2023-02-19
  */
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BPackageData implements Serializable {
 
@@ -118,14 +120,17 @@ public class BPackageData implements Serializable {
     @TableField(exist = false)
     private List<BParamData> paramDataList;
 
-    public void setSatelliteTime(LocalDateTime satelliteTime) {
+    public BPackageData(String packageData, Boolean delayFlag, Boolean validFlag,
+                        LocalDateTime satelliteTime, LocalDateTime insertTime,
+                        Long satelliteId, Long packageId, Long taskId) {
+        this.packageData = packageData;
+        this.delayFlag = delayFlag;
+        this.validFlag = validFlag;
         this.satelliteTime = satelliteTime;
-        this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
-    }
-
-    public void setInsertTime(LocalDateTime insertTime) {
         this.insertTime = insertTime;
-        this.insertTimestamp = Timestamp.valueOf(insertTime);
+        this.satelliteId = satelliteId;
+        this.packageId = packageId;
+        this.taskId = taskId;
     }
 
     /**
@@ -133,7 +138,9 @@ public class BPackageData implements Serializable {
      */
     public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
         this.satelliteTimestamp = satelliteTimestamp;
-        this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        if (satelliteTimestamp != null) {
+            this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        }
     }
 
     /**
@@ -141,7 +148,9 @@ public class BPackageData implements Serializable {
      */
     public void setInsertTimestamp(Timestamp insertTimestamp) {
         this.insertTimestamp = insertTimestamp;
-        this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        if (insertTimestamp != null) {
+            this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        }
     }
 
 }

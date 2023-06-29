@@ -40,18 +40,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR = "SMC:TELEMETRY:BTHERMISTOR";
 
     /**
-     * 自定义遥测参数缓存
-     * field-satelliteId value-customizedParams
-     */
-    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
-
-    /**
-     * 自定义遥测包缓存
-     * field-satelliteId value-customizedParams
-     */
-    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE = "SMC:TELEMETRY:CUSTOMIZED_PACKAGE";
-
-    /**
      * 圈次遥测帧缓存
      * %s为圈次id
      */

@@ -1,7 +1,8 @@
 package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.TcpDataMessage;
+import com.ht.cloud.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.bo.frame.BaseTelemetryFrame;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
@@ -11,6 +12,8 @@ import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.vo.FrameUnpackResult;
+import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -37,21 +40,19 @@ import java.util.Map;
 @Component
 @Order(2)
 @Profile("!testMode")
-public class TcpDataMsgConsumer {
+public class FrameDataMsgConsumer {
     @Autowired
     private RocketMQProperties properties;
 
     @PostConstruct
     public void consume() throws Exception {
         Map<String, String> topicMap = new HashMap<>();
-        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_DATA_MSG_GROUP);
+        topicMap.put(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
         topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
 
         topicMap.forEach((topic, group) -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                while (!CacheService.ready) {
-                    ThreadUtil.safeSleep(500);
-                }
+                CacheService.waitForInitialization();
                 try {
                     startConsumer(topic, group);
                 } catch (Exception e) {
@@ -77,25 +78,43 @@ public class TcpDataMsgConsumer {
                 if (messageExt == null) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
-                TcpDataMessage tcpDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TcpDataMessage.class);
-                if (ObjectUtil.isNull(tcpDataMessage)) {
+                TelemetryFrameDataMessage message = JacksonUtil.parseObject(new String(messageExt.getBody()), TelemetryFrameDataMessage.class);
+                if (ObjectUtil.isNull(message)) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
-                /* 非实时数据 */
-                if (!tcpDataMessage.getRealtimeData()) {
-                    while (ServiceUtil.serviceUtil.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
-                        log.info("实时遥测过境！！！！ 回放数据暂停，实时遥测{}", tcpDataMessage.getRealtimeData());
+
+                /* 校验遥测帧是否重复 */
+                Long satelliteId = message.getSatelliteId();
+                String frameHex = message.getFrameHex();
+                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameHex)) {
+                    BSatellite satellite = CacheService.getSatellite(satelliteId);
+                    log.info("{}遥测帧{}重复，已抛弃！", satellite.getCnName(), frameHex);
+                    return ConsumeOrderlyStatus.SUCCESS;
+                }
+
+                /* 实时遥测过境时自动暂停CAN数据解析 */
+                TelemetryParseConfig parseConfig = message.getParseConfig();
+                TelemetryParseConfig.DataTypeEnum dataTypeEnum = parseConfig.getDataTypeEnum();
+                if (dataTypeEnum == TelemetryParseConfig.DataTypeEnum.CAN) {
+                    while (ServiceUtil.util.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                        log.info("实时遥测过境！！！！ 回放CAN数据暂停...");
                         ThreadUtil.safeSleep(5 * 1000);
                     }
                 }
-                /* 遥测帧解析 */
                 try {
-                    TelemetryFrameFactory.makeTelemetryFrame(tcpDataMessage).unpack();
+                    BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
+                    /* 遥测帧解析 */
+                    FrameUnpackResult frameUnpackResult = frameHandler.unpack();
+
+                    /* 发送消息到健康判读微服务进行健康判读 */
+                    if (frameUnpackResult != null && parseConfig.getSendToSatHealthMonitor()) {
+                        frameHandler.sendHealthCheckMessage(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
+                    }
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                     /* 记录解析异常日志 */
-                    BSatellite satellite = CacheService.getSatellite(tcpDataMessage.getSatelliteId());
-                    String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), tcpDataMessage.getMessage(), e.getMessage());
+                    BSatellite satellite = CacheService.getSatellite(satelliteId);
+                    String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), frameHex, e.getMessage());
                     log.info(logInfo);
                 }
             }

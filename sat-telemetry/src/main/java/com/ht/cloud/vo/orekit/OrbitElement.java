@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.orbit;
+package com.ht.cloud.vo.orekit;
 
 import lombok.Data;
 

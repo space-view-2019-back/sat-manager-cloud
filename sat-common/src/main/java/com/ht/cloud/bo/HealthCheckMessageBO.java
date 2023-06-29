@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.AllArgsConstructor;
 import lombok.Data;

@@ -14,7 +14,7 @@
         FROM
         b_package_data
         WHERE
-        satellite_id = #{satelliteId}
+        satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         <if test="packageIds != null">
             AND
             package_id IN
@@ -25,7 +25,6 @@
         <if test="isDelay != null">
             AND delay_flag = #{isDelay}
         </if>
-        AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
     </select>
 
     <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BPackageData">
@@ -41,7 +40,7 @@
         FROM
         b_package_data
         WHERE
-        satellite_id = #{satelliteId}
+        satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         <if test="packageIds != null">
             AND
             package_id IN
@@ -52,8 +51,19 @@
         <if test="isDelay != null">
             AND delay_flag = #{isDelay}
         </if>
-        AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
         AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
     </select>
 
+    <select id="queryLatest" resultType="com.ht.cloud.entity.BPackageData">
+        SELECT satellite_time as satelliteTimeStamp,
+               package_data,
+               delay_flag,
+               insert_time    as insertTimestamp,
+               valid_flag,
+               task_id,
+               package_id,
+               satellite_id
+        FROM b_package_data
+        ORDER BY satellite_time desc limit 1
+    </select>
 </mapper>

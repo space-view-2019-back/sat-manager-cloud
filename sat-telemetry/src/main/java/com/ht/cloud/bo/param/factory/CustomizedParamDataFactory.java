@@ -1,7 +1,6 @@
-package com.ht.cloud.factory;
+package com.ht.cloud.bo.param.factory;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -16,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 
 /**
  * @program: sat-manager-cloud
@@ -27,42 +27,46 @@ import java.math.RoundingMode;
 @Data
 @Slf4j
 public class CustomizedParamDataFactory {
-    private BSatellite satellite;
-    private BCustomizedParam param;
-    private ProtocolParam.ParamDataConfig paramDataConfig;
+    protected Long satelliteId;
+    protected BSatellite satellite;
+    protected BCustomizedParam param;
+    protected LocalDateTime satelliteTime;
+    protected LocalDateTime insertTime;
+    protected Long taskId;
 
     /**
-     * @param satellite       卫星
-     * @param param           自定义参数
-     * @param paramDataConfig 遥测数据生成配置
+     * 不对外提供，使用make函数创建对象
+     *
+     * @param satellite 卫星
+     * @param param     自定义参数
      */
-    public CustomizedParamDataFactory(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
+    public CustomizedParamDataFactory(BSatellite satellite, BCustomizedParam param) {
         this.satellite = satellite;
+        this.satelliteId = satellite.getId();
         this.param = param;
-        this.paramDataConfig = paramDataConfig;
     }
 
     /**
      * 通过反射创建自定义参数解析工厂
      */
-    public static CustomizedParamDataFactory make(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
+    public static CustomizedParamDataFactory make(BSatellite satellite, BCustomizedParam param) {
         CustomizedParamHandleTypeEnum handleType = param.getHandleType();
         switch (handleType) {
             case FORMULA:
                 try {
                     return (CustomizedParamDataFactory)
-                            Class.forName("com.ht.cloud.factory.CustomizedParamDataFactory")
-                                    .getConstructor(BSatellite.class, BCustomizedParam.class, ProtocolParam.ParamDataConfig.class)
-                                    .newInstance(satellite, param, paramDataConfig);
+                            Class.forName("com.ht.cloud.bo.param.factory.CustomizedParamDataFactory")
+                                    .getConstructor(BSatellite.class, BCustomizedParam.class)
+                                    .newInstance(satellite, param);
                 } catch (Exception e) {
                     log.error("CustomizedParamDataFactory创建子类失败！", e);
                 }
             case FUNCTION:
                 try {
                     return (CustomizedParamDataFactory)
-                            Class.forName(String.format("com.ht.cloud.factory.%sParamDataFactory", param.getParser()))
-                                    .getConstructor(BSatellite.class, BCustomizedParam.class, ProtocolParam.ParamDataConfig.class)
-                                    .newInstance(satellite, param, paramDataConfig);
+                            Class.forName(String.format("com.ht.cloud.bo.param.factory.%sParamDataFactory", param.getParser()))
+                                    .getConstructor(BSatellite.class, BCustomizedParam.class)
+                                    .newInstance(satellite, param);
                 } catch (Exception e) {
                     log.error("CustomizedParamDataFactory创建子类失败！", e);
                 }
@@ -74,39 +78,29 @@ public class CustomizedParamDataFactory {
     }
 
     /**
-     * 生产遥测自定义遥测参数数据
-     */
-    public static BParamData produce(BSatellite satellite, BCustomizedParam param, ProtocolParam.ParamDataConfig paramDataConfig) {
-        CustomizedParamDataFactory paramDataFactory = CustomizedParamDataFactory.make(satellite, param, paramDataConfig);
-        if (ObjectUtil.isNull(paramDataFactory)) {
-            return null;
-        }
-        return paramDataFactory.produce(param.getHandleType(), param);
-    }
-
-    /**
      * 生产自定义遥测参数数据（自动区分类型）
      */
-    public BParamData produce(CustomizedParamHandleTypeEnum handleTypeEnum, BCustomizedParam customizedParam) {
+    public BParamData produce(CustomizedParamHandleTypeEnum handleType,
+                              LocalDateTime satelliteTime, LocalDateTime insertTime,
+                              Long taskId) {
         Double paramValue;
-        switch (handleTypeEnum) {
+        switch (handleType) {
             case FORMULA: {
-                paramValue = this.produceByFormula(customizedParam.getHandleDesc());
+                paramValue = this.produceByFormula(this.param.getHandleDesc());
             }
             break;
             case FUNCTION: {
-                paramValue = this.produceByFunction(customizedParam.getHandleDesc());
+                paramValue = this.produceByFunction(this.param.getHandleDesc());
             }
             break;
             case PROTOCOL: {
+                // TODO:待完善，实时遥测解析一般走FORMULA/FUNCTION，解析CAN中数据才存在PROTOCOL类型参数
                 return null;
             }
             default:
                 throw new RuntimeException(
                         String.format("自定义参数：[%s]%s配置了不存在的处理方式[%s]",
-                                customizedParam.getParaCode(),
-                                customizedParam.getParaName(),
-                                handleTypeEnum.getType())
+                                this.param.getParaCode(), this.param.getParaName(), handleType.getType())
                 );
         }
 
@@ -119,15 +113,16 @@ public class CustomizedParamDataFactory {
         String paramValueDetail = new BigDecimal(paramValue)
                 .setScale(4, RoundingMode.HALF_DOWN)
                 .toString(); // 保留到4位小数点
+
         /* 若值无小数，则去掉.0  */
         if (paramValueDetail.endsWith(".0000")) {
             paramValueDetail = paramValueDetail.substring(0, paramValueDetail.length() - 5);
         }
         /* 非描述类型直接加个单位 */
-        paramValueDetail = StrUtil.concat(true, paramValueDetail, customizedParam.getParaUnit());
+        paramValueDetail = StrUtil.concat(true, paramValueDetail, this.param.getParaUnit());
 
         /* BCustomized转BParam */
-        BParam param = BParam.convertBCustomizedParam(customizedParam);
+        BParam param = BParam.convertBCustomizedParam(this.param);
 
         /* 生产BParamData */
         BParamData paramData = new BParamData();
@@ -135,13 +130,13 @@ public class CustomizedParamDataFactory {
         paramData.setParamValue(paramValue);
         paramData.setParamValueDetail(paramValueDetail);
         paramData.setDelayFlag(false);
-        paramData.setSatelliteTime(this.paramDataConfig.getSatelliteTime());
-        paramData.setInsertTime(paramDataConfig.getInsertTime());
+        paramData.setSatelliteTime(satelliteTime);
+        paramData.setInsertTime(insertTime);
         paramData.setParamId(this.param.getId());
         paramData.setPackageId(this.param.getCustomizedPackageId());
         paramData.setSatelliteId(this.satellite.getId());
-        paramData.setTaskId(paramDataConfig.getTaskId());
-        paramData.setSaveDataSource(ObjectUtil.isNull(this.param.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL);
+        paramData.setTaskId(taskId);
+        paramData.setSaveDataSource(SaveDataSource.TD_ENGINE);
         paramData.setParam(param);
         paramData.setParaName(this.param.getParaName());
         paramData.setParaCode(this.param.getParaCode());

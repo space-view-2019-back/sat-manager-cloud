@@ -1,16 +1,15 @@
 package com.ht.cloud.entity;
 
-import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonValue;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
-import lombok.*;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
@@ -25,6 +24,7 @@ import java.time.LocalDateTime;
  * @since 2021-03-26
  */
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BParamData implements Serializable {
 
@@ -52,7 +52,7 @@ public class BParamData implements Serializable {
     private String paramValueDetail;
 
     /**
-     * 实时/延时标志 false-实时 true-延时
+     * 实时/延时标志 true-延时 false-实时
      */
     private Boolean delayFlag;
 
@@ -83,6 +83,7 @@ public class BParamData implements Serializable {
     /**
      * b_param表id
      */
+    @JsonIgnore
     private Long paramId;
 
     /**
@@ -138,18 +139,22 @@ public class BParamData implements Serializable {
     @TableField(exist = false)
     private Timestamp insertTimestamp;
 
-    public void setSatelliteTime(LocalDateTime satelliteTime) {
+    public BParamData(BParam param, Boolean delayFlag,
+                      String rawValue, Double paramValue, String paramValueDetail,
+                      LocalDateTime satelliteTime, LocalDateTime insertTime,
+                      Long taskId, SaveDataSource saveDataSource) {
+        this.delayFlag = delayFlag;
+        this.rawValue = rawValue;
+        this.paramValue = paramValue;
+        this.paramValueDetail = paramValueDetail;
         this.satelliteTime = satelliteTime;
-        if(null != satelliteTime){
-            this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
-        }
-    }
-
-    public void setInsertTime(LocalDateTime insertTime) {
         this.insertTime = insertTime;
-        if(null != insertTime){
-            this.insertTimestamp = Timestamp.valueOf(insertTime);
-        }
+        this.paramId = param.getId();
+        this.paraCode = param.getParaCode();
+        this.satelliteId = param.getSatelliteId();
+        this.packageId = param.getPkgId();
+        this.taskId = taskId;
+        this.saveDataSource = saveDataSource;
     }
 
     /**
@@ -157,7 +162,9 @@ public class BParamData implements Serializable {
      */
     public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
         this.satelliteTimestamp = satelliteTimestamp;
-        this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        if (satelliteTimestamp != null) {
+            this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        }
     }
 
     /**
@@ -165,7 +172,9 @@ public class BParamData implements Serializable {
      */
     public void setInsertTimestamp(Timestamp insertTimestamp) {
         this.insertTimestamp = insertTimestamp;
-        this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        if (insertTimestamp != null) {
+            this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        }
     }
 
     @Override

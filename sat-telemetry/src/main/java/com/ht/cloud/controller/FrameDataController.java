@@ -1,0 +1,53 @@
+package com.ht.cloud.controller;
+
+import com.ht.cloud.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.service.IBFrameDataService;
+import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.vo.TelemetryParseConfig;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: 遥测帧数据相关接口
+ * @author: JiachengLai
+ * @create: 2023-06-07
+ **/
+@Slf4j
+@RestController
+@RequestMapping("/frameData")
+public class FrameDataController {
+
+    @Autowired
+    IBFrameDataService frameDataService;
+
+    @Autowired
+    ITDBFrameDataService tdFrameDataService;
+
+    @Autowired
+    IRedisService redisService;
+
+    @RequestMapping("/unpackFrameData")
+    public void unpackFrameData(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
+        List<LocalDateTime[]> splits = DateUtil.splitByDay(startTime, endTime, 7);
+        splits.forEach(split -> {
+            List<BFrameData> frameDataList = tdFrameDataService.query(satelliteId, null, TimeTypeEnum.SATELLITE_TIME, split[0], split[1]);
+            frameDataList.forEach(frameData -> {
+                TelemetryFrameDataMessage message = new TelemetryFrameDataMessage(
+                        satelliteId, frameData.getFrameData(),
+                        new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE));
+                TelemetryFrameFactory.makeTelemetryFrame(message);
+            });
+        });
+    }
+}
