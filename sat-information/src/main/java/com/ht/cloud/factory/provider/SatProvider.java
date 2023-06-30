@@ -17,6 +17,7 @@ import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.ini4j.Reg;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -342,7 +343,7 @@ public class SatProvider extends BaseProvider {
                          * 2022-06-16
                          */
                         String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
-                        if (!TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telHexData), frameRegex)) {
+                        if (RegexUtil.test(telHexData,frameRegex)) {
                             telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }
                         msg.setTelemetryData(telHexData);
