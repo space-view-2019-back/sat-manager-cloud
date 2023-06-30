@@ -265,6 +265,7 @@ public class SatTelemetryApplicationTests {
                 .correctSatelliteTime(false)
                 .healthCheck(false)
                 .pushByWebsocket(false)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
 
         while (true) {
@@ -288,6 +289,7 @@ public class SatTelemetryApplicationTests {
                 .correctSatelliteTime(false)
                 .healthCheck(false)
                 .pushByWebsocket(false)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
         FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(8L,
                 "data-transmission-output-data",
@@ -308,6 +310,7 @@ public class SatTelemetryApplicationTests {
                 .correctSatelliteTime(false)
                 .healthCheck(false)
                 .pushByWebsocket(false)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
         FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(8L,
                 "E:\\canTelemetryFrame_1612657622295646208_20230110110700_01.dat", false,

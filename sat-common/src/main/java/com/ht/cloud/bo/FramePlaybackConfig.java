@@ -1,8 +1,10 @@
 package com.ht.cloud.bo;
 
 import com.ht.cloud.vo.TelemetryParseConfig;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * @program: sat-manager-cloud
@@ -12,6 +14,8 @@ import lombok.Data;
  **/
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class FramePlaybackConfig {
 
     /**

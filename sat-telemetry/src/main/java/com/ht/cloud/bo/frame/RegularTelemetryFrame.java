@@ -90,6 +90,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
         /* 遥测包解析 */
         timer.start("遥测包解析");
+        super.setSatelliteTime(this.packageSearchResult.getFixedPackage().getSatelliteTime());
         FrameUnpackResult frameUnpackResult = this.unpackPackages();
         log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
 

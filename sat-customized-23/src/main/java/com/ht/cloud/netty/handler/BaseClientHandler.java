@@ -423,6 +423,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                     .correctSatelliteTime(true)
                     .healthCheck(true)
                     .pushByWebsocket(true)
+                    .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN)
                     .build();
             FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(
                     satelliteId, frame,

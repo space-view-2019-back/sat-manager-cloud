@@ -83,7 +83,6 @@ public class BParamData implements Serializable {
     /**
      * b_param表id
      */
-    @JsonIgnore
     private Long paramId;
 
     /**

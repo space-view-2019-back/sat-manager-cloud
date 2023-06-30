@@ -58,7 +58,6 @@ public class HealthCheckMessageBO {
     /**
      * 遥测解析配置
      */
-    @TableField(exist = false)
     private TelemetryParseConfig parseConfig;
 
 }

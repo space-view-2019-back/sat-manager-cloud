@@ -64,6 +64,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         log.info(String.format("遥测包解析:%s ms", timer.intervalMs("遥测包解析计时")));
 
         /* 生产BFrameData */
+        super.setSatelliteTime(frameUnpackResult.getAllDataList().get(0).getSatelliteTime());
         frameUnpackResult.setFrameData(super.makeBFrameData());
 
         /* 日志输出 */

@@ -266,7 +266,7 @@ public class TelemetryFrameController {
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, telemetryFrame, playBackConfig.getParseConfig());
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                if (playBackConfig.getParseConfig().dataTypeEnum.equals(TelemetryParseConfig.DataTypeEnum.CAN)) {
+                if (TelemetryParseConfig.DataTypeEnum.CAN.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
                     ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                 } else {
                     ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
