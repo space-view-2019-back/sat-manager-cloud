@@ -137,7 +137,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
                 frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
                 frameRegexMap.put(msg.getSatellite().getId(), frameRegex);
             }
-            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(msg.getTelemetryData()), frameRegex);
+            boolean isSuccessFrame =   RegexUtil.test(msg.getTelemetryData(), frameRegex);
             if (!isSuccessFrame) {
                 log.info("{}收到疑似测试数据 #{}", msg, msg.getTelemetryData());
                 return;
