@@ -343,7 +343,7 @@ public class SatProvider extends BaseProvider {
                          * 2022-06-16
                          */
                         String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
-                        if (RegexUtil.test(telHexData,frameRegex)) {
+                        if (!RegexUtil.test(telHexData,frameRegex)) {
                             telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }
                         msg.setTelemetryData(telHexData);
