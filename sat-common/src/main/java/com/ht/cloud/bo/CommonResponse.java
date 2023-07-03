@@ -125,6 +125,9 @@ public class CommonResponse<T> {
      * @param json json串
      */
     public static Boolean testJson(String json) {
-        return RegexUtil.test(json, "\\{\"status\":(.*?,)(\"info\":(.*?,))?(\"code\":(.*?,))?(\"msg\":(.*?,))?\"gzipped\":(.*?)\\}");
+        return RegexUtil.test(json, "\\{\"status\":(.*?,)(\"info\":(.*?))?(\"code\":(.*?))?(\"msg\":(.*?))?\\}");
     }
+
+
+
 }
