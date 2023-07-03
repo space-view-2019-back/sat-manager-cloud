@@ -380,13 +380,16 @@ public class BSatellite implements Serializable {
 
         @JsonCreator
         public static FrameTypeEnum getEnumByType(Integer type) {
+            if (type == null) {
+                return NULL;
+            }
             FrameTypeEnum[] enums = FrameTypeEnum.values();
             for (FrameTypeEnum temp : enums) {
                 if (temp.type.equals(type)) {
                     return temp;
                 }
             }
-            return null;
+            return NULL;
         }
 
         @JsonValue

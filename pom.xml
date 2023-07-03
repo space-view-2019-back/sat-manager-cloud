@@ -63,7 +63,6 @@
         <!--        <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version>-->
         <poi-ooxml.version>5.2.3</poi-ooxml.version>
         <freemarker.version>2.3.32</freemarker.version>
-        <beetl.version>3.15.6.RELEASE</beetl.version>
         <sa-token.version>1.30.0</sa-token.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <xxl-job-core.version>2.3.1-SNAPSHOT</xxl-job-core.version>
@@ -234,16 +233,6 @@
             <artifactId>poi-ooxml-full</artifactId>
             <version>${poi-ooxml.version}</version>
         </dependency>
-        <dependency>
-            <groupId>org.freemarker</groupId>
-            <artifactId>freemarker</artifactId>
-            <version>${freemarker.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.ibeetl</groupId>
-            <artifactId>beetl</artifactId>
-            <version>${beetl.version}</version>
-        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -322,6 +311,12 @@
                 <groupId>io.netty</groupId>
                 <artifactId>netty-all</artifactId>
                 <version>${netty-all.version}</version>
+            </dependency>
+            <!-- freemarker -->
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>${freemarker.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

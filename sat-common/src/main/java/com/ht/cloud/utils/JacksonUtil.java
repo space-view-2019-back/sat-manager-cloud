@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
@@ -30,6 +31,9 @@ public class JacksonUtil {
     }
 
     public static <T> T parseObject(String json, Class<T> clazz) {
+        if (StrUtil.isEmpty(json)) {
+            return null;
+        }
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, clazz);
         } catch (JsonProcessingException e) {

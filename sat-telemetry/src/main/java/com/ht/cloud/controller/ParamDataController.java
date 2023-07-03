@@ -1,12 +1,12 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
-import com.github.liaochong.myexcel.core.templatehandler.FreemarkerTemplateHandler;
 import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HealthCheckMessageBO;
@@ -32,14 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -296,13 +293,9 @@ public class ParamDataController {
         return CommonResponse.success(paramIdDataMap);
     }
 
-    /**
-     * 导出参数数据到Excel
-     *
-     * @param queryCondition 查询条件
-     */
     @RequestMapping("/exportToExcel")
     public void exportToExcel(@RequestBody QueryCondition queryCondition, HttpServletResponse response) throws Exception {
+        TimeInterval timer = DateUtil.timer();
         /* 获取导出配置 */
         DelayFlagEnum paramType = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
@@ -326,7 +319,6 @@ public class ParamDataController {
         /* =========================Excel生成========================= */
         /* 初始化表头 */
         List<String> titles = new ArrayList<>();
-        titles.add("序号");
         titles.add(timeType == TimeTypeEnum.SATELLITE_TIME ? "星上时间" : "插入时间");
         paramIds.forEach(paramId -> {
             BParam param = CacheService.getBParam(paramId);
@@ -340,7 +332,7 @@ public class ParamDataController {
             if (showParamValueDetail) {
                 titles.add(paramLabel + "(工程值详情)");
             }
-            if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime) || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
+            if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
                 titles.add(paramLabel + (timeType == TimeTypeEnum.SATELLITE_TIME ? "_插入时间" : "_星上时间"));
             }
         });
@@ -350,9 +342,7 @@ public class ParamDataController {
         /* 初始化列宽 */
         List<Integer> widths = new ArrayList<>();
         titles.forEach(title -> {
-            if ("序号".equals(title)) {
-                widths.add(4);
-            } else if ("星上时间".equals(title) || "插入时间".equals(title)) {
+            if ("星上时间".equals(title) || "插入时间".equals(title)) {
                 widths.add(12);
             } else {
                 widths.add((int) (Math.floor(title.length() * 0.8)));
@@ -364,90 +354,75 @@ public class ParamDataController {
                 .of(Map.class)
                 .sheetName("历史遥测数据")
                 .titles(titles)
-                .fixedTitles() // 冻结标题
-                .style("title->text-align:center")
+                .fieldDisplayOrder(titles)
                 .widths(widths.stream().mapToInt(Integer::intValue).toArray())
-                .freezePane(new FreezePane(1, 2)) // 冻结序号与时间列
-                .templateHandler(FreemarkerTemplateHandler.class)
+                .freezePane(new FreezePane(1, 1)) // 冻结标题与时间列
+                .noStyle()
                 .start();
 
         List<LocalDateTime[]> searchTimeSplits = DateUtil.splitByDay(searchTimeRange[0], searchTimeRange[1], 1);
-        AtomicInteger rowCounter = new AtomicInteger(1);
         for (LocalDateTime[] handleTimeRange : searchTimeSplits) {
             // log.info("正在处理{}到{}之间的数据", handleTimeRange[0], handleTimeRange[1]);
-            List<List<String>> data = new ArrayList<>();
-            Map<String, Object> dataMap = new HashMap<String, Object>() {{
-                put("data", data);
-            }};
 
             /* 生成每行数据 */
+            String[] titleArr = titles.toArray(new String[0]);
+            final int titlesNum = titleArr.length;
             queryCondition.setSearchTimeRange(handleTimeRange);
-            this.queryForTable(queryCondition)
+            List<Map> dataList = this.queryForTable(queryCondition)
                     .getInfo()
-                    .forEach(item -> {
-                        List<String> rowData = new ArrayList<>();
-                        /* 生成序号 */
-                        rowData.add(String.valueOf(rowCounter.getAndIncrement()));
+                    .stream()
+                    .parallel()
+                    .map(item -> {
+                        int count = 0;
+                        Map<String, Object> dataMap = new HashMap<>(titlesNum, 1); // 设置初始容量防止频繁扩容
                         /* 生成星上时间/插入时间 */
-                        rowData.add(timeType == TimeTypeEnum.SATELLITE_TIME ? String.valueOf(item.get("satelliteTime")) : String.valueOf(item.get("insertTime")));
+                        dataMap.put(titleArr[count++], timeType == TimeTypeEnum.SATELLITE_TIME ? String.valueOf(item.get("satelliteTime")) : String.valueOf(item.get("insertTime")));
                         /* 生成参数信息 */
-                        paramIds.forEach(paramId -> {
+                        for (Long paramId : paramIds) {
                             BParamData paramData = (BParamData) item.get(paramId.toString());
                             /* 指令日志 */
                             if (paramId == -1L) {
                                 if (paramData == null) {
-                                    rowData.add("");
-                                    return;
+                                    dataMap.put(titleArr[count++], "");
+                                    continue;
                                 }
-                                String paramValueDetail = paramData.getParamValueDetail();
-                                paramValueDetail = paramValueDetail.replaceAll("<br/>", String.valueOf((char) 10));
-                                paramData.setParamValueDetail(paramValueDetail);
-                                rowData.add(paramData.getParamValueDetail());
-                                return;
+                                dataMap.put(titleArr[count++], paramData.getParamValueDetail().replaceAll("<br/>", String.valueOf((char) 10)));
+                                continue;
                             }
                             /* 参数数据为空情况 */
                             if (paramData == null) {
                                 if (showRawValue) {
-                                    rowData.add("");
+                                    dataMap.put(titleArr[count++], "");
                                 }
                                 if (showParamValue) {
-                                    rowData.add("");
+                                    dataMap.put(titleArr[count++], "");
                                 }
                                 if (showParamValueDetail) {
-                                    rowData.add("");
+                                    dataMap.put(titleArr[count++], "");
                                 }
-                                if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime)
-                                        || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
-                                    rowData.add("");
+                                if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
+                                    dataMap.put(titleArr[count++], "");
                                 }
-                                return;
+                                continue;
                             }
                             /* 参数数据不为空 */
                             if (showRawValue) {
-                                rowData.add("0x" + paramData.getRawValue());
+                                dataMap.put(titleArr[count++], paramData.getRawValue());
                             }
                             if (showParamValue) {
-                                /* 若值中有科学计数e */
-                                Double paramValue = paramData.getParamValue();
-                                BigDecimal bigDecimal = new BigDecimal(paramValue);
-                                String paramValueStr = bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-                                /* 若值无小数，则去掉.0  */
-                                if (paramValueStr.endsWith(".0000")) {
-                                    paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
-                                }
-                                rowData.add(paramValueStr);
+                                dataMap.put(titleArr[count++], paramData.getParamValue());
                             }
                             if (showParamValueDetail) {
-                                rowData.add(paramData.getParamValueDetail());
+                                dataMap.put(titleArr[count++], paramData.getParamValueDetail());
                             }
-                            if ((timeType == TimeTypeEnum.SATELLITE_TIME && showInsertTime)
-                                    || (timeType == TimeTypeEnum.INSERT_TIME && showSatelliteTime)) {
-                                rowData.add(timeType == TimeTypeEnum.SATELLITE_TIME ? DateUtil.format(paramData.getInsertTime(), "yyyy-MM-dd HH:mm:ss.SSS") : DateUtil.format(paramData.getSatelliteTime(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                            if (timeType == TimeTypeEnum.SATELLITE_TIME ? showInsertTime : showSatelliteTime) {
+                                dataMap.put(titleArr[count++], timeType == TimeTypeEnum.SATELLITE_TIME ? paramData.getInsertTime() : paramData.getSatelliteTime());
                             }
-                        });
-                        data.add(rowData);
-                    });
-            excelBuilder.append("/templates/ParamDataExport.ftl", dataMap);
+                        }
+                        return dataMap;
+                    })
+                    .collect(Collectors.toList());
+            excelBuilder.append(dataList);
         }
 
         /* 设置输出文件文件名 */
@@ -464,11 +439,11 @@ public class ParamDataController {
                 DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
 
         /* 文件输出 */
-        response.setContentType("application/vnd.ms-excel;charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("File-Name", URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         Workbook workbook = excelBuilder.build();
+        log.info("数据导出耗时{}", timer.intervalMs());
         AttachmentExportUtil.export(workbook, fileName, response);
     }
 
