@@ -330,13 +330,15 @@ public class BSatellite implements Serializable {
 
     public void setFrameType(FrameTypeEnum frameType) {
         this.frameType = frameType;
-        switch (frameType) {
-            case REGULAR:
-                this.regularFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, RegularFrameParseConfig.class);
-                break;
-            case ALNES:
-                this.alnesFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, ALNESFrameParseConfig.class);
-                break;
+        if (frameType != null) {
+            switch (frameType) {
+                case REGULAR:
+                    this.regularFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, RegularFrameParseConfig.class);
+                    break;
+                case ALNES:
+                    this.alnesFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, ALNESFrameParseConfig.class);
+                    break;
+            }
         }
     }
 
