@@ -266,10 +266,10 @@ public class TelemetryFrameController {
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, telemetryFrame, playBackConfig.getParseConfig());
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                if (TelemetryParseConfig.DataTypeEnum.CAN.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
-                } else {
+                if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
                     ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
+                } else {
+                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                 }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);

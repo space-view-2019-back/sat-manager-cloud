@@ -57,18 +57,27 @@ public class CalculateUtil {
     /**
      * 与09D7双字节异或
      *
-     * @param v1 异或字符串
+     * @param val 异或字符串
      */
-    public static String xorFor09D7(String v1) {
-        final int v1Len = v1.length();
-        StringBuilder result = new StringBuilder(v1Len);
+    public static String xorFor09D7(String val) {
+        final int valLen = val.length();
+        boolean isPad = false;
+        if ((valLen & 3) != 0) { // 使用位运算替代v1Len%4
+            val += "00";
+            isPad = true;
+        }
+
+        StringBuilder result = new StringBuilder(val.length() >> 2);
         int start = 0;
-        while (start < v1Len) {
+        while (start < valLen) {
             int end = start + 4;
-            result.append(CacheUtil.doubleByteXor09D7ResultMap.get(v1.substring(start, end)));
+            result.append(CacheUtil.doubleByteXor09D7ResultMap.get(val.substring(start, end)));
             start = end;
         }
 
+        if (isPad) {
+            return result.substring(0, valLen);
+        }
         return result.toString();
     }
 

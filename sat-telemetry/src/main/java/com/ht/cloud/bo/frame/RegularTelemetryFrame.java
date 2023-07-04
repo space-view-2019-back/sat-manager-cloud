@@ -210,7 +210,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
         this.allPackageData = this.decryptedData;
-        this.packageDataSearchIndex = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.HEX) << 3;// 当前帧起始包index
+        this.packageDataSearchIndex = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.HEX) << 2;// 当前帧起始包index
     }
 
     /**
