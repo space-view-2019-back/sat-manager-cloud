@@ -387,7 +387,7 @@ public class BSatellite implements Serializable {
             }
             FrameTypeEnum[] enums = FrameTypeEnum.values();
             for (FrameTypeEnum temp : enums) {
-                if (temp.type.equals(type)) {
+                if (type.equals(temp.type)) {
                     return temp;
                 }
             }
