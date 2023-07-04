@@ -122,7 +122,8 @@ public class ServiceUtil {
      */
     public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delay) {
         CommonResponse<String> satelliteTimeResp = ServiceUtil.util.telemetryFrameFeignService.getSatelliteTime(satelliteId, delay);
-        if (!satelliteTimeResp.isStatus()) {
+        if (!satelliteTimeResp.isStatus()
+            || StrUtil.isEmpty(satelliteTimeResp.getInfo())) {
             return null;
         }
         String formattedSatelliteTime = satelliteTimeResp.getInfo();
