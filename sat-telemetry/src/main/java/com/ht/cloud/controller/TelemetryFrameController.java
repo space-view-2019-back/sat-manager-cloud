@@ -22,7 +22,6 @@ import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,29 +62,6 @@ public class TelemetryFrameController {
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
-
-    /**
-     * 查询遥测帧信息
-     *
-     * @param satelliteId     卫星id
-     * @param timeType        查询时间类型 1-星上时间 2-插入时间
-     * @param searchTimeRange 查询时间范围
-     */
-    @RequestMapping("/query")
-    public CommonResponse<? extends Object> queryFrameQualityData(Long satelliteId, TimeTypeEnum timeType
-            , @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime[] searchTimeRange) {
-        if (satelliteId == null) {
-            return CommonResponse.error("传入的satelliteId为空！");
-        }
-        if (timeType != TimeTypeEnum.SATELLITE_TIME || timeType != TimeTypeEnum.INSERT_TIME) {
-            return CommonResponse.error("传入的TimeType值需为 1-星上时间 或 2-插入时间！");
-        }
-        if (searchTimeRange.length != 2) {
-            return CommonResponse.error("传入的searchTimeRange不为一个时间范围！");
-        }
-        List<BFrameData> frameDataList = this.tdFrameDataService.query(satelliteId, null, timeType, searchTimeRange[0], searchTimeRange[1]);
-        return CommonResponse.success(frameDataList);
-    }
 
     /**
      * 获取对应测控圈次的遥测帧质量
@@ -309,15 +285,6 @@ public class TelemetryFrameController {
             telemetryFrameController.playbackByDat(config);
         });
         return CommonResponse.success();
-    }
-
-    /**
-     * 将微厘平台遥测信息(hex)重组装为遥测帧(hex)
-     */
-    @RequestMapping("/repackageToAlnesFrame")
-    public CommonResponse<?> repackageToAlnesFrame(Long satelliteId, String[] packageHexList) {
-        // TODO：去除此接口，无需再组帧了
-        return CommonResponse.success(packageHexList[0]);
     }
 
     /**

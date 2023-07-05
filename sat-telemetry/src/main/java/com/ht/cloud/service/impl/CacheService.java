@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -89,13 +90,6 @@ public class CacheService extends CacheUtil {
 
     /* ++++++++++++++++++++++++++++++++++RegularTelemetryFrame解析相关缓存++++++++++++++++++++++++++++++++++ */
     /**
-     * 遥测参数数据缓存（用于组装自定义遥测参数）
-     * key-paramId
-     * value-BParamData
-     */
-    private static Map<Long, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
-
-    /**
      * 遥测参数解析映射存储
      * key-参数id
      * value-CaffeineCache<rawValue,ParamProcessCache>
@@ -111,25 +105,11 @@ public class CacheService extends CacheUtil {
     private static Map<Long, ProtocolParam> paramIdProtocolParamMap;
 
     /**
-     * 遥测帧数据缓存
+     * 遥测帧数据缓存，用于遥测帧去重
      * key-satelliteId
      * value-CaffeineCache<frame,flag>
      */
     private static Cache<Long, Cache<String, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
-
-    /**
-     * 卫星遥测帧解析对象缓存
-     * key-satelliteId
-     * value-RegularTelemetryFrame
-     */
-    private static Map<Long, RegularTelemetryFrame> RegularTelemetryFrameCache = new HashMap<>();
-
-    /**
-     * 卫星实遥/延遥当前解析星上时间缓存
-     * key-satelliteId+delayFlag
-     * value-SatelliteTime
-     */
-    private static Cache<String, LocalDateTime> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
     /**
      * 遥测帧匹配模式缓存
@@ -145,6 +125,26 @@ public class CacheService extends CacheUtil {
      */
     private static Map<Long, Pattern> pkgPatternCache;
 
+    /**
+     * 遥测参数数据缓存（用于组装自定义遥测参数）
+     * key-paramId
+     * value-BParamData
+     */
+    private static Map<Long, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
+
+    /**
+     * 卫星实遥/延遥当前解析星上时间缓存
+     * key-satelliteId+delayFlag
+     * value-SatelliteTime
+     */
+    private static Cache<String, LocalDateTime> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    /**
+     * 卫星遥测帧解析对象缓存
+     * key-satelliteId
+     * value-RegularTelemetryFrame
+     */
+    private static Map<Long, RegularTelemetryFrame> RegularTelemetryFrameCache = new HashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -182,8 +182,8 @@ public class CacheService extends CacheUtil {
         buildPkgFlagPkgsCache();
         buildPkgPatternCache();
         buildFramePatternCache();
-        buildPkgBParamsCache();
         buildPkgIdBPackageCache();
+        buildPkgBParamsCache();
         buildParamCodeBParamCache();
         buildParamIdBParamCache();
         buildParamIdProtocolParamCache();
@@ -482,16 +482,43 @@ public class CacheService extends CacheUtil {
     }
 
     /**
-     * 建立遥测包与遥测参数的缓存
+     * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
     private static void buildPkgBParamsCache() {
         pkgBParamsCache = ServiceUtil.getParamService()
                 .lambdaQuery()
                 .isNotNull(BParam::getPkgId)
                 .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
+                .isNotNull(BParam::getParaOffset)
+                .isNotNull(BParam::getParaLen)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
+
+        Iterator<Map.Entry<Long, List<BParam>>> pkgBParamsCacheIterator = pkgBParamsCache.entrySet().iterator();
+        while (pkgBParamsCacheIterator.hasNext()) {
+            Map.Entry<Long, List<BParam>> entry = pkgBParamsCacheIterator.next();
+            Long pkgId = entry.getKey();
+            List<BParam> params = entry.getValue();
+
+            BPackage pkg = getBPackage(pkgId);
+            if (pkg == null) {
+                pkgBParamsCacheIterator.remove();
+                continue;
+            }
+            Iterator<BParam> iterator = params.iterator();
+            while (iterator.hasNext()) {
+                BParam param = iterator.next();
+                Integer paraOffset = param.getParaOffset();
+                Integer paraLen = param.getParaLen();
+                Integer pkgLen = pkg.getPkgLen();
+                if (paraOffset + paraLen > (pkgLen + 1)) {
+                    log.info("卫星{}中参数{}错误，包长度:{}，paraOffset:{}，paraLen:{}，已移除！",
+                            param.getSatelliteId(), param.getParaCode(), pkgLen, paraOffset, paraLen);
+                    iterator.remove();
+                }
+            }
+        }
         log.info("========pkgId-bParams映射创建完毕...==========");
     }
 

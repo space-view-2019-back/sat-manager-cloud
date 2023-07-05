@@ -45,22 +45,20 @@ public class FrameDataMsgConsumer {
     private RocketMQProperties properties;
 
     @PostConstruct
-    public void consume() throws Exception {
+    public void consume() {
         Map<String, String> topicMap = new HashMap<>();
         topicMap.put(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
         topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
 
-        topicMap.forEach((topic, group) -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                CacheService.waitForInitialization();
-                try {
-                    startConsumer(topic, group);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
-        });
-
+        topicMap.forEach((topic, group) ->
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    CacheService.waitForInitialization();
+                    try {
+                        startConsumer(topic, group);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }));
     }
 
     private void startConsumer(String topic, String group) throws Exception {

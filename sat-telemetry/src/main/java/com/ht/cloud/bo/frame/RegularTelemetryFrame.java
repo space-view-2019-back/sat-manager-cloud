@@ -210,7 +210,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
         this.allPackageData = this.decryptedData;
-        this.packageDataSearchIndex = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.HEX) << 2;// 当前帧起始包index
+        this.packageDataSearchIndex = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.HEX) << 1;// 当前帧起始包index
     }
 
     /**
@@ -262,27 +262,26 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         /* 遥测包解析 */
         List<RegularTelemetryPackage> packages = this.packageSearchResult.getHandlePackages();
         CountDownLatch countDownLatch = new CountDownLatch(packages.size());
-        packages.forEach(pkg -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    BPackageData unpackedData = pkg.unpack();
-                    /* 空包直接丢了 */
-                    if (unpackedData == null) {
-                        return;
+        packages.forEach(pkg ->
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    try {
+                        BPackageData unpackedData = pkg.unpack();
+                        /* 空包直接丢了 */
+                        if (unpackedData == null) {
+                            return;
+                        }
+                        /* 区分实遥延遥包 */
+                        if (pkg.getDelayFlag() == DelayFlagEnum.DELAYED) {
+                            delayedPackageDataList.add(unpackedData);
+                        } else {
+                            packageDataList.add(unpackedData);
+                        }
+                    } catch (Exception e) {
+                        log.error("遥测包解析失败！", e);
+                    } finally {
+                        countDownLatch.countDown();
                     }
-                    /* 区分实遥延遥包 */
-                    if (pkg.getDelayFlag() == DelayFlagEnum.DELAYED) {
-                        delayedPackageDataList.add(unpackedData);
-                    } else {
-                        packageDataList.add(unpackedData);
-                    }
-                } catch (Exception e) {
-                    log.error("遥测包解析失败！", e);
-                } finally {
-                    countDownLatch.countDown();
-                }
-            });
-        });
+                }));
         ThreadUtil.safeAwait(countDownLatch);
         return new FrameUnpackResult(packageDataList, delayedPackageDataList);
     }
