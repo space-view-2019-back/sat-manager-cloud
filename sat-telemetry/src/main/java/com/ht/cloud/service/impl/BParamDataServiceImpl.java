@@ -42,7 +42,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                                                  LocalDateTime startTime, LocalDateTime endTime) {
         return this.lambdaQuery().eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
-                .eq(delayFlag != DelayFlagEnum.All, BParamData::getDelayFlag, delayFlag.isDelayed())
+                .eq(delayFlag != DelayFlagEnum.ALL, BParamData::getDelayFlag, delayFlag.isDelayed())
                 .between(BParamData::getSatelliteTime, startTime, endTime)
                 .orderByAsc(BParamData::getSatelliteTime)
                 .list();
@@ -54,7 +54,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                                               LocalDateTime startTime, LocalDateTime endTime) {
         return this.lambdaQuery().eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
-                .eq(delayFlag != DelayFlagEnum.All, BParamData::getDelayFlag, delayFlag.isDelayed())
+                .eq(delayFlag != DelayFlagEnum.ALL, BParamData::getDelayFlag, delayFlag.isDelayed())
                 .between(BParamData::getInsertTime, startTime, endTime)
                 .orderByAsc(BParamData::getSatelliteTime)
                 .list();
@@ -72,7 +72,7 @@ public class BParamDataServiceImpl extends ServiceImpl<BParamDataMapper, BParamD
                 .select(BParamData::getId)
                 .eq(BParamData::getSatelliteId, satelliteId)
                 .in(BParamData::getParamId, paramIds)
-                .eq(delayFlag != DelayFlagEnum.All, BParamData::getDelayFlag, delayFlag.isDelayed())
+                .eq(delayFlag != DelayFlagEnum.ALL, BParamData::getDelayFlag, delayFlag.isDelayed())
                 .last("limit 1");
         if (timeType == TimeTypeEnum.SATELLITE_TIME) {
             dataList = chainWrapper

@@ -110,7 +110,7 @@ public abstract class BaseTelemetryFrame {
 
     public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
         this.satelliteId = satellite.getId();
-        this.delayFlag = DelayFlagEnum.All;
+        this.delayFlag = DelayFlagEnum.ALL;
 
         /* 设置遥测帧解析配置 */
         this.parseConfig = parseConfig;
