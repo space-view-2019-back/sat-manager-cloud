@@ -188,10 +188,8 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         if (this.preFrame == null) {
             return false;
         }
-        /* 计算帧计数循环最大值 */
-        int circleNum = 2 << (this.frameCountHex.length() - 1);
         /* 判断遥测帧是否连续 */
-        if (CalculateUtil.circleAdd(this.preFrame.getFrameCount(), 1, circleNum) == this.frameCount) {
+        if (CalculateUtil.circleAdd(this.preFrame.getFrameCount(), 1, 256) == this.frameCount) {
             return true;
         }
         this.preFrame = null;

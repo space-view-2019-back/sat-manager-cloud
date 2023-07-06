@@ -8,6 +8,7 @@ import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -93,7 +94,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             /* 获取遥测包类型(1B) */
             String pkgType = group.substring(0, 2);
             BPackage pkg = CacheService.getBPackage(satelliteId, pkgType);
-            /* 获取延遥标识，版本号(000)+类型(0)+副导头标识(0)+延遥标识(0/1)+固定位(000)-->00/04， */
+            /* 获取延遥标识，版本号(000)+类型(0)+副导头标识(0)+延遥标识(0/1)+固定位(000)-->00/04 */
             DelayFlagEnum delayFlagEnum = "4".equals(pkgMatcher.group(1)) ? DelayFlagEnum.DELAYED : DelayFlagEnum.REALTIME;
             /* 设置下次搜索起始位置 */
             int start = pkgMatcher.start();
@@ -117,6 +118,12 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                     satellite, parseConfig.getTelemetryPlanId(), parseConfig.getFrameInsertTime(),
                     pkg, delayFlagEnum, frameValid, parseConfig.getParseParam(), data);
 
+            /* 判断是否为延时固定遥测包 */
+            if (regularTelemetryPackage.isFixedPackage()) {
+                packageSearchResult.addDelayedFixedPackage(regularTelemetryPackage);
+                continue;
+            }
+
             /* 判断是否上一遥测帧遗留包,只有处理第一个遥测包时判断 */
             if (pkcCount == 0 && preFrame != null) {
                 String preFrameLeftData = preFrame.getLeftData();
@@ -124,17 +131,13 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                     /* 设置遗留包解析配置为上一帧解析配置 */
                     regularTelemetryPackage.setInsertTime(preFrame.getInsertTime());
                     packageSearchResult.setLeftPackage(regularTelemetryPackage);
+                    continue;
                 }
-            }
-
-            /* 判断是否为延时固定遥测包 */
-            if (regularTelemetryPackage.isFixedPackage()) {
-                packageSearchResult.addDelayedFixedPackage(regularTelemetryPackage);
             }
 
             packageSearchResult.addPackages(regularTelemetryPackage);
         }
-
+        packageSearchResult.fixDelayPkgSatelliteTime();
         /* 设置遗留遥测包数据 */
         if (searchIndex != searchDataLen) {
             packageSearchResult.setLeftData(searchData.substring(searchIndex));
@@ -332,6 +335,20 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             /* 设置包对象 */
             this.normalPackages.add(pkg);
             this.handlePackages.add(pkg);
+        }
+
+        public void fixDelayPkgSatelliteTime() {
+            if (CollectionUtil.isEmpty(this.delayedFixedPackages)) {
+                return;
+            }
+
+            LocalDateTime satelliteTime = this.delayedFixedPackages.get(this.delayedFixedPackages.size() - 1).getSatelliteTime();
+            /* 将本帧所有的延遥包星时都改为延遥固定遥测帧星时 */
+            this.normalPackages.forEach(normalPackage -> {
+                if (normalPackage.getDelayFlag() == DelayFlagEnum.DELAYED) {
+                    normalPackage.setSatelliteTime(satelliteTime);
+                }
+            });
         }
 
         public void printPackages() {

@@ -10,7 +10,7 @@ import lombok.Setter;
 @Getter
 @AllArgsConstructor
 public enum DelayFlagEnum {
-    NORMAL(1),
+    All(1),
     REALTIME(2),
     DELAYED(3);
 
@@ -35,7 +35,7 @@ public enum DelayFlagEnum {
     }
 
     public Boolean isDelayed() {
-        if (this == NORMAL) {
+        if (this == All) {
             return null;
         }
         return this == DELAYED;
