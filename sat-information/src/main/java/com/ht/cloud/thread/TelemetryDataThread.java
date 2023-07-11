@@ -7,7 +7,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -44,7 +43,7 @@ public class TelemetryDataThread extends Thread {
     private TelemetryReceiveBO receiveInfo;
 
     private boolean isReceiveTelemetry;
-    private Long TELEMETRY_TIME = 60*10L;
+    private Long TELEMETRY_TIME = 60 * 10L;
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
@@ -54,12 +53,12 @@ public class TelemetryDataThread extends Thread {
         this.providerTcp = receiveInfo.getProviderTcp();
         this.provider = receiveInfo.getProvider();
         this.isReceiveTelemetry = ProviderTcpTypeEnum.RECEIVE_TELEMETRY.equals(providerTcp.getType());
-        ServiceUtil.instance.getTelemetryThreadCache().put(satellite.getId()+"_"+providerTcp.getType(), this);
+        ServiceUtil.instance.getTelemetryThreadCache().put(satellite.getId() + "_" + providerTcp.getType(), this);
     }
 
     private void receiveStart(NettyMessage msg) {
         //全局数据接收标识：
-        ServiceUtil.instance.getRedisService().set(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY,Boolean.TRUE.toString(),TELEMETRY_TIME);
+        ServiceUtil.instance.getRedisService().set(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY, Boolean.TRUE.toString(), TELEMETRY_TIME);
         //标识接收信息
         ServiceUtil.instance.getRedisService().set(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, provider.getId(), satellite.getId()), "1");
         //数据接收标识
@@ -78,7 +77,7 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(satellite.getId())), dingMsg);
             log.info("{}#{}", provider.getName(), title);
             BStation receiveStation = getReceiveStation();
-            CachedThreadPoolSingleton.getInstance().execute(()->{
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
                     /* 通知 user模块，遥测开始 */
                     ServiceUtil.instance.getSatBasicFeignService().pushUserSatelliteMsg(satellite.getId(), satellite.getCnName().concat(StringUtils.SPACE).concat(title), "开始时间：".concat(DateUtil.formatByDefault(now)));
@@ -114,9 +113,10 @@ public class TelemetryDataThread extends Thread {
             info.setAlreadyPushMsg(false);
             ServiceUtil.instance.getRedisService().hSet(tStaKey, msg.getSendSrc(), JacksonUtil.toJsonString(info));
             /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
-            TcpDataMessage tcpData = new TcpDataMessage(satellite.getId(), msg.getTelemetryData(),
-                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), LocalDateTime.now()),true);
-            ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
+            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
+                    satellite.getId(), msg.getTelemetryData(),
+                    new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), LocalDateTime.now(), TelemetryParseConfig.DataTypeEnum.REALTIME));
+            ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
         } else {
             List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();
             if (CollectionUtil.isNotEmpty(transDataList)) {
@@ -164,9 +164,9 @@ public class TelemetryDataThread extends Thread {
             ServiceUtil.instance.getDataTransmissionTaskService().receiveEnd(receiveInfo, receiveStation);
         }
         /* 移除上线状态线程 */
-        ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satellite.getId()));
+        ServiceUtil.instance.getRedisService().del(String.format(RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS, satellite.getId()));
         receiveInfo.setStatus(ReceiveStatusEnum.END);
-        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId()+"_"+providerTcp.getType());
+        ServiceUtil.instance.getTelemetryThreadCache().remove(satellite.getId() + "_" + providerTcp.getType());
     }
 
     private void receiveSuspend() {

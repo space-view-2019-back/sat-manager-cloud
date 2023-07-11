@@ -110,12 +110,11 @@ public class ServiceUtil {
      */
     public void cacheParamIdBParamMap() {
         CacheUtil.initParamIdParamJsonMap();
-        Map<Long, BParam> paramIdBParamMap = new ConcurrentHashMap<>();
+        paramIdBParamMap = new ConcurrentHashMap<>();
         redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID)
                 .forEach((paramIdStr, bParamJson) -> {
                     paramIdBParamMap.put(Long.valueOf(paramIdStr.toString()), JacksonUtil.parseObject(bParamJson.toString(), BParam.class));
                 });
-        this.paramIdBParamMap = paramIdBParamMap;
     }
 
     /**

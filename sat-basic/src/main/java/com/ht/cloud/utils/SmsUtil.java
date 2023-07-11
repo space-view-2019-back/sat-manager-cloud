@@ -1,17 +1,6 @@
 package com.ht.cloud.utils;
 
-import java.io.IOException;
-import java.nio.charset.Charset;
-import java.security.KeyManagementException;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Date;
-import java.util.List;
-import java.util.UUID;
-
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -27,7 +16,9 @@ import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.ssl.SSLContextBuilder;
 
-import lombok.extern.slf4j.Slf4j;
+import java.nio.charset.Charset;
+import java.text.SimpleDateFormat;
+import java.util.*;
 
 //如果JDK版本是1.8,可使用原生Base64类
 
@@ -42,7 +33,7 @@ public class SmsUtil {
     /**
      * 发送短信
      */
-    public static Boolean sendSms(Integer smsType,Integer time, List<String> phoneNumberList, String randomCode) {
+    public static Boolean sendSms(Integer smsType, Integer time, List<String> phoneNumberList, String randomCode) {
         //必填,请参考"开发准备"获取如下数据,替换为实际值
 
         String url = "https://rtcsms.cn-north-1.myhuaweicloud.com:10743/sms/batchSendSms/v1"; //APP接入地址+接口访问URI
@@ -77,13 +68,13 @@ public class SmsUtil {
          * 模板中的每个变量都必须赋值，且取值不能为空
          * 查看更多模板和变量规范:产品介绍>模板和变量规范
          */
-        String templateParas = "[\"" + randomCode+"" + "\"]"; //模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
+        String templateParas = "[\"" + randomCode + "" + "\"]"; //模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
 
         //请求Body,不携带签名名称时,signature请填null
         String body = buildRequestBody(sender, receiver, templateId, templateParas, statusCallBack, signature);
         if (null == body || body.isEmpty()) {
             log.info("body is null.");
-            return null;	
+            return null;
         }
 
         //请求Headers中的X-WSSE参数值
@@ -126,7 +117,7 @@ public class SmsUtil {
                     .setEntity(new StringEntity(body)).build());
         } catch (Exception e) {
             e.printStackTrace();
-            return  false;
+            return false;
         }
 		/*log.info(response.toString()); //打印响应头域信息 
 		  try {
@@ -151,7 +142,7 @@ public class SmsUtil {
                                    String statusCallbackUrl, String signature) {
         if (null == sender || null == receiver || null == templateId || sender.isEmpty() || receiver.isEmpty()
                 || templateId.isEmpty()) {
-           log.info("buildRequestBody(): sender, receiver or templateId is null.");
+            log.info("buildRequestBody(): sender, receiver or templateId is null.");
             return null;
         }
         List<NameValuePair> keyValues = new ArrayList<NameValuePair>();

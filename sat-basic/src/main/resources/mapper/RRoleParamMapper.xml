@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RRoleParamMapper">
+
+
+    <select id="getRoleParam" resultType="java.lang.String">
+        select case when customized  then '1' else '0' end ||'_'|| param_id from r_role_param where role_id IN
+        <foreach collection='roleIds' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+    </select>
 </mapper>

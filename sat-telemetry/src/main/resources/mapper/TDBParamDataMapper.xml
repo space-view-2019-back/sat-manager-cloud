@@ -1,73 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBParamDataMapper">
-    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BParamData">
-        SELECT
-            satellite_time AS satelliteTimestamp,
-            raw_value,
-            param_value,
-            param_value_detail,
-            delay_flag,
-            error_flag,
-            insert_time AS insertTimestamp,
-            task_id,
-            param_id,
-            satellite_id
-        FROM
-            b_param_data
-        WHERE
-            satellite_id = #{satelliteId}
-            <if test="paramIds != null">
-            AND
-            param_id IN
-            <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
-                #{paramId}
-            </foreach>
-            </if>
-            <if test="isDelay != null">
-                AND delay_flag = #{isDelay}
-            </if>
-            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-    </select>
-
-    <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BParamData">
-        SELECT
-            satellite_time AS satelliteTimestamp,
-            raw_value,
-            param_value,
-            param_value_detail,
-            delay_flag,
-            error_flag,
-            insert_time AS insertTimestamp,
-            task_id,
-            param_id,
-            satellite_id
-        FROM
-            b_param_data
-        WHERE
-            satellite_id = #{satelliteId}
-           <if test="paramIds != null">
-            AND
-            param_id IN
-            <foreach collection="paramIds" item="paramId" separator="," open="(" close=")">
-                #{paramId}
-            </foreach>
-           </if>
-            <if test="isDelay != null">
-                AND delay_flag = #{isDelay}
-            </if>
-            AND satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-            AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
-    </select>
-
-    <select id="getLast" resultType="com.ht.cloud.entity.BParamData">
-        SELECT
-            LAST(*)
-        FROM
-            b_param_data_${satelliteId}_${paramId}
-    </select>
     <select id="runSql" resultType="com.ht.cloud.vo.ParamReportVO">
         ${sql}
     </select>
-
 </mapper>

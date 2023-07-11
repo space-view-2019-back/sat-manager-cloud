@@ -7,9 +7,10 @@ import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
@@ -24,7 +25,6 @@ import java.util.Objects;
  * @since 2020-06-18
  */
 @Data
-@EqualsAndHashCode(callSuper = false)
 public class BParam implements Serializable, Cloneable {
 
     private static final long serialVersionUID = 1L;
@@ -116,21 +116,6 @@ public class BParam implements Serializable, Cloneable {
     private Long pkgId;
 
     /**
-     * 包中位起始位置
-     */
-    private Integer bitStart;
-
-    /**
-     * 包中位结束地址
-     */
-    private Integer bitEnd;
-
-    /**
-     * 源码值十六进制长度
-     */
-    private Integer rawValueHexLen;
-
-    /**
      * 参数所属卫星
      */
     @TableField(exist = false)
@@ -208,6 +193,24 @@ public class BParam implements Serializable, Cloneable {
     @TableField(exist = false)
     private String pkgCode;
 
+    /**
+     * 对应掩码字节起始位置
+     */
+    @TableField(exist = false)
+    private Integer bitStart;
+
+    /**
+     * 对应掩码字节结束地址
+     */
+    @TableField(exist = false)
+    private Integer bitEnd;
+
+    /**
+     * 源码值十六进制长度
+     */
+    @TableField(exist = false)
+    private Integer rawValueHexLen;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -223,7 +226,23 @@ public class BParam implements Serializable, Cloneable {
 
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;
-        this.pkgCode = RegexUtil.getAll("[A-Z]{0,5}", this.paraCode).get(0);
+        this.pkgCode = RegexUtil.getAll("[A-Z]+", paraCode).get(0);
+    }
+
+    public void setParaLen(Integer paraLen) {
+        this.paraLen = paraLen;
+        this.rawValueHexLen = paraLen << 1;
+    }
+
+    public void setParaMask(String paraMask) {
+        this.paraMask = paraMask;
+        if (StrUtil.isBlank(paraMask)) {
+            return;
+        }
+        paraMask = paraMask.replace("0x", "");
+        String maskBin = HexUtil.hex2Bin(paraMask);
+        this.setBitStart(maskBin.indexOf("1"));
+        this.setBitEnd(maskBin.lastIndexOf("1") + 1);
     }
 
     /**

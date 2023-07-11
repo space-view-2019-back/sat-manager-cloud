@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @program: sat-manager-cloud
@@ -56,13 +57,12 @@ public class CacheUtil {
     }
 
     public static void initDoubleByteXor09D7ResultMap() {
-        doubleByteXor09D7ResultMap = new HashMap<>();
-        String xorKey = "09D7";
-        long xorKeyDec = Long.parseLong(xorKey, 16);
+        doubleByteXor09D7ResultMap = new ConcurrentHashMap<>();
+        long xorKeyDec = Long.parseLong("09D7", 16);
         for (int i = 0; i <= 65535; i++) {
-            String byteBin1 = HexUtil.toFixedLengthBinString(i, 16);
-            String binResult = HexUtil.toFixedLengthBinString(i ^ xorKeyDec, 16);
-            doubleByteXor09D7ResultMap.put(byteBin1, binResult);
+            String byteBin1 = HexUtil.toFixedLengthHexString(i, 4);
+            String hexResult = HexUtil.toFixedLengthHexString(i ^ xorKeyDec, 4);
+            doubleByteXor09D7ResultMap.put(byteBin1, hexResult);
         }
     }
 

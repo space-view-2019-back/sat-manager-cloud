@@ -1,7 +1,7 @@
 package com.ht.cloud.bo.pkg;
 
-import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.enums.DelayFlagEnum;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -41,7 +41,18 @@ public abstract class BaseTelemetryPackage {
     protected Boolean unpackParam;
 
     /**
-     * 解析遥测包内的遥测参数
+     * 包数据域(hex)
      */
-    abstract BPackageData unpack();
+    protected String data;
+
+    /**
+     * 延遥标志
+     */
+    protected DelayFlagEnum delayFlag;
+
+    /**
+     * 遥测包正确性标志
+     */
+    protected Boolean valid;
+
 }

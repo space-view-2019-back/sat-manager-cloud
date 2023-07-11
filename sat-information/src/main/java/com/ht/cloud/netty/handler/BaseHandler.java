@@ -3,7 +3,6 @@ package com.ht.cloud.netty.handler;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InformationTypeEnum;
@@ -108,7 +107,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         ctx.writeAndFlush(byteBuf);
     }
 
-    protected  void onReaderIdle(ChannelHandlerContext ctx) {
+    protected void onReaderIdle(ChannelHandlerContext ctx) {
         ++this.timeCount;
         /* 一定时间内没收到消息 直接断线重连 */
         if (this.timeCount == 3 && !client.getProviderTcp().getIsServer()) {
@@ -120,29 +119,32 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         }
     }
 
-    protected void onAllIdle(ChannelHandlerContext ctx){}
+    protected void onAllIdle(ChannelHandlerContext ctx) {
+    }
 
     public NettyClient getClient() {
         return client;
     }
 
-    private static Map<Long,String> frameRegexMap = new HashMap<>();
-    public void handlerReceiveData(NettyMessage msg){
+    private static Map<Long, String> frameRegexMap = new HashMap<>();
+
+    public void handlerReceiveData(NettyMessage msg) {
         //随路遥测不做遥测帧格式校验
-        if(InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())){
-            String frameRegex =   frameRegexMap.get(msg.getSatellite().getId());
-            if(StrUtil.isEmpty(frameRegex)){
-                frameRegex = (String) msg.getSatellite().getTelemetryParseConfig("遥测帧正则", String.class);
-                frameRegexMap.put(msg.getSatellite().getId(),frameRegex);
+        if (InformationTypeEnum.TELEMETRY.equals(msg.getTypeEnum())
+                && !BSatellite.FrameTypeEnum.ALNES.equals(msg.getSatellite().getFrameType())) {
+            String frameRegex = frameRegexMap.get(msg.getSatellite().getId());
+            if (StrUtil.isEmpty(frameRegex)) {
+                frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
+                frameRegexMap.put(msg.getSatellite().getId(), frameRegex);
             }
-            boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(msg.getTelemetryData()), frameRegex);
-            if(!isSuccessFrame) {
-                log.info("{}收到疑似测试数据 #{}", msg,msg.getTelemetryData());
+            boolean isSuccessFrame =   RegexUtil.test(msg.getTelemetryData(), frameRegex);
+            if (!isSuccessFrame) {
+                log.info("{}收到疑似测试数据 #{}", msg, msg.getTelemetryData());
                 return;
             }
         }
         /* 确定卫星对应的线程 */
-        TelemetryDataThread thread = ServiceUtil.instance.getTelemetryThreadCache().get(msg.getSatellite().getId()+"_"+client.getProviderTcp().getType());
+        TelemetryDataThread thread = ServiceUtil.instance.getTelemetryThreadCache().get(msg.getSatellite().getId() + "_" + client.getProviderTcp().getType());
         if (ObjectUtil.isEmpty(thread)) {
             thread = new TelemetryDataThread(TelemetryReceiveBO.builder()
                     .satellite(msg.getSatellite())

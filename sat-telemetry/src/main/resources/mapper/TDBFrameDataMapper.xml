@@ -15,8 +15,6 @@
             b_frame_data_${satelliteId}
         WHERE
             satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-        ORDER BY
-            satellite_time desc
     </select>
 
     <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BFrameData">
@@ -36,22 +34,17 @@
             <if test="taskId != null">
                 AND task_id = #{taskId}
             </if>
-        ORDER BY
-            satellite_time
     </select>
 
     <select id="queryLast" resultType="com.ht.cloud.entity.BFrameData">
-        select
-            satellite_time as satelliteTimeStamp,
-            frame_data,
-            delay_flag,
-            insert_time as insertTimestamp,
-            valid_flag,
-            task_id,
-            satellite_id
-        from
-             b_frame_data_${satelliteId}
-        order by satellite_time  desc limit 1
+        SELECT satellite_time as satelliteTimeStamp,
+               frame_data,
+               delay_flag,
+               insert_time    as insertTimestamp,
+               valid_flag,
+               task_id,
+               satellite_id
+        FROM b_frame_data_${satelliteId}
+        ORDER BY satellite_time desc limit 1
     </select>
-
 </mapper>

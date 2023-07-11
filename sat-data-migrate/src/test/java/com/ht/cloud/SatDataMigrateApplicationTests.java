@@ -18,7 +18,6 @@ import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -101,12 +100,7 @@ public class SatDataMigrateApplicationTests {
     private IPGBFrameDataService pgFrameDataService;
 
     @Autowired
-    private RocketMQService rocketMQService;
-
-    @Autowired
     private IRedisService redisService;
-
-    final Long satelliteId = 18L;
 
     @Test
     public void createSTable() {
@@ -119,13 +113,13 @@ public class SatDataMigrateApplicationTests {
     @Test
     public void resetTdTable() {
         List<Integer> satIdList = Arrays.asList(19);
-        satIdList.forEach(satId->{
+        satIdList.forEach(satId -> {
             try {
                 resetTdFrameTables(satId.longValue());
                 resetTdPackageTables(satId.longValue());
                 resetTdParamDataTables(satId.longValue());
-            }catch (Exception e){
-                log.error("cuowu ",e);
+            } catch (Exception e) {
+                log.error("cuowu ", e);
             }
         });
     }
@@ -147,7 +141,7 @@ public class SatDataMigrateApplicationTests {
             } catch (Exception e2) {
                 e2.printStackTrace();
             } finally {
-                log.info("REMOVE {} -->{}",satelliteId, count.incrementAndGet());
+                log.info("REMOVE {} -->{}", satelliteId, count.incrementAndGet());
             }
         });
         tdParamDataService.partitionAit(paramsList);
@@ -230,26 +224,27 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void migrateAll() {
-        Map<Long,String> databaseUrl = new HashMap<>();
-        databaseUrl.put(16L,"YT_1_A_T");
-        databaseUrl.put(17L,"YT_1_B_T");
-        databaseUrl.put(20L,"YT_1_E_T");
-        databaseUrl.put(21L,"YT_1_F_T");
+        Map<Long, String> databaseUrl = new HashMap<>();
+        databaseUrl.put(16L, "YT_1_A_T");
+        databaseUrl.put(17L, "YT_1_B_T");
+        databaseUrl.put(20L, "YT_1_E_T");
+        databaseUrl.put(21L, "YT_1_F_T");
 
-        String dataBasesLock = "sqlserver",dataBasesUrl="jdbc:sqlserver://127.0.0.1;databaseName=";
+        String dataBasesLock = "sqlserver", dataBasesUrl = "jdbc:sqlserver://127.0.0.1;databaseName=";
         DataSourceProperty dataSourceProperty = new DataSourceProperty();
         dataSourceProperty.setUsername("sa");
         dataSourceProperty.setPassword("QxsjCloud");
         dataSourceProperty.setDriverClassName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
 
-        databaseUrl.forEach((satelliteId,databases)->{
+        databaseUrl.forEach((satelliteId, databases) -> {
+            BSatellite satellite = this.pgSatelliteService.getById(satelliteId);
             clearSatelliteData(satelliteId);
-            log.info("开始迁移AIT {}数据至PG@@ {}",databases,satelliteId);
-            dataSourceProperty.setUrl(dataBasesUrl+databases);
+            log.info("开始迁移AIT {}数据至PG@@ {}", databases, satelliteId);
+            dataSourceProperty.setUrl(dataBasesUrl + databases);
             DataSource dataSource = dataSourceCreator.createDataSource(dataSourceProperty);
             dynamicRoutingDataSource.addDataSource(dataBasesLock, dataSource);
             List<BPackage> packageList = this.migrateBPackage(satelliteId);
-            this.migrateBParam(satelliteId,packageList);
+            this.migrateBParam(satelliteId, packageList, satellite.getFrameType());
             this.migrateBCurve(satelliteId);
             this.migrateBCurvePoint(satelliteId);
             this.migrateBCommand(satelliteId);
@@ -269,142 +264,104 @@ public class SatDataMigrateApplicationTests {
     /**
      * 迁移b_param表数据
      */
-    public void migrateBParam(Long satelliteId, List<BPackage> packageList) {
-        Map<String, Long> satPkgMap = packageList.stream().collect(Collectors.toMap(BPackage::getPkgCode, BPackage::getId));
+    public void migrateBParam(Long satelliteId, List<BPackage> packageList, BSatellite.FrameTypeEnum frameType) {
+        Map<String, Long> satPkgMap = packageList.stream()
+                .collect(Collectors.toMap(BPackage::getPkgCode, BPackage::getId));
         /*  先过滤掉与包无关的数据 */
         List<MSBParam> msParams = msBParamService.list()
-                .stream().filter(item -> satPkgMap.containsKey(item.getPkgCode())).collect(Collectors.toList());
-        List<BParam> pgParams = pgBParamService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId).list();
-        if (CollectionUtil.isEmpty(pgParams)) {
-            /* 若PG库中无对应卫星参数，则直接迁移 */
-            List<BParam> pgbParamsToSave = new ArrayList<>();
-            msParams.forEach(msParam -> {
-                int actualByteLen = 0;
-                Integer offset1 = msParam.getOffset1();
-                actualByteLen = offset1 > -1 ? 1 : actualByteLen;
-                Integer offset2 = msParam.getOffset2();
-                actualByteLen = offset2 > -1 ? 2 : actualByteLen;
-                Integer offset3 = msParam.getOffset3();
-                actualByteLen = offset3 > -1 ? 3 : actualByteLen;
-                Integer offset4 = msParam.getOffset4();
-                actualByteLen = offset4 > -1 ? 4 : actualByteLen;
+                .stream()
+                .filter(item -> satPkgMap.containsKey(item.getPkgCode()))
+                .collect(Collectors.toList());
+        List<BParam> pgParams = pgBParamService.lambdaQuery()
+                .eq(BParam::getSatelliteId, satelliteId)
+                .list();
 
-                String paraCode = msParam.getParaCode();
-                Integer scheduledByteLen = msParam.getParaLen();
-                String paraMask = msParam.getParaMask();
-                String paraName = msParam.getParaName();
-                if (actualByteLen != scheduledByteLen) {
-                    log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
-                    scheduledByteLen = actualByteLen;
-                }
-                String tempParaMask = paraMask.replaceAll("0x", "");
-                if (tempParaMask.length() >> 1 != actualByteLen) {
-                    log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
-                }
-
-                /* 处理ParaUnit */
-                String paraUnit = msParam.getParaUnit();
-                if (ObjectUtil.isNotNull(paraUnit)) {
-                    paraUnit = StrUtil.deleteWhitespace(paraUnit);
-                    if (StrUtil.isBlank(paraUnit.replaceAll("-", ""))) {
-                        paraUnit = null;
-                    }
-                }
-
-                BParam tempPGParam = new BParam();
-                tempPGParam.setParaCode(paraCode);
-                tempPGParam.setParaName(paraName);
-                tempPGParam.setParaValueType(ParamValueTypeEnum.getEnumByType(msParam.getParaValueType()));
-                tempPGParam.setRawValueType(RawValueTypeEnum.getEnumByType(msParam.getRawValueType()));
-                tempPGParam.setParaLen(scheduledByteLen);
-                tempPGParam.setParaOffset(offset1);
-                tempPGParam.setParaMask(paraMask);
-                tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
-                tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
-                tempPGParam.setUpdateTime(msParam.getUpdateTime());
-                tempPGParam.setParaUnit(paraUnit);
-                tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
-                tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
-                tempPGParam.setSatelliteId(satelliteId);
-                tempPGParam.setPkgId(satPkgMap.get(msParam.getPkgCode()));
-                completeBitInfo(tempPGParam);
-                pgbParamsToSave.add(tempPGParam);
-            });
-            pgBParamService.saveBatch(pgbParamsToSave);
-        } else {
+        Map<String, Long> pgCodeIdMap = null;
+        if (CollectionUtil.isNotEmpty(pgParams)) {
             /* 若PG库中有对应卫星参数，则保留原参数id迁移 */
-            /* 删除pg库中老数据 */
-            pgBParamService.lambdaUpdate().eq(BParam::getSatelliteId, satelliteId).remove();
-            /* 若PG库中有对应卫星参数，则迁移时不重新生成id，保留pg中原参数id */
-            Map<String, Long> pgCodeIdMap = pgParams.stream().collect(Collectors.toMap(BParam::getParaCode, BParam::getId));
-            List<BParam> pgbParamsToSave = new ArrayList<>();
-            msParams.forEach(msParam -> {
-                int actualByteLen = 0;
-                Integer offset1 = msParam.getOffset1();
-                actualByteLen = offset1 > -1 ? 1 : actualByteLen;
-                Integer offset2 = msParam.getOffset2();
-                actualByteLen = offset2 > -1 ? 2 : actualByteLen;
-                Integer offset3 = msParam.getOffset3();
-                actualByteLen = offset3 > -1 ? 3 : actualByteLen;
-                Integer offset4 = msParam.getOffset4();
-                actualByteLen = offset4 > -1 ? 4 : actualByteLen;
+            // 删除pg库中老数据
+            pgBParamService.lambdaUpdate()
+                    .eq(BParam::getSatelliteId, satelliteId)
+                    .remove();
+            // 若PG库中有对应卫星参数，则迁移时不重新生成id，保留pg中原参数id
+            pgCodeIdMap = pgParams.stream()
+                    .collect(Collectors.toMap(BParam::getParaCode, BParam::getId));
+        }
 
-                String paraCode = msParam.getParaCode();
-                Integer scheduledByteLen = msParam.getParaLen();
-                String paraMask = msParam.getParaMask();
-                String paraName = msParam.getParaName();
-                if (actualByteLen != scheduledByteLen) {
-                    log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
-                    scheduledByteLen = actualByteLen;
-                }
-                String tempParaMask = paraMask.replaceAll("0x", "");
-                if (tempParaMask.length() >> 1 != actualByteLen) {
-                    log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
-                }
-                BParam tempPGParam = new BParam();
+        List<BParam> pgbParamsToSave = new ArrayList<>();
+        for (MSBParam msParam : msParams) {
+            int actualByteLen = 0;
+            Integer offset1 = msParam.getOffset1();
+            actualByteLen = offset1 > -1 ? 1 : actualByteLen;
+            Integer offset2 = msParam.getOffset2();
+            actualByteLen = offset2 > -1 ? 2 : actualByteLen;
+            Integer offset3 = msParam.getOffset3();
+            actualByteLen = offset3 > -1 ? 3 : actualByteLen;
+            Integer offset4 = msParam.getOffset4();
+            actualByteLen = offset4 > -1 ? 4 : actualByteLen;
+
+            String paraCode = msParam.getParaCode();
+            Integer scheduledByteLen = msParam.getParaLen();
+            String paraMask = msParam.getParaMask();
+            String paraName = msParam.getParaName();
+            if (actualByteLen != scheduledByteLen) {
+                log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
+                scheduledByteLen = actualByteLen;
+            }
+            String tempParaMask = paraMask.replaceAll("0x", "");
+            if (tempParaMask.length() >> 1 != actualByteLen) {
+                log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
+            }
+
+            BParam tempPGParam = new BParam();
+            if (pgCodeIdMap != null) {
                 Long pgOriginId = pgCodeIdMap.get(paraCode);
                 if (pgOriginId != null) {
                     tempPGParam.setId(pgOriginId);
                 }
+            }
 
-                /* 处理ParaUnit */
-                String paraUnit = msParam.getParaUnit();
-                if (ObjectUtil.isNotNull(paraUnit)) {
-                    paraUnit = StrUtil.deleteWhitespace(paraUnit);
-                    if (StrUtil.isBlank(paraUnit.replaceAll("-", ""))) {
-                        paraUnit = null;
-                    }
+            /* 处理ParaUnit */
+            String paraUnit = msParam.getParaUnit();
+            if (ObjectUtil.isNotNull(paraUnit)) {
+                paraUnit = StrUtil.deleteWhitespace(paraUnit);
+                if (StrUtil.isBlank(paraUnit.replaceAll("-", ""))) {
+                    paraUnit = null;
                 }
+            }
 
-                tempPGParam.setParaCode(paraCode);
-                tempPGParam.setParaName(paraName);
-                tempPGParam.setParaValueType(ParamValueTypeEnum.getEnumByType(msParam.getParaValueType()));
-                tempPGParam.setRawValueType(RawValueTypeEnum.getEnumByType(msParam.getRawValueType()));
-                tempPGParam.setParaLen(scheduledByteLen);
+            tempPGParam.setParaCode(paraCode);
+            tempPGParam.setParaName(paraName);
+            tempPGParam.setParaValueType(ParamValueTypeEnum.getEnumByType(msParam.getParaValueType()));
+            tempPGParam.setRawValueType(RawValueTypeEnum.getEnumByType(msParam.getRawValueType()));
+            tempPGParam.setParaLen(scheduledByteLen);
+            if (frameType == BSatellite.FrameTypeEnum.REGULAR) {
                 tempPGParam.setParaOffset(offset1);
-                tempPGParam.setParaMask(paraMask);
-                tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
-                tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
-                tempPGParam.setUpdateTime(msParam.getUpdateTime());
-                tempPGParam.setParaUnit(paraUnit);
-                tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
-                tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
-                tempPGParam.setSatelliteId(satelliteId);
-                tempPGParam.setPkgId(satPkgMap.get(msParam.getPkgCode()));
-                completeBitInfo(tempPGParam);
-                pgbParamsToSave.add(tempPGParam);
-            });
-            pgBParamService.saveBatch(pgbParamsToSave);
+            } else if (frameType == BSatellite.FrameTypeEnum.ALNES) {
+                // AIT基础库解析包时会包含6字节星时，所以所有参数都加了6字节，这里减去
+                tempPGParam.setParaOffset(offset1 - 6);
+            }
+            tempPGParam.setParaMask(paraMask);
+            tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
+            tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
+            tempPGParam.setUpdateTime(msParam.getUpdateTime());
+            tempPGParam.setParaUnit(paraUnit);
+            tempPGParam.setMinValue(Double.valueOf(msParam.getMinValue()));
+            tempPGParam.setMaxValue(Double.valueOf(msParam.getMaxValue()));
+            tempPGParam.setSatelliteId(satelliteId);
+            tempPGParam.setPkgId(satPkgMap.get(msParam.getPkgCode()));
+            fixParaMask(tempPGParam);
+            pgbParamsToSave.add(tempPGParam);
         }
+        pgBParamService.saveBatch(pgbParamsToSave);
     }
-
 
     /**
      * 计算并补全参数位信息
      *
      * @param param 遥测参数配置
      */
-    private void completeBitInfo(BParam param) {
+    private void fixParaMask(BParam param) {
         Integer paraOffset = param.getParaOffset();
         Integer paraLen = param.getParaLen();
         if (ObjectUtil.isNull(param.getParaMask())) {
@@ -423,18 +380,6 @@ public class SatDataMigrateApplicationTests {
             errorMask = true;
             paraMask = StrUtil.padPre(paraMask, rawValueHexLen, '0');
         }
-
-        /* 计算位起始与结束地址 */
-        int bitStart = paraOffset << 3;
-        int bitEnd = paraOffset << 3;
-
-        String markBin = HexUtil.hex2Bin(paraMask);
-        bitStart += markBin.indexOf("1");
-        bitEnd += (markBin.lastIndexOf("1") + 1);
-
-        param.setBitStart(bitStart);
-        param.setBitEnd(bitEnd);
-        param.setRawValueHexLen(rawValueHexLen);
         if (errorMask) {
             param.setParaMask("0x" + paraMask);
         }
@@ -597,21 +542,21 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void pushFrameData() {
-        List<BSatellite> satelliteList = pgSatelliteService.lambdaQuery().in(BSatellite::getId,Arrays.asList(9L,12L,13L)).list();
-        Map<Long,BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId,e->e));
+        List<BSatellite> satelliteList = pgSatelliteService.lambdaQuery().in(BSatellite::getId, Arrays.asList(9L, 12L, 13L)).list();
+        Map<Long, BSatellite> satelliteMap = satelliteList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
 //        Map<Long,BFixLog> fixLogMap = fixLogService.lambdaQuery().eq(BFixLog::getType,2).list().stream().collect(Collectors.toMap(item->item.getSatelliteId(),e->e));
-        satelliteMap.forEach((satId,satellite)->{
+        satelliteMap.forEach((satId, satellite) -> {
             AtomicLong emptyCount = new AtomicLong(0);
             boolean isStart = true;
-            while(isStart){
+            while (isStart) {
                 List<BFrameData> frameDataList = pgFrameDataService.lambdaQuery()
-                        .eq(BFrameData::getSatelliteId,satId)
+                        .eq(BFrameData::getSatelliteId, satId)
                         .list();
-                if(CollectionUtil.isNotEmpty(frameDataList)){
-                    frameDataList.forEach(frameData->{
+                if (CollectionUtil.isNotEmpty(frameDataList)) {
+                    frameDataList.forEach(frameData -> {
                         emptyCount.incrementAndGet();
                         /*异步推送至MQ进行遥测数据解析,默认三秒超时*/
-//                        TcpDataMessage tcpData = new TcpDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
+//                        TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(frameData.getSatelliteId(), frameData.getFrameData(),
 //                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime()));
 //                        tcpData.getParseConfig().setPushByWebsocket(false);
 //                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_DATA_MSG, tcpData);
@@ -621,11 +566,11 @@ public class SatDataMigrateApplicationTests {
                     });
 //                    fixLogService.saveOrUpdate(fixLog);
                     isStart = false;
-                }else{
+                } else {
                     isStart = false;
                 }
             }
-            log.info("完成导入 {} 数据,共{}条",satellite.getCnName(),emptyCount.get());
+            log.info("完成导入 {} 数据,共{}条", satellite.getCnName(), emptyCount.get());
         });
     }
 
@@ -637,9 +582,9 @@ public class SatDataMigrateApplicationTests {
         csvReadConfig.setContainsHeader(true);
 
         CsvReader reader = new CsvReader(csvReadConfig);
-        List<BFrameData> frameDataList =  reader.read(new FileReader(new File("C:\\data\\backupData13.csv")), BFrameData.class);
+        List<BFrameData> frameDataList = reader.read(new FileReader(new File("C:\\data\\backupData13.csv")), BFrameData.class);
 
-        frameDataList.forEach(item->{
+        frameDataList.forEach(item -> {
             System.out.println(item.getId());
         });
     }

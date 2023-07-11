@@ -27,4 +27,6 @@ public interface IRRoleParamService extends IService<RRoleParam> {
     void deleteRoleSatParam(Long roleId);
 
 
+    List<String> getRoleParam(Set<Long> roleIds);
+
 }

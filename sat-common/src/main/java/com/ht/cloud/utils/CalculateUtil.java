@@ -57,18 +57,27 @@ public class CalculateUtil {
     /**
      * 与09D7双字节异或
      *
-     * @param v1 异或字符串
+     * @param val 异或字符串
      */
-    public static String xorFor09D7(String v1) {
-        final int v1Len = v1.length();
-        StringBuilder result = new StringBuilder(v1Len);
+    public static String xorFor09D7(String val) {
+        final int valLen = val.length();
+        boolean isPad = false;
+        if ((valLen & 3) != 0) { // 使用位运算替代v1Len%4
+            val += "00";
+            isPad = true;
+        }
+
+        StringBuilder result = new StringBuilder(val.length() >> 2);
         int start = 0;
-        while (start < v1Len) {
-            int end = start + 16;
-            result.append(CacheUtil.doubleByteXor09D7ResultMap.get(v1.substring(start, end)));
+        while (start < valLen) {
+            int end = start + 4;
+            result.append(CacheUtil.doubleByteXor09D7ResultMap.get(val.substring(start, end)));
             start = end;
         }
 
+        if (isPad) {
+            return result.substring(0, valLen);
+        }
         return result.toString();
     }
 
@@ -130,6 +139,34 @@ public class CalculateUtil {
         // 取低2字节
         long mod = total & 0xFFFF;
         return HexUtil.toFixedLengthBinString((int) mod, 16);
+    }
+
+    /**
+     * 计算累加校验和（已优化）
+     *
+     * @param hexData 计算内容，十六进制
+     */
+    public static String calcCheckSumForHex(String hexData) {
+        int len = hexData.length();
+        long total = 0;
+
+        for (int i = 0; i < len; i += 4) {
+            char c1 = hexData.charAt(i);
+            char c2 = hexData.charAt(i + 1);
+            char c3 = hexData.charAt(i + 2);
+            char c4 = hexData.charAt(i + 3);
+
+            int val1 = (c1 >= '0' && c1 <= '9') ? c1 - '0' : c1 - 'A' + 10;
+            int val2 = (c2 >= '0' && c2 <= '9') ? c2 - '0' : c2 - 'A' + 10;
+            int val3 = (c3 >= '0' && c3 <= '9') ? c3 - '0' : c3 - 'A' + 10;
+            int val4 = (c4 >= '0' && c4 <= '9') ? c4 - '0' : c4 - 'A' + 10;
+
+            total += (val1 << 12) | (val2 << 8) | (val3 << 4) | val4;
+        }
+
+        // 取低2字节
+        long mod = total & 0xFFFF;
+        return HexUtil.toFixedLengthHexString((int) mod, 4);
     }
 
     /**

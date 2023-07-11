@@ -18,30 +18,22 @@ import java.util.List;
 public interface ITDBPackageDataService {
 
     /**
-     * 查询遥测包数据
+     * 查询遥测包数据（专为遥测包解析设计，返回字段不全）
      *
-     * @param satelliteId 卫星id
-     * @param packageId   查询的遥测包id
-     * @param timeType    查询时间类型
-     * @param delayFlag   查询延遥类型
-     * @param startTime   查询开始时间
-     * @param endTime     查询结束时间
+     * @param packageId 查询的遥测包id
+     * @param timeType  查询时间类型
+     * @param delayFlag 查询延遥类型
+     * @param startTime 查询开始时间
+     * @param endTime   查询结束时间
      */
-    List<BPackageData> query(Long satelliteId, Long[] packageId,
-                             TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                             LocalDateTime startTime, LocalDateTime endTime);
+    List<BPackageData> fastQueryForUnpacking(Long[] packageId,
+                                             TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+                                             LocalDateTime startTime, LocalDateTime endTime);
 
     /**
-     * 查询遥测包数据
+     * 查询最新遥测包数据
      *
-     * @param satelliteId 卫星id
-     * @param packageId   查询的遥测包id
-     * @param timeType    查询时间类型
-     * @param delayFlag   查询延遥类型
-     * @param startTime   查询开始时间
-     * @param endTime     查询结束时间
+     * @param packageId 查询的遥测包id
      */
-    List<BPackageData> fastQuery(Long satelliteId, Long[] packageId,
-                                 TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                 LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval);
+    BPackageData queryLatest(Long packageId);
 }

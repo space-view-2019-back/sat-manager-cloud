@@ -1122,7 +1122,7 @@ public class InstructionSendThread extends Thread {
                 instructionLog.setNewValue(newStatus);
                 instructionLog.setNewDesc(desc);
                 try {
-                    instructionLog.setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    instructionLog.setSatelliteTime(currentSatelliteTime);
                 }catch (Exception e) {
                     log.error(e.getMessage(),e);
                     instructionLog.setInsertTime(LocalDateTime.now());

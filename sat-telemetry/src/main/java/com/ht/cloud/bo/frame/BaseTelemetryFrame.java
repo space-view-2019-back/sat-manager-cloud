@@ -1,19 +1,19 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.bo.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.factory.CustomizedParamDataFactory;
 import com.ht.cloud.service.impl.CacheService;
-import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -32,9 +32,15 @@ import java.util.stream.Collectors;
  * @author: JiachengLai
  * @create: 2021-01-07
  **/
-@Slf4j
 @Data
+@Slf4j
 public abstract class BaseTelemetryFrame {
+
+    /**
+     * 遥测帧数据(hex)
+     */
+    protected String frame;
+
     /**
      * 遥测帧所属卫星id
      */
@@ -66,9 +72,13 @@ public abstract class BaseTelemetryFrame {
     protected Integer frameCount;
 
     /**
+     * 星上时间
+     */
+    protected LocalDateTime satelliteTime;
+
+    /**
      * 插入时间
      */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     protected LocalDateTime insertTime;
 
     /**
@@ -77,26 +87,58 @@ public abstract class BaseTelemetryFrame {
     protected Long taskId;
 
     /**
+     * 遥测帧延遥标识
+     */
+    protected DelayFlagEnum delayFlag;
+
+    /**
+     * 遥测帧是否正确
+     */
+    protected Boolean valid = true;
+
+    /**
      * 遥测帧解包
      */
-    public abstract void unpack() throws Exception;
+    public abstract FrameUnpackResult unpack() throws Exception;
 
     /**
      * 解析遥测包
+     *
+     * @return
      */
-    public abstract HealthCheckMessageBO unpackPackages();
+    public abstract FrameUnpackResult unpackPackages();
 
-    /**
-     * 校验帧连续性
-     */
-    public abstract void verifyContinuity();
+    public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
+        this.satelliteId = satellite.getId();
+        this.delayFlag = DelayFlagEnum.ALL;
+
+        /* 设置遥测帧解析配置 */
+        this.parseConfig = parseConfig;
+        if (parseConfig.getFrameInsertTime() == null) {
+            LocalDateTime now = LocalDateTime.now();
+            this.parseConfig.setFrameInsertTime(now);
+        }
+        this.insertTime = parseConfig.getFrameInsertTime();
+        this.taskId = parseConfig.getTelemetryPlanId();
+
+        /* 获取当前星详情与解析规则 */
+        this.satellite = satellite;
+        this.satelliteCnName = satellite.getCnName();
+
+        /* 设置帧数据 */
+        this.frame = frameHex;
+
+        /* 输出解析日志 */
+        log.info("[{}]：卫星[{}]开始遥测帧解析[{}]", parseConfig.getDataTypeEnum().getDesc(), this.satelliteCnName, frameHex);
+    }
 
     /**
      * 生产自定义遥测参数
      */
-    public List<BPackageData> produceCustomizedParamDatas(BSatellite satellite, ProtocolParam.ParamDataConfig paramDataConfig) {
+    public List<BPackageData> produceCustomizedParamDatas(
+            LocalDateTime satelliteTime, LocalDateTime insertTime, Long taskId) {
         /* 获取自定义遥测参数 */
-        List<BCustomizedParam> customizedParams = ServiceUtil.getCustomRedisService().getBCustomizedParams(satelliteId);
+        List<BCustomizedParam> customizedParams = CacheService.getCustomizedParam(satelliteId);
         if (CollectionUtil.isEmpty(customizedParams)) {
             return new ArrayList<>();
         }
@@ -111,7 +153,8 @@ public abstract class BaseTelemetryFrame {
                     return;
                 }
                 try {
-                    BParamData paramData = CustomizedParamDataFactory.produce(satellite, param, paramDataConfig);
+                    CustomizedParamDataFactory factory = CacheService.getCustomizedParamDataFactory(param.getId());
+                    BParamData paramData = factory.produce(param.getHandleType(), satelliteTime, insertTime, taskId);
                     if (ObjectUtil.isNotNull(paramData)) {
                         paramDatas.add(paramData);
                     }
@@ -133,10 +176,9 @@ public abstract class BaseTelemetryFrame {
         if (CollectionUtil.isNotEmpty(paramDatas)) {
             Map<Long, List<BParamData>> paramDataMap = paramDatas.stream().collect(Collectors.groupingBy(BParamData::getPackageId));
             paramDataMap.forEach((packageId, paramDataList) -> {
-                Object redisObj = ServiceUtil.serviceUtil.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE, String.valueOf(packageId));
-                if (ObjectUtil.isNotNull(redisObj)) {
+                BCustomizedPackage customizedPackage = CacheService.getCustomizedPackage(packageId);
+                if (customizedPackage != null) {
                     BParamData firstParamData = paramDataList.get(0);
-                    BCustomizedPackage customizedPackage = JacksonUtil.parseObject(redisObj.toString(), BCustomizedPackage.class);
                     BPackageData pkgData = new BPackageData();
                     pkgData.setSatelliteTime(firstParamData.getSatelliteTime());
                     pkgData.setDelayFlag(firstParamData.getDelayFlag());
@@ -160,16 +202,11 @@ public abstract class BaseTelemetryFrame {
      * @param frameMessage 用于健康判读的参数/遥测帧消息
      */
     public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
-//        log.info("时间》》》 {}", LocalDateTimeUtil.formatNormal(frameMessage.getSatelliteTime()));
-//        AtomicInteger count = new AtomicInteger(0);
-//        frameMessage.getPackageDataList().forEach(packageData -> {
-//            log.info("{} 实时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(), packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
-//        });
-//        frameMessage.getDelayedPackageDataList().forEach(packageData -> {
-//            log.info("{} 延时 【{}】 解析出参数 【{}】 个",count.incrementAndGet(),packageData.getBPackage().getPkgDesc(),packageData.getParamDataList().size());
-//        });
+        TimeInterval timer = DateUtil.timer(true);
+        timer.start("发送健康判读消息计时");
         String satelliteId = frameMessage.getSatelliteId().toString();
-        ServiceUtil.serviceUtil.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
+        ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
+        log.info(String.format("发送健康判读:%s ms", DateUtil.nano2ms(timer.interval("发送健康判读消息计时"))));
     }
 
     /**
@@ -179,11 +216,39 @@ public abstract class BaseTelemetryFrame {
      * @param satelliteId 卫星ID
      * @param frame       遥测帧内容
      */
-    public Boolean isDuplicated(Long satelliteId, String frame) {
+    public static Boolean isDuplicated(Long satelliteId, String frame) {
         if (CacheService.isFrameExist(satelliteId, frame)) {
             return true;
         }
         CacheService.recordFrame(satelliteId, frame);
         return false;
+    }
+
+
+    /**
+     * 创建BFrameData
+     */
+    public BFrameData makeBFrameData() {
+        return new BFrameData(
+                this.frame, this.frameCount,
+                this.delayFlag.getType(), this.valid,
+                this.satelliteTime, this.insertTime,
+                this.satelliteId, this.taskId
+        );
+    }
+
+    /**
+     * 创建HealthCheckMessageBO
+     */
+    public HealthCheckMessageBO makeHealthCheckMessageBO(FrameUnpackResult unpackResult) {
+        HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();
+        frameMsg.setSatelliteId(this.satelliteId);
+        frameMsg.setPackageDataList(unpackResult.getPackageDataList());
+        frameMsg.setDelayedPackageDataList(unpackResult.getDelayedPackageDataList());
+        frameMsg.setSatelliteTime(this.satelliteTime);
+        frameMsg.setFrameInsertTime(this.insertTime);
+        frameMsg.setFrameData(unpackResult.getFrameData());
+        frameMsg.setParseConfig(this.parseConfig);
+        return frameMsg;
     }
 }

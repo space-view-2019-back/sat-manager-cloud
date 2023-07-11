@@ -1,9 +1,11 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.extra.servlet.ServletUtil;
@@ -28,13 +30,18 @@ import com.ht.cloud.vo.DepartmentInfoVO;
 import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.catalina.connector.Response;
+import org.apache.catalina.connector.ResponseFacade;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.view.RedirectView;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -260,6 +267,40 @@ public class UserController {
         return CommonResponse.success(tokenMap);
     }
 
+
+    /**
+     * AIT 测试登录
+     * @param request
+     * @return
+     */
+    @GetMapping("/loginByAit")
+    public RedirectView loginByAit (HttpServletRequest request) {
+        String mobile = "13632608221";
+        /* 再次获取用户，并校验 */
+        SUser user = this.userService
+                .lambdaQuery()
+                .eq(SUser::getMobile, mobile)
+                .isNull(SUser::getPassword)
+                .last(SystemGlobalConstant.LAST_ONE)
+                .one();
+        /* 记录用户登录日志 */
+        Long userId = user.getId();
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "AIT_--系统--"+ ServletUtil.getClientIP(request,null));
+        SServiceLog sServiceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
+//        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+
+        /* 用户登录 */
+        StpUtil.login(userId);
+        /* 获取用户权限 */
+        this.refreshPermission(userId);
+        /* 更新登录时间 */
+        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
+        /* 获取当前登录用户Token，并返还给前端 */
+        asyncPushReleaseLog(userId);
+        RedirectView redirectView = new RedirectView(ServiceUtil.serviceUtil.getAitRedirectUrl()+StpUtil.getTokenInfo().getTokenValue());
+        return redirectView;
+    }
+
     /**
      * 发送验证码
      */
@@ -354,23 +395,42 @@ public class UserController {
             throw new RuntimeException(String.format("刷新权限的用户[%s]不存在", userId));
         }
         user.setPassword("");
+        TimeInterval timeInterval = DateUtil.timer();
         /* 获取用户角色 */
         Set<Long> roleIds = userService.getRoleIds(userId);
         user.setRoleIds(roleIds);
+        log.info("获取用户角色 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 获取用户拥有权限的卫星 */
         Set<Long> satelliteIds = userService.getSatelliteIds(userId, roleIds);
         user.setSatellites(StrUtil.join(",", satelliteIds));
+
+        log.info("获取用户拥有权限的卫星 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
         /* 获取用户参数权限 */
         UserCacheInfo cacheInfo = userService.getParamCacheInfo(userId, roleIds);
         cacheInfo.getCacheSatelliteMap().forEach((satId,satCache)->{
             String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satId);
             redisService.set(redisKey,JacksonUtil.toJsonString(satCache));
         });
+
+        log.info("获取用户参数权限 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 获取用户资源 */
         List<SMenuResource> menuResources = userService.getMenuResources(userId);
         user.setMenuResources(menuResources);
+
+        log.info("获取用户资源 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 获取用户菜单 */
         List<SMenu> menus = userService.getMenus(menuResources);
+
+        log.info("获取用户菜单 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 获取用户树 */
         // 获取所有的Menu
         Map<Long, SMenu> idMenuMap = menuService.lambdaQuery()
@@ -380,11 +440,22 @@ public class UserController {
         List<SMenu> displayMenus = menus.stream()
                 .filter(e -> !e.getHidden())
                 .collect(Collectors.toList());
+        log.info("获取用户树 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         List<SMenu> menuTrees = userService.getMenuTrees(displayMenus, idMenuMap);
         user.setMenuTrees(menuTrees);
+
+        log.info("menuTrees 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 获取用户路由 */
         List<RouterVO> routers = userService.getRouters(menus, menuResources, idMenuMap);
         user.setRouters(routers);
+
+        log.info("获取用户路由 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         /* 更新session */
         SaSession session = StpUtil.getSessionByLoginId(userId, true);
         session.set("userInfo", user);

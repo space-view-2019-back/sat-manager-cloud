@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -17,7 +18,9 @@ import com.ht.cloud.enums.UserPermissionModifyTypeEnum;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
 import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
@@ -349,26 +352,28 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     public UserCacheInfo getParamCacheInfo(Long userId, Set<Long> roleIds) {
         Set<Long> paramIds = new HashSet<>();
         Set<Long> cusParamIds = new HashSet<>();
+        TimeInterval timeInterval = DateUtil.timer();
         if (CollectionUtil.isNotEmpty(roleIds)) {
-            List<RRoleParam> roleParamList = roleParamService.lambdaQuery()
-                    .in(RRoleParam::getRoleId, roleIds)
-                    .list();
+            List<String> roleParamList = roleParamService.getRoleParam(roleIds);
+            log.info("roleParamList 耗时 {} ms",timeInterval.intervalMs());
+            timeInterval.restart();
+            timeInterval.restart();
             if (CollectionUtil.isNotEmpty(roleParamList)) {
-                /* 查询角色系统参数 */
-                Set<Long> userParamIds = roleParamList.stream().filter(item -> !item.isCustomized())
-                        .map(RRoleParam::getParamId)
-                        .collect(Collectors.toSet());
-                if (CollectionUtil.isNotEmpty(userParamIds)) {
-                    paramIds.addAll(userParamIds);
-                }
-                /* 查询角色自定义参数 */
-                Set<Long> userCusParamIds = roleParamList.stream().filter(item -> item.isCustomized())
-                        .map(RRoleParam::getParamId)
-                        .collect(Collectors.toSet());
-                if (CollectionUtil.isNotEmpty(userCusParamIds)) {
-                    cusParamIds.addAll(userCusParamIds);
-                }
+                /* 区分系统参数 和自定义参数 */
+                roleParamList.forEach(item->{
+                    if(StrUtil.isNotEmpty(item)){
+                        String customized =  item.substring(0,1);
+                        Long paramId =  Long.valueOf(item.substring(2));
+                        if(SystemGlobalConstant.ONE.equals(customized)){
+                            cusParamIds.add(paramId);
+                        }else{
+                            paramIds.add(paramId);
+                        }
+                    }
+                });
             }
+            log.info("查询角色系统参数 耗时 {} ms",timeInterval.intervalMs());
+            timeInterval.restart();
         }
         /* 查询用户申请的参数 */
         userPermissionService.lambdaQuery()
@@ -395,18 +400,25 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         default:
                     }
                 });
+        log.info("查询用户申请的参数 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
+
         List<UserCacheParam> normalParamList = new ArrayList<>();
         /* 正常参数 */
         if (CollectionUtil.isNotEmpty(paramIds)) {
             Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
+            log.info("正常参数添加转换 耗时 {} ms",timeInterval.intervalMs());
+            timeInterval.restart();
             paramIds.forEach(paramId -> {
                 BParam param = idBParamMap.get(paramId);
                 if(ObjectUtil.isNotNull(param) && ObjectUtil.isNotNull( param.getPkgId())){
                     normalParamList.add(UserCacheParam.newCacheParam(param));
                 }else{
-                    log.error("出现错误参数，请留意检查！！！【{}】",paramId);
+//                    log.error("出现错误参数，请留意检查！！！【{}】",paramId);
                 }
             });
+            log.info("正常参数添加转换 耗时 {} ms",timeInterval.intervalMs());
+            timeInterval.restart();
         }
         UserCacheInfo userCacheInfo = new UserCacheInfo();
        if(CollectionUtil.isNotEmpty(normalParamList)){
@@ -425,12 +437,16 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                });
                userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
            });
+           log.info("正常包参映射 耗时 {} ms",timeInterval.intervalMs());
+           timeInterval.restart();
        }
         List<UserCacheParam> customizedParamList = new ArrayList<>();
         /* 自定义参数 */
         customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, userId).or(CollectionUtil.isNotEmpty(cusParamIds), item -> item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
             customizedParamList.add(UserCacheParam.newCacheParam(BParam.convertBCustomizedParam(item)));
         });
+        log.info("自定义参数 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
         if(CollectionUtil.isNotEmpty(customizedParamList)){
             Set<Long> packageIdSet = customizedParamList.stream().map(item->item.getPkgId()).collect(Collectors.toSet());
             Map<Long,List<UserCachePackage>> cachePackageMap = customizedPackageService.lambdaQuery().in(BCustomizedPackage::getId,packageIdSet).list().stream()
@@ -449,6 +465,8 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                 userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
             });
         }
+        log.info("自定义包参映射 耗时 {} ms",timeInterval.intervalMs());
+        timeInterval.restart();
         return userCacheInfo;
     }
 

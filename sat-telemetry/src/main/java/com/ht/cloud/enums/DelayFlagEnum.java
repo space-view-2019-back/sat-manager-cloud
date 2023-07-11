@@ -12,8 +12,7 @@ import lombok.Setter;
 public enum DelayFlagEnum {
     ALL(1),
     REALTIME(2),
-    DELAYED(3),
-    ;
+    DELAYED(3);
 
     @Setter
     @EnumValue
@@ -40,5 +39,13 @@ public enum DelayFlagEnum {
             return null;
         }
         return this == DELAYED;
+    }
+
+    public static DelayFlagEnum getEnum(Boolean delayed) {
+        if (delayed) {
+            return DELAYED;
+        } else {
+            return REALTIME;
+        }
     }
 }

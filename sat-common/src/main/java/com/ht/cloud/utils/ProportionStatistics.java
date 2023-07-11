@@ -1,0 +1,109 @@
+package com.ht.cloud.utils;
+
+import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import java.math.RoundingMode;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: 比例统计工具
+ * @author: JiachengLai
+ * @create: 2023-07-02
+ **/
+@Slf4j
+@NoArgsConstructor
+public class ProportionStatistics {
+
+    /**
+     * 属性计数Map
+     */
+    private final Map<String, AtomicInteger> counterMap = new ConcurrentHashMap<>();
+
+    /**
+     * 属性总数
+     */
+    private final AtomicLong totalCounter = new AtomicLong(0);
+
+    /**
+     * 数据记录
+     *
+     * @param val 待记录数据
+     */
+    public void update(Object val) {
+        String valStr = val.toString();
+        AtomicInteger counter = counterMap.get(valStr);
+        if (counter == null) {
+            counterMap.put(valStr, new AtomicInteger(1));
+        } else {
+            counter.incrementAndGet();
+        }
+        totalCounter.incrementAndGet();
+    }
+
+    /**
+     * 数据记录
+     *
+     * @param valList 待记录数据
+     */
+    public void update(List<Object> valList) {
+        valList.stream().parallel().forEach(this::update);
+    }
+
+    /**
+     * 比例统计
+     */
+    public Map<String, Double> calcProportion() {
+        Map<String, Double> proportionMap = new HashMap<>();
+        counterMap.forEach((val, counter) -> {
+            proportionMap.put(val, getProportionValue(val));
+        });
+        return proportionMap;
+    }
+
+    /**
+     * 获取占比
+     *
+     * @param val 被获取数据
+     */
+    public Double getProportionValue(Object val) {
+        AtomicInteger counter = counterMap.get(val);
+        if (counter == null) {
+            return 0.0;
+        }
+        long total = totalCounter.get();
+        if (total == 0) {
+            return 0.0;
+        }
+        return Double.valueOf(FormatUtil.format(counter.get() * 1.0 / total, 4, RoundingMode.HALF_DOWN));
+    }
+
+    /**
+     * 输出比例统计结果
+     */
+    public void printProportion() {
+        log.info("=============================================");
+        log.info("统计结果如下：");
+        this.calcProportion()
+                .forEach((val, proportion) -> {
+                    log.info("{}-->{}", val, proportion);
+                });
+        log.info("=============================================");
+    }
+
+    public static void main(String[] args) {
+        ProportionStatistics counter = new ProportionStatistics();
+        counter.update(1);
+        counter.update(1);
+        counter.update(1);
+        counter.update(4);
+        counter.update(4);
+        counter.printProportion();
+    }
+}

@@ -1,6 +1,5 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.exception.ParamDataNullException;
@@ -16,11 +15,6 @@ import java.util.Map;
  **/
 
 public interface ICustomRedisService extends IRedisService {
-    /**
-     * 获取某颗星的所有自定义参数
-     */
-    List<BCustomizedParam> getBCustomizedParams(Long satelliteId);
-
     /**
      * 获取key-paramId value-BParam对象的Map
      */

@@ -1,6 +1,6 @@
 package com.ht.cloud.service.feign;
 
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,14 +20,14 @@ public interface SatTelemetryFeignService {
      * @param config 遥测回放配置
      */
     @PostMapping("/telemetryFrame/playBackObsDat")
-    void playBackObsDat(@RequestBody FramePlayBackConfig config);
-    
+    void playBackObsDat(@RequestBody FramePlaybackConfig config);
+
     /**
      * 回放指定文件路径的遥测数据
      *
      * @param config 遥测回放配置
      */
     @PostMapping("/telemetryFrame/playBackByDat")
-    void playBackByDat(@RequestBody FramePlayBackConfig config);
+    void playBackByDat(@RequestBody FramePlaybackConfig config);
 
 }

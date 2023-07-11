@@ -38,4 +38,5 @@ public class SystemGlobalConstant {
     public static final String LAST_1000 = "limit 1000 offset 0";
 
     public static final String LAST_FMT = "limit %s offset %s";
+    public static final String ONE = "1";
 }
