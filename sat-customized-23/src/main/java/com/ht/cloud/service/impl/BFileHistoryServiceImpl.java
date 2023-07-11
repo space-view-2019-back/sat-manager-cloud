@@ -130,7 +130,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                     cacheFileTime = dbHistory.getInsertTime().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
                                     redisService.hSet(fileTimeKey, key, cacheFileTime.toString());
                                 } else {
-                                    cacheFileTime = LocalDateTimeUtil.parse("2022-01-01 00:00:00", DatePattern.NORM_DATETIME_PATTERN).toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
+                                    cacheFileTime = LocalDateTime.now().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
                                 }
                             }
                             Long startTime = Long.valueOf(cacheFileTime.toString());
