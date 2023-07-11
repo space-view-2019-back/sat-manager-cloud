@@ -120,12 +120,14 @@ public class RunAtStart implements ApplicationRunner {
             }
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
             Object redisVal = redisService.get(redisKey);
+            Long checkTime = Long.valueOf(DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
+            Long obsTime = Long.valueOf(DateUtil.format(obsObject.getMetadata().getLastModified(), "yyyyMMddHHmmss"));
             if (ObjectUtil.isNotEmpty(redisVal)) {
-                Long obsTime = Long.valueOf(DateUtil.format(obsObject.getMetadata().getLastModified(), "yyyyMMddHHmmss"));
-                // 缓存时间之前，不需要入库
-                if (Long.valueOf(redisVal.toString()) >= obsTime) {
-                    continue;
-                }
+                checkTime = Long.valueOf(redisVal.toString());
+            }
+            // 缓存时间之前，不需要入库
+            if (checkTime >= obsTime) {
+                continue;
             }
             List<BSatellite> querySatList = satelliteService.lambdaQuery().like(BSatellite::getEnName, satName).list();
             if (CollectionUtil.isNotEmpty(querySatList)) {
