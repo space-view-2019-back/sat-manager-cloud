@@ -23,6 +23,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -138,6 +139,13 @@ public class CacheService extends CacheUtil {
      * value-SatelliteTime
      */
     private static Cache<String, LocalDateTime> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    /**
+     * 微厘卫星实遥/延遥当前解析星上时间缓存
+     * key-satelliteId+delayFlag+satelliteTime
+     * value-count
+     */
+    private static Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().maximumSize(999).expireAfterWrite(Duration.ofMinutes(10)).build();
 
     /**
      * 卫星遥测帧解析对象缓存
@@ -559,6 +567,27 @@ public class CacheService extends CacheUtil {
      */
     public static RegularTelemetryFrame getRegularTelemetryFrame(Long satelliteId) {
         return RegularTelemetryFrameCache.get(satelliteId);
+    }
+
+    /**
+     * 缓存微厘卫星实遥/延遥当前解析星上时间
+     */
+    public static void cacheAlnesSatelliteTime(Long satelliteId, DelayFlagEnum delayFlagEnum, LocalDateTime satelliteTime) {
+        String key = satelliteId.toString() + delayFlagEnum + satelliteTime;
+        AtomicInteger counter = alnesSatelliteTimeCache.getIfPresent(key);
+        if (counter == null) {
+            alnesSatelliteTimeCache.put(key, new AtomicInteger(1));
+        } else {
+            counter.incrementAndGet();
+        }
+    }
+
+    /**
+     * 获取微厘卫星实遥/延遥当前解析星上时间
+     */
+    public static LocalDateTime getAlnesSatelliteTime(Long satelliteId, DelayFlagEnum delayFlagEnum, LocalDateTime satelliteTime) {
+        AtomicInteger counter = alnesSatelliteTimeCache.getIfPresent(satelliteId.toString() + delayFlagEnum + satelliteTime);
+        return satelliteTime.plusNanos(1000000 * counter.get());
     }
 
     /**

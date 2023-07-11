@@ -5,6 +5,7 @@ import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.factory.TDQueryThreadPoolSingleton;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -17,9 +18,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 /**
  * <p>
@@ -35,69 +33,41 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
     @Autowired
     private TDBPackageDataMapper packageDataMapper;
 
-    /**
-     * 查询遥测包数据
-     *
-     * @param packageIds 查询的遥测包id
-     * @param timeType   查询时间类型
-     * @param delayFlag  查询延遥类型
-     * @param startTime  查询开始时间
-     * @param endTime    查询结束时间
-     */
     @Override
-    public List<BPackageData> query(Long[] packageIds,
-                                    TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                    LocalDateTime startTime, LocalDateTime endTime) {
-        /* 根据星时查询 */
-        if (timeType == TimeTypeEnum.SATELLITE_TIME) {
-            return packageDataMapper.queryBySatelliteTime(packageIds, delayFlag.isDelayed()
-                    , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
-        }
-        /* 根据插入时间查询 */
-        LocalDateTime insertStartTime = startTime;
-        LocalDateTime insertEndTime = endTime;
-        // 先根据星时查询（插入时间外扩3天），再根据插入时间查
-        startTime = insertStartTime.minusDays(3);
-        endTime = insertEndTime.plusDays(3);
-        return packageDataMapper.queryByInsertTime(packageIds, delayFlag.isDelayed()
-                , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime)
-                , DateUtil.getUnixTime(insertStartTime), DateUtil.getUnixTime(insertEndTime));
-    }
-
-    @Override
-    public List<BPackageData> fastQuery(Long[] packageIds,
-                                        TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                        LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval) {
+    public List<BPackageData> fastQueryForUnpacking(Long[] packageIds,
+                                                    TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+                                                    LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer(true);
         timer.start("遥测包查询耗时");
         /* 查询时间按天拆分 */
-        List<LocalDateTime[]> timeSplitList = DateUtil.splitByHour(startTime, endTime, hourInterval);
+        List<LocalDateTime[]> timeSplitList = DateUtil.splitByDay(startTime, endTime, 1);
         int splitSize = timeSplitList.size();
-
-        /* 使用2N个线程进行查询 */
-        // 获取逻辑核心数
-        final int cpuCoreNum = Runtime.getRuntime().availableProcessors();
-        final int poolSize = cpuCoreNum << 1;
-        // 构建线程池
-        ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
-                poolSize,
-                poolSize,
-                0L,
-                TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>());
 
         /* 开始分页查询 */
         List<BPackageData> result = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch countDownLatch = new CountDownLatch(splitSize);
         timeSplitList.forEach(timeCondition -> {
-            threadPoolExecutor
+            TDQueryThreadPoolSingleton
+                    .getInstance()
                     .execute(() -> {
                         try {
-                            log.info("开始查询..当前limit{}，offset{}", timeCondition[0], timeCondition[1]);
-                            List<BPackageData> packageDataList = this.query(packageIds,
-                                    timeType, delayFlag, timeCondition[0], timeCondition[1]);
-                            log.info("查询完毕！当前limit{}，offset{},条数{}", timeCondition[0], timeCondition[1], packageDataList.size());
-                            result.addAll(packageDataList);
+                            LocalDateTime insertStartTime;
+                            LocalDateTime insertEndTime;
+                            Long insertStartUnixTime = null;
+                            Long insertEndUnixTime = null;
+                            if (timeType == TimeTypeEnum.INSERT_TIME) {
+                                /* 根据插入时间查询 */
+                                insertStartTime = timeCondition[0];
+                                insertEndTime = timeCondition[1];
+                                // 先根据星时查询（插入时间外扩1天），再根据插入时间查
+                                timeCondition[0] = insertStartTime.minusDays(1);
+                                timeCondition[1] = insertEndTime.plusDays(1);
+                                insertStartUnixTime = DateUtil.getUnixTime(insertStartTime);
+                                insertEndUnixTime = DateUtil.getUnixTime(insertEndTime);
+                            }
+                            result.addAll(packageDataMapper.queryForUnpacking(packageIds, delayFlag.isDelayed()
+                                    , DateUtil.getUnixTime(timeCondition[0]), DateUtil.getUnixTime(timeCondition[1])
+                                    , insertStartUnixTime, insertEndUnixTime));
                         } catch (Exception e) {
                             e.printStackTrace();
                         } finally {

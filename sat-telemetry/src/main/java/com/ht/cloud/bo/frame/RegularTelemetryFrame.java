@@ -72,7 +72,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
 
         /* 数据解密及校验 */
-        timer.start("遥测帧解密&CRC计算");
+        timer.start("遥测帧解扰&CRC计算");
         this.valid = this.decryptAndVerify();
         if (!this.valid) {
             // 校验不通过，抛弃

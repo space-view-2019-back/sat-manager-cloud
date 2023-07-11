@@ -83,7 +83,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         String pkgData = this.frame.substring(20);
 
         /* 校验数据正确性 */
-        BPackage pkg = CacheService.getBPackage(satellite.getId(), pkgCode);
+        Long satelliteId = satellite.getId();
+        BPackage pkg = CacheService.getBPackage(satelliteId, pkgCode);
         if (!validate(pkg, pkgCode, pkgLen, pkgData)) {
             return null;
         }
@@ -98,17 +99,12 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         }
         // 设定延遥标识
         this.delayFlag = DelayFlagEnum.getEnum(LocalDateTimeUtil.between(this.satelliteTime, this.insertTime, ChronoUnit.SECONDS) > 180);
-        // 星时防止重复
-        LocalDateTime cachedSatelliteTime = CacheService.getSatelliteTime(satellite.getId(), this.delayFlag);
-        if (cachedSatelliteTime != null) {
-            if (this.satelliteTime.getMinute() == cachedSatelliteTime.getMinute()
-                    && this.satelliteTime.getSecond() == cachedSatelliteTime.getSecond()) {
-                // 星时相同则累加1ms
-                this.satelliteTime = this.satelliteTime.plusNanos(1000000);
-            }
-        }
+
         // 将星时放入缓存
-        CacheService.cacheSatelliteTime(satellite.getId(), this.delayFlag, this.satelliteTime);
+        CacheService.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
+
+        // 获取防重复处理过的星上时间
+        this.satelliteTime = CacheService.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(

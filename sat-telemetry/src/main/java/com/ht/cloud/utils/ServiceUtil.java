@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,9 @@ public class ServiceUtil {
     @Autowired
     private IBCustomizedParamService customizedParamService;
 
+    @Autowired
+    private ParamDataController paramDataController;
+
     private static boolean ready;
 
     @PostConstruct
@@ -88,5 +92,9 @@ public class ServiceUtil {
 
     public static IBCustomizedParamService getCustomizedParamService() {
         return ServiceUtil.util.customizedParamService;
+    }
+
+    public static ParamDataController getParamDataController() {
+        return ServiceUtil.util.paramDataController;
     }
 }

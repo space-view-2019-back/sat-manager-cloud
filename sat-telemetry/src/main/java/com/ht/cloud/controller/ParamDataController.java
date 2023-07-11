@@ -1,10 +1,10 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
@@ -13,6 +13,8 @@ import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.dto.AnalyzeDTO;
+import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.ParamReportQueryDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
@@ -20,9 +22,9 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ParamStatistics;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.ParamReportVO;
-import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,7 +78,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/query")
-    public CommonResponse<?> query(@RequestBody QueryCondition queryCondition) {
+    public CommonResponse<?> query(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -91,7 +93,7 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         DelayFlagEnum paramType = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
-        List<BParamData> paramDatas = this.tdParamDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1], 1);
+        List<BParamData> paramDatas = this.tdParamDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
@@ -111,7 +113,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForTable")
-    public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody QueryCondition queryCondition) {
+    public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -126,16 +128,15 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         DelayFlagEnum delayFlag = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
-        Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
-        Boolean accurateSatelliteTime = queryCondition.getAccurateSatelliteTime();
+        boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
+        boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
 
         /* 遥测参数查询 */
         List<BParamData> paramDatas = tdParamDataService.queryFromPackage(
                 satelliteId, paramIds,
                 timeType, delayFlag,
-                searchTimeRange[0], searchTimeRange[1],
-                24);
+                searchTimeRange[0], searchTimeRange[1]);
 
         /* 查询指令发送日志 */
         if (showInstructionInfo) {
@@ -174,7 +175,7 @@ public class ParamDataController {
                 List<STelemetryPlanInstructionLog> insLogList = entry.getValue();
                 BParamData bParamData = new BParamData();
                 // 将分组后日志组装成paramValueDetail字段中内容
-                StringBuilder paramValueDetail = new StringBuilder("");
+                StringBuilder paramValueDetail = new StringBuilder();
                 for (STelemetryPlanInstructionLog insLog : insLogList) {
                     RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
                     bParamData.setSatelliteId(satelliteId);
@@ -219,7 +220,7 @@ public class ParamDataController {
          *  }]
          *  */
         final int INITIAL_CAPACITY = (paramIds.length + 2);
-        Boolean showParamValue = queryCondition.getShowParamValue();
+        boolean showParamValue = queryCondition.isShowParamValue();
         List<Map<String, Object>> result = timeBParamDataListMap
                 .entrySet()
                 .parallelStream()
@@ -228,7 +229,7 @@ public class ParamDataController {
                     tempMap.put(timeLabel, e.getKey());
                     e.getValue().forEach(paraData -> {
                         Long paramId = paraData.getParamId();
-                        if (showParamValue == null || !showParamValue) {
+                        if (!showParamValue) {
                             /* 兼容exportToExcel接口调用情况 */
                             paraData.setParamValue(null);
                         }
@@ -257,7 +258,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForEcharts")
-    public CommonResponse<?> queryForEcharts(@RequestBody QueryCondition queryCondition) {
+    public CommonResponse<?> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
         LocalDateTime[] searchTimeRange = queryCondition.getSearchTimeRange();
@@ -272,7 +273,7 @@ public class ParamDataController {
         List<BParamData> paramDatas = this.tdParamDataService.
                 queryFromPackage(queryCondition.getSatelliteId(), paramIds,
                         queryCondition.getTimeType(), queryCondition.getParamType(),
-                        searchTimeRange[0], searchTimeRange[1], 24);
+                        searchTimeRange[0], searchTimeRange[1]);
 
         /* 处理为前端Table显示专用格式
          *  {
@@ -294,17 +295,17 @@ public class ParamDataController {
     }
 
     @RequestMapping("/exportToExcel")
-    public void exportToExcel(@RequestBody QueryCondition queryCondition, HttpServletResponse response) throws Exception {
+    public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
         TimeInterval timer = DateUtil.timer();
         /* 获取导出配置 */
         DelayFlagEnum paramType = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
-        Boolean showInstructionInfo = queryCondition.getShowInstructionInfo();
-        Boolean showSatelliteTime = queryCondition.getShowSatelliteTime();
-        Boolean showInsertTime = queryCondition.getShowInsertTime();
-        Boolean showRawValue = queryCondition.getShowRawValue();
-        Boolean showParamValue = queryCondition.getShowParamValue();
-        Boolean showParamValueDetail = queryCondition.getShowParamValueDetail();
+        boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
+        boolean showSatelliteTime = queryCondition.isShowSatelliteTime();
+        boolean showInsertTime = queryCondition.isShowInsertTime();
+        boolean showRawValue = queryCondition.isShowRawValue();
+        boolean showParamValue = queryCondition.isShowParamValue();
+        boolean showParamValueDetail = queryCondition.isShowParamValueDetail();
 
         /* 参数校验 */
         List<Long> paramIds = Arrays.asList(queryCondition.getParamIds());
@@ -447,6 +448,28 @@ public class ParamDataController {
         AttachmentExportUtil.export(workbook, fileName, response);
     }
 
+    /**
+     * 历史数据统计
+     */
+    @RequestMapping("/analyze")
+    public CommonResponse<List<ParamReportVO>> analyze(AnalyzeDTO analyzeDTO) {
+        TimeInterval timer = DateUtil.timer();
+        ParamStatistics paramStatistics = new ParamStatistics();
+        BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
+
+        LocalDateTime startTime = analyzeDTO.getStartTime();
+        LocalDateTime endTime = analyzeDTO.getEndTime();
+        Map<String, Object> resultMap = new HashMap<>();
+        DateUtil.splitBySecond(startTime, endTime, analyzeDTO.getInterval())
+                .forEach(timeRange -> {
+                    paramStatistics.setStartTime(timeRange[0]);
+                    paramStatistics.setEndTime(timeRange[1]);
+                    resultMap.put(String.format("%s-%s", timeRange[0], timeRange[1]), paramStatistics.analyze());
+                });
+        log.info("分析完毕，耗时：{}ms", timer.intervalMs());
+        return null;
+    }
+
     @RequestMapping("/queryReportDetail")
     public CommonResponse<List<ParamReportVO>> queryReportDetail(@Valid @RequestBody ParamReportQueryDTO queryDTO) {
         String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT, queryDTO.getReportId());
@@ -537,72 +560,5 @@ public class ParamDataController {
         healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
         healthCheckMessage.setFrameInsertTime(now);
         ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
-    }
-
-    /**
-     * 遥测参数查询条件类
-     */
-    @Data
-    public static class QueryCondition {
-        /**
-         * 卫星ID
-         */
-        private Long satelliteId;
-
-        /**
-         * 参数ID数组
-         */
-        private Long[] paramIds;
-
-        /**
-         * 参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
-         */
-        private DelayFlagEnum paramType;
-
-        /**
-         * 查询时间类型 1-星上时间 2-插入时间
-         */
-        private TimeTypeEnum timeType;
-
-        /**
-         * 查询时间范围
-         */
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime[] searchTimeRange;
-
-        /**
-         * 是否关联指令查询（queryForTable接口用）
-         */
-        private Boolean showInstructionInfo;
-
-        /**
-         * 是否显示源码值（exportToExcel接口用）
-         */
-        private Boolean showRawValue;
-
-        /**
-         * 是否显示工程值（不带单位）（exportToExcel接口用）
-         */
-        private Boolean showParamValue;
-
-        /**
-         * 是否显示工程值（带单位）（exportToExcel接口用）
-         */
-        private Boolean showParamValueDetail;
-
-        /**
-         * 是否显示插入时间（exportToExcel接口用）
-         */
-        private Boolean showInsertTime;
-
-        /**
-         * 是否显示星上时间（exportToExcel接口用）
-         */
-        private Boolean showSatelliteTime;
-
-        /**
-         * 是否显示精确的星上时间（星时根据毫秒值聚合）
-         */
-        private Boolean accurateSatelliteTime = false;
     }
 }

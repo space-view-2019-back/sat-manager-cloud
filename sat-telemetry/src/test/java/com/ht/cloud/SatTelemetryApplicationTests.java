@@ -1,6 +1,5 @@
 package com.ht.cloud;
 
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.text.csv.CsvData;
 import cn.hutool.core.text.csv.CsvReader;
 import cn.hutool.core.text.csv.CsvRow;
@@ -13,7 +12,9 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.FrameDataController;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.dto.AnalyzeDTO;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.AnalyzeTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
@@ -31,15 +32,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Scanner;
+import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -88,15 +88,73 @@ public class SatTelemetryApplicationTests {
     private FrameDataController frameDataController;
 
     @Test
+    public void analyseParam() {
+        paramDataController.analyze(
+                AnalyzeDTO.builder()
+                        .satelliteId(18L)
+                        .paramId(1608343082039820297L)
+                        .relatedParamIds(null)
+                        .startTime(DateUtil.toLocalDateTime("2023-03-16 00:00:00"))
+                        .endTime(DateUtil.toLocalDateTime("2023-03-31 00:00:00"))
+                        .interval(24 * 3600)
+                        .analyzeType(AnalyzeTypeEnum.VALUE)
+                        .build());
+    }
+
+    @Test
+    public void fixTelemetryParseConfig() {
+        this.satelliteService.lambdaQuery()
+                .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.REGULAR)
+                .list()
+                .forEach(satellite -> {
+                    String telemetryParseConfig = satellite.getTelemetryParseConfig();
+                    Map map = JacksonUtil.parseObject(telemetryParseConfig, Map.class);
+                    BSatellite.RegularFrameParseConfig parseConfig = new BSatellite.RegularFrameParseConfig();
+                    /* 生成frameRegex */
+                    String frameRegex = map.get("遥测帧正则").toString();
+                    String pattern = "\\(([^)]+)\\)";
+                    Pattern regex = Pattern.compile(pattern);
+                    Matcher matcher = regex.matcher(frameRegex);
+                    int count = 0;
+                    StringBuilder regexBuilder = new StringBuilder("");
+                    while (matcher.find()) {
+                        String field = matcher.group(1);
+                        field = field.replaceAll("[.{()}]", "");  // 移除 . { } ( )
+                        if (count == 0 || count == 1) {
+                            regexBuilder.append("(" + HexUtil.bin2Hex(field) + ")");
+                        } else {
+                            regexBuilder.append("(.{" + Integer.parseInt(field) / 4 + "})");
+                        }
+                        count++;
+                    }
+                    parseConfig.setFrameRegex(regexBuilder.toString());
+                    /* 生成checkSumDataType */
+                    String checkSumDataType = map.get("校验码数据类型").toString();
+                    if ("加扰数据".equals(checkSumDataType)) {
+                        parseConfig.setCheckSumDataType("encryptedData");
+                    } else {
+                        parseConfig.setCheckSumDataType("decryptedData");
+                    }
+                    /* 生成satelliteTimeBaseTime */
+                    String satelliteTimeBaseTime = map.get("星时基准时间").toString();
+                    parseConfig.setSatelliteTimeBaseTime(DateUtil.toLocalDateTime(satelliteTimeBaseTime));
+                    this.satelliteService.lambdaUpdate()
+                            .eq(BSatellite::getId, satellite.getId())
+                            .set(BSatellite::getFrameParseConfig, JacksonUtil.toJsonString(parseConfig))
+                            .update();
+                });
+    }
+
+    @Test
     public void parseFrameToPackage() {
         CacheService.waitForInitialization();
 
-        Long satelliteId = 13L;
+        Long satelliteId = 14L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
                 satelliteId, null,
                 TimeTypeEnum.SATELLITE_TIME,
-                DateUtil.toLocalDateTime("2023-07-05 00:00:00"),
-                DateUtil.toLocalDateTime("2023-07-09 00:00:00"));
+                DateUtil.toLocalDateTime("2023-07-01 00:00:00"),
+                DateUtil.toLocalDateTime("2023-07-11 00:00:00"));
 
         AtomicInteger counter = new AtomicInteger(1);
         int total = frameDataList.size();
@@ -122,7 +180,7 @@ public class SatTelemetryApplicationTests {
     @Test
     public void importTdRegularFrameDataCSV() {
         CsvReader reader = CsvUtil.getReader();
-        CsvData data = reader.read(FileUtil.file("E:\\分享\\hn2.csv"));
+        CsvData data = reader.read(FileUtil.file("E:\\分享\\hn02.csv"));
         List<CsvRow> rows = data.getRows();
         int rowSize = rows.size();
         AtomicInteger counter = new AtomicInteger(0);
@@ -327,31 +385,16 @@ public class SatTelemetryApplicationTests {
     }
 
     @Test
-    public void testQuery() {
-        for (int i = 0; i < 100; i++) {
-            TimeInterval timer = DateUtil.timer(true);
-            Long[] paramIds = {1608343082174038034L};
-            LocalDateTime start = DateUtil.toLocalDateTime("2023-05-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-            LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
-            List<BParamData> dataList = tdBParamDataService.queryFromPackage(
-                    18L, paramIds,
-                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
-                    start, end, 1);
-            log.info("参数查询耗时:{}ms", DateUtil.nano2ms(timer.interval()));
-        }
-    }
-
-    @Test
     public void testQueryPackage() {
-        TimeInterval timer = DateUtil.timer(true);
-        Long[] packageIds = {1626439459410870281L};
-        LocalDateTime start = DateUtil.toLocalDateTime("2023-05-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        List<BPackageData> dataList = tdBPackageDataService.fastQuery(
-                packageIds,
-                TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
-                start, end, 24);
-        log.info("遥测包查询耗时:{}ms", DateUtil.nano2ms(timer.interval()));
+        for (int i = 0; i < 10; i++) {
+            Long[] packageIds = {1626439459410870281L, 1626439459410870317L, 1626439459410870285L};
+            LocalDateTime start = DateUtil.toLocalDateTime("2023-01-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
+            LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
+            tdBPackageDataService.fastQueryForUnpacking(
+                    packageIds,
+                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
+                    start, end);
+        }
     }
 
     @Test

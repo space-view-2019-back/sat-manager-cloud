@@ -270,6 +270,27 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
+     * 分割一段时间，每n秒分割一次
+     */
+    public static List<LocalDateTime[]> splitBySecond(LocalDateTime startTime, LocalDateTime endTime, int secInterval) {
+        List<LocalDateTime[]> result = new ArrayList<>();
+        LocalDateTime tempTime = startTime;
+        while (true) {
+            tempTime = tempTime.plusSeconds(secInterval);
+            if (tempTime.isAfter(endTime)) {
+                result.add(new LocalDateTime[]{tempTime.minusSeconds(secInterval), endTime});
+                break;
+            } else {
+                result.add(new LocalDateTime[]{tempTime.minusSeconds(secInterval), tempTime});
+                if (DateUtil.compare(tempTime, endTime) == 0) {
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
      * utc时间转北京时间
      */
     public static LocalDateTime utcTimeToBeijingTime(LocalDateTime utcTime) {
@@ -294,6 +315,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * 将LocalDateTime转UnixTimestamp
      */
     public static Long getUnixTime(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            return null;
+        }
         return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
     }
 

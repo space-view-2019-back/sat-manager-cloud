@@ -17,11 +17,18 @@ import java.util.List;
 @DS("tdMaster")
 public interface TDBPackageDataMapper {
 
-    List<BPackageData> queryBySatelliteTime(
+    /**
+     * 字段完整（适用于一般查询）
+     */
+    List<BPackageData> query(
             @Param("packageIds") Long[] packageIds, @Param("isDelay") Boolean isDelay,
-            @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime);
+            @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
+            @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);
 
-    List<BPackageData> queryByInsertTime(
+    /**
+     * 字段不完整（适用于遥测参数解析）
+     */
+    List<BPackageData> queryForUnpacking(
             @Param("packageIds") Long[] packageIds, @Param("isDelay") Boolean isDelay,
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
             @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);

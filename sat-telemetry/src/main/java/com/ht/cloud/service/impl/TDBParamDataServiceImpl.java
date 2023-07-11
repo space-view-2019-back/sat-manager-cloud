@@ -96,7 +96,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     @Override
     public List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
                                              TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                             LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval) {
+                                             LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer(true);
         /* 参数归类 */
         // 根据参数id获取BParam对象
@@ -110,10 +110,8 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
 
         /* 查询遥测包数据并归类 */
-        timer.start("遥测包查询耗时");
         List<BPackageData> packageDataList = this.tdBPackageDataService
-                .fastQuery(pkgIds, timeType, delayFlag, startTime, endTime, hourInterval);
-        log.info(String.format("遥测包查询耗时:%s ms", DateUtil.nano2ms(timer.interval("遥测包查询耗时"))));
+                .fastQueryForUnpacking(pkgIds, timeType, delayFlag, startTime, endTime);
 
         return produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
     }

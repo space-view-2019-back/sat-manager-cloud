@@ -33,5 +33,5 @@ public interface ITDBParamDataService {
      */
     List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
                                       TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                      LocalDateTime startTime, LocalDateTime endTime, Integer hourInterval);
+                                      LocalDateTime startTime, LocalDateTime endTime);
 }
