@@ -75,6 +75,11 @@ public class UserCacheParam implements Serializable, Cloneable {
      */
     private String procDesc;
 
+    /**
+     * 参考 BParam的type
+     */
+    private Integer type;
+
     public static UserCacheParam newCacheParam(BParam param){
         UserCacheParam userCacheParam = new UserCacheParam();
         BeanUtil.copyProperties(param,userCacheParam);

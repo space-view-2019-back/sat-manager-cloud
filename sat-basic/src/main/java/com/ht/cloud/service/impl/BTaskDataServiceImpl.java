@@ -118,6 +118,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)),
                 false);
         config.setParseConfig(parseConfig);
+        config.setCanData(true);
         config.setInterval(Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)));
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFeignService.playBackObsDat(config);

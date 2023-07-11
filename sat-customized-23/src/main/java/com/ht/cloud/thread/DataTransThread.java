@@ -783,9 +783,11 @@ public class DataTransThread extends Thread {
             if(channelDatFile.getName().contains(dcsName)){
                 List<Long> pushList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("DCS_PUSH_LIST"), Long.class);
                 if(pushList.contains(satellite.getId())){
-                    File outFile = new File(channelDatFile.getPath().replaceAll(dcsName,String.format("DCS_%s", LocalDateTimeUtil.format(transmissionTask.getScheduledStartTime(), DatePattern.PURE_DATETIME_PATTERN))));
+                    String srcName = com.ht.cloud.utils.FileUtil.getName(srcPath);
+                    File outFile = new File(channelDatFile.getPath().replaceAll(dcsName,String.format("%s_DCS",srcName.replaceAll("\\.dat",StrUtil.EMPTY).replaceAll("TM","YT"))));
                     FileUtil.copy(channelDatFile,outFile,true);
                     CachedThreadPoolSingleton.getInstance().execute(()->{
+                        log.info("开始推送 {} 至斯北图",outFile.getPath());
                         String pushUrl =  HWOBSUtil.multipartUploadByFileName("sbt-dcs-data",satellite.getEnName(),outFile).getObjectUrl();
                         Map<String, Object> formMap =  new HashMap<>();
                         formMap.put("uri",pushUrl);
