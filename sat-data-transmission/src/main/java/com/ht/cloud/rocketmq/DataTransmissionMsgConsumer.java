@@ -282,6 +282,7 @@ public class DataTransmissionMsgConsumer {
         // 各渠道数据进一步解析
         String rootPath = ServiceUtil.getRootPath();
         String outputPath = StrUtil.concat(false, rootPath, satellite.getEnName(), File.separator, taskDataName.split("\\.")[0]);
+        log.info("各渠道数据进一步解析");
         this.dataTransmissionController.autoHandleChannelDat(outputPath, taskDataId);
         AtomicInteger atomicInteger = new AtomicInteger(idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().size());
         idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().forEach((name,buffer)->{
