@@ -25,15 +25,14 @@ import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -121,7 +120,7 @@ public class DataHandleThread extends Thread {
         if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                log.info("{}分包完成，调用信息交互生日统计信息 {} ", handleInfo.getTaskData().getPath(), fTaskId);
+                log.info("{}分包完成，调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),fTaskId);
                 ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
             });
         }
@@ -234,7 +233,7 @@ public class DataHandleThread extends Thread {
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
-                pushAis(channelDatFile, aisFileName);
+                pushAis(channelDatFile,aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
             }
@@ -266,23 +265,29 @@ public class DataHandleThread extends Thread {
     /**
      * 提取Can中遥测帧
      */
-    public List<String> extractCanTelemetryFrame(File canFile) {
-        List<String> telemetryFrameList = new ArrayList<>();
-        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
-        String regex = "(03C000000000C01ACFFC1D)(.{2314})(03C0000049)(.{22})";
-        Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
-        while (frameMatcher.find()) {
-            String frameDataTemp = frameMatcher.group();
-            StringBuilder builder = new StringBuilder();
-            StrUtil.splitByFixLength(frameDataTemp, 32).forEach(temp -> {
-                builder.append(temp, 10, 24);
-            });
-            Matcher telemetryFrameMatcher = RegexUtil.getMatcher("1ACFFC1D\\w{1016}", builder.toString());
-            if (telemetryFrameMatcher.find()) {
-                telemetryFrameList.add(telemetryFrameMatcher.group());
+    private List<String> extractCanTelemetryFrame(BSatellite satellite, File canDataFile) throws Exception {
+        BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(canDataFile));
+        byte[] buf = new byte[16];
+        List<String> frames = new ArrayList<>();
+        StringBuilder frameData = new StringBuilder();
+        String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
+        while (posBIS.read(buf) != -1) {
+            String temp = HexUtil.bytesToHex(buf);
+            if (temp.startsWith("03C0000000")||
+                    temp.startsWith("83C0000000")) {
+                frameData = new StringBuilder();
+            }
+            frameData.append(StrUtil.subWithLength(temp, 10, 14));
+            if (temp.startsWith("03C0000049")
+                    || temp.startsWith("83C0000049")) {
+                Matcher matcher = RegexUtil.getMatcher(regex, frameData.toString());
+                if (matcher.find()) {
+                    frames.add(matcher.group());
+                }
             }
         }
-        return telemetryFrameList;
+        posBIS.close();
+        return frames;
     }
 
     /**
@@ -319,10 +324,15 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.WAITING);
         File canFile = new File(canPath);
 
-        /* 遥测帧提取 */
-        List<String> telemetryFrames = this.extractCanTelemetryFrame(canFile);
-        /* 遥测dat文件写入 */
-        this.generateCanTelemetryFrameFile(canTelemetryFrameFile, telemetryFrames);
+        try{
+            /* 遥测帧提取 */
+            List<String> telemetryFrames = this.extractCanTelemetryFrame(satellite,canFile);
+            /* 遥测dat文件写入 */
+            this.generateCanTelemetryFrameFile(canTelemetryFrameFile, telemetryFrames);
+        }catch (Exception e){
+            log.info("遥测帧提取失败>>",e);
+        }
+
         boolean needUploadCanDataToObs = true, needPlayBackCanData = true;
         String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameFile.getName());
         String configInfo = null;

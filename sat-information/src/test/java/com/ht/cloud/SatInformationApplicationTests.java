@@ -1,15 +1,24 @@
 package com.ht.cloud;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.utils.HWOBSUtil;
+import com.obs.services.model.ObsObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.entity.BDingTalkRobot;
 import com.ht.cloud.utils.RobotHelperUtil;
 
 import lombok.extern.slf4j.Slf4j;
@@ -26,11 +35,42 @@ import lombok.extern.slf4j.Slf4j;
 @SpringBootTest(classes = SatInformationApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatInformationApplicationTests {
 
+    @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
+    private IRedisService redisService;
+
+    @Autowired
+    private IBProviderTcpService providerTcpService;
+
+    @Autowired
+    private IBProviderService providerService;
+
+    @Autowired
+    private IBSecretkeyService secretkeyService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private IBFileHistoryService fileHistoryService;
+
+    @Autowired
+    private IBStationService stationService;
+
+    @Autowired
+    private ISUserService userService;
+
+    private List<BSatellite> satelliteList;
+
     /**
      * 测试方法
      * 
-     * @param webhook
-     * @param signKey
+
      */
     @Test
     public void testDingTalkSend() {
@@ -51,4 +91,44 @@ public class SatInformationApplicationTests {
         RobotHelperUtil.sendMessageByMarkdown(msg, robot);
     }
 
+
+    /**
+     * 测试方法
+     *
+
+     */
+    @Test
+    public void downObsDat() {
+        String downloadPath = "";
+        Map<Long,String> satNameMap = new HashMap<>();
+        satNameMap.put(14L,"微厘S5");
+        satNameMap.put(15L,"微厘S6");
+        Set<Long> satelliteIds = satNameMap.keySet();
+        Set<String> satelliteNames = satNameMap.values().stream().collect(Collectors.toSet());
+        List<ObsObject> obsObjectList  =   HWOBSUtil.listAllObjects("qxsjcloud","plan_frame_dat/planFrameData", StrUtil.EMPTY);
+        obsObjectList.forEach(item->{
+            String fileName = item.getObjectKey().split("/")[1];
+            String[] fileNameInfo =   fileName.split("_");
+            try{
+                Long planId =  Long.parseLong(fileNameInfo[1]);
+                BTelemetryPlan telemetryPlan =  telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId,planId).in(BTelemetryPlan::getSatelliteId,satelliteIds).last(SystemGlobalConstant.LAST_ONE).one();
+                if(ObjectUtil.isNotNull(telemetryPlan)){
+                    BStation station =  stationService.getById(telemetryPlan.getReceiveStationId()) ;
+                    BProvider provider =  providerService.getById(station.getProviderId());
+                    String frameDatFileName = String.format("planFrameData_%s_%s_%s_%s.dat",
+                            provider.getName(), (ObjectUtil.isNotNull(station) ? station.getName() : "未知"),
+                            satNameMap.get(telemetryPlan.getSatelliteId()),
+                            LocalDateTimeUtil.format(telemetryPlan.getActualStartTime(), DatePattern.CHINESE_DATE_TIME_PATTERN));
+                    String downPath = downloadPath+frameDatFileName;
+                    log.info("下载文件{} 至{}",fileName,downPath);
+//                 HWOBSUtil.multipartDownload(item.getBucketName() ,item.getObjectKey(),downloadPath+frameDatFileName);
+                }
+            }catch (Exception e){
+                if(satelliteNames.contains(fileNameInfo[3])){
+                    String downPath = downloadPath+fileName.replaceAll("\r",StrUtil.EMPTY).replaceAll("\n",StrUtil.EMPTY).replaceAll("\t",StrUtil.EMPTY);
+                    log.info("下载文件{} 至{}",fileName,downPath);
+                }
+            }
+        });
+    }
 }
