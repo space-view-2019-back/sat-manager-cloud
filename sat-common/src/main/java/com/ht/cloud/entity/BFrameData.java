@@ -5,9 +5,9 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
  * @since 2023-02-19
  */
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BFrameData implements Serializable {
 
@@ -88,24 +89,24 @@ public class BFrameData implements Serializable {
     @TableField(exist = false)
     private Timestamp satelliteTimestamp;
 
-    @TableField(exist = false)
-    private Long telemetryPlanId;
-
     /**
      * TD查询出数据的中转插入时间
      */
     @TableField(exist = false)
     private Timestamp insertTimestamp;
 
-
-    public void setSatelliteTime(LocalDateTime satelliteTime) {
+    public BFrameData(String frameData, Integer frameCount,
+                      Integer delayFlag, Boolean validFlag,
+                      LocalDateTime satelliteTime, LocalDateTime insertTime,
+                      Long satelliteId, Long taskId) {
+        this.frameData = frameData;
+        this.frameCount = frameCount;
+        this.delayFlag = delayFlag;
+        this.validFlag = validFlag;
         this.satelliteTime = satelliteTime;
-        this.satelliteTimestamp = Timestamp.valueOf(satelliteTime);
-    }
-
-    public void setInsertTime(LocalDateTime insertTime) {
         this.insertTime = insertTime;
-        this.insertTimestamp = Timestamp.valueOf(insertTime);
+        this.satelliteId = satelliteId;
+        this.taskId = taskId;
     }
 
     /**
@@ -113,7 +114,9 @@ public class BFrameData implements Serializable {
      */
     public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
         this.satelliteTimestamp = satelliteTimestamp;
-        this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        if (satelliteTimestamp != null) {
+            this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
+        }
     }
 
     /**
@@ -121,6 +124,8 @@ public class BFrameData implements Serializable {
      */
     public void setInsertTimestamp(Timestamp insertTimestamp) {
         this.insertTimestamp = insertTimestamp;
-        this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        if (insertTimestamp != null) {
+            this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
+        }
     }
 }

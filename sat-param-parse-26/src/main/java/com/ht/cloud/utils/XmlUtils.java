@@ -1,12 +1,16 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.collection.ListUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.annotation.XmlFiled;
 import com.ht.cloud.bo.xml.*;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.StrUtil;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
+
+import org.dom4j.Document;
+import org.dom4j.DocumentHelper;
+import org.dom4j.Element;
+import org.dom4j.io.OutputFormat;
+import org.dom4j.io.XMLWriter;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -16,6 +20,7 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.File;
+import java.io.FileWriter;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
@@ -25,14 +30,33 @@ public class XmlUtils {
 
     private static String PKG_26 = "com.ht.cloud";
 
-    private static Element getElement(Document document,Object data)throws Exception{
+    /**
+     *
+     * @param document
+     * @param data
+     * @return
+     * @throws Exception
+     */
+    private static void setElement(Document document, Object data)throws Exception{
         String elmName = getFiledName(data);
-        return getElement(document,data,elmName,true);
+        Element rootElement =  document.addElement(elmName);
+        setElement(rootElement,data,elmName,true);
     }
 
-    private static Element getElement(Document document,Object data,boolean setAttr)throws Exception{
+
+
+    private static Element setElement(Element element, Object data, boolean setAttr)throws Exception{
         String elmName = getFiledName(data);
-        return getElement(document,data,elmName,setAttr);
+        return setElement(element,data,elmName,setAttr);
+    }
+
+    private static Element setElement(Element element, Object data, String elmName, boolean setAttr)throws Exception{
+        //属性名称为空，直接拿实体类里面的的属性
+        Element addElement = element.addElement(elmName);
+        if(setAttr){
+            setAttributeOrValue(addElement,data,data.getClass());
+        }
+        return addElement;
     }
 
     private static String getFiledName(Object data){
@@ -45,17 +69,8 @@ public class XmlUtils {
         return elmName;
     }
 
-    private static Element getElement(Document document,Object data,String elmName,boolean setAttr)throws Exception{
-        //属性名称为空，直接拿实体类里面的的属性
-        Element metadata = document.createElement(elmName);
-        if(setAttr){
-            setAttributeOrValue(document,metadata,data,data.getClass());
-        }
-        return metadata;
-    }
 
-
-    private static void setAttributeOrValue(Document document,Element metadata,Object data,Class<?> cls) throws Exception {
+    private static void setAttributeOrValue(Element metadata, Object data, Class<?> cls) throws Exception {
         List<Field> fieldList =  Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList());
         if(ObjectUtil.isNotNull(cls.getSuperclass())){
             fieldList.addAll(Arrays.stream(cls.getSuperclass().getDeclaredFields()).collect(Collectors.toList()));
@@ -74,44 +89,43 @@ public class XmlUtils {
                 throw new RuntimeException(cls.getName()+" @@@ " + filedName +"必须配置 XmlFiled");
             }
             if(ObjectUtil.isNull(filedObj)){
-                setAttributeOrValue(document,xmlFiled,metadata,filedName,StrUtil.EMPTY);
+                setAttributeOrValue(xmlFiled,metadata,filedName,StrUtil.EMPTY);
             }else {
                 if(filedObj.getClass().getName().contains(PKG_26)){
-                    metadata.appendChild(getElement(document,filedObj,filedName,true));
+                    setElement(metadata,filedObj,filedName,true);
                 } else if(filedObj instanceof List){
                     Element appendElm = metadata;
                     List objList = (List)filedObj;
                     if(!xmlFiled.onlyShowNodes()){
-                        appendElm = getElement(document,objList,filedName,false);
-                        metadata.appendChild(appendElm);
+                        appendElm = setElement(metadata,objList,filedName,false);
                     }
                     for (int index = 0; index < objList.size(); index++) {
                         Object idxObj = objList.get(index);
-                        Element subElm = getElement(document,idxObj,false);
-                        appendElm.appendChild(subElm);
-                        setAttributeOrValue(document,subElm,idxObj,idxObj.getClass());
+                        Element subElm = setElement(appendElm,idxObj,false);
+                        setAttributeOrValue(subElm,idxObj,idxObj.getClass());
                     }
                 }else {
                     //基础设置类型
                     String elmValue = xmlFiled.append() + filedObj;
-                    setAttributeOrValue(document,xmlFiled,metadata,filedName,elmValue);
+                    setAttributeOrValue(xmlFiled,metadata,filedName,elmValue);
                 }
             }
         }
     }
 
-    private static void setAttributeOrValue(Document document,XmlFiled xmlFiled,Element metadata,String filedName,String elmValue){
+    private static void setAttributeOrValue(XmlFiled xmlFiled, Element metadata, String filedName, String elmValue){
         switch (xmlFiled.type()){
             case ATTRIBUTE:
-                metadata.setAttribute(filedName,elmValue);
+                if(StrUtil.isNotEmpty(elmValue)){
+                    metadata.addAttribute(filedName,elmValue);
+                }
                 break;
             case FILED:
-                Element addElm = document.createElement(filedName);
-                addElm.setTextContent(elmValue);
-                metadata.appendChild(addElm);
+                Element addElm = metadata.addElement(filedName);
+                addElm.setText(elmValue);
                 break;
             case ONLY_VALUE:
-                metadata.setTextContent(elmValue);
+                metadata.setText(elmValue);
             default:
                 break;
         }
@@ -119,31 +133,29 @@ public class XmlUtils {
 
     public static void transformXml(Satellite satellite,String xmlPath) throws Exception {
         String tempPath = xmlPath+satellite.getName()+"_temp.xml",finishPath= xmlPath+satellite.getName()+".xml";
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        DocumentBuilder db = factory.newDocumentBuilder();
-        Document document = db.newDocument();
-        // 不显示standalone="no"
-        document.setXmlStandalone(true);
-        Element metadata = getElement(document,satellite);
-        // 将bookstore节点（已包含book）添加到dom树中
-        document.appendChild(metadata);
-        // 创建TransformerFactory对象
-        TransformerFactory tff = TransformerFactory.newInstance();
-        // 创建 Transformer对象
-        Transformer tf = tff.newTransformer();
-        // 输出内容是否使用换行
-        tf.setOutputProperty(OutputKeys.INDENT, "yes");
-        // 创建xml文件并写入内容
-        tf.transform(new DOMSource(document), new StreamResult(new File(tempPath)));
+        // 创建输出格式化器
+        OutputFormat format = OutputFormat.createPrettyPrint();
+        format.setEncoding("UTF-8");
+        // 创建Document对象
+        Document document = DocumentHelper.createDocument();
+        setElement(document,satellite);
+        // 创建XML写入器
+        XMLWriter writer = new XMLWriter(new FileWriter(tempPath), format);
+        // 写出XML文档
+        writer.write(document);
+        writer.close();
         List<String> xmlDataList =  FileUtil.readLines(tempPath,"UTF-8");
         xmlDataList.remove(xmlDataList.size()-1);
+        xmlDataList.remove(xmlDataList.size()-1);
+        xmlDataList.remove(1);
+        xmlDataList.remove(1);
         xmlDataList.addAll(Arrays.stream(APPEND_XML_CONTENT.split("@@")).collect(Collectors.toList()));
         FileUtil.writeLines(xmlDataList,finishPath,"UTF-8");
         FileUtil.del(tempPath);
     }
 
-  static  String APPEND_XML_CONTENT="<TmFuncs>@@" +
-          "<TmFunc name=\"无符号整型数据的直读处理\" code=\"Func0001\" detaildesc=\"针对无符号整型数据的直读处理\" returnType=\"无符号整型\" localcode=\"\" />@@" +
+    static  String APPEND_XML_CONTENT="<TmFuncs>@@" +
+            "<TmFunc name=\"无符号整型数据的直读处理\" code=\"Func0001\" detaildesc=\"针对无符号整型数据的直读处理\" returnType=\"无符号整型\" localcode=\"\" />@@" +
             "        <TmFunc name=\"补码整型数据的直读处理\" code=\"Func0002\" detaildesc=\"针对补码整型数据的直读处理\" returnType=\"补码整型\" localcode=\"\" />@@" +
             "        <TmFunc name=\"单精度浮点型数据的直读处理\" code=\"Func0003\" detaildesc=\"针对单精度浮点型数据的直读处理\" returnType=\"单精度浮点型\" localcode=\"\" />@@" +
             "        <TmFunc name=\"双精度浮点型数据的直读处理\" code=\"Func0004\" detaildesc=\"针对双精度浮点型数据的直读处理\" returnType=\"双精度浮点型\" localcode=\"\" />@@" +
@@ -273,29 +285,16 @@ public class XmlUtils {
             tmpara.getPhysicsDetail().add(new PhysicsDetailList("1"));
             tmpara.getPhysicsDetail().add(new PhysicsDetailList("2"));
             tmpara.getPhysicsDetail().add(new PhysicsDetailList("3"));
-
             String xmlPath = "E:\\test_data\\"+xmlName+"_tset.xml";
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder db = factory.newDocumentBuilder();
-            Document document = db.newDocument();
-            // 不显示standalone="no"
-            document.setXmlStandalone(true);
-            Element metadata = getElement(document,xmlObj);
-            // 将bookstore节点（已包含book）添加到dom树中
-            document.appendChild(metadata);
-            // 创建TransformerFactory对象
-            TransformerFactory tff = TransformerFactory.newInstance();
-            // 创建 Transformer对象
-            Transformer tf = tff.newTransformer();
-            // 输出内容是否使用换行
-            tf.setOutputProperty(OutputKeys.INDENT, "yes");
-            // 创建xml文件并写入内容
-            tf.transform(new DOMSource(document), new StreamResult(new File(xmlPath)));
+            Satellite satellite = new Satellite();
+            satellite.setName("ppx");
+            satellite.setCode("pp1x");
+            satellite.setNameCode("pp1213123x");
+            satellite.setRevision(new Revision("11111","2222222222"));
+            transformXml(satellite,xmlPath);
         }catch (Exception e){
             e.printStackTrace();
         }
-
-
     }
 
 }

@@ -82,7 +82,13 @@ public class UserCacheParam implements Serializable, Cloneable {
 
     public static UserCacheParam newCacheParam(BParam param){
         UserCacheParam userCacheParam = new UserCacheParam();
-        BeanUtil.copyProperties(param,userCacheParam);
+        userCacheParam.setId(param.getId());
+        userCacheParam.setParaCode(param.getParaCode());
+        userCacheParam.setPkgId(param.getPkgId());
+        userCacheParam.setProcId(param.getProcId());
+        userCacheParam.setParaName(param.getParaName());
+        userCacheParam.setProcDesc(param.getProcDesc());
+        userCacheParam.setSatelliteId(param.getSatelliteId());
         userCacheParam.setCustomized(ObjectUtil.isNotNull(param.getCustomizedParam()));
         return  userCacheParam;
     }

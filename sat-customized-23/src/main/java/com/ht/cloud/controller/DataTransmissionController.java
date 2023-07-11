@@ -9,15 +9,13 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
-import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.Ftp;
-import cn.hutool.extra.ftp.FtpMode;
 import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import com.alibaba.fastjson.JSON;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.BDataTransmissionTask;
@@ -89,12 +87,12 @@ public class DataTransmissionController {
         }
         LocalDateTime taskStartTime = DateUtil.toLocalDateTime(matcher.group(), "yyyyMMdd_HHmmss");
 
-        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
-        BSatellite pathSatellite    = satelliteMap.get(satelliteId);
-        if(ObjectUtil.isNull(pathSatellite)){
+        Map<Long, BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        BSatellite pathSatellite = satelliteMap.get(satelliteId);
+        if (ObjectUtil.isNull(pathSatellite)) {
             return CommonResponse.error(String.format("卫星ID%s不接受处理!", satelliteId));
         }
-        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pathSatellite.getEnName(),DateUtil.format(taskStartTime, "yyyyMMdd") );
+        String outputFolderPath = String.format(CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), pathSatellite.getEnName(), DateUtil.format(taskStartTime, "yyyyMMdd"));
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -221,37 +219,37 @@ public class DataTransmissionController {
             station.setLongitude(0.0D);
             station.setLatitude(0.0D);
         }
-        File [] channelDatFiles = FileUtil.ls(outputFolderPath);
-        try{
-            pushDcsData(transmissionTask,pathSatellite,channelDatFiles);
-        }catch (Exception e){
-            log.error("推送DCS数据失败",e);
+        File[] channelDatFiles = FileUtil.ls(outputFolderPath);
+        try {
+            pushDcsData(transmissionTask, pathSatellite, channelDatFiles);
+        } catch (Exception e) {
+            log.error("推送DCS数据失败", e);
         }
-        try{
-            pushCanData(transmissionTask,pathSatellite,channelDatFiles);
-        }catch (Exception e){
-            log.error("推送CAN数据失败",e);
+        try {
+            pushCanData(transmissionTask, pathSatellite, channelDatFiles);
+        } catch (Exception e) {
+            log.error("推送CAN数据失败", e);
         }
-        channelHandle(outputFolderPath,pathSatellite,transmissionTask,station);
+        channelHandle(outputFolderPath, pathSatellite, transmissionTask, station);
         return CommonResponse.success();
     }
 
-    private void pushCanData(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File [] channelDatFiles){
+    private void pushCanData(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File[] channelDatFiles) {
         BFtpConfig canFtpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.CAN_JOB_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-        if(ObjectUtil.isNull(canFtpConfig)){
+        if (ObjectUtil.isNull(canFtpConfig)) {
             return;
         }
-        LocalDateTime endTime = LocalDateTimeUtil.parse(canFtpConfig.getCopyPath(),DatePattern.PURE_DATETIME_MS_PATTERN),now = LocalDateTime.now();
-        if(now.isBefore(endTime)){
-            for (File channelDatFile: channelDatFiles) {
-                String  fileName= channelDatFile.getName(),canName="CAN数据";
-                if(canFtpConfig.getDownloadPath().contains(satellite.getLabelName()) &&  fileName.contains(canName)){
-                    File outFile = new File(channelDatFile.getPath().replaceAll(canName,String.format("%s_CAN",LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(),DatePattern.PURE_DATETIME_MS_PATTERN))));
-                    FileUtil.copy(channelDatFile,outFile,true);
-                    CachedThreadPoolSingleton.getInstance().execute(()->{
-                        Ftp ftp =  new Ftp(canFtpConfig.getHost(), canFtpConfig.getPort(), canFtpConfig.getFtpUser(), canFtpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                        String ftpPath = String.format("%s/%s", canFtpConfig.getUploadPath() , satellite.getLabelName());
-                        log.info("{}##{} CAN数据推送{}",canFtpConfig.getName(),satellite.getCnName(),outFile.getPath());
+        LocalDateTime endTime = LocalDateTimeUtil.parse(canFtpConfig.getCopyPath(), DatePattern.PURE_DATETIME_MS_PATTERN), now = LocalDateTime.now();
+        if (now.isBefore(endTime)) {
+            for (File channelDatFile : channelDatFiles) {
+                String fileName = channelDatFile.getName(), canName = "CAN数据";
+                if (canFtpConfig.getDownloadPath().contains(satellite.getLabelName()) && fileName.contains(canName)) {
+                    File outFile = new File(channelDatFile.getPath().replaceAll(canName, String.format("%s_CAN", LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(), DatePattern.PURE_DATETIME_MS_PATTERN))));
+                    FileUtil.copy(channelDatFile, outFile, true);
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        Ftp ftp = new Ftp(canFtpConfig.getHost(), canFtpConfig.getPort(), canFtpConfig.getFtpUser(), canFtpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                        String ftpPath = String.format("%s/%s", canFtpConfig.getUploadPath(), satellite.getLabelName());
+                        log.info("{}##{} CAN数据推送{}", canFtpConfig.getName(), satellite.getCnName(), outFile.getPath());
                         ftp.upload(ftpPath, outFile);
                         try {
                             ftp.close();
@@ -266,50 +264,48 @@ public class DataTransmissionController {
     }
 
 
-    private static void pushDcsData(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles){
-        String  dcsName="DCS数据",secret = "SNKmJ8kNcBlPCibYwEMX4sHVfvKuYODOf"
-                ,reqUrl = "https://api.wstaiot.com/apis/api-dfh/aiot/thing/hub/dcs/dfh/v1"
-                ,uuid=IdUtil.simpleUUID();
-        for (File channelDatFile: channelDatFiles) {
-            if(channelDatFile.getName().contains(dcsName)){
-                List<Long> pushList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("DCS_PUSH_LIST"), Long.class);
-                if(pushList.contains(satellite.getId())){
-                    File outFile = new File(channelDatFile.getPath().replaceAll(dcsName,String.format("DCS_%s",LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(), DatePattern.PURE_DATETIME_PATTERN))));
-                    FileUtil.copy(channelDatFile,outFile,true);
+    private static void pushDcsData(BDataTransmissionTask dataTransmissionTask, BSatellite satellite, File... channelDatFiles) {
+        String dcsName = "DCS数据", secret = "SNKmJ8kNcBlPCibYwEMX4sHVfvKuYODOf", reqUrl = "https://api.wstaiot.com/apis/api-dfh/aiot/thing/hub/dcs/dfh/v1", uuid = IdUtil.simpleUUID();
+        for (File channelDatFile : channelDatFiles) {
+            if (channelDatFile.getName().contains(dcsName)) {
+                List<Long> pushList = JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("DCS_PUSH_LIST"), Long.class);
+                if (pushList.contains(satellite.getId())) {
+                    File outFile = new File(channelDatFile.getPath().replaceAll(dcsName, String.format("DCS_%s", LocalDateTimeUtil.format(dataTransmissionTask.getScheduledStartTime(), DatePattern.PURE_DATETIME_PATTERN))));
+                    FileUtil.copy(channelDatFile, outFile, true);
 
-                    CachedThreadPoolSingleton.getInstance().execute(()->{
-                        String pushUrl =  HWOBSUtil.multipartUploadByFileName("sbt-dcs-data",satellite.getEnName(),outFile).getObjectUrl();
-                        Map<String, Object> formMap =  new HashMap<>();
-                        formMap.put("uri",pushUrl);
-                        formMap.put("id",uuid);
-                        String lf ="\\n";
-                        Map<String, String>  headerMap =  new HashMap<>();
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        String pushUrl = HWOBSUtil.multipartUploadByFileName("sbt-dcs-data", satellite.getEnName(), outFile).getObjectUrl();
+                        Map<String, Object> formMap = new HashMap<>();
+                        formMap.put("uri", pushUrl);
+                        formMap.put("id", uuid);
+                        String lf = "\\n";
+                        Map<String, String> headerMap = new HashMap<>();
                         headerMap.put("appKey", "eastred");
-                        headerMap.put("timestamp", ""+LocalDateTime.now().toInstant(ZoneOffset.ofHours(8)).toEpochMilli()/1000);
+                        headerMap.put("timestamp", "" + LocalDateTime.now().toInstant(ZoneOffset.ofHours(8)).toEpochMilli() / 1000);
                         StringBuffer signBuffer = new StringBuffer(reqUrl).append(lf).append("POST").append(lf);
 
-                        headerMap.keySet().stream().sorted().forEach(item->{
+                        headerMap.keySet().stream().sorted().forEach(item -> {
                             signBuffer.append(item).append(StrUtil.COLON).append(headerMap.get(item)).append(lf);
                         });
                         signBuffer.append(lf);
-                        formMap.keySet().stream().sorted().forEach(item->{
+                        formMap.keySet().stream().sorted().forEach(item -> {
                             signBuffer.append(item).append(StrUtil.COLON).append(formMap.get(item)).append(lf);
                         });
                         try {
-                            String signInfo = signBuffer.substring(0,signBuffer.length()-lf.length());
-                            String sign = hmacsha256(signInfo,secret) ;
-                            log.info("{} 加密信息：{}",signInfo,sign);
-                            headerMap.put("sign",sign);
+                            String signInfo = signBuffer.substring(0, signBuffer.length() - lf.length());
+                            String sign = hmacsha256(signInfo, secret);
+                            log.info("{} 加密信息：{}", signInfo, sign);
+                            headerMap.put("sign", sign);
                         } catch (Exception e) {
                             log.info("加密错误");
                         }
                         headerMap.put("id", uuid);
-                        headerMap.put(Header.CONTENT_TYPE.getValue(),  "application/json");
+                        headerMap.put(Header.CONTENT_TYPE.getValue(), "application/json");
                         HttpResponse ret = HttpRequest.post(reqUrl)
                                 .addHeaders(headerMap)
                                 .timeout(3000)
-                                .body(JacksonUtil.toJsonString(formMap),"application/json").execute();
-                        log.info("思北图返回==》》{}",ret.body());
+                                .body(JacksonUtil.toJsonString(formMap), "application/json").execute();
+                        log.info("思北图返回==》》{}", ret.body());
                         outFile.deleteOnExit();
                     });
 
@@ -393,12 +389,12 @@ public class DataTransmissionController {
     public CommonResponse<Object> changeNameAndNotify(Long satelliteId, Long taskId) {
         BStation station;
         BDataTransmissionTask transmissionTask = this.dataTransmissionTaskService.getById(taskId);
-        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
-        BSatellite pathSatellite    = satelliteMap.get(satelliteId);
-        if(ObjectUtil.isNull(pathSatellite)){
+        Map<Long, BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        BSatellite pathSatellite = satelliteMap.get(satelliteId);
+        if (ObjectUtil.isNull(pathSatellite)) {
             return CommonResponse.error(String.format("卫星ID%s不接受处理!", satelliteId));
         }
-        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pathSatellite.getEnName(),DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd") );
+        String outputFolderPath = String.format(CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), pathSatellite.getEnName(), DateUtil.format(transmissionTask.getActualStartTime(), "yyyyMMdd"));
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -423,15 +419,17 @@ public class DataTransmissionController {
             station.setLatitude(0.0D);
             log.info("changeNameAndNotify -->> 地面站标识为空");
         }
-        channelHandle(outputFolderPath,pathSatellite,transmissionTask,station);
+        channelHandle(outputFolderPath, pathSatellite, transmissionTask, station);
         return CommonResponse.success();
     }
-    private static String QX01="QX01";
-    private void channelHandle(String outputFolderPath,BSatellite pathSatellite,BDataTransmissionTask transmissionTask,BStation station){
+
+    private static String QX01 = "QX01";
+
+    private void channelHandle(String outputFolderPath, BSatellite pathSatellite, BDataTransmissionTask transmissionTask, BStation station) {
         String curPeriodNum = StrUtil.EMPTY;
         boolean isQx01 = pathSatellite.getEnName().equals(QX01);
-        if(!isQx01){
-            curPeriodNum = "."+String.format("%04d",ObjectUtil.isNotNull(transmissionTask.getPeriodNum())?transmissionTask.getPeriodNum():1);
+        if (!isQx01) {
+            curPeriodNum = "." + String.format("%04d", ObjectUtil.isNotNull(transmissionTask.getPeriodNum()) ? transmissionTask.getPeriodNum() : 1);
         }
         /* 获取卫星信息 */
         BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(transmissionTask.getSatelliteId());
@@ -451,28 +449,28 @@ public class DataTransmissionController {
         File posFile = new File(outputFolderPath + "定位数据.dat");
         LocalDateTime[] podTimes = new LocalDateTime[0];
         try {
-            if(isQx01){
+            if (isQx01) {
                 podTimes = this.getPodTimes(posFile);
-            }else{
-                podTimes =  new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
+            } else {
+                podTimes = new LocalDateTime[]{scheduledStartTime, scheduledEndTime};
             }
         } catch (Exception e) {
             log.error("定位数据时间获取失败", e);
-            podTimes =  new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
+            podTimes = new LocalDateTime[]{scheduledStartTime, scheduledEndTime};
         }
         if (podTimes[0] != null) {
             podStartTime = podTimes[0];
             podEndTime = podTimes[1];
-            try{
+            try {
                 podQQ = Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("rightCount").toString()) * 100
                         / Integer.parseInt(virtualChannelQualityDetail.get("定位数据").get("totalCount").toString());
-            }catch (Exception e){
-                log.info("无效的数据 {}",posFile.getName());
+            } catch (Exception e) {
+                log.info("无效的数据 {}", posFile.getName());
             }
         }
         long podDuration = Duration.between(podStartTime, podEndTime).getSeconds();
-        String newPosName = String.format("gnosLv0_%s_POD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ,curPeriodNum);
+        String newPosName = String.format("gnosLv0_%s_POD_%s.%s.%s.%s%s.dat", pathSatellite.getAlias(),
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), podQQ, curPeriodNum);
         File newPosFile = new File(outputFolderPath + newPosName);
         try {
             FileUtils.copyFile(posFile, newPosFile);
@@ -490,28 +488,28 @@ public class DataTransmissionController {
         File occFile = new File(outputFolderPath + "科学数据.dat");
         LocalDateTime[] occTimes = new LocalDateTime[0];
         try {
-            if(isQx01){
+            if (isQx01) {
                 occTimes = this.getOccTimes(occFile);
-            }else{
-                occTimes = new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
+            } else {
+                occTimes = new LocalDateTime[]{scheduledStartTime, scheduledEndTime};
             }
         } catch (Exception e) {
             log.error("科学数据时间获取失败", e);
-            occTimes = new LocalDateTime[]{scheduledStartTime,scheduledEndTime};
+            occTimes = new LocalDateTime[]{scheduledStartTime, scheduledEndTime};
         }
         if (occTimes[0] != null) {
             occStartTime = occTimes[0];
             occEndTime = occTimes[1];
-            try{
+            try {
                 occQQ = Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("rightCount").toString()) * 100
                         / Integer.parseInt(virtualChannelQualityDetail.get("科学数据").get("totalCount").toString());
-            }catch (Exception e){
-                log.info("无效的数据 {}",occFile.getName());
+            } catch (Exception e) {
+                log.info("无效的数据 {}", occFile.getName());
             }
         }
         long occDuration = Duration.between(occStartTime, occEndTime).getSeconds();
-        String newOccName = String.format("gnosLv0_%s_OCC_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
-                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ,curPeriodNum);
+        String newOccName = String.format("gnosLv0_%s_OCC_%s.%s.%s.%s%s.dat", pathSatellite.getAlias(),
+                DateUtil.format(occStartTime, "yyyyMMddHHmmss"), occDuration, station.getEnName(), occQQ, curPeriodNum);
         File newOccFile = new File(outputFolderPath + newOccName);
         try {
             FileUtils.copyFile(occFile, newOccFile);
@@ -523,19 +521,20 @@ public class DataTransmissionController {
         }
         /* 发送文件到达通知 */
         // 生成数传数据元数据文件
-        List<File> files = new ArrayList<File>() { };
+        List<File> files = new ArrayList<File>() {
+        };
         files.add(newPosFile);
         files.add(newOccFile);
 
         File newMdFile = null;
         /* 生成从CAN中提取的密度参数 */
-        if(!isQx01){
+        if (!isQx01) {
             int mdQQ = 100;
-            long mdDuration = Duration.between(scheduledStartTime,scheduledEndTime).getSeconds();
-            String newMdName = String.format("gnosLv0_%s_MD_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
-                    DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), mdDuration, station.getEnName(), mdQQ,curPeriodNum);
+            long mdDuration = Duration.between(scheduledStartTime, scheduledEndTime).getSeconds();
+            String newMdName = String.format("gnosLv0_%s_MD_%s.%s.%s.%s%s.dat", pathSatellite.getAlias(),
+                    DateUtil.format(scheduledStartTime, "yyyyMMddHHmmss"), mdDuration, station.getEnName(), mdQQ, curPeriodNum);
             File mdFile = new File(outputFolderPath + "CAN数据.dat");
-            newMdFile = this.getMdData(mdFile,outputFolderPath + newMdName);
+            newMdFile = this.getMdData(mdFile, outputFolderPath + newMdName);
             files.add(newMdFile);
         }
 
@@ -546,8 +545,8 @@ public class DataTransmissionController {
         if (totalCount != 0) {
             tMxxQQ = rightCount * 100 / totalCount;
         }
-        String tmxxFileName = String.format("gnosLv0_%s_TMxx_%s.%s.%s.%s%s.dat",pathSatellite.getAlias(),
-                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ,curPeriodNum);
+        String tmxxFileName = String.format("gnosLv0_%s_TMxx_%s.%s.%s.%s%s.dat", pathSatellite.getAlias(),
+                DateUtil.format(podStartTime, "yyyyMMddHHmmss"), podDuration, station.getEnName(), tMxxQQ, curPeriodNum);
         File canFile = new File(outputFolderPath + "CAN数据.dat");
         File tmxxFile = new File(outputFolderPath + tmxxFileName);
         try {
@@ -564,24 +563,24 @@ public class DataTransmissionController {
         try {
             this.sendOccArriveMsg(newOccFile);
         } catch (Exception e) {
-            log.error("发送Occ文件到达通知失败",e);
+            log.error("发送Occ文件到达通知失败", e);
         }
         try {
             this.sendPosArriveMsg(newPosFile);
         } catch (Exception e) {
-            log.error("发送Pos文件到达通知失败",e);
+            log.error("发送Pos文件到达通知失败", e);
         }
         try {
             this.sendTMxxArriveMsg(tmxxFile);
         } catch (Exception e) {
-            log.error("发送TMxx文件到达通知失败",e);
+            log.error("发送TMxx文件到达通知失败", e);
         }
         try {
-            if(!isQx01){
+            if (!isQx01) {
                 this.sendMdArriveMsg(newMdFile);
             }
         } catch (Exception e) {
-            log.error("发送MD文件到达通知失败",e);
+            log.error("发送MD文件到达通知失败", e);
         }
         /* 从CAN数据中获取遥测帧数据 */
         try {
@@ -590,17 +589,18 @@ public class DataTransmissionController {
             File canFrameDatFile = this.generateCanTelemetryDatFile(satellite, frames, transmissionTask);
             String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canFrameDatFile.getName());
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
-            /*    判断是否回放CAN数据  */
-            List<Long> analysisCanList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
-            if(analysisCanList.contains(transmissionTask.getSatelliteId())){
-                log.info("{} 开始回放CAN数据",transmissionTask.getSatelliteId());
-                FramePlayBackConfig config = new FramePlayBackConfig();
-                TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
-                config.setSatelliteId(transmissionTask.getSatelliteId());
-                config.setBucketName(bucketName);
-                config.setObsFilePath(bucketFilePath);
-                config.setParseConfig(parseConfig);
-                config.setInterval(30);
+            /* 判断是否回放CAN数据  */
+            List<Long> analysisCanList = JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
+            if (analysisCanList.contains(transmissionTask.getSatelliteId())) {
+                log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
+                TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                        transmissionTask.getId(),
+                        transmissionTask.getActualStartTime(),
+                        TelemetryParseConfig.DataTypeEnum.CAN);
+                FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
+                        satellite.getId(),
+                        bucketName, bucketFilePath,
+                        30, parseConfig);
                 ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
             }
             canFrameDatFile.delete();
@@ -647,17 +647,17 @@ public class DataTransmissionController {
 
     private File getMdData(File canFile, String outPath) {
         log.info("提取MD数据");
-        String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(canFile)) ,reg="0B9F000B[0-9A-Z]{24}";
-        List<String> mdData = RegexUtil.getAll(reg,hexData);
+        String hexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
+        List<String> mdData = RegexUtil.getAll(reg, hexData);
         File mdFile = new File(outPath);
         try {
             mdFile.createNewFile();
         } catch (Exception e) {
             log.error("MD文件创建失败！");
         }
-        mdData.forEach(data->{
+        mdData.forEach(data -> {
             try {
-                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data),true);
+                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data), true);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -696,9 +696,9 @@ public class DataTransmissionController {
             fileContents.add(fileContent);
         });
         dataMetaInfoFile.setDataInfo(fileContents);
-        Map<Long,BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
+        Map<Long, BSatellite> satelliteMap = ServiceUtil.serviceUtil.enumerateService.getSatelliteMap();
         BSatellite satellite = satelliteMap.get(task.getSatelliteId());
-        String dataMetaInfoFilePath =  String.format( CacheUtil.getEnum23Value("DataMetaInfoFilePath"),satellite.getEnName(),DateUtil.format(scheduledStartTime, "yyyyMMdd") );
+        String dataMetaInfoFilePath = String.format(CacheUtil.getEnum23Value("DataMetaInfoFilePath"), satellite.getEnName(), DateUtil.format(scheduledStartTime, "yyyyMMdd"));
         File outputFolder = new File(dataMetaInfoFilePath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
@@ -796,7 +796,7 @@ public class DataTransmissionController {
     }
 
     private void sendMdArriveMsg(File mdFile) {
-        if(ObjectUtil.isNull(mdFile)){
+        if (ObjectUtil.isNull(mdFile)) {
             return;
         }
         RestTemplate restTemplate = new RestTemplate();
@@ -926,24 +926,24 @@ public class DataTransmissionController {
 
         String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230313202737.477.HYWXMJD.100.0963.dat";
 //        String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230314092047.456.HYWXMJD.100.0971.dat";
-        String hexData =   HexUtil.bytesToHex(FileUtil.readBytes(canFile)) ,reg="0B9F000B[0-9A-Z]{24}";
+        String hexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
 
-        List<String> mdData = RegexUtil.getAll(reg,hexData);
-        long checkCount = 0,last =0,first=0;
-        AtomicLong successCount = new AtomicLong(1),errorCount = new AtomicLong();
-        for (String data:mdData) {
-            String transData =   data.substring(0,14).replaceAll("0B9F000B","");
-            if("02".equals(transData.substring(0,2))){
-                long curCount =  HexUtil.hexToLong(transData.substring(2));
-                if(checkCount > 1){
+        List<String> mdData = RegexUtil.getAll(reg, hexData);
+        long checkCount = 0, last = 0, first = 0;
+        AtomicLong successCount = new AtomicLong(1), errorCount = new AtomicLong();
+        for (String data : mdData) {
+            String transData = data.substring(0, 14).replaceAll("0B9F000B", "");
+            if ("02".equals(transData.substring(0, 2))) {
+                long curCount = HexUtil.hexToLong(transData.substring(2));
+                if (checkCount > 1) {
                     long subCount = curCount - checkCount;
-                    if(subCount > 1){
-                        System.out.println("误差==>> " +(subCount-1));
-                        errorCount.addAndGet(subCount-1);
-                    }else{
+                    if (subCount > 1) {
+                        System.out.println("误差==>> " + (subCount - 1));
+                        errorCount.addAndGet(subCount - 1);
+                    } else {
                         successCount.incrementAndGet();
                     }
-                }else{
+                } else {
                     first = curCount;
                 }
                 checkCount = curCount;
@@ -951,7 +951,7 @@ public class DataTransmissionController {
                 last = checkCount;
             }
         }
-        System.out.println(NumberUtil.div(errorCount.get(),(last-first)));
+        System.out.println(NumberUtil.div(errorCount.get(), (last - first)));
         System.out.println("22222222222222");
     }
 }

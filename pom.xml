@@ -59,8 +59,10 @@
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
-        <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version>
-        <poi-ooxml.version>5.2.2</poi-ooxml.version>
+        <taos-jdbcdriver.version>3.0.4</taos-jdbcdriver.version>
+        <!--        <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version>-->
+        <poi-ooxml.version>5.2.3</poi-ooxml.version>
+        <freemarker.version>2.3.32</freemarker.version>
         <sa-token.version>1.30.0</sa-token.version>
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <xxl-job-core.version>2.3.1-SNAPSHOT</xxl-job-core.version>
@@ -69,6 +71,7 @@
         <caffeine.version>2.9.3</caffeine.version>
         <jmh.version>1.36</jmh.version>
         <commons-math3.version>3.6.1</commons-math3.version>
+        <aircompressor.version>0.24</aircompressor.version>
         <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
     </properties>
 
@@ -195,6 +198,41 @@
             <version>${jmh.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-math3 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-math3</artifactId>
+            <version>${commons-math3.version}</version>
+        </dependency>
+        <!-- Zstandard -->
+        <dependency>
+            <groupId>io.airlift</groupId>
+            <artifactId>aircompressor</artifactId>
+            <version>${aircompressor.version}</version>
+        </dependency>
+        <!-- https://mvnrepository.com/artifact/com.github.liaochong/myexcel -->
+        <dependency>
+            <groupId>com.github.liaochong</groupId>
+            <artifactId>myexcel</artifactId>
+            <version>4.3.0.RELEASE</version>
+        </dependency>
+        <!-- poi-ooxml -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi-ooxml.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.poi</groupId>
+                    <artifactId>poi-ooxml-lite</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml-full</artifactId>
+            <version>${poi-ooxml.version}</version>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -256,12 +294,6 @@
                 <artifactId>taos-jdbcdriver</artifactId>
                 <version>${taos-jdbcdriver.version}</version>
             </dependency>
-            <!-- poi-ooxml -->
-            <dependency>
-                <groupId>org.apache.poi</groupId>
-                <artifactId>poi-ooxml</artifactId>
-                <version>${poi-ooxml.version}</version>
-            </dependency>
             <!-- Sa-Token 权限认证 -->
             <dependency>
                 <groupId>cn.dev33</groupId>
@@ -279,6 +311,12 @@
                 <groupId>io.netty</groupId>
                 <artifactId>netty-all</artifactId>
                 <version>${netty-all.version}</version>
+            </dependency>
+            <!-- freemarker -->
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>${freemarker.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

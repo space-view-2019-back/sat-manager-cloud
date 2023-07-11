@@ -1,26 +1,22 @@
 package com.ht.cloud;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.ftp.AbstractFtp;
 import cn.hutool.extra.ftp.FtpMode;
 import com.ht.cloud.bo.ChannelDatPushInfo;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FixChannelData;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.rocketmq.ChannelDataMsgConsumer;
 import com.ht.cloud.schedule.systemMonitor.bo.ProcessStatus;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
-import com.obs.services.model.ObsObject;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -60,21 +56,35 @@ public class SatCustomized23Tests {
     @Autowired
     IBDataTransmissionTaskService dataTransmissionTaskService;
 
-    @Test
-    public void test() {
-        FramePlayBackConfig config = new FramePlayBackConfig();
-        TelemetryParseConfig parseConfig = new TelemetryParseConfig(8L, LocalDateTime.now(), true, true, true, false);
-        config.setSatelliteId(8L);
-        config.setHexData("1ACFFC1DB5130A86B7DA036F3AC3F00001080039C0F000010B034F000FDB96E74A43057D0DF2CAE9EF02D305D7191946D73D98AFB74E27C9174AD70957BF2809D70977A977A977F65789D789578957895789576FD709D6F9A1D8DD8C01E647E84296489648964809C4CEF109FFF65E85C908D6085D0958015A00CA9B449B454BC676A374BF6E518F516ED108D60BD7A91714D709E51DD7A4349AD73BF82CBFAE74AD73944A94D709CD547FA17912F700D500DE528C5DE76AFF5C7910F706DA028D30FD48FD33FE1DD773B96FD1E1B109D3CEF009E70CD70A28F7D708D70ED71B28F78EEFD9FC3394F9EE4EF7D821E02ED7082894D7095ACBD70A28F7D708D70ED71B28F7DC0AD72D00B2D7493B3DCC1B4D31954E091380E9D16D847CD7452F90D674582FF517E502D610E9168603DD17C913DC08D837C258DD03D709D709D709D709D709D709D7C9D709C7098709CBF32709DDE6D70BE309D7BFD7BC3737D74500A4D723F309A7D4B709D40D4E09D7C93708D709C6A1D709D709D709D7098009D709D709D709D709D709D709D709D70998D10309E80B704D96A328D7A003DDF1B7094E89F79945090F0BCD0FF731D74B9439E54488A28C77AE0B260FD7C3D709D709D709D709D709D709190351BE0D09E409CF07C709CEC01B09C7B7383239A5F722017BD176D175271D271DD71126ABD719D6E9F7F62849C7F6280957F6E424");
-        config.setParseConfig(parseConfig);
-        config.setInterval(0);
-        CommonResponse<Object> response = ServiceUtil.serviceUtil.gateWayService.playBackString(config);
-        if (response.isStatus()) {
-            log.info("{}数传帧{}中遥测帧成功发送到遥测解析微服务！！！");
-        } else {
-            log.error("{}数传帧{}中遥测帧送到遥测解析微服务失败！原因：{}");
-        }
-    }
+    @Autowired
+    private IBParamService paramService;
+
+    @Autowired
+    private IBStationService stationService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBUrgentTaskService urgentTaskService;
+
+    @Autowired
+    private IBDataTransmissionTaskService transmissionTaskService;
+
+    @Autowired
+    private IBProviderService providerService;
+
+    @Autowired
+    private IBTleService ibTleService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
+    private IDCustomizedEnumerate23Service idCustomizedEnumerate23Service;
+
+    @Autowired
+    private IRSatelliteStationService satelliteStationService;
 
     @Test
     public void testFtpUpload() {
@@ -92,17 +102,17 @@ public class SatCustomized23Tests {
         String message = "{\"pushPathList\":[\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/CAN数据.dat\",\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/科学数据.dat\",\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/定位数据.dat\",\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/空帧.dat\",\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/DCS数据.dat\",\"http://116.205.233.38:8802/tianmu/channel/QX03/20230109205424623/实时遥测数据.dat\"],\"satelliteName\":\"QX03\",\"time\":\"2023-01-09 20:00:58\",\"satelliteId\":\"19\",\"taskId\":\"1610887913682239488\"}";
         ChannelDatPushInfo pushInfo = JacksonUtil.parseObject(message, ChannelDatPushInfo.class);
 
-        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pushInfo.getSatelliteName(),DateUtil.format(pushInfo.getTime(), "yyyyMMdd") );
+        String outputFolderPath = String.format(CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), pushInfo.getSatelliteName(), DateUtil.format(pushInfo.getTime(), "yyyyMMdd"));
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-        pushInfo.getPushPathList().forEach(url->{
-            log.info("开始下载》》》 {}",url);
-            HttpUtil.downloadFile(url,new File(outputFolderPath+ FileUtil.getName(url)));
+        pushInfo.getPushPathList().forEach(url -> {
+            log.info("开始下载》》》 {}", url);
+            HttpUtil.downloadFile(url, new File(outputFolderPath + FileUtil.getName(url)));
         });
         log.info("下载完成，调用虚拟信道处理服务");
-        dataTransmissionController.changeNameAndNotify(pushInfo.getSatelliteId(),pushInfo.getTaskId());
+        dataTransmissionController.changeNameAndNotify(pushInfo.getSatelliteId(), pushInfo.getTaskId());
     }
 
     /**
@@ -115,9 +125,9 @@ public class SatCustomized23Tests {
         // int count = 1;
         // for (String scFileName : scFileNames) {
         //     log.info("当前第{}个文件", count++);
-        String path="E:\\文档\\运管\\meiying\\AIS数据A机_2023-02-11_18-47-04-452";
-        String sourceFilePath = path+".dat";
-        String outputFolderPath = path+"\\";
+        String path = "E:\\文档\\运管\\meiying\\AIS数据A机_2023-02-11_18-47-04-452";
+        String sourceFilePath = path + ".dat";
+        String outputFolderPath = path + "\\";
         // new DataTransmissionDataHandler(11L, null, source, output).handleFile();
         DataTransmissionDataHandler dataHandler = new DataTransmissionDataHandler(17L, 1618141557502771200L, sourceFilePath, outputFolderPath);
         dataHandler.handleFile();
@@ -154,48 +164,21 @@ public class SatCustomized23Tests {
 
     @Test
     public void playBackObsDat() {
-        FramePlayBackConfig config = new FramePlayBackConfig();
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                 1514840777177522177L,
                 DateUtil.toLocalDateTime("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"),
-                true, true, true, false);
-        config.setSatelliteId(13L);
-        config.setBucketName("qxsjcloud");
-        config.setObsFilePath("test/02/M&RR_MZ1_遥测_20220412233238_20220412233629.dat");
-        config.setParseConfig(parseConfig);
-        config.setInterval(0);
+                TelemetryParseConfig.DataTypeEnum.CAN);
+        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
+                13L,
+                "qxsjcloud", "test/02/M&RR_MZ1_遥测_20220412233238_20220412233629.dat",
+                30, parseConfig);
         ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
 
     }
 
-    @Autowired
-    private IBParamService paramService;
-    @Autowired
-    private IBStationService stationService;
-    @Autowired
-    private IBSatelliteService satelliteService;
-    @Autowired
-    private IBUrgentTaskService urgentTaskService;
-
-    @Autowired
-    private IBDataTransmissionTaskService transmissionTaskService;
-    @Autowired
-    private IBProviderService providerService;
-    @Autowired
-    private IBTleService ibTleService;
-    @Autowired
-    private IDEnumerateService enumerateService;
-    @Autowired
-    private IDCustomizedEnumerate23Service idCustomizedEnumerate23Service;
-
-    @Autowired
-    private IRSatelliteStationService satelliteStationService;
-
-
     @Test
-    public void fix()
-    {
-       Long[] satelliteIds  =new Long[]{8L,18L,19L};
+    public void fix() {
+        Long[] satelliteIds = new Long[]{8L, 18L, 19L};
         //目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
@@ -210,14 +193,14 @@ public class SatCustomized23Tests {
                 proInfo.setName(providerMap.get(staInfo.getProviderId()));
                 staInfo.setProvider(proInfo);
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, staInfo.getProviderId());
-                redisService.hSet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY","1");
+                redisService.hSet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY", "1");
             });
         });
     }
 
     @Test
-    public void handleDat(){
-        Long[] satelliteIds  =new Long[]{8L,18L,19L};
+    public void handleDat() {
+        Long[] satelliteIds = new Long[]{8L, 18L, 19L};
         //目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
@@ -232,7 +215,7 @@ public class SatCustomized23Tests {
                 proInfo.setName(providerMap.get(staInfo.getProviderId()));
                 staInfo.setProvider(proInfo);
                 String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, staInfo.getProviderId());
-                redisService.hSet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY","1");
+                redisService.hSet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY", "1");
             });
         });
     }
@@ -255,22 +238,22 @@ public class SatCustomized23Tests {
                 int end = matcher.end();
                 /* 数据类型识别 */
 //                System.out.println(findData);
-                if(findData.startsWith("0802C0220058")){
+                if (findData.startsWith("0802C0220058")) {
 
-                    }else if(findData.startsWith("0802C03302A0")){
+                } else if (findData.startsWith("0802C03302A0")) {
 
-                    }else if(findData.startsWith("0802C04401F0")){
+                } else if (findData.startsWith("0802C04401F0")) {
 
-                    }else if(findData.startsWith("0802C0550448")){
+                } else if (findData.startsWith("0802C0550448")) {
 
-                    }else if(findData.startsWith("0802C0661320")){
+                } else if (findData.startsWith("0802C0661320")) {
 
                 }
                 /* 数据时间校验 */
 
                 /* 正确数据写入文件 */
                 cacheBuf = new StringBuilder(cacheBuf.substring(end));
-            }else{
+            } else {
                 cacheBuf.append(bufferHex);
             }
             int length = cacheBuf.length();
@@ -280,43 +263,44 @@ public class SatCustomized23Tests {
             max = Math.max(max, cacheBuf.length());
             buffer = new byte[10240];
         }
-        log.info("22222222222==>>{} ",max);
+        log.info("22222222222==>>{} ", max);
     }
 
     @Test
     public void batchPlayBackObsDat() {
         String bucketName = "data-transmission-output-data";
-        BSatellite satellite =  ServiceUtil.serviceUtil.satelliteService.getById(19L);
-        List<Integer> dateTime = Arrays.asList(23,26,27,28);
-        log.info("{} 开始回放",satellite.getEnName());
-        String prefix = satellite.getEnName() + "/CAN数据" ;
+        BSatellite satellite = ServiceUtil.serviceUtil.satelliteService.getById(19L);
+        List<Integer> dateTime = Arrays.asList(23, 26, 27, 28);
+        log.info("{} 开始回放", satellite.getEnName());
+        String prefix = satellite.getEnName() + "/CAN数据";
 //        List<String> obsObjList = HWOBSUtil.listByPrefix(bucketName,prefix,9999);
         List<String> obsObjList = Arrays.asList("YT1D/CAN数据/telemetry_frame/canTelemetryFrame_1618144369666162688_20230129112229_01.dat");
-        obsObjList.forEach(obsPath->{
+        obsObjList.forEach(obsPath -> {
             String[] obsObjInfo = obsPath.split("/");
             String[] nameInfo = obsObjInfo[3].split("_");
             Long checkId = Long.valueOf(nameInfo[1]);
             BDataTransmissionTask transmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(checkId);
-            if(ObjectUtil.isNotNull(transmissionTask)){
+            if (ObjectUtil.isNotNull(transmissionTask)) {
 //                Integer day = t0.....
 //                ransmissionTask.getScheduledStartTime().getDayOfMonth();
 //                if(dateTime.contains(day)){
-                    log.info("{} 开始回放CAN数据",obsPath);
-                    FramePlayBackConfig config = new FramePlayBackConfig();
-                    TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
-                    config.setSatelliteId(transmissionTask.getSatelliteId());
-                    config.setBucketName(bucketName);
-                    config.setObsFilePath(obsPath);
-                    config.setParseConfig(parseConfig);
-                    config.setInterval(3);
-                    ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
-                    ThreadUtil.safeSleep(1000 * 60 * 3);
-                    log.info("{} CAN数据回放完毕，清除数传文件",obsPath);
-                    ServiceUtil.serviceUtil.dataTransmissionTaskService.removeById(checkId);
+                log.info("{} 开始回放CAN数据", obsPath);
+                TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                        transmissionTask.getId(),
+                        transmissionTask.getActualStartTime(),
+                        TelemetryParseConfig.DataTypeEnum.CAN);
+                FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
+                        transmissionTask.getSatelliteId(),
+                        bucketName, obsPath,
+                        3, parseConfig);
+                ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
+                ThreadUtil.safeSleep(1000 * 60 * 3);
+                log.info("{} CAN数据回放完毕，清除数传文件", obsPath);
+                ServiceUtil.serviceUtil.dataTransmissionTaskService.removeById(checkId);
 //                }
             }
         });
-        log.info("{} 回放完毕",satellite.getEnName());
+        log.info("{} 回放完毕", satellite.getEnName());
     }
 
     /**
@@ -402,35 +386,35 @@ public class SatCustomized23Tests {
     }
 
     @Test
-    public void fixChannelData(){
+    public void fixChannelData() {
         Long satelliteId = 19L;
         String outputPath = "C:\\data\\dat\\TM0102_21551804_SC_20230228_010538_00754_0001\\";
         BDataTransmissionTask dataTransmissionTask = transmissionTaskService.getById(1628566176957202432L);
         /*    判断是否需要修复错误数据  */
-        List<FixChannelData> fixChannelList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("FIX_CHANNEL_DATA_LIST"), FixChannelData.class);
-        if(CollectionUtil.isNotEmpty(fixChannelList)){
-            Map<Long,FixChannelData>  fixChannelDataMap =  fixChannelList.stream().collect(Collectors.toMap(item->item.getSatelliteId(),item->item));
+        List<FixChannelData> fixChannelList = JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("FIX_CHANNEL_DATA_LIST"), FixChannelData.class);
+        if (CollectionUtil.isNotEmpty(fixChannelList)) {
+            Map<Long, FixChannelData> fixChannelDataMap = fixChannelList.stream().collect(Collectors.toMap(item -> item.getSatelliteId(), item -> item));
             FixChannelData fixChannelData = fixChannelDataMap.get(satelliteId);
-            if(ObjectUtil.isNotNull(fixChannelData)){
-                fixChannelData.getFixChannel().forEach((fixChannel,fixInfo)->{
-                    File oldFile = new File(outputPath + fixChannel+".dat"),newFile = new File(outputPath+"fix_"+fixChannel+".dat");
+            if (ObjectUtil.isNotNull(fixChannelData)) {
+                fixChannelData.getFixChannel().forEach((fixChannel, fixInfo) -> {
+                    File oldFile = new File(outputPath + fixChannel + ".dat"), newFile = new File(outputPath + "fix_" + fixChannel + ".dat");
                     /* 文件太小不做操作 */
-                    if(oldFile.length() > 1){
+                    if (oldFile.length() > 1) {
                         try {
-                            if(newFile.exists()){
+                            if (newFile.exists()) {
                                 newFile.delete();
                             }
                             newFile.createNewFile();
-                            log.info("开始修复【{}}】",fixChannel);
+                            log.info("开始修复【{}}】", fixChannel);
                             BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(newFile, true));
                             StringBuilder regexpBuilder = new StringBuilder();
-                            Map<String, AtomicLong> successCountMap = new HashMap<>(),errorCountMap = new HashMap<>();
-                            fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
+                            Map<String, AtomicLong> successCountMap = new HashMap<>(), errorCountMap = new HashMap<>();
+                            fixInfo.getFixConfig().forEach((regexpHeader, fixConfig) -> {
                                 regexpBuilder.append("(").append(fixConfig.getRegexp()).append(")|");
-                                successCountMap.put(fixConfig.getSubChannel(),new AtomicLong(0));
-                                errorCountMap.put(fixConfig.getSubChannel(),new AtomicLong(0));
+                                successCountMap.put(fixConfig.getSubChannel(), new AtomicLong(0));
+                                errorCountMap.put(fixConfig.getSubChannel(), new AtomicLong(0));
                             });
-                            String regexp = regexpBuilder.substring(0,regexpBuilder.length()-1);
+                            String regexp = regexpBuilder.substring(0, regexpBuilder.length() - 1);
                             byte[] buffer = new byte[10240];
                             StringBuilder cacheBuf = new StringBuilder();
                             BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(oldFile));
@@ -442,44 +426,44 @@ public class SatCustomized23Tests {
                                 while (matcher.find()) {
                                     String channelData = matcher.group();
                                     lastEnd = matcher.end();
-                                    fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
-                                        if(channelData.startsWith(regexpHeader)){
+                                    fixInfo.getFixConfig().forEach((regexpHeader, fixConfig) -> {
+                                        if (channelData.startsWith(regexpHeader)) {
                                             try {
-                                                String week = channelData.substring(fixConfig.getTimeWeekStart(),fixConfig.getTimeWeekEnd()),
-                                                        second = channelData.substring(fixConfig.getTimeSecondStart(),fixConfig.getTimeSecondEnd());
-                                                LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
-                                                Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
-                                                if(betweenMinutes <= fixChannelData.getTimeInterval()){
+                                                String week = channelData.substring(fixConfig.getTimeWeekStart(), fixConfig.getTimeWeekEnd()),
+                                                        second = channelData.substring(fixConfig.getTimeSecondStart(), fixConfig.getTimeSecondEnd());
+                                                LocalDateTime checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
+                                                Long betweenMinutes = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
+                                                if (betweenMinutes <= fixChannelData.getTimeInterval()) {
                                                     bos.write(HexUtil.hexToBytes(channelData));
-                                                    successCountMap .get(fixConfig.getSubChannel()).incrementAndGet();
-                                                }else{
+                                                    successCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
+                                                } else {
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
 //                                                    log.info("{}错误的数据@@{},时间@@{} ",fixChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));
-                                                    log.info("【{}】错误,时间 {},任务时间 {} ",fixConfig.getSubChannel(),LocalDateTimeUtil.formatNormal(checkTime),LocalDateTimeUtil.formatNormal(dataTransmissionTask.getScheduledStartTime()));
+                                                    log.info("【{}】错误,时间 {},任务时间 {} ", fixConfig.getSubChannel(), LocalDateTimeUtil.formatNormal(checkTime), LocalDateTimeUtil.formatNormal(dataTransmissionTask.getScheduledStartTime()));
                                                 }
                                             } catch (Exception e) {
                                                 errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
-                                                log.error( "{} @@ 时间解析错误 ： {}",fixConfig.getSubChannel(),e.getMessage());
+                                                log.error("{} @@ 时间解析错误 ： {}", fixConfig.getSubChannel(), e.getMessage());
                                             }
                                         }
                                     });
                                 }
-                                if(lastEnd > 0){
-                                    cacheBuf.delete(0,lastEnd);
+                                if (lastEnd > 0) {
+                                    cacheBuf.delete(0, lastEnd);
                                 }
                                 buffer = new byte[10240];
                             }
                             inputStream.close();
                             bos.flush();
                             bos.close();
-                            fixInfo.getFixConfig().forEach((regexpHeader,fixConfig)->{
+                            fixInfo.getFixConfig().forEach((regexpHeader, fixConfig) -> {
                                 regexpBuilder.append(regexpHeader).append("|");
-                                log.info("{}统计 正确@@{},丢弃@@{} ",fixConfig.getSubChannel(),successCountMap.get(fixConfig.getSubChannel()).get(),errorCountMap.get(fixConfig.getSubChannel()).get());
+                                log.info("{}统计 正确@@{},丢弃@@{} ", fixConfig.getSubChannel(), successCountMap.get(fixConfig.getSubChannel()).get(), errorCountMap.get(fixConfig.getSubChannel()).get());
                             });
-                        }catch (Exception e) {
-                            log.info(e.getMessage(),e);
+                        } catch (Exception e) {
+                            log.info(e.getMessage(), e);
                         }
-                        log.info("{} 修复完成，移除修复文件{}",fixChannel,newFile.getName());
+                        log.info("{} 修复完成，移除修复文件{}", fixChannel, newFile.getName());
 //                        oldFile.delete();
 //                        newFile.renameTo(oldFile);
                     }
@@ -489,10 +473,11 @@ public class SatCustomized23Tests {
     }
 
     @Test
-    public void getFrameForCan(){
+    public void getFrameForCan() {
+        Long satelliteId = 18L;
         File canFile = new File("C:\\data\\dat\\TM0101_21551818_SC_20230124_233537_00000_0001\\CAN数据.dat");
         File canFrameDatFile = new File("C:\\data\\canTelemetryFrame_1615595517763387392_20230124143229_01.dat");
-        BSatellite srcSatellite= satelliteService.getById(18L);
+        BSatellite srcSatellite = satelliteService.getById(satelliteId);
         BDataTransmissionTask transmissionTask = dataTransmissionTaskService.getById(1615595517763387392L);
 //        try {
 //            List<String>  frames = this.getTelemetryFramesFromCanData(srcSatellite, canFile);
@@ -504,15 +489,19 @@ public class SatCustomized23Tests {
         String bucketName = "data-transmission-output-data";
         String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", srcSatellite.getEnName().toUpperCase(), canFrameDatFile.getName());
         /*    判断是否回放CAN数据  */
-        List<Long> analysisCanList =   JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
-        log.info("{} 开始回放CAN数据",transmissionTask.getSatelliteId());
-        FramePlayBackConfig config = new FramePlayBackConfig();
-        TelemetryParseConfig parseConfig = new TelemetryParseConfig(transmissionTask.getId(), transmissionTask.getActualStartTime(), true, false, false, true);
-        config.setSatelliteId(transmissionTask.getSatelliteId());
-        config.setBucketName(bucketName);
-        config.setObsFilePath(bucketFilePath);
-        config.setParseConfig(parseConfig);
-        config.setInterval(50);
+        List<Long> analysisCanList = JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
+        if (!analysisCanList.contains(satelliteId)) {
+            return;
+        }
+        log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                transmissionTask.getId(),
+                transmissionTask.getActualStartTime(),
+                TelemetryParseConfig.DataTypeEnum.CAN);
+        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
+                transmissionTask.getSatelliteId(),
+                bucketName, bucketFilePath,
+                50, parseConfig);
         ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
     }
 

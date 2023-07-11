@@ -43,11 +43,11 @@ public class ChannelDataMsgConsumer {
     @PostConstruct
     public void init() {
         /* 获取已启用的卫星id与已有数传配置的卫星取交集 */
-        List<BSatellite> satellites = this.satelliteService
-                .lambdaQuery()
-                .isNotNull(BSatellite::getDatNotifyUrl)
-                .eq(BSatellite::getStatus,Boolean.TRUE)
-                .list();
+//        List<BSatellite> satellites = this.satelliteService
+//                .lambdaQuery()
+//                .isNotNull(BSatellite::getDatNotifyUrl)
+//                .eq(BSatellite::getStatus,Boolean.TRUE)
+//                .list();
         /* 创建卫星topic订阅 */
 //        satellites.forEach(satellite -> {
 //            CachedThreadPoolSingleton.getInstance().execute(() -> {

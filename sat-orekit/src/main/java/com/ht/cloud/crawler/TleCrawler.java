@@ -107,6 +107,9 @@ public class TleCrawler {
 
         String response = new RestTemplate(getRequestFactory())
                 .getForObject("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={1}", String.class, catId);
+        if ("No GP data found".equals(response)) {
+            throw new RuntimeException(String.format("卫星[%s]两行编号[%s]错误", satellite.getId(), catId));
+        }
         String[] split = response.split("\r\n");
 
         /* 构建BTle对象 */
@@ -140,8 +143,8 @@ public class TleCrawler {
      * 从space-track爬取tle数据（多星批量爬取）
      */
     public List<BTle> crawlFromSpaceTrack(List<BSatellite> satellites) throws Exception {
-        Map<String, BSatellite> catIdSatelliteMap = satellites.stream()
-                .collect(Collectors.toMap(BSatellite::getCatalogNumber, e -> e));
+        Map<String, List<BSatellite>> catIdSatellitesMap = satellites.stream()
+                .collect(Collectors.groupingBy(BSatellite::getCatalogNumber));
 
         /* 调用登录API */
         RestTemplate restTemplate = new RestTemplate(getRequestFactory());
@@ -187,33 +190,33 @@ public class TleCrawler {
         /* TLE数据处理 */
         List<BTle> tleList = new ArrayList<>();
         for (Object respObj : resEntity.getBody()) {
-            LinkedHashMap respObjMap = (LinkedHashMap) respObj;
+            LinkedHashMap<String, String> respObjMap = (LinkedHashMap<String, String>) respObj;
             // String name = respObjMap.get("OBJECT_NAME").toString();
             String tleLine1 = respObjMap.get("TLE_LINE1").toString();
             String tleLine2 = respObjMap.get("TLE_LINE2").toString();
 
             // 获取当前卫星
             String catId = getCatIdByTle(tleLine1);
-            BSatellite satellite = catIdSatelliteMap.get(catId);
+            catIdSatellitesMap.get(catId).forEach(satellite -> {
+                // 构建BTle对象
+                Long satelliteId = satellite.getId();
+                String satelliteCnName = satellite.getCnName();
+                BTle tle = new BTle();
+                tle.setName(satelliteCnName);
+                tle.setTleLine1(tleLine1);
+                tle.setTleLine2(tleLine2);
+                tle.setInsertTime(LocalDateTime.now());
+                tle.setSatelliteId(satelliteId);
+                tle.setTleTime(OrekitUtil.getTleTime(tleLine1, tleLine2));
 
-            // 构建BTle对象
-            Long satelliteId = satellite.getId();
-            String satelliteCnName = satellite.getCnName();
-            BTle tle = new BTle();
-            tle.setName(satelliteCnName);
-            tle.setTleLine1(tleLine1);
-            tle.setTleLine2(tleLine2);
-            tle.setInsertTime(LocalDateTime.now());
-            tle.setSatelliteId(satelliteId);
-            tle.setTleTime(OrekitUtil.getTleTime(tleLine1, tleLine2));
-
-            if (tle.equals(satIdBTleMap.get(satelliteId))) {
-                log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satelliteCnName);
-            } else {
-                tleList.add(tle);
-                satIdBTleMap.put(satelliteId, tle);
-                log.info("[{}]最新TLE数据从[space-track]爬取成功！", satelliteCnName);
-            }
+                if (tle.equals(satIdBTleMap.get(satelliteId))) {
+                    log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satelliteCnName);
+                } else {
+                    tleList.add(tle);
+                    satIdBTleMap.put(satelliteId, tle);
+                    log.info("[{}]最新TLE数据从[space-track]爬取成功！", satelliteCnName);
+                }
+            });
         }
 
         return tleList;

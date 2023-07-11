@@ -58,16 +58,16 @@ public class ServiceUtil {
 
     private static Map<Long, BParam> paramIdBParamMap;
 
-
     private volatile Map<Object, Object> paramRuleEtyMap;
 
-    private volatile Map<Object, Object> satelliteMap;
-
     private volatile Map<Object, Object> paramRulesMap;
+
+    public static Boolean ready = false;
 
     @PostConstruct
     public void init() {
         util = this;
+        ready = true;
     }
 
     public void resetParamRuleEtyCache() {
@@ -106,27 +106,15 @@ public class ServiceUtil {
     }
 
     /**
-     * 从缓存中拿取所有的卫星缓存
-     */
-    public Map<Object, Object> getSatelliteIdSatelliteCache() {
-        if (CollectionUtil.isEmpty(this.satelliteMap)) {
-            CacheUtil.initSatelliteIdSatelliteJsonMap();
-            this.satelliteMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_BSATELLITE);
-        }
-        return satelliteMap;
-    }
-
-    /**
      * 从缓存中拿取所有的参数缓存
      */
     public void cacheParamIdBParamMap() {
         CacheUtil.initParamIdParamJsonMap();
-        Map<Long, BParam> paramIdBParamMap = new ConcurrentHashMap<>();
+        paramIdBParamMap = new ConcurrentHashMap<>();
         redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID)
                 .forEach((paramIdStr, bParamJson) -> {
                     paramIdBParamMap.put(Long.valueOf(paramIdStr.toString()), JacksonUtil.parseObject(bParamJson.toString(), BParam.class));
                 });
-        this.paramIdBParamMap = paramIdBParamMap;
     }
 
     /**
@@ -146,4 +134,9 @@ public class ServiceUtil {
     public static ICustomRedisService getCustomRedisService() {
         return ServiceUtil.util.customRedisService;
     }
+
+    public static IBSatelliteService getSatelliteService() {
+        return ServiceUtil.util.satelliteService;
+    }
+
 }

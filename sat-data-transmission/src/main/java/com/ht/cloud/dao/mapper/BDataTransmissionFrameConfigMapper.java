@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 
 /**
  * <p>

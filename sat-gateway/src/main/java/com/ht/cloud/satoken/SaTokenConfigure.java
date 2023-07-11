@@ -53,6 +53,7 @@ public class SaTokenConfigure {
                     /* 放行公开接口 */
                     SaRouter.match("/sat-basic/user/login",
                                     "/sat-basic/user/register",
+                                    "/sat-basic/user/loginByAit",
                                     "/sat-basic/user/sendSmsCode",
                                     "/sat-basic/user/loginByMobile",
                                     "/sat-basic/user/getUserDepartmentInfo",
@@ -127,10 +128,14 @@ public class SaTokenConfigure {
      * 允许跨域
      */
     private void allowCors() {
+        // 获取origin
+        String origin = SaHolder.getRequest().getHeader("Origin");
+        origin = StrUtil.isEmpty(origin) ? "*" : origin;
+
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
-                .setHeader("Access-Control-Allow-Origin", saTokenConfig.getCurrDomain())
+                .setHeader("Access-Control-Allow-Origin", origin)
                 // 允许所有请求方式
                 .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE")
                 // 有效时间

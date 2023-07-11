@@ -75,9 +75,9 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.cacheSatIdBDataTransmissionFrameConfigsMap();
         this.initHandleQueue();
         historyService.clearFtpFileLock();
+        this.enumerateService.initCacheMap();
     }
 
 
@@ -91,19 +91,6 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    /**
-     * key-satelliteId value-dataTransmissionFrameConfigs的Map
-     */
-    private void cacheSatIdBDataTransmissionFrameConfigsMap() {
-        Map<String, String> satIdBDataTransmissionFrameConfigsMap = new HashMap<>();
-        this.dataTransmissionFrameConfigService.lambdaQuery()
-                .orderByAsc(BDataTransmissionFrameConfig::getSatelliteId, BDataTransmissionFrameConfig::getId)
-                .list().stream().collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getSatelliteId))
-                .forEach((satId, bDataTransmissionFrameConfigs) -> {
-                    satIdBDataTransmissionFrameConfigsMap.put(String.valueOf(satId), JacksonUtil.toJsonString(bDataTransmissionFrameConfigs));
-                });
-        ServiceUtil.serviceUtil.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_DATATRANSMISSION_BDATATRANSMISSIONFRAMECONFIG, satIdBDataTransmissionFrameConfigsMap);
-    }
 
     @Scheduled(cron = "0/30 * * * * ?")
     public void scanFtpFile() {

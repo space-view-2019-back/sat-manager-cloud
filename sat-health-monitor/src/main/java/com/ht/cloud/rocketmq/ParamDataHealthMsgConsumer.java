@@ -2,7 +2,6 @@ package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.stream.CollectorUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CheckSubscribe;
@@ -21,6 +20,7 @@ import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
+import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
@@ -201,7 +201,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
         /* 获取当前帧的卫星 */
         Long satelliteId = healthCheckMessage.getSatelliteId();
 
-        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        BSatellite satellite = CacheService.getSatellite(satelliteId);
 
         /* 获取当前帧卫星实时遥测允许的星时偏移量 */
         Integer timeOffsetRange = satellite.getRealTimeOffsetRange();
@@ -395,7 +395,7 @@ public class ParamDataHealthMsgConsumer implements ApplicationRunner {
 
         /* 获取当前帧的卫星 */
         Long satelliteId = healthCheckMessage.getSatelliteId();
-        BSatellite satellite = ServiceUtil.getCustomRedisService().getSatellite(satelliteId);
+        BSatellite satellite = CacheService.getSatellite(satelliteId);
 
         /* 获取实时遥测允许的星时偏移量 */
         Integer realTimeOffsetRange = satellite.getRealTimeOffsetRange();

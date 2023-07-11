@@ -1,37 +1,19 @@
 package com.ht.cloud.utils;
 
-import java.util.Map;
-
-import javax.annotation.PostConstruct;
-
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.SUser;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.InformationFeignService;
+import com.ht.cloud.service.feign.TelemetryFrameFeignService;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.service.IBBlockCategoryService;
-import com.ht.cloud.service.IBDataBlockTypeDetailService;
-import com.ht.cloud.service.IBDataBlockTypeService;
-import com.ht.cloud.service.IBInstructionBlockCategoryDetailService;
-import com.ht.cloud.service.IBInstructionRuleService;
-import com.ht.cloud.service.IBInstructionService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.IBProviderServiceNotifyService;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRDataBlockInstructionCategoryTypeService;
-import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.service.IRTemplateBlockCategoryService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
-import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
-import com.ht.cloud.service.InstructionValidateService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.service.feign.InformationFeignService;
+import javax.annotation.PostConstruct;
+import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * @author WangHuan
@@ -48,7 +30,7 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
-    
+
     @Autowired
     public IBStationService stationService;
 
@@ -57,7 +39,7 @@ public class ServiceUtil {
 
     @Autowired
     public IBInstructionRuleService instructionRuleService;
-    
+
     @Autowired
     public IBProviderServiceNotifyService providerServiceNotifyService;
 
@@ -66,7 +48,7 @@ public class ServiceUtil {
 
     @Autowired
     public ISTelemetryPlanInstructionLogService instructionLogService;
-    
+
     @Autowired
     public IBTelemetryPlanService telemetryPlanService;
 
@@ -106,6 +88,9 @@ public class ServiceUtil {
     @Autowired
     public IBDataBlockTypeDetailService dataBlockTypeDetailService;
 
+    @Autowired
+    private TelemetryFrameFeignService telemetryFrameFeignService;
+
     /**
      * 参数MAP
      */
@@ -132,4 +117,16 @@ public class ServiceUtil {
         return paramMap;
     }
 
+    /**
+     * 获取卫星星时
+     */
+    public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delay) {
+        CommonResponse<String> satelliteTimeResp = ServiceUtil.util.telemetryFrameFeignService.getSatelliteTime(satelliteId, delay);
+        if (!satelliteTimeResp.isStatus()
+            || StrUtil.isEmpty(satelliteTimeResp.getInfo())) {
+            return null;
+        }
+        String formattedSatelliteTime = satelliteTimeResp.getInfo();
+        return DateUtil.toLocalDateTime(formattedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
+    }
 }

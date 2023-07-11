@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.GSateliteMapper">
+
+    <resultMap id="styleBatchSateliteMap"  type="com.ht.cloud.vo.SelectVO">
+        <id column="st_guid" property="value"/>
+        <result column="st_name" property="label"/>
+        <collection property="children" ofType="com.ht.cloud.vo.SelectVO">
+            <id column="bn_guid" property="value"/>
+            <result column="bn_name" property="label"/>
+            <collection property="children" ofType="com.ht.cloud.vo.SelectVO">
+                <id column="sa_guid" property="value"/>
+                <result column="sa_name" property="label"/>
+            </collection>
+        </collection>
+    </resultMap>
+
+    <select id="getStyleBatchSateliteList" resultMap="styleBatchSateliteMap">
+        select
+            GS.STYLE_GUID as st_guid,
+            GS.STYLE_NAME as st_name,
+            concat ('',GB.BATH_GUID) as bn_guid,
+            GB.BATH_NAME as bn_name,
+            GSA.SATELITE_GUID as sa_guid,
+            GSA.SATELITE_NAME as sa_name
+        from
+            G_STYLE GS
+                inner join G_BATH GB
+                           on GS.STYLE_GUID  = GB.STYLE_GUID
+                inner join  G_SATELITE GSA
+                            on GSA.PARENT_GUID = GB.BATH_GUID
+        union all
+        select
+            GS.STYLE_GUID as st_guid,
+            GS.STYLE_NAME as st_name,
+            concat ('SAT_',GSA.SATELITE_GUID) as bn_guid,
+            GSA.SATELITE_NAME as bn_name,
+            null as sa_guid,
+            null as sa_name
+        from
+            G_STYLE GS
+                inner join  G_SATELITE GSA
+                            on GSA.PARENT_GUID = GS.STYLE_GUID
+    </select>
+</mapper>

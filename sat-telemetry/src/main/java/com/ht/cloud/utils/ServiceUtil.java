@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,7 @@ import javax.annotation.PostConstruct;
 @Component
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil serviceUtil;
+    public static ServiceUtil util;
 
     @Autowired
     public IRedisService redisService;
@@ -37,13 +38,63 @@ public class ServiceUtil {
     @Autowired
     public IBTleService tleService;
 
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBPackageService packageService;
+
+    @Autowired
+    private IBParamService paramService;
+
+    @Autowired
+    private IBCustomizedPackageService customizedPackageService;
+
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
+
+    @Autowired
+    private ParamDataController paramDataController;
+
+    private static boolean ready;
+
     @PostConstruct
     public void init() {
-        serviceUtil = this;
+        util = this;
+        ready = true;
+    }
+
+    public static void waitForInitialization() {
+        while (!ready) {
+            ThreadUtil.safeSleep(500);
+        }
     }
 
     public static ICustomRedisService getCustomRedisService() {
-        return ServiceUtil.serviceUtil.customRedisService;
+        return ServiceUtil.util.customRedisService;
     }
 
+    public static IBSatelliteService getSatelliteService() {
+        return ServiceUtil.util.satelliteService;
+    }
+
+    public static IBPackageService getPackageService() {
+        return ServiceUtil.util.packageService;
+    }
+
+    public static IBParamService getParamService() {
+        return ServiceUtil.util.paramService;
+    }
+
+    public static IBCustomizedPackageService getCustomizedPackageService() {
+        return ServiceUtil.util.customizedPackageService;
+    }
+
+    public static IBCustomizedParamService getCustomizedParamService() {
+        return ServiceUtil.util.customizedParamService;
+    }
+
+    public static ParamDataController getParamDataController() {
+        return ServiceUtil.util.paramDataController;
+    }
 }

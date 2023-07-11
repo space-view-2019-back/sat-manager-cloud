@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,14 +15,13 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class PageDTO<T> {
+public class PageDTO<T>  implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /**
      * 每页大小
      */
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     protected long pageSize = 1000;
 
     /**
@@ -43,7 +43,6 @@ public class PageDTO<T> {
     /**
      * 分页SQL
      */
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     protected String limitSql;
 
     public  void calcHasNext(){

@@ -16,6 +16,7 @@ import lombok.Setter;
 
 @AllArgsConstructor
 public enum DataTransmissionConfigTypeEnum {
+
     FRAME_LENGTH(0, "遥测帧长度"),
     FIXED_VALUE(1, "固定值"),
     CHANNEL(2, "虚拟信道标识符"),
@@ -23,8 +24,7 @@ public enum DataTransmissionConfigTypeEnum {
     ADDRESS(4, "回放地址"),
     CHANNEL_DATA(5, "虚拟信道数据"),
     ERROR_CONTROL_CODE(6, "差错控制域"),
-    RETRANSMIT_FLAG(7, "回放标志"),
-    HANDLE_CONFIG(8, "解析配置");
+    RETRANSMIT_FLAG(7, "回放标志");
 
     @Setter
     @EnumValue

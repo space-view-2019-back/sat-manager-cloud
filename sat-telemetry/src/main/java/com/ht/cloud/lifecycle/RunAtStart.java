@@ -1,10 +1,10 @@
 package com.ht.cloud.lifecycle;
 
-import com.alibaba.fastjson.JSON;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -33,10 +33,6 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     private IBParamService paramService;
-
-    @Autowired
-    private IBPackageService packageService;
-
     @Autowired
     private IBCurveService curveService;
 
@@ -52,39 +48,15 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBTemperatureService temperatureService;
 
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
-    private IBCustomizedPackageService customizedPackageService;
-
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
-        this.cacheBSatellites();
-        this.cachePkgFlagBPkgMap();
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
         this.cacheCurveCodeBCurveMap();
         this.cacheCurveIdBCurvePointsMap();
         this.cacheThermistor();
         this.cacheTemperatureRules();
-        this.cacheCustomizedParams();
-        this.cacheCustomizedPackage();
-    }
-
-    /**
-     * 缓存key-pkgFlag value-bPkg的Map
-     */
-    public void cachePkgFlagBPkgMap() {
-        Map<Long, List<BPackage>> collect = packageService.list().stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
-        collect.forEach((satelliteId, packageList) -> {
-            Map<String, String> pkgCodeBPkgMap = new HashMap<>();
-            packageList.forEach(pkg -> {
-                pkgCodeBPkgMap.put(pkg.getPkgFlag(), JSON.toJSONString(pkg));
-            });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG, satelliteId), pkgCodeBPkgMap);
-        });
     }
 
     /**
@@ -111,7 +83,8 @@ public class RunAtStart implements ApplicationRunner {
         /* 查询所有的遥测参数 */
         List<BParam> params = paramService.list();
         /* 查询用户自定义参数并将其转换为BParam */
-        this.customizedParamService.list()
+        ServiceUtil.getCustomizedParamService()
+                .list()
                 .forEach(customizedParam -> {
                     params.add(BParam.convertBCustomizedParam(customizedParam));
                 });
@@ -178,45 +151,5 @@ public class RunAtStart implements ApplicationRunner {
             rules.forEach(e -> paramCodeRuleMap.put(e.getParamCode(), JacksonUtil.toJsonString(e)));
             this.redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paramCodeRuleMap);
         });
-    }
-
-    /**
-     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-     */
-    public void cacheBSatellites() {
-        Map<String, String> satelliteIdBSatelliteMap = new HashMap<>();
-        satelliteService.list().forEach(satellite -> {
-            satelliteIdBSatelliteMap.put(String.valueOf(satellite.getId()), JacksonUtil.toJsonString(satellite));
-        });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSATELLITE, satelliteIdBSatelliteMap);
-    }
-
-    /**
-     * 缓存自定义遥测参数到redis
-     */
-    public void cacheCustomizedParams() {
-        Map<String, String> satIdCustomizedParamsMap = new HashMap<>();
-        this.customizedParamService
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId))
-                .forEach((satId, params) -> {
-                    satIdCustomizedParamsMap.put(satId.toString(), JacksonUtil.toJsonString(params));
-                });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS, satIdCustomizedParamsMap);
-    }
-
-    /**
-     * 缓存自定义包到redis
-     */
-    public void cacheCustomizedPackage() {
-        Map<String, String> satIdCustomizedPackageMap = new HashMap<>();
-        this.customizedPackageService
-                .list()
-                .stream()
-                .forEach((cusPkg) -> {
-                    satIdCustomizedPackageMap.put(cusPkg.getId().toString(), JacksonUtil.toJsonString(cusPkg));
-                });
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE, satIdCustomizedPackageMap);
     }
 }

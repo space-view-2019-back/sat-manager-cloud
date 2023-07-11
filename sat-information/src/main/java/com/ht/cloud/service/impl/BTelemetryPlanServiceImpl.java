@@ -114,9 +114,9 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                         .append("\n\n").append(MarkdownUtil.generateBoldContent("结束时间") + "  ")
                         .append(DateUtil.formatByDefault(end)).append("\n\n");
                 content.append(MarkdownUtil.generateBoldContent("总收到遥测帧") + "  ").append(allTotalCount).append("\n\n")
-                        .append("> 有效帧：").append(NumberUtil.percentage(rightCount, allTotalCount)).append("\n\n").append("> 空帧：")
-                        .append(NumberUtil.percentage(emptyCount, allTotalCount)).append("\n\n").append("> 误码帧：")
-                        .append(NumberUtil.percentage(wrongCount, allTotalCount)).append("\n\n");
+                        .append("> 有效帧：").append(NumberUtil.percentage(rightCount, allTotalCount)).append("\n\n")
+                        .append("> 空帧：").append(NumberUtil.percentage(emptyCount, allTotalCount)).append("\n\n")
+                        .append("> 误码帧：").append(NumberUtil.percentage(wrongCount, allTotalCount)).append("\n\n");
                 /*过滤已经移除的，按更新时间，插入时间升序*/
                 List<RTelemetryPlanInstruction> insLIst = ServiceUtil.instance.getTelemetryPlanInstructionService().lambdaQuery()
                         .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
@@ -217,6 +217,8 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                     currentPlan.setReceiveStationId(receiveStation.getId());
                     currentPlan.setSendStationId(receiveStation.getId());
                 }
+                currentPlan.setReceiveStationId(1455334583992115202L);
+                currentPlan.setSendStationId(1455334583992115202L);
                 String enName = satellite.getEnName().toUpperCase();
                 currentPlan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
                 currentPlan.setUpdateTime(now);

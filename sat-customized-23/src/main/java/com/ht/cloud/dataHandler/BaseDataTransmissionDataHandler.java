@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
 import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -52,7 +53,7 @@ public class BaseDataTransmissionDataHandler {
      * handleTypeFrameConfigsMap
      * key-handleType value-frameConfigsMap
      */
-    protected Map<Integer, List<BDataTransmissionFrameConfig>> handleTypeFrameConfigsMap;
+    protected Map<DataTransmissionConfigTypeEnum, List<BDataTransmissionFrameConfig>> handleTypeFrameConfigsMap;
 
     /**
      * 数传解析基本配置-数传帧长度配置
@@ -116,17 +117,17 @@ public class BaseDataTransmissionDataHandler {
                 .collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getHandleType));
 
         /* 加载各类型配置 */
-        this.fixedValueConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FIXED_VALUE.getType());
-        this.virtualChannelConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL.getType()).get(0);
-        this.virtualChannelFrameCountConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.VIRTUAL_CHANNEL_FRAME_COUNT.getType()).get(0);
-        this.frameLengthConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.FRAME_LENGTH.getType()).get(0);
-        this.effectiveDataConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.EFFECTIVE_DATA.getType()).get(0);
-        this.playbackFlagConfig = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_FLAG.getType()).get(0);
+        this.fixedValueConfigs = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.FIXED_VALUE);
+        this.virtualChannelConfig = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.CHANNEL).get(0);
+        this.virtualChannelFrameCountConfig = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.CHANNEL_COUNT).get(0);
+        this.frameLengthConfig = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.FRAME_LENGTH).get(0);
+        this.effectiveDataConfig = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.CHANNEL_DATA).get(0);
+        this.playbackFlagConfig = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.RETRANSMIT_FLAG).get(0);
 
-        List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.PLAYBACK_ADDRESS.getType());
+        List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.ADDRESS);
         this.playbackAddressConfig = CollectionUtil.isEmpty(playbackAddressConfigs) ? null : playbackAddressConfigs.get(0);
 
-        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE.getType());
+        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE);
         this.validateConfig = CollectionUtil.isEmpty(validateConfigs) ? null : validateConfigs.get(0);
     }
 }

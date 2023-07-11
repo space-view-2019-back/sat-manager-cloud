@@ -92,6 +92,30 @@ public class HWOBSUtil {
     }
 
     /**
+     * 遍历递归获取所有的文件信息
+     * @param bucketName
+     * @param bucketFolderPath
+     * @param marker
+     * @return
+     */
+    public static List<ObsObject> listAllObjects(String bucketName, String bucketFolderPath,String marker) {
+        List<ObsObject> obsList = new ArrayList<>();
+        ListObjectsRequest request = new ListObjectsRequest(bucketName);
+        request.setMaxKeys(1000);
+        request.setMarker(marker);
+        request.setPrefix(bucketFolderPath);
+        // 设置文件夹分隔符"/"
+        request.setDelimiter("/");
+        ObjectListing objectListing =  obsClient.listObjects(request);
+        obsList.addAll(objectListing.getObjects());
+        if(StrUtil.isNotEmpty(objectListing.getNextMarker())){
+            obsList.addAll(listAllObjects(bucketName,bucketFolderPath,objectListing.getNextMarker()));
+        }
+        return obsList;
+    }
+
+
+    /**
      * 递归列出子文件夹中对象
      */
     static void listObjectsByPrefix(List<ObsObject> obsList, ListObjectsRequest request, ObjectListing result) throws ObsException {

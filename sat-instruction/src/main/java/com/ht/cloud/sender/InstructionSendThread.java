@@ -1,22 +1,10 @@
 package com.ht.cloud.sender;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanUtils;
-
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
@@ -26,38 +14,12 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BProviderServiceNotify;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.DEnumerate;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.entity.STelemetryPlanQueueLog;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.InsInsertTypeEnum;
-import com.ht.cloud.enums.InsJudgeStatusEnum;
-import com.ht.cloud.enums.InsSendTypeEnum;
-import com.ht.cloud.enums.InstructionStageTypeEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.InstructionTypeEnum;
-import com.ht.cloud.enums.QueueStatusEnum;
-import com.ht.cloud.enums.RelationalOperatorsEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.exception.InstructionLockException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StringUtil;
-import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InstructionMessageDetailVo;
 import com.ht.cloud.vo.InstructionMessageHeaderVo;
 import com.ht.cloud.vo.InstructionParamVo;
@@ -65,13 +27,16 @@ import com.ht.cloud.vo.InstructionQueuerVo;
 import com.ht.cloud.vo.hy.ReqInsApplyDetailVo;
 import com.ht.cloud.vo.hy.ReqInsApplyHeaderVo;
 import com.ht.cloud.vo.hy.ReqInsApplyVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * @program: sat-manager-cloud
@@ -94,12 +59,12 @@ public class InstructionSendThread extends Thread {
      * 后判出现异常情况的休眠时间
      */
     private final Long errorSleepMillis = 300L;
-    
+
     /**
      * 指令发送间隔
      */
     private Long insSendInterval= 500L;
-    
+
     private String stationName = "地面站";
     /**
      * 数据体
@@ -113,7 +78,7 @@ public class InstructionSendThread extends Thread {
      * 中止标志
      */
     private volatile Boolean isStop = false;
-    
+
     /**
      * 当前圈次指令
      */
@@ -126,8 +91,8 @@ public class InstructionSendThread extends Thread {
      * 当前圈次指令的所有规则
      */
     private InstructionQueuerVo messageHeader = new InstructionQueuerVo();
-    
-    
+
+
     private BSatellite satellite;
 
     /**
@@ -140,8 +105,8 @@ public class InstructionSendThread extends Thread {
     private volatile LinkedList<RTelemetryPlanInstruction> instructionList = new LinkedList<>();
     private Integer errorSize = 0, errorMaxSize = 3,resendCount=1;
     private volatile Boolean autoStart = false, skipJudge = false,isUploadFlag = false;
-    
-    
+
+
     /**
      * 判据类型排序
      */
@@ -160,20 +125,18 @@ public class InstructionSendThread extends Thread {
             while(!this.isStop) {
                 /*推送实时遥测参数*/
                 try {
-                    pushIngMessage(); 
+                    pushIngMessage();
                 }catch (Exception e) {
                     log.info(e.getMessage(),e);
                 }
             }
             log.info("{}出境，实时推送关闭《《《《《《",satellite.getCnName());
         });
-        
+
         /*必须含有星时，队列继续运行*/
         if(!isUploadFlag) {
             while(true) {
-                Object satelliteTime = ServiceUtil.util.redisService.hGet(
-                    String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, this.instructionData.getSatelliteId()),
-                    "satelliteTime");
+                LocalDateTime satelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
                 if(ObjectUtil.isNotEmpty(satelliteTime)) {
                     log.info("{} 当前星时{}，队列继续运行",this.instructionData.getSatelliteName(),satelliteTime);
                     break;
@@ -228,7 +191,7 @@ public class InstructionSendThread extends Thread {
                 .notIn(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UN_SEND.getType(), InsSendTypeEnum.BLIND_SEND.getType())
                 .last(isUploadFlag,"limit 3000 offset 0")
                 .orderByAsc(RTelemetryPlanInstruction::getSort).list();
-        
+
         if (isUploadFlag) {
             log.info("上注指令圈次，初始化公共判读规则");
             String exp = ServiceUtil.util.instructionRuleService.getCommonBeforExp(satellite.getId());
@@ -241,7 +204,7 @@ public class InstructionSendThread extends Thread {
             log.info("普通圈次，初始化所有指令公共判读规则");
             initCommonInsParam();
         }
-        
+
         // 首次初始化需要推送
         if (!insList.isEmpty() && ObjectUtils.isEmpty(instructionList)) {
             messageHeader.setMessageList(getInsMsgList(insList));
@@ -254,7 +217,7 @@ public class InstructionSendThread extends Thread {
         }
         return;
     }
-    
+
     public void initCommonInsParam() {
         ServiceUtil.util.instructionRuleService.getCommonEntityByCache(instructionData.getSatelliteId())
         .forEach(rule -> {
@@ -282,10 +245,10 @@ public class InstructionSendThread extends Thread {
             stageTypeSortMap.put(InstructionStageTypeEnum.BEFOR_JUDGE.getStageType(), 3);
             stageTypeSortMap.put(InstructionStageTypeEnum.AFTER_JUDGE.getStageType(), 4);
         }
-        
+
         this.autoStart = autoStart;
         messageHeader.setQueueStatus(!autoStart ? QueueStatusEnum.UN_START.getStatus() : QueueStatusEnum.NORMAL.getStatus());
-        
+
         /**
          * 根据圈次响应类型,设置不同的指令发送间隔,及其响应方式
          */
@@ -306,7 +269,7 @@ public class InstructionSendThread extends Thread {
             log.info("start end");
         }
     }
-    
+
     public void pushIngMessage() {
         List<InstructionParamVo> paramList = messageHeader.getParamData();
         if (CollectionUtil.isNotEmpty(paramList)) {
@@ -390,7 +353,7 @@ public class InstructionSendThread extends Thread {
         notifyInstructionTopic(QueueStatusEnum.NORMAL, desc);
         this.isSuspend = false;
     }
-    
+
     /**
      * 线程继续--MQ
      */
@@ -434,7 +397,7 @@ public class InstructionSendThread extends Thread {
         }
         queueLog.setQueueLog(insMsgListStr);
         ServiceUtil.util.telemetryPlanQueueLogService.save(queueLog);
-        
+
         //更新对应的任务的上注状态
         ServiceUtil.util.telemetryPlanInstructionService.updateSendFlag(instructionData.getTelemetryPlanId());
     }
@@ -663,11 +626,11 @@ public class InstructionSendThread extends Thread {
             }
             return vo1.getUpdateTime().compareTo(vo2.getUpdateTime());
         });
-        
+
         copyMsgHeader.getParamData().sort((InstructionParamVo vo1, InstructionParamVo vo2) -> {
             return vo1.getSort().compareTo(vo2.getSort());
         });
-        
+
         int totalMsgSize = copyMsgHeader.getMessageList().size(),
             maxListSize = 100,
             curProcPos=-1,
@@ -677,10 +640,10 @@ public class InstructionSendThread extends Thread {
         boolean hasProc = false;
         if(isUploadFlag && totalMsgSize > maxListSize) {
             for(InstructionMessageHeaderVo item : copyMsgHeader.getMessageList()) {
-                if(CollectionUtil.isNotEmpty(item.getJudgeLog()) 
-                    && ObjectUtils.isNotEmpty(item.getJudgeLog().get(StringUtil.SEND_STATION))) {
+                if (CollectionUtil.isNotEmpty(item.getJudgeLog())
+                        && ObjectUtils.isNotEmpty(item.getJudgeLog().get(StringUtil.SEND_STATION))) {
                     curProcPos++;
-                }else {
+                } else {
                     hasProc = true;
                     break;
                 }
@@ -817,7 +780,7 @@ public class InstructionSendThread extends Thread {
                 sendData.setProviderId(curStation.getProviderId());
             }
         }
-        
+
         for (int index = 0; index < resendCount; index++) {
             if (isStop || isSuspend) {
                 String excStr = "队列暂停当前指令的判读 msgType = sendToStation || isStop= %s || isSuspend = %s";
@@ -1142,9 +1105,7 @@ public class InstructionSendThread extends Thread {
     private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
         Integer newStatus = statusEnum.getStatus();
         Long instructionId = currInstruction.getId();
-        Object currentSatelliteTime = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_CACHE_SATELLITEID, instructionData.getSatelliteId()),
-                "satelliteTime");
+        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
         if (null != currentSatelliteTime) {
             /* 获取指令原始状态 */
             RTelemetryPlanInstruction oldInstruction =
@@ -1161,7 +1122,7 @@ public class InstructionSendThread extends Thread {
                 instructionLog.setNewValue(newStatus);
                 instructionLog.setNewDesc(desc);
                 try {
-                    instructionLog.setSatelliteTime(DateUtil.toLocalDateTime(currentSatelliteTime.toString(), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    instructionLog.setSatelliteTime(currentSatelliteTime);
                 }catch (Exception e) {
                     log.error(e.getMessage(),e);
                     instructionLog.setInsertTime(LocalDateTime.now());
@@ -1177,7 +1138,7 @@ public class InstructionSendThread extends Thread {
             currInstruction.setUpdateTime(now);
         }
         currInstruction.setSendStatus(newStatus);
-        
+
         if (!messageHeader.getMessageList().isEmpty()
             && !InsSendTypeEnum.BLIND_SEND.getType().equals(currInstruction.getInstructionSendType())) {
             InstructionMessageHeaderVo curInsMsg = getCurrentInsMsgVo();
@@ -1260,7 +1221,7 @@ public class InstructionSendThread extends Thread {
         });
         return addInsMsgList;
     }
-    
+
     private InstructionMessageHeaderVo getInsMsg(RTelemetryPlanInstruction ins) {
         String desc = "Block";
         if(StrUtil.isNotEmpty(ins.getInsCodeType())) {
@@ -1303,7 +1264,7 @@ public class InstructionSendThread extends Thread {
         }
         return curInsIndex;
     }
-    
+
     private int getMsgHeaderIndex() {
         RTelemetryPlanInstruction checkCurIns = getNodeInstruction(InsInsertTypeEnum.FIRST_NODE);
         if (checkCurIns == null && CollectionUtil.isNotEmpty(messageHeader.getMessageList())) {
@@ -1387,8 +1348,8 @@ public class InstructionSendThread extends Thread {
             log.error(e.getMessage(), e);
         }
     }
-    
-    
+
+
     public void addHuanYuInsLogs(RTelemetryPlanInstruction ins,String desc,InsJudgeStatusEnum status) {
         InstructionMessageHeaderVo insMsg = getInsMsg(ins);
         List<InstructionMessageDetailVo> msgList = new ArrayList<>();
@@ -1404,7 +1365,7 @@ public class InstructionSendThread extends Thread {
         blindMessageList.add(insMsg);
         pushCurrentQueueMessage();
     }
-    
+
     private BProviderServiceNotify service;
     private void notifyHy(RTelemetryPlanInstruction planIns, BSatellite satellite) {
         if(this.instructionData.getProviderId().equals(3L)) {
@@ -1444,14 +1405,14 @@ public class InstructionSendThread extends Thread {
             });
         }
     }
-    
+
     public boolean isCanBlindSend() {
       return  QueueStatusEnum.UN_START.getStatus().equals(this.messageHeader.getQueueStatus());
     }
     public void setProId(Long proId) {
         this.instructionData.setProviderId(proId);
     }
-    
+
     public void updateSort(int insSize,boolean isBlindSend) {
         if (CollectionUtil.isNotEmpty(instructionList)) {
             int startIndex  = 0;

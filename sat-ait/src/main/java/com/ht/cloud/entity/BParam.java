@@ -1,0 +1,116 @@
+package com.ht.cloud.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.TableId;
+import java.time.LocalDateTime;
+import com.baomidou.mybatisplus.annotation.TableField;
+import java.io.Serializable;
+
+import com.ht.cloud.utils.RegexUtil;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+/**
+ * <p>
+ * 
+ * </p>
+ *
+ * @author wang
+ * @since 2022-11-22
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+@TableName("B_PARAM")
+public class BParam implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @TableId("PARA_GUID")
+    private Long paraGuid;
+
+    @TableField("PARA_CLASS_GUID")
+    private Long paraClassGuid;
+
+    @TableField("PARENT_GUID")
+    private Long parentGuid;
+
+    @TableField("PARA_CODE")
+    private String paraCode;
+
+    @TableField("PARA_NAME")
+    private String paraName;
+
+    @TableField("PARA_VALUE_TYPE")
+    private Integer paraValueType;
+
+    @TableField("RAW_VALUE_TYPE")
+    private Integer rawValueType;
+
+    @TableField("PARA_MODE")
+    private Integer paraMode;
+
+    @TableField("PARA_LEN")
+    private Integer paraLen;
+
+    @TableField("FRM_NUM")
+    private String frmNum;
+
+    @TableField("OFFSET_1")
+    private Integer offset1;
+
+    @TableField("OFFSET_2")
+    private Integer offset2;
+
+    @TableField("OFFSET_3")
+    private Integer offset3;
+
+    @TableField("OFFSET_4")
+    private Integer offset4;
+
+    @TableField("PARA_MASK")
+    private String paraMask;
+
+    @TableField("PROC_ID")
+    private Integer procId;
+
+    @TableField("PROC_DESC")
+    private String procDesc;
+
+    @TableField("VALUE_DESC")
+    private String valueDesc;
+
+    @TableField("UPDATE_TIME")
+    private Integer updateTime;
+
+    @TableField("PARA_UNIT")
+    private String paraUnit;
+
+    @TableField("MIN_VALUE")
+    private Float minValue;
+
+    @TableField("MAX_VALUE")
+    private Float maxValue;
+
+    @TableField("INHERIT_TYPE")
+    private Integer inheritType;
+
+    @TableField("MODIFY_DATE")
+    private LocalDateTime modifyDate;
+
+    @TableField("MODIFY_USER")
+    private Long modifyUser;
+
+    @TableField("MODIFY_DESC")
+    private String modifyDesc;
+
+
+    //###############
+//    @TableField("PKG_CODE")
+    @TableField(exist = false)
+    private String pkgCode;
+
+    public void setParaCode(String paraCode) {
+        this.paraCode = paraCode;
+        this.pkgCode =RegexUtil.getAll("[A-Z]{0,5}",this.paraCode).get(0);
+    }
+}

@@ -1,8 +1,9 @@
 package com.ht.cloud;
 
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
+import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -14,10 +15,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 
 /**
@@ -94,8 +92,7 @@ public class SatDataTransmissionApplicationTests {
     @Test
     public void testExtractHN2AncillaryData() {
         String canFilePath = "E:\\Download\\CAN数据.dat";
-        List<String> ancillaryDataList = DataTransmissionDataHandler.extractHN2AncillaryData(new File(canFilePath));
-
+        List<String> ancillaryDataList = DataTransmissionHandler.extractHN2AncillaryData(new File(canFilePath));
         /* 解析辅助数据 */
         ancillaryDataList.forEach(ancillaryData -> {
             Map<String, Object> paramMap = new HashMap<>();
@@ -108,5 +105,25 @@ public class SatDataTransmissionApplicationTests {
                     JacksonUtil.toJsonString(paramMap),
                     null);
         });
+    }
+
+    @Test
+    public void handlerDirectory() {
+        Map<String,Integer> satIdMap = new HashMap<>();
+        satIdMap.put("TM0101",18);
+        String path = "E:\\test_data\\20230609";
+        Arrays.stream(com.ht.cloud.utils.FileUtil.ls(path)).forEach(file -> {
+            if(file.isFile()){
+                Integer satelliteId = satIdMap.get(file.getName().split("_")[0]);
+                try {
+                    new DataTransmissionHandler(satelliteId.longValue(), IdUtil.getSnowflakeNextId(), file.getPath(),
+                            file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY)+File.separator).handleFile();
+
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+
     }
 }

@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 
 /**
  * @program: sat-manager-cloud
@@ -24,15 +24,15 @@ public interface IGateWayService {
     /**
      * 遥测帧回放
      */
-    CommonResponse<Object> playBackObsDat(FramePlayBackConfig config);
+    CommonResponse<Object> playBackObsDat(FramePlaybackConfig config);
 
     /**
      * 遥测帧回放
      */
-    CommonResponse<Object> playBackString(FramePlayBackConfig config);
+    CommonResponse<Object> playBackString(FramePlaybackConfig config);
 
     /**
      * 遥测帧回放
      */
-    CommonResponse<Object> playBackString(String backendUrl, FramePlayBackConfig config);
+    CommonResponse<Object> playBackString(String backendUrl, FramePlaybackConfig config);
 }

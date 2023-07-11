@@ -10,19 +10,6 @@ public class RedisGlobalConstant {
      * ===================== sat-telemetry模块Redis Keys========================================
      */
     /**
-     * sat-telemetry微服务所用内容 key-satelliteId field-自定义 value-自定义
-     * field-satelliteTime 实时遥测星时
-     * field-delayedSatelliteTime 延时遥测星时
-     * field-telemetryFrame 历史遥测帧数据
-     */
-    public static final String HASH_SMC_TELEMETRY_CACHE_SATELLITEID = "SMC:TELEMETRY:CACHE:SATELLITEID:%s";
-
-    /**
-     * key-satelliteId field-pkgFlag value-bPkgJson
-     */
-    public static final String HASH_SMC_TELEMETRY_BPACKAGE_SATELLITEID_PKGFLAG_BPKG = "SMC:TELEMETRY:BPACKAGE:SATELLITEID:%s";
-
-    /**
      * key-satelliteId field-pkgCode(paramCode.substring(0,2)) value-bParamsJson
      */
     public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
@@ -53,34 +40,10 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR = "SMC:TELEMETRY:BTHERMISTOR";
 
     /**
-     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-     */
-    public static final String HASH_SMC_TELEMETRY_BSATELLITE = "SMC:TELEMETRY:BSATELLITE";
-
-    /**
-     * 自定义遥测参数缓存
-     * field-satelliteId value-customizedParams
-     */
-    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPARAMS = "SMC:TELEMETRY:CUSTOMIZED_PARAMS";
-
-    /**
-     * 自定义遥测包缓存
-     * field-satelliteId value-customizedParams
-     */
-    public static final String HASH_SMC_TELEMETRY_CUSTOMIZEDPACKAGE = "SMC:TELEMETRY:CUSTOMIZED_PACKAGE";
-
-    /**
      * 圈次遥测帧缓存
      * %s为圈次id
      */
     public static final String LIST_SMC_TELEMETRY_PLAN_FRAMEDATA = "SMC:TELEMETRY:PLAN:FRAMEDATA:%s";
-
-    /**
-     * 圈次初始化星时
-     * key-圈次id
-     * value-圈次初始化星时
-     */
-    public static final String HASH_SMC_TELEMETRY_PLAN_INITSATTIME = "SMC:TELEMETRY:PLAN:INITSATTIME";
 
     /**
      * 离指定时间最近的两行数
@@ -88,20 +51,6 @@ public class RedisGlobalConstant {
      * value-TLE
      */
     public static final String HASH_SMC_TELEMETRY_TLE_CACHE = "SMC:TELEMETRY:TLE:CACHE";
-
-    /**
-     * 近期解析遥测包星时
-     * %s-pkgId
-     * key-包星时
-     * value-星时重复计数
-     */
-    public static final String HASH_SMC_TELEMETRY_PKG_SATTIME = "SMC:TELEMETRY:PKG:INITSATTIME:%s";
-
-
-    public static String STRING_SMC_SATELLITE_UP_STATUS = "SMC:SATELLITE:UP_STATUS:%s";
-
-
-
     /* ================== sat-information模块Redis Keys ======================= */
 
     /**
@@ -380,12 +329,16 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION = "SMC:INSTRUCTION:INSTRUCTIONID:BINSTRUCTION";
 
-
     /**
      * key:code  val:遥测参数
      * 指令规则对应的表达式
      */
     public static String HASH_SMC_INSTRUCTION_PARAM = "SMC:INSTRUCTION:PARAM";
+
+    /**
+     * 指令上行状态
+     */
+    public static String STRING_SMC_SATELLITE_UP_STATUS = "SMC:SATELLITE:UP_STATUS:%s";
 
     /* ====================sat-task======================= */
 
@@ -469,6 +422,22 @@ public class RedisGlobalConstant {
      * 参数缓存
      */
     public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
+
+
+    /**
+     * 数据存储
+     */
+    public static final String STRING_AIT_DATA_STORAGE = "SMC:AIT:DATA_STORAGE";
+
+    /**
+     * 消息接收
+     */
+    public static final String STRING_AIT_MESSAGE_RECEIVE = "SMC:AIT:MESSAGE_RECEIVE";
+
+    /**
+     * 消息发送
+     */
+    public static final String STRING_AIT_MESSAGE_SEND = "SMC:AIT:MESSAGE_SEND";
 
 
     /*

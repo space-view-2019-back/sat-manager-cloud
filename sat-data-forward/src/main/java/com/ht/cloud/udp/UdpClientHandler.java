@@ -85,13 +85,14 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
                 catalogNumber = hexData.substring(0, 4 * 2);
         NettyTcpServer server = CacheUtil.getServerMap().get(catalogNumber);
         if (ObjectUtil.isNotEmpty(server)) {
-            if (StrUtil.isNotEmpty(udpConfig.getFrameUrl())) {
-                Map<String, Object> paramMap = new HashMap<>();
-                paramMap.put("satelliteId", server.getTcpConfig().getSatelliteId());
-                paramMap.put("packageHexList", packageData);
-                String paramData = HttpUtil.requestByGateway(udpConfig.getFrameUrl(), paramMap);
-                server.writeMsg(paramData);
-            }
+//            if (StrUtil.isNotEmpty(udpConfig.getFrameUrl())) {
+//                Map<String, Object> paramMap = new HashMap<>();
+//                paramMap.put("satelliteId", server.getTcpConfig().getSatelliteId());
+//                paramMap.put("packageHexList", packageData);
+//                String paramData = HttpUtil.requestByGateway(udpConfig.getFrameUrl(), paramMap);
+//                server.writeMsg(paramData);
+//            }
+            server.writeMsg(packageData);
         } else {
             log.info("{} 未匹配到TCP服务端 {}", catalogNumber, CacheUtil.getServerMap().keySet());
         }

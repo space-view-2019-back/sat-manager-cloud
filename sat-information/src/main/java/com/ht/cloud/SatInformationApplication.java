@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication
-@EnableScheduling
+//@EnableScheduling
 public class SatInformationApplication {
     public static void main(String[] args) {
         SpringApplication.run(SatInformationApplication.class, args);

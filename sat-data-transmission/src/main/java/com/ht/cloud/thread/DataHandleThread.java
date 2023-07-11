@@ -1,21 +1,16 @@
 package com.ht.cloud.thread;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DatePattern;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
-import cn.hutool.extra.ssh.JschUtil;
 import cn.hutool.extra.ssh.Sftp;
-import cn.hutool.http.HttpRequest;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.FramePlayBackConfig;
+import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -27,13 +22,10 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
-import com.jcraft.jsch.Session;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -152,7 +144,7 @@ public class DataHandleThread extends Thread {
         boolean isPackHandly = CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE.getType()) != null;
 
         BDataTransmissionTask dataTransmissionTask = ServiceUtil.serviceUtil.dataTransmissionTaskService.getById(taskId);
-        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask,satellite,FileUtil.ls(channelDatPath));
+        ServiceUtil.serviceUtil.taskDataService.pushChannelDat(dataTransmissionTask, satellite, FileUtil.ls(channelDatPath));
 
         for (File channeDatFile : FileUtil.ls(channelDatPath)) {
             if (channeDatFile.isFile()) {
@@ -253,17 +245,17 @@ public class DataHandleThread extends Thread {
     }
 
     private void pushAis(File channeDatFile, String aisFileName) {
-        long limitLength = 1024*100;
-        if(channeDatFile.length() < limitLength) {
+        long limitLength = 1024 * 100;
+        if (channeDatFile.length() < limitLength) {
             log.error("{} 数据小于 {} Kb ,暂不推送至【瓯海星】", aisFileName, limitLength / 1024);
             return;
         }
-        CachedThreadPoolSingleton.getInstance().execute(()->{
-            log.info("{} 推送至【瓯海星】",aisFileName);
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            log.info("{} 推送至【瓯海星】", aisFileName);
             BFtpConfig ftpConfig = ServiceUtil.serviceUtil.ftpConfigService.lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
-            if(ObjectUtil.isNotNull(ftpConfig)){
+            if (ObjectUtil.isNotNull(ftpConfig)) {
                 Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-                ftp.put(channeDatFile.getPath(),ftpConfig.getUploadPath()+"/"+aisFileName, new SftpMonitor(channeDatFile.length(),aisFileName), Sftp.Mode.APPEND);
+                ftp.put(channeDatFile.getPath(), ftpConfig.getUploadPath() + "/" + aisFileName, new SftpMonitor(channeDatFile.length(), aisFileName), Sftp.Mode.APPEND);
                 channeDatFile.delete();
                 ftp.close();
             }
@@ -273,23 +265,29 @@ public class DataHandleThread extends Thread {
     /**
      * 提取Can中遥测帧
      */
-    public List<String> extractCanTelemetryFrame(File canFile) {
-        List<String> telemetryFrameList = new ArrayList<>();
-        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
-        String regex = "(03C000000000C01ACFFC1D)(.{2314})(03C0000049)(.{22})";
-        Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
-        while (frameMatcher.find()) {
-            String frameDataTemp = frameMatcher.group();
-            StringBuilder builder = new StringBuilder();
-            StrUtil.splitByFixLength(frameDataTemp, 32).forEach(temp -> {
-                builder.append(temp, 10, 24);
-            });
-            Matcher telemetryFrameMatcher = RegexUtil.getMatcher("1ACFFC1D\\w{1016}", builder.toString());
-            if (telemetryFrameMatcher.find()) {
-                telemetryFrameList.add(telemetryFrameMatcher.group());
+    private List<String> extractCanTelemetryFrame(BSatellite satellite, File canDataFile) throws Exception {
+        BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(canDataFile));
+        byte[] buf = new byte[16];
+        List<String> frames = new ArrayList<>();
+        StringBuilder frameData = new StringBuilder();
+        String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
+        while (posBIS.read(buf) != -1) {
+            String temp = HexUtil.bytesToHex(buf);
+            if (temp.startsWith("03C0000000")||
+                    temp.startsWith("83C0000000")) {
+                frameData = new StringBuilder();
+            }
+            frameData.append(StrUtil.subWithLength(temp, 10, 14));
+            if (temp.startsWith("03C0000049")
+                    || temp.startsWith("83C0000049")) {
+                Matcher matcher = RegexUtil.getMatcher(regex, frameData.toString());
+                if (matcher.find()) {
+                    frames.add(matcher.group());
+                }
             }
         }
-        return telemetryFrameList;
+        posBIS.close();
+        return frames;
     }
 
     /**
@@ -326,10 +324,15 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.WAITING);
         File canFile = new File(canPath);
 
-        /* 遥测帧提取 */
-        List<String> telemetryFrames = this.extractCanTelemetryFrame(canFile);
-        /* 遥测dat文件写入 */
-        this.generateCanTelemetryFrameFile(canTelemetryFrameFile, telemetryFrames);
+        try{
+            /* 遥测帧提取 */
+            List<String> telemetryFrames = this.extractCanTelemetryFrame(satellite,canFile);
+            /* 遥测dat文件写入 */
+            this.generateCanTelemetryFrameFile(canTelemetryFrameFile, telemetryFrames);
+        }catch (Exception e){
+            log.info("遥测帧提取失败>>",e);
+        }
+
         boolean needUploadCanDataToObs = true, needPlayBackCanData = true;
         String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), canTelemetryFrameFile.getName());
         String configInfo = null;
@@ -355,14 +358,14 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLING);
         if (needPlayBackCanData) {
             /* 调用数据解析功能,按文件回放*/
-            FramePlayBackConfig config = new FramePlayBackConfig();
-            TelemetryParseConfig parseConfig = new TelemetryParseConfig(dataTransmissionTask.getId(), dataTransmissionTask.getActualStartTime(),
-                    true, false, false, true);
-            config.setSatelliteId(satellite.getId());
-            config.setFilePath(canTelemetryFrameFile.getPath());
-            config.setParseConfig(parseConfig);
-            config.setInterval(30);
-            config.setRemoveSourceFile(true);
+            TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                    dataTransmissionTask.getId(),
+                    dataTransmissionTask.getActualStartTime(),
+                    TelemetryParseConfig.DataTypeEnum.CAN);
+            FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
+                    satellite.getId(),
+                    canTelemetryFrameFile.getPath(), true,
+                    30, parseConfig);
             ServiceUtil.serviceUtil.satTelemetryFeignService.playBackByDat(config);
         }
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
