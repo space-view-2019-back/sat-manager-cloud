@@ -86,6 +86,7 @@ public class RunAtStart implements ApplicationRunner {
         if (CollectionUtil.isNotEmpty(handleQueueMap)) {
             handleQueueMap.values().forEach(queueVal -> {
                 DataHandleInfo handleInfo = JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class);
+                log.info("系统初始化添加》》》》");
                 ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(handleInfo.getHandleConfig().getSatelliteId()).execute(new DataHandleThread(JacksonUtil.parseObject(queueVal.toString(), DataHandleInfo.class)));
             });
         }
@@ -133,6 +134,7 @@ public class RunAtStart implements ApplicationRunner {
             if (CollectionUtil.isNotEmpty(querySatList)) {
                 BSatellite satInfo = querySatList.get(0);
                 try {
+                    log.info("开始解析==》》!!!!!!{}",datName);
                     generateDataTask(needAnalysis, satInfo, obsObject, datName);
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
