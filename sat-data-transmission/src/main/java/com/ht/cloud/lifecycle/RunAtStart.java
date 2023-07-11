@@ -104,7 +104,7 @@ public class RunAtStart implements ApplicationRunner {
         for (ObsObject obsObject : obsObjList) {
             // [0] 卫星名称 [1] 文件名
             String[] obsObjInfo = obsObject.getObjectKey().split("/");
-            if (obsObjInfo.length < 2) {
+            if (obsObjInfo.length != 2) {
                 continue;
             }
             boolean needAnalysis = true;
@@ -233,4 +233,5 @@ public class RunAtStart implements ApplicationRunner {
             log.error(e.getMessage(), e);
         }
     }
+
 }
