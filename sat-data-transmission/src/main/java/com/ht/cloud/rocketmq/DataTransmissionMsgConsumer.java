@@ -131,10 +131,17 @@ public class DataTransmissionMsgConsumer {
                 if (ObjectUtil.isNull(msg)) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
+                String data = new String(msg.getBody());
                 /* 处理数传消息 */
-                List<DataTransmissionMessageBO> messageBOList = JacksonUtil.jsonToList(new String(msg.getBody()), DataTransmissionMessageBO.class);
+                List<DataTransmissionMessageBO> messageBOList = JacksonUtil.jsonToList(data, DataTransmissionMessageBO.class);
                 for (DataTransmissionMessageBO messageBO : messageBOList) {
-                    handleMessage(messageBO);
+                    try{
+                        log.info("MQ日志==》》{}",data);
+                        handleMessage(messageBO);
+                    }catch (Exception e){
+                        log.error("处理异常",e);
+                    }
+
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;
