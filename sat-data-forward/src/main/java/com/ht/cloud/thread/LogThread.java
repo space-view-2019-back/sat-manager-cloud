@@ -27,6 +27,7 @@ public class LogThread extends Thread {
         super();
         this.logPath = logPath + File.separator + String.format("udp_log_%s.txt",LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.CHINESE_DATE_TIME_PATTERN));
         log.info("创建日志 {} ",this.logPath);
+        FileUtil.newFile(logPath);
     }
 
     @Override
