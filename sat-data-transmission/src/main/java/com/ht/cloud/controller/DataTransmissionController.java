@@ -216,6 +216,7 @@ public class DataTransmissionController {
         if (redisService.hasKey(reidsKey)) {
             return CommonResponse.success("正在处理");
         }
+        log.info("手动处理》》》》");
         ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(handleConfig.getSatelliteId()).execute(new DataHandleThread(new DataHandleInfo(taskData, reidsKey,taskTypeEnum, handleConfig)));
         return CommonResponse.success();
     }
@@ -343,6 +344,7 @@ public class DataTransmissionController {
         DataHandleInfo  handleInfo = new DataHandleInfo(taskData, reidsKey,TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE, handleDto);
         handleInfo.setChannelDatPath(channelDatPath);
         handleInfo.setStationId(dataTransmissionTaskService.getById(taskData.getTaskId()).getStationId());
+        log.info("手动处理渠道dat》》》》");
         ServiceUtil.serviceUtil.newSingleThreadPoolMap.get(satellite.getId()).execute(new DataHandleThread(handleInfo));
         return CommonResponse.success();
     }
