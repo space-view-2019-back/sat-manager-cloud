@@ -217,8 +217,6 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                     currentPlan.setReceiveStationId(receiveStation.getId());
                     currentPlan.setSendStationId(receiveStation.getId());
                 }
-                currentPlan.setReceiveStationId(1455334583992115202L);
-                currentPlan.setSendStationId(1455334583992115202L);
                 String enName = satellite.getEnName().toUpperCase();
                 currentPlan.setCode(enName + "_" + DateUtil.format(now, "yyMMddHHmm"));
                 currentPlan.setUpdateTime(now);
