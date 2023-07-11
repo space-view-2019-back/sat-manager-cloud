@@ -64,9 +64,9 @@ public abstract class BaseProvider {
     
     public void loadProviderConfig(BProvider provider) {
         this.provider = provider;
-
         //无需地面站封装，源数据格式
-        if(TcpDataTypeEnum.SOURCE.equals(providerTcp.getDataType())){
+        if(TcpDataTypeEnum.SOURCE.equals(providerTcp.getDataType())
+                || (TcpDataTypeEnum.QXSJ.equals(providerTcp.getDataType()))){
             isSourceData = true;
             if(StrUtil.isNotBlank(providerTcp.getDataHandle())){
                 String[] handleInfo=  providerTcp.getDataHandle().split("_");
