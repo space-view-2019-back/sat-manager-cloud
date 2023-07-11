@@ -79,20 +79,20 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.clearLinkStatus();
         this.runNettyClientFactory();
-        this.runNettyServerFactory();
-        this.runWebSocketServerFactory();
-        handleTransData();
+//        this.runNettyServerFactory();
+//        this.runWebSocketServerFactory();
+//        handleTransData();
         ServiceUtil.instance.initDataReceiveDelay();
-        satelliteList = satelliteService.lambdaQuery().list();
-        /*定时每秒扫描地面站状态*/
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            while (true) {
-                for (BSatellite satellite : satelliteList) {
-                    validateStation(satellite);
-                }
-                ThreadUtil.safeSleep(1000);
-            }
-        });
+//        satelliteList = satelliteService.lambdaQuery().list();
+//        /*定时每秒扫描地面站状态*/
+//        CachedThreadPoolSingleton.getInstance().execute(() -> {
+//            while (true) {
+//                for (BSatellite satellite : satelliteList) {
+//                    validateStation(satellite);
+//                }
+//                ThreadUtil.safeSleep(1000);
+//            }
+//        });
     }
 
     /**

@@ -59,10 +59,12 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
                     satelliteSet,
                     client.getProviderTcp().getType().getDesc(), cause.getMessage());
             log.info("Throwable  ==>>>　　{}", JacksonUtil.toJsonString(cause));
+
             if (!client.getProviderTcp().getIsServer()) {
                 ctx.disconnect();
             }
         } catch (Exception e) {
+            cause.printStackTrace();
             log.error("disconnect error", e);
         }
     }

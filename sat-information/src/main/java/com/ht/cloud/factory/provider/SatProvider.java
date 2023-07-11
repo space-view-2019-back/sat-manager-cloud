@@ -8,10 +8,7 @@ import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.entity.BProviderFrameConfig;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.InformationSubTypeEnum;
-import com.ht.cloud.enums.InformationTypeEnum;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.enums.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
@@ -312,6 +309,12 @@ public class SatProvider extends BaseProvider {
     @Override
     public void parseDataContent(String headData, NettyMessage msg, String hexData) {
         if (getIsSourceData()) {
+            if(TcpDataTypeEnum.QXSJ.equals(providerTcp.getDataType())){
+                //数据源长度
+                Integer dataLength = Integer.valueOf(hexData.substring(0,4));
+                msg.setTelemetryData(hexData.substring(4,4+dataLength));
+                return;
+            }
             String receiveData = headData + hexData;
             if (ProviderTcpTypeEnum.RECEIVE_DATA_TRANS.equals(providerTcp.getType())) {
                 msg.setTransDatas(Arrays.asList(DataTransmissionMessageBO.makeFrame(receiveData, LocalDateTime.now())));

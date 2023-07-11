@@ -17,7 +17,8 @@ public enum TcpDataTypeEnum {
     SOURCE(1, "直连"),
     SOURCE_SECRECY(2, "直连-加密"),
     STATION(3, "运营商协议"),
-    STATION_SECRECY(4, "运营商协议-加密");
+    STATION_SECRECY(4, "运营商协议-加密"),
+    QXSJ(5, "千星自定义 1ACFFC1D_数据长度_数据包装"),;
 
     @EnumValue
     @JsonValue
