@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.extra.servlet.ServletUtil;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.enums.InstructionStatusEnum;
@@ -15,6 +16,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -39,6 +41,8 @@ import com.ht.cloud.vo.DataTransSummary;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+
+import javax.servlet.http.HttpServletRequest;
 
 @RestController
 @Slf4j
@@ -68,7 +72,10 @@ public class DataTransmissionController {
     private String CODE_INFO_FMT = "##### %s: ";
 
     @RequestMapping(value = "/end/notify", method = RequestMethod.POST)
-    public CommonResponse<Object> notifyDataTransmissionTaskEnd(Long dataTransmissionId,Boolean stopInsQueue) {
+    public CommonResponse<Object> notifyDataTransmissionTaskEnd(@RequestParam(value = "dataTransmissionId",required = false) Long dataTransmissionId,
+                                                                @RequestParam(value = "sendId",required = false) Long sendId,
+                                                                @RequestParam(value = "stopInsQueue",required = false) Boolean stopInsQueue, HttpServletRequest request) {
+        log.info("IP来源： {} 接收通知，数传#{}结束，开始生成钉钉推送信息...是否暂停队列 {}",ServletUtil.getClientIP(request,null),sendId,dataTransmissionId,stopInsQueue);
         BDataTransmissionTask dbData = dataTransmissionTaskService.getById(dataTransmissionId);
         if (null == dbData) {
             return CommonResponse.error("dataTransmissionId 错误");
@@ -86,7 +93,6 @@ public class DataTransmissionController {
                 redisService.del(notifyKey);
             }
         }
-        log.info("接收通知，数传#{}结束，开始生成钉钉推送信息...", dataTransmissionId);
         String staName = "未知";
         BStation sta = stationService.getById(dbData.getStationId());
         if (null != sta) {
