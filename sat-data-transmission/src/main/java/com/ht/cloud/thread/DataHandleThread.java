@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.extra.ssh.Sftp;
@@ -120,8 +121,9 @@ public class DataHandleThread extends Thread {
         if (Boolean.valueOf(CommonUtil.getOptionVal(handleInfos, TaskDataSubTypeEnum.DATA_TRANSMISSION_NOTIFY))) {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                log.info("{}分包完成，调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),fTaskId);
-                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(fTaskId);
+                Long sendId = IdUtil.getSnowflakeNextId();
+                log.info("{}分包完成，{}调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),sendId,fTaskId);
+                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(sendId,fTaskId);
             });
         }
 

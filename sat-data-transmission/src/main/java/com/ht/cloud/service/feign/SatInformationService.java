@@ -13,6 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface SatInformationService {
 
     @PostMapping("/dataTransmission/end/notify")
-    public void dataTransmissionEndNotify(@RequestParam("dataTransmissionId") Long dataTransmissionId);
+    public void dataTransmissionEndNotify(@RequestParam("sendId") Long sendId,@RequestParam("dataTransmissionId") Long dataTransmissionId);
     
 }
