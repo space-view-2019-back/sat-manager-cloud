@@ -260,7 +260,8 @@ public class TelemetryFrameController {
         try {
             byte[] bytes = FileUtil.readBytes(config.getFilePath());
             config.setHexData(HexUtil.bytesToHex(bytes));
-            if (config.getRemoveSourceFile()) {
+            if (ObjectUtil.isNotNull(config.getRemoveSourceFile())
+                    && config.getRemoveSourceFile()) {
                 FileUtil.del(config.getFilePath());
             }
             return telemetryFrameController.playBackByString(config);
