@@ -10,6 +10,7 @@ import com.ht.cloud.dataHandler.datatransmission.FrameQualityLogFactory;
 import com.ht.cloud.dataHandler.datatransmission.RetransmitCenter;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.exception.FrameException;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
@@ -170,8 +171,11 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
         try{
             DataTransmissionFrame currentFrame = new DataTransmissionFrame(this.satelliteId, buf, this.parseConfig);
             this.handleFrame(currentFrame);
+        }catch (FrameException e){
+            log.error( e.getMessage());
         }catch (Exception e){
-            log.error(e.getMessage(),e);
+            e.printStackTrace();
+            log.error("提取错误",e);
         }
     }
 
