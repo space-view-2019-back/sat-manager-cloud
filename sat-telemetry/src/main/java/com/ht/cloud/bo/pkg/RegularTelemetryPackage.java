@@ -298,6 +298,9 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             /* 设置遗留包星时为上一帧星时 */
             DelayFlagEnum delayFlag = leftPackage.getDelayFlag();
             LocalDateTime satelliteTime = CacheService.getSatelliteTime(this.satelliteId, delayFlag);
+            if (satelliteTime == null) {
+                return;
+            }
             /* 设置遗留包插入时间为上一帧插入时间 */
             LocalDateTime frameInsertTime = leftPackage.getInsertTime();
             /* 设置包时间配置配置 */
