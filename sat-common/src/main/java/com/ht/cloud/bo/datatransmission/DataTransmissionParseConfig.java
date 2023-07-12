@@ -1,10 +1,12 @@
 package com.ht.cloud.bo.datatransmission;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 
 import java.io.*;
@@ -158,8 +160,13 @@ public class DataTransmissionParseConfig {
      * @parma frame 数传帧数据
      */
     public String getAddress(byte[] frame) {
-        DataTransmissionFrameField channelField = typeFieldsMap.get(DataTransmissionFieldTypeEnum.RETRANSMIT_ADDRESS).get(0);
-        return getContentAsHex(frame, channelField);
+        //XMU 没有回放地址
+        List<DataTransmissionFrameField> frameFields =  typeFieldsMap.get(DataTransmissionFieldTypeEnum.RETRANSMIT_ADDRESS);
+        if(CollectionUtil.isNotEmpty(frameFields)){
+            DataTransmissionFrameField channelField = frameFields.get(0);
+            return getContentAsHex(frame, channelField);
+        }
+        return StrUtil.EMPTY;
     }
 
     /**
