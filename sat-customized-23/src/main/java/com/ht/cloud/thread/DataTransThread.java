@@ -839,7 +839,6 @@ public class DataTransThread extends Thread {
         fileHistory.setInsertTime(LocalDateTime.now());
         fileHistory.setStatus(3);
         fileHistory.setType(ftpConfig.getType());
-        fileHistory.setSatelliteCatlogNum(ftpConfig.getSatelliteCatlogNum());
         log.info("文件#{}下载完成", copyPath);
         return fileHistory;
     }

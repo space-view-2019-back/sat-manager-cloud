@@ -155,7 +155,6 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                                         log.info("文件{}更新完成，等待下载", fileVo.getFileName());
                                         return true;
                                     }).collect(Collectors.toList());
-                            List<BFileHistory> saveFile = new ArrayList<>();
                             for (FileVo fileVo : saveFileList) {
                                 redisService.hSet(fileTimeKey, key, fileVo.getUpdateTime());
                                 if(!FileUtil.exist(ftpConfig.getDownloadPath())){
