@@ -280,12 +280,11 @@ public class TelemetryFrameController {
         if (!result.getStatus()) {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
-
         config.setFilePath(tempPath);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFrameController.playbackByDat(config);
         });
-        return CommonResponse.success();
+        return CommonResponse.success("开始回放》》"+obsFilePath);
     }
 
     /**

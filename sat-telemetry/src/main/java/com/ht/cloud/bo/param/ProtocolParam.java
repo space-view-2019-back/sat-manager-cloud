@@ -146,9 +146,9 @@ public class ProtocolParam {
             /* 不存在解析缓存，开始解析 */
             Double rawValueDetail, paramValue;
             String paramValueDetail;
-            log.info("参数{}未命中，源码值类型{}，解析方式为{}",
-                    this.param.getParaCode() + "_" + this.param.getParaName(),
-                    this.param.getRawValueType(), this.param.getProcId());
+//            log.info("参数{}未命中，源码值类型{}，解析方式为{}",
+//                    this.param.getParaCode() + "_" + this.param.getParaName(),
+//                    this.param.getRawValueType(), this.param.getProcId());
             // 将源码值与掩码值相与
             String rawValueHex = ProtocolParam.extractMaskedRawValueBin(
                     HexUtil.hex2Bin(unmaskedRawValueHex),
