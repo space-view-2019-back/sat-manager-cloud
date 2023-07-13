@@ -241,6 +241,11 @@ public class BSatellite implements Serializable {
      */
     private FrameTypeEnum frameType;
 
+    /**
+     * 排序 越小越在前
+     */
+    private Integer sort;
+
 
     /*====================自定义参数=========================*/
 

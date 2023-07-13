@@ -90,6 +90,7 @@ public class UserCacheParam implements Serializable, Cloneable {
         userCacheParam.setProcDesc(param.getProcDesc());
         userCacheParam.setSatelliteId(param.getSatelliteId());
         userCacheParam.setCustomized(ObjectUtil.isNotNull(param.getCustomizedParam()));
+        userCacheParam.setType(1);
         return  userCacheParam;
     }
 
