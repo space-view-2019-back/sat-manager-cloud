@@ -1080,7 +1080,7 @@ public class UserController {
         List<BSatellite> satellites = this.satelliteService
                 .lambdaQuery()
                 .in(BSatellite::getId, satelliteIds)
-                .orderByAsc(BSatellite::getConstellationId, BSatellite::getId)
+                .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
                 .list();
 
         satellites.forEach(satellite -> {
@@ -1155,7 +1155,7 @@ public class UserController {
         /* 获取用户拥有的参数权限 */
         SUser user = getUserDetail(request).getInfo();
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
-        Map<Long, Map<String, Object>> result = new HashMap<>();
+        LinkedHashMap<Long, Map<String, Object>> result = new LinkedHashMap<>();
         List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
         if(CollectionUtil.isEmpty(userSatList)
             ||  (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))){
@@ -1192,6 +1192,7 @@ public class UserController {
             }
             result.put(satId, sortResultMap);
         });
+
         if(isQueryGroup){
             List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(),userSatList);
             if(CollectionUtil.isNotEmpty(paramList)){
@@ -1203,6 +1204,43 @@ public class UserController {
                     result.get(item.getSatelliteId()).put(packageInfo,subscribeParamGroup.get(item.getId()));
                 });
             }
+        }
+        return CommonResponse.success(result);
+    }
+
+
+    /**
+     * 检索卫星下与参数代号和参数名称匹配的参数
+     * @param satelliteId
+     * @param paramInfo
+     * @return
+     */
+    @PostMapping(value = "/queryAuthedParamInfo")
+    public CommonResponse<?> queryAuthedParamInfo(@RequestParam("satelliteId")  Long satelliteId,
+                                                  @RequestParam("paramInfo") String paramInfo) {
+        /* 获取用户拥有的参数权限 */
+        SUser user = StpUtil.getUserInfo(StpUtil.getLoginId());
+        /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
+        List<UserCacheParam> result = new ArrayList<>();
+        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
+        if(CollectionUtil.isEmpty(userSatList)
+                ||  (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))){
+            return CommonResponse.error("用户不存在已授权参数！");
+        }
+        TimeInterval timeInterval = cn.hutool.core.date.DateUtil.timer();
+        String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satelliteId);
+        Object redisObj = redisService.get(redisKey);
+        log.info("{} 卫星参数获取耗时==》》》{}",redisKey,timeInterval.intervalMs());
+        if(ObjectUtil.isNotEmpty(redisObj)){
+            UserCacheSatellite userCacheSatellite =  JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
+            userCacheSatellite.getCachePackageList().forEach(pkg->{
+                pkg.getCacheParamList().forEach(param->{
+                    if(param.getParaCode().indexOf(paramInfo) >-1
+                            || param.getParaName().indexOf(paramInfo) >-1){
+                        result.add(param);
+                    }
+                });
+            });
         }
         return CommonResponse.success(result);
     }

@@ -407,7 +407,7 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         /* 正常参数 */
         if (CollectionUtil.isNotEmpty(paramIds)) {
             Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
-            log.info("正常参数添加转换 耗时 {} ms",timeInterval.intervalMs());
+            log.info("参数缓存获取 耗时 {} ms",timeInterval.intervalMs());
             timeInterval.restart();
             paramIds.forEach(paramId -> {
                 BParam param = idBParamMap.get(paramId);
