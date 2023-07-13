@@ -674,7 +674,13 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         this.virtualChannelCodeNameMap.forEach((code, name) -> {
             virtualChannelQualityDetail[0] = virtualChannelQualityDetail[0].replace(code, name);
         });
-        double datFileQuality = BigDecimal.valueOf((this.frameQualityInfo.getRightCount() * 100.0) / this.frameQualityInfo.getTotalCount()).setScale(4, RoundingMode.HALF_DOWN).doubleValue();
+        double datFileQuality = 0.00;
+        try{
+            datFileQuality = BigDecimal.valueOf((this.frameQualityInfo.getRightCount() * 100.0) / this.frameQualityInfo.getTotalCount()).setScale(4, RoundingMode.HALF_DOWN).doubleValue();
+        }catch (Exception e){
+            e.printStackTrace();
+            log.error("请注意改包没有提取出虚拟信道的数据！！！！！！！！{}");
+        }
         ServiceUtil.serviceUtil.dataTransmissionTaskService.lambdaUpdate()
                 .eq(BDataTransmissionTask::getId, super.dataTransmissionTask.getId())
                 .set(BDataTransmissionTask::getDatFileQualityDetail, JacksonUtil.toJsonString(this.frameQualityInfo))

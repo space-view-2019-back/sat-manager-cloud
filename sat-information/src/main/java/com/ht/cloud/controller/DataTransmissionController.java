@@ -11,6 +11,7 @@ import cn.hutool.extra.servlet.ServletUtil;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,69 +94,70 @@ public class DataTransmissionController {
                 redisService.del(notifyKey);
             }
         }
-        String staName = "未知";
-        BStation sta = stationService.getById(dbData.getStationId());
-        if (null != sta) {
-            staName = sta.getName();
-        }
-        BSatellite sat = satelliteService.getById(dbData.getSatelliteId());
-
-        DEnumerate notifyCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransNotify"+dbData.getSatelliteId()).one();
-        Map<String,String>  notifyCodeMap =  JacksonUtil.parseObject(notifyCfg.getValue(),new TypeReference<HashMap<String,String>>(){});
-        List<String> notifyCodeList =  notifyCodeMap.keySet().stream().map(code->code).collect(Collectors.toList());
-        Collections.sort(notifyCodeList);
-        
-        DataTransSummary summary = JacksonUtil.parseObject(dbData.getDatFileQualityDetail(), DataTransSummary.class);
-        StringBuffer msgContent = new StringBuffer();
-        msgContent.append("圈次：  ").append(dataTransmissionId).append(LINE_CHANGE)
-                .append("开始时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualStartTime())?dbData.getActualStartTime():dbData.getScheduledStartTime())).append(LINE_CHANGE)
-                .append("结束时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualEndTime())?dbData.getActualEndTime():dbData.getScheduledEndTime())).append(LINE_CHANGE)
-                .append("接收地面站:  ").append(staName).append(LINE_CHANGE);
-        if(ObjectUtil.isNotEmpty(dbData.getDatFileSize())) {
-            msgContent.append("数据大小：  ").append(dbData.getDatFileSize() / 1024 / 1024).append("M").append(LINE_CHANGE);
-        }
-        msgContent.append("处理情况:  ").append(FileParseFlagEnum.getEnum(dbData.getDatFileParseFlag()).getDesc()).append(LINE_CHANGE);
-        if (summary.getTotalCount() > 0) {
-            msgContent.append("总帧数量:  ").append(summary.getTotalCount()).append(LINE_CHANGE)
-                    .append("正确帧数量:  ").append(summary.getRightCount()).append(LINE_CHANGE)
-                    .append("错误帧数量:  ").append(summary.getErrorCount()).append(LINE_CHANGE)
-                    .append("正确占比:  ").append(NumberUtil.percentage(summary.getRightCount(), summary.getTotalCount())).append(LINE_CHANGE);
-            StringBuffer codeBuf = new StringBuffer();
-            notifyCodeList.forEach(code->{
-                codeBuf.append("'"+code+"',");
-            });
-            String codeListStr =codeBuf.substring(0,codeBuf.length()-1);
-            List<DataTransFrameLog> frameSummaryFileList = dataTransmissionFrameLogService.queryFrameLogSummary(dataTransmissionId,codeListStr);
-            Map<String, List<DataTransFrameLog>> frameSummaryFileGroup = frameSummaryFileList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getFilePath));
-            for (String filePath : frameSummaryFileGroup.keySet()) {
-                int index = filePath.lastIndexOf("\\");
-                if (index == -1) {
-                    index = filePath.lastIndexOf("/");
-                }
-                String fileName = filePath.substring(index + 1);
-                msgContent.append("_________________________").append(LINE_CHANGE).append("###### ").append(fileName).append("  ").append("连续性情况:").append(LINE_CHANGE);
-                List<DataTransFrameLog> frameSummaryList = frameSummaryFileGroup.get(filePath);
-                if (CollectionUtil.isEmpty(frameSummaryList)) {
-                    notifyCodeList.forEach(code->{
-                        msgContent.append(String.format(CODE_INFO_FMT, notifyCodeMap.get(code))).append("当圈未包含").append(LINE_CHANGE);
-                    });
-                } else {
-                    Map<String, List<DataTransFrameLog>> frameSummaryGroup = frameSummaryList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getCode));
-                    notifyCodeList.forEach(code->{
-                        String codeMsg = String.format(CODE_INFO_FMT, notifyCodeMap.get(code));
-                        appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, code, codeMsg);
-                    });
-                }
+        CachedThreadPoolSingleton.getInstance().execute(()->{
+            String staName = "未知";
+            BStation sta = stationService.getById(dbData.getStationId());
+            if (null != sta) {
+                staName = sta.getName();
             }
-        } else {
-            msgContent.append("##### 当圈未含数传帧").append(LINE_CHANGE);
-        }
-        /* 发送遥测参数接收开始消息到钉钉 */
-        String title = sat.getCnName() + "【数传任务统计】";
-        title = MarkdownUtil.generateBoldContent(title);
-        DingTalkMessage dingMsg = new DingTalkMessage(dbData.getSatelliteId(), title, msgContent.toString(), DingTalkLogEnum.DATA_TRANS_SUMMARY.getValue());
-        ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
-        log.info("数传#{}，钉钉信息已生成...并推送至MQ", dataTransmissionId);
+            BSatellite sat = satelliteService.getById(dbData.getSatelliteId());
+            DEnumerate notifyCfg =  enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransNotify"+dbData.getSatelliteId()).one();
+            Map<String,String>  notifyCodeMap =  JacksonUtil.parseObject(notifyCfg.getValue(),new TypeReference<HashMap<String,String>>(){});
+            List<String> notifyCodeList =  notifyCodeMap.keySet().stream().map(code->code).collect(Collectors.toList());
+            Collections.sort(notifyCodeList);
+
+            DataTransSummary summary = JacksonUtil.parseObject(dbData.getDatFileQualityDetail(), DataTransSummary.class);
+            StringBuffer msgContent = new StringBuffer();
+            msgContent.append("圈次：  ").append(dataTransmissionId).append(LINE_CHANGE)
+                    .append("开始时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualStartTime())?dbData.getActualStartTime():dbData.getScheduledStartTime())).append(LINE_CHANGE)
+                    .append("结束时间:  ").append(DateUtil.formatByDefault(ObjectUtil.isNotEmpty(dbData.getActualEndTime())?dbData.getActualEndTime():dbData.getScheduledEndTime())).append(LINE_CHANGE)
+                    .append("接收地面站:  ").append(staName).append(LINE_CHANGE);
+            if(ObjectUtil.isNotEmpty(dbData.getDatFileSize())) {
+                msgContent.append("数据大小：  ").append(dbData.getDatFileSize() / 1024 / 1024).append("M").append(LINE_CHANGE);
+            }
+            msgContent.append("处理情况:  ").append(FileParseFlagEnum.getEnum(dbData.getDatFileParseFlag()).getDesc()).append(LINE_CHANGE);
+            if (summary.getTotalCount() > 0) {
+                msgContent.append("总帧数量:  ").append(summary.getTotalCount()).append(LINE_CHANGE)
+                        .append("正确帧数量:  ").append(summary.getRightCount()).append(LINE_CHANGE)
+                        .append("错误帧数量:  ").append(summary.getErrorCount()).append(LINE_CHANGE)
+                        .append("正确占比:  ").append(NumberUtil.percentage(summary.getRightCount(), summary.getTotalCount())).append(LINE_CHANGE);
+                StringBuffer codeBuf = new StringBuffer();
+                notifyCodeList.forEach(code->{
+                    codeBuf.append("'"+code+"',");
+                });
+                String codeListStr =codeBuf.substring(0,codeBuf.length()-1);
+                List<DataTransFrameLog> frameSummaryFileList = dataTransmissionFrameLogService.queryFrameLogSummary(dataTransmissionId,codeListStr);
+                Map<String, List<DataTransFrameLog>> frameSummaryFileGroup = frameSummaryFileList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getFilePath));
+                for (String filePath : frameSummaryFileGroup.keySet()) {
+                    int index = filePath.lastIndexOf("\\");
+                    if (index == -1) {
+                        index = filePath.lastIndexOf("/");
+                    }
+                    String fileName = filePath.substring(index + 1);
+                    msgContent.append("_________________________").append(LINE_CHANGE).append("###### ").append(fileName).append("  ").append("连续性情况:").append(LINE_CHANGE);
+                    List<DataTransFrameLog> frameSummaryList = frameSummaryFileGroup.get(filePath);
+                    if (CollectionUtil.isEmpty(frameSummaryList)) {
+                        notifyCodeList.forEach(code->{
+                            msgContent.append(String.format(CODE_INFO_FMT, notifyCodeMap.get(code))).append("当圈未包含").append(LINE_CHANGE);
+                        });
+                    } else {
+                        Map<String, List<DataTransFrameLog>> frameSummaryGroup = frameSummaryList.stream().collect(Collectors.groupingBy(DataTransFrameLog::getCode));
+                        notifyCodeList.forEach(code->{
+                            String codeMsg = String.format(CODE_INFO_FMT, notifyCodeMap.get(code));
+                            appendMessage(dataTransmissionId, frameSummaryGroup, filePath, msgContent, code, codeMsg);
+                        });
+                    }
+                }
+            } else {
+                msgContent.append("##### 当圈未含数传帧").append(LINE_CHANGE);
+            }
+            /* 发送遥测参数接收开始消息到钉钉 */
+            String title = sat.getCnName() + "【数传任务统计】";
+            title = MarkdownUtil.generateBoldContent(title);
+            DingTalkMessage dingMsg = new DingTalkMessage(dbData.getSatelliteId(), title, msgContent.toString(), DingTalkLogEnum.DATA_TRANS_SUMMARY.getValue());
+            ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dbData.getSatelliteId())), dingMsg);
+            log.info("数传#{}，钉钉信息已生成...并推送至MQ", dataTransmissionId);
+        });
         return CommonResponse.success();
     }
     
