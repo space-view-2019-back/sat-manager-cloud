@@ -13,6 +13,7 @@ import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.utils.ArrayUtil;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.ParamReportVO;
@@ -56,20 +57,21 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
         /* 参数归类 */
         // 根据参数id获取BParam对象
         List<BParam> params = new ArrayList<>();
-        if(ArrayUtil.isEmpty(paramIds)){
+        if(ArrayUtil.isNotEmpty(paramIds)){
             for ( Long paramId : paramIds){
                 BParam param = CacheService.getBParam(paramId);
                 if(ObjectUtil.isNotNull(param)){
                     params.add(param);
                 }else{
                     log.error("错误的参数ID {}",paramId);
-                    return new ArrayList<>();
                 }
             }
         }else{
             return new ArrayList<>();
         }
-
+        if(CollectionUtil.isEmpty(params)){
+            return new ArrayList<>();
+        }
 
         // 参数分包归类
         Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
@@ -117,17 +119,19 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
 
         // 根据参数id获取BParam对象
         List<BParam> params = new ArrayList<>();
-        if(ArrayUtil.isEmpty(paramIds)){
+        if(ArrayUtil.isNotEmpty(paramIds)){
             for ( Long paramId : paramIds){
                 BParam param = CacheService.getBParam(paramId);
                 if(ObjectUtil.isNotNull(param)){
                     params.add(param);
                 }else{
                     log.error("错误的参数ID {}",paramId);
-                    return new ArrayList<>();
                 }
             }
         }else{
+            return new ArrayList<>();
+        }
+        if(CollectionUtil.isEmpty(params)){
             return new ArrayList<>();
         }
 
