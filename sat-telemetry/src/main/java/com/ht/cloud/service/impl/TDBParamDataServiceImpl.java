@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BPackageData;
@@ -11,6 +12,8 @@ import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.utils.ArrayUtil;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.ParamReportVO;
@@ -53,9 +56,23 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds) {
         /* 参数归类 */
         // 根据参数id获取BParam对象
-        List<BParam> params = Arrays.stream(paramIds)
-                .map(CacheService::getBParam)
-                .collect(Collectors.toList());
+        List<BParam> params = new ArrayList<>();
+        if(ArrayUtil.isNotEmpty(paramIds)){
+            for ( Long paramId : paramIds){
+                BParam param = CacheService.getBParam(paramId);
+                if(ObjectUtil.isNotNull(param)){
+                    params.add(param);
+                }else{
+                    log.error("错误的参数ID {}",paramId);
+                }
+            }
+        }else{
+            return new ArrayList<>();
+        }
+        if(CollectionUtil.isEmpty(params)){
+            return new ArrayList<>();
+        }
+
         // 参数分包归类
         Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
@@ -99,10 +116,25 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                                              LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer(true);
         /* 参数归类 */
+
         // 根据参数id获取BParam对象
-        List<BParam> params = Arrays.stream(paramIds)
-                .map(CacheService::getBParam)
-                .collect(Collectors.toList());
+        List<BParam> params = new ArrayList<>();
+        if(ArrayUtil.isNotEmpty(paramIds)){
+            for ( Long paramId : paramIds){
+                BParam param = CacheService.getBParam(paramId);
+                if(ObjectUtil.isNotNull(param)){
+                    params.add(param);
+                }else{
+                    log.error("错误的参数ID {}",paramId);
+                }
+            }
+        }else{
+            return new ArrayList<>();
+        }
+        if(CollectionUtil.isEmpty(params)){
+            return new ArrayList<>();
+        }
+
         // 参数分包归类
         Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
