@@ -4,6 +4,7 @@ import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.service.*;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -15,6 +16,7 @@ import javax.annotation.PostConstruct;
  * @create: 2021-03-19
  **/
 
+@Order(1)
 @Component
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
@@ -22,9 +24,6 @@ public class ServiceUtil {
 
     @Autowired
     public IRedisService redisService;
-
-    @Autowired
-    public ICustomRedisService customRedisService;
 
     @Autowired
     public RocketMQTemplate rocketMQTemplate;
@@ -46,6 +45,18 @@ public class ServiceUtil {
 
     @Autowired
     private IBParamService paramService;
+
+    @Autowired
+    private IBCurveService curveService;
+
+    @Autowired
+    private IBCurvePointService curvePointService;
+
+    @Autowired
+    private IBThermistorService thermistorService;
+
+    @Autowired
+    private IBTemperatureService temperatureService;
 
     @Autowired
     private IBCustomizedPackageService customizedPackageService;
@@ -70,10 +81,6 @@ public class ServiceUtil {
         }
     }
 
-    public static ICustomRedisService getCustomRedisService() {
-        return ServiceUtil.util.customRedisService;
-    }
-
     public static IBSatelliteService getSatelliteService() {
         return ServiceUtil.util.satelliteService;
     }
@@ -84,6 +91,22 @@ public class ServiceUtil {
 
     public static IBParamService getParamService() {
         return ServiceUtil.util.paramService;
+    }
+
+    public static IBCurveService getCurveService() {
+        return ServiceUtil.util.curveService;
+    }
+
+    public static IBCurvePointService getCurvePointService() {
+        return ServiceUtil.util.curvePointService;
+    }
+
+    public static IBThermistorService getThermistorService() {
+        return ServiceUtil.util.thermistorService;
+    }
+
+    public static IBTemperatureService getTemperatureService() {
+        return ServiceUtil.util.temperatureService;
     }
 
     public static IBCustomizedPackageService getCustomizedPackageService() {

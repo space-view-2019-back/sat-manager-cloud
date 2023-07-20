@@ -12,7 +12,6 @@ import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.service.ITDBParamDataService;
-import com.ht.cloud.utils.ArrayUtil;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
@@ -22,7 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -54,22 +56,18 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
 
     @Override
     public List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds) {
-        /* 参数归类 */
         // 根据参数id获取BParam对象
         List<BParam> params = new ArrayList<>();
-        if(ArrayUtil.isNotEmpty(paramIds)){
-            for ( Long paramId : paramIds){
-                BParam param = CacheService.getBParam(paramId);
-                if(ObjectUtil.isNotNull(param)){
-                    params.add(param);
-                }else{
-                    log.error("错误的参数ID {}",paramId);
-                }
+        for (Long paramId : paramIds) {
+            BParam param = CacheService.getBParam(paramId);
+            if (ObjectUtil.isNotNull(param)) {
+                params.add(param);
+            } else {
+                log.error("错误的参数ID {}", paramId);
             }
-        }else{
-            return new ArrayList<>();
         }
-        if(CollectionUtil.isEmpty(params)){
+
+        if (CollectionUtil.isEmpty(params)) {
             return new ArrayList<>();
         }
 
@@ -114,24 +112,18 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
                                              TimeTypeEnum timeType, DelayFlagEnum delayFlag,
                                              LocalDateTime startTime, LocalDateTime endTime) {
-        TimeInterval timer = DateUtil.timer(true);
-        /* 参数归类 */
-
         // 根据参数id获取BParam对象
         List<BParam> params = new ArrayList<>();
-        if(ArrayUtil.isNotEmpty(paramIds)){
-            for ( Long paramId : paramIds){
-                BParam param = CacheService.getBParam(paramId);
-                if(ObjectUtil.isNotNull(param)){
-                    params.add(param);
-                }else{
-                    log.error("错误的参数ID {}",paramId);
-                }
+        for (Long paramId : paramIds) {
+            BParam param = CacheService.getBParam(paramId);
+            if (ObjectUtil.isNotNull(param)) {
+                params.add(param);
+            } else {
+                log.error("错误的参数ID {}", paramId);
             }
-        }else{
-            return new ArrayList<>();
         }
-        if(CollectionUtil.isEmpty(params)){
+
+        if (CollectionUtil.isEmpty(params)) {
             return new ArrayList<>();
         }
 

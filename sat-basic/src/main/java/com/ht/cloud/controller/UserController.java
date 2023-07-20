@@ -1201,13 +1201,15 @@ public class UserController {
                 userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item->{
                     String packageInfo = UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo();
                     ((List<String>)result.get(item.getSatelliteId()).get("packages")).add(packageInfo);
-                    result.get(item.getSatelliteId()).put(packageInfo,subscribeParamGroup.get(item.getId()));
+                    List<BParam> subParamList = subscribeParamGroup.get(item.getId());
+                    Collections.sort(subParamList, Comparator.comparing(BParam::getParaCode));
+                    result.get(item.getSatelliteId()).put(packageInfo,subParamList);
                 });
+
             }
         }
         return CommonResponse.success(result);
     }
-
 
     /**
      * 检索卫星下与参数代号和参数名称匹配的参数
