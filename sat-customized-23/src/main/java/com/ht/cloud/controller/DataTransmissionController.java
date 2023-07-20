@@ -343,7 +343,7 @@ public class DataTransmissionController {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hexToBytes(frame));
+                outputStream.write(HexUtil.hex2Bytes(frame));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -657,7 +657,7 @@ public class DataTransmissionController {
         }
         mdData.forEach(data -> {
             try {
-                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data), true);
+                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hex2Bytes(data), true);
             } catch (IOException e) {
                 e.printStackTrace();
             }

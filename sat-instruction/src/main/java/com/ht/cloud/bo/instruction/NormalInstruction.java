@@ -308,7 +308,7 @@ public class NormalInstruction extends BaseInstruction {
         String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, this.xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
-        crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
+        crc16CCITTFalse.update(HexUtil.hex2Bytes(encryptedData));
         String crc = StrUtil.padPre(crc16CCITTFalse.getHexValue().toUpperCase(), 4, '0');
         return StrUtil.concat(true, bootCode, addressCode, methodCode, encryptedData, crc);
     }

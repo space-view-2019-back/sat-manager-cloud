@@ -6,7 +6,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.dto.TaskDataHandleTypeDTO;
@@ -36,7 +35,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -167,7 +165,7 @@ public class DataTransmissionMsgConsumer {
 
         /* 正常帧处理 */
         String frame = messageBO.getFrame();
-        byte[] bytes = HexUtil.hexToBytes(frame);
+        byte[] bytes = HexUtil.hex2Bytes(frame);
         // 记录数传帧
         try {
             idOutputStreamMap.get(taskId).write(bytes);

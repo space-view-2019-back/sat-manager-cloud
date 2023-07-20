@@ -229,6 +229,35 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         return new String(binChars);
     }
 
+
+    private static final int[] HEX_DIGITS = new int['F' + 1];
+    ;
+
+    static {
+        for (int i = 0; i < 10; i++) {
+            HEX_DIGITS['0' + i] = i;
+        }
+        for (int i = 0; i < 6; i++) {
+            HEX_DIGITS['A' + i] = 10 + i;
+        }
+    }
+
+    /**
+     * hex To byte array byte[].（已优化）
+     */
+    public static byte[] hex2Bytes(String hexString) {
+        int length = hexString.length();
+        byte[] byteArray = new byte[length / 2];
+        for (int i = 0, j = 0; i < length; i += 2, j++) {
+            char highChar = hexString.charAt(i);
+            char lowChar = hexString.charAt(i + 1);
+            int highNibble = HEX_DIGITS[highChar] << 4;
+            int lowNibble = HEX_DIGITS[lowChar];
+            byteArray[j] = (byte) (highNibble | lowNibble);
+        }
+        return byteArray;
+    }
+
     /**
      * 2进制字符串转16进制字符串（已优化）
      */
@@ -398,25 +427,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             }
         }
         return buf.array();
-    }
-
-    /**
-     * hex To byte array byte[].
-     */
-    public static byte[] hexToBytes(String hexString) {
-        hexString = hexString.toLowerCase();
-        final byte[] byteArray = new byte[hexString.length() >> 1];
-        int index = 0;
-        for (int i = 0; i < hexString.length(); i++) {
-            if (index > hexString.length() - 1) {
-                return byteArray;
-            }
-            byte highDit = (byte) (Character.digit(hexString.charAt(index), 16) & 0xFF);
-            byte lowDit = (byte) (Character.digit(hexString.charAt(index + 1), 16) & 0xFF);
-            byteArray[i] = (byte) (highDit << 4 | lowDit);
-            index += 2;
-        }
-        return byteArray;
     }
 
     /**

@@ -120,7 +120,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
             /* 判断是否遥测帧数据 */
             String telemetryRegex = "1ACFFC1D44C1(.*)";
             Matcher matcher = RegexUtil.getMatcher(telemetryRegex, frame);
-            byte[] frameByte = HexUtil.hexToBytes(frame);
+            byte[] frameByte = HexUtil.hex2Bytes(frame);
             if (matcher.find()) {
                 if (!CacheUtil.getTelemetryReceivingStatus(satelliteId)) {
                     /* 设置随路遥测接收状态为正在接收 */
