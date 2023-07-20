@@ -197,10 +197,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                             this.satelliteTime, this.insertTime, SaveDataSource.TD_ENGINE);
 
                     if (paramData != null) {
-                        if (this.delayFlag == DelayFlagEnum.REALTIME) {
-                            // 仅缓存实遥数据
-                            CacheService.cacheParamData(paramId, paramData);
-                        }
+                        CacheService.cacheParamData(paramId, delayFlag, paramData);
                         paramDataList.add(paramData);
                     }
                 } catch (Exception e) {
@@ -211,7 +208,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             });
         }
 
-        ThreadUtil.safeAwait(latch, 30, TimeUnit.SECONDS);
+        ThreadUtil.safeAwait(latch, 10, TimeUnit.SECONDS);
         return paramDataList;
     }
 

@@ -1,8 +1,9 @@
 package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.service.*;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
  **/
 
 @Slf4j
-@Order(1)
+@Order(2)
 @Component
 public class RunAtStart implements ApplicationRunner {
     @Autowired
@@ -33,30 +34,12 @@ public class RunAtStart implements ApplicationRunner {
 
     @Autowired
     private IBParamService paramService;
-    @Autowired
-    private IBCurveService curveService;
-
-    @Autowired
-    private IBCurvePointService curvePointService;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IBThermistorService thermistorService;
-
-    @Autowired
-    private IBTemperatureService temperatureService;
 
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
-        this.cacheCurveCodeBCurveMap();
-        this.cacheCurveIdBCurvePointsMap();
-        this.cacheThermistor();
-        this.cacheTemperatureRules();
     }
 
     /**
@@ -96,60 +79,6 @@ public class RunAtStart implements ApplicationRunner {
                 paraCodeBParamMap.put(param.getParaCode(), JacksonUtil.toJsonString(param));
             });
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
-        });
-    }
-
-    /**
-     * 缓存key-curveCode value-BCurve的Map
-     */
-    private void cacheCurveCodeBCurveMap() {
-        Map<Long, List<BCurve>> collect = curveService.list().stream().collect(Collectors.groupingBy(BCurve::getSatelliteId));
-        collect.forEach((satelliteId, bCurves) -> {
-            Map<String, String> curveCodeBCurveMap = new HashMap<>();
-            bCurves.forEach(curve -> {
-                curveCodeBCurveMap.put(curve.getCode(), JacksonUtil.toJsonString(curve));
-            });
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), curveCodeBCurveMap);
-        });
-    }
-
-    /**
-     * 缓存key-curve_id value-BCurvePoints的Map
-     */
-    private void cacheCurveIdBCurvePointsMap() {
-        Map<Long, List<BCurvePoint>> collect = curvePointService.lambdaQuery()
-                .orderByAsc(BCurvePoint::getSatelliteId, BCurvePoint::getCurveId, BCurvePoint::getPointX)
-                .list().stream().collect(Collectors.groupingBy(BCurvePoint::getSatelliteId));
-        collect.forEach((satelliteId, curvePoints) -> {
-            Map<String, String> curveIdBCurvePointsMap = new HashMap<>();
-            curvePoints.stream().collect(Collectors.groupingBy(BCurvePoint::getCurveId))
-                    .forEach((curveId, curvePointList) -> curveIdBCurvePointsMap.put(curveId, JacksonUtil.toJsonString(curvePointList)));
-            redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), curveIdBCurvePointsMap);
-        });
-    }
-
-    /**
-     * key-thermistorId value-BThermistor
-     */
-    private void cacheThermistor() {
-        List<BThermistor> thermistorList = this.thermistorService.list();
-        Map<String, String> idBThermistorMap = new HashMap<>();
-
-        for (BThermistor thermistor : thermistorList) {
-            idBThermistorMap.put(String.valueOf(thermistor.getId()), JacksonUtil.toJsonString(thermistor));
-        }
-        this.redisService.hSetAll(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR, idBThermistorMap);
-    }
-
-    /**
-     * key-satelliteId_paramCode value-BTelemetry
-     */
-    private void cacheTemperatureRules() {
-        Map<Long, List<BTemperature>> satelliteIdTemperaturesMap = this.temperatureService.list().stream().collect(Collectors.groupingBy(BTemperature::getSatelliteId));
-        satelliteIdTemperaturesMap.forEach((satelliteId, rules) -> {
-            Map<String, String> paramCodeRuleMap = new HashMap<>();
-            rules.forEach(e -> paramCodeRuleMap.put(e.getParamCode(), JacksonUtil.toJsonString(e)));
-            this.redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paramCodeRuleMap);
         });
     }
 }
