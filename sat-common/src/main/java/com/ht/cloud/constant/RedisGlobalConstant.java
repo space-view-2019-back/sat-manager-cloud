@@ -20,28 +20,9 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
     /**
-     * key-satelliteId field-code value-bCurveJson
-     */
-    public static final String HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE = "SMC:TELEMETRY:BCURVE:SATELLITEID:%s";
-
-    /**
-     * key-satelliteId field-curveId value-bCurvePointsJson
-     */
-    public static final String HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS = "SMC:TELEMETRY:BCURVEPOINT:SATELLITEID:%s";
-
-    /**
-     * key-satelliteId field-code value-bSpecJson
-     */
-    public static final String HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE = "SMC:TELEMETRY:BSPEC:SATELLITEID:%s";
-
-    /**
-     * field-thermistorId value-BThermistor
-     */
-    public static final String HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR = "SMC:TELEMETRY:BTHERMISTOR";
-
-    /**
      * 圈次遥测帧缓存
      * %s为圈次id
+     * TODO：将此数据置入内存，用Guava中EvictingQueue实现
      */
     public static final String LIST_SMC_TELEMETRY_PLAN_FRAMEDATA = "SMC:TELEMETRY:PLAN:FRAMEDATA:%s";
 

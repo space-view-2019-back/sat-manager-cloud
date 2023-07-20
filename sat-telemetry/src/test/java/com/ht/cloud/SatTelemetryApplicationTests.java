@@ -1,10 +1,7 @@
 package com.ht.cloud;
 
-import cn.hutool.core.text.csv.CsvData;
-import cn.hutool.core.text.csv.CsvReader;
-import cn.hutool.core.text.csv.CsvRow;
-import cn.hutool.core.text.csv.CsvUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.bo.frame.BaseTelemetryFrame;
@@ -31,6 +28,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
@@ -149,16 +148,18 @@ public class SatTelemetryApplicationTests {
     public void parseFrameToPackage() {
         CacheService.waitForInitialization();
 
-        Long satelliteId = 14L;
+        Long satelliteId = 16L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
                 satelliteId, null,
                 TimeTypeEnum.SATELLITE_TIME,
-                DateUtil.toLocalDateTime("2023-07-01 00:00:00"),
-                DateUtil.toLocalDateTime("2023-07-11 00:00:00"));
+                DateUtil.toLocalDateTime("2022-11-01 00:00:00"),
+                DateUtil.toLocalDateTime("2024-01-01 00:00:00"));
 
         AtomicInteger counter = new AtomicInteger(1);
         int total = frameDataList.size();
-        frameDataList.forEach(frameData -> {
+        Iterator<BFrameData> iterator = frameDataList.iterator();
+        while (iterator.hasNext()) {
+            BFrameData frameData = iterator.next();
             TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE);
             BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
             try {
@@ -171,6 +172,58 @@ public class SatTelemetryApplicationTests {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            iterator.remove();
+        }
+    }
+
+    @Test
+    public void parseAllFrameToPackage() {
+        CacheService.waitForInitialization();
+        List<BSatellite> satellites = this.satelliteService.lambdaQuery()
+                .in(BSatellite::getId, new ArrayList<Long>() {{
+                    add(1669529471370756097L);
+                    add(1669533018032275457L);
+                    add(1669533265940807681L);
+                    add(1669533294965391361L);
+                }})
+                .isNotNull(BSatellite::getFrameType)
+                .orderByAsc(BSatellite::getId)
+                .list();
+
+        satellites.forEach(satellite -> {
+            LocalDateTime startTime = DateUtil.toLocalDateTime("2019-01-01 00:00:00");
+            LocalDateTime endTime = DateUtil.toLocalDateTime("2024-01-01 00:00:00");
+            List<LocalDateTime[]> splitByDay = DateUtil.splitByDay(startTime, endTime, 60);
+            for (LocalDateTime[] timeRanges : splitByDay) {
+                Long satelliteId = satellite.getId();
+                log.info("开始解析{}-->{}/{}", satelliteId, timeRanges[0], timeRanges[1]);
+                List<BFrameData> frameDataList = tdFrameDataService.query(
+                        satelliteId, null,
+                        TimeTypeEnum.SATELLITE_TIME,
+                        timeRanges[0],
+                        timeRanges[1]);
+
+                // AtomicInteger counter = new AtomicInteger(1);
+                // int total = frameDataList.size();
+                Iterator<BFrameData> iterator = frameDataList.iterator();
+                while (iterator.hasNext()) {
+                    BFrameData frameData = iterator.next();
+                    TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE);
+                    BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
+                    try {
+                        FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
+                        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getAllDataList()
+                                .stream()
+                                .map(JacksonUtil::toJsonString)
+                                .toArray());
+                        // log.info("当前解析进度{}/{}", counter.getAndIncrement(), total);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                    iterator.remove();
+                }
+            }
+            FileUtil.appendString("卫星-->" + satellite.getId() + "已完成!", cn.hutool.core.io.FileUtil.newFile("D:\\新建文本文档.txt"), StandardCharsets.UTF_8);
         });
     }
 
@@ -179,33 +232,34 @@ public class SatTelemetryApplicationTests {
      */
     @Test
     public void importTdRegularFrameDataCSV() {
-        CsvReader reader = CsvUtil.getReader();
-        CsvData data = reader.read(FileUtil.file("E:\\分享\\hn02.csv"));
-        List<CsvRow> rows = data.getRows();
-        int rowSize = rows.size();
+        File file = new File("E:\\分享\\hn02.csv");
         AtomicInteger counter = new AtomicInteger(0);
-        Iterator<CsvRow> iterator = rows.iterator();
-        boolean skipFirstRow = true;
-        while (iterator.hasNext()) {
-            CsvRow csvRow = iterator.next();
-            if (skipFirstRow) {
-                skipFirstRow = false;
-            } else {
-                List<String> rawList = csvRow.getRawList();
-                BFrameData frameData = new BFrameData();
-                frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                frameData.setFrameData(rawList.get(1).replaceAll("'", ""));
-                frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
-                frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
-                frameData.setValidFlag("1".equals(rawList.get(4)));
-                frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                frameData.setTaskId(Long.parseLong(rawList.get(6)));
-                frameData.setSatelliteId(Long.parseLong(rawList.get(7)));
-                log.info("正则推送数据到redis->{}/{}", counter.incrementAndGet(), rowSize);
-                redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
-            }
-            iterator.remove();
-        }
+
+        SaxExcelReader.of(Map.class)
+                .sheet(0) // 0代表第一个，如果为0，可省略该操作，也可sheet("名称")读取，.csv文件无效
+                .rowFilter(row -> row.getRowNum() > 0) // 如无需过滤，可省略该操作，0代表第一行
+                .csvCharset("GBK") // 仅.csv文件有效，设置当前文件的编码，可选，默认为UTF-8
+                .ignoreBlankRow() // 是否忽略空行，可选，默认不忽略
+                .stopReadingOnBlankRow() // 是否遇到空行则停止读取，可选，默认为否
+                .readThen(file, row -> {
+                    List<String> rawList = ((LinkedHashMap<String, String>) row)
+                            .values()
+                            .stream()
+                            .map(Object::toString)
+                            .collect(Collectors.toList());
+
+                    BFrameData frameData = new BFrameData();
+                    frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    frameData.setFrameData(rawList.get(1).replaceAll("'", ""));
+                    frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
+                    frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
+                    frameData.setValidFlag("1".equals(rawList.get(4)));
+                    frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    frameData.setTaskId(Long.parseLong(rawList.get(6)));
+                    frameData.setSatelliteId(Long.parseLong(rawList.get(7)));
+                    log.info("正则推送数据到redis->{}", counter.incrementAndGet());
+                    redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+                });
     }
 
     /**
@@ -213,49 +267,49 @@ public class SatTelemetryApplicationTests {
      */
     @Test
     public void importTdALNESFrameDataCSV() {
-        CsvReader reader = CsvUtil.getReader();
-        CsvData data = reader.read(FileUtil.file("E:\\分享\\s7.csv"));
-        List<CsvRow> rows = data.getRows();
-        int rowSize = rows.size();
+        File file = new File("D:\\共享\\alnes15.csv");
         AtomicInteger counter = new AtomicInteger(0);
-        Iterator<CsvRow> iterator = rows.iterator();
-        boolean skipFirstRow = true;
-        while (iterator.hasNext()) {
-            CsvRow csvRow = iterator.next();
-            if (skipFirstRow) {
-                skipFirstRow = false;
-            } else {
-                List<String> rawList = csvRow.getRawList();
 
-                String frame = rawList.get(1).replaceAll("'", "");
-                Long satelliteId = Long.parseLong(rawList.get(7));
-                /* 去除平台遥测信息前的数据 */
-                frame = frame.substring(68);
-                /* 数据提取 */
-                String pkgCode = frame.substring(0, 4);
-                String pkgLen = frame.substring(4, 8);
-                BPackage pkg = CacheService.getBPackage(satelliteId, pkgCode);
-                if (pkg != null) {
-                    int len = HexUtil.hexToInt(pkgLen); // 信息类型+信息长度+信息时间=80b
-                    Integer rightPkgLen = pkg.getPkgLen();
-                    if (len == rightPkgLen) {
-                        frame = frame.substring(0, len << 1);
-                        BFrameData frameData = new BFrameData();
-                        frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                        frameData.setFrameData(frame);
-                        frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
-                        frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
-                        frameData.setValidFlag("1".equals(rawList.get(4)));
-                        frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                        frameData.setTaskId(Long.parseLong(rawList.get(6)));
-                        frameData.setSatelliteId(satelliteId);
-                        log.info("正则推送数据到redis->{}/{}", counter.incrementAndGet(), rowSize);
-                        redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+        SaxExcelReader.of(Map.class)
+                .sheet(0) // 0代表第一个，如果为0，可省略该操作，也可sheet("名称")读取，.csv文件无效
+                .rowFilter(row -> row.getRowNum() > 0) // 如无需过滤，可省略该操作，0代表第一行
+                .csvCharset("GBK") // 仅.csv文件有效，设置当前文件的编码，可选，默认为UTF-8
+                .ignoreBlankRow() // 是否忽略空行，可选，默认不忽略
+                .stopReadingOnBlankRow() // 是否遇到空行则停止读取，可选，默认为否
+                .readThen(file, row -> {
+                    List<String> rawList = ((LinkedHashMap<String, String>) row)
+                            .values()
+                            .stream()
+                            .map(Object::toString)
+                            .collect(Collectors.toList());
+
+                    String frame = rawList.get(1).replaceAll("'", "");
+                    Long satelliteId = Long.parseLong(rawList.get(7));
+                    /* 去除平台遥测信息前的数据 */
+                    frame = frame.substring(68);
+                    /* 数据提取 */
+                    String pkgCode = frame.substring(0, 4);
+                    String pkgLen = frame.substring(4, 8);
+                    BPackage pkg = CacheService.getBPackage(satelliteId, pkgCode);
+                    if (pkg != null) {
+                        int len = HexUtil.hexToInt(pkgLen); // 信息类型+信息长度+信息时间=80b
+                        Integer rightPkgLen = pkg.getPkgLen();
+                        if (len == rightPkgLen) {
+                            frame = frame.substring(0, len << 1);
+                            BFrameData frameData = new BFrameData();
+                            frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                            frameData.setFrameData(frame);
+                            frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
+                            frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
+                            frameData.setValidFlag("1".equals(rawList.get(4)));
+                            frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                            frameData.setTaskId(Long.parseLong(rawList.get(6)));
+                            frameData.setSatelliteId(satelliteId);
+                            log.info("正则推送数据到redis->{}", counter.incrementAndGet());
+                            redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+                        }
                     }
-                }
-            }
-            iterator.remove();
-        }
+                });
     }
 
     @Test

@@ -1,9 +1,7 @@
 package com.ht.cloud.bo.param;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.ParamProcessCache;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.service.impl.CacheService;
@@ -337,37 +335,34 @@ public class ProtocolParam {
         String procDesc = param.getProcDesc();
         long satelliteId = param.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
-        Object bCurveJson = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVE_SATELLITEID_CODE_BCURVE, satelliteId), procDesc);
-        if (ObjectUtil.isNull(bCurveJson)) {
+        BCurve curve = CacheService.getCurve(satelliteId, procDesc);
+        if (curve == null) {
             throw new RuntimeException(String.format("对应曲线解析方式%s在曲线表中不存在！", procDesc));
         }
-        BCurve bCurve = JacksonUtil.parseObject(bCurveJson.toString(), BCurve.class);
 
         /* 计算曲线 */
-        Object bCurvePoints = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BCURVEPOINT_SATELLITEID_CURVEID_BCURVEPOINTS, satelliteId), bCurve.getId());
-        if (ObjectUtil.isNull(bCurvePoints)) {
+        List<BCurvePoint> curvePoints = CacheService.getCurvePoints(satelliteId, curve.getId());
+        if (ObjectUtil.isNull(curvePoints)) {
             throw new RuntimeException(String.format("对应曲线%s对应曲线点不存在！", procDesc));
         }
-        List<BCurvePoint> bCurvePointList = JacksonUtil.parseObject(bCurvePoints.toString(), new TypeReference<List<BCurvePoint>>() {
-        });
-        int curvePointSize = bCurvePointList.size();
+        int curvePointSize = curvePoints.size();
         if (curvePointSize > 2) {// 不属于y=ax+b类型 通过在曲线点表中匹配点求平均值计算
-            List<Double> bCurvePointXList = bCurvePointList.stream().map(BCurvePoint::getPointX).collect(Collectors.toList());
+            List<Double> bCurvePointXList = curvePoints.stream()
+                    .map(BCurvePoint::getPointX)
+                    .collect(Collectors.toList());
             int bCurvePointXIndex;
             /* 二分查找离给定值最近的点 */
             bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, rawValueType);
             BCurvePoint firstPoint;
             BCurvePoint secondPoint;
             if (bCurvePointXIndex == 0) {// 若匹配到的点为第一个点
-                firstPoint = bCurvePointList.get(bCurvePointXIndex);
-                secondPoint = bCurvePointList.get(bCurvePointXIndex + 1);
+                firstPoint = curvePoints.get(bCurvePointXIndex);
+                secondPoint = curvePoints.get(bCurvePointXIndex + 1);
             } else {// 若匹配到的不是第一个点
                 // 取相近点
-                BCurvePoint point = bCurvePointList.get(bCurvePointXIndex);
-                BCurvePoint point1 = bCurvePointList.get(bCurvePointXIndex - 1);
-                BCurvePoint point2 = bCurvePointList.get(bCurvePointXIndex + 1);
+                BCurvePoint point = curvePoints.get(bCurvePointXIndex);
+                BCurvePoint point1 = curvePoints.get(bCurvePointXIndex - 1);
+                BCurvePoint point2 = curvePoints.get(bCurvePointXIndex + 1);
                 if (point.getPointX() - point1.getPointX() < point2.getPointX() - point.getPointX()) {
                     firstPoint = point1;
                     secondPoint = point;
@@ -380,8 +375,8 @@ public class ProtocolParam {
             double xDValue = rawValueType - firstPoint.getPointX();
             return firstPoint.getPointY() + xDValue * valueEachPear;
         } else if (curvePointSize == 2) {// 属于y=ax+b类型
-            BCurvePoint bCurvePoint0 = bCurvePointList.get(0);
-            BCurvePoint bCurvePoint1 = bCurvePointList.get(1);
+            BCurvePoint bCurvePoint0 = curvePoints.get(0);
+            BCurvePoint bCurvePoint1 = curvePoints.get(1);
             double[] constantsFromLinearEquation = CalculateUtil.getConstantsFromLinearEquation(bCurvePoint0.getPointX(), bCurvePoint0.getPointY(), bCurvePoint1.getPointX(), bCurvePoint1.getPointY());
             return constantsFromLinearEquation[0] * rawValueType + constantsFromLinearEquation[1];
         } else {
@@ -397,20 +392,17 @@ public class ProtocolParam {
         String paraCode = param.getParaCode();
 
         /* 获取温度解析配置 */
-        Object bSpecJson = ServiceUtil.util.redisService.hGet(
-                String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BSPEC_SATELLITEID_CODE_TEMPERATURE, satelliteId), paraCode);
-        if (ObjectUtil.isNull(bSpecJson)) {
+        BTemperature temperature = CacheService.getTemperature(satelliteId, paraCode);
+        if (temperature == null) {
             throw new RuntimeException("找不到对应温度解析规则！");
         }
-        BTemperature temperature = JacksonUtil.parseObject(bSpecJson.toString(), BTemperature.class);
 
         /* 获取热敏电阻配置 */
         Long thermistorId = temperature.getThermistorId();
-        Object bThermistorJson = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_TELEMETRY_BTHERMISTOR_ID_BTHERMISTOR, String.valueOf(thermistorId));
-        if (ObjectUtil.isNull(bThermistorJson)) {
+        BThermistor thermistor = CacheService.getThermistor(thermistorId);
+        if (thermistor == null) {
             throw new RuntimeException("温度解析异常,找不到对应热敏电阻类型！");
         }
-        BThermistor thermistor = JacksonUtil.parseObject(bThermistorJson.toString(), BThermistor.class);
 
         /* 获取热敏电阻电压 */
         String thermistorValueK = temperature.getThermistorValueK();
@@ -435,12 +427,7 @@ public class ProtocolParam {
                 throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]不存在！", referenceVoltage));
             }
             // 获取参数历史值
-            BParamData matchedParamData;
-            if (delayFlag == DelayFlagEnum.DELAYED) {
-                matchedParamData = ServiceUtil.getCustomRedisService().getDelayedBParamData(matchedParam);
-            } else {
-                matchedParamData = ServiceUtil.getCustomRedisService().getBParamData(matchedParam);
-            }
+            BParamData matchedParamData = CacheService.getParamData(matchedParam.getId(), delayFlag);
             if (ObjectUtil.isNull(matchedParamData)) {
                 throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]无历史值！", referenceVoltage));
             }
@@ -494,6 +481,7 @@ public class ProtocolParam {
 
     /**
      * 处理描述值
+     * TODO：在服务启动时将描述值构建为一个Map，此函数直接取值
      */
     private String handleDescription(BParam param, Long paramValue) {
         /* 处理描述的proc_desc */

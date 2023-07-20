@@ -40,7 +40,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         TimeInterval timer = DateUtil.timer(true);
         timer.start("遥测包查询耗时");
         /* 查询时间按天拆分 */
-        List<LocalDateTime[]> timeSplitList = DateUtil.splitByDay(startTime, endTime, 1);
+        List<LocalDateTime[]> timeSplitList = DateUtil.splitByHour(startTime, endTime, 1);
         int splitSize = timeSplitList.size();
 
         /* 开始分页查询 */

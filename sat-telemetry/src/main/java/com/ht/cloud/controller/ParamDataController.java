@@ -538,7 +538,7 @@ public class ParamDataController {
                 paramDatas.add(paramData);
 
                 /* 缓存数据 */
-                CacheService.cacheParamData(customizedParam.getId(), paramData);
+                CacheService.cacheParamData(customizedParam.getId(), DelayFlagEnum.REALTIME, paramData);
 
             } catch (Exception e) {
                 e.printStackTrace();

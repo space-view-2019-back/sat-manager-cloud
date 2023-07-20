@@ -60,18 +60,18 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 
         Long satelliteId = this.getSatellite().getId();
-        float za031 = CacheService.getParamValue(satelliteId, "ZA031").floatValue();
-        float za032 = CacheService.getParamValue(satelliteId, "ZA032").floatValue();
-        float za033 = CacheService.getParamValue(satelliteId, "ZA033").floatValue();
-        float za034 = CacheService.getParamValue(satelliteId, "ZA034").floatValue();
+        float za031 = CacheService.getParamValue(satelliteId, "ZA031", DelayFlagEnum.REALTIME).floatValue();
+        float za032 = CacheService.getParamValue(satelliteId, "ZA032", DelayFlagEnum.REALTIME).floatValue();
+        float za033 = CacheService.getParamValue(satelliteId, "ZA033", DelayFlagEnum.REALTIME).floatValue();
+        float za034 = CacheService.getParamValue(satelliteId, "ZA034", DelayFlagEnum.REALTIME).floatValue();
         Float[] Qbi = new Float[]{za031, za032, za033, za034}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        float ys003 = CacheService.getParamValue(satelliteId, "YS003").floatValue();
-        float ys004 = CacheService.getParamValue(satelliteId, "YS004").floatValue();
-        float ys005 = CacheService.getParamValue(satelliteId, "YS005").floatValue();
+        float ys003 = CacheService.getParamValue(satelliteId, "YS003", DelayFlagEnum.REALTIME).floatValue();
+        float ys004 = CacheService.getParamValue(satelliteId, "YS004", DelayFlagEnum.REALTIME).floatValue();
+        float ys005 = CacheService.getParamValue(satelliteId, "YS005", DelayFlagEnum.REALTIME).floatValue();
         Float[] gpsR = new Float[]{ys003, ys004, ys005}; // YS003-YS005
-        float ys006 = CacheService.getParamValue(satelliteId, "YS006").floatValue();
-        float ys007 = CacheService.getParamValue(satelliteId, "YS007").floatValue();
-        float ys008 = CacheService.getParamValue(satelliteId, "YS008").floatValue();
+        float ys006 = CacheService.getParamValue(satelliteId, "YS006", DelayFlagEnum.REALTIME).floatValue();
+        float ys007 = CacheService.getParamValue(satelliteId, "YS007", DelayFlagEnum.REALTIME).floatValue();
+        float ys008 = CacheService.getParamValue(satelliteId, "YS008", DelayFlagEnum.REALTIME).floatValue();
         Float[] gpsV = new Float[]{ys006, ys007, ys008}; // YS006-YS008
 
         /* 计算各种儒略日 */

@@ -37,8 +37,8 @@ import java.util.Map;
  **/
 
 @Slf4j
+@Order(3)
 @Component
-@Order(2)
 @Profile("!testMode")
 public class FrameDataMsgConsumer {
     @Autowired
@@ -49,7 +49,6 @@ public class FrameDataMsgConsumer {
         Map<String, String> topicMap = new HashMap<>();
         topicMap.put(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
         topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
-
         topicMap.forEach((topic, group) ->
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
                     CacheService.waitForInitialization();
