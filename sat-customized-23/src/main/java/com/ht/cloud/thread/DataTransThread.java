@@ -541,11 +541,13 @@ public class DataTransThread extends Thread {
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         while (posBIS.read(buf) != -1) {
             String temp = HexUtil.bytesToHex(buf);
-            if (temp.startsWith("03C0000000")) {
+            if (temp.startsWith("03C0000000")||
+                    temp.startsWith("83C0000000")) {
                 frameData = new StringBuilder();
             }
             frameData.append(StrUtil.subWithLength(temp, 10, 14));
-            if (temp.startsWith("03C0000049")) {
+            if (temp.startsWith("03C0000049")
+                    || temp.startsWith("83C0000049")) {
                 Matcher matcher = RegexUtil.getMatcher(regex, frameData.toString());
                 if (matcher.find()) {
                     frames.add(matcher.group());
