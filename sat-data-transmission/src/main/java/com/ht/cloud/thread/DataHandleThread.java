@@ -33,7 +33,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.stream.Collectors;
 
 @Slf4j
 @NoArgsConstructor
@@ -301,7 +300,7 @@ public class DataHandleThread extends Thread {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hexToBytes(frame));
+                outputStream.write(HexUtil.hex2Bytes(frame));
             }
             outputStream.flush();
             outputStream.close();

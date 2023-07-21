@@ -1,18 +1,22 @@
- package com.ht.cloud.handle;
+package com.ht.cloud.handle;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.PrintWriter;
-import java.lang.reflect.Field;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import cn.hutool.core.io.FileUtil;
+import com.ht.cloud.bo.*;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.util.MatUtil;
+import com.ht.cloud.util.ServiceUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
+import lombok.extern.slf4j.Slf4j;
+import org.gdal.gdal.gdal;
+import org.opencv.core.*;
+import org.opencv.imgcodecs.Imgcodecs;
+import org.opencv.imgproc.Imgproc;
+import org.springframework.data.annotation.Transient;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -21,48 +25,24 @@ import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-
-import org.gdal.gdal.gdal;
-import org.opencv.core.Core;
-import org.opencv.core.CvType;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfDouble;
-import org.opencv.core.Size;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-import org.springframework.data.annotation.Transient;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-
-import com.ht.cloud.bo.AssistCacheData;
-import com.ht.cloud.bo.AssistXmlData;
-import com.ht.cloud.bo.AttitudeData;
-import com.ht.cloud.bo.BandDataInfo;
-import com.ht.cloud.bo.BandTiffInfo;
-import com.ht.cloud.bo.CameraData;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.GnssData;
-import com.ht.cloud.bo.ImageConfig;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.util.MatUtil;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
-
-import cn.hutool.core.io.FileUtil;
-import lombok.extern.slf4j.Slf4j;
+import java.io.*;
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
-public class MD1ImageProcessor extends ImageProcessor{
-    
-    public MD1ImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
-        super(satellite,fileInfo);
+public class MD1ImageProcessor extends ImageProcessor {
+
+    public MD1ImageProcessor(BSatellite satellite, DataTransFileInfo fileInfo) {
+        super(satellite, fileInfo);
     }
-    
+
     //波段号,存储每个数据包的波段数据
-    private Map<Integer,BandDataInfo> bandDataMap = new HashMap<>();
+    private Map<Integer, BandDataInfo> bandDataMap = new HashMap<>();
     
     private ImageConfig imageConfig;
     
@@ -130,8 +110,8 @@ public class MD1ImageProcessor extends ImageProcessor{
                         hexData =  hexData.substring(syncHeader.length());
                     }
                     if(checkCount >= 22000) {
-                        hexData =  StrUtil.subWithLength(hexData, 15*2, 1920*2);
-                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData)))));
+                        hexData = StrUtil.subWithLength(hexData, 15 * 2, 1920 * 2);
+                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData)))));
                         BandDataInfo bandData =  bandDataMap.get(plcount+1);
                         Mat raw_image = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth()*2,CvType.CV_8U);
                         int calcIndex = 0,wcIndex = bandData.getTiffInfo().getWidth() * 4;
@@ -184,7 +164,7 @@ public class MD1ImageProcessor extends ImageProcessor{
                String hexData2 =  StrUtil.subWithLength(hexData, 15*2, 1920*2);
 //                //辅助数据
                 if(plcount.equals(checkCount)){
-                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
+                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
                     if("bb".equals(packageTypeCode)) {
 //                        log.info("{} ppx 图像数据包 {}",endFlag,plcount);
                     }else if("aa".equals(packageTypeCode)) {
@@ -196,8 +176,8 @@ public class MD1ImageProcessor extends ImageProcessor{
                     int subSize = plcount - checkCount;
                     if(subSize < 50 && subSize > 0) {
                         checkCount++;
-                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
-                        log.info("当前计数{}==>> 校验计数{} 图形包缺失 补0操作。。==》》{}",plcount,checkCount,subSize);
+                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
+                        log.info("当前计数{}==>> 校验计数{} 图形包缺失 补0操作。。==》》{}", plcount, checkCount, subSize);
                         for (int addIndex = 0; addIndex < subSize; addIndex++) {
                             imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
                             checkCount++;
@@ -209,8 +189,8 @@ public class MD1ImageProcessor extends ImageProcessor{
                     for (int addIndex = 0; addIndex < plcount; addIndex++) {
                         imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
                     }
-                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
-                    checkCount = plcount+1;
+                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
+                    checkCount = plcount + 1;
                 }
             }
         } catch (Exception e1) {

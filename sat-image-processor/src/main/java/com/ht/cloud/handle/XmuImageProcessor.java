@@ -1,5 +1,42 @@
- package com.ht.cloud.handle;
+package com.ht.cloud.handle;
 
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.CharsetUtil;
+import cn.hutool.core.util.NumberUtil;
+import com.ht.cloud.bo.*;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.util.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.xmn.vo.MatrixRetVo;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.gdal.gdal.Band;
+import org.gdal.gdal.Dataset;
+import org.gdal.gdal.gdal;
+import org.gdal.gdalconst.gdalconst;
+import org.locationtech.jts.geom.Polygon;
+import org.opencv.core.*;
+import org.opencv.core.Core.MinMaxLocResult;
+import org.opencv.imgcodecs.Imgcodecs;
+import org.opencv.imgproc.Imgproc;
+import org.springframework.data.annotation.Transient;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -9,86 +46,20 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
-
-import org.apache.commons.lang3.StringUtils;
-import org.gdal.gdal.Band;
-import org.gdal.gdal.Dataset;
-import org.gdal.gdal.gdal;
-import org.gdal.gdalconst.gdalconst;
-import org.locationtech.jts.geom.Polygon;
-import org.opencv.core.Core;
-import org.opencv.core.Core.MinMaxLocResult;
-import org.opencv.core.CvType;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfFloat;
-import org.opencv.core.MatOfInt;
-import org.opencv.core.Scalar;
-import org.opencv.core.Size;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-import org.springframework.data.annotation.Transient;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-
-import com.ht.cloud.bo.AssistCacheData;
-import com.ht.cloud.bo.AssistXmlData;
-import com.ht.cloud.bo.AttitudeData;
-import com.ht.cloud.bo.BandDataInfo;
-import com.ht.cloud.bo.BandTiffInfo;
-import com.ht.cloud.bo.CameraData;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.bo.GnssData;
-import com.ht.cloud.bo.ImageConfig;
-import com.ht.cloud.bo.ReleaseGeoInfo;
-import com.ht.cloud.bo.SensorAData;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.util.ArrayUtils;
-import com.ht.cloud.util.BigDecimalUtil;
-import com.ht.cloud.util.MatUtil;
-import com.ht.cloud.util.MatVo;
-import com.ht.cloud.util.PythonHttpUtil;
-import com.ht.cloud.util.ServiceUtil;
-import com.ht.cloud.util.ShapeFileWriterUtils;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.xmn.vo.MatrixRetVo;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.CharsetUtil;
-import cn.hutool.core.util.NumberUtil;
-import lombok.extern.slf4j.Slf4j;
-
 /**
  * 后面可以改多线程实现
  */
 @Slf4j
-public class XmuImageProcessor extends ImageProcessor{
-    
-    public XmuImageProcessor(BSatellite satellite,DataTransFileInfo fileInfo) {
-        super(satellite,fileInfo);
+public class XmuImageProcessor extends ImageProcessor {
+
+    public XmuImageProcessor(BSatellite satellite, DataTransFileInfo fileInfo) {
+        super(satellite, fileInfo);
     }
     
     private int BAND1 = 1,BAND2 = 2,BAND3 = 3,BAND4 = 4,BAND5 = 5,BAND6 = 6,BAND7 = 7,BAND8 = 8,B1601=1601,B1586=1586,CALC_LINE=0;
@@ -1289,7 +1260,7 @@ public class XmuImageProcessor extends ImageProcessor{
 
     private  void generateSensorData(String ... hexDatas) {
         for (String hexData : hexDatas) {
-            String effectiveness = Integer.toBinaryString(HexUtil.hexToBytes(StrUtil.subWithLength(hexData, 46*2,1*2))[0] & 0x03);
+            String effectiveness = Integer.toBinaryString(HexUtil.hex2Bytes(StrUtil.subWithLength(hexData, 46 * 2, 1 * 2))[0] & 0x03);
             SensorAData dataA = new SensorAData();
             dataA.setSensor_second(Long.valueOf(StrUtil.subWithLength(hexData, 0*2,4*2), 16).toString());
             double sensor_ms = NumberUtil.mul(Long.valueOf(StrUtil.subWithLength(hexData, 4*2,1*2), 16)*65535+Long.valueOf(StrUtil.subWithLength(hexData, 5*2,2*2), 16),0.04096);

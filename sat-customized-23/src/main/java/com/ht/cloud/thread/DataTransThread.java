@@ -478,11 +478,11 @@ public class DataTransThread extends Thread {
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(aisFile, true));
             for(String data : aisDataList){
                 if(data.startsWith("0EAF000E49")){
-                    outputStream.write(HexUtil.hexToBytes(data.substring(10,16)));
+                    outputStream.write(HexUtil.hex2Bytes(data.substring(10, 16)));
                 }else if(data.startsWith("0EAF000E00")){
-                    outputStream.write(HexUtil.hexToBytes(data.substring(14)));
+                    outputStream.write(HexUtil.hex2Bytes(data.substring(14)));
                 }else{
-                    outputStream.write(HexUtil.hexToBytes(data.substring(10)));
+                    outputStream.write(HexUtil.hex2Bytes(data.substring(10)));
                 }
             }
             outputStream.close();
@@ -541,11 +541,13 @@ public class DataTransThread extends Thread {
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         while (posBIS.read(buf) != -1) {
             String temp = HexUtil.bytesToHex(buf);
-            if (temp.startsWith("03C0000000")) {
+            if (temp.startsWith("03C0000000")||
+                    temp.startsWith("83C0000000")) {
                 frameData = new StringBuilder();
             }
             frameData.append(StrUtil.subWithLength(temp, 10, 14));
-            if (temp.startsWith("03C0000049")) {
+            if (temp.startsWith("03C0000049")
+                    || temp.startsWith("83C0000049")) {
                 Matcher matcher = RegexUtil.getMatcher(regex, frameData.toString());
                 if (matcher.find()) {
                     frames.add(matcher.group());
@@ -571,7 +573,7 @@ public class DataTransThread extends Thread {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hexToBytes(frame));
+                outputStream.write(HexUtil.hex2Bytes(frame));
             }
             outputStream.close();
         } catch (Exception e) {
@@ -662,7 +664,7 @@ public class DataTransThread extends Thread {
         }
         mdData.forEach(data->{
             try {
-                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data),true);
+                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hex2Bytes(data), true);
             } catch (IOException e) {
                 e.printStackTrace();
             }

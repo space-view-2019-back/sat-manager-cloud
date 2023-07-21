@@ -328,7 +328,7 @@ public class SatCustomized23Tests {
                         Matcher matcher = RegexUtil.getMatcher("1ACFFC1D44(.{2038})", readHex);
                         while (matcher.find()) {
                             String group = matcher.group();
-                            bos.write(HexUtil.hexToBytes(group));
+                            bos.write(HexUtil.hex2Bytes(group));
                         }
                     }
                     bos.flush();
@@ -434,7 +434,7 @@ public class SatCustomized23Tests {
                                                 LocalDateTime checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                                                 Long betweenMinutes = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                                                 if (betweenMinutes <= fixChannelData.getTimeInterval()) {
-                                                    bos.write(HexUtil.hexToBytes(channelData));
+                                                    bos.write(HexUtil.hex2Bytes(channelData));
                                                     successCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
                                                 } else {
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
@@ -545,7 +545,7 @@ public class SatCustomized23Tests {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hexToBytes(frame));
+                outputStream.write(HexUtil.hex2Bytes(frame));
             }
         } catch (Exception e) {
             e.printStackTrace();
