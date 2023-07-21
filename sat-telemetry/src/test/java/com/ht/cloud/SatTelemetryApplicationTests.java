@@ -16,7 +16,6 @@ import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -88,12 +87,13 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void analyseParam() {
+        CacheService.checkReady();
         paramDataController.analyze(
                 AnalyzeDTO.builder()
                         .satelliteId(18L)
-                        .paramId(1608343082039820297L)
-                        .relatedParamIds(null)
-                        .startTime(DateUtil.toLocalDateTime("2023-03-16 00:00:00"))
+                        .mainParam(ParamStatistics.ConditionalParam.builder().paramId(1608343082039820297L).build())
+                        .relatedParams(null)
+                        .startTime(DateUtil.toLocalDateTime("2023-03-01 00:00:00"))
                         .endTime(DateUtil.toLocalDateTime("2023-03-31 00:00:00"))
                         .interval(24 * 3600)
                         .analyzeType(AnalyzeTypeEnum.VALUE)
@@ -146,7 +146,7 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseFrameToPackage() {
-        CacheService.waitForInitialization();
+        CacheService.checkReady();
 
         Long satelliteId = 16L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
@@ -178,7 +178,7 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseAllFrameToPackage() {
-        CacheService.waitForInitialization();
+        CacheService.checkReady();
         List<BSatellite> satellites = this.satelliteService.lambdaQuery()
                 .in(BSatellite::getId, new ArrayList<Long>() {{
                     add(1669529471370756097L);
@@ -430,10 +430,10 @@ public class SatTelemetryApplicationTests {
                 .pushByWebsocket(false)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(8L,
-                "E:\\canTelemetryFrame_1598802747052920832_20221203055614_01.dat", false,
+        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(1669533294965391361L,
+                "E:\\planFrameData_寰宇_寰宇喀什7.3米站_天目星座(10)_2023年07月20日12时56分01秒.dat", false,
                 0, parseConfig);
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 1; i++) {
             telemetryFrameController.playbackByDat(config);
         }
     }

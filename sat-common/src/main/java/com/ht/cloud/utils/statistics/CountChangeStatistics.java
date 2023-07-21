@@ -1,4 +1,4 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.utils.statistics;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -16,7 +16,7 @@ public class CountChangeStatistics {
     /**
      * 上一次的计数值
      */
-    private Integer previousValue = null;
+    private Long previousValue = null;
     /**
      * 累计变化量
      */
@@ -24,7 +24,7 @@ public class CountChangeStatistics {
     /**
      * 模值（计数范围）
      */
-    private final int modulus;
+    private final long modulus;
     /**
      * 用于线程同步的锁对象
      */
@@ -39,7 +39,7 @@ public class CountChangeStatistics {
      *
      * @param newValue 新的计数值
      */
-    public void update(int newValue) {
+    public void update(long newValue) {
         lock.lock(); // 获取锁
         if (previousValue == null) {
             previousValue = newValue;
@@ -47,7 +47,7 @@ public class CountChangeStatistics {
             return;
         }
         try {
-            int diff = (newValue - previousValue + modulus) % modulus;
+            long diff = (newValue - previousValue + modulus) % modulus;
 
             if (diff > 0) {
                 total += diff;
@@ -81,7 +81,7 @@ public class CountChangeStatistics {
      *
      * @return 模值
      */
-    public int getModulus() {
+    public long getModulus() {
         return modulus;
     }
 

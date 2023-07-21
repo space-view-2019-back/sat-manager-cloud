@@ -3,15 +3,12 @@ package com.ht.cloud.rocketmq;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.bo.frame.BaseTelemetryFrame;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
-import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +48,7 @@ public class FrameDataMsgConsumer {
         topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
         topicMap.forEach((topic, group) ->
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    CacheService.waitForInitialization();
+                    CacheService.checkReady();
                     try {
                         startConsumer(topic, group);
                     } catch (Exception e) {
@@ -91,13 +88,13 @@ public class FrameDataMsgConsumer {
 
                 /* 实时遥测过境时自动暂停CAN数据解析 */
                 TelemetryParseConfig parseConfig = message.getParseConfig();
-//                TelemetryParseConfig.DataTypeEnum dataTypeEnum = parseConfig.getDataTypeEnum();
-//                if (dataTypeEnum == TelemetryParseConfig.DataTypeEnum.CAN) {
-//                    while (ServiceUtil.util.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
-//                        log.info("实时遥测过境！！！！ 回放CAN数据暂停...");
-//                        ThreadUtil.safeSleep(5 * 1000);
-//                    }
-//                }
+                // TelemetryParseConfig.DataTypeEnum dataTypeEnum = parseConfig.getDataTypeEnum();
+                // if (dataTypeEnum == TelemetryParseConfig.DataTypeEnum.CAN) {
+                //     while (ServiceUtil.util.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                //         log.info("实时遥测过境！！！！ 回放CAN数据暂停...");
+                //         ThreadUtil.safeSleep(5 * 1000);
+                //     }
+                // }
                 try {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
                     /* 遥测帧解析 */

@@ -2,12 +2,12 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.service.*;
-import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * @program: sat-manager-cloud
@@ -23,19 +23,10 @@ public class ServiceUtil {
     public static ServiceUtil util;
 
     @Autowired
-    public IRedisService redisService;
+    private IRocketMQService rocketMQService;
 
     @Autowired
-    public RocketMQTemplate rocketMQTemplate;
-
-    @Autowired
-    public IRocketMQService rocketMQService;
-
-    @Autowired
-    public ITDBFrameDataService tdFrameDataService;
-
-    @Autowired
-    public IBTleService tleService;
+    private IBTleService tleService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -67,57 +58,77 @@ public class ServiceUtil {
     @Autowired
     private ParamDataController paramDataController;
 
-    private static boolean ready;
+    private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
     @PostConstruct
-    public void init() {
+    private void init() {
         util = this;
-        ready = true;
+        initCountDownLatch.countDown();
+        System.out.println("========ServiceUtil初始化完毕...==========");
     }
 
-    public static void waitForInitialization() {
-        while (!ready) {
-            ThreadUtil.safeSleep(500);
-        }
+    private static void checkReady() {
+        ThreadUtil.safeAwait(initCountDownLatch);
     }
+
+    public static IRocketMQService getRocketMQService() {
+        checkReady();
+        return ServiceUtil.util.rocketMQService;
+    }
+
+    public static IBTleService getTleService() {
+        checkReady();
+        return ServiceUtil.util.tleService;
+    }
+
 
     public static IBSatelliteService getSatelliteService() {
+        checkReady();
         return ServiceUtil.util.satelliteService;
     }
 
     public static IBPackageService getPackageService() {
+        checkReady();
         return ServiceUtil.util.packageService;
     }
 
     public static IBParamService getParamService() {
+        checkReady();
         return ServiceUtil.util.paramService;
     }
 
     public static IBCurveService getCurveService() {
+        checkReady();
         return ServiceUtil.util.curveService;
     }
 
     public static IBCurvePointService getCurvePointService() {
+        checkReady();
         return ServiceUtil.util.curvePointService;
     }
 
     public static IBThermistorService getThermistorService() {
+        checkReady();
         return ServiceUtil.util.thermistorService;
     }
 
     public static IBTemperatureService getTemperatureService() {
+        checkReady();
         return ServiceUtil.util.temperatureService;
     }
 
     public static IBCustomizedPackageService getCustomizedPackageService() {
+        checkReady();
         return ServiceUtil.util.customizedPackageService;
     }
 
     public static IBCustomizedParamService getCustomizedParamService() {
+        checkReady();
         return ServiceUtil.util.customizedParamService;
     }
 
     public static ParamDataController getParamDataController() {
+        checkReady();
         return ServiceUtil.util.paramDataController;
     }
 }

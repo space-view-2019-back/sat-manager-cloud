@@ -1,12 +1,14 @@
 package com.ht.cloud.dto;
 
 import com.ht.cloud.enums.AnalyzeTypeEnum;
+import com.ht.cloud.utils.ParamStatistics;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -27,12 +29,12 @@ public class AnalyzeDTO {
     /**
      * 主参数id
      */
-    private Long paramId;
+    private ParamStatistics.ConditionalParam mainParam;
 
     /**
      * 关联参数id
      */
-    private Long[] relatedParamIds;
+    private List<ParamStatistics.ConditionalParam> relatedParams;
 
     /**
      * 统计开始时间

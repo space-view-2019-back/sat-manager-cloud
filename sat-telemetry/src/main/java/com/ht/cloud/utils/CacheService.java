@@ -1,4 +1,4 @@
-package com.ht.cloud.service.impl;
+package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -10,10 +10,6 @@ import com.ht.cloud.bo.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
-import com.ht.cloud.utils.CacheUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +22,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -212,12 +209,11 @@ public class CacheService extends CacheUtil {
     /**
      * 缓存是否建立完毕
      */
-    private static boolean ready;
+    private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
     static {
         new Thread(() -> {
             /* 等待ServiceUtil初始化完毕 */
-            ServiceUtil.waitForInitialization();
             log.info("========遥测解析微服务热点数据开始创建...==========");
             buildSatelliteCache();
             buildSatIdPkgListCache();
@@ -236,18 +232,16 @@ public class CacheService extends CacheUtil {
             buildSatIdCustomizedPackagesCache();
             buildSatIdCustomizedParamsCache();
             buildParamIdCustomizedParamDataFactoryCache();
-            ready = true;
             log.info("========遥测解析微服务热点数据创建完毕==========");
+            initCountDownLatch.countDown();
         }).start();
     }
 
     /**
      * 等待缓存数据建立完毕
      */
-    public static void waitForInitialization() {
-        while (!ready) {
-            ThreadUtil.safeSleep(500);
-        }
+    public static void checkReady() {
+        ThreadUtil.safeAwait(initCountDownLatch);
     }
 
     /**

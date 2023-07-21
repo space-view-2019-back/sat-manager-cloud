@@ -6,7 +6,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.exception.ParamDataNullException;
-import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,7 +32,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      */
     public Double produceDeltaA() throws ParamDataNullException {
         LocalDateTime satelliteTime = CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME);
-        BTle bTle = ServiceUtil.util.tleService.getLatest(super.satelliteId, satelliteTime);
+        BTle bTle = ServiceUtil.getTleService().getLatest(super.satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
         double zd063 = CacheService.getParamValue(super.satelliteId, "ZD063", DelayFlagEnum.REALTIME);
@@ -45,7 +45,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      */
     public Double produceDeltaU() throws ParamDataNullException {
         LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.REALTIME);
-        BTle bTle = ServiceUtil.util.tleService.getLatest(satelliteId, satelliteTime);
+        BTle bTle = ServiceUtil.getTleService().getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
         double epoch = tle.getEpoch();
@@ -64,7 +64,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      */
     public Double produceDeltaΩ() throws ParamDataNullException {
         LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.REALTIME);
-        BTle bTle = ServiceUtil.util.tleService.getLatest(satelliteId, satelliteTime);
+        BTle bTle = ServiceUtil.getTleService().getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
         double zd059 = CacheService.getParamValue(this.satelliteId, "ZD059", DelayFlagEnum.REALTIME);

@@ -19,11 +19,10 @@ import com.ht.cloud.dto.ParamReportQueryDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ParamStatistics;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -38,6 +37,7 @@ import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -53,6 +53,10 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/paramData")
 public class ParamDataController {
+
+    @Autowired
+    private IRocketMQService rocketMQService;
+
     @Autowired
     private IBSatelliteService satelliteService;
 
@@ -454,17 +458,18 @@ public class ParamDataController {
     @RequestMapping("/analyze")
     public CommonResponse<List<ParamReportVO>> analyze(AnalyzeDTO analyzeDTO) {
         TimeInterval timer = DateUtil.timer();
-        ParamStatistics paramStatistics = new ParamStatistics();
-        BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
-
         LocalDateTime startTime = analyzeDTO.getStartTime();
         LocalDateTime endTime = analyzeDTO.getEndTime();
-        Map<String, Object> resultMap = new HashMap<>();
+        Map<String, Object> resultMap = new ConcurrentSkipListMap<>();
         DateUtil.splitBySecond(startTime, endTime, analyzeDTO.getInterval())
+                .stream()
+                .parallel()
                 .forEach(timeRange -> {
+                    ParamStatistics paramStatistics = new ParamStatistics();
+                    BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
                     paramStatistics.setStartTime(timeRange[0]);
                     paramStatistics.setEndTime(timeRange[1]);
-                    resultMap.put(String.format("%s-%s", timeRange[0], timeRange[1]), paramStatistics.analyze());
+                    resultMap.put(String.format("%s-%s", timeRange[0], timeRange[1]), paramStatistics.analyse());
                 });
         log.info("分析完毕，耗时：{}ms", timer.intervalMs());
         return null;
@@ -559,6 +564,6 @@ public class ParamDataController {
         healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
         healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
         healthCheckMessage.setFrameInsertTime(now);
-        ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
+        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
     }
 }

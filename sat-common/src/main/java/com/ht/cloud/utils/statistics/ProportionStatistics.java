@@ -1,5 +1,6 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.utils.statistics;
 
+import com.ht.cloud.utils.FormatUtil;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

@@ -231,7 +231,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
 
 
     private static final int[] HEX_DIGITS = new int['F' + 1];
-    ;
 
     static {
         for (int i = 0; i < 10; i++) {
