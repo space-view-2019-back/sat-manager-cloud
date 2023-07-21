@@ -90,7 +90,7 @@ public class BaseClient {
             return;
         }
         ByteBuf buf = Unpooled.buffer();//netty需要用ByteBuf传输
-        buf.writeBytes(HexUtil.hexToBytes(msg));
+        buf.writeBytes(HexUtil.hex2Bytes(msg));
         channel.writeAndFlush(buf);
     }
 
@@ -137,7 +137,7 @@ public class BaseClient {
         @Override
         protected void initChannel(SocketChannel socketChannel) {
             String splitHeader = "1ACFFC1D44";
-            ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hexToBytes(splitHeader));//自定义拆包字符
+            ByteBuf buf = Unpooled.copiedBuffer(HexUtil.hex2Bytes(splitHeader));//自定义拆包字符
             ChannelPipeline pipeline = socketChannel.pipeline();
             /* 若10s没有触发读，则调用userEventTriggered() */
             pipeline.addLast(new DelimiterBasedFrameDecoder(2048, buf)); // 自定义字符拆包，需放在最顶上 否则失效

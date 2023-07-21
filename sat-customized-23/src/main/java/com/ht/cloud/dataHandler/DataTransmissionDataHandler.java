@@ -448,7 +448,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                 Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                 if(betweenMinutes <= fixChannelData.getTimeInterval()){
-                    bos.write(HexUtil.hexToBytes(channelData));
+                    bos.write(HexUtil.hex2Bytes(channelData));
                     successCount.incrementAndGet();
                 }else{
                     errorCount.incrementAndGet();
@@ -468,8 +468,8 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         AtomicLong totalCount  = new AtomicLong(0);
         int frameHeaderLen = channelConfig.getHeader().length()/2;
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(channelFile));
-        byte[] dataBuf = new byte[channelConfig.getHeaderSize()+ frameHeaderLen];
-        byte[] headerBuf = HexUtil.hexToBytes(channelConfig.getHeader());
+        byte[] dataBuf = new byte[channelConfig.getHeaderSize() + frameHeaderLen];
+        byte[] headerBuf = HexUtil.hex2Bytes(channelConfig.getHeader());
         byte[] restBuf = new byte[]{};
         while (inputStream.read(dataBuf) != -1) {
             int matchedHeaderCount = 0; // 符合头计数
@@ -578,8 +578,8 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                                                 LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                                                 Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                                                 if(betweenMinutes <= fixChannelData.getTimeInterval()){
-                                                    bos.write(HexUtil.hexToBytes(channelData));
-                                                    successCountMap .get(fixConfig.getSubChannel()).incrementAndGet();
+                                                    bos.write(HexUtil.hex2Bytes(channelData));
+                                                    successCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
                                                 }else{
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
 //                                                    log.info("{}错误@@{},时间@@{} ",fixChannel,channelData,LocalDateTimeUtil.formatNormal(checkTime));

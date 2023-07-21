@@ -14,7 +14,6 @@ import com.ht.cloud.vo.NettyMessage;
 import com.ht.cloud.vo.ProviderInfoType;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.ini4j.Reg;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -177,7 +176,7 @@ public class SatProvider extends BaseProvider {
         NettyMessage nettyMessage = new NettyMessage(InformationTypeEnum.DATA_TRANS, StrUtil.EMPTY, StrUtil.EMPTY, getProviderTcp().getTempSatellite());
         cacheByte = ArrayUtil.addAll(cacheByte, sourceByte);
         int dataBufLen = cacheByte.length;
-        byte[] frameHeader = HexUtil.hexToBytes(satelliteConfig.getHandleDetail());
+        byte[] frameHeader = HexUtil.hex2Bytes(satelliteConfig.getHandleDetail());
         int frameHeaderLen = frameHeader.length, endPos = -1;
         int frameLenExceptHeader = Integer.valueOf(dataLengthConfig.getHandleDetail());
         int matchedHeaderCount = 0; // 符合头计数,一个个字节取匹配

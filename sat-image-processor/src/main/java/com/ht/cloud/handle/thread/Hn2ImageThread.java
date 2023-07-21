@@ -1,18 +1,6 @@
- package com.ht.cloud.handle.thread;
+package com.ht.cloud.handle.thread;
 
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferUShort;
-import java.io.ByteArrayInputStream;
-import java.util.concurrent.CountDownLatch;
-
-import javax.imageio.ImageIO;
-
-import org.gdal.gdal.Band;
-import org.gdal.gdal.Dataset;
-import org.gdal.gdal.Driver;
-import org.gdal.gdal.gdal;
-import org.gdal.gdalconst.gdalconst;
-
+import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.bo.BandDataInfo;
 import com.ht.cloud.bo.BandTiffInfo;
 import com.ht.cloud.bo.ImageConfig;
@@ -24,10 +12,19 @@ import com.ht.cloud.util.FileUtils;
 import com.ht.cloud.util.MatUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
-
-import cn.hutool.core.date.TimeInterval;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.gdal.gdal.Band;
+import org.gdal.gdal.Dataset;
+import org.gdal.gdal.Driver;
+import org.gdal.gdal.gdal;
+import org.gdal.gdalconst.gdalconst;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferUShort;
+import java.io.ByteArrayInputStream;
+import java.util.concurrent.CountDownLatch;
 
 @Slf4j
 @NoArgsConstructor
@@ -69,7 +66,7 @@ public class Hn2ImageThread extends Thread {
             int pushIndex = TRANS_DATA_LENGTH*index;
             String imageData = bandDataInfo.getHexDataList().get(index);
             CachedThreadPoolSingleton.getInstance().execute(()->{
-                byte[] dataByte = HexUtil.hexToBytes(imageData);
+                byte[] dataByte = HexUtil.hex2Bytes(imageData);
                 short[] curData = null;
                 try {
                     BufferedImage readImage = ImageIO.read(new ByteArrayInputStream(dataByte));

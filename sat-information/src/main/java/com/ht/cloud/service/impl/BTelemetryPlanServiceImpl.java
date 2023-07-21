@@ -154,7 +154,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             log.info(">>>>正在写入遥测dat..{}条", dataSize);
             List<Object> telemetryDataList = redisService.lRange(redisKey, 0, dataSize - 1);
             for (Object telemetryData : telemetryDataList) {
-                outBuffer.write(HexUtil.hexToBytes(telemetryData.toString()));
+                outBuffer.write(HexUtil.hex2Bytes(telemetryData.toString()));
             }
             redisService.del(redisKey);
         }

@@ -245,7 +245,7 @@ public class Hn02ImageProcessor extends ImageProcessor {
             pngLockMap.put(lockKey, 1);
             String imageData = CalculateUtil.xor(imageHexData, RadixEnum.HEX, XOR_KEY1, RadixEnum.HEX, RadixEnum.HEX);
             String filePath = String.format(TEMP_PATH_FMT, compressionChip, fCacheCount, "dat");
-            FileUtil.writeBytes(HexUtil.hexToBytes(imageData), filePath);
+            FileUtil.writeBytes(HexUtil.hex2Bytes(imageData), filePath);
             String mp4Path = filePath.substring(0,filePath.length()-4).concat(".mp4");
             FfmpegUtil.transferMp4(filePath,mp4Path);
             String pngPath = filePath.substring(0,filePath.length()-4).concat(".png");

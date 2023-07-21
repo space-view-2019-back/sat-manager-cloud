@@ -86,7 +86,7 @@ public class Hn1ImageThread extends Thread {
                         imageData = imageData.substring(IMAGE_DATA_START.length(), imageData.length() - IMAGE_DATA_END.length());
                         imageData = CalculateUtil.xor(imageData, RadixEnum.HEX, XOR_KEY, RadixEnum.HEX, RadixEnum.HEX);
                         imageData = IMAGE_DATA_START.concat(imageData).concat(IMAGE_DATA_END);
-                        byte[] dataByte = HexUtil.hexToBytes(imageData);
+                        byte[] dataByte = HexUtil.hex2Bytes(imageData);
                         short[] curData = null;
                         try {
                             BufferedImage readImage = ImageIO.read(new ByteArrayInputStream(dataByte));

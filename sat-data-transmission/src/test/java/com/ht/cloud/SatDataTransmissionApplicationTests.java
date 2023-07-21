@@ -1,6 +1,5 @@
 package com.ht.cloud;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -9,13 +8,9 @@ import com.ht.cloud.bo.datatransmission.DataTransmissionParseConfig;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionHandler;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
 import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
-import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
-import com.ht.cloud.service.IBDataTransmissionFrameLogService;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.*;
@@ -95,7 +90,7 @@ public class SatDataTransmissionApplicationTests {
         for (String processedFrame : processedFrameList) {
             if (processedFrame.length() % 2 == 0) {
                 if (RegexUtil.getMatcher("B87E(.*?)7E7E", processedFrame).find()) {
-                    outputStream.write(HexUtil.hexToBytes(processedFrame.substring(0, processedFrame.length() - 4)));
+                    outputStream.write(HexUtil.hex2Bytes(processedFrame.substring(0, processedFrame.length() - 4)));
                 }
             }
         }
