@@ -54,8 +54,7 @@ public class CountChangeStatistics {
             } else if (diff < 0) {
                 total += modulus - previousValue - 1;
             }
-
-            log.info("{}->{}，差值为:{},累计总变化量:{}", this.previousValue, newValue, diff, total);
+//            log.info("{}->{}，差值为:{},累计总变化量:{}", this.previousValue, newValue, diff, total);
             previousValue = newValue;
         } finally {
             lock.unlock(); // 释放锁
@@ -94,5 +93,6 @@ public class CountChangeStatistics {
         statistics.update(15);
         statistics.update(0);
         statistics.update(1);
+        System.out.println(statistics.getTotal());
     }
 }

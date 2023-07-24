@@ -1,22 +1,26 @@
 package com.ht.cloud.utils;
 
-import com.baomidou.mybatisplus.annotation.EnumValue;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
+import com.ht.cloud.dto.param.ConditionalParam;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.AnalyzeTypeEnum;
+import com.ht.cloud.enums.ConditionEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.utils.statistics.CountChangeStatistics;
 import com.ht.cloud.utils.statistics.ProportionStatistics;
 import com.ht.cloud.utils.statistics.ValueStatistics;
-import lombok.*;
+import com.ht.cloud.vo.ParamReportVO;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -67,7 +71,7 @@ public class ParamStatistics {
     /**
      * 分析结果
      */
-    private Map<String, Double> result;
+    private List<ParamReportVO> result = new ArrayList<>();
 
     /**
      * 待分析器消费队列
@@ -96,7 +100,7 @@ public class ParamStatistics {
         this.analyzeType = analyzeType;
     }
 
-    public Map<String, Double> analyse() {
+    public List<ParamReportVO> analyse() {
         // 启动查询数据线程
         new Thread(this::queryConditionalData).start();
         // 启动消费数据线程
@@ -115,7 +119,7 @@ public class ParamStatistics {
     /**
      * 消费符合条件的数据
      */
-    private Map<String, Double> consumeConditionalData() throws Exception {
+    private List<ParamReportVO> consumeConditionalData() throws Exception {
         switch (analyzeType) {
             case VALUE: {
                 ValueStatistics statistics = new ValueStatistics();
@@ -127,14 +131,10 @@ public class ParamStatistics {
                     }
                     statistics.update(paramData.getParamValue());
                 }
-                result = new HashMap<String, Double>() {{
-                    put("max", statistics.getMaximum());
-                    put("min", statistics.getMinimum());
-                    put("avg", statistics.getAverage());
-                }};
+                result.add(new ParamReportVO(statistics.getMinimum(), statistics.getMaximum(), statistics.getAverage()));
                 consumeCountDownLatch.countDown();
-                return result;
             }
+            break;
             case CHANGE: {
                 BParam mainParam = CacheService.getBParam(this.mainParam.getParamId());
                 int modulus = (2 << (mainParam.getBitEnd() - mainParam.getBitStart() - 1));
@@ -145,13 +145,12 @@ public class ParamStatistics {
                         ThreadUtil.safeSleep(1000);
                         continue;
                     }
-                    statistics.update(Long.parseLong(paramData.getParamValue().toString()));
+                    statistics.update(paramData.getParamValue().longValue());
                 }
-                result = new HashMap<String, Double>() {{
-                    put("total", (double) statistics.getTotal());
-                }};
-                break;
+                result.add(new ParamReportVO((double) statistics.getTotal()));
+                consumeCountDownLatch.countDown();
             }
+            break;
             case PROPORTION: {
                 ProportionStatistics statistics = new ProportionStatistics();
                 while (!isQueryCompleted || !dataQueue.isEmpty()) {
@@ -162,14 +161,13 @@ public class ParamStatistics {
                     }
                     statistics.update(paramData.getParamValueDetail());
                 }
-                result = statistics.calcProportion();
+                result.addAll(statistics.calcProportion());
                 consumeCountDownLatch.countDown();
-                return result;
+                break;
             }
             default:
                 throw new RuntimeException("暂不支持的统计方式！");
         }
-
         return result;
     }
 
@@ -256,7 +254,7 @@ public class ParamStatistics {
             }
             case STATUS: {
                 Set<Double> statusSet = param.getStatusSet();
-                if (statusSet.isEmpty()) {
+                if (CollectionUtil.isEmpty(statusSet)) {
                     return false;
                 }
                 return statusSet.contains(paramValue);
@@ -266,62 +264,4 @@ public class ParamStatistics {
         }
     }
 
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ConditionalParam {
-        /**
-         * 参数id
-         */
-        private Long paramId;
-
-        /**
-         * 参数条件
-         */
-        private ConditionEnum condition;
-
-        /**
-         * 最小值
-         */
-        private Double minValue;
-
-        /**
-         * 最大值
-         */
-        private Double maxValue;
-
-        /**
-         * 状态值Set
-         */
-        private Set<Double> statusSet;
-    }
-
-
-    @Getter
-    @AllArgsConstructor
-    public enum ConditionEnum {
-        RANGE(1), // 在一定范围内
-        STATUS(2); // 处于某状态
-
-        @Setter
-        @EnumValue
-        private Integer type;
-
-        @JsonCreator
-        public static ConditionEnum getEnumByType(Integer type) {
-            ConditionEnum[] enums = ConditionEnum.values();
-            for (ConditionEnum temp : enums) {
-                if (temp.type.equals(type)) {
-                    return temp;
-                }
-            }
-            return null;
-        }
-
-        @JsonValue
-        public Integer getType() {
-            return type;
-        }
-    }
 }

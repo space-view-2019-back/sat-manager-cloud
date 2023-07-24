@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -13,9 +14,9 @@ import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.dto.AnalyzeDTO;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.ParamReportQueryDTO;
+import com.ht.cloud.dto.param.AnalyzeDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
@@ -37,7 +38,6 @@ import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -456,23 +456,29 @@ public class ParamDataController {
      * 历史数据统计
      */
     @RequestMapping("/analyze")
-    public CommonResponse<List<ParamReportVO>> analyze(AnalyzeDTO analyzeDTO) {
-        TimeInterval timer = DateUtil.timer();
-        LocalDateTime startTime = analyzeDTO.getStartTime();
-        LocalDateTime endTime = analyzeDTO.getEndTime();
-        Map<String, Object> resultMap = new ConcurrentSkipListMap<>();
-        DateUtil.splitBySecond(startTime, endTime, analyzeDTO.getInterval())
-                .stream()
-                .parallel()
-                .forEach(timeRange -> {
-                    ParamStatistics paramStatistics = new ParamStatistics();
-                    BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
-                    paramStatistics.setStartTime(timeRange[0]);
-                    paramStatistics.setEndTime(timeRange[1]);
-                    resultMap.put(String.format("%s-%s", timeRange[0], timeRange[1]), paramStatistics.analyse());
-                });
-        log.info("分析完毕，耗时：{}ms", timer.intervalMs());
-        return null;
+    public CommonResponse<List<ParamReportVO>> analyze(@RequestBody AnalyzeDTO analyzeDTO) {
+        try {
+            log.info("查询条件==》》{}", analyzeDTO);
+            TimeInterval timer = DateUtil.timer();
+            List<ParamReportVO> reportVOList = new ArrayList<>();
+            analyzeDTO.getTimeList()
+                    .forEach(timeRange -> {
+                        ParamStatistics paramStatistics = new ParamStatistics();
+                        BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
+                        paramStatistics.setStartTime(timeRange.getStartTime());
+                        paramStatistics.setEndTime(timeRange.getEndTime());
+                        List<ParamReportVO> reportList = paramStatistics.analyse();
+                        reportList.forEach(item -> {
+                            item.setTime(LocalDateTimeUtil.format(timeRange.getStartTime(), analyzeDTO.getDateFmt()));
+                        });
+                        reportVOList.addAll(reportList);
+                    });
+            log.info("{}分析完毕，耗时：{}ms", analyzeDTO, timer.intervalMs());
+            return CommonResponse.success(reportVOList);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return CommonResponse.error("请求参数错误");
     }
 
     @RequestMapping("/queryReportDetail")

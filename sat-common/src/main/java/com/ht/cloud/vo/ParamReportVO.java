@@ -22,12 +22,6 @@ public class ParamReportVO {
      * */
     private String time;
 
-
-    /**
-     * 计数
-     */
-    private Long ct;
-
     /**
      * 最后值
      */
@@ -50,31 +44,28 @@ public class ParamReportVO {
     private Double avg;
 
     /**
-     * 参数值
+     * 统计信息
      */
-    private Double paramValue;
+    private String countInfo;
 
 
-    public List<Double> rangValues(){
-        return Arrays.asList(max,min,avg);
+    public List<Double> rangValues() {
+        return Arrays.asList(max, min, avg);
     }
 
-    public ParamReportVO(String time, Double min, Double max, Double avg) {
-        this.time = time;
+    public ParamReportVO(Double min, Double max, Double avg) {
         this.min = min;
         this.max = max;
         this.avg = avg;
     }
 
-    public ParamReportVO(String time, Long count, double paramValue) {
-        this.time = time;
-        this.ct = count;
-        this.paramValue = paramValue;
+    public ParamReportVO(String countInfo) {
+        this.countInfo = countInfo;
     }
 
-    public ParamReportVO(String time, Double lastCount) {
-        this.time = time;
+    public ParamReportVO(Double lastCount) {
         this.lastCount = lastCount;
     }
+
 
 }

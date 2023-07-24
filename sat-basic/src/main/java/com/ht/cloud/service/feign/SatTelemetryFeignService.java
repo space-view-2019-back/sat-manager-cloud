@@ -3,6 +3,7 @@ package com.ht.cloud.service.feign;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.dto.ParamReportQueryDTO;
+import com.ht.cloud.dto.param.AnalyzeDTO;
 import com.ht.cloud.vo.ParamReportVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,4 +25,7 @@ public interface SatTelemetryFeignService {
 
     @PostMapping("/paramData/queryReportDetail")
     CommonResponse<List<ParamReportVO>> paramReport(@RequestBody ParamReportQueryDTO queryDTO);
+
+    @PostMapping("/paramData/analyze")
+    CommonResponse<List<ParamReportVO>> analyze(@RequestBody AnalyzeDTO analyzeDTO);
 }
