@@ -64,13 +64,12 @@ public class ServiceUtil {
     private void init() {
         util = this;
         initCountDownLatch.countDown();
-        CacheService.checkReady();
         System.out.println("========ServiceUtil初始化完毕...==========");
+        CacheService.checkReady();
     }
 
     private static void checkReady() {
         ThreadUtil.safeAwait(initCountDownLatch);
-
     }
 
     public static IRocketMQService getRocketMQService() {

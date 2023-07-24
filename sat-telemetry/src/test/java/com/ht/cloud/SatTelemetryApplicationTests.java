@@ -71,7 +71,7 @@ public class SatTelemetryApplicationTests {
     private IBParamDataService paramDataService;
 
     @Autowired
-    private ITDBParamDataService tdBParamDataService;
+    private IBParamDataService tdBParamDataService;
 
     @Autowired
     private ITDBPackageDataService tdBPackageDataService;
@@ -86,8 +86,27 @@ public class SatTelemetryApplicationTests {
     private FrameDataController frameDataController;
 
     @Test
+    public void moveFrameDataToPg() {
+        this.satelliteService.lambdaQuery()
+                .isNotNull(BSatellite::getFrameType)
+                .orderByAsc(BSatellite::getId)
+                .list()
+                .forEach(satellite -> {
+                    List<BFrameData> frameDataList = tdFrameDataService.query(
+                            satellite.getId(), null,
+                            TimeTypeEnum.SATELLITE_TIME,
+                            DateUtil.toLocalDateTime("2018-01-01 00:00:00"),
+                            DateUtil.toLocalDateTime("2024-01-01 00:00:00"));
+                    redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, frameDataList
+                            .stream()
+                            .map(JacksonUtil::toJsonString)
+                            .toArray());
+                });
+
+    }
+
+    @Test
     public void analyseParam() {
-        CacheService.checkReady();
         paramDataController.analyze(
                 AnalyzeDTO.builder()
                         .satelliteId(18L)
@@ -101,8 +120,6 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseFrameToPackage() {
-        CacheService.checkReady();
-
         Long satelliteId = 16L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
                 satelliteId, null,
@@ -133,7 +150,6 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseAllFrameToPackage() {
-        CacheService.checkReady();
         List<BSatellite> satellites = this.satelliteService.lambdaQuery()
                 .in(BSatellite::getId, new ArrayList<Long>() {{
                     add(1669529471370756097L);

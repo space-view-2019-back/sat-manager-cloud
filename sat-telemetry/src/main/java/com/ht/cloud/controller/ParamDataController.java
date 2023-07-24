@@ -12,13 +12,14 @@ import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
-import com.ht.cloud.dto.ParamReportQueryDTO;
 import com.ht.cloud.dto.param.AnalyzeDTO;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
@@ -33,7 +34,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -64,7 +64,7 @@ public class ParamDataController {
     private InstructionFeignService instructionFeignService;
 
     @Autowired
-    private ITDBParamDataService tdParamDataService;
+    private IBParamDataService paramDataService;
 
     @Autowired
     private IBCustomizedPackageService customizedPackageService;
@@ -97,7 +97,7 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         DelayFlagEnum paramType = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
-        List<BParamData> paramDatas = this.tdParamDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
@@ -137,7 +137,7 @@ public class ParamDataController {
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
 
         /* 遥测参数查询 */
-        List<BParamData> paramDatas = tdParamDataService.queryFromPackage(
+        List<BParamData> paramDatas = paramDataService.queryFromPackage(
                 satelliteId, paramIds,
                 timeType, delayFlag,
                 searchTimeRange[0], searchTimeRange[1]);
@@ -274,7 +274,7 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        List<BParamData> paramDatas = this.tdParamDataService.
+        List<BParamData> paramDatas = this.paramDataService.
                 queryFromPackage(queryCondition.getSatelliteId(), paramIds,
                         queryCondition.getTimeType(), queryCondition.getParamType(),
                         searchTimeRange[0], searchTimeRange[1]);
@@ -481,21 +481,6 @@ public class ParamDataController {
         return CommonResponse.error("请求参数错误");
     }
 
-    @RequestMapping("/queryReportDetail")
-    public CommonResponse<List<ParamReportVO>> queryReportDetail(@Valid @RequestBody ParamReportQueryDTO queryDTO) {
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_BASIC_PARAM_REPORT, queryDTO.getReportId());
-        if (redisService.hasKey(redisKey)) {
-            try {
-                return CommonResponse.success(tdParamDataService.runSql(queryDTO.getSql()));
-            } catch (Exception e) {
-                log.error("查询错误==》》{}", queryDTO.getSql());
-            } finally {
-                redisService.del(redisKey);
-            }
-        }
-        return CommonResponse.error("请求参数错误");
-    }
-
     /**
      * 解析协议类型自定义包
      * TODO:此方法改造后待测试
@@ -544,13 +529,11 @@ public class ParamDataController {
                 /* 解析协议类型自定义参数 */
                 ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam);
                 String unmaskedRawValueHex = ProtocolParam.extractUnmaskedRawValueHex(protocolParam.getParam(), packageData);
-                BParamData paramData = protocolParam.unpack(planId, DelayFlagEnum.REALTIME, unmaskedRawValueHex,
-                        satelliteTime, now, ObjectUtil.isNull(customizedParam.getUserId()) ? SaveDataSource.TD_ENGINE : SaveDataSource.POSTGRE_SQL);
+                BParamData paramData = protocolParam.unpack(planId, DelayFlagEnum.REALTIME, unmaskedRawValueHex, satelliteTime, now);
                 paramDatas.add(paramData);
 
                 /* 缓存数据 */
                 CacheService.cacheParamData(customizedParam.getId(), DelayFlagEnum.REALTIME, paramData);
-
             } catch (Exception e) {
                 e.printStackTrace();
             }

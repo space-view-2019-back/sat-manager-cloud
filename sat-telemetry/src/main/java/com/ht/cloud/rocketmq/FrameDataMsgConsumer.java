@@ -48,7 +48,6 @@ public class FrameDataMsgConsumer {
         topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
         topicMap.forEach((topic, group) ->
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    CacheService.checkReady();
                     try {
                         startConsumer(topic, group);
                     } catch (Exception e) {

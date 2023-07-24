@@ -3,20 +3,18 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
+import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.service.ITDBParamDataService;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
-import com.ht.cloud.vo.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -43,17 +41,9 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class TDBParamDataServiceImpl implements ITDBParamDataService {
-    @Autowired
-    private TDBParamDataMapper paramDataMapper;
-
+public class TDBParamDataServiceImpl implements IBParamDataService {
     @Autowired
     private ITDBPackageDataService tdBPackageDataService;
-
-    @Override
-    public List<ParamReportVO> runSql(String sql) {
-        return paramDataMapper.runSql(sql);
-    }
 
     @Override
     public List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds) {
@@ -173,8 +163,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                                         .get(param.getId())
                                         .unpack(packageData.getTaskId(), DelayFlagEnum.getEnum(packageData.getDelayFlag()),
                                                 ProtocolParam.extractUnmaskedRawValueHex(param, data),
-                                                packageData.getSatelliteTime(), packageData.getInsertTime(),
-                                                null);
+                                                packageData.getSatelliteTime(), packageData.getInsertTime());
                                 if (paramData != null) {
                                     result.add(paramData);
                                     paramDataCounter.incrementAndGet();

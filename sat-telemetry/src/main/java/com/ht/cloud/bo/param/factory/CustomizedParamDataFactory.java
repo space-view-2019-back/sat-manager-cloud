@@ -6,7 +6,6 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
@@ -136,7 +135,6 @@ public class CustomizedParamDataFactory {
         paramData.setPackageId(this.param.getCustomizedPackageId());
         paramData.setSatelliteId(this.satellite.getId());
         paramData.setTaskId(taskId);
-        paramData.setSaveDataSource(SaveDataSource.TD_ENGINE);
         paramData.setParam(param);
         paramData.setParaName(this.param.getParaName());
         paramData.setParaCode(this.param.getParaCode());

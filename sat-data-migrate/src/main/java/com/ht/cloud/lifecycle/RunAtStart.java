@@ -8,7 +8,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -53,16 +52,10 @@ public class RunAtStart implements ApplicationRunner {
     private IPGBFrameDataService pgFrameDataService;
 
     @Autowired
-    private IPGBParamDataService pgParamDataService;
-
-    @Autowired
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
     private ITDBPackageDataService tdPackageDataService;
-
-    @Autowired
-    private ITDBParamDataService tdParamDataService;
 
     @Autowired
     private IPGBPackageDataService pgPackageDataService;
@@ -72,11 +65,9 @@ public class RunAtStart implements ApplicationRunner {
         new ArrayList<SyncConfig>() {{
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.FRAME_DATA, 2, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA));
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.PACKAGE_DATA, 4, 12000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA));
-            add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.PARAM_DATA, 10, 30000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PARAMDATA));
 
             add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.FRAME_DATA, 2, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA));
             add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.PACKAGE_DATA, 4, 12000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA));
-            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.PARAM_DATA, 10, 30000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA));
         }}.forEach(syncConfig -> new Thread(() -> syncData(syncConfig)).start());
     }
 
@@ -136,17 +127,6 @@ public class RunAtStart implements ApplicationRunner {
                                     }
                                     break;
                                 }
-                                case PARAM_DATA: {
-                                    List<BParamData> paramDataList = dataToSave.stream()
-                                            .map(e -> JacksonUtil.parseObject(e.toString(), BParamData.class))
-                                            .collect(Collectors.toList());
-                                    if (databaseTypeEnum == DatabaseTypeEnum.TDENGINE) {
-                                        this.tdParamDataService.saveBatch(paramDataList);
-                                    } else if (databaseTypeEnum == DatabaseTypeEnum.POSTGRE_SQL) {
-                                        this.pgParamDataService.saveBatch(paramDataList);
-                                    }
-                                    break;
-                                }
                             }
 
                         } catch (Exception e) {
@@ -180,8 +160,7 @@ public class RunAtStart implements ApplicationRunner {
     @AllArgsConstructor
     public enum DataTypeEnum {
         FRAME_DATA(1, "遥测帧"),
-        PACKAGE_DATA(2, "遥测包"),
-        PARAM_DATA(3, "遥测参数");
+        PACKAGE_DATA(2, "遥测包");
 
         @Setter
         @EnumValue
