@@ -31,7 +31,10 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -121,20 +124,26 @@ public class RunAtStart implements ApplicationRunner {
             }
             String redisKey = "SMC:IMAGE:SCANOBS:" + satName;
             Object redisVal = redisService.get(redisKey);
-            Long checkTime = Long.valueOf(DateUtil.format(LocalDateTime.now(), "yyyyMMddHHmmss"));
+            Long checkTime = null;
             Long obsTime = Long.valueOf(DateUtil.format(obsObject.getMetadata().getLastModified(), "yyyyMMddHHmmss"));
-            if (ObjectUtil.isNotEmpty(redisVal)) {
-                checkTime = Long.valueOf(redisVal.toString());
-            }
-            // 缓存时间之前，不需要入库
-            if (checkTime >= obsTime) {
-                continue;
-            }
             List<BSatellite> querySatList = satelliteService.lambdaQuery().like(BSatellite::getEnName, satName).list();
             if (CollectionUtil.isNotEmpty(querySatList)) {
                 BSatellite satInfo = querySatList.get(0);
+                if (ObjectUtil.isNotEmpty(redisVal)) {
+                    checkTime = Long.valueOf(redisVal.toString());
+                } else {
+                    BTaskData taskData = taskDataService.lambdaQuery().eq(BTaskData::getSatelliteId, satInfo.getId()).eq(BTaskData::getType, TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE)
+                            .orderByDesc(BTaskData::getInsertTime).last(SystemGlobalConstant.LAST_ONE).one();
+                    String lastTime = DateUtil.format(taskData.getInsertTime(), "yyyyMMddHHmmss");
+                    checkTime = Long.valueOf(lastTime);
+                    redisService.set(redisKey, lastTime);
+                }
+                // 缓存时间之前，不需要入库
+                if (checkTime >= obsTime) {
+                    continue;
+                }
                 try {
-                    log.info("开始解析==》》!!!!!!{}",datName);
+                    log.info("开始解析==》》!!!!!!{}", datName);
                     generateDataTask(needAnalysis, satInfo, obsObject, datName);
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);

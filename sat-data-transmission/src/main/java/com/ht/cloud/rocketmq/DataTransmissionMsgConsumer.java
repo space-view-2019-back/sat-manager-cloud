@@ -134,7 +134,6 @@ public class DataTransmissionMsgConsumer {
                 List<DataTransmissionMessageBO> messageBOList = JacksonUtil.jsonToList(data, DataTransmissionMessageBO.class);
                 for (DataTransmissionMessageBO messageBO : messageBOList) {
                     try{
-                        log.info("MQ日志==》》{}",data);
                         handleMessage(messageBO);
                     }catch (Exception e){
                         log.error("处理异常",e);
@@ -289,15 +288,17 @@ public class DataTransmissionMsgConsumer {
         String outputPath = StrUtil.concat(false, rootPath, satellite.getEnName(), File.separator, taskDataName.split("\\.")[0]);
         log.info("各渠道数据进一步解析");
         this.dataTransmissionController.autoHandleChannelDat(outputPath, taskDataId);
+        log.info("结束信息{}, ID处理器{}", JacksonUtil.toJsonString(messageBO), idHandlerMap.keySet());
+
         AtomicInteger atomicInteger = new AtomicInteger(idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().size());
-        idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().forEach((name,buffer)->{
-            log.info("{} ID {}  getHandling==>>> {}",name,buffer.getRetransmitHandler().getRandId(),buffer.getRetransmitHandler().getHandling());
-            if(!buffer.getRetransmitHandler().getHandling()){
+        idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().forEach((name, buffer) -> {
+            log.info("{} ID {}  getHandling==>>> {}", name, buffer.getRetransmitHandler().getRandId(), buffer.getRetransmitHandler().getHandling());
+            if (!buffer.getRetransmitHandler().getHandling()) {
                 atomicInteger.decrementAndGet();
             }
         });
 
-        if(atomicInteger.get() < 1){
+        if (atomicInteger.get() < 1) {
             // 解除关联
             idHandlerMap.remove(taskId);
         }
