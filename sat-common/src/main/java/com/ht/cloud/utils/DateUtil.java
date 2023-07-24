@@ -42,14 +42,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
-     * 时间戳转LocalDateTime
-     */
-    public static LocalDateTime toLocalDateTime(long timestamp) {
-        Instant instant = Instant.ofEpochMilli(timestamp);
-        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
-    }
-
-    /**
      * 根据时间格式获取当前时间，精确时间
      */
     public static String formatAccurately(LocalDateTime localDateTime) {
@@ -99,9 +91,34 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * localDateTime转Date
      */
     public static Date toDate(LocalDateTime localDateTime) {
-        ZoneId zoneId = ZoneId.systemDefault();
-        ZonedDateTime zonedDateTime = localDateTime.atZone(zoneId);
+        ZonedDateTime zonedDateTime = localDateTime.atZone(ZoneId.of("Asia/Shanghai"));
         return Date.from(zonedDateTime.toInstant());
+    }
+
+    /**
+     * 时间戳转LocalDateTime
+     */
+    public static LocalDateTime toLocalDateTime(Timestamp timestamp) {
+        // 将Timestamp转换为中国时区的ZonedDateTime
+        ZonedDateTime zonedDateTime = timestamp.toInstant().atZone(ZoneId.of("Asia/Shanghai"));
+        // 从ZonedDateTime中提取出LocalDateTime
+        return zonedDateTime.toLocalDateTime();
+    }
+
+    /**
+     * 时间戳转LocalDateTime
+     */
+    public static LocalDateTime toLocalDateTime(long timestamp) {
+        Instant instant = Instant.ofEpochMilli(timestamp);
+        return LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
+    }
+
+    /**
+     * 字符串按指定格式转LocalDateTime(yyyy-MM-dd HH:mm:ss)
+     */
+    public static LocalDateTime toLocalDateTime(CharSequence dateStr) {
+        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        return LocalDateTime.parse(dateStr, df);
     }
 
     /**
@@ -113,11 +130,10 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
-     * 字符串按指定格式转LocalDateTime(yyyy-MM-dd HH:mm:ss)
+     * 将LocalDateTime转Timestamp
      */
-    public static LocalDateTime toLocalDateTime(CharSequence dateStr) {
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        return LocalDateTime.parse(dateStr, df);
+    public static Timestamp toTimeStamp(LocalDateTime localDateTime) {
+        return Timestamp.from(localDateTime.atZone(ZoneId.of("Asia/Shanghai")).toInstant());
     }
 
     /**

@@ -350,10 +350,11 @@ public class RedisGlobalConstant {
     public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
 
     /* ======================= sat-migrate ========================= */
+
     /**
-     * 同步入库到PG中的遥测参数
+     * 同步入库到PG中的遥测包数据
      */
-    public static final String LIST_SMC_MIGRATE_POSTGRE_PARAMDATA = "SMC:MIGRATE:POSTGRE:PARAMDATA";
+    public static final String LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA = "SMC:MIGRATE:POSTGRE:FRAMEDATA";
 
     /**
      * 同步入库到TD中的遥测帧数据
@@ -361,14 +362,19 @@ public class RedisGlobalConstant {
     public static final String LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA = "SMC:MIGRATE:TDENGINE:FRAMEDATA";
 
     /**
+     * 同步入库到PG中的遥测包数据
+     */
+    public static final String LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA = "SMC:MIGRATE:POSTGRE:PACKAGEDATA";
+
+    /**
      * 同步入库到TD中的遥测包数据
      */
     public static final String LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA = "SMC:MIGRATE:TDENGINE:PACKAGEDATA";
 
     /**
-     * 同步入库到PG中的遥测包数据
+     * 同步入库到PG中的遥测参数
      */
-    public static final String LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA = "SMC:MIGRATE:POSTGRE:PACKAGEDATA";
+    public static final String LIST_SMC_MIGRATE_POSTGRE_PARAMDATA = "SMC:MIGRATE:POSTGRE:PARAMDATA";
 
     /**
      * 同步入库到TD中的遥测参数

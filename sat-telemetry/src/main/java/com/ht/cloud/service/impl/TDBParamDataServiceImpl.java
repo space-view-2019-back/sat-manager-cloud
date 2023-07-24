@@ -113,32 +113,33 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
                                              TimeTypeEnum timeType, DelayFlagEnum delayFlag,
                                              LocalDateTime startTime, LocalDateTime endTime) {
-        // 根据参数id获取BParam对象
+        TimeInterval timer = DateUtil.timer();
+        /* 参数校验 */
         List<BParam> params = new ArrayList<>();
         for (Long paramId : paramIds) {
             BParam param = CacheService.getBParam(paramId);
-            if (ObjectUtil.isNotNull(param)) {
-                params.add(param);
-            } else {
+            if (param == null) {
                 log.error("错误的参数ID {}", paramId);
+                continue;
             }
+            params.add(param);
         }
-
         if (CollectionUtil.isEmpty(params)) {
             return new ArrayList<>();
         }
 
-        // 参数分包归类
+        /* 参数分包归类 */
         Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
-        // 获取pkgIds
-        Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
 
         /* 查询遥测包数据并归类 */
+        Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
         List<BPackageData> packageDataList = this.tdBPackageDataService
                 .fastQueryForUnpacking(pkgIds, timeType, delayFlag, startTime, endTime);
 
-        return produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
+        List<BParamData> paramDataList = produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
+        log.info("遥测参数查询耗时:{}", timer.intervalMs());
+        return paramDataList;
     }
 
     /**

@@ -201,11 +201,6 @@ public class BSatellite implements Serializable {
     private LocalDateTime baseTime;
 
     /**
-     * 遥测解析配置
-     */
-    private String telemetryParseConfig;
-
-    /**
      * 与地面站的轨道周期计数偏差
      */
     private Integer periodNumOffset;
