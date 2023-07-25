@@ -10,7 +10,7 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
@@ -205,7 +205,7 @@ public abstract class BaseTelemetryFrame {
         TimeInterval timer = DateUtil.timer(true);
         timer.start("发送健康判读消息计时");
         String satelliteId = frameMessage.getSatelliteId().toString();
-        ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
+        ServiceUtil.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
         log.info(String.format("发送健康判读:%s ms", DateUtil.nano2ms(timer.interval("发送健康判读消息计时"))));
     }
 

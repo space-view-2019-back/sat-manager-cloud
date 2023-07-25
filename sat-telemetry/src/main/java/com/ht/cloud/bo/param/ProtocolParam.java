@@ -3,8 +3,10 @@ package com.ht.cloud.bo.param;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
-import com.ht.cloud.service.impl.CacheService;
+import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -126,8 +128,7 @@ public class ProtocolParam {
      * 参数解析
      */
     public BParamData unpack(Long taskId, DelayFlagEnum delayFlag, String unmaskedRawValueHex,
-                             LocalDateTime satelliteTime, LocalDateTime insertTime,
-                             SaveDataSource saveDataSource) throws Exception {
+                             LocalDateTime satelliteTime, LocalDateTime insertTime) throws Exception {
         /* 存在未知解析协议直接忽略，不用解析 */
         Long paramId = this.param.getId();
 
@@ -138,7 +139,7 @@ public class ProtocolParam {
                 /* 如果存在解析缓存，直接读取解析缓存 */
                 return new BParamData(this.param, delayFlag.isDelayed(),
                         paramProcessCache.getRawValue(), paramProcessCache.getParamValue(), paramProcessCache.getParamValueDetail(),
-                        satelliteTime, insertTime, taskId, saveDataSource);
+                        satelliteTime, insertTime, taskId);
             }
 
             /* 不存在解析缓存，开始解析 */
@@ -165,7 +166,7 @@ public class ProtocolParam {
             return new BParamData(
                     this.param, delayFlag == DelayFlagEnum.DELAYED,
                     rawValueHex, paramValue, paramValueDetail,
-                    satelliteTime, insertTime, taskId, saveDataSource);
+                    satelliteTime, insertTime, taskId);
         } catch (Exception e) {
             String cnName = this.satellite.getCnName();
             String paraCode = this.param.getParaCode();

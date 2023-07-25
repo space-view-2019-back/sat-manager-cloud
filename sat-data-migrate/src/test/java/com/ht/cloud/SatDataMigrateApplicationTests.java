@@ -8,31 +8,24 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
 import com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DataSourceProperty;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import javax.sql.DataSource;
 import java.io.File;
 import java.io.FileReader;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -85,13 +78,7 @@ public class SatDataMigrateApplicationTests {
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
-    private ITDBParamDataService tdParamDataService;
-
-    @Autowired
     private ITDBPackageDataService tdPackageDataService;
-
-    @Autowired
-    private IPGBParamDataService pgParamDataService;
 
     @Autowired
     private IPGBSatelliteService pgSatelliteService;
@@ -105,7 +92,6 @@ public class SatDataMigrateApplicationTests {
     @Test
     public void createSTable() {
         tdFrameDataService.createSTable();
-        tdParamDataService.createSTable();
         tdPackageDataService.createSTable();
     }
 
@@ -117,34 +103,10 @@ public class SatDataMigrateApplicationTests {
             try {
                 resetTdFrameTables(satId.longValue());
                 resetTdPackageTables(satId.longValue());
-                resetTdParamDataTables(satId.longValue());
             } catch (Exception e) {
                 log.error("cuowu ", e);
             }
         });
-    }
-
-    public void resetTdParamDataTables(long satelliteId) throws Exception {
-        AtomicLong count = new AtomicLong();
-        List<BParam> paramsList = pgBParamService.lambdaQuery()
-                .eq(BParam::getSatelliteId, satelliteId)
-                .list();
-        paramsList.forEach(e -> {
-            try {
-                tdParamDataService.dropTable(satelliteId, e.getId());
-            } catch (UncategorizedSQLException e1) {
-                String cause = e1.getCause().getMessage();
-                if (cause.contains("Table does not exist")) {
-                    log.info("星{}参数{}不存在！", satelliteId, e.getId());
-                }
-                e1.printStackTrace();
-            } catch (Exception e2) {
-                e2.printStackTrace();
-            } finally {
-                log.info("REMOVE {} -->{}", satelliteId, count.incrementAndGet());
-            }
-        });
-        tdParamDataService.partitionAit(paramsList);
     }
 
     public void resetTdPackageTables(long satelliteId) throws Exception {
@@ -174,46 +136,6 @@ public class SatDataMigrateApplicationTests {
     public void resetTdFrameTables(long satelliteId) throws Exception {
 //        tdFrameDataService.dropTable(satelliteId);
         tdFrameDataService.partition(Arrays.asList(satelliteId));
-    }
-
-
-    @Test
-    public void pgParamDataToTd() {
-        // final int batchSize = 500000;
-        long satelliteId = 13L;
-        final int batchSize = 1000;
-        /* 同步某时刻之后的数据到TD */
-        LocalDateTime lastSyncTime = DateUtil.toLocalDateTime("2022-01-01 00:00:00");
-
-        BSatellite satellite = pgSatelliteService.getById(satelliteId);
-        String satelliteCnName = satellite.getCnName();
-
-        LambdaQueryWrapper<BParamData> pgQueryWrapper = Wrappers.lambdaQuery(BParamData.class);
-        pgQueryWrapper.eq(BParamData::getSatelliteId, satelliteId).ge(BParamData::getInsertTime, lastSyncTime);
-
-        /* 获取卫星待迁移数据数 */
-        int totalMigrateNum = this.pgParamDataService.count(pgQueryWrapper);
-        int totalMigrateCount = (int) Math.ceil(totalMigrateNum * 1.0 / batchSize);
-
-        if (totalMigrateCount == 0) {
-            log.info("PG—TD迁移服务：卫星{}不存在待迁移数据..", satelliteCnName);
-            return;
-        }
-
-        log.info("PG—TD迁移服务：检测到卫星{}，存在{}条待迁移数据...", satelliteCnName, totalMigrateNum);
-        for (int count = 0; count < totalMigrateCount; count++) {
-            /* 每次查询batchSize条数据 */
-            int offset = count * batchSize;
-            log.info("PG—TD迁移服务：正在迁移卫星{}中{}到{}条，总数{},迁移数据...", satelliteCnName, offset, offset + batchSize, totalMigrateNum);
-            pgQueryWrapper.last(String.format(" limit %s offset %s", batchSize, offset));
-            List<BParamData> paramDataListToMigrate = this.pgParamDataService.list(pgQueryWrapper);
-
-            /* 将查询出的数据转成JSON放入Redis，等待同步服务同步 */
-            List<String> paramDataJsonListToMigrate = new ArrayList<>();
-            paramDataListToMigrate.forEach(paramDataJsonToMigrate -> paramDataJsonListToMigrate.add(JacksonUtil.toJsonString(paramDataJsonToMigrate)));
-            redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PARAMDATA, paramDataJsonListToMigrate.toArray());
-        }
-        log.info("PG—TD迁移服务：卫星{}迁移数据已迁移完成...", satelliteCnName);
     }
 
     @Autowired

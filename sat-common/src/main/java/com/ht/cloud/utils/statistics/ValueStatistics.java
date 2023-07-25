@@ -1,4 +1,4 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.utils.statistics;
 
 import lombok.NoArgsConstructor;
 

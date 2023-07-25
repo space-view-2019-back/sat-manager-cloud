@@ -14,7 +14,6 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -67,46 +66,46 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         timer.start("遥测解析计时");
 
         /* 提取数据 */
-        timer.start("遥测帧提取");
+        // timer.start("遥测帧提取");
         this.extract();
-        log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
+        // log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
 
         /* 数据解密及校验 */
-        timer.start("遥测帧解扰&CRC计算");
+        // timer.start("遥测帧解扰&CRC计算");
         this.valid = this.decryptAndVerify();
         if (!this.valid) {
             // 校验不通过，抛弃
             return null;
         }
-        log.info(String.format("遥测帧解密&CRC计算:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解密&CRC计算"))));
+        // log.info(String.format("遥测帧解密&CRC计算:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解密&CRC计算"))));
 
         /* 判断遥测帧连续性，并进行相应操作 */
         this.verifyContinuity();
 
         /* 进行遥测帧拆包 */
-        timer.start("遥测帧拆包");
+        // timer.start("遥测帧拆包");
         this.packageSearchResult = this.unzipFrame();
-        log.info(String.format("遥测帧拆包:%s ms", DateUtil.nano2ms(timer.interval("遥测帧拆包"))));
+        // log.info(String.format("遥测帧拆包:%s ms", DateUtil.nano2ms(timer.interval("遥测帧拆包"))));
 
         /* 遥测包解析 */
-        timer.start("遥测包解析");
+        // timer.start("遥测包解析");
         super.setSatelliteTime(this.packageSearchResult.getFixedPackage().getSatelliteTime());
         FrameUnpackResult frameUnpackResult = this.unpackPackages();
-        log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
+        // log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
 
         /* 生产BFrameData */
         frameUnpackResult.setFrameData(super.makeBFrameData());
 
-        /* 缓存当前帧到Redis，作为下一帧遥测帧的上一帧遥测帧信息 */
+        /* 缓存当前帧到本地内存，作为下一帧遥测帧的上一帧遥测帧信息 */
         CacheService.cacheRegularTelemetryFrame(this);
 
         /* 生产自定义包数据（全为实时遥测） */
-        if (this.parseConfig.getParseCustomizedParam()) {
-            // timer.start("自定义参数解析计时");
-            // frameUnpackResult.getPackageDataList()
-            //         .addAll(this.produceCustomizedParamDatas(this.satelliteTime, this.insertTime, this.taskId));
-            // log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
-        }
+        // if (this.parseConfig.getParseCustomizedParam()) {
+        // timer.start("自定义参数解析计时");
+        // frameUnpackResult.getPackageDataList()
+        //         .addAll(this.produceCustomizedParamDatas(this.satelliteTime, this.insertTime, this.taskId));
+        // log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
+        // }
 
         /* 日志输出 */
         log.info("遥测帧解析耗时:{} ms", DateUtil.nano2ms(timer.interval("遥测解析计时")));
@@ -131,11 +130,11 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
     public Boolean decryptAndVerify() {
         boolean isValid = true;
         /* 正式环境一般传入加扰数据，这里对未加扰数据也做兼容处理 */
-        TimeInterval timer = new TimeInterval(true);
+        // TimeInterval timer = new TimeInterval(true);
         // 数据解扰
-        timer.start("遥测帧解扰");
+        // timer.start("遥测帧解扰");
         this.decrypt();
-        log.info(String.format("遥测帧解扰:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解扰"))));
+        // log.info(String.format("遥测帧解扰:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解扰"))));
         /* 判断数据是否正确 */
         if (!this.verifyCheckSum()) {// 数据不正常，说明数据可能是未加扰数据
             String temp = this.decryptedData;

@@ -9,14 +9,15 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.FrameDataController;
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
-import com.ht.cloud.dto.AnalyzeDTO;
+import com.ht.cloud.dto.param.AnalyzeDTO;
+import com.ht.cloud.dto.param.AnalyzeTimeDTO;
+import com.ht.cloud.dto.param.ConditionalParam;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.AnalyzeTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -37,8 +38,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -72,7 +71,7 @@ public class SatTelemetryApplicationTests {
     private IBParamDataService paramDataService;
 
     @Autowired
-    private ITDBParamDataService tdBParamDataService;
+    private IBParamDataService tdBParamDataService;
 
     @Autowired
     private ITDBPackageDataService tdBPackageDataService;
@@ -87,67 +86,40 @@ public class SatTelemetryApplicationTests {
     private FrameDataController frameDataController;
 
     @Test
+    public void moveFrameDataToPg() {
+        this.satelliteService.lambdaQuery()
+                .isNotNull(BSatellite::getFrameType)
+                .orderByAsc(BSatellite::getId)
+                .list()
+                .forEach(satellite -> {
+                    List<BFrameData> frameDataList = tdFrameDataService.query(
+                            satellite.getId(), null,
+                            TimeTypeEnum.SATELLITE_TIME,
+                            DateUtil.toLocalDateTime("2018-01-01 00:00:00"),
+                            DateUtil.toLocalDateTime("2024-01-01 00:00:00"));
+                    redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, frameDataList
+                            .stream()
+                            .map(JacksonUtil::toJsonString)
+                            .toArray());
+                });
+
+    }
+
+    @Test
     public void analyseParam() {
         paramDataController.analyze(
                 AnalyzeDTO.builder()
                         .satelliteId(18L)
-                        .paramId(1608343082039820297L)
-                        .relatedParamIds(null)
-                        .startTime(DateUtil.toLocalDateTime("2023-03-16 00:00:00"))
-                        .endTime(DateUtil.toLocalDateTime("2023-03-31 00:00:00"))
-                        .interval(24 * 3600)
+                        .mainParam(ConditionalParam.builder().paramId(1608343082039820297L).build())
+                        .relatedParams(null)
+                        .timeList(Arrays.asList(new AnalyzeTimeDTO(DateUtil.toLocalDateTime("2023-03-01 00:00:00"), DateUtil.toLocalDateTime("2023-03-02 00:00:00"))))
                         .analyzeType(AnalyzeTypeEnum.VALUE)
                         .build());
     }
 
-    @Test
-    public void fixTelemetryParseConfig() {
-        this.satelliteService.lambdaQuery()
-                .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.REGULAR)
-                .list()
-                .forEach(satellite -> {
-                    String telemetryParseConfig = satellite.getTelemetryParseConfig();
-                    Map map = JacksonUtil.parseObject(telemetryParseConfig, Map.class);
-                    BSatellite.RegularFrameParseConfig parseConfig = new BSatellite.RegularFrameParseConfig();
-                    /* 生成frameRegex */
-                    String frameRegex = map.get("遥测帧正则").toString();
-                    String pattern = "\\(([^)]+)\\)";
-                    Pattern regex = Pattern.compile(pattern);
-                    Matcher matcher = regex.matcher(frameRegex);
-                    int count = 0;
-                    StringBuilder regexBuilder = new StringBuilder("");
-                    while (matcher.find()) {
-                        String field = matcher.group(1);
-                        field = field.replaceAll("[.{()}]", "");  // 移除 . { } ( )
-                        if (count == 0 || count == 1) {
-                            regexBuilder.append("(" + HexUtil.bin2Hex(field) + ")");
-                        } else {
-                            regexBuilder.append("(.{" + Integer.parseInt(field) / 4 + "})");
-                        }
-                        count++;
-                    }
-                    parseConfig.setFrameRegex(regexBuilder.toString());
-                    /* 生成checkSumDataType */
-                    String checkSumDataType = map.get("校验码数据类型").toString();
-                    if ("加扰数据".equals(checkSumDataType)) {
-                        parseConfig.setCheckSumDataType("encryptedData");
-                    } else {
-                        parseConfig.setCheckSumDataType("decryptedData");
-                    }
-                    /* 生成satelliteTimeBaseTime */
-                    String satelliteTimeBaseTime = map.get("星时基准时间").toString();
-                    parseConfig.setSatelliteTimeBaseTime(DateUtil.toLocalDateTime(satelliteTimeBaseTime));
-                    this.satelliteService.lambdaUpdate()
-                            .eq(BSatellite::getId, satellite.getId())
-                            .set(BSatellite::getFrameParseConfig, JacksonUtil.toJsonString(parseConfig))
-                            .update();
-                });
-    }
 
     @Test
     public void parseFrameToPackage() {
-        CacheService.waitForInitialization();
-
         Long satelliteId = 16L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
                 satelliteId, null,
@@ -178,7 +150,6 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseAllFrameToPackage() {
-        CacheService.waitForInitialization();
         List<BSatellite> satellites = this.satelliteService.lambdaQuery()
                 .in(BSatellite::getId, new ArrayList<Long>() {{
                     add(1669529471370756097L);

@@ -3,19 +3,18 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.dao.mapper.TDBParamDataMapper;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
+import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.service.ITDBParamDataService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ThreadUtil;
-import com.ht.cloud.vo.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -42,17 +41,9 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class TDBParamDataServiceImpl implements ITDBParamDataService {
-    @Autowired
-    private TDBParamDataMapper paramDataMapper;
-
+public class TDBParamDataServiceImpl implements IBParamDataService {
     @Autowired
     private ITDBPackageDataService tdBPackageDataService;
-
-    @Override
-    public List<ParamReportVO> runSql(String sql) {
-        return paramDataMapper.runSql(sql);
-    }
 
     @Override
     public List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds) {
@@ -112,32 +103,33 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
     public List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
                                              TimeTypeEnum timeType, DelayFlagEnum delayFlag,
                                              LocalDateTime startTime, LocalDateTime endTime) {
-        // 根据参数id获取BParam对象
+        TimeInterval timer = DateUtil.timer();
+        /* 参数校验 */
         List<BParam> params = new ArrayList<>();
         for (Long paramId : paramIds) {
             BParam param = CacheService.getBParam(paramId);
-            if (ObjectUtil.isNotNull(param)) {
-                params.add(param);
-            } else {
+            if (param == null) {
                 log.error("错误的参数ID {}", paramId);
+                continue;
             }
+            params.add(param);
         }
-
         if (CollectionUtil.isEmpty(params)) {
             return new ArrayList<>();
         }
 
-        // 参数分包归类
+        /* 参数分包归类 */
         Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
-        // 获取pkgIds
-        Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
 
         /* 查询遥测包数据并归类 */
+        Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
         List<BPackageData> packageDataList = this.tdBPackageDataService
                 .fastQueryForUnpacking(pkgIds, timeType, delayFlag, startTime, endTime);
 
-        return produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
+        List<BParamData> paramDataList = produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
+        log.info("遥测参数查询耗时:{}", timer.intervalMs());
+        return paramDataList;
     }
 
     /**
@@ -171,8 +163,7 @@ public class TDBParamDataServiceImpl implements ITDBParamDataService {
                                         .get(param.getId())
                                         .unpack(packageData.getTaskId(), DelayFlagEnum.getEnum(packageData.getDelayFlag()),
                                                 ProtocolParam.extractUnmaskedRawValueHex(param, data),
-                                                packageData.getSatelliteTime(), packageData.getInsertTime(),
-                                                null);
+                                                packageData.getSatelliteTime(), packageData.getInsertTime());
                                 if (paramData != null) {
                                     result.add(paramData);
                                     paramDataCounter.incrementAndGet();

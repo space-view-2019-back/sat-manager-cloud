@@ -1,15 +1,18 @@
 package com.ht.cloud.bo.param;
 
-import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
+import com.ht.cloud.dto.param.ConditionalParam;
+import com.ht.cloud.enums.ConditionEnum;
 import com.ht.cloud.enums.ReportTotalTypeEnum;
 import lombok.Data;
 
-import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Pattern;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Data
 public class ReportParamQueryBO implements Serializable {
@@ -35,5 +38,25 @@ public class ReportParamQueryBO implements Serializable {
      * 保存时生成
      */
     private String paramDesc;
+
+    public ConditionalParam transConditionalParam() {
+        ConditionalParam conditionalParam = new ConditionalParam();
+        conditionalParam.setParamId(paramId);
+        if (StrUtil.isNotEmpty(validInfo)) {
+            String[] validArray = validInfo.split(",");
+            switch (totalType) {
+                case RANG:
+                    conditionalParam.setCondition(ConditionEnum.RANGE);
+                    conditionalParam.setMaxValue(Double.valueOf(validArray[1]));
+                    conditionalParam.setMinValue(Double.valueOf(validArray[0]));
+                    break;
+                case STATUS:
+                    conditionalParam.setCondition(ConditionEnum.STATUS);
+                    conditionalParam.setStatusSet(Arrays.stream(validArray).map(item -> Double.valueOf(item)).collect(Collectors.toSet()));
+                    break;
+            }
+        }
+        return conditionalParam;
+    }
 
 }

@@ -17,7 +17,6 @@ import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.impl.CacheService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -49,13 +48,13 @@ public class TelemetryFrameController {
     private IRedisService redisService;
 
     @Autowired
+    private IRocketMQService rocketMQService;
+
+    @Autowired
     private ITDBFrameDataService tdFrameDataService;
 
     @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private IDEnumerateService enumerateService;
 
     @Autowired
     private TelemetryFrameController telemetryFrameController;
@@ -243,9 +242,9 @@ public class TelemetryFrameController {
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
                 if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
+                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
                 } else {
-                    ServiceUtil.util.rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                 }
             } catch (Exception e) {
                 log.error("遥测帧解析异常", e);
@@ -284,7 +283,7 @@ public class TelemetryFrameController {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             telemetryFrameController.playbackByDat(config);
         });
-        return CommonResponse.success("开始回放》》"+obsFilePath);
+        return CommonResponse.success("开始回放》》" + obsFilePath);
     }
 
     /**

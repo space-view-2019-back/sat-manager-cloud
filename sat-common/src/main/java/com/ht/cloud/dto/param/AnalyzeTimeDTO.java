@@ -1,6 +1,7 @@
-package com.ht.cloud.dto;
+package com.ht.cloud.dto.param;
 
-import com.ht.cloud.enums.AnalyzeTypeEnum;
+import cn.hutool.core.date.DatePattern;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,39 +19,18 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AnalyzeDTO {
-    /**
-     * 卫星id
-     */
-    private Long satelliteId;
-
-    /**
-     * 主参数id
-     */
-    private Long paramId;
-
-    /**
-     * 关联参数id
-     */
-    private Long[] relatedParamIds;
+public class AnalyzeTimeDTO {
 
     /**
      * 统计开始时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     private LocalDateTime startTime;
 
     /**
      * 统计结束时间
      */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     private LocalDateTime endTime;
 
-    /**
-     * 分割时间(秒)
-     */
-    private Integer interval;
-
-    /**
-     * 统计方式
-     */
-    private AnalyzeTypeEnum analyzeType;
 }

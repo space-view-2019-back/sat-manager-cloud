@@ -5,7 +5,9 @@ import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBParamService;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,8 +33,6 @@ public class ParamController {
     private IRedisService redisService;
     @Autowired
     private IBSatelliteService satelliteService;
-    @Autowired
-    private IBParamDataService paramDataService;
 
     /**
      * 查询卫星下所有的参数

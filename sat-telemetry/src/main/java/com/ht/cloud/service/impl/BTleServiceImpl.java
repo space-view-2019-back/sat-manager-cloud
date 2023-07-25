@@ -10,7 +10,7 @@ import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,6 +26,9 @@ import java.util.List;
  */
 @Service
 public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IBTleService {
+    @Autowired
+    private IRedisService redisService;
+
     /**
      * 获取离给定时间最近的两行数
      *
@@ -34,7 +37,6 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
      */
     @Override
     public BTle getLatest(Long satelliteId, LocalDateTime time) {
-        IRedisService redisService = ServiceUtil.util.redisService;
         // 获取给定时间最近的整小时
         String formattedTime = DateUtil.format(time, "yyyy-MM-dd HH:00:00");
         /* 判断Redis是否存在最近时刻的TLE */

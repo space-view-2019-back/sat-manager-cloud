@@ -1,15 +1,31 @@
 package com.ht.cloud.utils;
 
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
+import com.ht.cloud.dto.param.ConditionalParam;
+import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.AnalyzeTypeEnum;
+import com.ht.cloud.enums.ConditionEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.utils.statistics.CountChangeStatistics;
+import com.ht.cloud.utils.statistics.ProportionStatistics;
+import com.ht.cloud.utils.statistics.ValueStatistics;
+import com.ht.cloud.vo.ParamReportVO;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -18,6 +34,7 @@ import java.util.*;
  * @create: 2023-07-05
  **/
 @Data
+@Slf4j
 @NoArgsConstructor
 public class ParamStatistics {
 
@@ -29,12 +46,12 @@ public class ParamStatistics {
     /**
      * 主参数id
      */
-    private Long paramId;
+    private ConditionalParam mainParam;
 
     /**
      * 关联参数id
      */
-    private Long[] relatedParamIds;
+    private List<ConditionalParam> relatedParams;
 
     /**
      * 统计开始时间
@@ -54,27 +71,100 @@ public class ParamStatistics {
     /**
      * 分析结果
      */
-    private Map<String, Double> result;
+    private List<ParamReportVO> result = new ArrayList<>();
 
-    public ParamStatistics(Long satelliteId, Long paramId, Long[] relatedParamIds, LocalDateTime startTime, LocalDateTime endTime, AnalyzeTypeEnum analyzeType) {
+    /**
+     * 待分析器消费队列
+     */
+    private BlockingQueue<BParamData> dataQueue = new LinkedBlockingQueue<>();
+
+    /**
+     * 数据查询完毕标识
+     */
+    private boolean isQueryCompleted = false;
+
+    /**
+     * 数据消费完毕标识
+     */
+    private CountDownLatch consumeCountDownLatch = new CountDownLatch(1);
+
+
+    public ParamStatistics(Long satelliteId,
+                           ConditionalParam mainParam, List<ConditionalParam> relatedParams,
+                           LocalDateTime startTime, LocalDateTime endTime, AnalyzeTypeEnum analyzeType) {
         this.satelliteId = satelliteId;
-        this.paramId = paramId;
-        this.relatedParamIds = relatedParamIds;
+        this.mainParam = mainParam;
+        this.relatedParams = relatedParams;
         this.startTime = startTime;
         this.endTime = endTime;
         this.analyzeType = analyzeType;
     }
 
-    public Map<String, Double> analyze() {
+    public List<ParamReportVO> analyse() {
+        // 启动查询数据线程
+        new Thread(this::queryConditionalData).start();
+        // 启动消费数据线程
+        new Thread(() -> {
+            try {
+                consumeConditionalData();
+            } catch (Exception e) {
+                log.error("数据统计器消费失败！", e);
+            }
+        }).start();
+
+        ThreadUtil.safeAwait(consumeCountDownLatch);
+        return result;
+    }
+
+    /**
+     * 消费符合条件的数据
+     */
+    private List<ParamReportVO> consumeConditionalData() throws Exception {
         switch (analyzeType) {
             case VALUE: {
-                result = analyzeValueEnum();
+                ValueStatistics statistics = new ValueStatistics();
+                while (!isQueryCompleted || !dataQueue.isEmpty()) {
+                    BParamData paramData = dataQueue.poll(1, TimeUnit.SECONDS);
+                    if (paramData == null) {
+                        ThreadUtil.safeSleep(100);
+                        continue;
+                    }
+                    statistics.update(paramData.getParamValue());
+                }
+                result.add(new ParamReportVO(statistics.getMinimum(), statistics.getMaximum(), statistics.getAverage()));
+                consumeCountDownLatch.countDown();
+            }
+            break;
+            case CHANGE: {
+                BParam mainParam = CacheService.getBParam(this.mainParam.getParamId());
+                int modulus = (2 << (mainParam.getBitEnd() - mainParam.getBitStart() - 1));
+                CountChangeStatistics statistics = new CountChangeStatistics(modulus);
+                while (!isQueryCompleted || !dataQueue.isEmpty()) {
+                    BParamData paramData = dataQueue.poll(1, TimeUnit.SECONDS);
+                    if (paramData == null) {
+                        ThreadUtil.safeSleep(1000);
+                        continue;
+                    }
+                    statistics.update(paramData.getParamValue().longValue());
+                }
+                result.add(new ParamReportVO((double) statistics.getTotal()));
+                consumeCountDownLatch.countDown();
+            }
+            break;
+            case PROPORTION: {
+                ProportionStatistics statistics = new ProportionStatistics();
+                while (!isQueryCompleted || !dataQueue.isEmpty()) {
+                    BParamData paramData = dataQueue.poll(1, TimeUnit.SECONDS);
+                    if (paramData == null) {
+                        ThreadUtil.safeSleep(1000);
+                        continue;
+                    }
+                    statistics.update(paramData.getParamValueDetail());
+                }
+                result.addAll(statistics.calcProportion());
+                consumeCountDownLatch.countDown();
                 break;
             }
-            case CHANGE:
-
-            case PROPORTION:
-
             default:
                 throw new RuntimeException("暂不支持的统计方式！");
         }
@@ -82,18 +172,20 @@ public class ParamStatistics {
     }
 
     /**
-     * 开始统计
+     * 查询符合条件的数据并将数据置入处理队列
      */
-    public Map<String, Double> analyzeValueEnum() {
+    private void queryConditionalData() {
+        /* 遥测参数查询 */
         // 将统计时间范围按天分割，避免过长
         List<LocalDateTime[]> splitByDay = DateUtil.splitByDay(startTime, endTime, 1);
-        List<Long> paramIds;
-        if (relatedParamIds == null) {
-            paramIds = new ArrayList<>();
-        } else {
-            paramIds = new ArrayList<>(Arrays.asList(relatedParamIds));
+        // 收集待查询参数id
+        List<Long> paramIds = new ArrayList<>();
+        if (CollectionUtil.isNotEmpty(relatedParams)) {
+            paramIds = relatedParams.stream().map(ConditionalParam::getParamId).collect(Collectors.toList());
         }
-        paramIds.add(paramId);
+        Long mainParamId = mainParam.getParamId();
+        paramIds.add(mainParamId);
+        // 构建参数历史查询条件
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
                 .satelliteId(this.satelliteId)
                 .paramIds(paramIds.toArray(new Long[0]))
@@ -101,27 +193,75 @@ public class ParamStatistics {
                 .timeType(TimeTypeEnum.SATELLITE_TIME)
                 .showParamValue(true)
                 .build();
-
-        final int fieldNum = paramIds.size() + 1;
-        ValueStatistics statistics = new ValueStatistics();
+        final int fieldNum = paramIds.size();
         splitByDay.forEach(time -> {
+            // 进行历史查询
             conditionDTO.setSearchTimeRange(new LocalDateTime[]{startTime, endTime});
-            List<Map<String, Object>> queryResult = ServiceUtil.getParamDataController()
+            List<Map<String, Object>> queryResult = ServiceUtil
+                    .getParamDataController()
                     .queryForTable(conditionDTO)
                     .getInfo();
-            final String paramIdStr = paramId.toString();
+            final String mainParamStr = mainParamId.toString();
+            // 进行数据统计
             queryResult.forEach(result -> {
-                if (result.size() != fieldNum) {
+                // 判断参数是否同时出现
+                if (result.size() != fieldNum + 1) {
                     return;
                 }
-                BParamData paramData = (BParamData) result.get(paramIdStr);
-                statistics.update(paramData.getParamValue());
+                // 判断主参数是否符合条件
+                BParamData paramData = (BParamData) result.get(mainParamStr);
+                Double mainParamValue = paramData.getParamValue();
+                if (!checkCondition(mainParam, mainParamValue)) {
+                    return;
+                }
+                // 判断关联参数是否符合条件
+                if (relatedParams != null) {
+                    for (ConditionalParam relatedParam : relatedParams) {
+                        BParamData relatedParamData = (BParamData) result.get(relatedParam.getParamId().toString());
+                        if (!checkCondition(relatedParam, relatedParamData.getParamValue())) {
+                            return;
+                        }
+                    }
+                }
+                // 所有条件均符合，进行数据统计
+                dataQueue.offer(paramData);
             });
         });
-        return new HashMap<String, Double>() {{
-            put("max", statistics.getMaximum());
-            put("min", statistics.getMinimum());
-            put("avg", statistics.getAverage());
-        }};
+        isQueryCompleted = true;
     }
+
+    /**
+     * 判断参数是否符合条件
+     */
+    private static Boolean checkCondition(ConditionalParam param, Double paramValue) {
+        ConditionEnum condition = param.getCondition();
+        if (condition == null) {
+            return true;
+        }
+        switch (condition) {
+            case RANGE: {
+                // 存在剔野最小值且当前值小于剔野值
+                Double minValue = param.getMinValue();
+                if (minValue != null && paramValue < minValue) {
+                    return false;
+                }
+                // 存在剔野最大值且当前值大于最大值
+                Double maxValue = param.getMaxValue();
+                if (maxValue != null && paramValue > maxValue) {
+                    return false;
+                }
+                return true;
+            }
+            case STATUS: {
+                Set<Double> statusSet = param.getStatusSet();
+                if (CollectionUtil.isEmpty(statusSet)) {
+                    return false;
+                }
+                return statusSet.contains(paramValue);
+            }
+            default:
+                throw new RuntimeException("参数筛选条件不存在！");
+        }
+    }
+
 }
