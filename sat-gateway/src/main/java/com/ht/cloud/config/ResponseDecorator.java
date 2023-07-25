@@ -1,8 +1,10 @@
 package com.ht.cloud.config;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.nixxcode.jvmbrotli.common.BrotliLoader;
+import com.nixxcode.jvmbrotli.enc.BrotliOutputStream;
+import com.nixxcode.jvmbrotli.enc.Encoder;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -15,6 +17,8 @@ import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 /**
@@ -54,8 +58,12 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 List<String> systemTag = responseHeaders.get("SystemTag");
                 if (CollectionUtil.isNotEmpty(systemTag)
                         && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
-                    content = ZipUtil.gzip(content);
-                    responseHeaders.set("Content-Encoding", "gzip");
+                    try {
+                        content = encodeByBrotli(content);
+                    } catch (Exception e) {
+                        log.error("接口数据进行brotli压缩失败！", e);
+                    }
+                    responseHeaders.set("Content-Encoding", "br");
                 }
 
                 responseHeaders.setContentLength(content.length);
@@ -63,5 +71,36 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
             }));
         }
         return super.writeWith(body);
+    }
+
+    private byte[] encodeByBrotli(byte[] content) throws Exception {
+        /* load jvm-brotli */
+        BrotliLoader.isBrotliAvailable();
+
+        // Create an InputStream from the input byte array
+        ByteArrayInputStream inStream = new ByteArrayInputStream(content);
+
+        // Create a ByteArrayOutputStream to store the compressed output
+        ByteArrayOutputStream outStream = new ByteArrayOutputStream();
+
+        // If being used to compress streams in real-time, I do not advise a quality setting above 4 due to performance
+        Encoder.Parameters params = new Encoder.Parameters().setQuality(4);
+
+        // Initialize compressor by binding it to our ByteArrayOutputStream
+        BrotliOutputStream brotliOutputStream = new BrotliOutputStream(outStream, params);
+
+        // use buffer to read and write
+        byte[] buffer = new byte[65536];
+        int bytesRead;
+        while ((bytesRead = inStream.read(buffer)) != -1) { // -1 means EOF
+            brotliOutputStream.write(buffer, 0, bytesRead);
+        }
+
+        // It's important to close the BrotliOutputStream object. This also closes the underlying ByteArrayOutputStream
+        brotliOutputStream.close();
+        inStream.close();
+
+        // Return the compressed data as a byte array
+        return outStream.toByteArray();
     }
 }
