@@ -100,7 +100,7 @@ public class FrameDataMsgConsumer {
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
 
                     /* 发送消息到健康判读微服务进行健康判读 */
-                    if (frameUnpackResult != null && parseConfig.getSendToSatHealthMonitor()) {
+                    if (frameUnpackResult != null && parseConfig.getSendToHealthCheckQueue()) {
                         HealthCheckConsumer.messageQueue.offer(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {

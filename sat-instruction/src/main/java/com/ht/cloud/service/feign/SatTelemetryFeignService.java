@@ -1,8 +1,10 @@
 package com.ht.cloud.service.feign;
 
+import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.CommonResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 
@@ -14,7 +16,13 @@ import org.springframework.web.bind.annotation.RequestParam;
  **/
 
 @FeignClient("sat-telemetry")
-public interface TelemetryFrameFeignService {
+public interface SatTelemetryFeignService {
+
+    @PostMapping("/check/subscribe")
+    CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
+
+    @PostMapping("/check/cancelSubscribe")
+    void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
 
     /**
      * 获取卫星星时

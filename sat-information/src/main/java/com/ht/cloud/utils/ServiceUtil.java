@@ -5,7 +5,6 @@ import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
-import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 import javax.annotation.PostConstruct;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * @program: sat_manager
@@ -76,9 +74,6 @@ public class ServiceUtil {
     private SatTelemetryFeignService satTelemetryFeignService;
 
     @Autowired
-    private SatHealthMonitorFeignService satHealthMonitorFeignService;
-
-    @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
 
     /**
@@ -106,7 +101,7 @@ public class ServiceUtil {
 
     public void initDataReceiveDelay() {
         DEnumerate enumCfg = enumerateService.getEntityByCache("DATA_RECEIVE_DELAY");
-        this.dataReceiveDelay = ObjectUtil.isNotEmpty(enumCfg)?Long.valueOf(enumCfg.getValue()):5L;
+        this.dataReceiveDelay = ObjectUtil.isNotEmpty(enumCfg) ? Long.valueOf(enumCfg.getValue()) : 5L;
     }
 
 }
