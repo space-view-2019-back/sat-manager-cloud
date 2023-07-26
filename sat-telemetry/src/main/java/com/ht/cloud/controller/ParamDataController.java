@@ -12,7 +12,7 @@ import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.consumer.HealthCheckConsumer;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.param.AnalyzeDTO;
 import com.ht.cloud.entity.*;
@@ -553,6 +553,6 @@ public class ParamDataController {
         healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
         healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
         healthCheckMessage.setFrameInsertTime(now);
-        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId.toString()), healthCheckMessage);
+        HealthCheckConsumer.messageQueue.offer(healthCheckMessage);
     }
 }

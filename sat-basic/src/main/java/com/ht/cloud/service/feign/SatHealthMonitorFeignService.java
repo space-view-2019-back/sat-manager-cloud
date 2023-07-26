@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * @author LJH
  * @date 2021年5月13日
  */
-@FeignClient("sat-health-monitor")
+@FeignClient("sat-telemetry")
 public interface SatHealthMonitorFeignService {
 
     /**

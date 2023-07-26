@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * @author WangHuan
  * @date 2021年5月7日
  */
-@FeignClient("sat-health-monitor")
+@FeignClient("sat-telemetry")
 public interface SatHealthMonitorFeignService {
     @PostMapping("/check/subscribe")
     public CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);

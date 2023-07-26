@@ -24,17 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @RestController
 @Slf4j
 @RequestMapping("/planAndStatus")
 public class PlanAndStatusController {
-
-    @Autowired
-    private IBParamService paramService;
     @Autowired
     private IBStationService stationService;
     @Autowired
@@ -58,14 +53,14 @@ public class PlanAndStatusController {
     private IRSatelliteStationService satelliteStationService;
 
 
-    private CommonResponse<String> checkSatelliteIds(Long ... satelliteIds){
-        if(ArrayUtil.isEmpty(satelliteIds)){
+    private CommonResponse<String> checkSatelliteIds(Long... satelliteIds) {
+        if (ArrayUtil.isEmpty(satelliteIds)) {
             return CommonResponse.error("卫星ID不能为空");
         }
-        Map<Long,BSatellite> satelliteMap = enumerateService.getSatelliteMap();
-        for (Long satId: satelliteIds) {
-            if(ObjectUtil.isNull(satelliteMap.get(satId))){
-                return CommonResponse.error(String.format("暂无卫星【%s】的权限",satId));
+        Map<Long, BSatellite> satelliteMap = enumerateService.getSatelliteMap();
+        for (Long satId : satelliteIds) {
+            if (ObjectUtil.isNull(satelliteMap.get(satId))) {
+                return CommonResponse.error(String.format("暂无卫星【%s】的权限", satId));
             }
         }
         return CommonResponse.success();
@@ -77,13 +72,13 @@ public class PlanAndStatusController {
     @RequestMapping("/queryTle")
     public CommonResponse<List<BTle>> queryListByPaging(Long[] satelliteIds) {
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         List<Long> satelliteIdList = Arrays.asList(satelliteIds);
-        List<Long>  lastIdList =  ibTleService.getLastTle(satelliteIdList);
+        List<Long> lastIdList = ibTleService.getLastTle(satelliteIdList);
 
-        List<BTle> tleList = ibTleService.lambdaQuery().in(BTle::getId,lastIdList).orderByDesc(BTle::getInsertTime).list();
+        List<BTle> tleList = ibTleService.lambdaQuery().in(BTle::getId, lastIdList).orderByDesc(BTle::getInsertTime).list();
         return CommonResponse.success(tleList);
     }
 
@@ -95,7 +90,7 @@ public class PlanAndStatusController {
     @RequestMapping("/querySatStatus")
     public CommonResponse<Map<String, Map<String, Object>>> querySatStatus(Long[] satelliteIds) {
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
@@ -104,15 +99,15 @@ public class PlanAndStatusController {
         satelliteMap.forEach((satId, configDetailList) -> {
             Map<String, Object> map = new HashMap<>();
             List<DCustomizedEnumerate23> enumsList = enumConfigMap.get(satId);
-            if(CollectionUtil.isNotEmpty(enumsList)){
+            if (CollectionUtil.isNotEmpty(enumsList)) {
                 enumsList.forEach(configDetail -> {
                     List<Long> ids = StrUtil.split(configDetail.getValue(), ",").stream().map(item -> Long.valueOf(item.trim())).collect(Collectors.toList());
-                    String switchType = configDetail.getLabel().replaceAll(String.valueOf(satId),StrUtil.EMPTY);
+                    String switchType = configDetail.getLabel().replaceAll(String.valueOf(satId), StrUtil.EMPTY);
                     switch (switchType) {
                         case "BatteryStatus":
                             for (Long id : ids) {
                                 BParam param = new BParam();
-                                BParamData paramData = new BParamData();
+                                BParamData paramData;
                                 Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(id));
                                 Object paramDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, String.valueOf(id));
                                 if (null != paramObj) {
@@ -225,7 +220,7 @@ public class PlanAndStatusController {
     @RequestMapping("receiveTask")
     public CommonResponse<Map<Long, List<BDataTransmissionTask>>> receiveTask(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
@@ -246,10 +241,10 @@ public class PlanAndStatusController {
                 .le(BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
                 .ge(BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime))
                 .orderByAsc(BDataTransmissionTask::getScheduledStartTime).list();
-        if(CollectionUtil.isEmpty(dataTransmissionTasks)){
+        if (CollectionUtil.isEmpty(dataTransmissionTasks)) {
             return CommonResponse.success();
         }
-        Map<Long, BStation> stationMap  = getStationInfo(dataTransmissionTasks);
+        Map<Long, BStation> stationMap = getStationInfo(dataTransmissionTasks);
         dataTransmissionTasks.forEach(task -> {
             task.setSatellite(satelliteMap.get(task.getSatelliteId()));
             BStation station = stationMap.get(task.getStationId());
@@ -268,7 +263,7 @@ public class PlanAndStatusController {
 
     private Map<Long, BStation> getStationInfo(List<BDataTransmissionTask> dataTransmissionTasks) {
 
-       return stationService.lambdaQuery().select(BStation::getId, BStation::getName,BStation::getLongitude, BStation::getAltitude, BStation::getLatitude).in(BStation::getId,dataTransmissionTasks.stream().map(item->item.getStationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
+        return stationService.lambdaQuery().select(BStation::getId, BStation::getName, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude).in(BStation::getId, dataTransmissionTasks.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e));
     }
 
     /**
@@ -282,7 +277,7 @@ public class PlanAndStatusController {
     @RequestMapping("/stationReceivePlanStatisticsInfo")
     public CommonResponse<Map<String, List<ReceiveInfos>>> stationReceivePlanStatisticsInfo(Long[] satelliteIds, Long[] stationIds, String startTime, String endTime) {
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
@@ -302,7 +297,7 @@ public class PlanAndStatusController {
                 .ge(BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
                 .isNotNull(BDataTransmissionTask::getStationId)
                 .list();
-        if(CollectionUtil.isEmpty(dataTaskList)){
+        if (CollectionUtil.isEmpty(dataTaskList)) {
             return CommonResponse.success();
         }
         Map<Long, BStation> stationMap = getStationInfo(dataTaskList);
@@ -317,7 +312,7 @@ public class PlanAndStatusController {
             Map<Long, List<BDataTransmissionTask>> staTaskMap = satTaskList.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getStationId));
             staTaskMap.forEach((staId, staTaskList) -> {
                 BStation station = stationMap.get(staId);
-                if(ObjectUtil.isEmpty(station)){
+                if (ObjectUtil.isEmpty(station)) {
                     return;
                 }
                 ReceiveInfos receiveInfos = receiveMap.get(station.getName());
@@ -326,11 +321,11 @@ public class PlanAndStatusController {
                     switch (flag) {
                         case 0:
                         case 1:
-                            receiveInfos.setRemainedCount(receiveInfos.getRemainedCount()+1);
+                            receiveInfos.setRemainedCount(receiveInfos.getRemainedCount() + 1);
                             break;
                         case 2:
                         case 3:
-                            receiveInfos.setPassedCount(receiveInfos.getPassedCount()+1);
+                            receiveInfos.setPassedCount(receiveInfos.getPassedCount() + 1);
                             break;
                     }
                 });
@@ -346,7 +341,7 @@ public class PlanAndStatusController {
     public CommonResponse urgentTask(String missionDemands) {
         MissionDemands demands = JacksonUtil.parseObject(missionDemands, MissionDemands.class);
         CommonResponse<String> checkRet = checkSatelliteIds(demands.getSatelliteId());
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         BUrgentTask bUrgentTask = new BUrgentTask();
@@ -396,14 +391,14 @@ public class PlanAndStatusController {
     @RequestMapping("/stationStatus")
     public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] satelliteIds, Long[] stationIds) {
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        if(!checkRet.isStatus()){
+        if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
         //目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
-        if(CollectionUtil.isEmpty(queryStaList)){
+        if (CollectionUtil.isEmpty(queryStaList)) {
             return CommonResponse.success();
         }
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));

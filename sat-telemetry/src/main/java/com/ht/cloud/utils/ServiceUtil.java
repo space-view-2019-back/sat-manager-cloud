@@ -58,6 +58,15 @@ public class ServiceUtil {
     @Autowired
     private ParamDataController paramDataController;
 
+    @Autowired
+    private IBParamRuleService paramRuleService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
+    private IRedisService redisService;
+
     private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
     @PostConstruct
@@ -131,5 +140,20 @@ public class ServiceUtil {
     public static ParamDataController getParamDataController() {
         checkReady();
         return ServiceUtil.util.paramDataController;
+    }
+
+    public static IBParamRuleService getParamRuleService() {
+        checkReady();
+        return ServiceUtil.util.paramRuleService;
+    }
+
+    public static IDEnumerateService getEnumerateService() {
+        checkReady();
+        return ServiceUtil.util.enumerateService;
+    }
+
+    public static IRedisService getRedisService() {
+        checkReady();
+        return ServiceUtil.util.redisService;
     }
 }

@@ -3,7 +3,6 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.ColumnGroup;
@@ -18,13 +17,14 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.param.ParamJoinParamVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -54,8 +54,8 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
         ParamJoinParamVO vo = new ParamJoinParamVO();
         List<BParamData> allParaDataList = new ArrayList<>();
 
-        List<SatelliteKeyGroup> subParDataList = ServiceUtil.serviceUtil.getKeyGroups(query.getSubList());
-        List<SatelliteKeyGroup> mainParDataList = ServiceUtil.serviceUtil.getKeyGroups(query.getMainList());
+        List<SatelliteKeyGroup> subParDataList = ServiceUtil.util.getKeyGroups(query.getSubList());
+        List<SatelliteKeyGroup> mainParDataList = ServiceUtil.util.getKeyGroups(query.getMainList());
 
         if (CollectionUtil.isEmpty(subParDataList)
                 || CollectionUtil.isEmpty(mainParDataList)) {

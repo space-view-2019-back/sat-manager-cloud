@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,9 @@ import javax.annotation.PostConstruct;
 public class IRocketMQServiceImpl implements IRocketMQService {
 
     @Autowired
+    public RocketMQTemplate rocketMQTemplate;
+
+    @Autowired
     public RocketMQTemplate rocketMQOrderlyTemplate;
 
     private final DefaultIdentifierGenerator orderlyIdGenerator = new DefaultIdentifierGenerator();
@@ -36,5 +42,43 @@ public class IRocketMQServiceImpl implements IRocketMQService {
                 destination,
                 JacksonUtil.toJsonString(message),
                 orderlyIdGenerator.nextId(this).toString());
+    }
+
+
+    @Override
+    public void asyncSend(String destination, Object message) {
+        rocketMQTemplate.asyncSend(destination, JacksonUtil.toJsonString(message), new SendCallback() {
+            @Override
+            public void onSuccess(SendResult sendResult) {
+                // 发送失败
+                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+                    log.error(destination + "发送失败..." + sendResult.getMsgId());
+                }
+            }
+
+            @Override
+            public void onException(Throwable e) {
+                log.error(e.getMessage(), e);
+            }
+        });
+
+    }
+
+    @Override
+    public void asyncSendOrderly(String destination, Object message) {
+        rocketMQTemplate.asyncSendOrderly(destination, JacksonUtil.toJsonString(message), orderlyIdGenerator.nextId(this).toString(), new SendCallback() {
+            @Override
+            public void onSuccess(SendResult sendResult) {
+                // 发送失败
+                if (!SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
+                    log.error(destination + "发送失败..." + sendResult.getMsgId());
+                }
+            }
+
+            @Override
+            public void onException(Throwable e) {
+                log.error(e.getMessage(), e);
+            }
+        });
     }
 }

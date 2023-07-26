@@ -38,6 +38,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         /* 缓存热点数据到Redis */
+        initParamIdParamJsonMap();
         this.cacheSatellitePkgParamsMap();
         this.cacheParaCodeBParamMap();
     }
@@ -80,5 +81,21 @@ public class RunAtStart implements ApplicationRunner {
             });
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
         });
+    }
+
+    /**
+     * 缓存所有参数信息和自定义参数信息
+     * ,key-paramId value-paramJson
+     */
+    public static void initParamIdParamJsonMap() {
+        Map<String, String> paramIdParamJsonMap = ServiceUtil.getParamService()
+                .list()
+                .stream()
+                .collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
+        ServiceUtil.getRedisService().del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        ServiceUtil.getRedisService().hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
+        ServiceUtil.getCustomizedParamService()
+                .list()
+                .forEach(item -> paramIdParamJsonMap.put(item.getId().toString(), JacksonUtil.toJsonString(BParam.convertBCustomizedParam(item))));
     }
 }

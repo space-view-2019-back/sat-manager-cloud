@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
@@ -30,8 +29,6 @@ import com.ht.cloud.vo.DepartmentInfoVO;
 import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.catalina.connector.Response;
-import org.apache.catalina.connector.ResponseFacade;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -39,9 +36,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.view.RedirectView;
 
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -297,7 +292,7 @@ public class UserController {
         userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
         /* 获取当前登录用户Token，并返还给前端 */
         asyncPushReleaseLog(userId);
-        RedirectView redirectView = new RedirectView(ServiceUtil.serviceUtil.getAitRedirectUrl()+StpUtil.getTokenInfo().getTokenValue());
+        RedirectView redirectView = new RedirectView(ServiceUtil.util.getAitRedirectUrl() + StpUtil.getTokenInfo().getTokenValue());
         return redirectView;
     }
 
@@ -726,7 +721,7 @@ public class UserController {
         Long operUserId = this.getUserInfo(StpUtil.getToken(request)).getId();// 获取此时操作的用户ID
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
-        ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+        ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
         return CommonResponse.success(user.getId());
     }
 
@@ -744,7 +739,7 @@ public class UserController {
             if (CollectionUtil.isNotEmpty(userList)) {
                 msg.setMobileList(userList);
             }
-            ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(msg.getSatelliteId())), msg);
         }
         return CommonResponse.success();
     }
@@ -767,7 +762,7 @@ public class UserController {
             SUser operUser = this.getUserInfo(StpUtil.getToken(request));
             UserLogInfoBO logInfo = new UserLogInfoBO(userDto.getUserId(), user.getNickname(), LocalDateTime.now(), "用户状态更改为==》" + userDto.getStatus().getDesc());
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUser.getId());
-            ServiceUtil.serviceUtil.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
+            ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
             if (!UserStatusEnum.ENABLED.equals(userDto.getStatus())) {
                 StpUtil.logout(userDto.getUserId());
             }

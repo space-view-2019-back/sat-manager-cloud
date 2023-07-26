@@ -16,8 +16,8 @@ import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -366,8 +366,7 @@ public class ParamRuleController {
     public CommonResponse<?> resetParamRuleCache() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             //刷新参数判读规则缓存
-            ServiceUtil.serviceUtil.resetParamRuleEtyCache();
-            ServiceUtil.serviceUtil.resetParamRulesCache();
+            CacheService.buildParamIdRulesCache();
             try {
                 healthMonitorFeignService.resetHealthMonitorCache();
             } catch (Exception e) {
@@ -424,7 +423,7 @@ public class ParamRuleController {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         //获取用户想要查询的id集合
-        List<Long> ids = new ArrayList<Long>(Arrays.asList(paramIds));
+        List<Long> ids = new ArrayList<>(Arrays.asList(paramIds));
         List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
         for (BParamRule rule : rules) {
             rule.setFakeId(String.valueOf(IdUtil.getSnowflake(0, 0).nextId()));

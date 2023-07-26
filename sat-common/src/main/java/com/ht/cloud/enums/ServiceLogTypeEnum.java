@@ -20,6 +20,7 @@ public enum ServiceLogTypeEnum {
 
     /* sat-telemetry */
     TELEMETRY_UNPACK(SatGlobalConstant.SAT_TELEMETRY, 201, false, "遥测解析"),
+    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_TELEMETRY, 801, true, "参数判读"),
 
     /* sat-data-transmission */
     DATA_TRANSMISSION_PARSE(SatGlobalConstant.SAT_DATA_TRANSMISSION, 301, true, "数传解析"),
@@ -49,8 +50,7 @@ public enum ServiceLogTypeEnum {
     USER_LOGOUT(SatGlobalConstant.SAT_USER, 706, false, "用户退出"),
     USRE_SUBSCRIPTION(SatGlobalConstant.SAT_USER, 707, false, "用户新增参数订阅"),
     USER_UNSUBSCRIBE(SatGlobalConstant.SAT_USER, 708, false, "用户取消参数订阅"),
-    /* sat-health-monitor */
-    PARAM_CHECK_ERROR(SatGlobalConstant.SAT_HEALTH_MONITOR, 801, true, "参数判读"),
+
     /*sat-instruction*/
     INSTRUCTION_JUDGE(SatGlobalConstant.SAT_INSTRUCTRION, 901, true, "指令前后判"),
     INSTRUCTION_HY_API(SatGlobalConstant.SAT_INSTRUCTRION, 902, false, "寰宇遥控记录"),

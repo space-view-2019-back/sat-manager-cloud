@@ -10,10 +10,6 @@ public class SatGlobalConstant {
      */
     public static final String SAT_DATA_TRANSMISSION = "sat-data-transmission";
     /**
-     * "健康状态判读微服务"
-     */
-    public static final String SAT_HEALTH_MONITOR = "sat-health_monitor";
-    /**
      * "信息交互微服务"
      */
     public static final String SAT_INFORMATION = "sat-information";

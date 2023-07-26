@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -17,10 +18,7 @@ import org.springframework.core.annotation.Order;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -52,7 +50,6 @@ public class CacheService extends CacheUtil {
      * value-BParam
      */
     private static Map<CombineCacheKey, BParam> paramCodeBParamCache;
-
 
     /**
      * 遥测参数代号与遥测参数映射缓存
@@ -206,6 +203,21 @@ public class CacheService extends CacheUtil {
      */
     private static Map<Long, CustomizedParamDataFactory> paramIdCustomizedParamDataFactoryMap;
 
+    /* ++++++++++++++++++++++++++++++++++健康判读相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 遥测参数对应的判读规则
+     * key-paramId
+     * value-判读规则List
+     */
+    private static Map<Long, List<BParamRule>> paramIdParamRulesCache;
+
+    /**
+     * 规则id对应的判读规则
+     * key-paramId
+     * value-判读规则
+     */
+    private static Map<Long, BParamRule> idParamRuleCache;
+
     /**
      * 缓存是否建立完毕
      */
@@ -232,6 +244,8 @@ public class CacheService extends CacheUtil {
             buildSatIdCustomizedPackagesCache();
             buildSatIdCustomizedParamsCache();
             buildParamIdCustomizedParamDataFactoryCache();
+            buildParamIdRulesCache();
+            buildIdParamRuleCache();
             log.info("========遥测解析微服务热点数据创建完毕==========");
             initCountDownLatch.countDown();
         }).start();
@@ -263,9 +277,9 @@ public class CacheService extends CacheUtil {
     }
 
     /**
-     * 建立satelliteID+paramCode-bParam映射缓存
+     * 建立paramId-bParam映射缓存
      */
-    private static void buildParamIdBParamCache() {
+    public static void buildParamIdBParamCache() {
         paramIdBParamCache = ServiceUtil
                 .getParamService()
                 .list()
@@ -280,7 +294,6 @@ public class CacheService extends CacheUtil {
     public static BParam getBParam(Long paramId) {
         return paramIdBParamCache.get(paramId);
     }
-
 
     /**
      * 建立卫星缓存
@@ -801,6 +814,66 @@ public class CacheService extends CacheUtil {
      */
     public static CustomizedParamDataFactory getCustomizedParamDataFactory(Long customizedParamId) {
         return paramIdCustomizedParamDataFactoryMap.get(customizedParamId);
+    }
+
+    /* ++++++++++++++++++++++++++++++++++++++++++++++++++健康判读缓存++++++++++++++++++++++++++++++++++++++++++++++++++ */
+
+    /**
+     * 缓存所有参数的rule，key-paramId value-bParamRuleJsons
+     */
+    public static void buildParamIdRulesCache() {
+        List<Long> associatedIds = new ArrayList<>();
+        List<BParamRule> paramRules = ServiceUtil.getParamRuleService()
+                .lambdaQuery()
+                .eq(BParamRule::getStatus, true)
+                .list();
+
+        paramRules.forEach(paramRule -> {
+            String associateIds = paramRule.getAssociateRuleId();
+            if (StrUtil.isNotEmpty(associateIds)) {
+                String[] associateId = associateIds.replaceAll(" ", "").split(",");
+                for (String s : associateId) {
+                    associatedIds.add(Long.valueOf(s));
+                }
+            }
+        });
+
+        //获取已被其他规则关联的规则,并去除
+        if (CollectionUtil.isNotEmpty(associatedIds)) {
+            List<BParamRule> associatedRules = ServiceUtil.getParamRuleService()
+                    .lambdaQuery()
+                    .in(BParamRule::getId, associatedIds)
+                    .list();
+            paramRules.removeAll(associatedRules);
+        }
+
+        paramIdParamRulesCache = paramRules.stream().collect(Collectors.groupingBy(BParamRule::getParamId));
+    }
+
+    /**
+     * 获取遥测参数判读规则
+     */
+    public static List<BParamRule> getParamRules(Long paramId) {
+        return paramIdParamRulesCache.get(paramId);
+    }
+
+    /**
+     * 缓存所有参数的rule，key-ruleId value-bParamRuleJsons
+     */
+    public static void buildIdParamRuleCache() {
+        idParamRuleCache = ServiceUtil.getParamRuleService()
+                .lambdaQuery()
+                .eq(BParamRule::getStatus, true)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(BParamRule::getId, rule -> rule));
+    }
+
+    /**
+     * 获取遥测参数判读规则
+     */
+    public static BParamRule getParamRule(Long id) {
+        return idParamRuleCache.get(id);
     }
 
     @Data
