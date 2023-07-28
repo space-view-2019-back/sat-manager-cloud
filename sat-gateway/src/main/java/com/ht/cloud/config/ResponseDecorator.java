@@ -1,10 +1,10 @@
 package com.ht.cloud.config;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.aayushatharva.brotli4j.Brotli4jLoader;
+import com.aayushatharva.brotli4j.encoder.BrotliOutputStream;
+import com.aayushatharva.brotli4j.encoder.Encoder;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.nixxcode.jvmbrotli.common.BrotliLoader;
-import com.nixxcode.jvmbrotli.enc.BrotliOutputStream;
-import com.nixxcode.jvmbrotli.enc.Encoder;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -74,8 +74,8 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
     }
 
     private byte[] encodeByBrotli(byte[] content) throws Exception {
-        /* load jvm-brotli */
-        BrotliLoader.isBrotliAvailable();
+        // Load the native library
+        Brotli4jLoader.ensureAvailability();
 
         // Create an InputStream from the input byte array
         ByteArrayInputStream inStream = new ByteArrayInputStream(content);
