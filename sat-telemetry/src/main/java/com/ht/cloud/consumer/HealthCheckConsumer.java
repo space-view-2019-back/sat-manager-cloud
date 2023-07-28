@@ -12,13 +12,15 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.enums.SaveDataSource;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CacheService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -72,18 +74,18 @@ public class HealthCheckConsumer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         new Thread(() -> {
-            try {
-                while (true) {
+            while (true) {
+                try {
                     HealthCheckMessageBO messageBO = messageQueue.poll(1, TimeUnit.SECONDS);
                     if (messageBO == null) {
                         Thread.sleep(300);
                         continue;
                     }
                     this.handleMessage(messageBO);
+                } catch (Exception e) {
+                    log.error("健康判读消息消费失败！", e);
+                    e.printStackTrace();
                 }
-            } catch (Exception e) {
-                log.error("健康判读消息消费失败！", e);
-                e.printStackTrace();
             }
         }).start();
     }
@@ -121,6 +123,7 @@ public class HealthCheckConsumer implements ApplicationRunner {
             }
         }
         this.saveFrameDataToTD(frameData);
+
         log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
         log.info("==================================================");
     }
@@ -151,7 +154,6 @@ public class HealthCheckConsumer implements ApplicationRunner {
         Map<String, String> paramDataMapToRedis = new ConcurrentHashMap<>(); // 批量放入redis的历史数据
         List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
-        List<SServiceLog> serviceLogListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送日志到MQ
 
         /* 解析配置获取 */
         TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
@@ -255,10 +257,6 @@ public class HealthCheckConsumer implements ApplicationRunner {
                         return;
                     }
 
-                    /* 记录参数报警日志 */
-                    serviceLogListToPush.add(ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.PARAM_CHECK_ERROR,
-                            JacksonUtil.toJsonString(checkResult), paramId, satelliteId));
-
                     /* 需要推送钉钉和用户消息,则生成对应的消息 */
                     for (HealthCheckDetail checkDtl : checkDetails) {
                         if (ObjectUtil.isNotEmpty(checkDtl.getParamRule())) {
@@ -292,7 +290,6 @@ public class HealthCheckConsumer implements ApplicationRunner {
         IOBoundThreadPoolSingleton.getInstance().execute(() -> {
             this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
             this.handleUserMessageList(userMessageListToSave, telemetryPlanIdId); // 处理用户消息（推送到钉钉、推送给系统用户）
-            this.pushServiceLogList(serviceLogListToPush);// 推送参数报警日志到MQ
         });
     }
 
@@ -481,16 +478,6 @@ public class HealthCheckConsumer implements ApplicationRunner {
             return;
         }
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, paramDataListToPush);
-    }
-
-    /**
-     * 推送参数报警日志到MQ
-     */
-    public void pushServiceLogList(List<SServiceLog> serviceLogListToPush) {
-        if (CollectionUtil.isEmpty(serviceLogListToPush)) {
-            return;
-        }
-        ServiceUtil.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLogListToPush);
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.ht.cloud.consumer;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.bo.frame.BaseTelemetryFrame;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -68,11 +67,8 @@ public class FrameDataMsgConsumer {
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
-                if (messageExt == null) {
-                    return ConsumeOrderlyStatus.SUCCESS;
-                }
                 TelemetryFrameDataMessage message = JacksonUtil.parseObject(new String(messageExt.getBody()), TelemetryFrameDataMessage.class);
-                if (ObjectUtil.isNull(message)) {
+                if (message == null) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
 
@@ -98,17 +94,12 @@ public class FrameDataMsgConsumer {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
                     /* 遥测帧解析 */
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
-
                     /* 发送消息到健康判读微服务进行健康判读 */
-                    if (frameUnpackResult != null && parseConfig.getSendToHealthCheckQueue()) {
+                    if (parseConfig.getSendToHealthCheckQueue() && frameUnpackResult != null) {
                         HealthCheckConsumer.messageQueue.offer(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
-                    log.error(e.getMessage(), e);
-                    /* 记录解析异常日志 */
-                    BSatellite satellite = CacheService.getSatellite(satelliteId);
-                    String logInfo = String.format("%s解析遥测帧%s异常，原因：%s", satellite.getCnName(), frameHex, e.getMessage());
-                    log.info(logInfo);
+                    log.error(String.format("%s解析遥测帧%s异常！", CacheService.getSatellite(satelliteId).getCnName(), frameHex), e);
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;

@@ -312,7 +312,7 @@ public class ParamDataController {
         boolean showParamValueDetail = queryCondition.isShowParamValueDetail();
 
         /* 参数校验 */
-        List<Long> paramIds = Arrays.asList(queryCondition.getParamIds());
+        List<Long> paramIds = new ArrayList<>(Arrays.asList(queryCondition.getParamIds()));
         if (showInstructionInfo) {
             paramIds.add(-1L);
         }
