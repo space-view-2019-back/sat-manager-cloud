@@ -1,10 +1,7 @@
 package com.ht.cloud.config;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.aayushatharva.brotli4j.Brotli4jLoader;
-import com.aayushatharva.brotli4j.encoder.BrotliOutputStream;
-import com.aayushatharva.brotli4j.encoder.Encoder;
-import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.utils.ParallelGzipUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -17,8 +14,6 @@ import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 /**
@@ -46,6 +41,7 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                     || !contentType.contains("application/json")) {
                 return super.writeWith(body);
             }
+
             return super.writeWith(fluxBody.buffer().map(dataBuffers -> {
                 DataBufferFactory dataBufferFactory = new DefaultDataBufferFactory();
                 DataBuffer join = dataBufferFactory.join(dataBuffers);
@@ -55,52 +51,22 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 DataBufferUtils.release(join);// 释放掉内存
 
                 /* 修改响应体 */
-                List<String> systemTag = responseHeaders.get("SystemTag");
-                if (CollectionUtil.isNotEmpty(systemTag)
-                        && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
+                List<String> systemTag = responseHeaders.get("Accept-Encoding");
+                if (CollectionUtil.isNotEmpty(systemTag) && systemTag.get(0).contains("gzip")) {
                     try {
-                        content = encodeByBrotli(content);
+                        // int originContentLen = content.length;
+                        // TimeInterval timer = DateUtil.timer(true);
+                        content = ParallelGzipUtil.compress(content);
+                        // log.info("parallelGzip耗时{}ms，压缩率{}%", DateUtil.nano2ms(timer.interval()), content.length * 100.0 / originContentLen);
+                        responseHeaders.set("Content-Encoding", "gzip");
                     } catch (Exception e) {
-                        log.error("接口数据进行brotli压缩失败！", e);
+                        log.error("接口数据进行parallelGzip压缩失败！", e);
                     }
-                    responseHeaders.set("Content-Encoding", "br");
                 }
 
-                responseHeaders.setContentLength(content.length);
                 return bufferFactory().wrap(content);
             }));
         }
         return super.writeWith(body);
-    }
-
-    private byte[] encodeByBrotli(byte[] content) throws Exception {
-        // Load the native library
-        Brotli4jLoader.ensureAvailability();
-
-        // Create an InputStream from the input byte array
-        ByteArrayInputStream inStream = new ByteArrayInputStream(content);
-
-        // Create a ByteArrayOutputStream to store the compressed output
-        ByteArrayOutputStream outStream = new ByteArrayOutputStream();
-
-        // If being used to compress streams in real-time, I do not advise a quality setting above 4 due to performance
-        Encoder.Parameters params = new Encoder.Parameters().setQuality(4);
-
-        // Initialize compressor by binding it to our ByteArrayOutputStream
-        BrotliOutputStream brotliOutputStream = new BrotliOutputStream(outStream, params);
-
-        // use buffer to read and write
-        byte[] buffer = new byte[65536];
-        int bytesRead;
-        while ((bytesRead = inStream.read(buffer)) != -1) { // -1 means EOF
-            brotliOutputStream.write(buffer, 0, bytesRead);
-        }
-
-        // It's important to close the BrotliOutputStream object. This also closes the underlying ByteArrayOutputStream
-        brotliOutputStream.close();
-        inStream.close();
-
-        // Return the compressed data as a byte array
-        return outStream.toByteArray();
     }
 }
