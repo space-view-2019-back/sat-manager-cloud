@@ -136,7 +136,7 @@ public class SatTelemetryApplicationTests {
             BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
             try {
                 FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
-                redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getAllDataList()
+                redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getPackageDataList()
                         .stream()
                         .map(JacksonUtil::toJsonString)
                         .toArray());
@@ -183,7 +183,7 @@ public class SatTelemetryApplicationTests {
                     BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
                     try {
                         FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
-                        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getAllDataList()
+                        redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getPackageDataList()
                                 .stream()
                                 .map(JacksonUtil::toJsonString)
                                 .toArray());
@@ -395,9 +395,9 @@ public class SatTelemetryApplicationTests {
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(false)
-                .sendToHealthCheckQueue(false)
-                .correctSatelliteTime(false)
-                .healthCheck(false)
+                .sendToHealthCheckQueue(true)
+                .correctSatelliteTime(true)
+                .healthCheck(true)
                 .pushByWebsocket(false)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN)
                 .build();

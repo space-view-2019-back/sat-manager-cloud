@@ -60,12 +60,12 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 遥测包解析 */
         timer.start("遥测包解析计时");
-        FrameUnpackResult frameUnpackResult = this.unpackPackages();
+        List<BPackageData> packageDataList = this.unpackPackages();
         log.info(String.format("遥测包解析:%s ms", timer.intervalMs("遥测包解析计时")));
 
         /* 生产BFrameData */
-        super.setSatelliteTime(frameUnpackResult.getAllDataList().get(0).getSatelliteTime());
-        frameUnpackResult.setFrameData(super.makeBFrameData());
+        super.setSatelliteTime(packageDataList.get(0).getSatelliteTime());
+        FrameUnpackResult frameUnpackResult = new FrameUnpackResult(super.makeBFrameData(), packageDataList);
 
         /* 日志输出 */
         log.info("遥测帧解析耗时:{}ms", timer.intervalMs("遥测解析计时"));
@@ -172,25 +172,20 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
      * @return
      */
     @Override
-    public FrameUnpackResult unpackPackages() {
+    public List<BPackageData> unpackPackages() {
         /* 定义存储实遥和延遥数据List */
         List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>());
-        List<BPackageData> delayedPackageDataList = Collections.synchronizedList(new ArrayList<>());
         /* 遥测包解析 */
         try {
             BPackageData unpackedData = this.regularTelemetryPackage.unpack();
             /* 空包直接丢了 */
             if (unpackedData != null) {
                 /* 区分实遥延遥包 */
-                if (this.regularTelemetryPackage.getDelayFlag() == DelayFlagEnum.DELAYED) {
-                    delayedPackageDataList.add(unpackedData);
-                } else {
-                    packageDataList.add(unpackedData);
-                }
+                packageDataList.add(unpackedData);
             }
         } catch (Exception e) {
             log.error("遥测包解析失败！", e);
         }
-        return new FrameUnpackResult(packageDataList, delayedPackageDataList);
+        return packageDataList;
     }
 }

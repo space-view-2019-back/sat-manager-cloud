@@ -1,6 +1,5 @@
 package com.ht.cloud.bo;
 
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BPackageData;
@@ -34,14 +33,9 @@ public class HealthCheckMessageBO {
     private BFrameData frameData;
 
     /**
-     * 遥测包数据
+     * 遥测包数据，内部包含paramDataList
      */
     private List<BPackageData> packageDataList;
-
-    /**
-     * 延时遥测包数据
-     */
-    private List<BPackageData> delayedPackageDataList;
 
     /**
      * 遥测帧实遥星时

@@ -135,16 +135,6 @@ public class BSatellite implements Serializable {
     private String healthDesc;
 
     /**
-     * 实时星时偏移最大范围（秒）
-     */
-    private Integer realTimeOffsetRange;
-
-    /**
-     * 延时星时偏移最大范围（秒）
-     */
-    private Integer delayOffsetRange;
-
-    /**
      * 视场横向角度
      */
     private Double horizontalAngle;

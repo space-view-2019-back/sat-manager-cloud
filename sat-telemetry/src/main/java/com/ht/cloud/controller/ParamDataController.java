@@ -327,6 +327,9 @@ public class ParamDataController {
         titles.add(timeType == TimeTypeEnum.SATELLITE_TIME ? "星上时间" : "插入时间");
         paramIds.forEach(paramId -> {
             BParam param = CacheService.getBParam(paramId);
+            if (param == null) {
+                return;
+            }
             String paramLabel = param.getParaCode() + "_" + param.getParaName();
             if (showRawValue) {
                 titles.add(paramLabel + "(源码值)");
@@ -553,6 +556,6 @@ public class ParamDataController {
         healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
         healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
         healthCheckMessage.setFrameInsertTime(now);
-        HealthCheckConsumer.messageQueue.offer(healthCheckMessage);
+        HealthCheckConsumer.offerMessage(healthCheckMessage);
     }
 }

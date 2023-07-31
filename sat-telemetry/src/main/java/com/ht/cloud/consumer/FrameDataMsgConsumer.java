@@ -96,7 +96,7 @@ public class FrameDataMsgConsumer {
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
                     /* 发送消息到健康判读微服务进行健康判读 */
                     if (parseConfig.getSendToHealthCheckQueue() && frameUnpackResult != null) {
-                        HealthCheckConsumer.messageQueue.offer(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
+                        HealthCheckConsumer.offerMessage(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
                     log.error(String.format("%s解析遥测帧%s异常！", CacheService.getSatellite(satelliteId).getCnName(), frameHex), e);

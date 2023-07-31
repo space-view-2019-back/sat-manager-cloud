@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.utils.DateUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -89,12 +88,6 @@ public class BPackageData implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
-
-    /**
-     * 入库数据源，数据默认入TD
-     */
-    @TableField(exist = false)
-    private SaveDataSource saveDataSource = SaveDataSource.TD_ENGINE;
 
     /**
      * 数据对应的遥测包

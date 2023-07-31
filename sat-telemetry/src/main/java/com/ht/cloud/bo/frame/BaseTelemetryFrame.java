@@ -102,7 +102,7 @@ public abstract class BaseTelemetryFrame {
      *
      * @return
      */
-    public abstract FrameUnpackResult unpackPackages();
+    public abstract List<BPackageData> unpackPackages();
 
     public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
         this.satelliteId = satellite.getId();
@@ -227,7 +227,6 @@ public abstract class BaseTelemetryFrame {
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();
         frameMsg.setSatelliteId(this.satelliteId);
         frameMsg.setPackageDataList(unpackResult.getPackageDataList());
-        frameMsg.setDelayedPackageDataList(unpackResult.getDelayedPackageDataList());
         frameMsg.setSatelliteTime(this.satelliteTime);
         frameMsg.setFrameInsertTime(this.insertTime);
         frameMsg.setFrameData(unpackResult.getFrameData());

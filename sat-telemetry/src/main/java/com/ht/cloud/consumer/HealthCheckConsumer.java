@@ -1,7 +1,5 @@
 package com.ht.cloud.consumer;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CheckSubscribe;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -11,16 +9,12 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
-import com.ht.cloud.utils.CacheService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.TelemetryUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -35,7 +29,12 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.*;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -69,19 +68,24 @@ public class HealthCheckConsumer implements ApplicationRunner {
     /**
      * 待判读消费队列
      */
-    public static final BlockingQueue<HealthCheckMessageBO> messageQueue = new LinkedBlockingQueue<>();
+    private static final BlockingQueue<HealthCheckMessageBO> messageQueue = new LinkedBlockingQueue<>();
+
+    /**
+     * 消息队列计数器
+     */
+    private static final AtomicLong messageQueueCounter = new AtomicLong(0);
 
     @Override
     public void run(ApplicationArguments args) {
         new Thread(() -> {
             while (true) {
                 try {
-                    HealthCheckMessageBO messageBO = messageQueue.poll(1, TimeUnit.SECONDS);
+                    HealthCheckMessageBO messageBO = pollMessage();
                     if (messageBO == null) {
-                        Thread.sleep(300);
+                        ThreadUtil.safeSleep(300);
                         continue;
                     }
-                    this.handleMessage(messageBO);
+                    this.consume(messageBO);
                 } catch (Exception e) {
                     log.error("健康判读消息消费失败！", e);
                     e.printStackTrace();
@@ -90,309 +94,150 @@ public class HealthCheckConsumer implements ApplicationRunner {
         }).start();
     }
 
-    /**
-     * 健康判读
-     *
-     * @param healthCheckMessage 遥测数据MQ信息对象体
-     */
-    public void handleMessage(HealthCheckMessageBO healthCheckMessage) throws Exception {
-        TimeInterval timeInterval = new TimeInterval();
-        timeInterval.start("0");
+    public static void offerMessage(HealthCheckMessageBO messageBO) {
+        messageQueue.add(messageBO);
+        log.info("判读消费队列接收到新消息，当前消息数量:{}", messageQueueCounter.incrementAndGet());
+    }
 
-        /* 实时遥测健康判读 */
-        timeInterval.start("1");
-        this.handleParamDataList(healthCheckMessage);
-        log.info("实时遥测消费耗时{}ms", timeInterval.intervalMs("1"));
-
-        /* 延时遥测健康判读 */
-        timeInterval.start("2");
-        handleDelayedParamDataList(healthCheckMessage);
-        log.info("延时遥测消费耗时{}ms", timeInterval.intervalMs("2"));
-
-        /* 处理遥测帧入库 */
-        BFrameData frameData = healthCheckMessage.getFrameData();
-        if (ObjectUtil.isNull(frameData)) {
-            return;
+    private static HealthCheckMessageBO pollMessage() throws Exception {
+        HealthCheckMessageBO messageBO = messageQueue.poll(1, TimeUnit.SECONDS);
+        if (messageBO != null) {
+            log.info("判读消费队列消费中，剩余消息数量:{}", messageQueueCounter.decrementAndGet());
         }
-        List<BPackageData> packageDataList = healthCheckMessage.getPackageDataList();
-        if (CollectionUtil.isNotEmpty(packageDataList)) {
-            // 判断实遥参数是否被校时，若被校时则遥测帧使用校时时间
-            LocalDateTime correctedSatelliteTime = packageDataList.get(0).getCorrectedSatelliteTime();
-            if (ObjectUtil.isNotNull(correctedSatelliteTime)) {
-                frameData.setSatelliteTime(correctedSatelliteTime);
+        return messageBO;
+    }
+
+    private void consume(HealthCheckMessageBO message) throws Exception {
+        /* 判断实遥是否需要进行校时 */
+        TimerUtil.begin("星时校时计算");
+        Long timeOffset = calculateTimeOffset(message);
+        TimerUtil.finish("星时校时计算");
+
+        /* 处理遥测帧 */
+        TimerUtil.begin("遥测帧处理");
+        handleFrameData(message, timeOffset);
+        TimerUtil.finish("遥测帧处理");
+
+        /* 处理遥测包 */
+        TimerUtil.begin("遥测包处理");
+        handlePackageDataList(message, timeOffset);
+        TimerUtil.finish("遥测包处理");
+    }
+
+    private Long calculateTimeOffset(HealthCheckMessageBO message) {
+        TelemetryParseConfig parseConfig = message.getParseConfig();
+        Boolean correctSatelliteTime = parseConfig.getCorrectSatelliteTime();
+        LocalDateTime satelliteTime = message.getSatelliteTime();
+        LocalDateTime frameInsertTime = message.getFrameInsertTime();
+        Long timeOffset = null;
+        if (correctSatelliteTime) {
+            long durationSec = Duration.between(satelliteTime, frameInsertTime).getSeconds();
+            if (durationSec >= 604800) {
+                // 星时与插入时间间隔大于一周则视为星时错误，进行校时操作
+                timeOffset = durationSec;
             }
         }
-        this.saveFrameDataToTD(frameData);
-
-        log.info("消息消费耗时{}ms", timeInterval.intervalMs("0"));
-        log.info("==================================================");
+        return timeOffset;
     }
 
     /**
-     * 处理实时遥测参数及包
+     * 处理遥测帧
      */
-    private void handleParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
-        TimeInterval timeInterval = new TimeInterval();
-        List<BPackageData> packageDataList = healthCheckMessage.getPackageDataList();
+    private void handleFrameData(HealthCheckMessageBO message, Long timeOffset) {
+        BFrameData frameData = message.getFrameData();
+        if (frameData == null) {
+            return;
+        }
+        if (timeOffset != null) {
+            // 若需要校时则设置校时星时
+            frameData.setCorrectedSatelliteTime(message.getFrameInsertTime());
+        }
+        // 将遥测帧推送到缓存与入库
+        this.saveFrameData(frameData);
+    }
+
+    private void handlePackageDataList(HealthCheckMessageBO message, Long timeOffset) {
+        /* 判断是否存在遥测包 */
+        List<BPackageData> packageDataList = message.getPackageDataList();
         if (CollectionUtil.isEmpty(packageDataList)) {
             return;
         }
 
-        /* 获取当前帧的卫星 */
-        Long satelliteId = healthCheckMessage.getSatelliteId();
+        /* 获取基本属性 */
+        TelemetryParseConfig parseConfig = message.getParseConfig();
+        LocalDateTime frameInsertTime = message.getFrameInsertTime();
 
-        BSatellite satellite = CacheService.getSatellite(satelliteId);
-
-        /* 获取当前帧卫星实时遥测允许的星时偏移量 */
-        Integer timeOffsetRange = satellite.getRealTimeOffsetRange();
-        /* 获取当前帧的插入时间与星时，根据其差值判断卫星星时是否复位，来进行星时校准 */
-        LocalDateTime realTimeSatelliteTime = healthCheckMessage.getSatelliteTime();
-        LocalDateTime frameInsertTime = healthCheckMessage.getFrameInsertTime();
-        long timeDuration = Duration.between(realTimeSatelliteTime, frameInsertTime).getSeconds();
-
-        /* 生成数据存储Collection */
-        Map<String, String> paramDataMapToRedis = new ConcurrentHashMap<>(); // 批量放入redis的历史数据
-        List<WebSocketMessage> paramDataListToPush = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
-        List<RUserMessage> userMessageListToSave = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
-
-        /* 解析配置获取 */
-        TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
-        List<BParamData> paramDataList = new ArrayList<>();
+        /* 处理包数据 */
+        List<BPackageData> pgPackageDataList = Collections.synchronizedList(new ArrayList<>());
+        List<BPackageData> tdPackageDataList = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
         packageDataList.forEach(packageData -> {
-            if (CollectionUtil.isNotEmpty(packageData.getParamDataList())) {
-                paramDataList.addAll(packageData.getParamDataList());
-                packageData.setParamDataList(Collections.emptyList());
-            }
-        });
-        /* 将Redis中现有值存起来，并将新进值放入Redis */
-        if (parseConfig.getHealthCheck()) {
-            // 存入现有值为之前值
-            timeInterval.start("1");
-            List<Object> paramIds = new ArrayList<>(paramDataList.stream().map(e -> e.getParamId().toString()).collect(Collectors.toList()));
-            if (CollectionUtil.isNotEmpty(paramIds)) {
-                List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
-                Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
-                preParamDataJsonList.forEach(paramDataJson -> {
-                    if (ObjectUtil.isNotNull(paramDataJson)) {
-                        BParamData paramData = JacksonUtil.parseObject(paramDataJson, BParamData.class);
-                        preParamIdParamDataJsonMapMap.put(paramData.getParamId().toString(), paramDataJson);
-                    }
-                });
-                redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
-                log.info("将Redis中当前值存入RedisPre耗时{}ms", timeInterval.intervalMs("1"));
-                // 转换当前值
-                timeInterval.start("2");
-                Map<String, String> paramIdParamDataJsonMap = TelemetryUtil.convertParamDataRedisMap(paramDataList);
-                log.info("实时遥测参数转换Redis存储格式耗时{}ms", timeInterval.intervalMs("2"));
-                // 存入当前值到Redis
-                timeInterval.start("3");
-                redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
-                log.info("将当前值存储RedisCurrent耗时{}ms", timeInterval.intervalMs("3"));
-            }
-        }
-        /* 获取首包 */
-        BPackageData packageData = packageDataList.get(0);
-        /* 星时校准 */
-        if (parseConfig.getCorrectSatelliteTime()) {
-            boolean changeSatelliteTime = this.correctSatelliteTime(packageData, timeDuration, timeOffsetRange);
-            /* 星时改变，全部入PG */
-            if (changeSatelliteTime) {
-                paramDataList.forEach(paramData -> {
-                    paramData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
-                });
-                savePackageDataToPG(packageDataList);
-            } else {
-                savePackageDataToTD(packageDataList);
-            }
-        } else {
-            savePackageDataToTD(packageDataList);
-        }
-        if (CollectionUtil.isEmpty(paramDataList)) {
-            return;
-        }
-        /* 数据处理 */
-        int paramDataSize = paramDataList.size();
-        CountDownLatch countDownLatch = new CountDownLatch(paramDataSize);
-        for (final BParamData paramData : paramDataList) {
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    /* 获取参数信息 */
-                    Long paramId = paramData.getParamId();
-                    BParam param = CacheService.getBParam(paramId);
-                    String paramIdStr = paramId.toString();
-
-                    /* 触发判读订阅 */
-                    Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
-                    if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
-                        this.triggerCheckSubscribe(param, subscribeIdSet);
-                    }
-
-                    /* 不需要判读直接推WebSocket与持久化，无需将当前值缓存到redis，因为一开始已经缓存过了 */
-                    List<BParamRule> paramRules = CacheService.getParamRules(paramId);
-                    if (!parseConfig.getHealthCheck() || ObjectUtil.isNull(paramRules)) {
-                        /* 记录推送到websocket的信息 */
-                        if (parseConfig.getPushByWebsocket()) {
-                            paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, JacksonUtil.toJsonString(paramData)));
-                        }
-                        return;
-                    }
-
-                    /* 健康状态判读 */
-                    HealthCheckResult checkResult = paramRuleService.healthCheck(false, satelliteId, param, paramData, paramRules);
-
-                    BParamData checkedParamData = checkResult.getParamData();
-                    String checkedParamDataJson = JacksonUtil.toJsonString(checkedParamData);
-
-                    /* 持久化判读后数据到redis */
-                    paramDataMapToRedis.put(paramIdStr, checkedParamDataJson);
-
-                    /* 推送消息到WebSocket */
-                    if (parseConfig.getPushByWebsocket()) {
-                        paramDataListToPush.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, checkedParamDataJson));
-                    }
-
-                    /* 参数无异常直接返回 */
-                    List<HealthCheckDetail> checkDetails = checkResult.getCheckDtlList();
-                    if (checkDetails.isEmpty()) {
-                        return;
-                    }
-
-                    /* 需要推送钉钉和用户消息,则生成对应的消息 */
-                    for (HealthCheckDetail checkDtl : checkDetails) {
-                        if (ObjectUtil.isNotEmpty(checkDtl.getParamRule())) {
-                            Long paramRuleId = checkDtl.getParamRule().getId();
-                            Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                            String currentRawValue = checkDtl.getParamData().getRawValue();
-                            if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
-                                /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
-                                String errorFmt = "判断[%s]错误";
-                                userMessageListToSave.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                                this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
-                                log.error(checkDtl.getMessage());
-                            } else {
-                                // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常", satellite.getCnName(), CacheService.getBParam(paramData.getParamId()).getParaCode()), e);
-                } finally {
-                    countDownLatch.countDown();
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                /* 星时校准 */
+                Boolean correctSuccess = correctSatelliteTime(packageData, frameInsertTime, timeOffset);
+                if (!correctSuccess) {
+                    // 星时校正失败无需进行后续步骤
+                    return;
+                }
+                /* 参数判读 */
+                paramDataHealthCheck(parseConfig, packageData);
+                /* 待入库遥测包归类 */
+                packageData.setParamDataList(null);
+                if (packageData.getCorrectedSatelliteTime() == null) {
+                    tdPackageDataList.add(packageData);
+                } else {
+                    pgPackageDataList.add(packageData);
                 }
             });
-        }
-
-        /* 等待多线程执行完毕 */
-        countDownLatch.await(600, TimeUnit.SECONDS);
-        Long telemetryPlanIdId = healthCheckMessage.getFrameData().getTaskId();
-        /* 数据统一处理 */
-        this.cacheParamDataList(paramDataMapToRedis);// 缓存历史参数值到Redis
-        IOBoundThreadPoolSingleton.getInstance().execute(() -> {
-            this.pushParamDataList(paramDataListToPush);// 参数数据推送至MQ转发至前端
-            this.handleUserMessageList(userMessageListToSave, telemetryPlanIdId); // 处理用户消息（推送到钉钉、推送给系统用户）
         });
+        ThreadUtil.safeAwait(countDownLatch);
+
+        /* 遥测包入库 */
+        savePackageDataToPG(pgPackageDataList);
+        savePackageDataToTD(tdPackageDataList);
+    }
+
+    private void updateParamDataRedisCache(List<BParamData> paramDataList) {
+        List<Object> paramIds = paramDataList.stream()
+                .map(e -> e.getParamId().toString())
+                .collect(Collectors.toList());
+
+        /* 取出Redis中当前值存入历史值缓存 */
+        List<Object> preParamDataJsonList = redisService.hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
+        Map<String, Object> preParamIdParamDataJsonMapMap = preParamDataJsonList.stream()
+                .filter(Objects::nonNull) // 过滤为null的元素
+                .map(paramDataJson -> JacksonUtil.parseObject(paramDataJson, BParamData.class))
+                .collect(Collectors.toMap(paramData -> paramData.getParamId().toString(), Function.identity()));
+        TimerUtil.begin("将Redis中当前值存入RedisPre");
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
+        TimerUtil.finish("将Redis中当前值存入RedisPre");
+        /* 将新进值存入Redis */
+        TimerUtil.begin("实时遥测参数转换Redis存储格式");
+        Map<String, String> paramIdParamDataJsonMap = paramDataList.stream()
+                .collect(Collectors.toMap(e -> e.getParamId().toString(), JacksonUtil::toJsonString, (e1, e2) -> e2));
+        TimerUtil.finish("实时遥测参数转换Redis存储格式");
+        // 存入当前值到Redis
+        TimerUtil.begin("将当前值存储RedisCurrent");
+        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+        TimerUtil.finish("将当前值存储RedisCurrent");
     }
 
     /**
-     * 处理延时遥测参数
+     * @return true-校时成功 false-校时失败
      */
-    private void handleDelayedParamDataList(HealthCheckMessageBO healthCheckMessage) throws Exception {
-        List<BPackageData> packageDataList = healthCheckMessage.getDelayedPackageDataList();
-        if (CollectionUtil.isEmpty(packageDataList)) {
-            return;
-        }
+    private Boolean correctSatelliteTime(BPackageData packageData, LocalDateTime frameInsertTime, Long timeRange) {
+        Boolean delayFlag = packageData.getDelayFlag();
 
-        /* 获取当前帧的卫星 */
-        Long satelliteId = healthCheckMessage.getSatelliteId();
-        BSatellite satellite = CacheService.getSatellite(satelliteId);
-
-        /* 获取实时遥测允许的星时偏移量 */
-        Integer realTimeOffsetRange = satellite.getRealTimeOffsetRange();
-        /* 获取实遥星时差值 */
-        LocalDateTime realtimeSatelliteTime = healthCheckMessage.getSatelliteTime();
-        LocalDateTime frameInsertTime = healthCheckMessage.getFrameInsertTime();
-        long timeDuration = Duration.between(realtimeSatelliteTime, frameInsertTime).getSeconds();
-
-        /* 获取首包 */
-        BPackageData packageData = packageDataList.get(0);
-
-        /* 获取延时遥测允许的星时偏移量 */
-        Integer timeOffsetRange = satellite.getDelayOffsetRange();
-        /* 获取当前帧的插入时间与星时，根据其差值判断卫星星时是否复位，来进行星时校准 */
-        LocalDateTime delayedSatelliteTime = packageData.getSatelliteTime();
-        long delayedTimeDuration = Duration.between(delayedSatelliteTime, frameInsertTime).getSeconds();
-
-        /* 生成数据存储Collection */
-        Map<String, String> delayedParamDataMapToRedis = Collections.synchronizedMap(new HashMap<>()); // 批量放入redis的延时历史数据
-
-        /*  解析配置获取  */
-        TelemetryParseConfig parseConfig = healthCheckMessage.getParseConfig();
-        List<BParamData> delayedParamDataList = new ArrayList<>();
-        packageDataList.forEach(pkgData -> {
-            if (CollectionUtil.isNotEmpty(pkgData.getParamDataList())) {
-                delayedParamDataList.addAll(pkgData.getParamDataList());
-                pkgData.setParamDataList(Collections.emptyList());
+        /* 实时遥测包星时校准 */
+        if (!delayFlag) {
+            if (timeRange == null) {
+                // 无需校时，直接返回
+                return true;
             }
-        });
-
-        /* 星时校准 */
-        if (parseConfig.getCorrectSatelliteTime()) {
-            try {
-                boolean changeSatelliteTime = this.correctDelayedSatelliteTime(packageData, timeDuration, realTimeOffsetRange, delayedTimeDuration, timeOffsetRange);
-                /* 星时改变，全部入PG */
-                if (changeSatelliteTime) {
-                    delayedParamDataList.forEach(paramData -> {
-                        paramData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
-                    });
-                    packageDataList.forEach(pkgData -> {
-                        pkgData.setCorrectedSatelliteTime(packageData.getCorrectedSatelliteTime());
-                    });
-                    savePackageDataToPG(packageDataList);
-                } else {
-                    savePackageDataToTD(packageDataList);
-                }
-            } catch (Exception e) {
-                // 抛出校时异常数据直接丢弃
-                log.error("延时遥测校时异常！", e);
-                return;
-            }
-        } else {
-            savePackageDataToTD(packageDataList);
-        }
-        if (CollectionUtil.isEmpty(delayedParamDataList)) {
-            return;
-        }
-        /* 数据处理 */
-        for (final BParamData paramData : delayedParamDataList) {
-            try {
-                /* 获取参数信息 */
-                String paramIdStr = paramData.getParamId().toString();
-                /* 延遥直接入库与缓存历史值 */
-                delayedParamDataMapToRedis.put(paramIdStr, JacksonUtil.toJsonString(paramData));
-            } catch (Exception e) {
-                log.error(String.format("卫星[%s]延时遥测参数[%s]健康判读异常", satellite.getCnName(), CacheService.getBParam(paramData.getParamId()).getParaCode()), e);
-            }
-        }
-        /* 数据统一处理 */
-        this.cacheDelayedParamDataList(delayedParamDataMapToRedis);// 缓存延时历史参数值到Redis
-    }
-
-    /**
-     * 校准实遥星时
-     * 返回 false 星时没有改变
-     * true  星时改变 需要入PG
-     */
-    public boolean correctSatelliteTime(BPackageData packageData, long timeDuration, long timeOffsetRange) {
-        if (Math.abs(timeDuration) >= timeOffsetRange) {
-            /* 校准遥测参数星时 */
+            // 需要校时，加上偏移量（不直接设为frameInsertTime的原因是可能存在上一帧实时遗留包）
             LocalDateTime satelliteTime = packageData.getSatelliteTime();
-            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeDuration);
+            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeRange);
             packageData.setCorrectedSatelliteTime(correctedSatelliteTime);
-
-            /* 如果数据需要入库，星时校准数据改为入PG数据库 */
-            if (!SaveDataSource.NONE.equals(packageData.getSaveDataSource())) {
-                packageData.setSaveDataSource(SaveDataSource.POSTGRE_SQL);
-            }
             log.info("实时遥测{}包已进行星时校准,原:{},当前:{}",
                     packageData.getBPackage().getPkgDesc(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
@@ -400,50 +245,122 @@ public class HealthCheckConsumer implements ApplicationRunner {
             );
             return true;
         }
-        return false;
-    }
 
-    /**
-     * 校准延遥星时
-     *
-     * @param packageData         遥测包数值
-     * @param realtimeDuration    实遥星时与帧插入时间差值
-     * @param realtimeOffsetRange 实时星时允许的最大时间差值
-     * @param timeDuration        延遥星时与帧插入时间差值
-     * @param timeOffsetRange     延遥星时允许的最大时间差值
-     */
-    public boolean correctDelayedSatelliteTime(BPackageData packageData,
-                                               long realtimeDuration, long realtimeOffsetRange,
-                                               long timeDuration, long timeOffsetRange) throws Exception {
-        /* 进行延遥星时校准,校准后直接入库，无需健康判读 */
-        if (Math.abs(timeDuration) >= timeOffsetRange) {
-            if (Math.abs(realtimeDuration) < realtimeOffsetRange) {
-                // 如果实时遥测星时正确，则无法校准延时遥测星时
-                throw new RuntimeException("实时遥测星时正确，无法校准延时遥测星时！");
+        /* 延遥包星时校准 */
+        LocalDateTime satelliteTime = packageData.getSatelliteTime();
+        if (Duration.between(packageData.getSatelliteTime(), frameInsertTime).getSeconds() >= 604800) {
+            // 延遥星时错误，需要校时
+            if (timeRange == null) {
+                // 实遥正常，延遥错误，无法校时
+                return false;
             }
-            /* 延遥星时校准 */
-            LocalDateTime satelliteTime = packageData.getSatelliteTime();
-            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(realtimeDuration);
+            /* 利用实遥星时偏移量去校正延遥星时 */
+            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeRange);
+            // 校准后延遥星时大于当前时间3分钟,忽略此条数据不入库
+            if (LocalDateTime.now().plusMinutes(3).isBefore(correctedSatelliteTime)) {
+                log.error("校准后延遥星时大于当前时间3分钟，已舍弃！");
+                return false;
+            }
             packageData.setCorrectedSatelliteTime(correctedSatelliteTime);
-
-            /* 校准后延遥星时大于当前时间10分钟,忽略此条数据不入库 */
-            if (LocalDateTime.now().plusMinutes(10).isBefore(correctedSatelliteTime)) {
-                throw new RuntimeException("校准后延遥星时大于当前时间10分钟！");
-            }
-
-            /* 如果数据需要入库，星时校准数据改为入PG数据库 */
-            if (!SaveDataSource.NONE.equals(packageData.getSaveDataSource())) {
-                packageData.setSaveDataSource(SaveDataSource.POSTGRE_SQL);
-            }
-
             log.info("延时遥测包{}已进行星时校准,原:{},当前:{}",
                     packageData.getBPackage().getPkgDesc(),
                     DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"),
-                    DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS")
-            );
+                    DateUtil.format(correctedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS"));
             return true;
         }
-        return false;
+        return true;
+    }
+
+    private void paramDataHealthCheck(TelemetryParseConfig parseConfig, BPackageData packageData) {
+        /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
+        if (packageData.getDelayFlag()) {
+            return;
+        }
+        /* 遥测参数数据为空则不更新 */
+        List<BParamData> paramDataList = packageData.getParamDataList();
+        if (CollectionUtil.isEmpty(paramDataList)) {
+            return;
+        }
+
+        /* 生成数据存储Collection */
+        List<WebSocketMessage> paramDataWebSocketMessages = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
+        List<RUserMessage> userMessageList = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
+
+        /* 将需要健康判读的当前遥测包数据置入Redis */
+        Boolean healthCheckFlag = parseConfig.getHealthCheck();
+        if (healthCheckFlag) {
+            updateParamDataRedisCache(paramDataList);
+        }
+
+        /* 开始进行健康判读 */
+        BSatellite satellite = CacheService.getSatellite(packageData.getSatelliteId());
+        Long satelliteId = satellite.getId();
+        paramDataList.forEach(paramData -> {
+            try {
+                /* 获取参数信息 */
+                Long paramId = paramData.getParamId();
+                BParam param = CacheService.getBParam(paramId);
+                String paramIdStr = paramId.toString();
+
+                /* 触发判读订阅 */
+                Set<Object> subscribeIdSet = redisService.sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
+                if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
+                    this.triggerCheckSubscribe(param, subscribeIdSet);
+                }
+
+                /* 不需要判读直接推WebSocket */
+                List<BParamRule> paramRules = CacheService.getParamRules(paramId);
+                HealthCheckResult checkResult = null;
+                if (healthCheckFlag && paramRules != null) {
+                    /* 健康状态判读 */
+                    checkResult = paramRuleService.healthCheck(false, satelliteId, param, paramData, paramRules);
+                    paramData = checkResult.getParamData();
+                }
+
+                /* 记录推送到websocket的信息 */
+                if (parseConfig.getPushByWebsocket()) {
+                    paramDataWebSocketMessages.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, JacksonUtil.toJsonString(paramData)));
+                }
+
+                /* 参数无异常直接返回 */
+                if (checkResult == null) {
+                    return;
+                }
+                List<HealthCheckDetail> checkDetails = checkResult.getCheckDtlList();
+                if (checkDetails.isEmpty()) {
+                    return;
+                }
+
+                /* 需要推送钉钉和用户消息,则生成对应的消息 */
+                checkDetails.stream()
+                        .filter(checkDtl -> ObjectUtil.isNotEmpty(checkDtl.getParamRule()))
+                        .forEach(checkDtl -> {
+                            Long paramRuleId = checkDtl.getParamRule().getId();
+                            Object historyValue = this.redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
+                            String currentRawValue = checkDtl.getParamData().getRawValue();
+                            if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
+                                /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
+                                String errorFmt = "判断[%s]错误";
+                                userMessageList.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
+                                this.redisService.hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 3600);
+                                log.error(checkDtl.getMessage());
+                            } else {
+                                // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
+                            }
+                        });
+            } catch (Exception e) {
+                log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常",
+                        satellite.getCnName(),
+                        CacheService.getBParam(paramData.getParamId()).getParaCode()), e);
+            }
+        });
+
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            // 参数数据推送至MQ转发至前端
+            this.pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
+            // 处理用户消息（推送到钉钉、推送给系统用户）
+            this.handleUserMessageList(userMessageList, packageData.getTaskId());
+        });
     }
 
     /**
@@ -473,7 +390,7 @@ public class HealthCheckConsumer implements ApplicationRunner {
     /**
      * 将健康判读完成的参数推送至前端
      */
-    public void pushParamDataList(List<WebSocketMessage> paramDataListToPush) {
+    public void pushParamDataMessageToWebSocket(List<WebSocketMessage> paramDataListToPush) {
         if (CollectionUtil.isEmpty(paramDataListToPush)) {
             return;
         }
@@ -481,40 +398,19 @@ public class HealthCheckConsumer implements ApplicationRunner {
     }
 
     /**
-     * 缓存延时历史遥测参数值
-     */
-    public void cacheDelayedParamDataList(Map<String, String> delayedParamDataMapToRedis) {
-        if (CollectionUtil.isEmpty(delayedParamDataMapToRedis)) {
-            return;
-        }
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_DELAYED, delayedParamDataMapToRedis);
-    }
-
-    /**
-     * 缓存历史遥测参数值
-     */
-    public void cacheParamDataList(Map<String, String> paramDataMapToRedis) {
-        if (CollectionUtil.isEmpty(paramDataMapToRedis)) {
-            return;
-        }
-        redisService.hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramDataMapToRedis);
-    }
-
-    /**
      * 将遥测帧List先放入Redis，由脚本完成Redis同步数据到TD
      */
-    public void saveFrameDataToTD(BFrameData frameData) {
-        if (ObjectUtil.isNull(frameData)) {
+    public void saveFrameData(BFrameData frameData) {
+        if (frameData == null) {
             return;
         }
-        Long planId = frameData.getTaskId();
         String frameDataJson = JacksonUtil.toJsonString(frameData);
-
         /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图，存活时长半小时 */
-        redisService.lPush(String.format(RedisGlobalConstant.LIST_SMC_TELEMETRY_PLAN_FRAMEDATA, planId), frameDataJson, 1800);
+        redisService.lPush(String.format(RedisGlobalConstant.LIST_SMC_TELEMETRY_PLAN_FRAMEDATA, frameData.getTaskId()), frameDataJson, 1800);
 
         /* 将frameData置入数据同步队列 */
-        redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, frameDataJson);
+        LocalDateTime correctedSatelliteTime = frameData.getCorrectedSatelliteTime();
+        redisService.lPush(correctedSatelliteTime == null ? RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA : RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, frameDataJson);
     }
 
     public void savePackageDataToTD(List<BPackageData> packageDataList) {
@@ -541,9 +437,7 @@ public class HealthCheckConsumer implements ApplicationRunner {
             return;
         }
         BSatellite satellite = userMessageListToSave.get(0).getSatellite();
-        userMessageListToSave.forEach(item -> {
-            item.setTitle(satellite.getCnName() + "_" + item.getTitle());
-        });
+        userMessageListToSave.forEach(item -> item.setTitle(satellite.getCnName() + "_" + item.getTitle()));
         /* 用户消息入库 */
         userMessageService.saveBatch(userMessageListToSave);
         //圈次标识错误，有效期三天
@@ -552,9 +446,7 @@ public class HealthCheckConsumer implements ApplicationRunner {
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
-
         List<SUser> pushUserList = satBasicFeignService.getUserIdsByCode(satellite.getId(), Arrays.asList("screen")).getInfo();
-
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();
             /* 生成钉钉消息对象 */
