@@ -85,7 +85,9 @@ public class HealthCheckConsumer implements ApplicationRunner {
                         ThreadUtil.safeSleep(300);
                         continue;
                     }
+                    TimerUtil.begin("健康判读消息消费");
                     this.consume(messageBO);
+                    TimerUtil.finish("健康判读消息消费");
                 } catch (Exception e) {
                     log.error("健康判读消息消费失败！", e);
                     e.printStackTrace();
@@ -173,20 +175,26 @@ public class HealthCheckConsumer implements ApplicationRunner {
         CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
         packageDataList.forEach(packageData -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                /* 星时校准 */
-                Boolean correctSuccess = correctSatelliteTime(packageData, frameInsertTime, timeOffset);
-                if (!correctSuccess) {
-                    // 星时校正失败无需进行后续步骤
-                    return;
-                }
-                /* 参数判读 */
-                paramDataHealthCheck(parseConfig, packageData);
-                /* 待入库遥测包归类 */
-                packageData.setParamDataList(null);
-                if (packageData.getCorrectedSatelliteTime() == null) {
-                    tdPackageDataList.add(packageData);
-                } else {
-                    pgPackageDataList.add(packageData);
+                try {
+                    /* 星时校准 */
+                    Boolean correctSuccess = correctSatelliteTime(packageData, frameInsertTime, timeOffset);
+                    if (!correctSuccess) {
+                        // 星时校正失败无需进行后续步骤
+                        return;
+                    }
+                    /* 参数判读 */
+                    paramDataHealthCheck(parseConfig, packageData);
+                    /* 待入库遥测包归类 */
+                    packageData.setParamDataList(null);
+                    if (packageData.getCorrectedSatelliteTime() == null) {
+                        tdPackageDataList.add(packageData);
+                    } else {
+                        pgPackageDataList.add(packageData);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    countDownLatch.countDown();
                 }
             });
         });
