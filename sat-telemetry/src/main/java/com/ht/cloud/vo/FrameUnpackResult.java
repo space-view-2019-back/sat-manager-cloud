@@ -6,8 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * @program: sat-manager-cloud
@@ -21,15 +19,4 @@ import java.util.stream.Stream;
 public class FrameUnpackResult {
     private BFrameData frameData;
     private List<BPackageData> packageDataList;
-    private List<BPackageData> delayedPackageDataList;
-
-    public FrameUnpackResult(List<BPackageData> packageDataList, List<BPackageData> delayedPackageDataList) {
-        this.packageDataList = packageDataList;
-        this.delayedPackageDataList = delayedPackageDataList;
-    }
-
-    public List<BPackageData> getAllDataList() {
-        return Stream.concat(packageDataList.stream(), delayedPackageDataList.stream())
-                .collect(Collectors.toList());
-    }
 }

@@ -1,8 +1,6 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.ColumnGroup;
 import com.ht.cloud.bo.CommonResponse;
@@ -11,21 +9,18 @@ import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
 import com.ht.cloud.dto.PageDTO;
 import com.ht.cloud.dto.ins.InsJoinParamDTO;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ins.InsLogJoinParamVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -50,19 +45,19 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
 
     @Override
     public CommonResponse<PageDTO<InsLogJoinParamVO>> joinParam(InsJoinParamDTO query) {
-            PageDTO<InsLogJoinParamVO> retPage = CommonUtil.calcPageLimit(query);
-            List<SatelliteKeyGroup> insDataList = ServiceUtil.serviceUtil.getKeyGroups(query.getMainList());
-            List<SatelliteKeyGroup> parDataList = ServiceUtil.serviceUtil.getKeyGroups(query.getSubList());
+        PageDTO<InsLogJoinParamVO> retPage = CommonUtil.calcPageLimit(query);
+        List<SatelliteKeyGroup> insDataList = ServiceUtil.util.getKeyGroups(query.getMainList());
+        List<SatelliteKeyGroup> parDataList = ServiceUtil.util.getKeyGroups(query.getSubList());
 
-            if(CollectionUtil.isEmpty(parDataList)
-                    || CollectionUtil.isEmpty(insDataList)){
-                return CommonResponse.success(retPage);
-            }
-            InsLogJoinParamVO vo = InsLogJoinParamVO.builder().build();
-            List<RTelemetryPlanInstruction> cmdLogList = new ArrayList<>();
-            ConcurrentHashMap<String, ColumnGroup> columnGroupMap = new ConcurrentHashMap<>();
+        if (CollectionUtil.isEmpty(parDataList)
+                || CollectionUtil.isEmpty(insDataList)) {
+            return CommonResponse.success(retPage);
+        }
+        InsLogJoinParamVO vo = InsLogJoinParamVO.builder().build();
+        List<RTelemetryPlanInstruction> cmdLogList = new ArrayList<>();
+        ConcurrentHashMap<String, ColumnGroup> columnGroupMap = new ConcurrentHashMap<>();
 
-            //按卫星分组
+        //按卫星分组
             Map<Long,List<SatelliteKeyGroup>> parDataGroup = parDataList.stream().collect(Collectors.groupingBy(SatelliteKeyGroup::getSatelliteId)),
                     cmdDataGroup = insDataList.stream().collect(Collectors.groupingBy(SatelliteKeyGroup::getSatelliteId));
             if(parDataGroup.size() != cmdDataGroup.size()){

@@ -1,8 +1,7 @@
 package com.ht.cloud.config;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ZipUtil;
-import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.utils.ParallelGzipUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -42,6 +41,7 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                     || !contentType.contains("application/json")) {
                 return super.writeWith(body);
             }
+
             return super.writeWith(fluxBody.buffer().map(dataBuffers -> {
                 DataBufferFactory dataBufferFactory = new DefaultDataBufferFactory();
                 DataBuffer join = dataBufferFactory.join(dataBuffers);
@@ -51,14 +51,19 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 DataBufferUtils.release(join);// 释放掉内存
 
                 /* 修改响应体 */
-                List<String> systemTag = responseHeaders.get("SystemTag");
-                if (CollectionUtil.isNotEmpty(systemTag)
-                        && SystemGlobalConstant.SYSTEM_TAG.equals(systemTag.get(0))) {
-                    content = ZipUtil.gzip(content);
-                    responseHeaders.set("Content-Encoding", "gzip");
+                List<String> systemTag = responseHeaders.get("Accept-Encoding");
+                if (CollectionUtil.isNotEmpty(systemTag) && systemTag.get(0).contains("gzip")) {
+                    try {
+                        // int originContentLen = content.length;
+                        // TimeInterval timer = DateUtil.timer(true);
+                        content = ParallelGzipUtil.compress(content);
+                        // log.info("parallelGzip耗时{}ms，压缩率{}%", DateUtil.nano2ms(timer.interval()), content.length * 100.0 / originContentLen);
+                        responseHeaders.set("Content-Encoding", "gzip");
+                    } catch (Exception e) {
+                        log.error("接口数据进行parallelGzip压缩失败！", e);
+                    }
                 }
 
-                responseHeaders.setContentLength(content.length);
                 return bufferFactory().wrap(content);
             }));
         }

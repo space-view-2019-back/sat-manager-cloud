@@ -1,18 +1,14 @@
 package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.param.factory.CustomizedParamDataFactory;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.CacheService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
@@ -106,7 +102,7 @@ public abstract class BaseTelemetryFrame {
      *
      * @return
      */
-    public abstract FrameUnpackResult unpackPackages();
+    public abstract List<BPackageData> unpackPackages();
 
     public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
         this.satelliteId = satellite.getId();
@@ -197,19 +193,6 @@ public abstract class BaseTelemetryFrame {
     }
 
     /**
-     * 发送健康判读消息
-     *
-     * @param frameMessage 用于健康判读的参数/遥测帧消息
-     */
-    public void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
-        TimeInterval timer = DateUtil.timer(true);
-        timer.start("发送健康判读消息计时");
-        String satelliteId = frameMessage.getSatelliteId().toString();
-        ServiceUtil.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), frameMessage);
-        log.info(String.format("发送健康判读:%s ms", DateUtil.nano2ms(timer.interval("发送健康判读消息计时"))));
-    }
-
-    /**
      * 校验遥测帧是否重复
      * true-重复 false-不重复
      *
@@ -244,7 +227,6 @@ public abstract class BaseTelemetryFrame {
         HealthCheckMessageBO frameMsg = new HealthCheckMessageBO();
         frameMsg.setSatelliteId(this.satelliteId);
         frameMsg.setPackageDataList(unpackResult.getPackageDataList());
-        frameMsg.setDelayedPackageDataList(unpackResult.getDelayedPackageDataList());
         frameMsg.setSatelliteTime(this.satelliteTime);
         frameMsg.setFrameInsertTime(this.insertTime);
         frameMsg.setFrameData(unpackResult.getFrameData());

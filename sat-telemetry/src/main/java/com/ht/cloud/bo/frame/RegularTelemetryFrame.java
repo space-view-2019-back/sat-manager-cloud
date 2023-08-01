@@ -90,11 +90,11 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         /* 遥测包解析 */
         // timer.start("遥测包解析");
         super.setSatelliteTime(this.packageSearchResult.getFixedPackage().getSatelliteTime());
-        FrameUnpackResult frameUnpackResult = this.unpackPackages();
+        List<BPackageData> packageDataList = this.unpackPackages();
         // log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
 
         /* 生产BFrameData */
-        frameUnpackResult.setFrameData(super.makeBFrameData());
+        FrameUnpackResult frameUnpackResult = new FrameUnpackResult(super.makeBFrameData(), packageDataList);
 
         /* 缓存当前帧到本地内存，作为下一帧遥测帧的上一帧遥测帧信息 */
         CacheService.cacheRegularTelemetryFrame(this);
@@ -249,13 +249,10 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
     /**
      * 遥测包解析
-     *
-     * @return
      */
-    public FrameUnpackResult unpackPackages() {
+    public List<BPackageData> unpackPackages() {
         /* 定义存储实遥和延遥数据List */
         List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>(20));
-        List<BPackageData> delayedPackageDataList = Collections.synchronizedList(new ArrayList<>());
         /* 遥测包解析 */
         List<RegularTelemetryPackage> packages = this.packageSearchResult.getHandlePackages();
         CountDownLatch countDownLatch = new CountDownLatch(packages.size());
@@ -267,12 +264,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
                         if (unpackedData == null) {
                             return;
                         }
-                        /* 区分实遥延遥包 */
-                        if (pkg.getDelayFlag() == DelayFlagEnum.DELAYED) {
-                            delayedPackageDataList.add(unpackedData);
-                        } else {
-                            packageDataList.add(unpackedData);
-                        }
+                        packageDataList.add(unpackedData);
                     } catch (Exception e) {
                         log.error("遥测包解析失败！", e);
                     } finally {
@@ -280,6 +272,6 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
                     }
                 }));
         ThreadUtil.safeAwait(countDownLatch);
-        return new FrameUnpackResult(packageDataList, delayedPackageDataList);
+        return packageDataList;
     }
 }

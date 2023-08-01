@@ -217,18 +217,9 @@ public class RedisGlobalConstant {
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_RANGECHECK = "SMC:HEALTHMONITOR:PARAMDATA:PARAMID:RANGECHECK";
 
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID = "SMC:HEALTHMONITOR:PARAMRULE:PARAMID";
-
-    public static final String HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID = "SMC:HEALTHMONITOR:PARAMRULE:RULEID";
-
     public static final String HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE = "SMC:HEALTHMONITOR:TELEMETRY_SUBSCRIBE:%s";
 
     public static final String HASH_SMC_HEALTHMONITOR_PARAM_PARAMID = "SMC:HEALTHMONITOR:PARAM:PARAMID";
-
-    /**
-     * 缓存b_satellite表中的所有数据,field-satelliteId value-bSatellite对象Json
-     */
-    public static final String HASH_SMC_HEALTHMONITOR_BSATELLITE = "SMC:HEALTHMONITOR:BSATELLITE";
 
     /**
      * 缓存参数ID 对应的订阅用户信息
@@ -370,16 +361,6 @@ public class RedisGlobalConstant {
      * 同步入库到TD中的遥测包数据
      */
     public static final String LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA = "SMC:MIGRATE:TDENGINE:PACKAGEDATA";
-
-    /**
-     * 同步入库到PG中的遥测参数
-     */
-    public static final String LIST_SMC_MIGRATE_POSTGRE_PARAMDATA = "SMC:MIGRATE:POSTGRE:PARAMDATA";
-
-    /**
-     * 同步入库到TD中的遥测参数
-     */
-    public static final String LIST_SMC_MIGRATE_TDENGINE_PARAMDATA = "SMC:MIGRATE:TDENGINE:PARAMDATA";
 
     /*
      * ===================== sat-AIT模块Redis Keys========================================

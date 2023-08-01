@@ -1,7 +1,9 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BParam;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.entity.BParam;
+
+import java.util.List;
 
 /**
  * <p>
@@ -12,5 +14,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2021-03-23
  */
 public interface IBParamService extends IService<BParam> {
-
+    List<BParam> listParamByCondition(BParam param);
 }

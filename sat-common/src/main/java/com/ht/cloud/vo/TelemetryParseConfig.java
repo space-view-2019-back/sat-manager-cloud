@@ -56,7 +56,7 @@ public class TelemetryParseConfig {
     /**
      * 是否发送至健康判读
      */
-    private Boolean sendToSatHealthMonitor = true;
+    private Boolean sendToHealthCheckQueue = true;
 
     /**
      * 是否星时校准
@@ -79,7 +79,7 @@ public class TelemetryParseConfig {
         this.dataTypeEnum = dataTypeEnum;
         switch (dataTypeEnum) {
             case REALTIME:
-                this.sendToSatHealthMonitor = true;
+                this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
@@ -88,7 +88,7 @@ public class TelemetryParseConfig {
                 this.pushByWebsocket = true;
                 break;
             case CAN:
-                this.sendToSatHealthMonitor = true;
+                this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = true;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
@@ -97,7 +97,7 @@ public class TelemetryParseConfig {
                 this.pushByWebsocket = false;
                 break;
             case PLAYBACK:
-                this.sendToSatHealthMonitor = true;
+                this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
@@ -106,7 +106,7 @@ public class TelemetryParseConfig {
                 this.pushByWebsocket = true;
                 break;
             case ONLY_UNPACK_PACKAGE:
-                this.sendToSatHealthMonitor = false;
+                this.sendToHealthCheckQueue = false;
                 this.skipDelayedPackage = false;
                 this.parseParam = false;
                 this.parseCustomizedParam = false;
@@ -115,7 +115,7 @@ public class TelemetryParseConfig {
                 this.pushByWebsocket = false;
                 break;
             case NO_SEND_HEALTH_MONITOR:
-                this.sendToSatHealthMonitor = false;
+                this.sendToHealthCheckQueue = false;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;

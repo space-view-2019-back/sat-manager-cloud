@@ -5,7 +5,6 @@ import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.RadixEnum;
-import com.ht.cloud.enums.SaveDataSource;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -190,7 +189,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                     BParamData paramData = protocolParam.unpack(
                             this.taskId, this.delayFlag,
                             ProtocolParam.extractUnmaskedRawValueHex(param, data),
-                            this.satelliteTime, this.insertTime, SaveDataSource.TD_ENGINE);
+                            this.satelliteTime, this.insertTime);
 
                     if (paramData != null) {
                         CacheService.cacheParamData(paramId, delayFlag, paramData);

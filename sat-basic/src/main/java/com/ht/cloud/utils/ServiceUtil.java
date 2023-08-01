@@ -1,8 +1,6 @@
 package com.ht.cloud.utils;
 
-import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.SatelliteKeyGroup;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.service.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,6 +13,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * @program: sat_manager
@@ -23,11 +22,10 @@ import java.util.Map;
  * @create: 2020-09-02
  **/
 @Component
-@Getter
 public class ServiceUtil {
 
     /* 用于调用 @Autowired注入的参数 */
-    public static ServiceUtil serviceUtil;
+    public static ServiceUtil util;
 
     @Autowired
     public IBSatelliteService satelliteService;
@@ -69,98 +67,62 @@ public class ServiceUtil {
     public IBTleService tleService;
 
     @Autowired
-    public IBParamRuleService paramRuleService;
-
-    private volatile Map<Object, Object> paramRuleEtyMap;
-
-    private volatile Map<Object, Object> paramRulesMap;
+    private IBParamRuleService paramRuleService;
 
     @Setter
-    private  Map<Long,  Map<Integer, String>> paramDescMap;
+    private Map<Long, Map<Integer, String>> paramDescMap;
+
+    private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
     @PostConstruct
     public void init() {
-        serviceUtil = this;
+        util = this;
         initTempPath();
+        initCountDownLatch.countDown();
+        CacheService.checkReady();
     }
 
-
-    public void resetParamRuleEtyCache() {
-        CacheUtil.initRuleIdRuleJsonsMap();
-        resetParamRuleEtyCache2();
+    private static void checkReady() {
+        ThreadUtil.safeAwait(initCountDownLatch);
     }
 
-    public void resetParamRuleEtyCache2() {
-        paramRuleEtyMap = null;
-        getParamRuleEtyCache();
-    }
-
-    public void resetParamRulesCache() {
-        CacheUtil.initParamIdRuleJsonsMap();
-        resetParamRulesCache2();
-    }
-
-    public void resetParamRulesCache2() {
-        paramRulesMap = null;
-        getParamRulesCache();
-    }
-
+    @Getter
     public String tempPath = "";
 
+    @Getter
     public String aitRedirectUrl = "";
 
     private void initTempPath() {
         try {
             File tempFile = File.createTempFile("test", ".dat");
-            tempPath= tempFile.getParent()+File.separator;
+            tempPath = tempFile.getParent() + File.separator;
             tempFile.deleteOnExit();
-        }catch (Exception e) {
+        } catch (Exception e) {
         }
     }
 
 
     public String getAitRedirectUrl() {
-        if(StrUtil.isEmpty(aitRedirectUrl)){
-            aitRedirectUrl =  enumerateService.getValue("AIT_REDIRECT_URL");
+        if (StrUtil.isEmpty(aitRedirectUrl)) {
+            aitRedirectUrl = enumerateService.getValue("AIT_REDIRECT_URL");
         }
         return aitRedirectUrl;
     }
 
-
-    /**
-     * 从缓存中拿取所有的参数规则缓存
-     *
-     * @return
-     */
-    public Map<Object, Object> getParamRulesCache() {
-        if (CollectionUtil.isEmpty(this.paramRulesMap)) {
-            this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            if (CollectionUtil.isEmpty(this.paramRulesMap)) {
-                CacheUtil.initParamIdRuleJsonsMap();
-                this.paramRulesMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_PARAMID);
-            }
-        }
-        return paramRulesMap;
-    }
-
-    public Map<Object, Object> getParamRuleEtyCache() {
-        if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
-            synchronized (ServiceUtil.class) {
-                paramRuleEtyMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                if (CollectionUtil.isEmpty(paramRuleEtyMap)) {
-                    CacheUtil.initRuleIdRuleJsonsMap();
-                    return redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_RULEID);
-                }
-            }
-        }
-        return paramRuleEtyMap;
-    }
-
-    public List<SatelliteKeyGroup> getKeyGroups(List<String> checkIds){
+    public List<SatelliteKeyGroup> getKeyGroups(List<String> checkIds) {
         List<SatelliteKeyGroup> retList = new ArrayList<>();
-        checkIds.forEach(item->{
+        checkIds.forEach(item -> {
             retList.add(SatelliteKeyGroup.makeGroup(item));
         });
-        return  retList;
+        return retList;
+    }
+
+    public static IBSatelliteService getSatelliteService() {
+        checkReady();
+        return ServiceUtil.util.satelliteService;
+    }
+
+    public static IBParamRuleService getParamRuleService() {
+        return ServiceUtil.util.paramRuleService;
     }
 }

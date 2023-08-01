@@ -5,7 +5,6 @@
         <toRun name="SatTelemetryApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInformationApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInstructionApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatHealthMonitorApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatDataTransmissionApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatDataMigrateApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatOrekitApplication" type="SpringBootApplicationConfigurationType"/>

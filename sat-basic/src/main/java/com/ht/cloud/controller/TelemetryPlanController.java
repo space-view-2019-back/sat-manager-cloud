@@ -617,7 +617,7 @@ public class TelemetryPlanController {
         ids.forEach(planId->{
             //记录日志
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.BASIC_TELEMETRY_PLAN_REMOVE, user.getUsername() + "删除圈次", planId, user.getId());
-            ServiceUtil.serviceUtil.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+            ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
         });
         telemetryPlanService.removeByIds(ids);
         return CommonResponse.success();

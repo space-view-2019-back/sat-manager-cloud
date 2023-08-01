@@ -419,7 +419,7 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                     .skipDelayedPackage(false)
                     .parseParam(true)
                     .parseCustomizedParam(true)
-                    .sendToSatHealthMonitor(true)
+                    .sendToHealthCheckQueue(true)
                     .correctSatelliteTime(true)
                     .healthCheck(true)
                     .pushByWebsocket(true)

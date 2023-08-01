@@ -3,7 +3,6 @@ package com.ht.cloud.lifecycle;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.http.HttpUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.BWorkPlansBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -22,7 +21,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import scala.Int;
 
 import javax.annotation.Resource;
 import java.time.Duration;
@@ -92,31 +90,29 @@ public class RunAtStart implements ApplicationRunner {
         this.runQuartzTask();
         initStationProvider();
         /*对应缓存写入内存*/
-        ServiceUtil.serviceUtil.resetParamRuleEtyCache2();
-        ServiceUtil.serviceUtil.resetParamRulesCache2();
         initReportParamIdMap();
         initParamCodeMap();
         refreshWeather();
     }
 
     private void initReportParamIdMap() {
-        ServiceUtil.serviceUtil.setParamDescMap(paramService.lambdaQuery().select(BParam::getId,BParam::getProcDesc).eq(BParam::getProcId,77).list().stream()
-                .filter(item-> StrUtil.isNotEmpty(item.getProcDesc())).collect(Collectors.toMap(BParam::getId,e->paramInfoMap(e.getProcDesc()))));
+        ServiceUtil.util.setParamDescMap(paramService.lambdaQuery().select(BParam::getId, BParam::getProcDesc).eq(BParam::getProcId, 77).list().stream()
+                .filter(item -> StrUtil.isNotEmpty(item.getProcDesc())).collect(Collectors.toMap(BParam::getId, e -> paramInfoMap(e.getProcDesc()))));
     }
 
-    private Map<Integer,String> paramInfoMap(String proDesc){
-        Map<Integer,String> retMap = new HashMap<>();
-        StrUtil.split(proDesc.replaceAll(StrUtil.SPACE,StrUtil.EMPTY),"|").forEach(item->{
-            String[] itemInfo =  item.split("-");
-            if(itemInfo.length  == 2){
-                try{
-                    retMap.put(Integer.valueOf(itemInfo[0]),itemInfo[1]);
-                }catch (Exception e){
-                    log.error("错误描述值{}",item);
+    private Map<Integer, String> paramInfoMap(String proDesc) {
+        Map<Integer, String> retMap = new HashMap<>();
+        StrUtil.split(proDesc.replaceAll(StrUtil.SPACE, StrUtil.EMPTY), "|").forEach(item -> {
+            String[] itemInfo = item.split("-");
+            if (itemInfo.length == 2) {
+                try {
+                    retMap.put(Integer.valueOf(itemInfo[0]), itemInfo[1]);
+                } catch (Exception e) {
+                    log.error("错误描述值{}", item);
                 }
             }
         });
-       return retMap;
+        return retMap;
     }
 
     public void fixInsGroup() {
@@ -154,15 +150,15 @@ public class RunAtStart implements ApplicationRunner {
             paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId, BParam::getProcDesc).eq(BParam::getSatelliteId, satellite.getId()).list()
                     .forEach(item -> {
                         writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
-                        writeMap.put(item.getParaCode()+"_"+satellite.getId(), JacksonUtil.toJsonString(item));
+                        writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
                     });
             customizedParamService.lambdaQuery().select(BCustomizedParam::getId, BCustomizedParam::getParaCode, BCustomizedParam::getParaName, BCustomizedParam::getSatelliteId).eq(BCustomizedParam::getSatelliteId, satellite.getId()).list()
-                    .forEach(item->{
+                    .forEach(item -> {
                         writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
-                        writeMap.put(item.getParaCode()+"_"+satellite.getId(), JacksonUtil.toJsonString(item));
+                        writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
                     });
             redisService.hSetAll(redisKey, writeMap);
-            log.info("初始化参数到Reids =={}" ,satellite.getCnName());
+            log.info("初始化参数到Reids =={}", satellite.getCnName());
         });
     }
 

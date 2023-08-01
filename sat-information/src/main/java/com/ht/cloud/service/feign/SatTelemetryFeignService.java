@@ -1,20 +1,26 @@
 package com.ht.cloud.service.feign;
 
+import com.ht.cloud.bo.CheckSubscribe;
+import com.ht.cloud.bo.CommonResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import com.ht.cloud.bo.CommonResponse;
-
 /**
- * 
  * @author WangHuan
  * @date 2021年4月30日
  */
 @FeignClient("sat-telemetry")
 public interface SatTelemetryFeignService {
 
+    @PostMapping("/check/subscribe")
+    CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
+
+    @PostMapping("/check/cancelSubscribe")
+    void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
+
     @PostMapping("/telemetryFrame/getFrameQuality")
-    public CommonResponse<Object> getFrameQuality(@RequestParam("satelliteId") Long satelliteId, @RequestParam("planId")  Long telemetryPlanId);
-    
+    CommonResponse<Object> getFrameQuality(@RequestParam("satelliteId") Long satelliteId, @RequestParam("planId") Long telemetryPlanId);
+
 }

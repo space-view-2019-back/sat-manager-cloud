@@ -194,7 +194,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         BProviderTcp providerTcp = receiveInfo.getProviderTcp();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         if (ObjectUtil.isEmpty(receiveInfo.getCurrentPlan())) {
-             /* 找到本圈次 */
+            /* 找到本圈次 */
             List<BTelemetryPlan> plans = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery()
                     .eq(BTelemetryPlan::getSatelliteId, satellite.getId())
                     .between(BTelemetryPlan::getScheduledStartTime, now.minusMinutes(15), now.plusMinutes(15))
@@ -252,7 +252,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
-        LocalDateTime endTime = LocalDateTime.now().minusMinutes(10);;
+        LocalDateTime endTime = LocalDateTime.now().minusMinutes(10);
         BSatellite satellite = receiveInfo.getSatellite();
         BTelemetryPlan currentPlan = receiveInfo.getCurrentPlan();
         BProvider provider = receiveInfo.getProvider();
@@ -277,7 +277,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
         ServiceUtil.instance.getTelemetryPlanService().lambdaUpdate()
                 .set(BTelemetryPlan::getActualEndTime, endTime)
-                .set(ObjectUtil.isNotNull(receiveStation), BTelemetryPlan::getReceiveStationId,ObjectUtil.isNotNull(receiveStation)?receiveStation.getId():null)
+                .set(ObjectUtil.isNotNull(receiveStation), BTelemetryPlan::getReceiveStationId, ObjectUtil.isNotNull(receiveStation) ? receiveStation.getId() : null)
                 .set(BooleanUtil.isTrue(currentPlan.getIsAutoAdd()), BTelemetryPlan::getScheduledEndTime, endTime)
                 .eq(BTelemetryPlan::getId, currentPlan.getId()).update();
         String satelliteReceiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_MARK, satellite.getId());
@@ -305,12 +305,12 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);
         if (CollectionUtil.isNotEmpty(subscribeMap)) {
             subscribeMap.values().forEach(item -> {
-                ServiceUtil.instance.getSatHealthMonitorFeignService().cancelSubscribe(Long.valueOf(item.toString()));
+                ServiceUtil.instance.getSatTelemetryFeignService().cancelSubscribe(Long.valueOf(item.toString()));
             });
             ServiceUtil.instance.getRedisService().del(subscribeKey);
         }
         ServiceUtil.instance.getRedisService().del(Arrays.asList(telemetryKey
-                ,stationKey.concat("lock")
+                , stationKey.concat("lock")
                 , stationKey.concat("send")
                 , stationKey
                 , tStaKey
@@ -337,7 +337,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         sendData.setDescription("SYS");
         sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
 
-        // 正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他的微服务唤起发送指令
+        // 正常圈次,由信息交互直接唤醒指令发送,自动响应的圈次,由其他R的微服务唤起发送指令
         if (!telemetryPlan.getUploadFlag()) {
             /* 通知指令微服务，开始执行指令队列 */
             ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
@@ -351,8 +351,8 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                 sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                 CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                CommonResponse<Long> startRet = ServiceUtil.instance.getSatHealthMonitorFeignService().subscribe(startSub);
-                CommonResponse<Long> suspendRet = ServiceUtil.instance.getSatHealthMonitorFeignService().subscribe(suspendSub);
+                CommonResponse<Long> startRet = ServiceUtil.instance.getSatTelemetryFeignService().subscribe(startSub);
+                CommonResponse<Long> suspendRet = ServiceUtil.instance.getSatTelemetryFeignService().subscribe(suspendSub);
                 ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
                 ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
                 log.info("数据上注圈次，等待唤醒指令微服务");

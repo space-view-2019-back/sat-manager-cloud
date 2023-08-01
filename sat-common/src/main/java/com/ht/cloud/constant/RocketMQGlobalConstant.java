@@ -40,42 +40,10 @@ public class RocketMQGlobalConstant {
     public static final String CONSUMER_TCP_CAN_DATA_MSG_GROUP = "consumer_tcp_can_data_msg_group";
 
     /**
-     * 遥测参数健康状态判断推送渠道号
-     * 推送内容： BParamData
-     */
-    public static final String TOPIC_PARAM_DATA_HEALTH_MSG = "topic_param_data_health_msg_";
-    public static final String CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP = "consumer_param_data_health_msg_group_";
-
-    /**
      * 指令健康状态判读前判渠道号
      */
     public static final String TOPIC_INSTRUCTION_STATUS_MSG = "topic_instruction_status_msg";
     public static final String CONSUMER_INSTRUCTION_STATUS_MSG_GROUP = "consumer_instruction_status_msg_group";
-
-    /**
-     * 用户订阅参数信息推送渠道号
-     */
-    public static final String TOPIC_USER_PARAM_MSG = "topic_user_param_msg";
-    public static final String CONSUMER_USER_PARAM_MSG = "topic_user_param_msg";
-
-    /**
-     * 参数健康判读信息推送渠道号
-     */
-
-    public static final String TOPIC_PARAM_CHECK_DATA_MSG = "topic_param_check_data_msg";
-    public static final String CONSUMER_PARAM_CHECK_DATA_MSG = "consumer_param_check_data_msg";
-
-    /**
-     * 卫星管理信息推送渠道号
-     */
-    public static final String TOPIC_SATELLITE_MANAGE_MSG = "topic_satellite_manage_msg";
-    public static final String CONSUMER_SATELLITE_MANAGE_MSG = "consumer_satellite_manage_msg";
-
-    /**
-     * 参数判读规则推送渠道号
-     */
-    public static final String TOPIC_PARAM_RULE_MSG = "topic_param_rule_msg";
-    public static final String CONSUMER_PARAM_RULE_MSG = "consumer_param_rule_msg";
 
     /**
      * 解图发布至GeoServer推送渠道号
@@ -88,24 +56,6 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_RELEASE_AIS_MSG = "topic_release_ais_msg";
     public static final String CONSUMER_RELEASE_AIS_MSG = "consumer_release_ais_msg";
-
-    /**
-     * 数传解析文件推送渠道号
-     */
-    public static final String TOPIC_DATA_TRANS_FILE = "topic_data_trans_file";
-    public static final String CONSUMER_DATA_TRANS_FILE = "consumer_data_trans_file";
-
-    /**
-     * 图像解析推送渠道号
-     */
-    public static final String TOPIC_IMAGE_PROCESSOR_FILE = "topic_image_processor_file";
-    public static final String CONSUMER_IMAGE_PROCESSOR_FILE = "consumer_image_processor_file";
-
-    /**
-     * 文件移动渠道号
-     */
-    public static final String TOPIC_MOVE_DAT_FILE = "topic_move_dat_file";
-    public static final String CONSUMER_MOVE_DAT_FILE = "consumer_move_dat_file";
 
     /**
      * 数据实时消息推送渠道号
@@ -121,5 +71,4 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_CHANNEL_DATA_MSG = "topic_channel_data_msg_";
     public static final String CONSUMER_CHANNEL_DATA_MSG_GROUP = "consumer_channel_data_msg_group_";
-
 }

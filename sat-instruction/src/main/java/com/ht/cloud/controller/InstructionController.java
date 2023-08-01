@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
@@ -24,7 +23,7 @@ import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
-import com.ht.cloud.service.feign.SatHealthMonitorFeignService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
@@ -64,7 +63,7 @@ public class InstructionController {
     @Autowired
     public IRedisService redisService;
     @Autowired
-    public SatHealthMonitorFeignService healthMonitorFeignService;
+    public SatTelemetryFeignService satTelemetryFeignService;
     @Autowired
     private SatBasicFeignService satBasicFeignService;
     @Autowired
@@ -81,6 +80,7 @@ public class InstructionController {
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
     @Autowired
     private RocketMQService rocketMQService;
+
     /**
      * 获取指令发送队列
      */
@@ -154,7 +154,7 @@ public class InstructionController {
     @RequestMapping(value = "/suspendInsSending")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
-        return suspendInsSending(telemetryPlanId,user);
+        return suspendInsSending(telemetryPlanId, user);
     }
 
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, SUser user) {
@@ -184,7 +184,7 @@ public class InstructionController {
                 Map<Object, Object> subscribeMap = redisService.hGetAll(subscribeKey);
                 if (CollectionUtil.isNotEmpty(subscribeMap)) {
                     subscribeMap.values().forEach(item -> {
-                        healthMonitorFeignService.cancelSubscribe(Long.valueOf(item.toString()));
+                        satTelemetryFeignService.cancelSubscribe(Long.valueOf(item.toString()));
                     });
                     redisService.del(subscribeKey);
                 }
@@ -221,7 +221,7 @@ public class InstructionController {
     @RequestMapping(value = "/resumeInsSending")
     public CommonResponse<Object> resumeInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
-        return resumeInsSending(telemetryPlanId,user);
+        return resumeInsSending(telemetryPlanId, user);
     }
 
     public CommonResponse<Object> resumeInsSending(Long telemetryPlanId, SUser user) {
@@ -261,8 +261,8 @@ public class InstructionController {
                     CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                     sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                     CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                    CommonResponse<Long> startRet = healthMonitorFeignService.subscribe(startSub);
-                    CommonResponse<Long> suspendRet = healthMonitorFeignService.subscribe(suspendSub);
+                    CommonResponse<Long> startRet = satTelemetryFeignService.subscribe(startSub);
+                    CommonResponse<Long> suspendRet = satTelemetryFeignService.subscribe(suspendSub);
                     redisService.hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
                     redisService.hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
                 }
@@ -427,10 +427,10 @@ public class InstructionController {
             BInstruction ins = dbIns.get(insId);
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    if(!InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(ins.getType())){
+                    if (!InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(ins.getType())) {
                         CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType().getType());
                         ins.setContentBlock(generateRet.getInfo());
-                    }else{
+                    } else {
                         ins.setContentBlock("直接指令暂不支持查看");
                     }
                 } catch (Exception e) {
@@ -464,11 +464,11 @@ public class InstructionController {
             , @RequestParam("insList") String insList
             , Long stationId) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
-        return insertIns(telemetryPlanId,insertType,insList,stationId,user);
+        return insertIns(telemetryPlanId, insertType, insList, stationId, user);
     }
 
     public CommonResponse<Object> insertIns(Long telemetryPlanId
-            , Integer insertType,String insList, Long stationId,SUser user) {
+            , Integer insertType, String insList, Long stationId, SUser user) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         if (!valRet.isStatus()) {
@@ -593,16 +593,16 @@ public class InstructionController {
      */
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
-       List<BInstructionGroup> instructionGroupList =  instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId,satelliteId).orderByDesc(BInstructionGroup::getCode).list();
-       CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
-       List<BInstruction> instructionList = instructionService.lambdaQuery()
+        List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, satelliteId).orderByDesc(BInstructionGroup::getCode).list();
+        CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
+        List<BInstruction> instructionList = instructionService.lambdaQuery()
                 .eq(BInstruction::getSatelliteId, satelliteId)
                 .eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
                 .eq(BInstruction::getIsDisable, Boolean.FALSE)
                 .orderByAsc(BInstruction::getCode).
                 list();
         Map<Long, List<BInstruction>> insMap = instructionList.stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
-        instructionList.forEach(item->{
+        instructionList.forEach(item -> {
             item.setGroupId(null);
             item.setStatus(null);
             item.setOperateType(null);
@@ -610,7 +610,7 @@ public class InstructionController {
         /* 对Map进行排序 */
         Map<String, List<BInstruction>> sortedInsMap = new LinkedHashMap<>();
         instructionGroupList.forEach(group -> {
-            sortedInsMap.put(group.showCode(),insMap.get(group.getId()));
+            sortedInsMap.put(group.showCode(), insMap.get(group.getId()));
         });
         return CommonResponse.success(sortedInsMap);
     }
@@ -1042,22 +1042,22 @@ public class InstructionController {
 
     @RequestMapping(value = "/check")
     public CommonResponse<Object> check(Long satelliteId) {
-        BSatellite satellite =  satelliteService.getById(satelliteId);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.INDIRECT_INSTRUCTION);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_BEFOR_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.INDIRECT_INSTRUCTION);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
-        checkStart(satellite,InstructionStageTypeEnum.COMMON_AFTER_JUDGE,InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionTypeEnum.INDIRECT_INSTRUCTION);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionTypeEnum.INDIRECT_INSTRUCTION);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK);
+        checkStart(satellite, InstructionStageTypeEnum.COMMON_AFTER_JUDGE, InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK);
         return CommonResponse.success("");
     }
 
-    public void checkStart(BSatellite satellite,InstructionStageTypeEnum typeEnum,InstructionTypeEnum instructionTypeEnum) {
-        log.info("{}===={}+++++++++++++{}",satellite.getCnName(), typeEnum.getDescription(),instructionTypeEnum.getDesc());
+    public void checkStart(BSatellite satellite, InstructionStageTypeEnum typeEnum, InstructionTypeEnum instructionTypeEnum) {
+        log.info("{}===={}+++++++++++++{}", satellite.getCnName(), typeEnum.getDescription(), instructionTypeEnum.getDesc());
         ServiceUtil.util.instructionRuleService.getEntityByCache(typeEnum, satellite.getId(), null, instructionTypeEnum.getType())
                 .forEach(rule -> {
                     if (null != rule.getParamId()) {
-                        BParam test = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId,rule.getParamId()).eq(BParam::getSatelliteId,satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
+                        BParam test = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId, rule.getParamId()).eq(BParam::getSatelliteId, satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
                         log.info("{} 单个==> {}", test.getParaCode(), rule.getRuleDesc());
                         log.info("=================");
                     } else {
@@ -1074,7 +1074,7 @@ public class InstructionController {
                                 if (!paramIdList.contains(paramId)) {
                                     paramIdList.add(paramId);
                                 }
-                                BParam param = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId,paramId).eq(BParam::getSatelliteId,satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
+                                BParam param = ServiceUtil.util.paramService.lambdaQuery().eq(BParam::getId, paramId).eq(BParam::getSatelliteId, satellite.getId()).last(SystemGlobalConstant.LAST_ONE).one();
 //                                log.info("{} 表达式==>> {}", paramId, JacksonUtil.toJsonString(param));
                                 if (null != param) {
                                     int idIndex = ruleDesc.indexOf(parId) + parId.length();
@@ -1105,7 +1105,7 @@ public class InstructionController {
                         }
 //                        Boolean result = ParamValidateUtil.executeJsScript(ruleDescCalc, Boolean.class);
 //                        log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
-                        log.info("表达式计算==={}========={}",  calcDesc);
+                        log.info("表达式计算==={}========={}", calcDesc);
                     }
                 });
     }
@@ -1283,7 +1283,7 @@ public class InstructionController {
             /* 先暂停*/
             //这里先写指令日志
             SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
-                    String.format("telemetryId:%s,insertType:%s,insList:%s",telemetryId,insertType,insList),
+                    String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
                     null, satelliteId);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
 //            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);

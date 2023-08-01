@@ -1,14 +1,16 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.dao.mapper.BSatelliteMapper;
-import com.ht.cloud.service.IBSatelliteService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.BSatelliteMapper;
+import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.service.IBSatelliteService;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * <p>
- *  服务实现类
+ * 服务实现类
  * </p>
  *
  * @author JiachengLai
@@ -17,4 +19,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatellite> implements IBSatelliteService {
 
+    @Override
+    public List<BSatellite> queryAll() {
+        return this.list();
+    }
 }
