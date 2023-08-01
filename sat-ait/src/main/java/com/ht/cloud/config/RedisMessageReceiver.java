@@ -16,8 +16,8 @@ public class RedisMessageReceiver {
 
     public void receiveMessage(RedisMessage message , String channel) {
         // 接收的topic
-        log.info("channel {} 收到信息： {}" , channel,message);
-        redisService.hSet(RedisGlobalConstant.STRING_AIT_DATA_STORAGE, message.getMessageId(),message);
+        log.info("channel {} 收到信息", channel);
+        redisService.hSet(RedisGlobalConstant.STRING_AIT_DATA_STORAGE, message.getMessageId(), message);
 
     }
 
