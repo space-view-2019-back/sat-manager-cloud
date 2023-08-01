@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
@@ -30,8 +29,6 @@ import com.ht.cloud.vo.DepartmentInfoVO;
 import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.catalina.connector.Response;
-import org.apache.catalina.connector.ResponseFacade;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -39,9 +36,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.view.RedirectView;
 
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -269,35 +264,50 @@ public class UserController {
 
 
     /**
-     * AIT 测试登录
+     * AIT 登录
+     *
      * @param request
      * @return
      */
     @GetMapping("/loginByAit")
-    public RedirectView loginByAit (HttpServletRequest request) {
-        String mobile = "13632608221";
+    public RedirectView loginByAit(HttpServletRequest request, @RequestParam(name = "aitToken") String aitToken) {
+        String aitAccount = AitUtil.parseJWT(aitToken);
+        if (StrUtil.isEmpty(aitAccount)) {
+            RedirectView redirectView = new RedirectView(enumerateService.getValue("BACKEND_URL").replace("https:", StrUtil.EMPTY).replace("http:", StrUtil.EMPTY));
+            return redirectView;
+        }
+        aitAccount = "ait_" + aitAccount;
         /* 再次获取用户，并校验 */
         SUser user = this.userService
                 .lambdaQuery()
-                .eq(SUser::getMobile, mobile)
+                .eq(SUser::getUsername, aitAccount)
                 .isNull(SUser::getPassword)
                 .last(SystemGlobalConstant.LAST_ONE)
                 .one();
+        if (ObjectUtil.isNull(user)) {
+            user = new SUser();
+            user.setUsername(aitAccount);
+            user.setNickname(aitAccount);
+            user.setCreateTime(LocalDateTime.now());
+            user.setStatus(UserStatusEnum.ENABLED);
+            userService.save(user);
+        }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "AIT_--系统--"+ ServletUtil.getClientIP(request,null));
-        SServiceLog sServiceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
-//        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        //保持token一致
+        String oldToken = StpUtil.getTokenValueByLoginId(userId);
+        if (StrUtil.isEmpty(oldToken)) {
+            /* 用户登录 */
+            StpUtil.login(userId);
+            /* 更新session */
+            SaSession session = StpUtil.getSessionByLoginId(userId, true);
+            session.set("userInfo", user);
+            oldToken = StpUtil.getTokenInfo().getTokenValue();
 
-        /* 用户登录 */
-        StpUtil.login(userId);
-        /* 获取用户权限 */
-        this.refreshPermission(userId);
+        }
         /* 更新登录时间 */
-        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
-        /* 获取当前登录用户Token，并返还给前端 */
-        asyncPushReleaseLog(userId);
-        RedirectView redirectView = new RedirectView(ServiceUtil.serviceUtil.getAitRedirectUrl()+StpUtil.getTokenInfo().getTokenValue());
+        userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();
+        RedirectView redirectView = new RedirectView(ServiceUtil.serviceUtil.getAitRedirectUrl() + oldToken);
         return redirectView;
     }
 

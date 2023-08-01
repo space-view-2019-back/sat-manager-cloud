@@ -54,6 +54,19 @@
             <scope>compile</scope>
         </dependency>
 
+        <dependency>
+            <groupId>org.orekit</groupId>
+            <artifactId>orekit</artifactId>
+            <version>10.2</version>
+            <scope>compile</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt</artifactId>
+            <version>0.9.1</version>
+        </dependency>
+
         <!-- java-tle-to-czml -->
         <dependency>
             <groupId>org.scala-lang</groupId>
