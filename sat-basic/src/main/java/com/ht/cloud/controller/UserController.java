@@ -274,17 +274,17 @@ public class UserController {
             RedirectView redirectView = new RedirectView(enumerateService.getValue("BACKEND_URL").replace("https:", StrUtil.EMPTY).replace("http:", StrUtil.EMPTY));
             return redirectView;
         }
-        aitAccount = "ait_" + aitAccount;
+        String qxAccount = "ait_" + aitAccount;
         /* 再次获取用户，并校验 */
         SUser user = this.userService
                 .lambdaQuery()
-                .eq(SUser::getUsername, aitAccount)
+                .eq(SUser::getUsername, qxAccount)
                 .isNull(SUser::getPassword)
                 .last(SystemGlobalConstant.LAST_ONE)
                 .one();
         if (ObjectUtil.isNull(user)) {
             user = new SUser();
-            user.setUsername(aitAccount);
+            user.setUsername(qxAccount);
             user.setNickname(aitAccount);
             user.setCreateTime(LocalDateTime.now());
             user.setStatus(UserStatusEnum.ENABLED);
