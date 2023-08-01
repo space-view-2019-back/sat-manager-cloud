@@ -1,17 +1,11 @@
 package com.ht.cloud.dto;
 
-import cn.hutool.core.bean.BeanUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ht.cloud.entity.SDatablock;
+import com.ht.cloud.entity.STmpkgblock;
 import lombok.*;
 
-import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -20,7 +14,7 @@ import java.util.Set;
 @AllArgsConstructor
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class QueryPackageDTO{
+public class QueryPackageDTO extends PageDTO<STmpkgblock> {
 
     private static final long serialVersionUID = 1L;
 

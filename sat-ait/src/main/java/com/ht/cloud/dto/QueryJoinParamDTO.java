@@ -2,8 +2,6 @@ package com.ht.cloud.dto;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ht.cloud.entity.SCommandlog;
 import com.ht.cloud.vo.CmdLogJoinParamVO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -13,7 +11,6 @@ import lombok.NoArgsConstructor;
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -53,7 +50,8 @@ public class QueryJoinParamDTO extends PageDTO<CmdLogJoinParamVO> {
      * 关联时间
      */
     @Max(value = 6000,message = "关联时间长度(1-6000))")
-    @Min(value = 1,message = "关联时间长度(1-6000))")
+    @Min(value = 1, message = "关联时间长度(1-6000))")
+    @NotNull(message = "关联时间必传")
     private Integer  joinTime;
 
 }

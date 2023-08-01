@@ -1,10 +1,6 @@
 package com.ht.cloud.lifecycle;
 
-import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
-import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
-import com.ht.cloud.service.*;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -20,36 +16,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class RunAtStart implements ApplicationRunner {
 
-    @Autowired
-    private DynamicRoutingDataSource dynamicRoutingDataSource;
-
-    @Autowired
-    private DefaultDataSourceCreator dataSourceCreator;
-
-    @Autowired
-    private IGSateliteService sateliteService;
-
-    @Autowired
-    private IBPkgService pkgService;
-
-    @Autowired
-    private IBCommandService commandService;
-
-    @Autowired
-    private IRedisService redisService;
-
-    @Autowired
-    private IBParamService paramService;
-
-    @Autowired
-    private ISUserService userService;
-
     @Override
     public void run(ApplicationArguments args){
         initSateliteList();
     }
 
     private void initSateliteList() {
+        log.info("start ==>>> initSateliteList");
 
 //        redisService.del(Arrays.asList(RedisGlobalConstant.STRING_SMC_AIT_SATELLITE
 //                ,RedisGlobalConstant.STRING_SMC_AIT_PARAM

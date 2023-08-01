@@ -1,9 +1,6 @@
 package com.ht.cloud.dto;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ht.cloud.entity.SDatablock;
 import com.ht.cloud.entity.SParadata;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -18,7 +15,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
-public class QueryParamDataDTO{
+public class QueryParamDataDTO extends PageDTO<SParadata> {
 
     private static final long serialVersionUID = 1L;
 
