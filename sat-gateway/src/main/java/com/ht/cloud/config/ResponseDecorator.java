@@ -51,8 +51,8 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 DataBufferUtils.release(join);// 释放掉内存
 
                 /* 修改响应体 */
-                List<String> systemTag = responseHeaders.get("Accept-Encoding");
-                if (CollectionUtil.isNotEmpty(systemTag) && systemTag.get(0).contains("gzip")) {
+                List<String> acceptEncoding = responseHeaders.get("Accept-Encoding");
+                if (CollectionUtil.isNotEmpty(acceptEncoding) && acceptEncoding.get(0).contains("gzip")) {
                     try {
                         // int originContentLen = content.length;
                         // TimeInterval timer = DateUtil.timer(true);
@@ -64,6 +64,8 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                     }
                 }
 
+                // 若不加此行代码，浏览器可能会出现ERR_HTTP2_PROTOCOL_ERROR
+                responseHeaders.setContentLength(content.length);
                 return bufferFactory().wrap(content);
             }));
         }
