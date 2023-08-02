@@ -1,41 +1,36 @@
 package com.ht.cloud.utils;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.IoUtil;
-import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.poi.excel.BigExcelWriter;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.StyleSet;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
-import com.google.common.primitives.Bytes;
 import com.ht.cloud.bo.ImportExcel;
 import com.ht.cloud.bo.RequestSelectDetailData;
 import com.ht.cloud.bo.TimeGroup;
-import com.ht.cloud.constant.AitGlobalConstant;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dto.PageDTO;
-import com.ht.cloud.dto.frame.QueryFrameDTO;
-import com.ht.cloud.entity.SDatablock;
 import com.ht.cloud.enums.DataBasesType;
 import com.ht.cloud.enums.ExcelJoinType;
 import com.ht.cloud.enums.RequestSelectType;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.ArrayUtils;
-import org.apache.poi.ss.formula.functions.T;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -47,13 +42,6 @@ public class ToolsUtils {
         return String.format("%s_%s",dataBasesType,satelliteUID);
     }
 
-    public static String getAitCmdCode(Long satelliteUID, String code){
-        return String.format("%s_%s_%s",RequestSelectType.CMD.getType(),satelliteUID,code);
-    }
-
-    public static String getAitParamCode(Long satelliteUID,String code){
-        return String.format("%s_%s_%s",RequestSelectType.PAR.getType(),satelliteUID,code);
-    }
 
     public static String extractAitCode(String id){
         return id.split(StrUtil.UNDERLINE)[2];
@@ -67,29 +55,6 @@ public class ToolsUtils {
            String[] idInfo = item.split("_");
             return RequestSelectDetailData.builder().styleCode(idInfo[1]).satCode(idInfo[2]).build();
         }).collect(Collectors.toList());
-    }
-
-    public static List<RequestSelectDetailData> filterAitIdList(List<String> idList,String satInfo, RequestSelectType type){
-        if(CollectionUtil.isEmpty(idList)){
-            return ListUtil.empty();
-        }
-        return idList.stream().filter(item-> {
-            String[] idInfo = item.split("_");
-                    return type.getType().equals(item.substring(0,type.getType().length())) && satInfo.equals(ServiceUtil.instance.getSatDescMap().get(String.valueOf(idInfo[1])));
-                }
-        ).map(item->{
-            String[] idInfo = item.split("_");
-            return RequestSelectDetailData.builder().styleCode(idInfo[1]).satCode(idInfo[2]).build();
-        }).collect(Collectors.toList());
-    }
-
-
-    public static List<String> filterSatIdList(List<String> idList){
-        return idList.stream().filter(item-> ServiceUtil.instance.isSatData(item)).collect(Collectors.toList());
-    }
-
-    public static List<String> filterNormalList(List<String> idList){
-        return idList.stream().filter(item-> ServiceUtil.instance.isNormalData(item)).collect(Collectors.toList());
     }
 
     public static List<String> getIdList(List<SelectVO> idList){
@@ -120,7 +85,7 @@ public class ToolsUtils {
         return retList;
     }
 
-    public static <T> PageDTO<T>  calcPageLimit(PageDTO pageDTO){
+    public static <T> PageDTO<T> calcPageLimit(PageDTO pageDTO) {
         return CommonUtil.calcPageLimit(pageDTO);
     }
 
@@ -169,7 +134,7 @@ public class ToolsUtils {
                 switch (joinType) {
                     case EMPTY:
                         count.getAndIncrement();
-                        dataByte = ArrayUtils.addAll(dataByte,(HexUtil.hexToBytes(getJsonValue(jsonObject, mainField, joinType.getJoinFmt()))));
+                        dataByte = ArrayUtils.addAll(dataByte, (HexUtil.hex2Bytes(getJsonValue(jsonObject, mainField, joinType.getJoinFmt()))));
                         break;
                 }
             }

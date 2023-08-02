@@ -1,17 +1,15 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.annotation.AitRequest;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.ImportExcelConfig;
+import com.ht.cloud.dto.QuerySatelliteDTO;
 import com.ht.cloud.dto.QuerySatelliteDataDTO;
-import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletResponse;
@@ -60,21 +58,23 @@ public class BasicController {
 
     /**
      * 卫星,指令参数列表
+     *
      * @return
      */
     @AitRequest
     @PostMapping("/getCmdList")
-    public CommonResponse<List<SelectVO>> getInsCodeList(@Valid @RequestBody QuerySatelliteDataDTO query) {
+    public CommonResponse<List<SelectVO>> getInsCodeList(@Valid @RequestBody QuerySatelliteDTO query) {
         return null;
     }
 
     /**
      * 卫星,包,参数列表
+     *
      * @return
      */
     @AitRequest
     @PostMapping("/getParamsList")
-    public CommonResponse<List<SelectVO>> getParamsList(@Valid @RequestBody QuerySatelliteDataDTO query) {
+    public CommonResponse<List<SelectVO>> getParamsList(@Valid @RequestBody QuerySatelliteDTO query) {
         return null;
     }
 
@@ -134,7 +134,7 @@ public class BasicController {
     public void download(@RequestParam String name,@RequestParam String data, HttpServletResponse response) {
         String filePath = ServiceUtil.instance.getTempPath()+name+".dat";
         File file = new File(filePath);
-        FileUtil.writeBytes(HexUtil.hexToBytes(data),file);
+        FileUtil.writeBytes(HexUtil.hex2Bytes(data), file);
         downloadFile(file,response);
     }
 

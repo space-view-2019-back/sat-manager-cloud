@@ -1,16 +1,13 @@
 package com.ht.cloud.entity;
 
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.TableId;
-import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableField;
-import java.io.Serializable;
-
-import com.ht.cloud.bo.AitDataSourceProperty;
-import com.ht.cloud.enums.DataBasesType;
-import com.ht.cloud.utils.ToolsUtils;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -98,20 +95,5 @@ public class GStyle implements Serializable {
 
     @TableField("STYLE_DB_DRIVER")
     private String styleDbDriver;
-
-    public AitDataSourceProperty transDataSource(){
-        AitDataSourceProperty sourceProperty = AitDataSourceProperty.builder()
-                .host(styleDbIp)
-                .port(styleDbPort)
-                .dbType(DataBasesType.SQLSERVER)
-                .password(sytleDbPass)
-                .username(styleDbUser)
-                .dataBases(styleDbName)
-                .build();
-        sourceProperty.init();
-        sourceProperty.setLockKey(ToolsUtils.getDataBasesLockName(sourceProperty.getDbType(),styleGuid));
-        return sourceProperty;
-    }
-
 
 }

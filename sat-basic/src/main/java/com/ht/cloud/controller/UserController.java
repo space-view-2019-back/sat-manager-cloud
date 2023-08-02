@@ -262,40 +262,52 @@ public class UserController {
         return CommonResponse.success(tokenMap);
     }
 
-
     /**
-     * AIT 测试登录
-     * @param request
+     * AIT 登录
+     *
      * @return
      */
     @GetMapping("/loginByAit")
-    public RedirectView loginByAit (HttpServletRequest request) {
-        String mobile = "13632608221";
+    public RedirectView loginByAit(@RequestParam(name = "aitToken") String aitToken) {
+        String aitAccount = AitUtil.parseJWT(aitToken);
+        if (StrUtil.isEmpty(aitAccount)) {
+            RedirectView redirectView = new RedirectView(enumerateService.getValue("BACKEND_URL").replace("https:", StrUtil.EMPTY).replace("http:", StrUtil.EMPTY));
+            return redirectView;
+        }
+        String qxAccount = "ait_" + aitAccount;
         /* 再次获取用户，并校验 */
         SUser user = this.userService
                 .lambdaQuery()
-                .eq(SUser::getMobile, mobile)
+                .eq(SUser::getUsername, qxAccount)
                 .isNull(SUser::getPassword)
                 .last(SystemGlobalConstant.LAST_ONE)
                 .one();
+        if (ObjectUtil.isNull(user)) {
+            user = new SUser();
+            user.setUsername(qxAccount);
+            user.setNickname(aitAccount);
+            user.setCreateTime(LocalDateTime.now());
+            user.setStatus(UserStatusEnum.ENABLED);
+            userService.save(user);
+        }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "AIT_--系统--"+ ServletUtil.getClientIP(request,null));
-        SServiceLog sServiceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
-//        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
+        //保持token一致
+        String oldToken = StpUtil.getTokenValueByLoginId(userId);
+        if (StrUtil.isEmpty(oldToken)) {
+            /* 用户登录 */
+            StpUtil.login(userId);
+            /* 更新session */
+            SaSession session = StpUtil.getSessionByLoginId(userId, true);
+            session.set("userInfo", user);
+            oldToken = StpUtil.getTokenInfo().getTokenValue();
 
-        /* 用户登录 */
-        StpUtil.login(userId);
-        /* 获取用户权限 */
-        this.refreshPermission(userId);
+        }
         /* 更新登录时间 */
-        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
-        /* 获取当前登录用户Token，并返还给前端 */
-        asyncPushReleaseLog(userId);
-        RedirectView redirectView = new RedirectView(ServiceUtil.util.getAitRedirectUrl() + StpUtil.getTokenInfo().getTokenValue());
+        userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();
+        RedirectView redirectView = new RedirectView(ServiceUtil.util.getAitRedirectUrl() + oldToken);
         return redirectView;
     }
-
     /**
      * 发送验证码
      */

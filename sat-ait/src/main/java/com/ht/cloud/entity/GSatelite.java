@@ -1,21 +1,17 @@
 package com.ht.cloud.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.TableId;
-import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableField;
-import java.io.Serializable;
-
-import com.ht.cloud.bo.AitDataSourceProperty;
-import com.ht.cloud.enums.DataBasesType;
-import com.ht.cloud.utils.ToolsUtils;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author wang
@@ -91,18 +87,5 @@ public class GSatelite implements Serializable {
     @TableField("USER_GUID")
     private Long userGuid;
 
-    public AitDataSourceProperty transDataSource(){
-        AitDataSourceProperty sourceProperty = AitDataSourceProperty.builder()
-                .host(sateliteFIp)
-                .port(sateliteFPort)
-                .dbType(DataBasesType.POSTGRESQL)
-                .password(sateliteFPwd)
-                .username(sateliteFUser)
-                .dataBases(sateliteFName)
-                .build();
-        sourceProperty.init();
-        sourceProperty.setLockKey(ToolsUtils.getDataBasesLockName(sourceProperty.getDbType(),sateliteGuid));
-        return sourceProperty;
-    }
 
 }
