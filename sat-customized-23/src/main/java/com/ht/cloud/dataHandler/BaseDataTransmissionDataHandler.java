@@ -127,7 +127,7 @@ public class BaseDataTransmissionDataHandler {
         List<BDataTransmissionFrameConfig> playbackAddressConfigs = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.ADDRESS);
         this.playbackAddressConfig = CollectionUtil.isEmpty(playbackAddressConfigs) ? null : playbackAddressConfigs.get(0);
 
-        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(HandleTypeEnum.ERROR_CONTROL_CODE);
+        List<BDataTransmissionFrameConfig> validateConfigs = this.handleTypeFrameConfigsMap.get(DataTransmissionConfigTypeEnum.ERROR_CONTROL_CODE);
         this.validateConfig = CollectionUtil.isEmpty(validateConfigs) ? null : validateConfigs.get(0);
     }
 }
