@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.param.factory;
+package com.ht.cloud.telemetry.param.factory;
 
 import com.ht.cloud.bo.orekit.TLE;
 import com.ht.cloud.entity.BCustomizedParam;

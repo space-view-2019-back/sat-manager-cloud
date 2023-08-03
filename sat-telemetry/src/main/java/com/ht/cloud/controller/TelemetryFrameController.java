@@ -6,9 +6,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.FramePlaybackConfig;
-import com.ht.cloud.bo.FrameQualityData;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BFrameData;
 import com.ht.cloud.entity.BSatellite;
@@ -16,7 +14,11 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IBTelemetryPlanService;
+import com.ht.cloud.service.IRocketMQService;
+import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.telemetry.FrameQualityData;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -45,9 +47,6 @@ import java.util.stream.Collectors;
 @RequestMapping("/telemetryFrame")
 public class TelemetryFrameController {
     @Autowired
-    private IRedisService redisService;
-
-    @Autowired
     private IRocketMQService rocketMQService;
 
     @Autowired
@@ -55,9 +54,6 @@ public class TelemetryFrameController {
 
     @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private TelemetryFrameController telemetryFrameController;
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
@@ -130,24 +126,15 @@ public class TelemetryFrameController {
 
         /* 获取圈次遥测帧数据 */
         // 判断Redis中是否存在对应圈次的遥测帧缓存
-        List<BFrameData> frameDataList;
-        String frameDataRedisKey = String.format(RedisGlobalConstant.LIST_SMC_TELEMETRY_PLAN_FRAMEDATA, planId);
-        if (redisService.hasKey(frameDataRedisKey)) {
-            // 从Redis中获取对应圈次遥测热点数据
-            frameDataList = redisService.lGetAll(frameDataRedisKey)
-                    .stream()
-                    .map(e -> JacksonUtil.parseObject(e, BFrameData.class))
-                    .collect(Collectors.toList());
-            // 热点数据续期
-            redisService.expire(frameDataRedisKey, 1800);
-        } else {
+        List<BFrameData> frameDataList = CacheService.getTaskFrameDataList(planId);
+        if (frameDataList == null) {
             LocalDateTime actualEndTime = plan.getActualEndTime();
             boolean passing = ObjectUtil.isEmpty(actualEndTime);
             LocalDateTime queryEndTime = passing ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
             frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, actualStartTime, queryEndTime);
             if (!passing && CollectionUtil.isNotEmpty(frameDataList)) {
                 // 如果过境完毕，将查询出的数据存入Redis缓存中，作为热点数据
-                redisService.lPushAll(frameDataRedisKey, 1800L, frameDataList.stream().map(JacksonUtil::toJsonString).toArray());
+                CacheService.cacheTaskFrameDataList(planId, frameDataList);
             }
         }
 
@@ -263,7 +250,7 @@ public class TelemetryFrameController {
                     && config.getRemoveSourceFile()) {
                 FileUtil.del(config.getFilePath());
             }
-            return telemetryFrameController.playBackByString(config);
+            return playBackByString(config);
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("遥测帧回放失败！");
@@ -281,7 +268,7 @@ public class TelemetryFrameController {
         }
         config.setFilePath(tempPath);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            telemetryFrameController.playbackByDat(config);
+            playbackByDat(config);
         });
         return CommonResponse.success("开始回放》》" + obsFilePath);
     }

@@ -1,4 +1,4 @@
-package com.ht.cloud.bo;
+package com.ht.cloud.telemetry;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

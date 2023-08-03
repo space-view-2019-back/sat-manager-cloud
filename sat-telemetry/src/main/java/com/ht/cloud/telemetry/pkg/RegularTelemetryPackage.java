@@ -1,11 +1,11 @@
-package com.ht.cloud.bo.pkg;
+package com.ht.cloud.telemetry.pkg;
 
-import com.ht.cloud.bo.frame.RegularTelemetryFrame;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
+import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;

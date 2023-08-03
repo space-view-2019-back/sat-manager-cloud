@@ -1,11 +1,12 @@
-package com.ht.cloud.consumer;
+package com.ht.cloud.rockermq;
 
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.bo.frame.BaseTelemetryFrame;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.ht.cloud.telemetry.healthcheck.HealthCheckConsumer;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
@@ -48,6 +49,7 @@ public class FrameDataMsgConsumer {
         topicMap.forEach((topic, group) ->
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
                     try {
+                        CacheService.checkReady();
                         startConsumer(topic, group);
                     } catch (Exception e) {
                         throw new RuntimeException(e);
@@ -94,9 +96,9 @@ public class FrameDataMsgConsumer {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
                     /* 遥测帧解析 */
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
-                    /* 发送消息到健康判读微服务进行健康判读 */
+                    /* 遥测数据健康判读 */
                     if (parseConfig.getSendToHealthCheckQueue() && frameUnpackResult != null) {
-                        HealthCheckConsumer.offerMessage(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
+                        HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
                     log.error(String.format("%s解析遥测帧%s异常！", CacheService.getSatellite(satelliteId).getCnName(), frameHex), e);

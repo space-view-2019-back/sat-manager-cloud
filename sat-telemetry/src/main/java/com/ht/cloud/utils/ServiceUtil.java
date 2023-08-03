@@ -2,6 +2,7 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatBasicFeignService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -67,6 +68,15 @@ public class ServiceUtil {
     @Autowired
     private IRedisService redisService;
 
+    @Autowired
+    private IRUserMessageService userMessageService;
+
+    @Autowired
+    private IRUserSubscribeMessageService userSubscribeMessageService;
+
+    @Autowired
+    private SatBasicFeignService satBasicFeignService;
+
     private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
     @PostConstruct
@@ -90,7 +100,6 @@ public class ServiceUtil {
         checkReady();
         return ServiceUtil.util.tleService;
     }
-
 
     public static IBSatelliteService getSatelliteService() {
         checkReady();
@@ -155,5 +164,20 @@ public class ServiceUtil {
     public static IRedisService getRedisService() {
         checkReady();
         return ServiceUtil.util.redisService;
+    }
+
+    public static IRUserMessageService getUserMessageService() {
+        checkReady();
+        return ServiceUtil.util.userMessageService;
+    }
+
+    public static IRUserSubscribeMessageService getUserSubscribeMessageService() {
+        checkReady();
+        return ServiceUtil.util.userSubscribeMessageService;
+    }
+
+    public static SatBasicFeignService getSatBasicFeignService() {
+        checkReady();
+        return ServiceUtil.util.satBasicFeignService;
     }
 }

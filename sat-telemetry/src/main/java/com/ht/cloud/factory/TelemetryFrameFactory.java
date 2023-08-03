@@ -1,10 +1,10 @@
 package com.ht.cloud.factory;
 
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.bo.frame.AlnesTypeTelemetryFrame;
-import com.ht.cloud.bo.frame.BaseTelemetryFrame;
-import com.ht.cloud.bo.frame.RegularTelemetryFrame;
 import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.telemetry.frame.AlnesTypeTelemetryFrame;
+import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;

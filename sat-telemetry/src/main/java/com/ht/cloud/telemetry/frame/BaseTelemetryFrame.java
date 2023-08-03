@@ -1,13 +1,13 @@
-package com.ht.cloud.bo.frame;
+package com.ht.cloud.telemetry.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;

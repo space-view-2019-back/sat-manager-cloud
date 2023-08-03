@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.pkg;
+package com.ht.cloud.telemetry.pkg;
 
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;

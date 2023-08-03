@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.frame;
+package com.ht.cloud.telemetry.frame;
 
 /**
  * @program: sat-manager-cloud
@@ -9,11 +9,11 @@ package com.ht.cloud.bo.frame;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
-import com.ht.cloud.bo.pkg.RegularTelemetryPackage;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
