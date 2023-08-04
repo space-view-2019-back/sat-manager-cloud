@@ -6,6 +6,8 @@ import com.ht.cloud.dto.role.QueryRoleDTO;
 import com.ht.cloud.entity.SRoleTemplate;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * <p>
  * Mapper 接口
@@ -18,4 +20,5 @@ public interface SRoleTemplateMapper extends BaseMapper<SRoleTemplate> {
 
     Page<SRoleTemplate> listPage(@Param("query") QueryRoleDTO query);
 
+    List<Long> getRoleIds(@Param("roleName") String roleName);
 }

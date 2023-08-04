@@ -14,4 +14,12 @@
         </where>
         order by id asc
     </select>
+    <select id="getRoleIds" resultType="java.lang.Long">
+        select rr.id
+        from r_role rr
+        where rr.template_id in (select srt.id
+                                 from s_role_template srt
+                                 where srt.name = #{roleName})
+
+    </select>
 </mapper>

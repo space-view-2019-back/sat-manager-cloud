@@ -289,6 +289,7 @@ public class UserController {
             user.setCreateTime(LocalDateTime.now());
             user.setStatus(UserStatusEnum.ENABLED);
             userService.save(user);
+            userRoleService.userAddRole(user, "AIT查询");
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
@@ -301,7 +302,9 @@ public class UserController {
             SaSession session = StpUtil.getSessionByLoginId(userId, true);
             session.set("userInfo", user);
             oldToken = StpUtil.getTokenInfo().getTokenValue();
-
+        } else {
+            /* 获取用户权限 */
+            this.refreshPermission(userId);
         }
         /* 更新登录时间 */
         userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();

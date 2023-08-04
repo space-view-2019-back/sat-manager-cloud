@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.dto.role.QueryRoleDTO;
 import com.ht.cloud.entity.SRoleTemplate;
 
+import java.util.List;
+
 /**
  * <p>
  * 服务类
@@ -17,4 +19,5 @@ public interface ISRoleTemplateService extends IService<SRoleTemplate> {
 
     Page<SRoleTemplate> listPage(QueryRoleDTO query);
 
+    List<Long> getRoleIds(String roleName);
 }

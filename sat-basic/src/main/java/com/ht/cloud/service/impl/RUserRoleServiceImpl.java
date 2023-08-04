@@ -3,8 +3,14 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserRoleMapper;
 import com.ht.cloud.entity.RUserRole;
+import com.ht.cloud.entity.SUser;
+import com.ht.cloud.enums.UserStatusEnum;
 import com.ht.cloud.service.IRUserRoleService;
+import com.ht.cloud.service.ISRoleTemplateService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -17,4 +23,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class RUserRoleServiceImpl extends ServiceImpl<RUserRoleMapper, RUserRole> implements IRUserRoleService {
 
+    @Autowired
+    private ISRoleTemplateService roleTemplateService;
+
+    @Override
+    public void userAddRole(SUser user, String roleName) {
+        saveBatch(
+                roleTemplateService.getRoleIds(roleName).stream().map(item -> new RUserRole(null, user.getId(), item, UserStatusEnum.ENABLED)).collect(Collectors.toList())
+        );
+    }
 }

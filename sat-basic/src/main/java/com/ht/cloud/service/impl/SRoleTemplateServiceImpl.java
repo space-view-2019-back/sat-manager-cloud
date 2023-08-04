@@ -9,6 +9,8 @@ import com.ht.cloud.service.ISRoleTemplateService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * <p>
  * 服务实现类
@@ -26,6 +28,11 @@ public class SRoleTemplateServiceImpl extends ServiceImpl<SRoleTemplateMapper, S
     @Override
     public Page<SRoleTemplate> listPage(QueryRoleDTO query) {
         return roleTemplateMapper.listPage(query);
+    }
+
+    @Override
+    public List<Long> getRoleIds(String roleName) {
+        return roleTemplateMapper.getRoleIds(roleName);
     }
 
 }

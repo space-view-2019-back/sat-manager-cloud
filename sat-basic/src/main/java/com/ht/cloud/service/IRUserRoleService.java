@@ -2,6 +2,7 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RUserRole;
+import com.ht.cloud.entity.SUser;
 
 /**
  * <p>
@@ -13,4 +14,5 @@ import com.ht.cloud.entity.RUserRole;
  */
 public interface IRUserRoleService extends IService<RUserRole> {
 
+    void userAddRole(SUser user, String roleName);
 }
