@@ -266,7 +266,8 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
                         }
                         packageDataList.add(unpackedData);
                     } catch (Exception e) {
-                        log.error("遥测包解析失败！", e);
+                        log.error("遥测包解析失败！");
+                        e.printStackTrace();
                     } finally {
                         countDownLatch.countDown();
                     }

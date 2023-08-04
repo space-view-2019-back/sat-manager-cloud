@@ -46,7 +46,8 @@ public class HealthCheckConsumer {
             handlePackageDataList(message, timeOffset);
             TimerUtil.finish("健康判读消费");
         } catch (Exception e) {
-            log.error(String.format("遥测帧%s健康判读失败！", message.getFrameData().getFrameData()), e);
+            log.error("遥测帧{}健康判读失败！", message.getFrameData().getFrameData());
+            e.printStackTrace();
         }
     }
 

@@ -170,7 +170,8 @@ public class ProtocolParam {
         } catch (Exception e) {
             String cnName = this.satellite.getCnName();
             String paraCode = this.param.getParaCode();
-            log.error(String.format("卫星[%s]参数[%s]解析异常！原因为[%s]", cnName, paraCode, e.getMessage()), e);
+            log.error("卫星[{}]参数[{}]解析异常！", cnName, paraCode);
+            e.printStackTrace();
             return null;
         }
     }

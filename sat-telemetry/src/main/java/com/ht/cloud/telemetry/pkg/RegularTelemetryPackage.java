@@ -196,7 +196,8 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                         paramDataList.add(paramData);
                     }
                 } catch (Exception e) {
-                    log.error(String.format("%s中参数%s解析异常", this.satellite.getCnName(), param.getParaCode()), e);
+                    log.error("{}参数{}解析异常", this.satellite.getCnName(), param.getParaCode());
+                    e.printStackTrace();
                 } finally {
                     latch.countDown();
                 }

@@ -162,7 +162,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
 
 
         int packageDataNum = packages.size();
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(20);
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
         CountDownLatch countDownLatch = new CountDownLatch(packageDataNum);
         for (int i = 0; i < packageDataNum; i++) {
             int finalI = i;

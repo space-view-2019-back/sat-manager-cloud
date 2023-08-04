@@ -8,9 +8,7 @@ import com.obs.services.exception.ObsException;
 import com.obs.services.model.*;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -28,7 +26,6 @@ import java.util.stream.Collectors;
  **/
 
 @Slf4j
-@Component
 public class HWOBSUtil {
     private static ObsClient obsClient;
     private static final String REALM_NAME = "obs.cn-south-1.myhuaweicloud.com";
@@ -38,8 +35,7 @@ public class HWOBSUtil {
     /**
      * 构造ObsClient
      */
-    @PostConstruct
-    public static void constructObsClient() {
+    static {
         ObsConfiguration config = new ObsConfiguration();
         config.setSocketTimeout(30000);
         config.setConnectionTimeout(10000);
@@ -93,12 +89,13 @@ public class HWOBSUtil {
 
     /**
      * 遍历递归获取所有的文件信息
+     *
      * @param bucketName
      * @param bucketFolderPath
      * @param marker
      * @return
      */
-    public static List<ObsObject> listAllObjects(String bucketName, String bucketFolderPath,String marker) {
+    public static List<ObsObject> listAllObjects(String bucketName, String bucketFolderPath, String marker) {
         List<ObsObject> obsList = new ArrayList<>();
         ListObjectsRequest request = new ListObjectsRequest(bucketName);
         request.setMaxKeys(1000);
@@ -106,10 +103,10 @@ public class HWOBSUtil {
         request.setPrefix(bucketFolderPath);
         // 设置文件夹分隔符"/"
         request.setDelimiter("/");
-        ObjectListing objectListing =  obsClient.listObjects(request);
+        ObjectListing objectListing = obsClient.listObjects(request);
         obsList.addAll(objectListing.getObjects());
-        if(StrUtil.isNotEmpty(objectListing.getNextMarker())){
-            obsList.addAll(listAllObjects(bucketName,bucketFolderPath,objectListing.getNextMarker()));
+        if (StrUtil.isNotEmpty(objectListing.getNextMarker())) {
+            obsList.addAll(listAllObjects(bucketName, bucketFolderPath, objectListing.getNextMarker()));
         }
         return obsList;
     }
@@ -372,7 +369,6 @@ public class HWOBSUtil {
     }
 
     public static void main(String[] args) {
-        HWOBSUtil.constructObsClient();
         HWOBSUtil.multipartDownload("qxsjcloud",
                 "plan_frame_dat/planFrameData_驭星_七台河站-7.5_海南一号02星_2022-11-11 10:15:18.dat"
                 , "E:\\1.dat");
