@@ -117,9 +117,13 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
                 /* 如果表不存在则自动建表 */
                 if (cause.contains("Table does not exist")) {
                     // packageDataList转packageList
-                    List<BPackage> packages = packageDataList.stream()
-                            .map(BPackageData::getBPackage)
-                            .collect(Collectors.toList());
+                    List<BPackage> packages = new ArrayList<>();
+                    packageDataList.forEach(packageData -> {
+                        BPackage pkg = new BPackage();
+                        pkg.setId(packageData.getPackageId());
+                        pkg.setSatelliteId(packageData.getSatelliteId());
+                        packages.add(pkg);
+                    });
                     // 根据建立对应遥测包分区
                     this.partition(packages);
                 }
