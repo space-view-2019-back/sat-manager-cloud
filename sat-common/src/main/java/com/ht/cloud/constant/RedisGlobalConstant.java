@@ -20,13 +20,6 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
     /**
-     * 圈次遥测帧缓存
-     * %s为圈次id
-     * TODO：将此数据置入内存，用Guava中EvictingQueue实现
-     */
-    public static final String LIST_SMC_TELEMETRY_PLAN_FRAMEDATA = "SMC:TELEMETRY:PLAN:FRAMEDATA:%s";
-
-    /**
      * 离指定时间最近的两行数
      * key-指定时间
      * value-TLE

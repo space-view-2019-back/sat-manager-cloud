@@ -2,7 +2,6 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.param.ProtocolParam;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
@@ -11,6 +10,7 @@ import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
+import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;

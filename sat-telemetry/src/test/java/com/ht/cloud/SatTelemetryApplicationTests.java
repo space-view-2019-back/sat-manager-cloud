@@ -4,20 +4,14 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.bo.frame.BaseTelemetryFrame;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.controller.FrameDataController;
-import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.controller.TelemetryFrameController;
-import com.ht.cloud.dto.param.AnalyzeDTO;
-import com.ht.cloud.dto.param.AnalyzeTimeDTO;
-import com.ht.cloud.dto.param.ConditionalParam;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.AnalyzeTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
+import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -59,19 +53,7 @@ public class SatTelemetryApplicationTests {
     private TelemetryFrameController telemetryFrameController;
 
     @Autowired
-    private ParamDataController paramDataController;
-
-    @Autowired
     private IBParamService paramService;
-
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
-    private IBParamDataService paramDataService;
-
-    @Autowired
-    private IBParamDataService tdBParamDataService;
 
     @Autowired
     private ITDBPackageDataService tdBPackageDataService;
@@ -81,9 +63,6 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private IBSatelliteService satelliteService;
-
-    @Autowired
-    private FrameDataController frameDataController;
 
     @Test
     public void moveFrameDataToPg() {
@@ -104,19 +83,6 @@ public class SatTelemetryApplicationTests {
                 });
 
     }
-
-    @Test
-    public void analyseParam() {
-        paramDataController.analyze(
-                AnalyzeDTO.builder()
-                        .satelliteId(18L)
-                        .mainParam(ConditionalParam.builder().paramId(1608343082039820297L).build())
-                        .relatedParams(null)
-                        .timeList(Arrays.asList(new AnalyzeTimeDTO(DateUtil.toLocalDateTime("2023-03-01 00:00:00"), DateUtil.toLocalDateTime("2023-03-02 00:00:00"))))
-                        .analyzeType(AnalyzeTypeEnum.VALUE)
-                        .build());
-    }
-
 
     @Test
     public void parseFrameToPackage() {

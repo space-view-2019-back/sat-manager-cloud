@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.param.factory;
+package com.ht.cloud.telemetry.param.factory;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BCustomizedParam;
@@ -54,7 +54,7 @@ public class CustomizedParamDataFactory {
             case FORMULA:
                 try {
                     return (CustomizedParamDataFactory)
-                            Class.forName("com.ht.cloud.bo.param.factory.CustomizedParamDataFactory")
+                            Class.forName("com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory")
                                     .getConstructor(BSatellite.class, BCustomizedParam.class)
                                     .newInstance(satellite, param);
                 } catch (Exception e) {
@@ -63,7 +63,7 @@ public class CustomizedParamDataFactory {
             case FUNCTION:
                 try {
                     return (CustomizedParamDataFactory)
-                            Class.forName(String.format("com.ht.cloud.bo.param.factory.%sParamDataFactory", param.getParser()))
+                            Class.forName(String.format("com.ht.cloud.telemetry.param.factory.%sParamDataFactory", param.getParser()))
                                     .getConstructor(BSatellite.class, BCustomizedParam.class)
                                     .newInstance(satellite, param);
                 } catch (Exception e) {

@@ -63,7 +63,6 @@ public class PublicStorageUtil {
 
 
     public static void main(String[] args) {
-        HWOBSUtil.constructObsClient();
         String path = "E:\\testOrekitData\\";
         HWOBSUtil.multipartDownloadFolder("common-assets", "orekit-data", path);
         System.out.println();

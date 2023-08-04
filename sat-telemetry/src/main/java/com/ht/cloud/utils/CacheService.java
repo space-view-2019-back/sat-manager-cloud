@@ -4,13 +4,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.ht.cloud.bo.ParamProcessCache;
-import com.ht.cloud.bo.frame.RegularTelemetryFrame;
-import com.ht.cloud.bo.param.ProtocolParam;
-import com.ht.cloud.bo.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
+import com.ht.cloud.telemetry.ParamProcessCache;
+import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
+import com.ht.cloud.telemetry.param.ProtocolParam;
+import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -217,6 +217,14 @@ public class CacheService extends CacheUtil {
      * value-判读规则
      */
     private static Map<Long, BParamRule> idParamRuleCache;
+
+    /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 测控圈次的遥测帧缓存，默认20分钟无人访问则过期
+     * key-taskId
+     * value-遥测帧缓存
+     */
+    private static Cache<Long, List<BFrameData>> taskIdFrameDataListCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(20)).build();
 
     /**
      * 缓存是否建立完毕
@@ -874,6 +882,40 @@ public class CacheService extends CacheUtil {
      */
     public static BParamRule getParamRule(Long id) {
         return idParamRuleCache.get(id);
+    }
+
+    /**
+     * 缓存测控圈次遥测帧
+     *
+     * @param taskId        测控圈次id
+     * @param frameDataList 遥测帧List
+     */
+    public static void cacheTaskFrameDataList(Long taskId, List<BFrameData> frameDataList) {
+        taskIdFrameDataListCache.put(taskId, frameDataList);
+    }
+
+    /**
+     * 追加测控圈次遥测帧
+     *
+     * @param taskId    测控圈次id
+     * @param frameData 遥测帧
+     */
+    public static void appendTaskFrameData(Long taskId, BFrameData frameData) {
+        List<BFrameData> taskFrameDataList = getTaskFrameDataList(taskId);
+        if (taskFrameDataList == null) {
+            taskFrameDataList = new ArrayList<>();
+            taskIdFrameDataListCache.put(taskId, taskFrameDataList);
+        }
+        taskFrameDataList.add(frameData);
+    }
+
+    /**
+     * 取出测控圈次遥测帧
+     *
+     * @param taskId 测控圈次id
+     */
+    public static List<BFrameData> getTaskFrameDataList(Long taskId) {
+        return taskIdFrameDataListCache.getIfPresent(taskId);
     }
 
     @Data

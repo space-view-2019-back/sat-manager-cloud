@@ -1,4 +1,4 @@
-package com.ht.cloud.bo.frame;
+package com.ht.cloud.telemetry.frame;
 
 /**
  * @program: sat-manager-cloud
@@ -8,12 +8,12 @@ package com.ht.cloud.bo.frame;
  **/
 
 import cn.hutool.core.date.TimeInterval;
-import com.ht.cloud.bo.pkg.RegularTelemetryPackage;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -266,7 +266,8 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
                         }
                         packageDataList.add(unpackedData);
                     } catch (Exception e) {
-                        log.error("遥测包解析失败！", e);
+                        log.error("遥测包解析失败！");
+                        e.printStackTrace();
                     } finally {
                         countDownLatch.countDown();
                     }

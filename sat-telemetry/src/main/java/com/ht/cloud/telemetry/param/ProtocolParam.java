@@ -1,12 +1,12 @@
-package com.ht.cloud.bo.param;
+package com.ht.cloud.telemetry.param;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.ParamProcessCache;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.RawValueTypeEnum;
+import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -170,7 +170,8 @@ public class ProtocolParam {
         } catch (Exception e) {
             String cnName = this.satellite.getCnName();
             String paraCode = this.param.getParaCode();
-            log.error(String.format("卫星[%s]参数[%s]解析异常！原因为[%s]", cnName, paraCode, e.getMessage()), e);
+            log.error("卫星[{}]参数[{}]解析异常！", cnName, paraCode);
+            e.printStackTrace();
             return null;
         }
     }
