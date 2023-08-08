@@ -383,12 +383,6 @@ public class AreaVisibilityAnalysisUtil {
     }
 
     public static void main(String[] args) {
-        try {
-            OrekitUtil.configureOrekit();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
         BTle tle = new BTle();
         tle.setTleLine1("1 48840U 21050A   21255.77103516 -.00000073  00000-0  00000+0 0  9997");
         tle.setTleLine2("2 48840  97.5063 325.5982 0010495 312.2947 165.8383 15.23923616 14251");

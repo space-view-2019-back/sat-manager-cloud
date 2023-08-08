@@ -53,8 +53,7 @@
         <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>
         <dynamic-datasource.version>3.5.0</dynamic-datasource.version>
         <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
-        <rocketmq.version>2.2.0</rocketmq.version>
-        <rocketmq-client.version>4.8.0</rocketmq-client.version>
+        <rocketmq.starter.version>2.2.3</rocketmq.starter.version>
         <lombok.version>1.18.20</lombok.version>
         <jackson-datatype.version>2.12.3</jackson-datatype.version>
         <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
@@ -117,12 +116,7 @@
         <dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-spring-boot-starter</artifactId>
-            <version>${rocketmq.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.rocketmq</groupId>
-            <artifactId>rocketmq-client</artifactId>
-            <version>${rocketmq-client.version}</version>
+            <version>${rocketmq.starter.version}</version>
         </dependency>
 
         <!-- lombok -->

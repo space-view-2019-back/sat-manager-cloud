@@ -3,7 +3,6 @@ package com.ht.cloud.utils;
 import com.ht.cloud.bo.orekit.Location;
 import com.ht.cloud.bo.orekit.PointSolarInfo;
 import com.ht.cloud.entity.BTle;
-import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.orekit.bodies.CelestialBody;
@@ -21,10 +20,7 @@ import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -36,18 +32,18 @@ import java.util.Locale;
  * @create: 2020-11-17
  **/
 
-@Slf4j
-@Component
-@Profile("!EnableOrekit")
 public class OrekitUtil {
-    /**
-     * 初始化Orekit
-     */
-    @PostConstruct
-    public static void configureOrekit() throws Exception {
-        final File orekitData = PublicStorageUtil.getFolderByOBS(PublicStorageUtil.getRootPath(), "common-assets", "orekit-data");
 
-        if (!orekitData.exists()) {
+    static {
+        /* 初始化Orekit */
+        File orekitData = null;
+        try {
+            orekitData = PublicStorageUtil.getFolderByOBS(PublicStorageUtil.getRootPath(), "common-assets", "orekit-data");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        if (orekitData == null || !orekitData.exists()) {
             System.err.format(Locale.US, "Failed to find %s folder%n", orekitData.getAbsolutePath());
             System.err.format(Locale.US, "You need to download %s from %s, unzip it in %s and rename it 'orekit-data' for this tutorial to work%n",
                     "orekit-data-master.zip", "https://gitlab.orekit.org/orekit/orekit-data/-/archive/master/orekit-data-master.zip",
@@ -176,13 +172,4 @@ public class OrekitUtil {
         return new TLE(tle.getTleLine1(), tle.getTleLine2());
     }
 
-    public static void main(String[] args) {
-        try {
-            OrekitUtil.configureOrekit();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        AbsoluteDate absoluteDate = OrekitUtil.getAbsoluteDate(LocalDateTime.now());
-        LocalDateTime localDateTime = toLocalDateTime(absoluteDate);
-    }
 }
