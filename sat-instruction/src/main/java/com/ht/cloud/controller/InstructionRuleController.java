@@ -1,13 +1,17 @@
 package com.ht.cloud.controller;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RuleTypeConstant;
+import com.ht.cloud.entity.BInstructionRule;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.InstructionStageTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.service.IBInstructionRuleService;
+import com.ht.cloud.service.IBProviderService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
@@ -17,16 +21,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.service.IBInstructionRuleService;
-import com.ht.cloud.service.IBProviderService;
-import com.ht.cloud.service.IRedisService;
-
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -51,15 +49,14 @@ public class InstructionRuleController {
     
     @Autowired
     public IBProviderService providerService;
-    
+
     /**
      * 增加指令规则
      */
-    @RequestMapping(value = "/saveOrUpdate")
-    public CommonResponse<String> changeStatus(@RequestParam String condition) {
+    public CommonResponse<String> saveOrUpdate(@RequestParam String condition) {
         BInstructionRule addIns = JacksonUtil.parseObject(condition, BInstructionRule.class);
         /* 表达式校验*/
-        if(RuleTypeConstant.EXPRESSION_CALC ==  addIns.getRuleType()) {
+        if (RuleTypeConstant.EXPRESSION_CALC == addIns.getRuleType()) {
             String ruleDesc = addIns.getRuleDesc();
             //没有配置表达式
             if (StringUtils.isEmpty(ruleDesc)) {
@@ -103,7 +100,6 @@ public class InstructionRuleController {
     /**
      * 修改指令规则状态
      */
-    @RequestMapping(value = "/changeStatus")
     public CommonResponse<String> changeStatus(@RequestParam("ids") List<Long> ids,
         @RequestParam("isEnable") boolean isEnable) {
         List<BInstructionRule> insRulsList = instructionRuleService.lambdaQuery().in(BInstructionRule::getId, ids)
@@ -134,6 +130,7 @@ public class InstructionRuleController {
     }
 
     @RequestMapping(value = "/lockSatelliteStatus")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<String> lockSatelliteStatus(@RequestParam("satId") Long satId) {
         //判断是否已经启动了线程
         String redisKey = String.format( RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satId);

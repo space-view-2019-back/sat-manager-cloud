@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SMenuResourceMapper">
+
+    <update id="updateResourceCode" flushCache="true">
+        <foreach collection="dataList" item="item" separator=";">
+            update s_menu_resource set resource_code = #{item.resourceCode}
+            where id = #{item.resourceId}
+        </foreach>
+    </update>
+
+    <select id="getFixResourceCodeList" resultType="com.ht.cloud.dto.user.FixResourceCodeDto">
+        select sm.name                          as menuName,
+               substr(sm.url, 2)                as menuUrl,
+               smr.id                           as resourceId,
+               substr(sm.url, 2) || ':' || code as resourceCode,
+               smr.name
+        from s_menu sm
+                 inner join s_menu_resource smr
+                            on sm.id = smr.menu_id
+                                and smr.resource_code is null
+        order by sm.id desc
+
+    </select>
 </mapper>

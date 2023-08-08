@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -82,6 +83,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/query")
+    @SaCheckPermission(value = "paramQuery:display")
     public CommonResponse<?> query(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
@@ -117,6 +119,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForTable")
+    @SaCheckPermission(value = "paramQuery:display")
     public CommonResponse<List<Map<String, Object>>> queryForTable(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
@@ -262,6 +265,7 @@ public class ParamDataController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/queryForEcharts")
+    @SaCheckPermission(value = "paramQuery:display")
     public CommonResponse<?> queryForEcharts(@RequestBody ParamDataQueryConditionDTO queryCondition) {
         /* 参数校验 */
         Long[] paramIds = queryCondition.getParamIds();
@@ -299,6 +303,7 @@ public class ParamDataController {
     }
 
     @RequestMapping("/exportToExcel")
+    @SaCheckPermission(value = "paramQuery:display")
     public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
         TimeInterval timer = DateUtil.timer();
         /* 获取导出配置 */
@@ -459,6 +464,7 @@ public class ParamDataController {
      * 历史数据统计
      */
     @RequestMapping("/analyze")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<List<ParamReportVO>> analyze(@RequestBody AnalyzeDTO analyzeDTO) {
         try {
             log.info("查询条件==》》{}", analyzeDTO);

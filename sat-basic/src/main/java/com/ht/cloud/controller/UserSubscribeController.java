@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -66,6 +68,7 @@ public class UserSubscribeController {
      * @return 订阅成功
      */
     @RequestMapping(value = "/saveSubscribe")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse saveOrUpdate(String subscribeCondition, Long groupId, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         List<BParam> bParams = JacksonUtil.jsonToList(subscribeCondition, BParam.class);
@@ -108,6 +111,7 @@ public class UserSubscribeController {
      * 用户订阅卫星信息
      */
     @RequestMapping("/subscribeSatellite")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse subscribeSatellite(@RequestParam Long[] satellieIds, HttpServletRequest request) {
         if (ArrayUtil.isEmpty(satellieIds)) {
             return CommonResponse.error("satellieIds必传");
@@ -143,6 +147,7 @@ public class UserSubscribeController {
      * @return 取消订阅成功
      */
     @RequestMapping(value = "/deleteSubscribe")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse<String> deleteSubscribe(@RequestBody RUserSubscribe userSubScribe) {
         /*保存订阅信息,订阅参数信息*/
         Long id = userSubScribe.getId();
@@ -171,6 +176,7 @@ public class UserSubscribeController {
      * 取消订阅参数
      */
     @RequestMapping("/deleteParamSubscribe")
+    @SaCheckPermission(value = {"realTimeTelemetry:display", "userProfile:display"}, mode = SaMode.OR)
     public CommonResponse deleteParamSubscribe(@RequestParam Long[] paramIds, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         /*获取用户信息以及订阅参数信息,方便生成日志*/
@@ -203,6 +209,7 @@ public class UserSubscribeController {
      * 取消订阅卫星
      */
     @RequestMapping("/deleteSatelliteSubscribe")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse deleteSatelliteSubscribe(@RequestParam Long[] satelliteIds, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satelliteIds).remove();
@@ -237,6 +244,7 @@ public class UserSubscribeController {
      * @return 用户订阅详情
      */
     @RequestMapping("/querySubscribeInfo")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<Object> querySubscribeInfo(String queryCondition, HttpServletRequest request) {
         QueryParamBO queryParamBO = JacksonUtil.parseObject(queryCondition, QueryParamBO.class);
         Long userId1 = Objects.requireNonNull(userController.getUserInfo(StpUtil.getToken(request))).getId();
@@ -422,6 +430,7 @@ public class UserSubscribeController {
      * 记录用户查看单条消息时间
      */
     @RequestMapping(value = "/viewSubscribe", method = {RequestMethod.POST})
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<Object> viewSubscribe(Long messageId, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         RUserSubscribeMessage message = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getMessageId, messageId).eq(RUserSubscribeMessage::getUserId, userId).one();
@@ -438,6 +447,7 @@ public class UserSubscribeController {
      * @param content     消息内容
      */
     @RequestMapping("/pushUserSatelliteMsg")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public void pushUserSatelliteMsg(Long satelliteId, String title, String content) {
         BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getId, satelliteId).one();
 
@@ -473,6 +483,7 @@ public class UserSubscribeController {
      * @return list
      */
     @RequestMapping("/userUnreadMessage")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<IPage<RUserSubscribeBO>> userUnreadMessage(Long current, Long size, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         Page<RUserSubscribeBO> page = new Page<>();
@@ -486,6 +497,7 @@ public class UserSubscribeController {
      * 用户设置消息已读-首页
      */
     @RequestMapping("/setMessageReadByHome")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse setMessageRead(@RequestParam List<Long> messageIds) {
         userSubscribeMessageService.lambdaUpdate()
                 .eq(RUserSubscribeMessage::getUserId, StpUtil.getLoginIdAsLong())
@@ -498,6 +510,7 @@ public class UserSubscribeController {
      * 用户设置消息已读
      */
     @RequestMapping("/setMessageRead")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse setMessageRead(@RequestParam Long[] messageIds) {
         List<RUserSubscribeMessage> userSubscribes = userSubscribeMessageService.lambdaQuery().in(RUserSubscribeMessage::getMessageId, messageIds).list();
         for (RUserSubscribeMessage userSubscribe : userSubscribes) {
@@ -512,6 +525,7 @@ public class UserSubscribeController {
      * 用户设置消息已读
      */
     @RequestMapping("/readMessage")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> readMessage(@RequestParam("messageId") String messageId) {
         //后台发布推送
         Long userMessageId = null, queryMessageId;
@@ -550,6 +564,7 @@ public class UserSubscribeController {
      * 删除用户订阅消息
      */
     @RequestMapping("/deleteUserMessage")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse deleteUserMessage(@RequestParam Long[] messageIds) {
         userMessageService.lambdaUpdate().in(RUserMessage::getId, messageIds).remove();
         userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, messageIds).remove();
@@ -560,6 +575,7 @@ public class UserSubscribeController {
      * 卫星订阅配置
      */
     @RequestMapping("/satSubscribeConfig")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse satSubscribeConfig(@RequestParam Long[] satelliteIds, Boolean isSatelliteInfo, Boolean isParamAlarm, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         List<Long> satIds = Arrays.asList(satelliteIds);
@@ -581,6 +597,7 @@ public class UserSubscribeController {
      * 参数订阅配置
      */
     @RequestMapping("/paramSubscribeConfig")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse paramSubscribeConfig(@RequestParam Long[] paraIds, Boolean isPushPara, Boolean isPushParamRule, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         List<Long> paramIds = Arrays.asList(paraIds);
@@ -602,6 +619,7 @@ public class UserSubscribeController {
      * 用户用户已订阅的卫星和状态
      */
     @RequestMapping("/subscribableSat")
+    @SaCheckPermission(value = {"userProfile:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<Object> subscribableSat(HttpServletRequest request) {
         String satelliteId = userController.getUserInfo(StpUtil.getToken(request)).getSatellites();
         List<Long> queryIds = StrUtil.split(satelliteId, ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
@@ -612,6 +630,7 @@ public class UserSubscribeController {
      * 用户有权限订阅的参数
      */
     @RequestMapping("/parasWithPermission")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<IPage<BParam>> parasWithPermission(Long size, Long current, HttpServletRequest request) {
         List<BSatellite> satellites = getsatelliteByUserRole(request);
         List<Long> satelliteIds = new ArrayList<>();
@@ -629,6 +648,7 @@ public class UserSubscribeController {
      * 页面显示已订阅参数和参数状态
      */
     @RequestMapping("/subscribableParam")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
@@ -675,6 +695,7 @@ public class UserSubscribeController {
      * 设置全部消息已读
      */
     @RequestMapping("/allMessageRead")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse allMessageRead(HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.queryUserUnreadMessage(userId);
@@ -694,6 +715,7 @@ public class UserSubscribeController {
      * 删除全部消息
      */
     @RequestMapping("/deleteAllMessage")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse deleteAllMessage(HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         List<RUserSubscribeMessage> userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).list();
@@ -716,6 +738,7 @@ public class UserSubscribeController {
      * @return
      */
     @RequestMapping("/saveOrUpdateGroup")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse saveOrUpdateGroup(String subscribeGroup, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         RUserSubscribeGroup userSubscribeGroup = JacksonUtil.parseObject(subscribeGroup, RUserSubscribeGroup.class);
@@ -775,6 +798,7 @@ public class UserSubscribeController {
      * @return
      */
     @RequestMapping("/querySubscribeParamGroup")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse<?> querySubscribeParamGroup() {
         Long userId = StpUtil.getLoginIdAsLong();
         List<RUserSubscribeGroup> userSubscribeGroups = groupService.lambdaQuery().eq(RUserSubscribeGroup::getUserId, userId).orderByDesc(RUserSubscribeGroup::getCreateTime).list();
@@ -793,25 +817,12 @@ public class UserSubscribeController {
         return CommonResponse.success(userSubscribeGroups.stream().collect(Collectors.groupingBy(e -> e.getSatelliteId())));
     }
 
-    /**
-     * 删除订阅组信息
-     *
-     * @param ids
-     * @return
-     */
-    @RequestMapping("/deleteAllGroup")
-    public CommonResponse deleteAllGroup(Long[] ids) {
-        for (Long id : ids) {
-            groupService.lambdaUpdate().eq(RUserSubscribeGroup::getId, id).remove();
-            userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getGroupId, id).remove();
-        }
-        return CommonResponse.success("success");
-    }
 
     /**
      * 查询所有分组
      */
     @RequestMapping("/querySubscribeGroup")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse<?> querySubscribeGroup(@RequestParam Long paramId, @RequestParam Long satelliteId) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<RUserSubscribeGroup> userSubscribeGroupList = groupService.lambdaQuery()
@@ -838,6 +849,7 @@ public class UserSubscribeController {
      * @param id
      */
     @RequestMapping("/cancelSubscribe")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse cancelSubscribe(Long id) {
         userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId, id).eq(RUserSubscribe::getUserId, StpUtil.getLoginIdAsLong()).remove();
         groupService.removeInvalidGroup(StpUtil.getLoginIdAsLong());
@@ -851,6 +863,7 @@ public class UserSubscribeController {
      * @param dto
      */
     @RequestMapping("/batchSubscribe")
+    @SaCheckPermission(value = "realTimeTelemetry:display")
     public CommonResponse batchSubscribe(@Valid @RequestBody UserSubscribeDTO dto) {
         Long userId = StpUtil.getLoginIdAsLong();
         if (ObjectUtil.isEmpty(satelliteService.getById(dto.getSatelliteId()))
@@ -898,6 +911,7 @@ public class UserSubscribeController {
      * 查询最近的遥测参数参数和订阅参数最新遥测值
      */
     @RequestMapping("/queryLatestAndSubscribe")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<List<BParamData>> queryLatestAndSubscribe(HttpServletRequest request) {
         List<BParamData> subscribeData = new ArrayList<>();
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();

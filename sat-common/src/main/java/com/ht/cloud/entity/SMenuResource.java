@@ -65,4 +65,10 @@ public class SMenuResource implements Serializable {
     @TableField(exist = false)
     private Long satelliteId;
 
+    /**
+     * 资源代号
+     */
+    private String resourceCode;
+
+
 }

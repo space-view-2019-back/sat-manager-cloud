@@ -1,6 +1,8 @@
 package com.ht.cloud.controller;
 
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -60,6 +62,7 @@ public class InstructionTemplateController {
      * @param templateType 任务指令模板类型，详见TemplateTypeEnum
      */
     @RequestMapping("/getInstructionTemplateDetails")
+    @SaCheckPermission(value = {"instructionManagement:display", "instructionGenerator:display"}, mode = SaMode.OR)
     public CommonResponse<?> getInstructionTemplateDetails(Long satelliteId, Integer templateType) {
         /* 获取卫星的所有指令模板 */
         List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
@@ -157,6 +160,7 @@ public class InstructionTemplateController {
      * @param instructionTemplate BInstructionTemplate对象
      */
     @RequestMapping("/saveOrUpdateInstructionTemplate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdateInstructionTemplate(@RequestBody BInstructionTemplate instructionTemplate) {
         Long instructionTemplateId = instructionTemplate.getId();
 
@@ -197,6 +201,7 @@ public class InstructionTemplateController {
      * @param satelliteId 卫星id
      */
     @RequestMapping("/getDataBlockTemplateDetails")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> getDataBlockTemplateDetails(Long satelliteId) {
         List<BBlockCategory> blockCategories = this.blockCategoryService.lambdaQuery()
                 .eq(ObjectUtil.isNotEmpty(satelliteId), BBlockCategory::getSatelliteId, satelliteId)
@@ -232,6 +237,7 @@ public class InstructionTemplateController {
      * @param blockCategory BBlockCategory对象
      */
     @RequestMapping("/saveOrUpdateDataBlockTemplate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdateDataBlockContentTemplate(@RequestBody BBlockCategory blockCategory) {
         Long blockCategoryId = blockCategory.getId();
 
@@ -263,6 +269,7 @@ public class InstructionTemplateController {
      * @param satelliteId 卫星id
      */
     @RequestMapping("/getDataBlockContentTemplateDetails")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> getDataBlockContentTemplateDetails(Long satelliteId) {
         List<BDataBlockType> dataBlockTypes = this.dataBlockTypeService.lambdaQuery()
                 .eq(ObjectUtil.isNotNull(satelliteId), BDataBlockType::getSatelliteId, satelliteId)
@@ -286,6 +293,7 @@ public class InstructionTemplateController {
      * @param dataBlockType BDataBlockType对象
      */
     @RequestMapping("/saveOrUpdateDataBlockContentTemplate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdateDataBlockContentTemplate(@RequestBody BDataBlockType dataBlockType) {
         Long dataBlockTypeId = dataBlockType.getId();
         /* 删除数据块数据域详情 */
@@ -316,6 +324,7 @@ public class InstructionTemplateController {
      * @param satelliteId 卫星id
      */
     @RequestMapping("/getInstructionBlockTemplateDetails")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> getInstructionBlockTemplateDetails(Long satelliteId) {
         List<BBlockCategory> blockCategories = this.blockCategoryService.lambdaQuery()
                 .eq(ObjectUtil.isNotEmpty(satelliteId), BBlockCategory::getSatelliteId, satelliteId)
@@ -342,6 +351,7 @@ public class InstructionTemplateController {
      * @param blockCategory BBlockCategory对象
      */
     @RequestMapping("/saveOrUpdateInstructionBlockTemplate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdateInstructionBlockTemplate(@RequestBody BBlockCategory blockCategory) {
         Long blockCategoryId = blockCategory.getId();
 
@@ -377,6 +387,7 @@ public class InstructionTemplateController {
      * @param idSelectedOptionMapJson key-b_instruction_block_category_detail或b_data_block_type_detail表id value-用户的选项或输入值
      */
     @RequestMapping("/generateTemplateInstruction")
+    @SaCheckPermission(value = "instructionGenerator:display")
     public CommonResponse<?> generateTemplateInstruction(Long satelliteId, Long templateId
             , String startTime, String endTime, @RequestParam("idSelectedOptionMap") String idSelectedOptionMapJson) {
         try {
@@ -401,6 +412,7 @@ public class InstructionTemplateController {
      * @param templateParam 指令模板生成所用入参对象
      */
     @RequestMapping("/generateCustomTemplateInstruction")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> generateCustomTemplateInstruction(@RequestBody InstructionTemplateParam templateParam) {
         try {
             Long satelliteId = templateParam.getSatelliteId();
@@ -425,6 +437,7 @@ public class InstructionTemplateController {
      * @param id   被删除数据的id
      */
     @RequestMapping("/remove")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> remove(Integer type, Long id) {
         if (ObjectUtil.isNull(id)) {
             return CommonResponse.error("传入id为空!");

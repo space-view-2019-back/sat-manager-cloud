@@ -1,18 +1,26 @@
 package com.ht.cloud.controller;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.servlet.ServletUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.FileParseFlagEnum;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.DataTransFrameLog;
+import com.ht.cloud.vo.DataTransSummary;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,30 +28,12 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.entity.DEnumerate;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.FileParseFlagEnum;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.MarkdownUtil;
-import com.ht.cloud.utils.NumberUtil;
-import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.DataTransFrameLog;
-import com.ht.cloud.vo.DataTransSummary;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
-import lombok.extern.slf4j.Slf4j;
-
 import javax.servlet.http.HttpServletRequest;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @Slf4j
@@ -73,6 +63,7 @@ public class DataTransmissionController {
     private String CODE_INFO_FMT = "##### %s: ";
 
     @RequestMapping(value = "/end/notify", method = RequestMethod.POST)
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> notifyDataTransmissionTaskEnd(@RequestParam(value = "dataTransmissionId",required = false) Long dataTransmissionId,
                                                                 @RequestParam(value = "sendId",required = false) Long sendId,
                                                                 @RequestParam(value = "stopInsQueue",required = false) Boolean stopInsQueue, HttpServletRequest request) {

@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -64,6 +66,7 @@ public class SatelliteController {
      * @param bSatelliteIds 卫星信息
      * @return 日志消息, 返回操作成功信息
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/deleteInfo")
     public CommonResponse delete(Long[] bSatelliteIds, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
@@ -78,6 +81,7 @@ public class SatelliteController {
         return CommonResponse.success("");
     }
 
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/list")
     public CommonResponse<Object> list(String condition) {
         BSatellite query = JacksonUtil.parseObject(condition, BSatellite.class);
@@ -257,6 +261,7 @@ public class SatelliteController {
      * @param id 卫星id
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @ResponseBody
     @RequestMapping(value = "/toggleSatelliteStatus", method = {RequestMethod.POST})
     public CommonResponse toggleSatelliteStatus(Long id) {
@@ -274,6 +279,7 @@ public class SatelliteController {
     /**
      * 批量启用/禁用卫星
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping("/toggleSatelliteStatusBatch")
     public CommonResponse toggleSatelliteStatusBatch(Long[] satelliteIds, Boolean status) {
         for (Long satelliteId : satelliteIds) {
@@ -333,6 +339,7 @@ public class SatelliteController {
      * @return
      */
     @ResponseBody
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/saveOrUpdateSatellite")
     public CommonResponse<Long> saveOrUpdateSatellite(String satellite) {
         BSatellite bSatellite = JacksonUtil.parseObject(satellite, BSatellite.class);
@@ -443,6 +450,7 @@ public class SatelliteController {
      * 卫星上行状态
      * @return
      */
+    @SaCheckPermission(value = {"transitInformation:display"}, mode = SaMode.OR)
     @RequestMapping(value = "/getUpStatus")
     public CommonResponse<Boolean> getUpStatus(@RequestParam Long satelliteId) {
         String redisKey = String.format( RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satelliteId);
@@ -508,6 +516,7 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/totalInfo")
+    @SaCheckPermission(value = "screen:screen")
     public CommonResponse<SatelliteTotalVo> totalInfo() {
 //        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
 //        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());

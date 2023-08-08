@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.http.HttpUtil;
 import com.ht.cloud.bo.CommonResponse;
@@ -25,6 +27,7 @@ public class WeatherController {
     @Autowired
     private IRedisService redisService;
 
+    @SaCheckPermission(value = {"transitInformation:display", "screen:screen"}, mode = SaMode.OR)
     @PostMapping("/info")
     public CommonResponse<WeatherInfo> weatherInfo() {
         Object redisObj = redisService.get(RedisGlobalConstant.STRING_SMC_COMMON_WEATHER_INFO);

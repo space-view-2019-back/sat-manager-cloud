@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -109,6 +111,7 @@ public class TelemetryPlanController {
 
 
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> saveBatch(HttpServletRequest request, String task) {
         LinkedList<TaskPlanVO> taskPlanList = JacksonUtil.parseObject(task, new TypeReference<LinkedList<TaskPlanVO>>() {
         });
@@ -174,6 +177,7 @@ public class TelemetryPlanController {
     }
 
     @RequestMapping(value = "/queryPlanByParam", method = RequestMethod.POST)
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Object> queryPlan(
             @RequestParam("satelliteId") Long satelliteId
             , @RequestParam("stationId") Long stationId
@@ -282,6 +286,7 @@ public class TelemetryPlanController {
     /**
      * 通过telemetryPlanId获取对应的ScheduleJob
      */
+    @SaCheckPermission(value = "内部调用")
     @RequestMapping("/saveScheduleJob")
     private CommonResponse<?> saveScheduleJob(@RequestBody SaveAutoJobDto saveAutoJobDto) {
         if (!saveAutoJobDto.isRemove()) {
@@ -363,6 +368,7 @@ public class TelemetryPlanController {
      * 创建或更新测控圈次
      */
     @RequestMapping("/update")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> update(HttpServletRequest request, @RequestBody TaskPlanVO taskPlan) {
         // 从缓存中拿取所有的卫星缓存
         Long curUserId = userController.getUserInfo(StpUtil.getToken(request)).getId();
@@ -401,6 +407,7 @@ public class TelemetryPlanController {
      * 合并圈次
      */
     @RequestMapping("/merge")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> merge(HttpServletRequest request,
                                         @RequestParam Long receiveStationId, @RequestParam Long sendStationId,
                                         Long[] mergeIds,Long combineId) {
@@ -487,6 +494,7 @@ public class TelemetryPlanController {
      * 合并拆分
      */
     @RequestMapping("/separateTasks")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> separateTasks(@RequestParam Long combineId) {
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery()
                 .eq(BTelemetryPlan::getId,combineId)
@@ -507,6 +515,7 @@ public class TelemetryPlanController {
      * 圈次应急
      */
     @RequestMapping("/emergency")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> emergency(Long telemetryPlanId) {
         BTelemetryPlan plan = telemetryPlanService.lambdaQuery()
                 .eq(BTelemetryPlan::getId, telemetryPlanId).one();
@@ -544,6 +553,7 @@ public class TelemetryPlanController {
      * 添加或修改圈次描述
      */
     @RequestMapping("/saveOrUpdatePlanDescription")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> saveOrUpdatePlanDescription(BTelemetryPlan plan) {
         Long id = plan.getId();
         if (id == null) {
@@ -591,6 +601,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/batchRemove")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> batchRemove(@RequestParam("ids") LinkedList<Long> ids, HttpServletRequest request) {
         if (CollectionUtils.isEmpty(ids)) {
             return CommonResponse.error("请填写需要移除的圈次ID");
@@ -624,6 +635,7 @@ public class TelemetryPlanController {
     }
 
     @RequestMapping(value = "/getTelemetryPlanIns", method = RequestMethod.POST)
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Object> getTelemetryPlanIns(@RequestParam Long id) {
         if (id == null) {
             return CommonResponse.validateError("传入的测控圈次id不能为空!");
@@ -635,6 +647,7 @@ public class TelemetryPlanController {
     }
 
     @RequestMapping(value = "/getUploadInstructions", method = RequestMethod.POST)
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Object> getUploadInstructions(@RequestParam(required = true) Long satelliteId) {
         List<RTelemetryPlanInstruction> dataList = telemetryPlanInstructionService.lambdaQuery()
                 .select(RTelemetryPlanInstruction::getId,
@@ -654,6 +667,7 @@ public class TelemetryPlanController {
      * @param planInstruction 圈次指令对象
      */
     @RequestMapping("/saveOrUpdatePlanIns")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> saveOrUpdatePlanIns(HttpServletRequest request, @RequestBody RTelemetryPlanInstruction planInstruction) {
         Long telemetryPlanId = planInstruction.getTelemetryPlanId();
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
@@ -718,6 +732,7 @@ public class TelemetryPlanController {
      *
      */
     @RequestMapping("/batchSavePlanIns")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> batchSavePlanIns(HttpServletRequest request,@Valid @RequestBody BatchSaveTelemetryInsDTO savePlanInsDTO) {
         Long telemetryPlanId = savePlanInsDTO.getTelemetryPlanId();
         BTelemetryPlan telemetryPlan = this.telemetryPlanService.getById(telemetryPlanId);
@@ -776,6 +791,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/saveUploadInstruction")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> saveUploadInstructions(HttpServletRequest request, @RequestBody RTelemetryPlanInstruction planInstruction) {
         if (ObjectUtil.isEmpty(planInstruction.getSatelliteId())) {
             return CommonResponse.error("卫星ID必传");
@@ -830,6 +846,7 @@ public class TelemetryPlanController {
      * @param planInsId 圈次指令id
      */
     @RequestMapping("/removePlanIns")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> removePlanIns(Long planInsId) {
         /* 获取原指令信息 */
         RTelemetryPlanInstruction planInstruction = this.planInstructionService.getById(planInsId);
@@ -855,6 +872,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/getSendDirectlyUser")
+    @SaCheckPermission(value = {"taskManagement:display"}, mode = SaMode.OR)
     public CommonResponse<?> getSendDirectlyUser() {
        Map<Long,List<BTelemetryPlan>> planGroup = telemetryPlanService.lambdaQuery().ge(BTelemetryPlan::getScheduledStartTime,LocalDateTimeUtil.beginOfDay(LocalDateTime.now()))
                .isNotNull(BTelemetryPlan::getCaretakerUserId).list()
@@ -874,6 +892,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/getDingLog")
+    @SaCheckPermission(value = {"transitInformation:display"}, mode = SaMode.OR)
     public CommonResponse<List<SDingTalkLog>> getDingLog(@RequestParam Long telemetryPlanId)  {
         BTelemetryPlan plan =  telemetryPlanService.getById(telemetryPlanId);
         if(ObjectUtil.isNull(plan)
@@ -919,6 +938,7 @@ public class TelemetryPlanController {
      * 圈次信息统计
      */
     @RequestMapping("/getTelemetryPlanTotal")
+    @SaCheckPermission(value = {"transitInformation:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getTelemetryPlanTotal(boolean queryStation) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now.minusDays(1))

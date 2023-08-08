@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -13,17 +14,20 @@ import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HttpUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.vo.ImagingTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
-import org.apache.commons.io.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.File;
-import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -66,6 +70,7 @@ public class ImagingTaskController {
      * @param taskEditVOList 成像任务List
      */
     @PostMapping("/saveBatch")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> saveBatch(@RequestBody List<ImagingTaskEditVO> taskEditVOList) {
         for (ImagingTaskEditVO taskEditVO : taskEditVOList) {
             CommonResponse<?> response = this.update(taskEditVO);
@@ -86,6 +91,7 @@ public class ImagingTaskController {
      * @param taskEditVO 成像任务
      */
     @PostMapping("/update")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> update(@RequestBody ImagingTaskEditVO taskEditVO) {
         BImagingTask task = taskEditVO.getImagingTask();
         LocalDateTime scheduledStartTime = task.getScheduledStartTime();
@@ -260,6 +266,7 @@ public class ImagingTaskController {
      * @param taskId b_imaging_task表id
      */
     @PostMapping("/delete")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> delete(Long taskId) {
         /* 再删除对应的任务指令 */
         boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate()
@@ -274,6 +281,7 @@ public class ImagingTaskController {
     }
 
     @PostMapping("/listPaging")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<?> listPaging(@RequestBody ImagingTaskEditVO taskVo) {
         /* 参数校验 */
         BImagingTask imagingTask = taskVo.getImagingTask();
@@ -325,6 +333,7 @@ public class ImagingTaskController {
     }
 
     @PostMapping("/showDetail")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<?> showDetail(@RequestParam Long id) {
         BImagingTask imagingTask =  imagingTaskService.getById(id);
         if (ObjectUtil.isEmpty(imagingTask)) {

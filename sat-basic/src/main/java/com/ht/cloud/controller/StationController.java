@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
@@ -66,6 +68,7 @@ public class StationController {
      * 获取satellite
      */
     @RequestMapping("/listStationsByCondition")
+    @SaCheckPermission(value = {"stationManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<List<BStation>> listStationsByCondition(@RequestParam String queryCondition) {
         BStation station = JacksonUtil.parseObject(queryCondition, BStation.class);
         if (null == station) {
@@ -114,6 +117,7 @@ public class StationController {
     /**
      * 新建或修改站点
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/saveOrUpdateStation")
     public CommonResponse<Object> saveOrUpdateStation(@RequestParam String condition) {
         BStation station = JacksonUtil.parseObject(condition, BStation.class);
@@ -165,6 +169,7 @@ public class StationController {
      * @param description 描述
      * @return
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/changeStatus")
     public CommonResponse<Object> changeStatus(@RequestParam("ids") String ids, @RequestParam("status") boolean status,
                                                @RequestParam("description") String description) {
@@ -183,6 +188,7 @@ public class StationController {
      * @param isEnabled 状态(true/false)
      * @return
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/changeDetailStatus")
     public CommonResponse<Object> changeDetailStatus(@RequestParam("ids") String ids,
                                                      @RequestParam("isEnabled") boolean isEnabled) {
@@ -210,6 +216,7 @@ public class StationController {
     /**
      * 删除站点
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/removeStation")
     public CommonResponse<Object> removeStation(Long[] id) {
         /* 删除站点 */
@@ -228,6 +235,7 @@ public class StationController {
      * @return
      * @throws Exception
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/generateSecretKey")
     public CommonResponse generateSecretKey(String time) throws Exception {
         Long providerId = 3L;
@@ -317,6 +325,7 @@ public class StationController {
         return CommonResponse.success("");
     }
 
+    @SaCheckPermission(value = "instructionSend:display")
     @RequestMapping("/receiveInfo")
     public CommonResponse<StationVO> receiveInfo(Long satelliteId, Long telemetryPlanId) {
         StationVO ret = new StationVO();
@@ -341,6 +350,7 @@ public class StationController {
         return CommonResponse.success(ret);
     }
 
+    @SaCheckPermission(value = "instructionSend:stationManage")
     @RequestMapping("/change")
     public CommonResponse<Object> change(Long telemetryPlanId, Long stationId) {
         if (null == telemetryPlanId
@@ -428,6 +438,7 @@ public class StationController {
      * @param historyId file_historyId
      * @return
      */
+    @SaCheckPermission(value = "stationManagement:display")
     @RequestMapping("/deleteSecretkey")
     public CommonResponse deleteSecretkey(Long historyId) {
         fileHistoryService.lambdaUpdate().eq(BFileHistory::getId, historyId).remove();

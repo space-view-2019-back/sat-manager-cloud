@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
@@ -64,6 +66,7 @@ public class TelemetryFrameController {
      * @param planId 测控圈次id
      */
     @RequestMapping(value = "/getFrameQuality")
+    @SaCheckPermission(value = {"instructionSend:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getFrameQuality(@RequestParam Long planId) {
         if (ObjectUtil.isNull(planId)) {
             return CommonResponse.validateError("传入的测控圈次id不能为空!");
@@ -106,6 +109,7 @@ public class TelemetryFrameController {
      * @param planId      圈次id
      */
     @RequestMapping("/queryFrameQualityData")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<?> queryFrameQualityData(Long satelliteId, Long planId) {
         if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
@@ -194,6 +198,7 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByString")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playBackByString(@RequestBody FramePlaybackConfig config) {
         String hexData = config.getHexData();
         if (StrUtil.isEmpty(hexData)) {
@@ -242,6 +247,7 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackByDat")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playbackByDat(@RequestBody FramePlaybackConfig config) {
         try {
             byte[] bytes = FileUtil.readBytes(config.getFilePath());
@@ -258,6 +264,8 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackObsDat")
+
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
         String tempPath = System.getProperty("java.io.tmpdir") + tempName;
@@ -280,6 +288,7 @@ public class TelemetryFrameController {
      * @param delay       延遥标识，true-延遥 false-实遥
      */
     @RequestMapping("/getSatelliteTime")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Boolean delay) {
         LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.getEnum(delay));
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");

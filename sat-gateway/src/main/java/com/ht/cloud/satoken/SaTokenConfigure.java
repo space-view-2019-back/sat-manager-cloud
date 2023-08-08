@@ -1,17 +1,20 @@
 package com.ht.cloud.satoken;
 
-import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.context.model.SaRequest;
+import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.reactor.filter.SaReactorFilter;
 import cn.dev33.satoken.router.SaHttpMethod;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.router.SaRouterStaff;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RSAUtil;
@@ -20,6 +23,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -30,6 +37,15 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 @Configuration
 public class SaTokenConfigure {
+
+    @Autowired
+    private IRedisService redisService;
+
+    /**
+     * 微服务权限缓存，避免多长查询redis
+     */
+    private Map<String, Map<String, List<String>>> servicePermssionMap = new HashMap<>();
+
     /**
      * 注册Sa-Token全局过滤器
      */
@@ -117,11 +133,35 @@ public class SaTokenConfigure {
                 // 密钥验证正确，放行
                 r.stop();
             }
+        } else {
+            checkPermission();
         }
     }
 
-    @Autowired
-    private SaTokenConfig saTokenConfig;
+    private void checkPermission() {
+        /*先判断是否登录*/
+        StpUtil.checkLogin();
+        String requestPath = SaHolder.getRequest().getRequestPath().substring(1);
+        int splitIdx = requestPath.indexOf("/");
+        String serviceName = requestPath.substring(0, splitIdx), checkPath = requestPath.substring(splitIdx);
+        /* 获取微服务的权限 */
+        Map<String, List<String>> curServicePermissionMap = servicePermssionMap.get(serviceName);
+        if (ObjectUtil.isNull(curServicePermissionMap)) {
+            curServicePermissionMap = (Map<String, List<String>>) redisService.hGet(RedisGlobalConstant.HASH_SMC_BASIC_PERMISSION_RESOURCE, serviceName);
+            servicePermssionMap.put(serviceName, curServicePermissionMap);
+        }
+
+        List<String> permissionList = curServicePermissionMap.get(checkPath);
+        if (CollectionUtil.isNotEmpty(permissionList)) {
+            /* 获取用户的权限 */
+            List<String> userPermssionList = StpUtil.getPermissionList();
+            boolean checkRet = CollectionUtil.containsAny(permissionList, userPermssionList);
+            if (!checkRet) {
+                log.error("无此权限：{}", requestPath);
+                throw new NotPermissionException(permissionList.toString());
+            }
+        }
+    }
 
     /**
      * 允许跨域
@@ -130,7 +170,6 @@ public class SaTokenConfigure {
         // 获取origin
         String origin = SaHolder.getRequest().getHeader("Origin");
         origin = StrUtil.isEmpty(origin) ? "*" : origin;
-
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
@@ -140,7 +179,7 @@ public class SaTokenConfigure {
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
-                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type")
+                .setHeader("Access-Control-Allow-Headers", "Authorization,X-Custom-Header,accept, content-type,Systemtag")
                 // 允许将详情请求暴露给页面
                 .setHeader("Access-Control-Allow-Credentials", "true");
     }

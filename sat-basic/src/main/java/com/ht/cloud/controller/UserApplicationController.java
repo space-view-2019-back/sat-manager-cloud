@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -72,6 +74,7 @@ public class UserApplicationController {
      * @return
      */
     @PostMapping("/addApplyPermission")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> addApplyPermission(@Valid @RequestBody AddApplyPermissionDTO dto, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         Integer count = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
@@ -160,6 +163,7 @@ public class UserApplicationController {
      * @return
      */
     @PostMapping("/queryUserList")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> queryUserApplyPermission(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         query.setUserId(userId);
@@ -175,6 +179,7 @@ public class UserApplicationController {
      * @return
      */
     @PostMapping("/queryUserApplyPermissionList")
+    @SaCheckPermission(value = "userManagement:display")
     public CommonResponse<?> queryUserApplyPermissionList(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
         return CommonResponse.success(permissionApplicationService.queryUserApplyPermission(query));
     }
@@ -183,6 +188,7 @@ public class UserApplicationController {
      * 同意申请
      */
     @PostMapping("/applyPermission")
+    @SaCheckPermission(value = "userManagement:display")
     public CommonResponse<?> applyPermission(@Valid @RequestBody ApplyPermissionDTO query, HttpServletRequest request) {
         BPermissionApplication appData = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, query.getApplyId()).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).one();
         if (ObjectUtil.isEmpty(appData)) {
@@ -274,6 +280,7 @@ public class UserApplicationController {
      * @return
      */
     @PostMapping("/cancelApply")
+    @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> cancelApply(@RequestParam(required = true) Long id, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         BPermissionApplication data = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, id)
@@ -313,6 +320,8 @@ public class UserApplicationController {
 
 
     @PostMapping(value = "/showApplyInfo")
+
+    @SaCheckPermission(value = {"userProfile:display", "userManagement:display"}, mode = SaMode.OR)
     public CommonResponse<?> showApplyInfo(@Valid @RequestBody ShowApplyPermissionDTO applyInfo) {
         BPermissionApplication applyPermission = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, applyInfo.getApplyId()).eq(BPermissionApplication::getApplyType, applyInfo.getApplyType()).one();
         if (ObjectUtil.isEmpty(applyPermission)) {

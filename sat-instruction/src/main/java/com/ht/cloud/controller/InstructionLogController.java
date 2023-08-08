@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.ht.cloud.bo.CommonResponse;
@@ -37,6 +38,7 @@ public class InstructionLogController {
      * @return 指令日志List
      */
     @RequestMapping(value = "/query")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<List<STelemetryPlanInstructionLog>> query(
             @RequestParam("satelliteId") Long satelliteId,
             @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,

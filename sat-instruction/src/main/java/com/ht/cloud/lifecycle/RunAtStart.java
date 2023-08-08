@@ -1,5 +1,6 @@
 package com.ht.cloud.lifecycle;
 
+import cn.hutool.extra.spring.SpringUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.BInstruction;
@@ -17,8 +18,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -44,6 +43,7 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.cacheInstructionIdBInstructionMap();
         this.initSystemUser();
+        SpringUtil.getBean("sat-telemetry");
     }
 
     private void initSystemUser() {

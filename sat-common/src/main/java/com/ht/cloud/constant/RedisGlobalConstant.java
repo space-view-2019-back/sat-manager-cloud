@@ -407,4 +407,14 @@ public class RedisGlobalConstant {
 
     public static String STRING_SMC_BASIC_PARAM_REPORT = "SMC:ASIC:PARAM_REPORT:%s";
 
+    /**
+     * 用户资源列表
+     */
+    public static String HASH_SMC_BASIC_USER_RESOURCE_CODE = "SMC:BASIC:USER_RESOURCE_CODE";
+
+    /**
+     * 系统资源路径
+     */
+    public static String HASH_SMC_BASIC_PERMISSION_RESOURCE = "SMC:BASIC:PERMISSION_RESOURCE";
+
 }

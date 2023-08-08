@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -14,7 +15,6 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.VxeTableVO;
-import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -58,6 +58,7 @@ public class RoleController {
      * 获取角色列表
      */
     @PostMapping(value = "/getRoleListByPage")
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<Page<SRoleTemplate>> getUserListByPage(@RequestBody QueryRoleDTO query) {
         return CommonResponse.success(roleTemplateService.listPage(query));
     }
@@ -68,6 +69,7 @@ public class RoleController {
      * @return
      */
     @PostMapping(value = "/roleSatelliteList")
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<?> roleSatelliteList() {
         List<RRole> allRoleList = rRoleService.getRoleList();
         Set<Long> satIds = allRoleList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet());
@@ -91,6 +93,7 @@ public class RoleController {
      * @return
      */
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<Object> saveOrUpdate(@Valid @RequestBody RoleDTO reqRole) {
         SRoleTemplate updateRole = new SRoleTemplate();
         BeanUtil.copyProperties(reqRole, updateRole);
@@ -104,6 +107,7 @@ public class RoleController {
      * @return
      */
     @RequestMapping(value = "/remove", method = {RequestMethod.POST})
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<Object> remove(@RequestParam(name = "roleId", required = true) Long roleId) {
         SRoleTemplate roleTemplate = roleTemplateService.getById(roleId);
         if (ObjectUtil.isEmpty(roleTemplate)) {
@@ -136,6 +140,7 @@ public class RoleController {
      */
     @PostMapping(value = "/assignParams")
     @Transactional
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<?> assignParams(@Valid @RequestBody RoleAssignDTO assignDTO) {
         if (ObjectUtil.isEmpty(roleTemplateService.getById(assignDTO.getRoleId()))) {
             return CommonResponse.error("角色ID错误");
@@ -238,6 +243,7 @@ public class RoleController {
      * @return
      */
     @PostMapping(value = "/assignResource")
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<?> assignResource(@Valid @RequestBody RoleAssignDTO assignDTO) {
         if (ObjectUtil.isEmpty(roleTemplateService.getById(assignDTO.getRoleId()))) {
             return CommonResponse.error("角色ID错误");
@@ -286,6 +292,7 @@ public class RoleController {
      * @return
      */
     @GetMapping(value = "/getRoleAssignInfo")
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<?> getRoleAssignInfo(Long userId) {
         Map<String, Object> retMap = new HashMap<>();
         boolean isAddUser = true;
@@ -320,6 +327,7 @@ public class RoleController {
     }
 
     @GetMapping(value = "/getAllRole")
+    @SaCheckPermission("roleManagement:display")
     public CommonResponse<?> getAllRole(@RequestParam Long satelliteId) {
         Map<Long, String> retMap =  rRoleService.getRoleList(satelliteId).stream().collect(Collectors.toMap(RRole::getId,RRole::getRoleName));
         return CommonResponse.success(retMap);

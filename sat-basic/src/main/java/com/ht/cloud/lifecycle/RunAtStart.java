@@ -7,6 +7,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.BWorkPlansBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.WeatherController;
+import com.ht.cloud.dto.user.FixResourceCodeDto;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
@@ -85,6 +86,9 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBInstructionGroupService instructionGroupService;
 
+    @Resource
+    private ISMenuResourceService menuResourceService;
+
     @Override
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
@@ -93,6 +97,16 @@ public class RunAtStart implements ApplicationRunner {
         initReportParamIdMap();
         initParamCodeMap();
         refreshWeather();
+        fixResourceCode();
+    }
+
+    private void fixResourceCode() {
+        log.info("修复资源代号=》》》");
+        List<FixResourceCodeDto> resourceCodeDtoList = menuResourceService.getFixResourceCodeList();
+        if (CollectionUtil.isNotEmpty(resourceCodeDtoList)) {
+            menuResourceService.updateResourceCode(resourceCodeDtoList);
+            log.info("修复资源代号=》》》{}条", resourceCodeDtoList.size());
+        }
     }
 
     private void initReportParamIdMap() {

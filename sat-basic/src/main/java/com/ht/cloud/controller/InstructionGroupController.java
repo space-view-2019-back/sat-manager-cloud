@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -15,7 +16,6 @@ import com.ht.cloud.service.IBInstructionGroupService;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
 import com.ht.cloud.utils.StpUtil;
-import com.ht.cloud.vo.SelectVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +48,7 @@ public class InstructionGroupController {
     private ISInstructionUpdateLogService instructionUpdateLogService;
 
     @PostMapping("/saveOrUpdate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsGroupDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now  = LocalDateTime.now();
@@ -83,6 +84,7 @@ public class InstructionGroupController {
      * @return
      */
     @PostMapping("/getList")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> getList(@Param("satelliteId") Long satelliteId) {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode,BInstructionGroup::getName,BInstructionGroup::getId,BInstructionGroup::getDescription).eq(BInstructionGroup::getSatelliteId,satelliteId).orderByAsc(BInstructionGroup::getCode).list();
         instructionGroupList.forEach(item->{
@@ -92,6 +94,7 @@ public class InstructionGroupController {
     }
 
     @PostMapping("/remove")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdate(@Param("groupId") Long groupId) {
         BInstructionGroup instructionGroup = instructionGroupService.getById(groupId);
         if(ObjectUtil.isNull(instructionGroup)){

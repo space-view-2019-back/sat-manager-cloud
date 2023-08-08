@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
@@ -85,6 +86,7 @@ public class DataTransmissionTaskController {
      * @param taskEditVOList 数传任务List
      */
     @PostMapping("/saveBatch")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> saveBatch(@RequestBody List<DataTransmissionTaskEditVO> taskEditVOList) {
         taskEditVOList.forEach(taskEditVO -> {
             CommonResponse<?> response = this.update(taskEditVO);
@@ -101,6 +103,7 @@ public class DataTransmissionTaskController {
      * @param taskEditVO 数传任务
      */
     @PostMapping("/update")
+    @SaCheckPermission(value = "taskManagement:manage")
     @SuppressWarnings(value = "unchecked")
     public CommonResponse<?> update(@RequestBody DataTransmissionTaskEditVO taskEditVO) {
         BDataTransmissionTask task = taskEditVO.getDataTransmissionTask();
@@ -273,6 +276,7 @@ public class DataTransmissionTaskController {
      * @param taskId b_data_transmission_task表id
      */
     @PostMapping("/delete")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> delete(Long taskId) {
         /* 再删除对应的任务指令 */
         boolean isRemoveIns = this.telemetryPlanInstructionService.lambdaUpdate()
@@ -292,6 +296,7 @@ public class DataTransmissionTaskController {
      * @param taskVo 查询条件
      */
     @PostMapping("/listPaging")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<?> listPaging(@RequestBody DataTransmissionTaskEditVO taskVo) {
         /* 参数校验 */
         BDataTransmissionTask task = taskVo.getDataTransmissionTask();
@@ -375,6 +380,7 @@ public class DataTransmissionTaskController {
     }
 
     @RequestMapping("listPageByYjz")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
         SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
@@ -469,6 +475,7 @@ public class DataTransmissionTaskController {
      * @param taskId b_data_transmission_task表id
      */
     @PostMapping("/getVirtualChannelQuality")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<?> getVirtualChannelQuality(Long taskId) {
         List<BDataTransmissionFrameLog> logList = this.dataTransmissionFrameLogService.lambdaQuery()
                 .eq(BDataTransmissionFrameLog::getDataTransmissionTaskId, taskId)

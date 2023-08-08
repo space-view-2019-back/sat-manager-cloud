@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -55,7 +57,9 @@ public class MenuController {
      * @param userId
      * @return
      */
+
     @PostMapping(value = "/getResourceAssignInfo")
+    @SaCheckPermission(value = {"roleManagement:display", "satelliteManagement:display"}, mode = SaMode.OR)
     public CommonResponse<?> getResourceAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
                                                    @RequestParam(name = "roleIds", required = false) List<Long> roleIds,
                                                    @RequestParam(name = "satelliteIds", required = false) List<Long> satelliteIds) {
@@ -159,6 +163,7 @@ public class MenuController {
      * @return
      */
     @PostMapping("/saveOrUpdateCatalogue")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> saveCatalogue(@Valid @RequestBody MenuCatalogueDTO menu) {
         SMenu addMenu = new SMenu();
         BeanUtil.copyProperties(menu, addMenu);
@@ -174,6 +179,7 @@ public class MenuController {
      * @return
      */
     @PostMapping("/saveOrUpdateMenu")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> saveOrUpdateMenu(@Valid @RequestBody MenuDTO menu) {
         SMenu addMenu = new SMenu();
         BeanUtil.copyProperties(menu, addMenu);
@@ -195,6 +201,7 @@ public class MenuController {
      * @return
      */
     @PostMapping("/saveOrUpdateResource")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> saveOrUpdateResource(@Valid @RequestBody MenuResourceDTO menu) {
         SMenuResource addMenu = new SMenuResource();
         BeanUtil.copyProperties(menu, addMenu);
@@ -209,6 +216,7 @@ public class MenuController {
      * @return
      */
     @PostMapping("/removeMenu")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<?> removeMenu(@Valid @RequestBody DeleteMenuDTO menu) {
         if (menu.getType() == 3) {
             menuResourceService.lambdaUpdate().eq(SMenuResource::getId, menu.getId()).remove();
@@ -253,12 +261,14 @@ public class MenuController {
      * @return
      */
     @GetMapping("/getCatalogueList")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SelectVO>> getCatalogueList() {
         return CommonResponse.success(menuService.getCatalogueList());
     }
 
 
     @GetMapping("/getMenuList")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> getMenuList(Boolean status) {
         List<SMenu> menuList = menuService.lambdaQuery().eq(ObjectUtil.isNotEmpty(status), SMenu::getStatus, status).list();
         List<SMenuResource> menuResourceList = menuResourceService.list();
@@ -275,6 +285,7 @@ public class MenuController {
     }
 
     @GetMapping("/getSelectMenuList")
+    @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> getSelectMenuList() {
         List<SMenu> menuList = menuService.lambdaQuery().list();
         Map<Long, List<SMenu>> menuGroupMap = menuList.stream().filter(item -> !MenuUtil.isRootParent(item.getParentId())).collect(Collectors.groupingBy(SMenu::getParentId));

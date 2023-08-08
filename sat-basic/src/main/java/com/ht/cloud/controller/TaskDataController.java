@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
@@ -67,6 +68,7 @@ public class TaskDataController {
      * 查询任务数据列表（分页）
      */
     @PostMapping("/listPaging")
+    @SaCheckPermission(value = "dataManagement:display")
     public CommonResponse<?> listPaging(@RequestBody TaskDataQueryDTO queryDTO) {
         Long satelliteId = queryDTO.getSatelliteId();
         TaskDataTypeEnum taskDataType = queryDTO.getTaskDataType();
@@ -189,6 +191,7 @@ public class TaskDataController {
      * 处理任务数据
      */
     @PostMapping("/handleTaskData")
+    @SaCheckPermission(value = "dataManagement:display")
     public CommonResponse<?> handleTaskData(HttpServletRequest request, @Validated @RequestBody TaskDataHandleTypeDTO handleInfo) {
         List<Object> parentSelect = handleInfo.getSelected();
         if (ObjectUtil.isEmpty(parentSelect)) {
@@ -263,6 +266,7 @@ public class TaskDataController {
      * 获取卫星文件处理类型
      */
     @PostMapping("/getHandleConfig")
+    @SaCheckPermission(value = "dataManagement:display")
     public CommonResponse<?> getHandleConfig(@RequestParam Long satelliteId) {
         BSatellite sat = satelliteService.lambdaQuery().select(BSatellite::getHandleDataConfig).eq(BSatellite::getId, satelliteId).one();
         return CommonResponse.success(sat.getHandleDataConfig());
@@ -270,6 +274,7 @@ public class TaskDataController {
 
 
     @PostMapping("/getHistoryLog")
+    @SaCheckPermission(value = "dataManagement:display")
     public CommonResponse<?> getHistoryLog(@RequestParam Long id) {
         BTaskData taskData = taskDataService.getById(id);
         if (ObjectUtil.isNotEmpty(taskData)) {
@@ -350,6 +355,7 @@ public class TaskDataController {
      * 获取任务文件类型接口
      */
     @PostMapping("/getTaskDataType")
+    @SaCheckPermission(value = "dataManagement:display")
     public CommonResponse<?> getTaskDataType() {
         List<SelectVO> ret = new ArrayList<>();
         for (TaskDataTypeEnum temp : TaskDataTypeEnum.values()) {

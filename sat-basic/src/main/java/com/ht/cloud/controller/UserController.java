@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.session.SaSession;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
@@ -422,23 +424,27 @@ public class UserController {
         UserCacheInfo cacheInfo = userService.getParamCacheInfo(userId, roleIds);
         cacheInfo.getCacheSatelliteMap().forEach((satId,satCache)->{
             String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satId);
-            redisService.set(redisKey,JacksonUtil.toJsonString(satCache));
+            redisService.set(redisKey, JacksonUtil.toJsonString(satCache));
         });
 
-        log.info("获取用户参数权限 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户参数权限 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 获取用户资源 */
         List<SMenuResource> menuResources = userService.getMenuResources(userId);
         user.setMenuResources(menuResources);
 
-        log.info("获取用户资源 耗时 {} ms",timeInterval.intervalMs());
+        /*设置权限参数*/
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_BASIC_USER_RESOURCE_CODE, userId.toString(), menuResources.stream().map(item -> item.getResourceCode()).collect(Collectors.toSet()).stream().collect(Collectors.toList()));
+
+
+        log.info("获取用户资源 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 获取用户菜单 */
         List<SMenu> menus = userService.getMenus(menuResources);
 
-        log.info("获取用户菜单 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户菜单 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 获取用户树 */
@@ -494,6 +500,7 @@ public class UserController {
     /**
      * 注册用户
      */
+    @SaCheckPermission(value = "关闭")
     @PostMapping(value = "/register")
     public CommonResponse<?> register(@Valid @RequestBody RegUserDTO dto) {
         List<SUser> userList = userService.lambdaQuery().eq(SUser::getUsername, dto.getUsername()).or(item -> item.eq(SUser::getMobile, dto.getMobile())).list();
@@ -509,7 +516,9 @@ public class UserController {
         return CommonResponse.success();
     }
 
+
     @PostMapping(value = "/remove")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> remove(@RequestParam("userId") Long userId) {
         SUser user = userService.getById(userId);
         if (ObjectUtil.isEmpty(user)) {
@@ -645,6 +654,7 @@ public class UserController {
     /**
      * 获取所有用户列表
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @PostMapping(value = "/getUserListByPage")
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
         if(CollectionUtil.isEmpty(query.getRoleIds())){
@@ -687,6 +697,7 @@ public class UserController {
     /**
      * 通过手机号获取部门信息
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @GetMapping(value = "/getUserDepartmentInfo")
     public CommonResponse<DepartmentInfoVO> getUserDepartmentInfo(@RequestParam(name = "mobile") String mobile) {
         //通过钉钉API用手机号获取到部门的信息
@@ -696,6 +707,7 @@ public class UserController {
     /**
      * 获取用户来源列表
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @GetMapping(value = "/getUserSourceList")
     public CommonResponse<List<SelectVO>> getUserSourceList() {
         List<SelectVO> ret = new ArrayList<>();
@@ -712,6 +724,7 @@ public class UserController {
      * 创建或更新用户
      */
     @PostMapping(value = "/saveOrUpdate")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> saveOrUpdate(HttpServletRequest request, @Valid @RequestBody UserDTO operUser) {
         /* 判断是否为新建用户 */
         Long userId = operUser.getId();
@@ -744,6 +757,7 @@ public class UserController {
      * 排布任务提醒
      */
     @RequestMapping("/taskRemind")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> taskRemind(@RequestParam Long satId, @RequestParam String satName) {
         SRoleTemplate roleTemplate = roleTemplateService.lambdaQuery().eq(SRoleTemplate::getName, "运管专员").one();
         if (ObjectUtil.isNotEmpty(roleTemplate)) {
@@ -767,6 +781,7 @@ public class UserController {
      * @return
      */
     @RequestMapping("/changeUserStatus")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> changeUserStatus(@Valid @RequestBody UserStatusDTO userDto, HttpServletRequest request) {
         SUser user = userService.getById(userDto.getUserId());
         if (ObjectUtil.isEmpty(user)) {
@@ -814,6 +829,7 @@ public class UserController {
      * @return
      */
     @PostMapping(value = "/assignRoles")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> assignRoles(@RequestBody UseAssignDTO assignInfo) {
         if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
             return CommonResponse.error("用户不存在");
@@ -878,6 +894,7 @@ public class UserController {
      * @return
      */
     @PostMapping(value = "/assignParams")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> assignParams(@RequestBody UseAssignDTO assignInfo) {
         if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
             return CommonResponse.error("用户不存在");
@@ -1011,6 +1028,7 @@ public class UserController {
      * @return
      */
     @PostMapping(value = "/assignResource")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> assignResource(@RequestBody UseAssignDTO assignInfo) {
         if (ObjectUtil.isEmpty(userService.getById(assignInfo.getUserId()))) {
             return CommonResponse.error("用户不存在");
@@ -1109,6 +1127,7 @@ public class UserController {
      *
      */
     @PostMapping(value = "/queryAuthedComParamGroup")
+    @SaCheckPermission(value = "关闭")
     public CommonResponse<?> queryAuthedComParamGroup(HttpServletRequest request, List<Long> satelliteIds) {
         /* 获取用户拥有的参数权限 */
         SUser user = getUserDetail(request).getInfo();
@@ -1257,7 +1276,9 @@ public class UserController {
         return CommonResponse.success(result);
     }
 
+
     @PostMapping(value = "/getUsersByRoleName")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> getUsersByRoleName(Long satelliteId, String roleName) {
         /* 查询角色模板 */
         List<SRoleTemplate> roleTemplates = this.roleTemplateService.lambdaQuery()
@@ -1302,12 +1323,14 @@ public class UserController {
 
 
     @GetMapping(value = "/getAllUser")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> getAllUser(@RequestParam("satelliteId") Long satelliteId) {
         Map<Long, String> retMap =  userService.list().stream().collect(Collectors.toMap(SUser::getId,SUser::getNickname));
         return CommonResponse.success(retMap);
     }
 
     @PostMapping(value = "/getSendDirectlyUser")
+    @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<List<SUser>> getSendDirectlyUser(@RequestParam(required = false) Long satelliteId) {
         return CommonResponse.success(userService.getUserIdsByCode(Arrays.asList("sendDirectly"),satelliteId));
     }
@@ -1318,6 +1341,7 @@ public class UserController {
      * @return
      */
     @PostMapping(value = "/getUserMessage")
+    @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getUserMessage(@Valid @RequestBody QueryUserMessageDTO query) {
         LocalDateTime endTime = LocalDateTime.now(),startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
         query.setStartTime(startTime);

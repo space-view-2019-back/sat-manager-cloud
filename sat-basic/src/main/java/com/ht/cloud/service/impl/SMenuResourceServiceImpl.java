@@ -2,9 +2,9 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SMenuResourceMapper;
+import com.ht.cloud.dto.user.FixResourceCodeDto;
 import com.ht.cloud.entity.SMenuResource;
 import com.ht.cloud.service.ISMenuResourceService;
-import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -38,6 +38,17 @@ public class SMenuResourceServiceImpl extends ServiceImpl<SMenuResourceMapper, S
     @Override
     public List<Long> getResourceId(List<String> codeList) {
         return menuResourceMapper.getResourceId(codeList);
+    }
+
+
+    @Override
+    public List<FixResourceCodeDto> getFixResourceCodeList() {
+        return menuResourceMapper.getFixResourceCodeList();
+    }
+
+    @Override
+    public void updateResourceCode(List<FixResourceCodeDto> resourceCodeDtoList) {
+        menuResourceMapper.updateResourceCode(resourceCodeDtoList);
     }
 
 }

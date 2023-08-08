@@ -1,5 +1,7 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HttpMessage;
@@ -10,14 +12,16 @@ import com.ht.cloud.enums.TaskStatusEnum;
 import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.hy.*;
+import com.ht.cloud.vo.hy.ReqWorkPlanVO;
+import com.ht.cloud.vo.hy.RespEmergencyApplyHeaderVO;
+import com.ht.cloud.vo.hy.RespEmergencyApplyVO;
+import com.ht.cloud.vo.hy.ResultWorkPlanVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -48,6 +52,7 @@ public class ProviderController {
      * 获取satellite
      */
     @RequestMapping("/list")
+    @SaCheckPermission(value = {"stationManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<List<BProvider>> listStationsByCondition() {
         SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());

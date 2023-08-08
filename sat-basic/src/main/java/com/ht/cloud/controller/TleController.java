@@ -2,12 +2,13 @@ package com.ht.cloud.controller;
 
 import cesiumlanguagewriter.CesiumOutputStream;
 import cesiumlanguagewriter.CesiumStreamWriter;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.util.ArrayUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BSatelliteOrbital;
 import com.ht.cloud.entity.BTle;
 import com.ht.cloud.service.IBSatelliteOrbitalService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -66,6 +67,7 @@ public class TleController {
      * @return 两行数数据
      */
     @RequestMapping(value = "/getRecentBySatelliteId")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<List<BTle>> getRecentBySatelliteId(Long satelliteId, String timeStr, Integer count) {
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         LocalDateTime time = LocalDateTime.parse(timeStr, df);
@@ -80,6 +82,7 @@ public class TleController {
      * @return 执行结果
      */
     @RequestMapping(value = "/saveOrUpdate")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<String> save(@RequestBody BTle tle) {
         Long id = tle.getId();
         if (null == id) {
@@ -98,6 +101,7 @@ public class TleController {
      * @return 删除两行数结果
      */
     @RequestMapping(value = "/delete")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<String> delete(Long id) {
         tleService.removeById(id);
         return CommonResponse.success("删除id为" + id + "的数据成功");
@@ -109,6 +113,7 @@ public class TleController {
      * @param queryCondition 查询条件
      */
     @RequestMapping("/queryListByPaging")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<IPage<BTle>> queryListByPaging(String queryCondition) {
         QueryBtleConditionVO query = JacksonUtil.parseObject(queryCondition, QueryBtleConditionVO.class);
         Page<BTle> page = query.getPage();
@@ -120,6 +125,7 @@ public class TleController {
      * 根据卫星id生成CZML
      */
     @RequestMapping(value = "/getCzmlByCondition")
+    @SaCheckPermission(value = {"dashboard:display", "screen:screen"}, mode = SaMode.OR)
     public String getCzmlByCondition(Long[] satelliteIds) {
         /* 获取所有卫星的TLE */
         List<BTle> tleList = new ArrayList<>();
@@ -209,18 +215,4 @@ public class TleController {
         return stringWriter.toString();
     }
 
-    /**
-     * 航天器精轨瞬时根数接收接口
-     */
-    @RequestMapping("/satelliteOribital")
-    public CommonResponse satelliteOribital(String satelliteOrbital) {
-        BSatelliteOrbital satelliteOrbital1 = JacksonUtil.parseObject(satelliteOrbital, BSatelliteOrbital.class);
-        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCatalogNumber, satelliteOrbital1.getSatelliteCatlogNum()).one();
-        if (null == satellite) {
-            return CommonResponse.validateError("卫星两行根数代号错误");
-        }
-        satelliteOrbital1.setSatelliteId(satellite.getId());
-        satelliteOrbitalService.save(satelliteOrbital1);
-        return CommonResponse.success();
-    }
 }

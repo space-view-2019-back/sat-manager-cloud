@@ -1,13 +1,13 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.bo.TelemetryReceiveBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.NettyOperEnum;
@@ -25,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -55,6 +54,7 @@ public class TcpServiceController {
      * @return
      */
     @RequestMapping(value = "/list", method = RequestMethod.POST)
+    @SaCheckPermission(value = {"layout:TcpControl", "satelliteManagement:display", "instructionSend:display"}, mode = SaMode.OR)
     public CommonResponse<Object> list(@RequestParam(value = "satelliteId",required = false) List<Long> satelliteId, Long providerId, Boolean isDisable) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
@@ -85,8 +85,9 @@ public class TcpServiceController {
         Collections.sort(tcpList,Comparator.comparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::getIsDisable));
         return CommonResponse.success(tcpList);
     }
-    
+
     @RequestMapping(value = "/saveOrUpdate", method = RequestMethod.POST)
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> saveOrUpdate(@RequestBody BProviderTcp data) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         if (data.getIsServer()) {
@@ -120,6 +121,7 @@ public class TcpServiceController {
     }
 
     @RequestMapping(value = "/dataReceive", method = RequestMethod.POST)
+    @SaCheckPermission(value = "layout:TcpControl")
     public CommonResponse<Object> dataReceive(@RequestParam Long tcpId,@RequestParam Boolean isReceive) {
         BProviderTcp dbData =   providerTcpService.getById(tcpId);
         if(ObjectUtil.isEmpty(dbData)) {
@@ -147,8 +149,9 @@ public class TcpServiceController {
         return CommonResponse.success();
     }
 
-    
+
     @RequestMapping(value = "/remove", method = RequestMethod.POST)
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> remove(@RequestBody BProviderTcp data) {
         //添加
         if(ObjectUtil.isEmpty(data.getId())) {
@@ -171,6 +174,7 @@ public class TcpServiceController {
      * @return
      */
     @RequestMapping(value = "/operation", method = RequestMethod.POST)
+    @SaCheckPermission(value = "layout:TcpControl")
     public CommonResponse<Object> operation(Long serviceId,Integer function) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         BProviderTcp queryTcp = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
@@ -289,6 +293,7 @@ public class TcpServiceController {
      * @return 执行结果 CommonResponse
      */
     @RequestMapping(value = "/sendInstruction", method = RequestMethod.POST)
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionDataMessage data) {
         BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION);
         String errorMsg = "未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId();
@@ -314,6 +319,7 @@ public class TcpServiceController {
      * @return 执行结果 CommonResponse
      */
     @RequestMapping(value = "/reconnectServer", method = RequestMethod.POST)
+    @SaCheckPermission(value = "layout:TcpControl")
     public CommonResponse<Boolean> reconnectServer(@RequestBody InstructionDataMessage data) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION);
@@ -332,36 +338,26 @@ public class TcpServiceController {
         clientInfo.reconnect();
         return CommonResponse.success();
     }
-    
+
     /**
      * TCP 断线重连
      *
      * @return 执行结果 CommonResponse
      */
-    @RequestMapping(value = "/test",  method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Boolean> testData(Long pId,Long sId,String data) {
+    @RequestMapping(value = "/test", method = {RequestMethod.POST, RequestMethod.GET})
+    @SaCheckPermission(value = "内部使用")
+    public CommonResponse<Boolean> testData(Long pId, Long sId, String data) {
 //        pId = 2L;
 //        sId = 9L;
 //        data="1ACFFC1DB44711B68AB103B733C05D0A34C310000C4AD9570992899D7F579728E2775CD7048749D709D709D889BD0D5702D149D709D7093F05C709AF99D3D84309E2565709D5623009D709D709D709D709C719C81698169816C01EA7F6D722D709C7CBDB0992059C87BC9728E27766D72E8749D709D709D889BD0D5702D149D709D7093F050609AF99D3D84309EC6C5709D5623009D709D709D709D709D709C81698169816C01EA7F6D722D709DDE8D109B498D986D709D709D709D709D709D709D709D7095C1FD776D709D50BD709D50AD30CD38DD384D23ED38FD38CD387D38DD231D14ED15DE4208B07C138FD59D809D70ED82CD20F528FD65C8168DB09D40AD409B209D709D76F568FD7C0D70962A93009E7C93709C3E8D109562CD709D709D709D70AD70B28FE0A145709D709D709D709D409D5F6202542947B1BC137B009D6F64109D409D709D7978975F90AA3F60308D309D709D709D709D77DA37DF709D709D712D719D6092C8EC85C5D95C01AAC4306B406393C96B54FF191C61CDA11D3F9281BDE2ADC285D1AFF02EE83C6E1D6ED3C04D9C7A409D71BD769BF0DDDC19709B49AD99BC3A5448CD709D709D709D709D709D7095C1FD776D709D50BD709D50AD30CD38AD385D23BD38ED38CD384D38AD23DD12FD138F920911AC138FD37D709D70EC72CD10F528FD65C8168DB09D40AD409B209D709D76F568FD727D3";
-        BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(pId,sId,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+        BProviderTcp tcpInfo = providerTcpService.getProviderTcp(pId, sId, ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
         NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo);
         BSatellite satellite = tcpInfo.getTempSatellite();
-        log.info("generateTelemetryDemoData ==>> {}",clientInfo.getProviderFactory().generateTelemetryDemoData(data,satellite));
-        log.info("generateAckData ==>> {}",clientInfo.getProviderFactory().generateAckData(satellite));
-        log.info("generateHeartBeatData ==>> {}",clientInfo.getProviderFactory().generateHeartBeatData(satellite));
+        log.info("generateTelemetryDemoData ==>> {}", clientInfo.getProviderFactory().generateTelemetryDemoData(data, satellite));
+        log.info("generateAckData ==>> {}", clientInfo.getProviderFactory().generateAckData(satellite));
+        log.info("generateHeartBeatData ==>> {}", clientInfo.getProviderFactory().generateHeartBeatData(satellite));
         return CommonResponse.success();
     }
 
-
-    /**
-     * TCP 断线重连
-     *
-     * @return 执行结果 CommonResponse
-     */
-    @RequestMapping(value = "/testMq",  method = {RequestMethod.POST,RequestMethod.GET})
-    public CommonResponse<Boolean> testMq() {
-        rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG, LocalDateTimeUtil.formatNormal(LocalDateTime.now()));
-        return CommonResponse.success();
-    }
 
 }

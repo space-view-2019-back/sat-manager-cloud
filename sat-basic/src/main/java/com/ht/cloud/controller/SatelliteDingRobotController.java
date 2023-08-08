@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -36,6 +37,7 @@ public class SatelliteDingRobotController {
      * @param satelliteId 卫星ID
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @ResponseBody
     @RequestMapping(value = "/listRelation", method = {RequestMethod.POST, RequestMethod.GET})
     public CommonResponse<Object> list(@RequestParam Long satelliteId) {
@@ -51,6 +53,7 @@ public class SatelliteDingRobotController {
      *
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @ResponseBody
     @RequestMapping(value = "/remove", method = {RequestMethod.POST, RequestMethod.GET})
     public CommonResponse<Object> addRelation(Long rRobotId) {

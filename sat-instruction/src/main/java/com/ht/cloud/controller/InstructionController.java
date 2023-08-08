@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -85,6 +86,7 @@ public class InstructionController {
      * 获取指令发送队列
      */
     @RequestMapping(value = "/getInsList")
+    @SaCheckPermission(value = "instructionSend:display")
     public CommonResponse<Object> getInsList(@RequestParam Long telemetryPlanId) {
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
@@ -152,6 +154,7 @@ public class InstructionController {
      * 暂停指令发送
      */
     @RequestMapping(value = "/suspendInsSending")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
         return suspendInsSending(telemetryPlanId, user);
@@ -195,6 +198,7 @@ public class InstructionController {
     }
 
     @RequestMapping(value = "/skipJudge")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> skipJudge(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
@@ -219,6 +223,7 @@ public class InstructionController {
      * 指令发送继续
      */
     @RequestMapping(value = "/resumeInsSending")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> resumeInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
         return resumeInsSending(telemetryPlanId, user);
@@ -279,6 +284,7 @@ public class InstructionController {
      * 指令发送中止
      */
     @RequestMapping(value = "/stopInsSending")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> stopInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
@@ -303,6 +309,7 @@ public class InstructionController {
     }
 
     @RequestMapping(value = "/operIns")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> operIns(@RequestBody InstructionDataMessage message) {
         // 获取对应线程
         InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(message.getTelemetryPlanId());
@@ -380,6 +387,7 @@ public class InstructionController {
      * 移除指令队列中的指令
      */
     @RequestMapping(value = "/removeIns")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> removeIns(@RequestParam("telemetryPlanId") Long telemetryPlanId, @RequestParam("insId") Long insId) {
         /* 校验当前卫星过境圈次 */
         CommonResponse<Object> valRet = validateTelemetryPlanId(telemetryPlanId);
@@ -413,6 +421,7 @@ public class InstructionController {
      * 显示指令ID包装内容
      */
     @RequestMapping(value = "/showInsContent")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> showInsContent(@RequestParam("insIds") List<Long> insIds) {
         if (null == insIds || insIds.isEmpty()) {
             return CommonResponse.error("ID集合不能为空");
@@ -459,6 +468,7 @@ public class InstructionController {
      * @param request httpRequest
      */
     @RequestMapping(value = "/insertIns")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> insertIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
             , @RequestParam("insertType") Integer insertType
             , @RequestParam("insList") String insList
@@ -592,6 +602,7 @@ public class InstructionController {
      * @return 返回key-指令类型 value-指令List的Map
      */
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
+    @SaCheckPermission(value = "instructionSend:display")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, satelliteId).orderByDesc(BInstructionGroup::getCode).list();
         CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
@@ -624,6 +635,7 @@ public class InstructionController {
      * @return 包装好的指令内容
      */
     @RequestMapping(value = "/generateInstruction")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<String> generateInstruction(Long satelliteId, String content, Integer insType) {
         String insInfo = instructionService.generateInstruction(satelliteId, content, insType);
         if (StringUtils.isEmpty(insInfo)) {
@@ -654,6 +666,7 @@ public class InstructionController {
      * 插入指令
      */
     @RequestMapping(value = "/insertBlindIns")
+    @SaCheckPermission(value = "instructionSend:sendDirectly")
     public CommonResponse<Object> insertBlindIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
             , @RequestParam("insId") Long insId, Long stationId, Long satelliteId) {
         String redisKey = "blindAddTelemetryPlanIns" + telemetryPlanId;
@@ -843,6 +856,7 @@ public class InstructionController {
      * 插入指令
      */
     @RequestMapping(value = "/insertBlindBlockIns")
+    @SaCheckPermission(value = "instructionSend:sendDirectly")
     public CommonResponse<Object> insertBlindBlockIns(HttpServletRequest request, @RequestParam("telemetryPlanId") Long telemetryPlanId
             , @RequestParam("insInfo") String insInfo, Long stationId, Long satelliteId) {
         String redisKey = "blindAddTelemetryPlanIns" + telemetryPlanId;
@@ -1018,29 +1032,8 @@ public class InstructionController {
         return CommonResponse.success(telemetryPlan);
     }
 
-    @RequestMapping(value = "/test")
-    public CommonResponse<Object> test() {
-        List<String> ids = Arrays.asList("100114,100107,100115,100116,100117,100118,100119,1000401,1000402,1000403,100101,100102,100103,100104,100105,100106,100108,100109,100110,100111,100112,100113,1000404,1000405,1000406,1000407,1000408,1000409,1000410,1000411,1000412,1000413,1000414,1000415,1000416,1000417,1000418".split(","));
-        List<Long> idList = new ArrayList<>();
-        for (String string : ids) {
-            idList.add(Long.valueOf(string));
-        }
-        List<RTelemetryPlanInstruction> lists = telemetryPlanInstructionService.lambdaQuery().in(RTelemetryPlanInstruction::getId, idList).list();
-        for (RTelemetryPlanInstruction rTelemetryPlanInstruction : lists) {
-            BInstruction ins = instructionService.lambdaQuery().eq(BInstruction::getId, rTelemetryPlanInstruction.getInstructionId()).one();
-            CommonResponse<String> generateRet = generateInstruction(ins.getSatelliteId(), ins.getContent(), rTelemetryPlanInstruction.getInstructionType().getType());
-            if (generateRet.isStatus()) {
-                String conct = generateRet.getInfo();
-                telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getContent, ins.getContent())
-                        .set(RTelemetryPlanInstruction::getContentBlock, conct)
-                        .eq(RTelemetryPlanInstruction::getId, rTelemetryPlanInstruction.getId())
-                        .update();
-            }
-        }
-        return CommonResponse.error("当前卫星已经出境！！");
-    }
-
     @RequestMapping(value = "/check")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> check(Long satelliteId) {
         BSatellite satellite = satelliteService.getById(satelliteId);
         checkStart(satellite, InstructionStageTypeEnum.COMMON_BEFOR_JUDGE, InstructionTypeEnum.INDIRECT_INSTRUCTION);
@@ -1114,47 +1107,22 @@ public class InstructionController {
      * 获取卫星间接指令
      */
     @RequestMapping(value = "/getIndirectInstruction")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> getIndirectInstruction(Long satelliteId) {
         List<BInstruction> indirectInstructions = this.instructionService.lambdaQuery()
                 .eq(BInstruction::getSatelliteId, satelliteId)
                 .eq(BInstruction::getType, 2)
                 .eq(BInstruction::getIsDisable, false)
                 .list();
-
         return CommonResponse.success(indirectInstructions);
     }
 
-    /**
-     * 添加指令到系统
-     */
-    @RequestMapping(value = "/addInstruction")
-    public CommonResponse<?> addInstruction(@RequestBody BInstruction instruction) {
-        this.instructionService.save(instruction);
-        return CommonResponse.success();
-    }
-
-    /**
-     * 删除系统中指令
-     */
-    @RequestMapping(value = "/removeInstruction")
-    public CommonResponse<?> removeInstruction(Long id) {
-        this.instructionService.removeById(id);
-        return CommonResponse.success();
-    }
-
-    /**
-     * 禁用系统中指令
-     */
-    @RequestMapping(value = "/disableInstruction")
-    public CommonResponse<?> disableInstruction(Long id) {
-//        this.instructionService.lambdaUpdate().eq(BInstruction::getId, id).set(BInstruction::getIsDisable, true).update();
-        return CommonResponse.success();
-    }
 
     /**
      * 接收软件上注指令excel
      */
     @RequestMapping(value = "/handleUploadInstructionExcel")
+    @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<?> handleUploadInstructionExcel(@RequestParam MultipartFile file,
                                                           @RequestParam Long satelliteId,
                                                           @RequestParam String category,
@@ -1267,6 +1235,7 @@ public class InstructionController {
      * 插入指令-数传
      */
     @RequestMapping(value = "/insertInsByDataTrans")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> insertInsByDataTrans(@RequestParam("satelliteId") Long satelliteId
             , @RequestParam("insertType") Integer insertType
             , @RequestParam("insList") String insList) {
@@ -1316,6 +1285,7 @@ public class InstructionController {
      * @param data        "遥控注入数据"中的数据域（十六进制）
      */
     @RequestMapping(value = "/generateInstructionBlock")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<?> generateInstructionBlock(Long satelliteId, String channel, String data) {
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         String instructionBlock = instructionFactory.getBaseInstruction().generateInstructionBlock(channel, data);

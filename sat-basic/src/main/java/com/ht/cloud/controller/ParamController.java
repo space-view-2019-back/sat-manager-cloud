@@ -1,11 +1,12 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.param.*;
@@ -93,6 +94,7 @@ public class ParamController {
      * @return
      */
 
+    @SaCheckPermission(value = {"userManagement:display", "roleManagement:display"}, mode = SaMode.OR)
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<?> getParamAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
                                                 @RequestParam(name = "roleIds", required = false) List<Long> roleIds,
@@ -247,6 +249,7 @@ public class ParamController {
      * 参数统计
      */
     @RequestMapping("/getParamTotal")
+    @SaCheckPermission(value = "screen:screen")
     public CommonResponse<ParamTotalVo> getParamTotal() {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getStatus,BSatellite::isError,BSatellite::getConstellationId,BSatellite::getCnName,BSatellite::getLabelName,BSatellite::getLaunchTime,BSatellite::getAvatar,BSatellite::getRetireTime)
@@ -261,6 +264,7 @@ public class ParamController {
      * 获取周期统计下拉框
      */
     @PostMapping("/getCycleTotalSelect")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<List<SelectVO>> getCycleTotalSelect( @RequestParam("satelliteId") Long satelliteId,
                                                          @RequestParam("startTime") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
                                                          @RequestParam("endTime")  @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
@@ -285,6 +289,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/queryReportDetail")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<List<List<ReportTotalDetailBO>>> queryReportDetail(@Valid @RequestBody ReportQueryBO queryBO) {
         String queryMd5 =  MD5Utils.toMD5(JacksonUtil.toJsonString(queryBO.toString()));
         if(redisService.hasKey(queryMd5)){
@@ -328,6 +333,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/showReportDetail")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<List<List<ReportTotalDetailBO>>> showReportDetail(@RequestParam Long reportId) {
         BParamReport bParamReport = paramReportService.lambdaQuery().select(BParamReport::getReportContent).eq(BParamReport::getId,reportId).last(SystemGlobalConstant.LAST_ONE).one();
         if(ObjectUtil.isNull(bParamReport)){
@@ -343,6 +349,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/showConditionDetail")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<ReportQueryBO> showConditionDetail(@RequestParam Long conditionId,@RequestParam Long satelliteId) {
         BParamCondition paramCondition = paramConditionService.lambdaQuery().select(BParamCondition::getConditionContent,BParamCondition::getConditionType,BParamCondition::getSatelliteId).eq(BParamCondition::getId,conditionId).last(SystemGlobalConstant.LAST_ONE).one();
         if(ObjectUtil.isNull(paramCondition)){
@@ -411,6 +418,7 @@ public class ParamController {
      *校验内容查询条件是否切换
      */
     @PostMapping("/checkUpdateReport")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<Boolean> checkSaveReport(@Valid @RequestBody ValidReportTotalBO totalBO) {
         String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo().toString()),jsonMd5=MD5Utils.toMD5(queryJson);
         /* 避免参数修改 */
@@ -428,6 +436,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/updateReport")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<?> updateReport(@Valid @RequestBody SaveReportTotalBO totalBO) {
         SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         /* 二次权限判断 */
@@ -455,6 +464,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/saveOrUpdateReport")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<?> saveOrUpdateReport(@Valid @RequestBody ReportTotalBO totalBO) {
         String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo())
                 ,jsonMd5=MD5Utils.toMD5(queryJson),
@@ -516,6 +526,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/saveOrUpdateCondition")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<?> saveOrUpdatCondition(@Valid @RequestBody ReportConditionBO totalBO) {
         totalBO.getQueryInfo().setSatelliteId(totalBO.getSatelliteId());
         String queryJson = JacksonUtil.toJsonString(totalBO.getQueryInfo());
@@ -562,12 +573,14 @@ public class ParamController {
     }
 
     @GetMapping("/getConditionList")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<List<BParamCondition>> getConditionList(@RequestParam Long satelliteId) {
         SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         return CommonResponse.success(paramConditionService.getParamConditionList(null,satelliteId,loginUser));
     }
 
     @GetMapping("/getReportList")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<List<BParamReport>> getReportList(@RequestParam Long satelliteId) {
         SUser loginUser = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         return CommonResponse.success(paramReportService.getParamReportList(null,satelliteId,loginUser));
@@ -579,6 +592,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/removeParamCondition")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<?> removeParamCondition(@RequestParam Long conditionId) {
         paramConditionService.removeById(conditionId);
         paramConditionPermissionService.lambdaUpdate().eq(RParamConditionPermission::getParamConditionId,conditionId).remove();
@@ -591,6 +605,7 @@ public class ParamController {
      * @return
      */
     @PostMapping("/removeParamReport")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<?> removeParamReport(@RequestParam Long reportId) {
         paramReportService.removeById(reportId);
         paramReportPermissionService.lambdaUpdate().eq(RParamReportPermission::getParamReportId,reportId).remove();
@@ -603,6 +618,7 @@ public class ParamController {
      * @return
      */
     @RequestMapping("/joinParam")
+    @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<ParamJoinParamVO> joinParam(@Valid @RequestBody ParamJoinParamDTO query) {
         if(ObjectUtil.isNull(query.getEndTime())){
             query.setEndTime(LocalDateTime.now());

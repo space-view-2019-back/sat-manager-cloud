@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.bo.CommonResponse;
@@ -39,6 +40,7 @@ public class TelemetryPlanInstructionController {
      */
     @ResponseBody
     @RequestMapping("/getInstructionsByPlanId")
+    @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<List<RTelemetryPlanInstruction>> getInstructionsByPlanId(Long planId) {
         List<RTelemetryPlanInstruction> list = planInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTelemetryPlanId, planId)
@@ -51,6 +53,7 @@ public class TelemetryPlanInstructionController {
      */
     @ResponseBody
     @RequestMapping("/saveInstructionsBatch")
+    @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> saveInstructionsBatch(HttpServletRequest request, Long planId, String instructionsJson) {
         if (planId == null) {
             return CommonResponse.validateError("指令所绑定圈次ID为空！");

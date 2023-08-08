@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.SatelliteStationBO;
@@ -46,6 +47,7 @@ public class SatelliteStationController {
      * @param rSatelliteStation
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST})
     public CommonResponse saveOrUpdate(@RequestBody RSatelliteStation rSatelliteStation, HttpServletRequest request) {
@@ -76,6 +78,7 @@ public class SatelliteStationController {
      * @param satelliteStation
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/deleteSatelliteStation")
     public CommonResponse<String> deleteSatelliteStation(String satelliteStation, HttpServletRequest request) {
         RSatelliteStation satelliteStation1 = JacksonUtil.parseObject(satelliteStation, RSatelliteStation.class);
@@ -110,6 +113,7 @@ public class SatelliteStationController {
      * @param satelliteId
      * @return
      */
+    @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/querySatelliteStation")
     public CommonResponse<Map<Long, List<SatelliteStationBO>>> querySatelliteStation(Long satelliteId) {
         List<SatelliteStationBO> list = satelliteStationService.getInfoBySatId(satelliteId);
@@ -124,6 +128,7 @@ public class SatelliteStationController {
      * @param satelliteId 卫星id
      * @param functions   地面站需要拥有的功能，例如：测控、数传、测控|数传
      */
+    //!!!!!!!!!!!!!!!!!!!
     @RequestMapping("/getStationBySatelliteIdAndFunction")
     public CommonResponse<List<BStation>> getStationBySatelliteIdAndFunction(Long satelliteId, String functions) {
         /* 获取卫星有权限的地面站id */

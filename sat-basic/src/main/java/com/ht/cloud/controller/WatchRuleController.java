@@ -1,14 +1,11 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.dto.rule.SaveJudeRuleConfigDTO;
 import com.ht.cloud.enums.ParamJudgeTypeEnum;
 import com.ht.cloud.service.IBWatchRuleService;
-import com.ht.cloud.service.ISUserService;
 import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.vo.rule.RuleCaclExpVo;
 import com.ht.cloud.vo.rule.RuleTypeVo;
@@ -22,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -36,7 +32,7 @@ public class WatchRuleController {
     @Autowired
     private IBWatchRuleService watchRuleService;
 
-
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/ruleTypeList")
     public CommonResponse<?> ruleTypeList() {
         List<RuleTypeVo> ret = new ArrayList<>();
@@ -46,6 +42,7 @@ public class WatchRuleController {
         return CommonResponse.success(ret.stream().collect(Collectors.groupingBy(RuleTypeVo::getType)));
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/translateExp")
     public CommonResponse<String> translateExp(String exp) {
         try{
@@ -56,6 +53,7 @@ public class WatchRuleController {
         return CommonResponse.error("JSON解析错误");
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/transToExp")
     public CommonResponse<String> transToExp(@Valid @RequestBody RuleCaclExpVo expVo) {
         try{
@@ -66,6 +64,7 @@ public class WatchRuleController {
         return CommonResponse.error("JSON解析错误");
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/analysisExp")
     public CommonResponse<RuleCaclExpVo> analysisExp(@RequestParam String exp ,@RequestParam Long satelliteId) {
         try{
@@ -76,6 +75,7 @@ public class WatchRuleController {
         return CommonResponse.error("解析错误");
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/saveOrUpdateList")
     public CommonResponse<?> saveOrUpdateList(HttpServletRequest request, @Valid @RequestBody List<SaveJudeRuleConfigDTO> saveList) {
         try{
@@ -86,16 +86,19 @@ public class WatchRuleController {
         }
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/queryList")
     public CommonResponse<?> queryList(@Valid @RequestBody QueryJudeRuleDTO query) {
         return CommonResponse.success(watchRuleService.queryList(query));
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/remove")
     public CommonResponse<?> remove(@RequestParam List<Long> removeIds) {
         return watchRuleService.removeEty(removeIds);
     }
 
+    @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/showErrorInfo")
     public CommonResponse<?> showErrorInfo(@RequestParam Long errorId) {
         return watchRuleService.showErrorInfo(errorId);

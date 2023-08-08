@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -55,6 +56,7 @@ public class DingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/list", method = {RequestMethod.POST, RequestMethod.GET})
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<IPage<BDingTalkRobot>> list(String condition, String page) {
         Page<BDingTalkRobot> pageInfo = JacksonUtil.parseObject(page, Page.class);
         LambdaQueryWrapper<BDingTalkRobot> queryWrapper = Wrappers.lambdaQuery();
@@ -72,6 +74,7 @@ public class DingRobotController {
 
     @ResponseBody
     @RequestMapping(value = "/msgTypeList", method = {RequestMethod.POST, RequestMethod.GET})
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> msgTypeList() {
         List<DingTalkMessageTypeVO> list = new ArrayList<>();
         for (DingTalkLogEnum enums : DingTalkLogEnum.values()) {
@@ -87,6 +90,7 @@ public class DingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/saveOrUpdate", method = {RequestMethod.POST, RequestMethod.GET})
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> saveOrUpdate(@RequestParam String condition) {
         BDingTalkRobot data = JacksonUtil.parseObject(condition, BDingTalkRobot.class);
         if (ObjectUtils.isEmpty(data.getSatelliteId())) {
@@ -165,6 +169,7 @@ public class DingRobotController {
      */
     @ResponseBody
     @RequestMapping(value = "/remove", method = {RequestMethod.POST, RequestMethod.GET})
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> remove(@RequestParam Long rRobotId) {
         if (ObjectUtils.isEmpty(rRobotId)) {
             return CommonResponse.validateError("id不能为空!");

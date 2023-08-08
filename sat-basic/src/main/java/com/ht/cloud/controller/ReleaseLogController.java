@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
@@ -27,11 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -59,6 +57,7 @@ public class ReleaseLogController {
 
 
     @RequestMapping(value = "/saveOrUpdate")
+    @SaCheckPermission(value = "editionPublish:manage")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody ReleaseLogDTO dto) {
         SReleaseLog log = new SReleaseLog();
         if(ObjectUtil.isNotEmpty(dto.getId())){
@@ -80,6 +79,7 @@ public class ReleaseLogController {
 
 
     @RequestMapping(value = "/listPage")
+    @SaCheckPermission(value = "editionPublish:display")
     public CommonResponse<?> listPage( @RequestBody QueryReleaseLogDTO dto) {
         dto.setContent(StrUtil.isBlank(dto.getContent())?null:dto.getContent());
         dto.setTitle(StrUtil.isBlank(dto.getTitle())?null:dto.getTitle());
@@ -87,12 +87,14 @@ public class ReleaseLogController {
     }
 
     @RequestMapping(value = "/remove")
+    @SaCheckPermission(value = "editionPublish:manage")
     public CommonResponse<?> remove( @RequestParam("id") Long id) {
         releaseLogService.removeById(id);
         return CommonResponse.success();
     }
 
     @RequestMapping(value = "/push")
+    @SaCheckPermission(value = "editionPublish:manage")
     public CommonResponse<?> push(@RequestParam("id") Long id) {
         SReleaseLog log =  releaseLogService.getById(id);
         if(ObjectUtil.isEmpty(log)){

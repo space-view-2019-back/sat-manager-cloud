@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.IdUtil;
@@ -66,6 +67,7 @@ public class ParamRuleController {
      * @param bParamRule 规则实体
      */
     @RequestMapping("saveOrUpdateParamRule")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> saveOrUpdateParamRule(@RequestBody BParamRule bParamRule) {
         BParamRule dbRule = null;
         if (ObjectUtil.isNotEmpty(bParamRule.getId())) {
@@ -232,6 +234,7 @@ public class ParamRuleController {
      * 查询所有参数判读规则
      */
     @RequestMapping("queryAllRule")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> queryAllRule(Long satelliteId) {
         return queryParamRuleByCondition(satelliteId, null, null, null, null);
     }
@@ -240,6 +243,7 @@ public class ParamRuleController {
      * 删除判读规则
      */
     @RequestMapping("/deleteParamRule")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<String> deleteParamRule(Long[] ids) {
         if (ArrayUtil.isEmpty(ids)) {
             return CommonResponse.error("参数错误");
@@ -283,6 +287,7 @@ public class ParamRuleController {
      * 根据条件查询参数判读规则
      */
     @RequestMapping("/queryParamRuleByCondition")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> queryParamRuleByCondition(Long satelliteId,
                                                        @RequestParam(value = "name", required = false) String name,
                                                        @RequestParam(value = "code", required = false) String code,
@@ -354,6 +359,7 @@ public class ParamRuleController {
      * @return paramRuleList  返回参数对应的判读规则list
      */
     @RequestMapping("/queryRuleByParamId")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<List<BParamRule>> queryRuleByParamId(Long paramId) {
         List<BParamRule> paramRuleList = paramRuleService.lambdaQuery().eq(BParamRule::getParamId, paramId).list();
         return CommonResponse.success(paramRuleList);
@@ -363,6 +369,7 @@ public class ParamRuleController {
      * 刷新参数判读规则缓存
      */
     @RequestMapping("/resetParamRuleCache")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> resetParamRuleCache() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             //刷新参数判读规则缓存
@@ -380,6 +387,7 @@ public class ParamRuleController {
      * 根据id查询判读规则
      */
     @RequestMapping("/queryParamRuleByIds")
+    @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<List<BParamRule>> queryParamRuleByIds(Long[] ids) {
         List<BParamRule> paramRules = paramRuleService.lambdaQuery().in(BParamRule::getId, Arrays.asList(ids)).list();
         return CommonResponse.success(paramRules);
@@ -419,6 +427,7 @@ public class ParamRuleController {
      * @return paramRules
      */
     @RequestMapping("/subscribedParamRule")
+    @SaCheckPermission(value = "未知待复核")
     public CommonResponse<?> subscribedParamRule(Long[] paramIds, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);

@@ -1,6 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.dto.user.FixResourceCodeDto;
 import com.ht.cloud.entity.SMenuResource;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -44,4 +45,8 @@ public interface SMenuResourceMapper extends BaseMapper<SMenuResource> {
             " #{code}" +
             "</foreach></script>")
     List<Long> getResourceId(@Param("codeList") List<String> codeList);
+
+    List<FixResourceCodeDto> getFixResourceCodeList();
+
+    void updateResourceCode(@Param("dataList") List<FixResourceCodeDto> resourceCodeDtoList);
 }

@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.lifecycle.RunAtStart;
 import com.ht.cloud.utils.CacheService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RefreshScope
 public class ParamRuleController {
     @RequestMapping(value = "/resetCache")
+    @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> resetCache() {
         /* 刷新相关参数规则缓存 */
         RunAtStart.initParamIdParamJsonMap();

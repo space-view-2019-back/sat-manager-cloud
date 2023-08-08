@@ -57,7 +57,6 @@ public class AitDataSourceProperty {
     public void init(){
         if(DataBasesType.SQLSERVER.equals(dbType)){
             //jdbc:sqlserver://116.205.233.38;DatabaseName=HT2GLOBAL @@@@@@@@@@@@@@
-            this.host = "119.3.173.238";
             if(ObjectUtil.isEmpty(port)){
                 this.url = String.format("jdbc:%s://%s;DatabaseName=%s",dbType.getType(),host,dataBases);
             }else{

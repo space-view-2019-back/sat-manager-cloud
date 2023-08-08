@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -61,6 +62,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @PostMapping("/list")
+    @SaCheckPermission(value = "missionPlanning:display")
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
         List<Object> result = new ArrayList<>();
 
@@ -161,6 +163,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @RequestMapping(value = "/listPage", method = RequestMethod.POST)
+    @SaCheckPermission(value = "missionPlanning:display")
     public CommonResponse<Object> listPage(@RequestParam String queryCondition) {
         QueryTelemetryPlanVO query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVO.class);
         LocalDateTime now = LocalDateTime.now();
@@ -248,6 +251,7 @@ public class TaskPlanController {
      * @param planList 待冲突检测圈次
      */
     @RequestMapping("/checkConflictBatch")
+    @SaCheckPermission(value = "missionPlanning:display")
     public CommonResponse<?> checkConflictBatch(@RequestBody List<CheckConflictPlanBO> planList) {
         Map<String, PlanConflictResultBO> idResultMap = new HashMap<>();
         for (CheckConflictPlanBO plan : planList) {
@@ -262,6 +266,7 @@ public class TaskPlanController {
      * @param plan 待冲突检测圈次
      */
     @RequestMapping("/checkConflict")
+    @SaCheckPermission(value = "missionPlanning:display")
     public CommonResponse<?> checkConflict(@RequestBody CheckConflictPlanBO plan) {
         final int tolerantMin = 5; // 前后拓展时间
         Integer type = plan.getType();

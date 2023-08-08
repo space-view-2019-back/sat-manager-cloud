@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -33,6 +34,7 @@ public class UserSequenceController {
     private UserController userController;
 
     @RequestMapping(value = "/saveOrUpdate")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> saveOrUpdate(@RequestBody RUserSequence userSequence, HttpServletRequest request) {
         if (ObjectUtil.isNull(userSequence)) {
             return CommonResponse.error("传入的用户序列对象为空！");
@@ -73,6 +75,7 @@ public class UserSequenceController {
      * 查询用户指令序列
      */
     @RequestMapping(value = "/list")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<List<RUserSequence>> list(Long satelliteId, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
 
@@ -112,6 +115,7 @@ public class UserSequenceController {
     }
 
     @RequestMapping(value = "/remove")
+    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> remove(Long id) {
         /* 删除原用户序列指令 */
         this.userSequenceInstructionService
