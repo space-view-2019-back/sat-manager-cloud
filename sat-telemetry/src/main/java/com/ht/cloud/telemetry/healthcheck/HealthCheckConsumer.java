@@ -241,10 +241,10 @@ public class HealthCheckConsumer {
                 String paramIdStr = paramId.toString();
 
                 /* 触发判读订阅 */
-                Set<Object> subscribeIdSet = ServiceUtil.getRedisService().sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
-                if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
-                    triggerCheckSubscribe(param, subscribeIdSet);
-                }
+                // Set<Object> subscribeIdSet = ServiceUtil.getRedisService().sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
+                // if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
+                //     triggerCheckSubscribe(param, subscribeIdSet);
+                // }
 
                 /* 不需要判读直接推WebSocket */
                 List<BParamRule> paramRules = CacheService.getParamRules(paramId);

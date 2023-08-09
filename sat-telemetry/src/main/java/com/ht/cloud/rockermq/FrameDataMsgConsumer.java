@@ -1,6 +1,7 @@
 package com.ht.cloud.rockermq;
 
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -9,6 +10,8 @@ import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.telemetry.healthcheck.HealthCheckConsumer;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -23,8 +26,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -41,23 +42,72 @@ public class FrameDataMsgConsumer {
     @Autowired
     private RocketMQProperties properties;
 
-    @PostConstruct
-    public void consume() {
-        Map<String, String> topicMap = new HashMap<>();
-        topicMap.put(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
-        topicMap.put(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
-        topicMap.forEach((topic, group) ->
-                CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    try {
-                        CacheService.checkReady();
-                        startConsumer(topic, group);
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
+    private DefaultMQPushConsumer normalFrameConsumer;
+
+    private DefaultMQPushConsumer canFrameConsumer;
+
+    private boolean canFrameConsumeSuspended = false;
+
+    /**
+     * 对消费器进行调度
+     */
+    public void scheduleConsumer() {
+        final int interval = 5000;
+
+        new Thread(() -> {
+            while (true) {
+                if (normalFrameConsumer == null || canFrameConsumer == null) {
+                    ThreadUtil.safeSleep(interval);
+                    continue;
+                }
+
+                try {
+                    if (ServiceUtil.getRedisService().hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                        if (!canFrameConsumeSuspended) {
+                            log.info("实时遥测过境，CAN数据消费暂停...");
+                            canFrameConsumer.suspend();
+                            canFrameConsumeSuspended = true;
+                        }
+                    } else {
+                        if (canFrameConsumeSuspended) {
+                            log.info("实时遥测出境，CAN数据消费恢复...");
+                            canFrameConsumer.resume();
+                            canFrameConsumeSuspended = false;
+                        }
                     }
-                }));
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+
+                ThreadUtil.safeSleep(interval);
+            }
+        }).start();
     }
 
-    private void startConsumer(String topic, String group) throws Exception {
+    @PostConstruct
+    public void consume() {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                CacheService.checkReady();
+                normalFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                CacheService.checkReady();
+                canFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        this.scheduleConsumer();
+    }
+
+    private DefaultMQPushConsumer buildConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
@@ -85,13 +135,6 @@ public class FrameDataMsgConsumer {
 
                 /* 实时遥测过境时自动暂停CAN数据解析 */
                 TelemetryParseConfig parseConfig = message.getParseConfig();
-                // TelemetryParseConfig.DataTypeEnum dataTypeEnum = parseConfig.getDataTypeEnum();
-                // if (dataTypeEnum == TelemetryParseConfig.DataTypeEnum.CAN) {
-                //     while (ServiceUtil.util.redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
-                //         log.info("实时遥测过境！！！！ 回放CAN数据暂停...");
-                //         ThreadUtil.safeSleep(5 * 1000);
-                //     }
-                // }
                 try {
                     BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
                     /* 遥测帧解析 */
@@ -107,5 +150,6 @@ public class FrameDataMsgConsumer {
             return ConsumeOrderlyStatus.SUCCESS;
         });
         consumer.start();
+        return consumer;
     }
 }
