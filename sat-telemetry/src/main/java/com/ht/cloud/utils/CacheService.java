@@ -581,7 +581,7 @@ public class CacheService extends CacheUtil {
                     iterator.remove();
                 }
                 /* 移除掩码值为0的遥测参数 */
-                if (param.getBitStart() == -1) {
+                if (param.getBitStart() == null || param.getBitStart() == -1) {
                     log.info("卫星{}中参数{}错误，掩码值{}错误，已移除！",
                             satelliteId, paraCode, paraMask);
                     iterator.remove();
