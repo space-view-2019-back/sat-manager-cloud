@@ -1,22 +1,20 @@
 package com.ht.cloud.util;
 
 
+import com.ht.cloud.controller.DataTransmissionController;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatImageProcessorService;
+import com.ht.cloud.service.feign.SatInformationService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.PostConstruct;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
-import javax.annotation.PostConstruct;
-
-import com.ht.cloud.service.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
-import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.service.feign.SatImageProcessorService;
-import com.ht.cloud.service.feign.SatInformationService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
 
 /**
  * @program: sat-manager-cloud
@@ -34,7 +32,7 @@ public class ServiceUtil {
     public IRedisService redisService;
 
     @Autowired
-    public SatTelemetryFeignService satTelemetryFeignService;
+    public SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
     @Autowired
     public IBDataTransmissionTaskService dataTransmissionTaskService;

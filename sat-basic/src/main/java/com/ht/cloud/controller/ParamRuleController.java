@@ -16,7 +16,7 @@ import com.ht.cloud.enums.RuleTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StpUtil;
@@ -55,11 +55,11 @@ public class ParamRuleController {
     @Autowired
     private IRUserSubscribeMessageService userSubscribeMessageService;
     @Autowired
-    private SatTelemetryFeignService satTelemetryFeignService;
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
     @Autowired
     private UserController userController;
 
-    private String RULE_MSG_FMT = "规则【%s】%s";
+    private static final String RULE_MSG_FMT = "规则【%s】%s";
 
     /**
      * 新增或修改参数判读规则
@@ -375,7 +375,7 @@ public class ParamRuleController {
             //刷新参数判读规则缓存
             CacheService.buildParamIdRulesCache();
             try {
-                satTelemetryFeignService.resetHealthMonitorCache();
+                satTelemetryConsumerFeignService.resetHealthMonitorCache();
             } catch (Exception e) {
                 log.error(e.getMessage(), e);
             }

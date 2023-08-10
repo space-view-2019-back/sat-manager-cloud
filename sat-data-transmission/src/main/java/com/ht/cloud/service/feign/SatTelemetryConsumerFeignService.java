@@ -11,16 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
  * @author: JiachengLai
  * @create: 2022-04-12
  **/
-@FeignClient("sat-telemetry")
-public interface SatTelemetryFeignService {
-
-    /**
-     * 回放OBS上的遥测数据
-     *
-     * @param config 遥测回放配置
-     */
-    @PostMapping("/telemetryFrame/playBackObsDat")
-    void playBackObsDat(@RequestBody FramePlaybackConfig config);
+@FeignClient("sat-telemetry-consumer")
+public interface SatTelemetryConsumerFeignService {
 
     /**
      * 回放指定文件路径的遥测数据

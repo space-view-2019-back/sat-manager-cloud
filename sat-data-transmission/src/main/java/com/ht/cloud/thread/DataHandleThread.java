@@ -121,8 +121,8 @@ public class DataHandleThread extends Thread {
             Long fTaskId = taskId;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 Long sendId = IdUtil.getSnowflakeNextId();
-                log.info("{}分包完成，{}调用信息交互生日统计信息 {} ",handleInfo.getTaskData().getPath(),sendId,fTaskId);
-                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(sendId,fTaskId);
+                log.info("{}分包完成，{}调用信息交互生日统计信息 {} ", handleInfo.getTaskData().getPath(), sendId, fTaskId);
+                ServiceUtil.serviceUtil.satInformationService.dataTransmissionEndNotify(sendId, fTaskId);
             });
         }
 
@@ -234,7 +234,7 @@ public class DataHandleThread extends Thread {
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
-                pushAis(channelDatFile,aisFileName);
+                pushAis(channelDatFile, aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
             }
@@ -274,7 +274,7 @@ public class DataHandleThread extends Thread {
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         while (posBIS.read(buf) != -1) {
             String temp = HexUtil.bytesToHex(buf);
-            if (temp.startsWith("03C0000000")||
+            if (temp.startsWith("03C0000000") ||
                     temp.startsWith("83C0000000")) {
                 frameData = new StringBuilder();
             }
@@ -325,13 +325,13 @@ public class DataHandleThread extends Thread {
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.WAITING);
         File canFile = new File(canPath);
 
-        try{
+        try {
             /* 遥测帧提取 */
-            List<String> telemetryFrames = this.extractCanTelemetryFrame(satellite,canFile);
+            List<String> telemetryFrames = this.extractCanTelemetryFrame(satellite, canFile);
             /* 遥测dat文件写入 */
             this.generateCanTelemetryFrameFile(canTelemetryFrameFile, telemetryFrames);
-        }catch (Exception e){
-            log.info("遥测帧提取失败>>",e);
+        } catch (Exception e) {
+            log.info("遥测帧提取失败>>", e);
         }
 
         boolean needUploadCanDataToObs = true, needPlayBackCanData = true;
@@ -367,7 +367,7 @@ public class DataHandleThread extends Thread {
                     satellite.getId(),
                     canTelemetryFrameFile.getPath(), true,
                     30, parseConfig);
-            ServiceUtil.serviceUtil.satTelemetryFeignService.playBackByDat(config);
+            ServiceUtil.serviceUtil.satTelemetryConsumerFeignService.playBackByDat(config);
         }
         ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(canDat.getId(), handleConfig.getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
     }

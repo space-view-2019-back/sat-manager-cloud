@@ -7,16 +7,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-
 /**
- * @program: sat-manager-cloud
- * @description:
- * @author: JiachengLai
- * @create: 2023-05-29
- **/
-
-@FeignClient("sat-telemetry")
-public interface SatTelemetryFeignService {
+ * @author WangHuan
+ * @date 2021年4月30日
+ */
+@FeignClient("sat-telemetry-consumer")
+public interface SatTelemetryConsumerFeignService {
 
     @PostMapping("/check/subscribe")
     CommonResponse<Long> subscribe(@RequestBody CheckSubscribe checkSubscribe);
@@ -24,10 +20,7 @@ public interface SatTelemetryFeignService {
     @PostMapping("/check/cancelSubscribe")
     void cancelSubscribe(@RequestParam("subscribeId") Long subscribeId);
 
-    /**
-     * 获取卫星星时
-     */
-    @PostMapping("/telemetryFrame/getSatelliteTime")
-    CommonResponse<String> getSatelliteTime(@RequestParam("satelliteId") Long satelliteId, @RequestParam("delay") Boolean delay);
+    @PostMapping("/telemetryFrame/getFrameQuality")
+    CommonResponse<Object> getFrameQuality(@RequestParam("satelliteId") Long satelliteId, @RequestParam("planId") Long telemetryPlanId);
 
 }

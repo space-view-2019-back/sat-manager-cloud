@@ -93,7 +93,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         CommonResponse<Object> retObj = null;
         try {
             // 获取遥测帧统计信息
-            retObj = ServiceUtil.instance.getSatTelemetryFeignService().getFrameQuality(satellite.getId(), telemetryPlanId);
+            retObj = ServiceUtil.instance.getSatTelemetryConsumerFeignService().getFrameQuality(satellite.getId(), telemetryPlanId);
         } catch (Exception e) {
             log.info("微服务调用异常，3S后再次尝试调用：  " + count, e);
             count++;
@@ -305,7 +305,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);
         if (CollectionUtil.isNotEmpty(subscribeMap)) {
             subscribeMap.values().forEach(item -> {
-                ServiceUtil.instance.getSatTelemetryFeignService().cancelSubscribe(Long.valueOf(item.toString()));
+                ServiceUtil.instance.getSatTelemetryConsumerFeignService().cancelSubscribe(Long.valueOf(item.toString()));
             });
             ServiceUtil.instance.getRedisService().del(subscribeKey);
         }
@@ -351,8 +351,8 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
                 CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                 sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                 CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                CommonResponse<Long> startRet = ServiceUtil.instance.getSatTelemetryFeignService().subscribe(startSub);
-                CommonResponse<Long> suspendRet = ServiceUtil.instance.getSatTelemetryFeignService().subscribe(suspendSub);
+                CommonResponse<Long> startRet = ServiceUtil.instance.getSatTelemetryConsumerFeignService().subscribe(startSub);
+                CommonResponse<Long> suspendRet = ServiceUtil.instance.getSatTelemetryConsumerFeignService().subscribe(suspendSub);
                 ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
                 ServiceUtil.instance.getRedisService().hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
                 log.info("数据上注圈次，等待唤醒指令微服务");

@@ -20,10 +20,9 @@ import com.ht.cloud.enums.TaskDataSubTypeEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatDataTransFeignService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.CommonUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
@@ -50,10 +49,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     private SatDataTransFeignService dataTransFeignService;
 
     @Autowired
-    private SatTelemetryFeignService telemetryFeignService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
     @Autowired
     private BTaskDataMapper taskDataMapper;
@@ -122,7 +118,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
                 parseConfig);
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            telemetryFeignService.playBackObsDat(config);
+            satTelemetryConsumerFeignService.playBackObsDat(config);
         });
         lambdaUpdate().set(BTaskData::getUpdateTime, LocalDateTime.now())
                 .set(BTaskData::getStatus, TaskDataStatusEnum.HANDLE_SUCCESS)

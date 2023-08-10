@@ -6,7 +6,7 @@ import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +71,7 @@ public class ServiceUtil {
     private SatInstructionFeignService satInstructionFeignService;
 
     @Autowired
-    private SatTelemetryFeignService satTelemetryFeignService;
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;

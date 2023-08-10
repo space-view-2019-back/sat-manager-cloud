@@ -24,7 +24,7 @@ import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
@@ -64,7 +64,7 @@ public class InstructionController {
     @Autowired
     public IRedisService redisService;
     @Autowired
-    public SatTelemetryFeignService satTelemetryFeignService;
+    public SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
     @Autowired
     private SatBasicFeignService satBasicFeignService;
     @Autowired
@@ -187,7 +187,7 @@ public class InstructionController {
                 Map<Object, Object> subscribeMap = redisService.hGetAll(subscribeKey);
                 if (CollectionUtil.isNotEmpty(subscribeMap)) {
                     subscribeMap.values().forEach(item -> {
-                        satTelemetryFeignService.cancelSubscribe(Long.valueOf(item.toString()));
+                        satTelemetryConsumerFeignService.cancelSubscribe(Long.valueOf(item.toString()));
                     });
                     redisService.del(subscribeKey);
                 }
@@ -266,8 +266,8 @@ public class InstructionController {
                     CheckSubscribe startSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【开始】", exp, true, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
                     sendData.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
                     CheckSubscribe suspendSub = CheckSubscribe.makeSubscribe(satellite.getCnName() + "@指令前判【暂停】", exp, false, CheckSubscribe.CallbackTypeEnum.JSON, "/sat-instruction/instruction/operIns", JacksonUtil.toJsonString(sendData));
-                    CommonResponse<Long> startRet = satTelemetryFeignService.subscribe(startSub);
-                    CommonResponse<Long> suspendRet = satTelemetryFeignService.subscribe(suspendSub);
+                    CommonResponse<Long> startRet = satTelemetryConsumerFeignService.subscribe(startSub);
+                    CommonResponse<Long> suspendRet = satTelemetryConsumerFeignService.subscribe(suspendSub);
                     redisService.hSet(redisKey, Boolean.TRUE.toString(), startRet.getInfo());
                     redisService.hSet(redisKey, Boolean.FALSE.toString(), suspendRet.getInfo());
                 }

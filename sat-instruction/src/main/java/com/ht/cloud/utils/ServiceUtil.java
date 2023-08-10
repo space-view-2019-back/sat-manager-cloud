@@ -5,7 +5,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,7 +89,7 @@ public class ServiceUtil {
     public IBDataBlockTypeDetailService dataBlockTypeDetailService;
 
     @Autowired
-    private SatTelemetryFeignService satTelemetryFeignService;
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
     /**
      * 参数MAP
@@ -121,7 +121,7 @@ public class ServiceUtil {
      * 获取卫星星时
      */
     public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delay) {
-        CommonResponse<String> satelliteTimeResp = ServiceUtil.util.satTelemetryFeignService.getSatelliteTime(satelliteId, delay);
+        CommonResponse<String> satelliteTimeResp = ServiceUtil.util.satTelemetryConsumerFeignService.getSatelliteTime(satelliteId, delay);
         if (!satelliteTimeResp.isStatus()
             || StrUtil.isEmpty(satelliteTimeResp.getInfo())) {
             return null;
