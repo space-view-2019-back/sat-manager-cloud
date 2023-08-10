@@ -21,6 +21,7 @@ import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,10 @@ import javax.annotation.PostConstruct;
 @Component
 @Profile("!testMode")
 public class FrameDataMsgConsumer {
+
+    @Value("${spring.application.name}")
+    private String applicationName;
+
     @Autowired
     private RocketMQProperties properties;
 
@@ -86,6 +91,12 @@ public class FrameDataMsgConsumer {
 
     @PostConstruct
     public void consume() {
+        if (!"sat-telemetry-consumer".equals(applicationName)) {
+            log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
+            return;
+        }
+
+        log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
                 CacheService.checkReady();

@@ -549,6 +549,7 @@ public class CacheService extends CacheUtil {
                 .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
                 .isNotNull(BParam::getParaOffset)
                 .isNotNull(BParam::getParaLen)
+                .isNotNull(BParam::getParaMask)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BParam::getPkgId));
@@ -570,9 +571,19 @@ public class CacheService extends CacheUtil {
                 Integer paraOffset = param.getParaOffset();
                 Integer paraLen = param.getParaLen();
                 Integer pkgLen = pkg.getPkgLen();
+                String paraCode = param.getParaCode();
+                Long satelliteId = param.getSatelliteId();
+                String paraMask = param.getParaMask();
+                /* 移除字节超出包长度的遥测参数 */
                 if (paraOffset + paraLen > (pkgLen + 1)) {
                     log.info("卫星{}中参数{}错误，包长度:{}，paraOffset:{}，paraLen:{}，已移除！",
-                            param.getSatelliteId(), param.getParaCode(), pkgLen, paraOffset, paraLen);
+                            satelliteId, paraCode, pkgLen, paraOffset, paraLen);
+                    iterator.remove();
+                }
+                /* 移除掩码值为0的遥测参数 */
+                if (param.getBitStart() == -1) {
+                    log.info("卫星{}中参数{}错误，掩码值{}错误，已移除！",
+                            satelliteId, paraCode, paraMask);
                     iterator.remove();
                 }
             }
