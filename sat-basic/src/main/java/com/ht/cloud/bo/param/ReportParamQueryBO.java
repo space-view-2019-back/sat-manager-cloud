@@ -1,9 +1,9 @@
 package com.ht.cloud.bo.param;
 
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.dto.param.ConditionalParam;
 import com.ht.cloud.enums.ConditionEnum;
 import com.ht.cloud.enums.ReportTotalTypeEnum;
+import com.ht.cloud.vo.report.ConditionalParamVO;
 import lombok.Data;
 
 import javax.validation.constraints.NotNull;
@@ -39,24 +39,24 @@ public class ReportParamQueryBO implements Serializable {
      */
     private String paramDesc;
 
-    public ConditionalParam transConditionalParam() {
-        ConditionalParam conditionalParam = new ConditionalParam();
-        conditionalParam.setParamId(paramId);
+    public ConditionalParamVO transConditionalParam() {
+        ConditionalParamVO conditionalParamVO = new ConditionalParamVO();
+        conditionalParamVO.setParamId(paramId);
         if (StrUtil.isNotEmpty(validInfo)) {
             String[] validArray = validInfo.split(",");
             switch (totalType) {
                 case RANG:
-                    conditionalParam.setCondition(ConditionEnum.RANGE);
-                    conditionalParam.setMaxValue(Double.valueOf(validArray[1]));
-                    conditionalParam.setMinValue(Double.valueOf(validArray[0]));
+                    conditionalParamVO.setCondition(ConditionEnum.RANGE);
+                    conditionalParamVO.setMaxValue(Double.valueOf(validArray[1]));
+                    conditionalParamVO.setMinValue(Double.valueOf(validArray[0]));
                     break;
                 case STATUS:
-                    conditionalParam.setCondition(ConditionEnum.STATUS);
-                    conditionalParam.setStatusSet(Arrays.stream(validArray).map(item -> Double.valueOf(item)).collect(Collectors.toSet()));
+                    conditionalParamVO.setCondition(ConditionEnum.STATUS);
+                    conditionalParamVO.setStatusSet(Arrays.stream(validArray).map(item -> Double.valueOf(item)).collect(Collectors.toSet()));
                     break;
             }
         }
-        return conditionalParam;
+        return conditionalParamVO;
     }
 
 }

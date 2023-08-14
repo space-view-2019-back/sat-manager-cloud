@@ -1,4 +1,4 @@
-package com.ht.cloud.vo;
+package com.ht.cloud.vo.report;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,20 +16,18 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 public class ParamReportVO {
-
     /**
      * 时间
-     * */
+     */
     private String time;
 
     /**
      * 最后值
      */
-    private Double lastCount;
-
+    private Double totalCount;
 
     /**
-     *最小值 ;
+     * 最小值 ;
      */
     private Double min;
 
@@ -63,8 +61,8 @@ public class ParamReportVO {
         this.countInfo = countInfo;
     }
 
-    public ParamReportVO(Double lastCount) {
-        this.lastCount = lastCount;
+    public ParamReportVO(Double totalCount) {
+        this.totalCount = totalCount;
     }
 
 

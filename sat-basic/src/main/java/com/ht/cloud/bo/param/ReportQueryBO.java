@@ -1,8 +1,13 @@
 package com.ht.cloud.bo.param;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
+import com.ht.cloud.enums.AnalyzeTypeEnum;
 import com.ht.cloud.enums.ReportCycleTypeEnum;
+import com.ht.cloud.vo.TimeRangeVO;
+import com.ht.cloud.vo.report.ParamAnalyzeVO;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -10,8 +15,10 @@ import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Data
 @NoArgsConstructor
@@ -43,9 +50,61 @@ public class ReportQueryBO implements Serializable {
     @NotEmpty(message = "参数必填")
     private List<ReportParamQueryBO> paramList = new ArrayList<>();
 
-    public ReportQueryBO(LocalDateTime startTime, LocalDateTime endTime,ReportCycleTypeEnum cycleType) {
+    public ReportQueryBO(LocalDateTime startTime, LocalDateTime endTime, ReportCycleTypeEnum cycleType) {
         this.startTime = startTime;
         this.endTime = endTime;
         this.cycleType = cycleType;
+    }
+
+    public BatchParamAnalyzeDTO convert() {
+        List<ParamAnalyzeVO> paramAnalyzeVOList = new ArrayList<>();
+        for (int i = 0, len = this.paramList.size(); i < len; i++) {
+            ReportParamQueryBO reportParamQueryBO = this.paramList.get(i);
+            ParamAnalyzeVO analyzeVO = ParamAnalyzeVO.builder()
+                    .id((long) i)
+                    .mainParam(reportParamQueryBO.transConditionalParam())
+                    .relatedParams(reportParamQueryBO.getJoinParamList().stream().map(ReportParamQueryBO::transConditionalParam).collect(Collectors.toList()))
+                    .analyzeType(AnalyzeTypeEnum.getEnumByType(reportParamQueryBO.getTotalType().getType()))
+                    .build();
+            paramAnalyzeVOList.add(analyzeVO);
+        }
+
+        return BatchParamAnalyzeDTO.builder()
+                .satelliteId(this.satelliteId)
+                .dateFmt(this.getCycleType().getTimeFmt())
+                .analyzeTimeList(splitQueryTime())
+                .paramAnalyzeList(paramAnalyzeVOList)
+                .build();
+    }
+
+    private List<TimeRangeVO> splitQueryTime() {
+        List<TimeRangeVO> retList = new ArrayList<>();
+        int splitIdx = this.getOrbitCycle();
+        if (ReportCycleTypeEnum.ORBIT.equals(this.getCycleType())) {
+            long betweenSize = LocalDateTimeUtil.between(this.getStartTime(), this.getEndTime(), ChronoUnit.MINUTES) / splitIdx;
+            for (int index = 0; index <= betweenSize; index++) {
+                retList.add(new TimeRangeVO(this.getStartTime().plusMinutes((long) index * splitIdx), this.getStartTime().plusMinutes((long) (index + 1) * splitIdx)));
+            }
+        } else if (ReportCycleTypeEnum.DAY.equals(this.getCycleType())) {
+            long betweenSize = LocalDateTimeUtil.between(this.getStartTime(), this.getEndTime(), ChronoUnit.DAYS) / splitIdx;
+            LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(this.getStartTime());
+            for (int index = 0; index <= betweenSize; index++) {
+                retList.add(new TimeRangeVO(startTime.plusDays((long) index * splitIdx), startTime.plusDays((index + splitIdx))));
+            }
+        } else if (ReportCycleTypeEnum.MONTH.equals(this.getCycleType())) {
+            long betweenSize = (Long.parseLong(LocalDateTimeUtil.format(this.getEndTime(), DatePattern.SIMPLE_MONTH_PATTERN)) - Long.parseLong(LocalDateTimeUtil.format(this.getStartTime(), DatePattern.SIMPLE_MONTH_PATTERN))) / splitIdx;
+            LocalDateTime startTime = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(this.getStartTime(), DatePattern.NORM_MONTH_PATTERN), DatePattern.NORM_MONTH_PATTERN);
+            for (int index = 0; index <= betweenSize; index++) {
+                LocalDateTime checkEndTime = startTime.plusMonths((index + splitIdx));
+                LocalDateTime endTime = this.getEndTime().isBefore(checkEndTime) ? this.getEndTime() : checkEndTime;
+                if (index == 0) {
+                    retList.add(new TimeRangeVO(this.getStartTime(), endTime));
+                } else {
+                    retList.add(new TimeRangeVO(startTime.plusMonths((long) index * splitIdx), endTime));
+                }
+
+            }
+        }
+        return retList;
     }
 }

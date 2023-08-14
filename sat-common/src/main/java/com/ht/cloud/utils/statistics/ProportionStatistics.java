@@ -1,12 +1,13 @@
 package com.ht.cloud.utils.statistics;
 
 import com.ht.cloud.utils.FormatUtil;
-import com.ht.cloud.vo.ParamReportVO;
+import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -61,14 +62,24 @@ public class ProportionStatistics {
     /**
      * 比例统计
      */
-    public List<ParamReportVO> calcProportion() {
+    public Map<String, Double> calcProportion() {
+        Map<String, Double> proportionMap = new HashMap<>();
+        counterMap.forEach((val, counter) -> {
+            proportionMap.put(val, getProportionValue(val));
+        });
+        return proportionMap;
+    }
+
+    /**
+     * 比例统计
+     */
+    public List<ParamReportVO> getReportVOList() {
         List<ParamReportVO> reportVOList = new ArrayList<>();
         counterMap.forEach((val, counter) -> {
             reportVOList.add(new ParamReportVO(String.format("%s : %s", val, getProportionValue(val)) + " %"));
         });
         return reportVOList;
     }
-
 
     /**
      * 获取占比
@@ -93,7 +104,7 @@ public class ProportionStatistics {
     public void printProportion() {
         log.info("=============================================");
         log.info("统计结果如下：");
-        this.calcProportion()
+        this.getReportVOList()
                 .forEach((reportVO) -> {
                     log.info("-->{}", reportVO.getCountInfo());
                 });

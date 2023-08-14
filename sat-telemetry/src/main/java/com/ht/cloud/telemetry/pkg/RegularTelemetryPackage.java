@@ -3,7 +3,7 @@ package com.ht.cloud.telemetry.pkg;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.RadixEnum;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.*;
@@ -179,7 +179,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
 
         for (int i = 0; i < bParamsNum; i++) {
             int finalI = i;
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 BParam param = params.get(finalI);
                 Long paramId = param.getId();
                 ProtocolParam protocolParam = CacheService.getParamIdProtocolParamCache(paramId);

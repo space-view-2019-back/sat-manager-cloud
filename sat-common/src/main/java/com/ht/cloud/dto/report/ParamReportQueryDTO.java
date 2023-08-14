@@ -1,4 +1,4 @@
-package com.ht.cloud.dto;
+package com.ht.cloud.dto.report;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

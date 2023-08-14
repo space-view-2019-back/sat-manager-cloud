@@ -1,7 +1,6 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.CommonResponse;
@@ -9,29 +8,22 @@ import com.ht.cloud.bo.param.ReportParamQueryBO;
 import com.ht.cloud.bo.param.ReportQueryBO;
 import com.ht.cloud.bo.param.ReportTotalDetailBO;
 import com.ht.cloud.dao.mapper.BParamReportMapper;
-import com.ht.cloud.dto.param.AnalyzeDTO;
-import com.ht.cloud.dto.param.AnalyzeTimeDTO;
+import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.entity.BParamReport;
 import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.AnalyzeTypeEnum;
-import com.ht.cloud.enums.ReportCycleTypeEnum;
 import com.ht.cloud.enums.ReportTotalTypeEnum;
 import com.ht.cloud.exception.ParamDataNullException;
-import com.ht.cloud.factory.IOBoundThreadPoolSingleton;
 import com.ht.cloud.service.IBParamReportService;
-import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.utils.StrUtil;
-import com.ht.cloud.vo.ParamReportVO;
+import com.ht.cloud.vo.TimeRangeVO;
+import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -53,9 +45,6 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
     @Autowired
     private SatTelemetryFeignService satTelemetryFeignService;
 
-    @Autowired
-    private IRedisService redisService;
-
     @Override
     public List<BParamReport> getParamReportList(Long reportId, SUser loginUser) {
         return getParamReportList(reportId, null, loginUser);
@@ -68,43 +57,21 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         return paramReportMapper.getParamReportList(reportId, satelliteId, assignIdSet);
     }
 
-    private String getTag(Long satelliteId, Long paramId, int count) {
-        return String.format("B_PARAM_DATA_%s_%s t%s", satelliteId, paramId, count);
-    }
-
     @Override
     public List<List<ReportTotalDetailBO>> calcReport(ReportQueryBO queryBO) throws ParamDataNullException {
+        BatchParamAnalyzeDTO batchParamAnalyzeDTO = queryBO.convert();
         //先按日期分组
-        List<AnalyzeTimeDTO> timeQueryList = splitQueryTime(queryBO);
+        List<TimeRangeVO> timeQueryList = batchParamAnalyzeDTO.getAnalyzeTimeList();
         List<String> titleList = timeQueryList.stream().map(item -> LocalDateTimeUtil.format(item.getStartTime(), queryBO.getCycleType().getTimeFmt())).collect(Collectors.toList());
         //先赋值，后做行列计算
         ConcurrentHashMap<Integer, List<List<ReportTotalDetailBO>>> reportTotalMap = new ConcurrentHashMap<>();
-        int paramSize = queryBO.getParamList().size();
-        long satelliteId = queryBO.getSatelliteId();
-        CountDownLatch countDownLatch = new CountDownLatch(paramSize);
-        for (int index = 0; index < paramSize; index++) {
-            int reportIndex = index;
-            ReportParamQueryBO reportQuery = queryBO.getParamList().get(index);
-            IOBoundThreadPoolSingleton.getInstance().execute(() -> {
-                AnalyzeDTO analyzeDTO = new AnalyzeDTO(queryBO.getSatelliteId(), timeQueryList, AnalyzeTypeEnum.getEnumByType(reportQuery.getTotalType().getType()), queryBO.getCycleType().getTimeFmt());
-                try {
-                    analyzeDTO.setMainParam(reportQuery.transConditionalParam());
-                    analyzeDTO.setRelatedParams(reportQuery.getJoinParamList().stream().map(item -> item.transConditionalParam()).collect(Collectors.toList()));
-                    Map<String, List<ParamReportVO>> reportGroup = analyze(analyzeDTO);
-                    List<List<ReportTotalDetailBO>> appendData = appendLineData(reportQuery, titleList, reportGroup, false);
-                    reportTotalMap.put(reportIndex, appendData);
-                } catch (Exception e) {
-                    log.error("查询错误..", e);
-                } finally {
-                    countDownLatch.countDown();
-                }
-            });
-        }
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
+        Map<Long, Map<String, List<ParamReportVO>>> analyzeResult = analyze(batchParamAnalyzeDTO);
+        analyzeResult.forEach((reportId, timeParamReports) -> {
+            ReportParamQueryBO reportQuery = queryBO.getParamList().get(Math.toIntExact(reportId));
+            List<List<ReportTotalDetailBO>> appendData = appendLineData(reportQuery, titleList, timeParamReports, false);
+            reportTotalMap.put(Math.toIntExact(reportId), appendData);
+        });
+
         List<List<ReportTotalDetailBO>> reportList = new ArrayList<>();
         //追加标题
         reportList.add(getDefaultTitle(titleList));
@@ -134,37 +101,6 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         });
         lastList.get(maxIndex).setColSpan(colSpan);
         return reportList;
-    }
-
-    private List<AnalyzeTimeDTO> splitQueryTime(ReportQueryBO queryBO) {
-        List<AnalyzeTimeDTO> retList = new ArrayList<>();
-        int splitIdx = queryBO.getOrbitCycle();
-        if (ReportCycleTypeEnum.ORBIT.equals(queryBO.getCycleType())) {
-            Long betweenSize = LocalDateTimeUtil.between(queryBO.getStartTime(), queryBO.getEndTime(), ChronoUnit.MINUTES) / splitIdx;
-            for (int index = 0; index <= betweenSize; index++) {
-                retList.add(new AnalyzeTimeDTO(queryBO.getStartTime().plusMinutes(index * splitIdx), queryBO.getStartTime().plusMinutes((index + 1) * splitIdx)));
-            }
-        } else if (ReportCycleTypeEnum.DAY.equals(queryBO.getCycleType())) {
-            Long betweenSize = LocalDateTimeUtil.between(queryBO.getStartTime(), queryBO.getEndTime(), ChronoUnit.DAYS) / splitIdx;
-            LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(queryBO.getStartTime());
-            for (int index = 0; index <= betweenSize; index++) {
-                retList.add(new AnalyzeTimeDTO(startTime.plusDays(index * splitIdx), startTime.plusDays((index + 1 * splitIdx))));
-            }
-        } else if (ReportCycleTypeEnum.MONTH.equals(queryBO.getCycleType())) {
-            Long betweenSize = (Long.parseLong(LocalDateTimeUtil.format(queryBO.getEndTime(), DatePattern.SIMPLE_MONTH_PATTERN)) - Long.parseLong(LocalDateTimeUtil.format(queryBO.getStartTime(), DatePattern.SIMPLE_MONTH_PATTERN))) / splitIdx;
-            LocalDateTime startTime = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(queryBO.getStartTime(), DatePattern.NORM_MONTH_PATTERN), DatePattern.NORM_MONTH_PATTERN);
-            for (int index = 0; index <= betweenSize; index++) {
-                LocalDateTime checkEndTime = startTime.plusMonths((index + 1 * splitIdx));
-                LocalDateTime endTime = queryBO.getEndTime().isBefore(checkEndTime) ? queryBO.getEndTime() : checkEndTime;
-                if (index == 0) {
-                    retList.add(new AnalyzeTimeDTO(queryBO.getStartTime(), endTime));
-                } else {
-                    retList.add(new AnalyzeTimeDTO(startTime.plusMonths(index * splitIdx), endTime));
-                }
-
-            }
-        }
-        return retList;
     }
 
     private List<List<ReportTotalDetailBO>> appendLineData(ReportParamQueryBO paramBo, List<String> titleList, Map<String, List<ParamReportVO>> reportGroup, boolean isFoot) {
@@ -231,7 +167,7 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
                         break;
                     case COUNT:
                         if (CollectionUtil.isNotEmpty(timeReport)) {
-                            valueList.add(timeReport.get(0).getLastCount().toString());
+                            valueList.add(timeReport.get(0).getTotalCount().toString());
                         } else {
                             valueList.add("--");
                         }
@@ -253,10 +189,10 @@ public class BParamReportServiceImpl extends ServiceImpl<BParamReportMapper, BPa
         return retData;
     }
 
-    private Map<String, List<ParamReportVO>> analyze(AnalyzeDTO analyzeDTO) {
-        CommonResponse<List<ParamReportVO>> response = satTelemetryFeignService.analyze(analyzeDTO);
+    private Map<Long, Map<String, List<ParamReportVO>>> analyze(BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
+        CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> response = satTelemetryFeignService.analyze(batchParamAnalyzeDTO);
         if (response.isStatus()) {
-            return response.getInfo().stream().collect(Collectors.groupingBy(ParamReportVO::getTime));
+            return response.getInfo();
         } else {
             log.error("查询错误,请检查");
         }

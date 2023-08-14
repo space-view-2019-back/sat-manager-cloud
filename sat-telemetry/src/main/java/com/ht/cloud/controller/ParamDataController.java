@@ -1,9 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -13,7 +11,7 @@ import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
-import com.ht.cloud.dto.param.AnalyzeDTO;
+import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
@@ -22,11 +20,8 @@ import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.healthcheck.HealthCheckConsumer;
 import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.utils.CacheService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.ParamStatistics;
-import com.ht.cloud.vo.ParamReportVO;
+import com.ht.cloud.utils.*;
+import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -465,29 +460,17 @@ public class ParamDataController {
      */
     @RequestMapping("/analyze")
     @SaCheckPermission(value = "内部使用")
-    public CommonResponse<List<ParamReportVO>> analyze(@RequestBody AnalyzeDTO analyzeDTO) {
+    public CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO) {
         try {
-            log.info("查询条件==》》{}", analyzeDTO);
+            String queryCondition = JacksonUtil.toJsonString(batchParamAnalyzeDTO);
+            log.info("查询条件==》》{}", queryCondition);
             TimeInterval timer = DateUtil.timer();
-            List<ParamReportVO> reportVOList = new ArrayList<>();
-            analyzeDTO.getTimeList()
-                    .forEach(timeRange -> {
-                        ParamStatistics paramStatistics = new ParamStatistics();
-                        BeanUtil.copyProperties(analyzeDTO, paramStatistics, "startTime", "endTime");
-                        paramStatistics.setStartTime(timeRange.getStartTime());
-                        paramStatistics.setEndTime(timeRange.getEndTime());
-                        List<ParamReportVO> reportList = paramStatistics.analyse();
-                        reportList.forEach(item -> {
-                            item.setTime(LocalDateTimeUtil.format(timeRange.getStartTime(), analyzeDTO.getDateFmt()));
-                        });
-                        reportVOList.addAll(reportList);
-                    });
-            log.info("{}分析完毕，耗时：{}ms", analyzeDTO, timer.intervalMs());
-            return CommonResponse.success(reportVOList);
+            Map<Long, Map<String, List<ParamReportVO>>> result = new BatchParamStatistics(batchParamAnalyzeDTO).batchAnalyze();
+            log.info("{}分析完毕，耗时：{}ms", queryCondition, timer.intervalMs());
+            return CommonResponse.success(result);
         } catch (Exception e) {
-            e.printStackTrace();
+            return CommonResponse.error("请求参数错误");
         }
-        return CommonResponse.error("请求参数错误");
     }
 
     /**

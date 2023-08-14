@@ -1,4 +1,4 @@
-package com.ht.cloud.dto.param;
+package com.ht.cloud.vo;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AnalyzeTimeDTO {
+public class TimeRangeVO {
 
     /**
      * 统计开始时间

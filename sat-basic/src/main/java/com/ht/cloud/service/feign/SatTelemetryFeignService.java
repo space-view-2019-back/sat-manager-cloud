@@ -1,13 +1,14 @@
 package com.ht.cloud.service.feign;
 
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.vo.report.ParamAnalyzeVO;
+import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.vo.report.ParamReportVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Description:
@@ -19,6 +20,6 @@ import java.util.List;
 public interface SatTelemetryFeignService {
 
     @PostMapping("/paramData/analyze")
-    CommonResponse<List<ParamReportVO>> analyze(@RequestBody ParamAnalyzeVO paramAnalyzeVO);
+    CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO);
 
 }
