@@ -150,7 +150,13 @@ public class SaTokenConfigure {
         /* 获取微服务的权限 */
         Map<String, List<String>> curServicePermissionMap = servicePermssionMap.get(serviceName);
         if (ObjectUtil.isNull(curServicePermissionMap)) {
-            curServicePermissionMap = (Map<String, List<String>>) redisService.hGet(RedisGlobalConstant.HASH_SMC_BASIC_PERMISSION_RESOURCE, serviceName);
+            /* 微服务没有权限控制，直接放行 */
+            Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_BASIC_PERMISSION_RESOURCE, serviceName);
+            if (ObjectUtil.isNotNull(redisObj)) {
+                curServicePermissionMap = (Map<String, List<String>>) redisObj;
+            } else {
+                curServicePermissionMap = new HashMap<>();
+            }
             servicePermssionMap.put(serviceName, curServicePermissionMap);
         }
 
