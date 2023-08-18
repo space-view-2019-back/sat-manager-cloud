@@ -109,7 +109,7 @@ public class TelemetryFrameController {
      * @param planId      圈次id
      */
     @RequestMapping("/queryFrameQualityData")
-    @SaCheckPermission(value = "内部使用")
+    @SaCheckPermission(value = {"instructionGenerator:display"})
     public CommonResponse<?> queryFrameQualityData(Long satelliteId, Long planId) {
         if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");
@@ -121,7 +121,6 @@ public class TelemetryFrameController {
         if (ObjectUtil.isNull(plan)) {
             return CommonResponse.success(echartsDataMap);
         }
-
         /* 若圈次未开始，返回空数据 */
         LocalDateTime actualStartTime = plan.getActualStartTime();
         if (ObjectUtil.isNull(actualStartTime)) {
