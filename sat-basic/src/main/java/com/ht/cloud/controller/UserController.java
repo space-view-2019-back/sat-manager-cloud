@@ -1278,7 +1278,7 @@ public class UserController {
 
 
     @PostMapping(value = "/getUsersByRoleName")
-    @SaCheckPermission(value = "satelliteManagement:display")
+    @SaCheckPermission(value = {"satelliteManagement:display", "taskManagement:display"})
     public CommonResponse<?> getUsersByRoleName(Long satelliteId, String roleName) {
         /* 查询角色模板 */
         List<SRoleTemplate> roleTemplates = this.roleTemplateService.lambdaQuery()

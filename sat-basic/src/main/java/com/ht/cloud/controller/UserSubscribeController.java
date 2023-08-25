@@ -911,7 +911,7 @@ public class UserSubscribeController {
      * 查询最近的遥测参数参数和订阅参数最新遥测值
      */
     @RequestMapping("/queryLatestAndSubscribe")
-    @SaCheckPermission(value = "userProfile:display")
+    @SaCheckPermission(value = {"userProfile:display", "dashboard:display"})
     public CommonResponse<List<BParamData>> queryLatestAndSubscribe(HttpServletRequest request) {
         List<BParamData> subscribeData = new ArrayList<>();
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();

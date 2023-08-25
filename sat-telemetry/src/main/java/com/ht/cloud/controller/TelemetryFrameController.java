@@ -109,7 +109,7 @@ public class TelemetryFrameController {
      * @param planId      圈次id
      */
     @RequestMapping("/queryFrameQualityData")
-    @SaCheckPermission(value = {"instructionSend:display"})
+    @SaCheckPermission(value = {"instructionSend:display", "taskManagement:display"})
     public CommonResponse<?> queryFrameQualityData(Long satelliteId, Long planId) {
         if (planId == null) {
             return CommonResponse.error("传入的telemetryPlanId为空！");

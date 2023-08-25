@@ -872,7 +872,7 @@ public class TelemetryPlanController {
      * @return
      */
     @RequestMapping("/getSendDirectlyUser")
-    @SaCheckPermission(value = {"taskManagement:display"}, mode = SaMode.OR)
+    @SaCheckPermission(value = {"taskManagement:display", "screen:showDutyStaff"}, mode = SaMode.OR)
     public CommonResponse<?> getSendDirectlyUser() {
        Map<Long,List<BTelemetryPlan>> planGroup = telemetryPlanService.lambdaQuery().ge(BTelemetryPlan::getScheduledStartTime,LocalDateTimeUtil.beginOfDay(LocalDateTime.now()))
                .isNotNull(BTelemetryPlan::getCaretakerUserId).list()

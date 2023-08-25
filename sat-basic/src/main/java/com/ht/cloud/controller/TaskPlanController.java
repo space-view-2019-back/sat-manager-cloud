@@ -62,7 +62,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @PostMapping("/list")
-    @SaCheckPermission(value = "missionPlanning:display")
+    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display"})
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
         List<Object> result = new ArrayList<>();
 
