@@ -14,6 +14,7 @@ import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.enums.ErrorResponseEnum;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -91,10 +92,12 @@ public class SaTokenConfigure {
                 })
                 // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
                 .setError(e -> {
-                    log.error("sa-token错误：" + e.getMessage());
+                    log.error("{} sa-token错误：{}", e.getClass().getName(), e.getMessage());
+                    if (e instanceof NotPermissionException) {
+                        return JacksonUtil.toJsonString(CommonResponse.error(ErrorResponseEnum.FORBIDDEN, e.getMessage()));
+                    }
                     return JacksonUtil.toJsonString(CommonResponse.error(SaResult.error(e.getMessage())));
-                })
-                ;
+                });
     }
 
     /**
@@ -147,7 +150,13 @@ public class SaTokenConfigure {
         /* 获取微服务的权限 */
         Map<String, List<String>> curServicePermissionMap = servicePermssionMap.get(serviceName);
         if (ObjectUtil.isNull(curServicePermissionMap)) {
-            curServicePermissionMap = (Map<String, List<String>>) redisService.hGet(RedisGlobalConstant.HASH_SMC_BASIC_PERMISSION_RESOURCE, serviceName);
+            /* 微服务没有权限控制，直接放行 */
+            Object redisObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_BASIC_PERMISSION_RESOURCE, serviceName);
+            if (ObjectUtil.isNotNull(redisObj)) {
+                curServicePermissionMap = (Map<String, List<String>>) redisObj;
+            } else {
+                curServicePermissionMap = new HashMap<>();
+            }
             servicePermssionMap.put(serviceName, curServicePermissionMap);
         }
 
