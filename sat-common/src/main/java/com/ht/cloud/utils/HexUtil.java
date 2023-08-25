@@ -436,12 +436,12 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         StringBuilder sb = new StringBuilder(length >> 1);
 
         char[] hexChars = hex.toCharArray();
-        //49204c6f7665204a617661 split into two characters 49, 20, 4c...
+        // 49204c6f7665204a617661 split into two characters 49, 20, 4c...
         for (int i = 0; i < length; i += 2) {
             int high = Character.digit(hexChars[i], 16);
             int low = Character.digit(hexChars[i + 1], 16);
             int decimal = (high << 4) + low;
-            //出现空字符的原因是在将十六进制字符串转换为 ASCII 字符串时，如果转换过程中某个十六进制数对应的十进制数为 0，那么对应的 ASCII 字符就是空字符（\u0000）
+            // 出现空字符的原因是在将十六进制字符串转换为 ASCII 字符串时，如果转换过程中某个十六进制数对应的十进制数为 0，那么对应的 ASCII 字符就是空字符（\u0000）
             if (decimal == 0) {
                 sb.append('0');
                 continue;
