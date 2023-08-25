@@ -18,38 +18,41 @@ import org.apache.http.ssl.SSLContextBuilder;
 
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
 
-//如果JDK版本是1.8,可使用原生Base64类
+// 如果JDK版本是1.8,可使用原生Base64类
 
 @Slf4j
 public class SmsUtil {
 
-    //无需修改,用于格式化鉴权头域,给"X-WSSE"参数赋值
+    // 无需修改,用于格式化鉴权头域,给"X-WSSE"参数赋值
     private static final String WSSE_HEADER_FORMAT = "UsernameToken Username=\"%s\",PasswordDigest=\"%s\",Nonce=\"%s\",Created=\"%s\"";
-    //无需修改,用于格式化鉴权头域,给"Authorization"参数赋值
+    // 无需修改,用于格式化鉴权头域,给"Authorization"参数赋值
     private static final String AUTH_HEADER_VALUE = "WSSE realm=\"SDP\",profile=\"UsernameToken\",type=\"Appkey\"";
 
     /**
      * 发送短信
      */
     public static Boolean sendSms(Integer smsType, Integer time, List<String> phoneNumberList, String randomCode) {
-        //必填,请参考"开发准备"获取如下数据,替换为实际值
+        // 必填,请参考"开发准备"获取如下数据,替换为实际值
 
-        String url = "https://rtcsms.cn-north-1.myhuaweicloud.com:10743/sms/batchSendSms/v1"; //APP接入地址+接口访问URI
-        String appKey = "j2U609aEkaAlaKL47aoZ9PK33oBn"; //APP_Key
-        String appSecret = "oWe888mk288Y9CY14T2ksrF629Gi"; //APP_Secret
-        String sender = "8819051539029"; //国内短信签名通道号或国际/港澳台短信通道号
+        String url = "https://rtcsms.cn-north-1.myhuaweicloud.com:10743/sms/batchSendSms/v1"; // APP接入地址+接口访问URI
+        String appKey = "j2U609aEkaAlaKL47aoZ9PK33oBn"; // APP_Key
+        String appSecret = "oWe888mk288Y9CY14T2ksrF629Gi"; // APP_Secret
+        String sender = "8819051539029"; // 国内短信签名通道号或国际/港澳台短信通道号
 
-        //条件必填,国内短信关注,当templateId指定的模板类型为通用模板时生效且必填,必须是已审核通过的,与模板类型一致的签名名称
-        //国际/港澳台短信不用关注该参数
-        String signature = "千星视界"; //签名名称
+        // 条件必填,国内短信关注,当templateId指定的模板类型为通用模板时生效且必填,必须是已审核通过的,与模板类型一致的签名名称
+        // 国际/港澳台短信不用关注该参数
+        String signature = "千星视界"; // 签名名称
 
-        //必填,全局号码格式(包含国家码),示例:+8615123456789,多个号码之间用英文逗号分隔
-        String receiver = StringUtils.join(phoneNumberList.toArray(), ','); //短信接收人号码
+        // 必填,全局号码格式(包含国家码),示例:+8615123456789,多个号码之间用英文逗号分隔
+        String receiver = StringUtils.join(phoneNumberList.toArray(), ','); // 短信接收人号码
 
         /* 挑选模板ID */
-        String templateId = ""; //模板ID
+        String templateId = ""; // 模板ID
         switch (smsType) {
             case 1:// 登录用模板
                 templateId = "068b7a1787a24e1d8cb58039ea9c20b3";
@@ -58,7 +61,7 @@ public class SmsUtil {
                 templateId = "";
         }
 
-        //选填,短信状态报告接收地址,推荐使用域名,为空或者不填表示不接收状态报告
+        // 选填,短信状态报告接收地址,推荐使用域名,为空或者不填表示不接收状态报告
         String statusCallBack = "";
 
         /**
@@ -68,25 +71,25 @@ public class SmsUtil {
          * 模板中的每个变量都必须赋值，且取值不能为空
          * 查看更多模板和变量规范:产品介绍>模板和变量规范
          */
-        String templateParas = "[\"" + randomCode + "" + "\"]"; //模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
+        String templateParas = "[\"" + randomCode + "" + "\"]"; // 模板变量，此处以单变量验证码短信为例，请客户自行生成6位验证码，并定义为字符串类型，以杜绝首位0丢失的问题（例如：002569变成了2569）。
 
-        //请求Body,不携带签名名称时,signature请填null
+        // 请求Body,不携带签名名称时,signature请填null
         String body = buildRequestBody(sender, receiver, templateId, templateParas, statusCallBack, signature);
         if (null == body || body.isEmpty()) {
             log.info("body is null.");
             return null;
         }
 
-        //请求Headers中的X-WSSE参数值
+        // 请求Headers中的X-WSSE参数值
         String wsseHeader = buildWsseHeader(appKey, appSecret);
         if (null == wsseHeader || wsseHeader.isEmpty()) {
             log.info("wsse header is null.");
             return null;
         }
 
-        //如果JDK版本低于1.8,可使用如下代码
-        //为防止因HTTPS证书认证失败造成API调用失败,需要先忽略证书信任问题
-        //CloseableHttpClient client = HttpClients.custom()
+        // 如果JDK版本低于1.8,可使用如下代码
+        // 为防止因HTTPS证书认证失败造成API调用失败,需要先忽略证书信任问题
+        // CloseableHttpClient client = HttpClients.custom()
         //        .setSSLContext(new SSLContextBuilder().loadTrustMaterial(null, new TrustStrategy() {
         //            @Override
         //            public boolean isTrusted(X509Certificate[] x509Certificates, String s) throws CertificateException {
@@ -94,8 +97,8 @@ public class SmsUtil {
         //            }
         //        }).build()).setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE).build();
 
-        //如果JDK版本是1.8,可使用如下代码
-        //为防止因HTTPS证书认证失败造成API调用失败,需要先忽略证书信任问题
+        // 如果JDK版本是1.8,可使用如下代码
+        // 为防止因HTTPS证书认证失败造成API调用失败,需要先忽略证书信任问题
         CloseableHttpClient client = null;
         try {
             client = HttpClients.custom()
@@ -109,7 +112,7 @@ public class SmsUtil {
         }
         HttpResponse response = null;
         try {
-            response = client.execute(RequestBuilder.create("POST")//请求方法POST
+            response = client.execute(RequestBuilder.create("POST")// 请求方法POST
                     .setUri(url)
                     .addHeader(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded")
                     .addHeader(HttpHeaders.AUTHORIZATION, AUTH_HEADER_VALUE)
@@ -176,18 +179,16 @@ public class SmsUtil {
             return null;
         }
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
-        String time = sdf.format(new Date()); //Created
-        String nonce = UUID.randomUUID().toString().replace("-", ""); //Nonce
+        String time = sdf.format(new Date()); // Created
+        String nonce = UUID.randomUUID().toString().replace("-", ""); // Nonce
 
         byte[] passwordDigest = DigestUtils.sha256(nonce + time + appSecret);
         String hexDigest = Hex.encodeHexString(passwordDigest);
 
-        //如果JDK版本是1.8,请加载原生Base64类,并使用如下代码
-        String passwordDigestBase64Str = Base64.getEncoder().encodeToString(hexDigest.getBytes()); //PasswordDigest
-        //如果JDK版本低于1.8,请加载三方库提供Base64类,并使用如下代码
-        //String passwordDigestBase64Str = Base64.encodeBase64String(hexDigest.getBytes(Charset.forName("utf-8"))); //PasswordDigest
-        //若passwordDigestBase64Str中包含换行符,请执行如下代码进行修正
-        //passwordDigestBase64Str = passwordDigestBase64Str.replaceAll("[\\s*\t\n\r]", "");
+        // 如果JDK版本是1.8,请加载原生Base64类,并使用如下代码
+        String passwordDigestBase64Str = Base64Util.encodeToString(hexDigest.getBytes(), false); // PasswordDigest
+        // 若passwordDigestBase64Str中包含换行符,请执行如下代码进行修正
+        // passwordDigestBase64Str = passwordDigestBase64Str.replaceAll("[\\s*\t\n\r]", "");
 
         return String.format(WSSE_HEADER_FORMAT, appKey, passwordDigestBase64Str, nonce, time);
     }
