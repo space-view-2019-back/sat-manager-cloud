@@ -654,7 +654,7 @@ public class UserController {
     /**
      * 获取所有用户列表
      */
-    @SaCheckPermission(value = "satelliteManagement:display")
+    @SaCheckPermission(value = {"satelliteManagement:display", "insManagement:display"})
     @PostMapping(value = "/getUserListByPage")
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
         if(CollectionUtil.isEmpty(query.getRoleIds())){

@@ -75,7 +75,7 @@ public class UserSequenceController {
      * 查询用户指令序列
      */
     @RequestMapping(value = "/list")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<List<RUserSequence>> list(Long satelliteId, HttpServletRequest request) {
         Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
 

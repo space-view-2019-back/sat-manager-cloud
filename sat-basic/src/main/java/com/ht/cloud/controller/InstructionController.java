@@ -83,7 +83,7 @@ public class InstructionController {
     private IDEnumerateService enumerateService;
 
     @PostMapping("/saveOrUpdate")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsDTO dataDto) {
         SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Long curUserId = user.getId();
@@ -129,7 +129,7 @@ public class InstructionController {
     }
 
     @PostMapping("/exportExcel")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> exportExcel(MultipartFile file) {
         String[] fileNames = null;
         try {
@@ -194,7 +194,7 @@ public class InstructionController {
     }
 
     @PostMapping("/getExcelTemplate")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public void getExcelTemplate(@Param("satelliteId") Long satelliteId, HttpServletResponse response) {
         BSatellite satellite = satelliteService.getSatellite(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
@@ -263,7 +263,7 @@ public class InstructionController {
     }
 
     @PostMapping("/importExcel")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public void importExcel(@Valid @RequestBody ImportExcelConfig config, HttpServletResponse response) {
         String backendUrl = enumerateService.getValue("BACKEND_URL") + config.getReqUrl();
         Object httpResponse = HttpUtil.requestByGateway(HttpUtil.RequestType.POST_JSON, backendUrl, config.getReqPrams(), Object.class);
@@ -286,7 +286,7 @@ public class InstructionController {
     }
 
     @PostMapping("/excelBatchImport")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<List<ImportInsExcelDTO>> excelBatchImport(@Valid @RequestBody BatchSaveInsDTO saveInsDTO) {
         BSatellite satellite = satelliteService.getById(saveInsDTO.getSatelliteId());
         if (ObjectUtil.isNull(satellite)) {
@@ -507,7 +507,7 @@ public class InstructionController {
     }
 
     @PostMapping("/disableIns")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> disableIns(@RequestParam("insList") List<Long> insList) {
         List<BInstruction> instructionList = instructionService.lambdaQuery()
                 .in(BInstruction::getId, insList).eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS.getStatus()).list();
@@ -563,7 +563,7 @@ public class InstructionController {
      * @return
      */
     @PostMapping("/getList")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getList(@Valid @RequestBody QueryInsDTO query) {
         List<BInstruction> instructionGroupList = instructionService.lambdaQuery()
                 .eq(ObjectUtil.isNotNull(query.getSatelliteId()), BInstruction::getSatelliteId, query.getSatelliteId())
@@ -600,7 +600,7 @@ public class InstructionController {
      * @return
      */
     @PostMapping("/getManageList")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getManageList(@Valid @RequestBody QueryInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
         query.setLoginId(loginId);
@@ -628,7 +628,7 @@ public class InstructionController {
     }
 
     @PostMapping("/remove")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> remove(@Param("insId") Long insId) {
         BInstruction instruction = instructionService.getById(insId);
         if (ObjectUtil.isNull(instruction)) {
@@ -663,7 +663,7 @@ public class InstructionController {
      * @return
      */
     @PostMapping("/getInsLogList")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getInsLogList(@Param("insId") Long insId) {
         List<SInstructionUpdateLog> instructionUpdateLogs = instructionUpdateLogService.lambdaQuery().eq(SInstructionUpdateLog::getInsId, insId).orderByAsc(SInstructionUpdateLog::getCreateTime).list();
         if (CollectionUtil.isNotEmpty(instructionUpdateLogs)) {
