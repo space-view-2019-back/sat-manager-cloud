@@ -48,7 +48,7 @@ public class InstructionGroupController {
     private ISInstructionUpdateLogService instructionUpdateLogService;
 
     @PostMapping("/saveOrUpdate")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsGroupDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now  = LocalDateTime.now();
@@ -84,7 +84,7 @@ public class InstructionGroupController {
      * @return
      */
     @PostMapping("/getList")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getList(@Param("satelliteId") Long satelliteId) {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode,BInstructionGroup::getName,BInstructionGroup::getId,BInstructionGroup::getDescription).eq(BInstructionGroup::getSatelliteId,satelliteId).orderByAsc(BInstructionGroup::getCode).list();
         instructionGroupList.forEach(item->{
@@ -94,7 +94,7 @@ public class InstructionGroupController {
     }
 
     @PostMapping("/remove")
-    @SaCheckPermission(value = "instructionManagement:display")
+    @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Param("groupId") Long groupId) {
         BInstructionGroup instructionGroup = instructionGroupService.getById(groupId);
         if(ObjectUtil.isNull(instructionGroup)){
