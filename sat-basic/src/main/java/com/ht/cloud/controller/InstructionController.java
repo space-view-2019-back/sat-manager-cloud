@@ -30,6 +30,9 @@ import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.ins.InsLogJoinParamVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Param;
+import org.apache.poi.hssf.usermodel.DVConstraint;
+import org.apache.poi.hssf.usermodel.HSSFDataValidation;
+import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -210,7 +213,6 @@ public class InstructionController {
                     filePath = ServiceUtil.util.getTempPath() + fileName,
                     nickName = userList.get(0).getNickname(),
                     groupInfo = groupList.get(0).showCode(),
-                    nickNameList = String.join(",", userList.stream().map(SUser::getNickname).collect(Collectors.toList())),
                     groupInfoList = String.join(",", groupList.stream().map(BInstructionGroup::showCode).collect(Collectors.toList()));
             File tempFile = new File(filePath);
             if (!tempFile.exists()) {
@@ -228,11 +230,10 @@ public class InstructionController {
                 writer.addHeaderAlias("verifyInfo", "校对人");
                 writer.addHeaderAlias("applyInfo", "审核人(/)");
 
+                excelTo255(writer, "nickNameList", userList.stream().map(SUser::getNickname).collect(Collectors.toList()), 1, 65535, 6, 6);
+                excelTo255(writer, "groupInfoList", groupList.stream().map(BInstructionGroup::showCode).collect(Collectors.toList()), 1, 65535, 0, 0);
 
-                writer.addSelect(new CellRangeAddressList(1, 65535, 6, 6), nickNameList);
-                writer.addSelect(new CellRangeAddressList(1, 65535, 0, 0), groupInfoList);
                 writer.addSelect(new CellRangeAddressList(1, 65535, 4, 4), InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getDesc());
-
                 writer.getSheet().setColumnWidth(0, 256 * 15);
                 writer.getSheet().setColumnWidth(1, 256 * 15);
                 writer.getSheet().setColumnWidth(2, 256 * 15);
@@ -260,6 +261,42 @@ public class InstructionController {
             e.printStackTrace();
             log.error("导出模板失败！！！");
         }
+    }
+
+    private void excelTo255(ExcelWriter writer, String sheetName, List<String> sheetData, int firstRow, int lastRow, int firstCol, int lastCol) {
+        Workbook workbook = writer.getWorkbook();
+        //将下拉框数据放到新的sheet里，然后excle通过新的sheet数据加载下拉框数据
+        Sheet hidden = workbook.createSheet(sheetName);
+        //创建单元格对象
+        Cell cell = null;
+        //遍历我们上面的数组，将数据取出来放到新sheet的单元格中
+        for (int i = 0, length = sheetData.size(); i < length; i++) {
+            //取出数组中的每个元素
+            String name = sheetData.get(i);
+            //根据i创建相应的行对象（说明我们将会把每个元素单独放一行）
+            Row row = hidden.createRow(i);
+            //创建每一行中的第一个单元格
+            cell = row.createCell(0);
+            //然后将数组中的元素赋值给这个单元格
+            cell.setCellValue(name);
+        }
+        // 创建名称，可被其他单元格引用
+        Name namedCell = workbook.createName();
+        namedCell.setNameName(sheetName);
+        // 设置名称引用的公式
+        namedCell.setRefersToFormula(sheetName + "!$A$1:$A$" + sheetData.size());
+        //加载数据,将名称为hidden的sheet中的数据转换为List形式
+        DVConstraint constraint = DVConstraint.createFormulaListConstraint(sheetName);
+
+        // 设置第一列的3-65534行为下拉列表
+        // (3, 65534, 2, 2) ====> (起始行,结束行,起始列,结束列)
+        CellRangeAddressList regions = new CellRangeAddressList(firstRow, lastRow, firstCol, lastCol);
+        // 将设置下拉选的位置和数据的对应关系 绑定到一起
+        DataValidation dataValidation = new HSSFDataValidation(regions, constraint);
+        //将第二个sheet设置为隐藏
+        workbook.setSheetHidden(1, true);
+        //将数据赋给下拉列表
+        workbook.getSheetAt(0).addValidationData(dataValidation);
     }
 
     @PostMapping("/importExcel")
