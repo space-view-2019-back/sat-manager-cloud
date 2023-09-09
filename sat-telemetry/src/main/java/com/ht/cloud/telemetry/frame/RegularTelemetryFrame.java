@@ -10,6 +10,7 @@ package com.ht.cloud.telemetry.frame;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
@@ -21,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * 和苏丹一号同一类型的遥测帧 使用此类处理，格式如下：
@@ -268,20 +270,26 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
     public List<BPackageData> unpackPackages() {
         /* 定义存储实遥和延遥数据List */
         List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>(20));
+
         /* 遥测包解析 */
-        this.packageSearchResult.getProcessPackages().forEach(pkg -> {
-            try {
-                BPackageData unpackedData = pkg.unpack();
-                /* 空包直接丢了 */
-                if (unpackedData == null) {
-                    return;
-                }
-                packageDataList.add(unpackedData);
-            } catch (Exception e) {
-                log.error("遥测包解析失败！");
-                e.printStackTrace();
-            }
-        });
+        List<RegularTelemetryPackage> pkgs = this.packageSearchResult.getProcessPackages();
+        CountDownLatch countDownLatch = new CountDownLatch(pkgs.size());
+        pkgs.forEach(pkg ->
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    try {
+                        BPackageData unpackedData = pkg.unpack();
+                        /* 空包直接丢了 */
+                        if (unpackedData == null) {
+                            return;
+                        }
+                        packageDataList.add(unpackedData);
+                    } catch (Exception e) {
+                        log.error("遥测包解析失败！", e);
+                    } finally {
+                        countDownLatch.countDown();
+                    }
+                }));
+        ThreadUtil.safeAwait(countDownLatch);
         return packageDataList;
     }
 }

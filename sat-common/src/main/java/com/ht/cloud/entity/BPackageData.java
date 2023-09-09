@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.utils.Base64Util;
 import lombok.AllArgsConstructor;
@@ -115,5 +116,17 @@ public class BPackageData implements Serializable {
     public void setBase64Data(byte[] base64Data) {
         this.base64Data = base64Data;
         this.data = Base64Util.decodeFast(base64Data);
+    }
+
+    public DelayFlagEnum getDelayFlagEnum() {
+        switch (this.type) {
+            case REALTIME:
+            case CAN_REALTIME:
+                return DelayFlagEnum.REALTIME;
+            case DELAYED:
+            case CAN_DELAYED:
+                return DelayFlagEnum.DELAYED;
+        }
+        return null;
     }
 }

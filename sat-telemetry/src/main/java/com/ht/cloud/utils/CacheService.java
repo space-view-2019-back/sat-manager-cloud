@@ -537,6 +537,7 @@ public class CacheService extends CacheUtil {
                 /* 修正解析规则 */
                 fixProcId(iterator, param);
                 /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
+                procId = param.getProcId(); // 使用修正后的procId
                 if (procId == ProcIdTypeEnum.DESCRIPTION && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
                     HashMap<Long, String> descriptionMap = new HashMap<>();
                     String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开

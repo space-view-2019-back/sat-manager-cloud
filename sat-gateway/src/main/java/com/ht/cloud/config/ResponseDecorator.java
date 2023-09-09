@@ -5,7 +5,6 @@ import com.ht.cloud.utils.ParallelGzipUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.http.HttpHeaders;
@@ -43,9 +42,7 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
             }
 
             return super.writeWith(fluxBody.buffer().map(dataBuffers -> {
-                DataBufferFactory dataBufferFactory = new DefaultDataBufferFactory();
-                DataBuffer join = dataBufferFactory.join(dataBuffers);
-
+                DataBuffer join = new DefaultDataBufferFactory().join(dataBuffers);
                 byte[] content = new byte[join.readableByteCount()];
                 join.read(content);
                 DataBufferUtils.release(join);// 释放掉内存

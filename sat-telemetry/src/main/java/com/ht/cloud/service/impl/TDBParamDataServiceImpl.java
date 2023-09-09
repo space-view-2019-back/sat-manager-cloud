@@ -5,16 +5,13 @@ import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
-import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -87,36 +83,30 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         List<BParamData> result = Collections.synchronizedList(new ArrayList<>());
         int packageDataNum = packageDataList.size();
         AtomicLong paramDataCounter = new AtomicLong();
-        CountDownLatch latch = new CountDownLatch(packageDataNum);
         // 遥测包数据解析
         packageDataList.forEach(packageData -> {
-            CPUBoundThreadPoolSingleton.getInstance().execute(() -> {
-                // 获取遥测包对象
-                byte[] data = packageData.getData();
-                // 获取本次解析遥测参数
-                pkgIdBParamsMap
-                        .get(packageData.getPackageId())
-                        .forEach(param -> {
-                            try {
-                                BParamData paramData = CacheService
-                                        .getParamIdProtocolParamCache(param.getId())
-                                        .unpack(null, DelayFlagEnum.getDelayFlagEnum(
-                                                        TelemetryTypeEnum.getEnumByType(packageData.getType().getType())),
-                                                ProtocolParam.extractUnmaskedRawValue(param, data),
-                                                packageData.getSatelliteTime(), packageData.getInsertTime());
-                                if (paramData != null) {
-                                    result.add(paramData);
-                                    paramDataCounter.incrementAndGet();
-                                }
-                            } catch (Exception e) {
-                                e.printStackTrace();
+            // 获取遥测包对象
+            byte[] data = packageData.getData();
+            // 获取本次解析遥测参数
+            pkgIdBParamsMap
+                    .get(packageData.getPackageId())
+                    .forEach(param -> {
+                        try {
+                            BParamData paramData = CacheService
+                                    .getParamIdProtocolParamCache(param.getId())
+                                    .unpack(null,
+                                            packageData.getDelayFlagEnum(),
+                                            ProtocolParam.extractUnmaskedRawValue(param, data),
+                                            packageData.getSatelliteTime(), packageData.getInsertTime());
+                            if (paramData != null) {
+                                result.add(paramData);
+                                paramDataCounter.incrementAndGet();
                             }
-                        });
-                // 解析完毕减少计数
-                latch.countDown();
-            });
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                        }
+                    });
         });
-        ThreadUtil.safeAwait(latch);
         log.info(String.format("遥测包解析耗时:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析耗时"))));
 
         Double costMs = DateUtil.nano2ms(timer.interval());

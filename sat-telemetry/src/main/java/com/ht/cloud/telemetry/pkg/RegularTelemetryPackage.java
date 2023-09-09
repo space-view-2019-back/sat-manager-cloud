@@ -3,13 +3,11 @@ package com.ht.cloud.telemetry.pkg;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TelemetryTypeEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
-import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.Getter;
@@ -18,10 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @program: sat-manager-cloud
@@ -196,41 +191,30 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
      * @param params 需要解析的遥测参数
      */
     private List<BParamData> unpackParams(BParam[] params) {
-        final int bParamsNum = params.length;
-        final CountDownLatch latch = new CountDownLatch(bParamsNum);
-        List<BParamData> paramDataList = Collections.synchronizedList(new ArrayList<>(bParamsNum));
+        List<BParamData> paramDataList = new ArrayList<>(params.length);
+        for (BParam param : params) {
+            Long paramId = param.getId();
+            ProtocolParam protocolParam = CacheService.getParamIdProtocolParamCache(paramId);
 
-        for (int i = 0; i < bParamsNum; i++) {
-            int finalI = i;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BParam param = params[finalI];
-                Long paramId = param.getId();
-                ProtocolParam protocolParam = CacheService.getParamIdProtocolParamCache(paramId);
+            try {
+                byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
 
-                try {
-                    byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
+                /* 开始解析参数 */
+                BParamData paramData = protocolParam.unpack(
+                        this.taskId,
+                        this.delayFlag,
+                        unmaskedRawValue,
+                        this.satelliteTime, this.insertTime);
 
-                    /* 开始解析参数 */
-                    BParamData paramData = protocolParam.unpack(
-                            this.taskId,
-                            this.delayFlag,
-                            unmaskedRawValue,
-                            this.satelliteTime, this.insertTime);
-
-                    if (paramData != null) {
-                        CacheService.cacheParamData(paramId, delayFlag, paramData);
-                        paramDataList.add(paramData);
-                    }
-                } catch (Exception e) {
-                    log.error("{}参数{}解析异常", this.satellite.getCnName(), param.getParaCode());
-                    e.printStackTrace();
-                } finally {
-                    latch.countDown();
+                if (paramData != null) {
+                    CacheService.cacheParamData(paramId, delayFlag, paramData);
+                    paramDataList.add(paramData);
                 }
-            });
+            } catch (Exception e) {
+                log.error("{}参数{}解析异常", this.satellite.getCnName(), param.getParaCode());
+                e.printStackTrace();
+            }
         }
-
-        ThreadUtil.safeAwait(latch, 10, TimeUnit.SECONDS);
         return paramDataList;
     }
 
