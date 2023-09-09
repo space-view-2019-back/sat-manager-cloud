@@ -2,6 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
@@ -26,26 +27,31 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
 
     @Override
     public List<BFrameData> query(Long satelliteId, Long taskId,
-                                  TimeTypeEnum timeType,
+                                  TimeTypeEnum timeType, Boolean includeCanData,
                                   LocalDateTime startTime, LocalDateTime endTime) {
+        LocalDateTime startSatelliteTime;
+        LocalDateTime endSatelliteTime;
+        LocalDateTime startInsertTime;
+        LocalDateTime endInsertTime;
+        TelemetryTypeEnum[] typeEnums = includeCanData ? new TelemetryTypeEnum[]{TelemetryTypeEnum.CAN_MIXED, TelemetryTypeEnum.MIXED} : new TelemetryTypeEnum[]{TelemetryTypeEnum.MIXED};
         if (timeType == TimeTypeEnum.SATELLITE_TIME) {
-            return frameDataMapper.queryBySatelliteTime(satelliteId,
-                    DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
+            startSatelliteTime = startTime;
+            endSatelliteTime = endTime;
+            return frameDataMapper.query(
+                    satelliteId, taskId, typeEnums,
+                    DateUtil.getUnixTime(startSatelliteTime), DateUtil.getUnixTime(endSatelliteTime),
+                    null, null);
         } else if (timeType == TimeTypeEnum.INSERT_TIME) {
-            LocalDateTime insertStartTime = startTime;
-            LocalDateTime insertEndTime = endTime;
+            startInsertTime = startTime;
+            endInsertTime = endTime;
             /* 先根据星时查询（插入时间外扩3天），再根据插入时间查 */
-            startTime = insertStartTime.minusDays(3);
-            endTime = insertEndTime.plusDays(3);
-            return frameDataMapper.queryByInsertTime(satelliteId, taskId
-                    , DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime)
-                    , DateUtil.getUnixTime(insertStartTime), DateUtil.getUnixTime(insertEndTime));
+            startSatelliteTime = startTime.minusDays(3);
+            endSatelliteTime = endTime.plusDays(3);
+            return frameDataMapper.query(
+                    satelliteId, taskId, typeEnums,
+                    DateUtil.getUnixTime(startSatelliteTime), DateUtil.getUnixTime(endSatelliteTime),
+                    DateUtil.getUnixTime(startInsertTime), DateUtil.getUnixTime(endInsertTime));
         }
         return null;
-    }
-
-    @Override
-    public BFrameData queryLast(Long satelliteId) {
-        return frameDataMapper.queryLast(satelliteId);
     }
 }

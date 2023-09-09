@@ -2,14 +2,12 @@ package com.ht.cloud.bo.datatransmission;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 
-import java.io.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -202,7 +200,7 @@ public class DataTransmissionParseConfig {
         }
 
         Integer bitOffset = field.getBitOffset();
-        return ByteUtil.getBytes(frame, bitOffset >> 3, (bitOffset + field.getBitLength()) >> 3);
+        return ByteUtil.sub(frame, bitOffset >> 3, (bitOffset + field.getBitLength()) >> 3);
     }
 
     /**
@@ -262,7 +260,7 @@ public class DataTransmissionParseConfig {
         if (ObjectUtil.isNull(bin)) {
             return null;
         }
-        return HexUtil.bin2Hex(bin);
+        return HexUtil.binToHex(bin);
     }
 
     /**

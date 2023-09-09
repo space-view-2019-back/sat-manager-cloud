@@ -79,7 +79,7 @@ public class DataHandleThread extends Thread {
             } else if (FilePathTypeEnum.OBS.equals(handleInfo.getTaskData().getPathType())) {
                 downloadPath = datPath + handleInfo.getTaskData().getName();
                 log.info("开始从OBS下载文件 {}==》》{}", handleInfo.getTaskData().getPath(), downloadPath);
-                //统一从OBS上下载
+                // 统一从OBS上下载
                 HWOBSUtil.multipartDownload("data-transmission-raw-data", handleInfo.getTaskData().getPath(), downloadPath);
             } else {
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_FAIL, "不支持 " + handleInfo.getTaskData().getPathType());
@@ -106,7 +106,7 @@ public class DataHandleThread extends Thread {
                 return;
             }
             ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(handleInfo.getTaskData().getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS, "分包完成，源文件删除");
-            //源文件删除
+            // 源文件删除
             new File(downloadPath).delete();
             ServiceUtil.serviceUtil.taskDataService.removeTaskData(handleInfo.getTaskData().getId());
             Map<String, Object> retMap = (Map<String, Object>) handleRet.getInfo();
@@ -157,7 +157,7 @@ public class DataHandleThread extends Thread {
                         log.info("未使用文件{}，跳过", checkChannelName);
                         continue;
                     }
-                    //是否未选中的类型
+                    // 是否未选中的类型
                     boolean isSelelctHandly = ObjectUtil.isNotEmpty(CommonUtil.getTaskDataHandleType(handleInfo.getHandleConfig().getHandleDetail(), typeEnum.getType()));
                     log.info("类型 {} 选中状态：{}", typeEnum.getDesc(), isSelelctHandly);
                     if (isPackHandly || isSelelctHandly) {
@@ -220,7 +220,7 @@ public class DataHandleThread extends Thread {
             } else if (typeEnum.equals(TaskDataTypeEnum.CAN_FILE)) {
                 analysisCanTelemetryFrame(taskData, handleInfo.getHandleConfig(), satellite, filePath);
             } else if (typeEnum.equals(TaskDataTypeEnum.AIS_FILE)) {
-                //HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
+                // HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
                 String aisFileName = channelDatFile.getParentFile().getName() + "_AIS.dat";
                 String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
                 HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channelDatFile);
@@ -273,7 +273,7 @@ public class DataHandleThread extends Thread {
         StringBuilder frameData = new StringBuilder();
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         while (posBIS.read(buf) != -1) {
-            String temp = HexUtil.bytesToHex(buf);
+            String temp = ByteUtil.toHex(buf);
             if (temp.startsWith("03C0000000") ||
                     temp.startsWith("83C0000000")) {
                 frameData = new StringBuilder();
@@ -300,7 +300,7 @@ public class DataHandleThread extends Thread {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hex2Bytes(frame));
+                outputStream.write(HexUtil.hexToBytes(frame));
             }
             outputStream.flush();
             outputStream.close();
@@ -361,8 +361,9 @@ public class DataHandleThread extends Thread {
             /* 调用数据解析功能,按文件回放*/
             TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                     dataTransmissionTask.getId(),
-                    dataTransmissionTask.getActualStartTime(),
-                    TelemetryParseConfig.DataTypeEnum.CAN);
+                    DateUtil.toTimestamp(dataTransmissionTask.getActualStartTime()),
+                    TelemetryParseConfig.DataTypeEnum.CAN,
+                    true);
             FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
                     satellite.getId(),
                     canTelemetryFrameFile.getPath(), true,

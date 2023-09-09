@@ -2,7 +2,6 @@ package com.ht.cloud.bo.datatransmission;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.HexUtil;
 import lombok.Data;
 
 import java.math.BigInteger;
@@ -100,14 +99,14 @@ public class ErrorControlValidator {
      * 获取待计算数据域
      */
     public byte[] getCalcData(byte[] data) {
-        return ByteUtil.getBytes(data, calcByteStart, calcByteEnd);
+        return ByteUtil.sub(data, calcByteStart, calcByteEnd);
     }
 
     /**
      * 获取数据中差错控制域数据
      */
     public byte[] getErrorControlCode(byte[] data) {
-        return ByteUtil.getBytes(data, byteStart, byteEnd);
+        return ByteUtil.sub(data, byteStart, byteEnd);
     }
 
     /**

@@ -13,8 +13,7 @@ import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 
 /**
  * <p>
@@ -71,14 +70,20 @@ public class BParam implements Serializable, Cloneable {
     private String paraMask;
 
     /**
-     * 处理方法
+     * 掩码
      */
-    private ProcIdTypeEnum procId;
+    @TableField(exist = false)
+    private Long paraMaskLong;
 
     /**
      * 处理描述
      */
     private String procDesc;
+
+    /**
+     * 处理方法（放在procDesc之后等待其先初始化）
+     */
+    private ProcIdTypeEnum procId;
 
     /**
      * 更新周期(毫秒值)
@@ -134,28 +139,10 @@ public class BParam implements Serializable, Cloneable {
     private Boolean isParamRuleReminder;
 
     /**
-     * 参数错误计数
-     */
-    @TableField(exist = false)
-    private Integer errorCount;
-
-    /**
      * 参数范围
      */
     @TableField(exist = false)
     private String paramRuleDesc;
-
-    /**
-     * 参数判读规则集合
-     */
-    @TableField(exist = false)
-    private List<BParamRule> paramRules;
-
-    /**
-     * 参数包名
-     */
-    @TableField(exist = false)
-    private String packageName;
 
     /**
      * 是否已被用户订阅
@@ -168,12 +155,6 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableField(exist = false)
     private Long groupId;
-
-    /**
-     * 别名ID，参数订阅的时候用
-     */
-    @TableField(exist = false)
-    private Long aliasId;
 
     /**
      * 用户自定义参数
@@ -206,32 +187,14 @@ public class BParam implements Serializable, Cloneable {
     private Integer bitEnd;
 
     /**
-     * 源码值十六进制长度
+     * 描述类型键值对存储（用于描述类型遥测解析，在CacheService中被初始化）
      */
     @TableField(exist = false)
-    private Integer rawValueHexLen;
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        BParam bParam = (BParam) o;
-        return Objects.equals(id, bParam.id);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(id);
-    }
+    private Map<Long, String> descriptionMap;
 
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;
         this.pkgCode = RegexUtil.getAll("[A-Z]+", paraCode).get(0);
-    }
-
-    public void setParaLen(Integer paraLen) {
-        this.paraLen = paraLen;
-        this.rawValueHexLen = paraLen << 1;
     }
 
     public void setParaMask(String paraMask) {
@@ -243,6 +206,7 @@ public class BParam implements Serializable, Cloneable {
         String maskBin = HexUtil.hex2Bin(paraMask);
         this.setBitStart(maskBin.indexOf("1"));
         this.setBitEnd(maskBin.lastIndexOf("1") + 1);
+        this.paraMaskLong = Long.parseLong(paraMask, 16);
     }
 
     /**

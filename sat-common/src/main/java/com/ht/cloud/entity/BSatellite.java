@@ -7,15 +7,21 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * <p>
@@ -410,7 +416,129 @@ public class BSatellite implements Serializable {
          * 星时基准时间（UTC+8）
          */
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime satelliteTimeBaseTime;
+        private Timestamp satelliteTimeBaseTime;
+
+        /* =========以下内容为自动生成========= */
+        /**
+         * 帧字节帧长
+         */
+        private Integer frameByteLen;
+
+        /**
+         * 帧头
+         */
+        private byte[] frameHeader;
+
+        /**
+         * 帧同步码
+         */
+        private byte[] identifier;
+
+        /**
+         * 遥测帧匹配标识（帧头+帧同步码）
+         */
+        private byte[] frameMatchIdentifier;
+
+        /**
+         * 固定遥测区——字节起始位置
+         */
+        private Integer fixedPackageDataByteStart;
+
+        /**
+         * 固定遥测区——字节长度
+         */
+        private Integer fixedPackageDataByteLen;
+
+        /**
+         * 帧计数——字节起始位置
+         */
+        private Integer frameCountByteStart;
+
+        /**
+         * 帧计数——字节长度
+         */
+        private Integer frameCountByteLen;
+
+        /**
+         * 首包头指针——字节起始位置
+         */
+        private Integer firstPackageHeaderPointerByteStart;
+
+        /**
+         * 首包头指针——字节长度
+         */
+        private Integer firstPackageHeaderPointerByteLen;
+
+        /**
+         * 帧数据域——字节起始位置
+         */
+        private Integer dataByteStart;
+
+        /**
+         * 帧数据域——字节长度
+         */
+        private Integer dataByteLen;
+
+        /**
+         * 差错控制域——字节起始位置
+         */
+        private Integer checksumByteStart;
+
+        /**
+         * 差错控制域——字节长度
+         */
+        private Integer checksumByteLen;
+
+        /**
+         * 在设置frameRegex时，补全自动生成字段
+         */
+        public void setFrameRegex(String frameRegex) {
+            this.frameRegex = frameRegex;
+            if (StrUtil.isEmpty(frameRegex)) {
+                return;
+            }
+
+            final String regex = "[A-Za-z0-9]+";
+            Pattern pattern = Pattern.compile(regex);
+            Matcher matcher = pattern.matcher(frameRegex);
+            int byteIndex = 0;
+            // 设置帧同步头
+            matcher.find();
+            this.frameHeader = HexUtil.hexToBytes(matcher.group(0));
+            // 设置卫星识别码
+            matcher.find();
+            this.identifier = HexUtil.hexToBytes(matcher.group(0));
+            // 设置遥测帧匹配标识
+            this.frameMatchIdentifier = ByteUtil.concat(this.frameHeader, this.identifier);
+            byteIndex += this.frameMatchIdentifier.length;
+            // 设置固定遥测区信息
+            matcher.find();
+            this.fixedPackageDataByteStart = byteIndex;
+            this.fixedPackageDataByteLen = Integer.parseInt(matcher.group(0)) >> 1;
+            byteIndex += this.fixedPackageDataByteLen;
+            // 设置帧计数信息
+            matcher.find();
+            this.frameCountByteStart = byteIndex;
+            this.frameCountByteLen = Integer.parseInt(matcher.group(0)) >> 1;
+            byteIndex += this.frameCountByteLen;
+            // 设置首包头指针信息
+            matcher.find();
+            this.firstPackageHeaderPointerByteStart = byteIndex;
+            this.firstPackageHeaderPointerByteLen = Integer.parseInt(matcher.group(0)) >> 1;
+            byteIndex += this.firstPackageHeaderPointerByteLen;
+            // 设置帧数据域信息
+            matcher.find();
+            this.dataByteStart = byteIndex;
+            this.dataByteLen = Integer.parseInt(matcher.group(0)) >> 1;
+            byteIndex += this.dataByteLen;
+            // 设置差错控制域信息
+            matcher.find();
+            this.checksumByteStart = byteIndex;
+            this.checksumByteLen = Integer.parseInt(matcher.group(0)) >> 1;
+            byteIndex += this.checksumByteLen;
+            // 设置帧字节长度
+            this.frameByteLen = byteIndex;
+        }
     }
 
     /**

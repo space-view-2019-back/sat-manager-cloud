@@ -6,6 +6,7 @@ import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
 import com.ht.cloud.utils.CacheService;
@@ -14,6 +15,7 @@ import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,9 +35,9 @@ import java.util.stream.Collectors;
 public abstract class BaseTelemetryFrame {
 
     /**
-     * 遥测帧数据(hex)
+     * 遥测帧数据
      */
-    protected String frame;
+    protected byte[] data;
 
     /**
      * 遥测帧所属卫星id
@@ -60,7 +62,7 @@ public abstract class BaseTelemetryFrame {
     /**
      * 遗留给下一帧的数据域
      */
-    protected String leftData;
+    protected byte[] leftData;
 
     /**
      * 帧计数
@@ -70,12 +72,12 @@ public abstract class BaseTelemetryFrame {
     /**
      * 星上时间
      */
-    protected LocalDateTime satelliteTime;
+    protected Timestamp satelliteTime;
 
     /**
      * 插入时间
      */
-    protected LocalDateTime insertTime;
+    protected Timestamp insertTime;
 
     /**
      * 遥测帧所属任务id
@@ -99,20 +101,17 @@ public abstract class BaseTelemetryFrame {
 
     /**
      * 解析遥测包
-     *
-     * @return
      */
     public abstract List<BPackageData> unpackPackages();
 
-    public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
+    public BaseTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, byte[] frameData) {
         this.satelliteId = satellite.getId();
         this.delayFlag = DelayFlagEnum.ALL;
 
         /* 设置遥测帧解析配置 */
         this.parseConfig = parseConfig;
         if (parseConfig.getFrameInsertTime() == null) {
-            LocalDateTime now = LocalDateTime.now();
-            this.parseConfig.setFrameInsertTime(now);
+            this.parseConfig.setFrameInsertTime(new Timestamp(System.currentTimeMillis()));
         }
         this.insertTime = parseConfig.getFrameInsertTime();
         this.taskId = parseConfig.getTelemetryPlanId();
@@ -122,10 +121,7 @@ public abstract class BaseTelemetryFrame {
         this.satelliteCnName = satellite.getCnName();
 
         /* 设置帧数据 */
-        this.frame = frameHex;
-
-        /* 输出解析日志 */
-        log.info("[{}]：卫星[{}]开始遥测帧解析[{}]", parseConfig.getDataTypeEnum().getDesc(), this.satelliteCnName, frameHex);
+        this.data = frameData;
     }
 
     /**
@@ -177,13 +173,11 @@ public abstract class BaseTelemetryFrame {
                     BParamData firstParamData = paramDataList.get(0);
                     BPackageData pkgData = new BPackageData();
                     pkgData.setSatelliteTime(firstParamData.getSatelliteTime());
-                    pkgData.setDelayFlag(firstParamData.getDelayFlag());
+                    pkgData.setType(TelemetryTypeEnum.getPackageType(firstParamData.getDelayFlag(), this.parseConfig.getCanFlag()));
                     pkgData.setPackageId(customizedPackage.getId());
                     pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
-                    pkgData.setSatelliteId(firstParamData.getSatelliteId());
-                    pkgData.setTaskId(parseConfig.getTelemetryPlanId());
                     pkgData.setInsertTime(firstParamData.getInsertTime());
-                    pkgData.setValidFlag(Boolean.TRUE);
+                    pkgData.setValid(Boolean.TRUE);
                     pkgData.setParamDataList(paramDataList);
                     packageDataList.add(pkgData);
                 }
@@ -199,7 +193,7 @@ public abstract class BaseTelemetryFrame {
      * @param satelliteId 卫星ID
      * @param frame       遥测帧内容
      */
-    public static Boolean isDuplicated(Long satelliteId, String frame) {
+    public static Boolean isDuplicated(Long satelliteId, byte[] frame) {
         if (CacheService.isFrameExist(satelliteId, frame)) {
             return true;
         }
@@ -213,11 +207,10 @@ public abstract class BaseTelemetryFrame {
      */
     public BFrameData makeBFrameData() {
         return new BFrameData(
-                this.frame, this.frameCount,
-                this.delayFlag.getType(), this.valid,
+                this.satelliteId,
+                this.data, this.frameCount, this.valid,
                 this.satelliteTime, this.insertTime,
-                this.satelliteId, this.taskId
-        );
+                this.taskId, this.parseConfig.getCanFlag() ? TelemetryTypeEnum.CAN_MIXED : TelemetryTypeEnum.MIXED);
     }
 
     /**

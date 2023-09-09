@@ -2,49 +2,34 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBFrameDataMapper">
 
-    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BFrameData">
+    <select id="query" resultType="com.ht.cloud.entity.BFrameData">
         SELECT
-            satellite_time as satelliteTimeStamp,
-            frame_data,
-            delay_flag,
-            insert_time as insertTimestamp,
-            valid_flag,
+        satellite_time,
+        data as base64Data,
+        `count`,
+        valid,
+        insert_time,
             task_id,
-            satellite_id
+        satellite_id,
+        type
         FROM
-            b_frame_data_${satelliteId}
+        b_frame_data
         WHERE
-            satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-    </select>
-
-    <select id="queryByInsertTime" resultType="com.ht.cloud.entity.BFrameData">
-        SELECT
-            satellite_time as satelliteTimeStamp,
-            frame_data,
-            delay_flag,
-            insert_time as insertTimestamp,
-            valid_flag,
-            task_id,
-            satellite_id
-        FROM
-            b_frame_data_${satelliteId}
-        WHERE
-            satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-            AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
+        satellite_id = #{satelliteId}
+        <if test="types != null">
+            AND
+            type IN
+            <foreach collection="types" item="type" separator="," open="(" close=")">
+                #{type.type}
+            </foreach>
+        </if>
+        AND
+        satellite_time BETWEEN #{startSatelliteTime} AND #{endSatelliteTime}
+        <if test="startInsertTime != null and endInsertTime != null">
+            AND insert_time BETWEEN #{startInsertTime} AND #{endInsertTime}
+        </if>
             <if test="taskId != null">
                 AND task_id = #{taskId}
             </if>
-    </select>
-
-    <select id="queryLast" resultType="com.ht.cloud.entity.BFrameData">
-        SELECT satellite_time as satelliteTimeStamp,
-               frame_data,
-               delay_flag,
-               insert_time    as insertTimestamp,
-               valid_flag,
-               task_id,
-               satellite_id
-        FROM b_frame_data_${satelliteId}
-        ORDER BY satellite_time desc limit 1
     </select>
 </mapper>

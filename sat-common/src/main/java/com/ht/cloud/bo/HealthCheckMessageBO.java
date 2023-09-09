@@ -8,7 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.List;
 
 /**
@@ -41,13 +41,13 @@ public class HealthCheckMessageBO {
      * 遥测帧实遥星时
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime satelliteTime;
+    private Timestamp satelliteTime;
 
     /**
      * 遥测帧插入时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime frameInsertTime;
+    private Timestamp frameInsertTime;
 
     /**
      * 遥测解析配置

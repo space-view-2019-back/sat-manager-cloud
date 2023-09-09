@@ -13,14 +13,14 @@ import lombok.Setter;
 @AllArgsConstructor
 public enum ProcIdTypeEnum {
     UNKNOWN(0, "未知"),
-    COMPLEMENT(67, "补码"),
+    COMPLEMENT(67, "补码"), // 补码就是有符号整型
     DOUBLE(68, "双精度"),
     CURVE(69, "曲线"),
     FLOAT(70, "浮点"),
     DESCRIPTION(77, "描述"),
-    DIRECT_READ(82, "直读"),
+    UNSIGNED_INT(82, "无符号整型"), // 直读就是无符号整型
     TEMPERATURE(84, "温度"),
-    OTHER_HANDLER(87, "外挂处理"),
+    ASCII(87, "外挂处理"),
     COMPLEMENT_CURVE(88, "补码曲线");
 
     @Setter

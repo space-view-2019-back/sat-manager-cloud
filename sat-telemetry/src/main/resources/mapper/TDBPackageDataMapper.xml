@@ -3,14 +3,12 @@
 <mapper namespace="com.ht.cloud.dao.mapper.TDBPackageDataMapper">
     <select id="query" resultType="com.ht.cloud.entity.BPackageData">
         SELECT
-        satellite_time as satelliteTimeStamp,
-        package_data,
-        delay_flag,
-        insert_time as insertTimestamp,
-        valid_flag,
-        task_id,
+        satellite_time,
+        data as base64Data,
+        valid,
+        insert_time ,
         package_id,
-        satellite_id
+        type
         FROM
         b_package_data
         WHERE
@@ -22,51 +20,15 @@
                 #{packageId}
             </foreach>
         </if>
-        <if test="isDelay != null">
-            AND delay_flag = #{isDelay}
-        </if>
-        <if test="insertStartTime != null and insertEndTime != null">
-            AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
-        </if>
-    </select>
-
-    <select id="queryForUnpacking" resultType="com.ht.cloud.entity.BPackageData">
-        SELECT
-        satellite_time as satelliteTimeStamp,
-        package_data,
-        delay_flag,
-        insert_time as insertTimestamp,
-        task_id ,
-        package_id
-        FROM
-        b_package_data
-        WHERE
-        satellite_time BETWEEN #{satelliteStartTime} AND #{satelliteEndTime}
-        <if test="packageIds != null">
+        <if test="types != null">
             AND
-            package_id IN
-            <foreach collection="packageIds" item="packageId" separator="," open="(" close=")">
-                #{packageId}
+            type IN
+            <foreach collection="types" item="type" separator="," open="(" close=")">
+                #{type.type}
             </foreach>
         </if>
-        <if test="isDelay != null">
-            AND delay_flag = #{isDelay}
-        </if>
         <if test="insertStartTime != null and insertEndTime != null">
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
         </if>
-    </select>
-
-    <select id="queryLatest" resultType="com.ht.cloud.entity.BPackageData">
-        SELECT satellite_time as satelliteTimeStamp,
-               package_data,
-               delay_flag,
-               insert_time    as insertTimestamp,
-               valid_flag,
-               task_id,
-               package_id,
-               satellite_id
-        FROM b_package_data
-        ORDER BY satellite_time desc limit 1
     </select>
 </mapper>

@@ -9,6 +9,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
@@ -20,8 +21,7 @@ import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
@@ -46,7 +46,7 @@ public class HealthCheckConsumer {
             handlePackageDataList(message, timeOffset);
             TimerUtil.finish("健康判读消费");
         } catch (Exception e) {
-            log.error("遥测帧{}健康判读失败！", message.getFrameData().getFrameData());
+            log.error("遥测帧健康判读失败！", e);
             e.printStackTrace();
         }
     }
@@ -54,11 +54,11 @@ public class HealthCheckConsumer {
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
         TelemetryParseConfig parseConfig = message.getParseConfig();
         Boolean correctSatelliteTime = parseConfig.getCorrectSatelliteTime();
-        LocalDateTime satelliteTime = message.getSatelliteTime();
-        LocalDateTime frameInsertTime = message.getFrameInsertTime();
+        Timestamp satelliteTime = message.getSatelliteTime();
+        Timestamp frameInsertTime = message.getFrameInsertTime();
         Long timeOffset = null;
         if (correctSatelliteTime) {
-            long durationSec = Duration.between(satelliteTime, frameInsertTime).getSeconds();
+            long durationSec = DateUtil.durationSeconds(satelliteTime, frameInsertTime);
             if (durationSec >= 604800) {
                 // 星时与插入时间间隔大于一周则视为星时错误，进行校时操作
                 timeOffset = durationSec;
@@ -92,7 +92,7 @@ public class HealthCheckConsumer {
 
         /* 获取基本属性 */
         TelemetryParseConfig parseConfig = message.getParseConfig();
-        LocalDateTime frameInsertTime = message.getFrameInsertTime();
+        Timestamp frameInsertTime = message.getFrameInsertTime();
 
         /* 处理包数据 */
         List<BPackageData> pgPackageDataList = Collections.synchronizedList(new ArrayList<>());
@@ -163,8 +163,9 @@ public class HealthCheckConsumer {
     /**
      * @return true-校时成功 false-校时失败
      */
-    private static Boolean correctSatelliteTime(BPackageData packageData, LocalDateTime frameInsertTime, Long timeRange) {
-        Boolean delayFlag = packageData.getDelayFlag();
+    private static Boolean correctSatelliteTime(BPackageData packageData, Timestamp frameInsertTime, Long timeRange) {
+        TelemetryTypeEnum type = packageData.getType();
+        boolean delayFlag = (type == TelemetryTypeEnum.DELAYED || type == TelemetryTypeEnum.CAN_DELAYED);
 
         /* 实时遥测包星时校准 */
         if (!delayFlag) {
@@ -173,8 +174,8 @@ public class HealthCheckConsumer {
                 return true;
             }
             // 需要校时，加上偏移量（不直接设为frameInsertTime的原因是可能存在上一帧实时遗留包）
-            LocalDateTime satelliteTime = packageData.getSatelliteTime();
-            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeRange);
+            Timestamp satelliteTime = packageData.getSatelliteTime();
+            Timestamp correctedSatelliteTime = DateUtil.plusSeconds(satelliteTime, timeRange);
             packageData.setCorrectedSatelliteTime(correctedSatelliteTime);
             log.info("实时遥测{}包已进行星时校准,原:{},当前:{}",
                     packageData.getBPackage().getPkgDesc(),
@@ -185,17 +186,17 @@ public class HealthCheckConsumer {
         }
 
         /* 延遥包星时校准 */
-        LocalDateTime satelliteTime = packageData.getSatelliteTime();
-        if (Duration.between(packageData.getSatelliteTime(), frameInsertTime).getSeconds() >= 604800) {
+        Timestamp satelliteTime = packageData.getSatelliteTime();
+        if (DateUtil.durationDays(packageData.getSatelliteTime(), frameInsertTime) >= 7) {
             // 延遥星时错误，需要校时
             if (timeRange == null) {
                 // 实遥正常，延遥错误，无法校时
                 return false;
             }
             /* 利用实遥星时偏移量去校正延遥星时 */
-            LocalDateTime correctedSatelliteTime = satelliteTime.plusSeconds(timeRange);
+            Timestamp correctedSatelliteTime = DateUtil.plusSeconds(satelliteTime, timeRange);
             // 校准后延遥星时大于当前时间3分钟,忽略此条数据不入库
-            if (LocalDateTime.now().plusMinutes(3).isBefore(correctedSatelliteTime)) {
+            if (DateUtil.plusMinutes(new Timestamp(System.currentTimeMillis()), 3).toInstant().isBefore(correctedSatelliteTime.toInstant())) {
                 log.error("校准后延遥星时大于当前时间3分钟，已舍弃！");
                 return false;
             }
@@ -211,7 +212,8 @@ public class HealthCheckConsumer {
 
     private static void paramDataHealthCheck(TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
-        if (packageData.getDelayFlag()) {
+        TelemetryTypeEnum type = packageData.getType();
+        if (type == TelemetryTypeEnum.DELAYED || type == TelemetryTypeEnum.CAN_DELAYED) {
             return;
         }
         /* 遥测参数数据为空则不更新 */
@@ -231,7 +233,7 @@ public class HealthCheckConsumer {
         }
 
         /* 开始进行健康判读 */
-        BSatellite satellite = CacheService.getSatellite(packageData.getSatelliteId());
+        BSatellite satellite = CacheService.getSatellite(packageData.getBPackage().getSatelliteId());
         Long satelliteId = satellite.getId();
         paramDataList.forEach(paramData -> {
             try {
@@ -296,7 +298,7 @@ public class HealthCheckConsumer {
         // 参数数据推送至MQ转发至前端
         pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
         // 处理用户消息（推送到钉钉、推送给系统用户）
-        handleUserMessageList(userMessageList, packageData.getTaskId());
+        handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());
     }
 
     /**
@@ -345,7 +347,7 @@ public class HealthCheckConsumer {
         CacheService.appendTaskFrameData(frameData.getTaskId(), frameData);
 
         /* 将frameData置入数据同步队列 */
-        LocalDateTime correctedSatelliteTime = frameData.getCorrectedSatelliteTime();
+        Timestamp correctedSatelliteTime = frameData.getCorrectedSatelliteTime();
         redisService.lPush(correctedSatelliteTime == null ? RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA : RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
     }
 
@@ -376,7 +378,7 @@ public class HealthCheckConsumer {
         userMessageListToSave.forEach(item -> item.setTitle(satellite.getCnName() + "_" + item.getTitle()));
         /* 用户消息入库 */
         ServiceUtil.getUserMessageService().saveBatch(userMessageListToSave);
-        //圈次标识错误，有效期三天
+        // 圈次标识错误，有效期三天
         ServiceUtil.getRedisService().set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
         List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 
 /**
  * @program: sat-manager-cloud-automatic-service
@@ -27,10 +27,15 @@ public class TelemetryParseConfig {
     private Long telemetryPlanId;
 
     /**
+     * 是否CAN数据,true-can数据 false-实时数据
+     */
+    private Boolean canFlag;
+
+    /**
      * 遥测帧接收时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    public LocalDateTime frameInsertTime;
+    public Timestamp frameInsertTime;
 
     /**
      * 数据类型
@@ -73,10 +78,11 @@ public class TelemetryParseConfig {
      */
     private Boolean pushByWebsocket;
 
-    public TelemetryParseConfig(Long taskId, LocalDateTime frameInsertTime, DataTypeEnum dataTypeEnum) {
+    public TelemetryParseConfig(Long taskId, Timestamp frameInsertTime, DataTypeEnum dataTypeEnum, Boolean canFlag) {
         this.telemetryPlanId = taskId;
         this.frameInsertTime = frameInsertTime;
         this.dataTypeEnum = dataTypeEnum;
+        this.canFlag = canFlag;
         switch (dataTypeEnum) {
             case REALTIME:
                 this.sendToHealthCheckQueue = true;

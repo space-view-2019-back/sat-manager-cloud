@@ -4,14 +4,16 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.utils.DateUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.TelemetryTypeEnum;
+import com.ht.cloud.utils.Base64Util;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -20,10 +22,11 @@ import java.util.List;
  * </p>
  *
  * @author JiachengLai
- * @since 2023-02-19
+ * @since 2023-08-15
  */
 @Data
 @NoArgsConstructor
+@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BPackageData implements Serializable {
 
@@ -36,58 +39,55 @@ public class BPackageData implements Serializable {
     private Long id;
 
     /**
-     * 遥测包数据
+     * 星上时间，TS
      */
-    private String packageData;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private Timestamp satelliteTime;
 
     /**
-     * 延遥标识
-     * true-延时
-     * false-实时
+     * 遥测包数据
      */
-    private Boolean delayFlag;
+    private byte[] data;
+
+    /**
+     * data进行Base64Encode之后的数据
+     */
+    @JsonIgnore
+    @TableField(exist = false)
+    private byte[] base64Data;
 
     /**
      * 正确性标识
      * true-正确包
      * false-错误包
      */
-    private Boolean validFlag;
-
-    /**
-     * 星上时间
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime satelliteTime;
-
-    /**
-     * 校准后星上时间
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime correctedSatelliteTime;
-
+    private Boolean valid;
 
     /**
      * 入库时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime insertTime;
+    private Timestamp insertTime;
 
     /**
-     * b_package表id
+     * b_package表id，TAG
      */
     private Long packageId;
 
     /**
-     * 测控/数传任务id
-     * 对应b_telemetry_plan/b_data_transmission_task表id
+     * 数据类型，TAG
+     * 1-实时遥测
+     * 2-延时遥测
+     * 3-CAN实时
+     * 4-CAN延时
      */
-    private Long taskId;
+    private TelemetryTypeEnum type;
 
     /**
-     * b_satellite表id
+     * 校准后星上时间
      */
-    private Long satelliteId;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private Timestamp correctedSatelliteTime;
 
     /**
      * 数据对应的遥测包
@@ -96,54 +96,24 @@ public class BPackageData implements Serializable {
     private BPackage bPackage;
 
     /**
-     * TD查询出数据封装的中转星时
-     */
-    @TableField(exist = false)
-    private Timestamp satelliteTimestamp;
-
-    /**
-     * TD查询出数据的中转插入时间
-     */
-    @TableField(exist = false)
-    private Timestamp insertTimestamp;
-
-    /**
      * 包下面解析出来的数据
      */
     @TableField(exist = false)
     private List<BParamData> paramDataList;
 
-    public BPackageData(String packageData, Boolean delayFlag, Boolean validFlag,
-                        LocalDateTime satelliteTime, LocalDateTime insertTime,
-                        Long satelliteId, Long packageId, Long taskId) {
-        this.packageData = packageData;
-        this.delayFlag = delayFlag;
-        this.validFlag = validFlag;
+    public BPackageData(byte[] data,
+                        Timestamp satelliteTime, Timestamp insertTime,
+                        Boolean valid, Long packageId, TelemetryTypeEnum type) {
         this.satelliteTime = satelliteTime;
+        this.data = data;
+        this.valid = valid;
         this.insertTime = insertTime;
-        this.satelliteId = satelliteId;
         this.packageId = packageId;
-        this.taskId = taskId;
+        this.type = type;
     }
 
-    /**
-     * 将Timestamp转换为LocalDateTime
-     */
-    public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
-        this.satelliteTimestamp = satelliteTimestamp;
-        if (satelliteTimestamp != null) {
-            this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
-        }
+    public void setBase64Data(byte[] base64Data) {
+        this.base64Data = base64Data;
+        this.data = Base64Util.decodeFast(base64Data);
     }
-
-    /**
-     * 将Timestamp转换为LocalDateTime
-     */
-    public void setInsertTimestamp(Timestamp insertTimestamp) {
-        this.insertTimestamp = insertTimestamp;
-        if (insertTimestamp != null) {
-            this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
-        }
-    }
-
 }

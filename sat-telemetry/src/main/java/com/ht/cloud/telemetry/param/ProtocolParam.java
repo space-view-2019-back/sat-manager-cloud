@@ -5,7 +5,6 @@ import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.ProcIdTypeEnum;
 import com.ht.cloud.enums.RadixEnum;
-import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
@@ -13,9 +12,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.script.ScriptException;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
@@ -31,11 +28,6 @@ import java.util.stream.Collectors;
 @Setter
 public class ProtocolParam {
     /**
-     * 参数源码值（十六进制）
-     */
-    private String rawValue;
-
-    /**
      * 遥测参数
      */
     private BParam param;
@@ -46,11 +38,6 @@ public class ProtocolParam {
     private BCustomizedParam customizedParam;
 
     /**
-     * 关联卫星
-     */
-    private BSatellite satellite;
-
-    /**
      * 堵死构造，要构造使用make函数
      */
     private ProtocolParam() {
@@ -59,29 +46,26 @@ public class ProtocolParam {
     /**
      * 堵死构造，要构造使用make函数
      */
-    private ProtocolParam(BSatellite satellite, BParam param) {
-        this.satellite = satellite;
+    private ProtocolParam(BParam param) {
         this.param = param;
     }
 
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
-     * @param satellite       对应卫星
      * @param customizedParam 用户自定义解析参数
      */
-    public static ProtocolParam make(BSatellite satellite, BCustomizedParam customizedParam) {
-        return make(satellite, BParam.convertBCustomizedParam(customizedParam));
+    public static ProtocolParam make(BCustomizedParam customizedParam) {
+        return make(BParam.convertBCustomizedParam(customizedParam));
     }
 
     /**
      * 构建根据解析协议解析的遥测参数对象
      *
-     * @param satellite 对应卫星
-     * @param param     遥测参数
+     * @param param 遥测参数
      */
-    public static ProtocolParam make(BSatellite satellite, BParam param) {
-        return new ProtocolParam(satellite, param);
+    public static ProtocolParam make(BParam param) {
+        return new ProtocolParam(param);
     }
 
     /**
@@ -91,195 +75,99 @@ public class ProtocolParam {
      * @param data  遥测包数据（hex）
      * @return 未与掩码值相与的源码值（十六进制）
      */
-    public static String extractUnmaskedRawValueHex(BParam param, String data) {
-        /* 传入的data是遥测包数据 */
-        int start = param.getParaOffset() << 1;
-        // 截取源码值
-        return data.substring(start, start + (param.getParaLen() << 1));
+    public static byte[] extractUnmaskedRawValue(BParam param, byte[] data) {
+        return ByteUtil.subByLength(data, param.getParaOffset(), param.getParaLen());
     }
 
     /**
-     * 获取参数二进制源码值
-     *
-     * @param param 遥测参数配置
-     * @param data  遥测包数据（hex）
-     * @return 源码值（十六进制）
+     * 获取掩码后rawValue
      */
-    public static String extractMaskedRawValueHex(BParam param, String data) throws Exception {
-        /* 将源码值与掩码相与 */
-        String rawValueBin = HexUtil.hex2Bin(extractUnmaskedRawValueHex(param, data));
-        return extractMaskedRawValueBin(rawValueBin, param.getBitStart(), param.getBitEnd(), param.getRawValueHexLen());
-    }
-
-    /**
-     * 获取参数二进制源码值
-     *
-     * @param data           原始数据（bin）
-     * @param bitStart       数据位起始位置
-     * @param bitEnd         数据位结束位置
-     * @param rawValueHexLen 源码值16进制长度
-     * @return 源码值（十六进制）
-     */
-    public static String extractMaskedRawValueBin(String data, Integer bitStart, Integer bitEnd, Integer rawValueHexLen) throws Exception {
-        return HexUtil.bin2Hex(data.substring(bitStart, bitEnd), rawValueHexLen);
+    public static byte[] maskRawValue(BParam param, byte[] rawValueBytes) {
+        // 先将rawValue转为long便于处理
+        long rawValueLong = ByteUtil.toLong(rawValueBytes);
+        // shift right num
+        final int bytesNum = param.getParaLen();
+        int shiftRightNum = (bytesNum << 3) - param.getBitEnd();
+        // 将源码值与掩码值相与，并右移指定位数
+        rawValueLong = (rawValueLong & param.getParaMaskLong()) >> shiftRightNum;
+        // rawValueLong转Byte[]
+        byte[] maskedRawValue = new byte[bytesNum];
+        for (int i = bytesNum - 1; i >= 0; i--) {
+            maskedRawValue[i] = (byte) (rawValueLong & 0xFF); // 取低8位
+            rawValueLong >>= 8;
+        }
+        return maskedRawValue;
     }
 
     /**
      * 参数解析
      */
-    public BParamData unpack(Long taskId, DelayFlagEnum delayFlag, String unmaskedRawValueHex,
-                             LocalDateTime satelliteTime, LocalDateTime insertTime) throws Exception {
-        /* 存在未知解析协议直接忽略，不用解析 */
-        Long paramId = this.param.getId();
-
+    public BParamData unpack(Long taskId, DelayFlagEnum delayFlag,
+                             byte[] unmaskedRawValue,
+                             Timestamp satelliteTime, Timestamp insertTime) throws Exception {
         try {
             /* 先拿历史缓存 */
-            ParamProcessCache paramProcessCache = CacheService.getParamProcessCache(paramId, unmaskedRawValueHex);
+            Long paramId = this.param.getId();
+            ParamProcessCache paramProcessCache = CacheService.getParamProcessCache(paramId, unmaskedRawValue);
             if (paramProcessCache != null) {
                 /* 如果存在解析缓存，直接读取解析缓存 */
-                return new BParamData(this.param, delayFlag.isDelayed(),
+                return new BParamData(
+                        this.param, delayFlag.isDelayed(),
                         paramProcessCache.getRawValue(), paramProcessCache.getParamValue(), paramProcessCache.getParamValueDetail(),
                         satelliteTime, insertTime, taskId);
             }
 
             /* 不存在解析缓存，开始解析 */
-            Double rawValueDetail, paramValue;
-            String paramValueDetail;
-//            log.info("参数{}未命中，源码值类型{}，解析方式为{}",
-//                    this.param.getParaCode() + "_" + this.param.getParaName(),
-//                    this.param.getRawValueType(), this.param.getProcId());
+            // log.info("参数[{}]未命中，解析方式为[{}]", this.param.getParaCode() + "_" + this.param.getParaName(), this.param.getProcId().getDesc());
             // 将源码值与掩码值相与
-            String rawValueHex = ProtocolParam.extractMaskedRawValueBin(
-                    HexUtil.hex2Bin(unmaskedRawValueHex),
-                    this.param.getBitStart(), this.param.getBitEnd(), this.param.getRawValueHexLen());
-            // 转换源码值
-            ProcIdTypeEnum procIdType = this.param.getProcId();
-            rawValueDetail = getRawValueDetail(rawValueHex, this.param.getRawValueType(), procIdType);
+            byte[] maskedRawValue = maskRawValue(param, unmaskedRawValue);
+            String rawValueHex = ByteUtil.toHex(maskedRawValue);
             // 源码值解析值根据协议转换为工程值
-            paramValue = getParamValue(this.param, rawValueDetail, procIdType, delayFlag);
+            Double paramValue = getParamValue(this.param, maskedRawValue, this.param.getProcId(), delayFlag);
             // 工程值格式化
-            paramValueDetail = getParamValueDetail(this.param, paramValue);
+            String paramValueDetail = getParamValueDetail(this.param, paramValue);
             // 将解析结果置入缓存
-            CacheService.putParamProcessCache(paramId, unmaskedRawValueHex, rawValueHex, paramValue, paramValueDetail);
-
+            CacheService.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
             /* 构建BParamData对象 */
             return new BParamData(
                     this.param, delayFlag == DelayFlagEnum.DELAYED,
                     rawValueHex, paramValue, paramValueDetail,
                     satelliteTime, insertTime, taskId);
         } catch (Exception e) {
-            String cnName = this.satellite.getCnName();
-            String paraCode = this.param.getParaCode();
-            log.error("卫星[{}]参数[{}]解析异常！", cnName, paraCode);
+            log.error("卫星[{}]参数[{}]解析异常！", this.param.getSatelliteId(), this.param.getParaCode());
             e.printStackTrace();
             return null;
         }
     }
 
     /**
-     * 根据源码值类型转换源码值
-     *
-     * @param rawValue     源码值(十六进制)
-     * @param rawValueType 源码值类型
-     * @param procIdType   处理方式（源码值解析还需要根据最后的参数解析方式来决定）
-     */
-    public static Double getRawValueDetail(String rawValue, RawValueTypeEnum rawValueType, ProcIdTypeEnum procIdType) throws Exception {
-        Double rawValueDetail = null;
-
-        /* 如果解析类型是曲线，不管工程值类型基础库中配的是什么，都直接转10进制 */
-        if (ProcIdTypeEnum.CURVE == procIdType) {
-            return (double) HexUtil.toLongDec(rawValue, RadixEnum.HEX);
-        }
-
-        switch (rawValueType) {
-            case DOUBLE: { // 双精度
-                String rawValueBin = HexUtil.hex2Bin(rawValue);
-                /* 双精度可能用于的处理方法为 双精度和补码曲线 */
-                if (ProcIdTypeEnum.COMPLEMENT_CURVE == procIdType) { // 补码曲线
-                    // 第一位为符号位 截取出来得到最终值
-                    double signMultiplier = 1.0;
-                    char sign = rawValueBin.charAt(0);// 符号位
-                    if (sign == '1') {
-                        // 替代三元运算符，略微提高性能
-                        signMultiplier = -1.0;
-                    }
-                    rawValueDetail = HexUtil.toIntDec(rawValueBin.substring(1), RadixEnum.BIN) * signMultiplier;
-                } else { // 双精度
-                    // 转为double
-                    rawValueDetail = HexUtil.bin2Double(rawValueBin);
-                }
-                break;
-            }
-            case FLOAT: {// 浮点数
-                /* 浮点数可能用于的处理方法为 浮点、曲线、温度 */
-                if (ProcIdTypeEnum.TEMPERATURE == procIdType || ProcIdTypeEnum.COMPLEMENT_CURVE == procIdType) { // 温度/补码曲线
-                    // 转为无符号整形
-                    rawValueDetail = (double) HexUtil.toLongDec(rawValue, RadixEnum.HEX);
-                } else {
-                    // 转为float
-                    String rawValueBin = HexUtil.hex2Bin(rawValue);
-                    rawValueDetail = Double.valueOf(HexUtil.bin2Float(rawValueBin));
-                }
-                break;
-            }
-            case UNSIGNED_INTEGER: {// 无符号整数
-                // 转为Long达到无符号整数目的
-                rawValueDetail = (double) HexUtil.toLongDec(rawValue, RadixEnum.HEX);
-                break;
-            }
-            case SIGNED_INTEGER: {// 有符号整数_最高位: 符号位
-                // 第一位为符号位 截取出来得到最终值
-                String rawValueBin = HexUtil.hex2Bin(rawValue);
-                char sign = rawValueBin.charAt(0);// 符号位
-                String numBinStr = rawValueBin.substring(1);// 数值位
-                rawValueDetail = (double) (HexUtil.toIntDec(numBinStr, RadixEnum.BIN) * (sign == '0' ? 1 : -1));// 转Integer
-                break;
-            }
-            default:
-        }
-
-        return rawValueDetail;
-    }
-
-    /**
      * 源码值解析值根据协议转换为工程值
-     *
-     * @param param          遥测参数
-     * @param rawValueDetail 源码值详情
-     * @param procIdType     工程值转换协议
      */
     public static Double getParamValue(BParam param,
-                                       Double rawValueDetail,
+                                       byte[] rawValueBytes,
                                        ProcIdTypeEnum procIdType,
                                        DelayFlagEnum delayFlag) throws Exception {
-        Double paramValue;
-
         switch (procIdType) {
-            case COMPLEMENT:           // 补码
-                paramValue = handleComplement(param, rawValueDetail);
-                break;
-            case DOUBLE:               // 双精度
-            case DIRECT_READ:          // 直读
-            case FLOAT:                // 浮点数
-            case DESCRIPTION:          // 描述
-                paramValue = rawValueDetail;
-                break;
-            case CURVE:                // 曲线
-                paramValue = handleCurveType(param, rawValueDetail);
-                break;
-            case COMPLEMENT_CURVE:     // 补码曲线
-                paramValue = handleCurveType(param, handleComplement(param, rawValueDetail));
-                break;
-            case TEMPERATURE:          // 温度
-                paramValue = handleTemperature(param, rawValueDetail, delayFlag);
-                break;
-            case OTHER_HANDLER:        // 外挂处理
-                paramValue = handleOtherHandler(param, rawValueDetail);
-                break;
+            case UNSIGNED_INT:          // 无符号整型
+            case DESCRIPTION:           // 描述（转为无符号整型）
+                return handleUnsignedInt(rawValueBytes);
+            case COMPLEMENT:            // 补码
+                return handleComplement(rawValueBytes);
+            case FLOAT:                 // 浮点数
+                return handleFloat(rawValueBytes);
+            case DOUBLE:                // 双精度
+                return handleDouble(rawValueBytes);
+            case CURVE:                 // 曲线（源码值为无符号整型）
+                return handleCurveType(param, handleUnsignedInt(rawValueBytes));
+            case COMPLEMENT_CURVE:      // 补码曲线（源码值为补码）
+                return handleCurveType(param, handleComplement(rawValueBytes));
+            case TEMPERATURE:           // 温度
+                return handleTemperature(param, handleUnsignedInt(rawValueBytes), delayFlag);
+            case ASCII:                 // 外挂处理
+                return handleASCII(rawValueBytes);
             default:
                 throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
         }
-        return paramValue;
     }
 
     /**
@@ -288,26 +176,60 @@ public class ProtocolParam {
     public String getParamValueDetail(BParam param, Double paramValue) {
         ProcIdTypeEnum procId = param.getProcId();
         /* 根据描述值类型来进行处理 */
-        if (procId == ProcIdTypeEnum.DESCRIPTION ||
-                (procId == ProcIdTypeEnum.OTHER_HANDLER && StrUtil.isNotBlank(param.getProcDesc()))) {
+        if (procId == ProcIdTypeEnum.DESCRIPTION && StrUtil.isNotBlank(param.getProcDesc())) {
             return this.handleDescription(param, paramValue.longValue());
         }
 
-        /* 若值中有科学计数e */
-        BigDecimal bigDecimal = new BigDecimal(paramValue);
-        String paramValueStr = bigDecimal.setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-
-        /* 若值无小数，则去掉.0  */
-        if (paramValueStr.endsWith(".0000")) {
-            paramValueStr = paramValueStr.substring(0, paramValueStr.length() - 5);
-        }
+        /* 格式化工程值 */
+        StringBuilder paramValueDetailBuilder = formatParamValue(paramValue);
 
         /* 非描述类型直接加个单位 */
         String paraUnit = param.getParaUnit();
         if (ObjectUtil.isNull(paraUnit)) {
-            return paramValueStr;
+            return paramValueDetailBuilder.toString();
         }
-        return paramValueStr + paraUnit;
+        return paramValueDetailBuilder.append(paraUnit).toString();
+    }
+
+    /**
+     * 将paramValue进行格式化，小数保留到小数点后4位，整数直接返回
+     *
+     * @param paramVal 工程值
+     */
+    private static StringBuilder formatParamValue(double paramVal) {
+        if (paramVal == 0) return new StringBuilder("0"); // 处理0的情况
+
+        StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
+
+        if (paramVal < 0) {
+            sb.append('-'); // 添加负号
+            paramVal = -paramVal; // 取绝对值
+        }
+
+        long intPart = (long) paramVal; // 获取整数部分
+        long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
+        if (intPart == 0 && fracPart == 0) {
+            return new StringBuilder("0");
+        }
+
+        sb.append(intPart); // 添加整数部分
+
+        if (fracPart > 0) { // 如果小数部分大于0
+            sb.append('.'); // 添加小数点
+            String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
+            for (int i = 4 - fracStr.length(); i > 0; i--) {
+                sb.append('0'); // 补齐四位小数
+            }
+            sb.append(fracStr); // 添加小数部分
+        }
+        return sb;
+    }
+
+    /**
+     * 处理无符号整型类型
+     */
+    private static double handleUnsignedInt(byte[] rawValueBytes) {
+        return (double) ByteUtil.toLong(rawValueBytes);
     }
 
     /**
@@ -315,25 +237,41 @@ public class ProtocolParam {
      * 正数直接返回
      * 负数取反+1
      */
-    public static Double handleComplement(BParam param, Double rawValueDetail) throws Exception {
-        if (rawValueDetail >= 0) {
-            return rawValueDetail;
+    public static double handleComplement(byte[] rawValueBytes) throws Exception {
+        int length = rawValueBytes.length;
+        int signBit = rawValueBytes[0] & 0x80; // Get the sign bit
+
+        // Convert byte array to long value, taking into account the sign bit
+        long result = ByteUtil.toLong(rawValueBytes);
+
+        // If the sign bit is set, calculate the two's complement representation
+        if (signBit != 0) {
+            int signBitPosition = (length * 8) - 1;
+            long mask = (1L << (signBitPosition + 1)) - 1;
+            result = -((~result & mask) + 1);
         }
 
-        long rawValueLong = rawValueDetail.longValue();
-        /* 去除符号位 */
-        rawValueLong = -rawValueLong;
-        /* 取反，再加1 */
-        long mask = (1L << ((param.getRawValueHexLen() << 2) - 1)) - 1;
-        long complement = ((~rawValueLong) & mask) + 1;  // Directly compute the two's complement using bit operations
-        /* 加上符号位 */
-        return (double) -complement;
+        return (double) result;
+    }
+
+    /**
+     * 处理单精度浮点数
+     */
+    private static double handleFloat(byte[] rawValueBytes) {
+        return ByteUtil.toFloat(rawValueBytes);
+    }
+
+    /**
+     * 处理双精度浮点数
+     */
+    private static double handleDouble(byte[] rawValueBytes) {
+        return ByteUtil.toDouble(rawValueBytes);
     }
 
     /**
      * 处理曲线
      */
-    public static Double handleCurveType(BParam param, Double rawValueType) throws Exception {
+    public static double handleCurveType(BParam param, Double val) throws Exception {
         String procDesc = param.getProcDesc();
         long satelliteId = param.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
@@ -354,7 +292,7 @@ public class ProtocolParam {
                     .collect(Collectors.toList());
             int bCurvePointXIndex;
             /* 二分查找离给定值最近的点 */
-            bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, rawValueType);
+            bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, val);
             BCurvePoint firstPoint;
             BCurvePoint secondPoint;
             if (bCurvePointXIndex == 0) {// 若匹配到的点为第一个点
@@ -374,13 +312,13 @@ public class ProtocolParam {
                 }
             }
             double valueEachPear = (secondPoint.getPointY() - firstPoint.getPointY()) / (secondPoint.getPointX() - firstPoint.getPointX());
-            double xDValue = rawValueType - firstPoint.getPointX();
+            double xDValue = val - firstPoint.getPointX();
             return firstPoint.getPointY() + xDValue * valueEachPear;
         } else if (curvePointSize == 2) {// 属于y=ax+b类型
             BCurvePoint bCurvePoint0 = curvePoints.get(0);
             BCurvePoint bCurvePoint1 = curvePoints.get(1);
             double[] constantsFromLinearEquation = CalculateUtil.getConstantsFromLinearEquation(bCurvePoint0.getPointX(), bCurvePoint0.getPointY(), bCurvePoint1.getPointX(), bCurvePoint1.getPointY());
-            return constantsFromLinearEquation[0] * rawValueType + constantsFromLinearEquation[1];
+            return constantsFromLinearEquation[0] * val + constantsFromLinearEquation[1];
         } else {
             throw new RuntimeException(String.format("对应曲线解析方式%s在曲线点表中数量不足2点！", procDesc));
         }
@@ -389,7 +327,7 @@ public class ProtocolParam {
     /**
      * 处理温度
      */
-    public static Double handleTemperature(BParam param, Double unhandledParamValue, DelayFlagEnum delayFlag) throws Exception {
+    public static Double handleTemperature(BParam param, Double val, DelayFlagEnum delayFlag) throws Exception {
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
 
@@ -409,7 +347,7 @@ public class ProtocolParam {
         /* 获取热敏电阻电压 */
         String thermistorValueK = temperature.getThermistorValueK();
         String thermistorValueB = temperature.getThermistorValueB();
-        String voltageFormula = String.format("%s*%s+%s", thermistorValueK, unhandledParamValue, thermistorValueB);
+        String voltageFormula = String.format("%s*%s+%s", thermistorValueK, val, thermistorValueB);
         Double thermistorVoltage;
         try {
             thermistorVoltage = CalculateUtil.eval(voltageFormula);
@@ -469,31 +407,22 @@ public class ProtocolParam {
     }
 
     /**
-     * 处理外挂类型
+     * 处理ASCII类型
+     * 地面进行遥测解析时，须先将遥测参数按ASCII码读取作为原码，再把其当成16进制数进行后续处理或解析为10进制。
+     * 例：假设TMY002“图像水平分辨率”为4096，数传在“对应返回ASCII遥测信息”中读到“31 30 30 30”（16进制数据），并填充到W2~W5中；地面解析时，原码应为“1000”，解析值为“4096”。
      */
-    public static Double handleOtherHandler(BParam param, Double rawValueDetail) {
-        if (StrUtil.isNotBlank(param.getProcDesc())) {
-            // 若ProcDesc不为空则为外挂处理类型中的描述类型
-            return rawValueDetail;
-        } else {
-            String paraValueHex = HexUtil.hex2ASCII(Long.toHexString(rawValueDetail.longValue()));
-            return (double) HexUtil.toLongDec(paraValueHex, RadixEnum.HEX);
-        }
+    public static double handleASCII(byte[] rawVal) {
+        return HexUtil.toLongDec(ByteUtil.toASCII(rawVal), RadixEnum.HEX);
     }
 
     /**
      * 处理描述值
-     * TODO：在服务启动时将描述值构建为一个Map，此函数直接取值
      */
     private String handleDescription(BParam param, Long paramValue) {
-        /* 处理描述的proc_desc */
-        String[] splitProcDesc = param.getProcDesc().split("\\|"); // 根据|将每种描述分隔开
-        for (String procDescTemp : splitProcDesc) {
-            // 匹配原码对应的描述
-            if (procDescTemp.startsWith(paramValue + "-")) {
-                return procDescTemp;
-            }
+        String description = param.getDescriptionMap().get(paramValue);
+        if (description == null) {
+            return paramValue.toString();
         }
-        return paramValue.toString();
+        return paramValue + "-" + description;
     }
 }

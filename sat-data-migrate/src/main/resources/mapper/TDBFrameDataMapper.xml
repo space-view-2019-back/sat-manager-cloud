@@ -1,54 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.TDBFrameDataMapper">
-    <insert id="save" parameterType="com.ht.cloud.entity.BFrameData">
-        INSERT INTO
-            b_frame_data_${satelliteId}
-        USING
-            b_frame_data(satellite_id) TAGS (#{satelliteId})
-        VALUES
-            (#{satelliteTimestamp},#{frameData},#{frameCount},#{delayFlag},#{validFlag},#{insertTimestamp},#{taskId})
-    </insert>
-
     <update id="createSTable">
         CREATE STABLE IF NOT EXISTS
             b_frame_data (
             satellite_time TIMESTAMP,
-            frame_data NCHAR(3072),
-            frame_count INT,
-            delay_flag TINYINT,
-            valid_flag BOOL,
+            data BINARY(800),
+            `count` INT,
+            valid BOOL,
             insert_time TIMESTAMP,
             task_id BIGINT
             )
         TAGS
-            (satellite_id BIGINT)
+            (satellite_id BIGINT, type TINYINT)
     </update>
 
     <update id="createChildTable">
         CREATE TABLE IF NOT EXISTS
-            b_frame_data_${ satelliteId }
+            b_frame_data_${satelliteId}_${type.type}
         USING
             b_frame_data
         TAGS
-            ( #{ satelliteId } )
+        (
+            #{satelliteId},
+            #{type}
+        )
     </update>
-
-    <select id="queryBySatelliteTime" resultType="com.ht.cloud.entity.BFrameData">
-        SELECT
-            satellite_time as satelliteTimeStamp,
-            frame_data,
-            delay_flag,
-            insert_time as insertTimestamp,
-            is_valid,
-            telemetry_plan_id,
-            delete_flag,
-            satellite_id
-        FROM
-            b_frame_data_${satelliteId}
-        WHERE
-            satellite_time BETWEEN #{startTime} AND #{endTime}
-        ORDER BY
-            satellite_time desc
-    </select>
 </mapper>

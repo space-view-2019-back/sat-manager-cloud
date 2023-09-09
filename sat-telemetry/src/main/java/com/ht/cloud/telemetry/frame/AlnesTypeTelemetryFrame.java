@@ -7,25 +7,21 @@ package com.ht.cloud.telemetry.frame;
  * @create: 2022-08-25
  **/
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
-import com.ht.cloud.utils.CacheService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -42,8 +38,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     private BSatellite.ALNESFrameParseConfig frameParseConfig;      // 解析配置
     private RegularTelemetryPackage regularTelemetryPackage;        // 遥测帧解析出的遥测包
 
-    public AlnesTypeTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
-        super(satellite, parseConfig, frameHex);
+    public AlnesTypeTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, byte[] frame) {
+        super(satellite, parseConfig, frame);
         this.frameParseConfig = satellite.getAlnesFrameParseConfig();
     }
 
@@ -78,9 +74,9 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
      */
     public RegularTelemetryPackage extractPackages() {
         /* 数据提取 */
-        String pkgCode = this.frame.substring(0, 4);
-        String pkgLen = this.frame.substring(4, 8);
-        String pkgData = this.frame.substring(20);
+        byte[] pkgCode = ByteUtil.subByLength(this.data, 0, 2); // 信息类型，0B~2B
+        byte[] pkgLen = ByteUtil.subByLength(this.data, 2, 2); // 信息长度，2B~4B
+        byte[] pkgData = ByteUtil.sub(this.data, 10, this.data.length); // 平台遥测参数组10B~10B+信息长度
 
         /* 校验数据正确性 */
         Long satelliteId = satellite.getId();
@@ -90,15 +86,15 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         }
 
         /* 星时解析 */
-        String satelliteTimeInfo = this.frame.substring(8, 20);
-        this.satelliteTime = parseSatelliteTime(this.satellite, satelliteTimeInfo);
+        byte[] satelliteTimeBytes = ByteUtil.subByLength(this.data, 4, 6); // 信息时间，4B~10B
+        this.satelliteTime = parseSatelliteTime(this.satellite, satelliteTimeBytes);
         // 星时校验
-        if (this.satelliteTime.isAfter(this.insertTime.plusDays(1))) {
+        if (this.satelliteTime.toInstant().isAfter(DateUtil.plusDays(this.insertTime, 1).toInstant())) {
             log.error("卫星[{}]星时错误{},已丢弃！", this.satelliteCnName, DateUtil.formatAccurately(satelliteTime));
             return null;
         }
         // 设定延遥标识
-        this.delayFlag = DelayFlagEnum.getEnum(LocalDateTimeUtil.between(this.satelliteTime, this.insertTime, ChronoUnit.SECONDS) > 180);
+        this.delayFlag = DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > 180);
 
         // 将星时放入缓存
         CacheService.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
@@ -108,9 +104,10 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(
-                this.satellite,
-                this.taskId, this.insertTime,
-                pkg, this.delayFlag, true, this.parseConfig.getParseParam(),
+                this.taskId,
+                this.satellite, this.insertTime, pkg,
+                this.delayFlag, false, true,
+                this.parseConfig.getParseParam(),
                 pkgData);
 
         telemetryPackage.setSatelliteTime(this.satelliteTime);
@@ -120,24 +117,23 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     /**
      * 校验遥测包是否正确
      */
-    public boolean validate(BPackage pkg, String pkgCode, String pkgLen, String pkgData) {
+    public boolean validate(BPackage pkg, byte[] pkgCode, byte[] pkgLen, byte[] pkgData) {
         // 校验包类型
         if (pkg == null) {
             log.error("{}包类型({})不存在！", satellite.getCnName(), pkgCode);
             return false;
         }
         // 校验包长度
-        int len = HexUtil.hexToInt(pkgLen); // 信息类型+信息长度+信息时间=80b
+        int len = ByteUtil.toInt(pkgLen); // 信息类型+信息长度+信息时间=80b
         Integer rightPkgLen = pkg.getPkgLen();
         if (!rightPkgLen.equals(len)) {
             log.error("{}包类型({})包长度与数据库配置不一致，当前包长度[{}]，数据库配置包长度[{}]！", satellite.getCnName(), pkg.getPkgDesc(), len, rightPkgLen);
             return false;
         }
         // 校验数据长度
-        int pkgDataHexLen = rightPkgLen << 1;
-        int dataBinLen = pkgData.length() + 20; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
-        if (dataBinLen != pkgDataHexLen) {
-            log.error("{}包类型({})数据长度[{}]与包长度[{}]不一致！", this.satellite.getCnName(), pkg.getPkgDesc(), dataBinLen, pkgDataHexLen);
+        int pkgDataLen = pkgData.length + 10; // 信息类型+信息长度+信息时间=80b，信息长度包含（信息类型+信息长度+信息时间+信息内容）
+        if (pkgDataLen != rightPkgLen) {
+            log.error("{}包类型({})数据长度[{}]与包长度[{}]不一致！", this.satellite.getCnName(), pkg.getPkgDesc(), pkgDataLen, rightPkgLen);
             return false;
         }
         return true;
@@ -146,19 +142,20 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     /**
      * 将信息时间hex转为星时
      *
-     * @param satelliteInfo 时间信息（hex）
+     * @param satelliteTimeBytes 时间信息（hex）
      */
-    public LocalDateTime parseSatelliteTime(BSatellite satellite, String satelliteInfo) {
+    public Timestamp parseSatelliteTime(BSatellite satellite, byte[] satelliteTimeBytes) {
         BSatellite.ALNESFrameParseConfig parseConfig = satellite.getAlnesFrameParseConfig();
         LocalDateTime baseTime = parseConfig.getSatelliteTimeBaseTime();
-        Matcher matcher = RegexUtil.getMatcher(parseConfig.getSatelliteInfoBinRegex(), HexUtil.hex2Bin(satelliteInfo));
+        Matcher matcher = RegexUtil.getMatcher(parseConfig.getSatelliteInfoBinRegex(), ByteUtil.toBin(satelliteTimeBytes));
         matcher.find();
-        Long week = HexUtil.bin2Long(matcher.group("week"));
-        Long second = HexUtil.bin2Long(matcher.group("second"));
-        Long millionSecond = HexUtil.bin2Long(matcher.group("millisecond"));
-        return baseTime.plusWeeks(week)
+        Long week = HexUtil.binToLong(matcher.group("week"));
+        Long second = HexUtil.binToLong(matcher.group("second"));
+        Long millionSecond = HexUtil.binToLong(matcher.group("millisecond"));
+        LocalDateTime satelliteTime = baseTime.plusWeeks(week)
                 .plusSeconds(second)
                 .plusNanos(millionSecond * 1000000);
+        return DateUtil.toTimestamp(satelliteTime);
     }
 
     public void printPackage() {

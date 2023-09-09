@@ -5,22 +5,23 @@
         CREATE STABLE IF NOT EXISTS
             b_package_data (
             satellite_time TIMESTAMP,
-            package_data NCHAR(2048),
-            delay_flag BOOL,
-            valid_flag BOOL,
-            insert_time TIMESTAMP,
-            task_id BIGINT
+            data BINARY(500),
+            valid BOOL,
+            insert_time TIMESTAMP
             )
         TAGS
-            (satellite_id BIGINT, package_id BIGINT)
+            (package_id BIGINT, type TINYINT)
     </update>
 
     <update id="createChildTable">
         CREATE TABLE IF NOT EXISTS
-            b_package_data_${satelliteId}_${packageId}
+            b_package_data_${packageId}_${type.type}
         USING
             b_package_data
         TAGS
-            (#{satelliteId}, #{packageId})
+        (
+            #{packageId},
+            #{type}
+        )
     </update>
 </mapper>

@@ -7,7 +7,6 @@ import com.ht.cloud.bo.datatransmission.ErrorControlValidator;
 import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
 import com.ht.cloud.exception.FrameException;
 import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.HexUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -132,7 +131,7 @@ public class DataTransmissionFrame {
     private boolean validateFrame(String channelCode, byte[] buf) {
         /* 判断这个虚拟信道是否存在,不存在直接丢弃*/
         if (ObjectUtil.isNull(parseConfig.getChannelMap().get(channelCode))) {
-            throw  new FrameException(String.format("出现未知虚拟信道 [%s],数据内容[%s],直接丢弃",channelCode, HexUtil.bytesToHex(buf)));
+            throw new FrameException(String.format("出现未知虚拟信道 [%s],数据内容[%s],直接丢弃", channelCode, ByteUtil.toHex(buf)));
         }
         /* 白名单的数传虚拟信道直接放行 */
         if (parseConfig.getValidateWhiteList().contains(channelCode)) {

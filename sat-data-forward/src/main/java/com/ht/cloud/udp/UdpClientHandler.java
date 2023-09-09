@@ -4,9 +4,9 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.tcp.NettyTcpServer;
+import com.ht.cloud.util.ByteUtil;
 import com.ht.cloud.util.CacheUtil;
 import com.ht.cloud.util.HexUtil;
-import com.ht.cloud.util.HttpUtil;
 import com.ht.cloud.vo.UdpConfig;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -19,13 +19,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.Charset;
-import java.util.HashMap;
-import java.util.Map;
 
 @Slf4j
 public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket> {
 
-    //头部信息的大小
+    // 头部信息的大小
     private int headerSize = 28;
     private UdpConfig udpConfig;
     private boolean isWriteLog;
@@ -66,7 +64,7 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
         int len = buf.readableBytes();
         byte[] data = new byte[len];
         buf.readBytes(data);
-        String hexData = HexUtil.bytesToHex(data);
+        String hexData = ByteUtil.toHex(data);
         if (isWriteLog) {
             CacheUtil.writeLog(udpConfig.getLogPath(), hexData);
         }
@@ -76,7 +74,7 @@ public class UdpClientHandler extends SimpleChannelInboundHandler<DatagramPacket
             return;
         }
         String dataType = hexData.substring(4 * 2, 8 * 2);
-        //解析出错，直接丢掉其他数据域
+        // 解析出错，直接丢掉其他数据域
         if (!filterDataType.equals(dataType)) {
             log.error("{} 错误数据，直接丢弃{}", filterDataType, dataType);
             return;

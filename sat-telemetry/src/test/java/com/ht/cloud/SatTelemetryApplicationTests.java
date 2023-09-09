@@ -8,7 +8,9 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
@@ -25,11 +27,10 @@ import org.springframework.test.context.junit4.SpringRunner;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -74,6 +75,7 @@ public class SatTelemetryApplicationTests {
                     List<BFrameData> frameDataList = tdFrameDataService.query(
                             satellite.getId(), null,
                             TimeTypeEnum.SATELLITE_TIME,
+                            true,
                             DateUtil.toLocalDateTime("2018-01-01 00:00:00"),
                             DateUtil.toLocalDateTime("2024-01-01 00:00:00"));
                     redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, frameDataList
@@ -86,32 +88,40 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void parseFrameToPackage() {
-        Long satelliteId = 16L;
+        AtomicInteger processedCount = new AtomicInteger(0);
+        ScheduledExecutorService scheduledThreadPool = Executors.newScheduledThreadPool(1);
+        scheduledThreadPool.scheduleAtFixedRate(() -> {
+            int processRate = processedCount.getAndSet(0);
+            log.info("每秒解析{}帧", processRate);
+        }, 1, 1, TimeUnit.SECONDS);
+
+        Long satelliteId = 21L;
         List<BFrameData> frameDataList = tdFrameDataService.query(
                 satelliteId, null,
                 TimeTypeEnum.SATELLITE_TIME,
-                DateUtil.toLocalDateTime("2022-11-01 00:00:00"),
+                true,
+                DateUtil.toLocalDateTime("2022-01-01 00:00:00"),
                 DateUtil.toLocalDateTime("2024-01-01 00:00:00"));
 
         AtomicInteger counter = new AtomicInteger(1);
         int total = frameDataList.size();
-        Iterator<BFrameData> iterator = frameDataList.iterator();
-        while (iterator.hasNext()) {
-            BFrameData frameData = iterator.next();
-            TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE);
-            BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
+        frameDataList.forEach(frameData -> {
+            TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false);
+            BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getData(), config));
             try {
                 FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
-                redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getPackageDataList()
-                        .stream()
-                        .map(JacksonUtil::toJsonString)
-                        .toArray());
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getPackageDataList()
+                            .stream()
+                            .map(JacksonUtil::toJsonString)
+                            .toArray());
+                });
+                processedCount.getAndIncrement();
                 log.info("当前解析进度{}/{}", counter.getAndIncrement(), total);
             } catch (Exception e) {
                 e.printStackTrace();
             }
-            iterator.remove();
-        }
+        });
     }
 
     @Test
@@ -137,6 +147,7 @@ public class SatTelemetryApplicationTests {
                 List<BFrameData> frameDataList = tdFrameDataService.query(
                         satelliteId, null,
                         TimeTypeEnum.SATELLITE_TIME,
+                        true,
                         timeRanges[0],
                         timeRanges[1]);
 
@@ -145,8 +156,8 @@ public class SatTelemetryApplicationTests {
                 Iterator<BFrameData> iterator = frameDataList.iterator();
                 while (iterator.hasNext()) {
                     BFrameData frameData = iterator.next();
-                    TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE);
-                    BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getFrameData(), config));
+                    TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false);
+                    BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getData(), config));
                     try {
                         FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
                         redisService.lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, frameUnpackResult.getPackageDataList()
@@ -169,15 +180,15 @@ public class SatTelemetryApplicationTests {
      */
     @Test
     public void importTdRegularFrameDataCSV() {
-        File file = new File("E:\\分享\\hn02.csv");
+        File file = new File("E:\\sat21.csv");
         AtomicInteger counter = new AtomicInteger(0);
 
         SaxExcelReader.of(Map.class)
-                .sheet(0) // 0代表第一个，如果为0，可省略该操作，也可sheet("名称")读取，.csv文件无效
-                .rowFilter(row -> row.getRowNum() > 0) // 如无需过滤，可省略该操作，0代表第一行
-                .csvCharset("GBK") // 仅.csv文件有效，设置当前文件的编码，可选，默认为UTF-8
-                .ignoreBlankRow() // 是否忽略空行，可选，默认不忽略
-                .stopReadingOnBlankRow() // 是否遇到空行则停止读取，可选，默认为否
+                .sheet(0)
+                .rowFilter(row -> row.getRowNum() > 0)
+                .csvCharset("GBK")
+                .ignoreBlankRow()
+                .stopReadingOnBlankRow()
                 .readThen(file, row -> {
                     List<String> rawList = ((LinkedHashMap<String, String>) row)
                             .values()
@@ -185,17 +196,27 @@ public class SatTelemetryApplicationTests {
                             .map(Object::toString)
                             .collect(Collectors.toList());
 
+                    // TODO：这是导旧b_frame_data表数据的方式
+                    byte[] data = HexUtil.hexToBytes(rawList.get(1).replaceAll("'", ""));
+                    if (data.length != 512) {
+                        return;
+                    }
+
                     BFrameData frameData = new BFrameData();
-                    frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                    frameData.setFrameData(rawList.get(1).replaceAll("'", ""));
-                    frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
-                    frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
-                    frameData.setValidFlag("1".equals(rawList.get(4)));
-                    frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    frameData.setSatelliteTime(DateUtil.toTimestamp(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                    // frameData.setBase64Data(rawList.get(1).replaceAll("'", "").getBytes());
+                    frameData.setData(data);
+                    frameData.setCount(Integer.parseInt(rawList.get(2)));
+                    frameData.setType(TelemetryTypeEnum.MIXED);
+                    frameData.setValid("1".equals(rawList.get(4)));
+                    frameData.setInsertTime(DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                     frameData.setTaskId(Long.parseLong(rawList.get(6)));
                     frameData.setSatelliteId(Long.parseLong(rawList.get(7)));
-                    log.info("正则推送数据到redis->{}", counter.incrementAndGet());
-                    redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+                        log.info("推送数据到redis->{}", counter.incrementAndGet());
+                    });
                 });
     }
 
@@ -222,8 +243,6 @@ public class SatTelemetryApplicationTests {
 
                     String frame = rawList.get(1).replaceAll("'", "");
                     Long satelliteId = Long.parseLong(rawList.get(7));
-                    /* 去除平台遥测信息前的数据 */
-                    frame = frame.substring(68);
                     /* 数据提取 */
                     String pkgCode = frame.substring(0, 4);
                     String pkgLen = frame.substring(4, 8);
@@ -234,14 +253,14 @@ public class SatTelemetryApplicationTests {
                         if (len == rightPkgLen) {
                             frame = frame.substring(0, len << 1);
                             BFrameData frameData = new BFrameData();
-                            frameData.setSatelliteTime(DateUtil.toLocalDateTime(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                            frameData.setFrameData(frame);
-                            frameData.setFrameCount(Integer.parseInt(rawList.get(2)));
-                            frameData.setDelayFlag(Integer.parseInt(rawList.get(3)));
-                            frameData.setValidFlag("1".equals(rawList.get(4)));
-                            frameData.setInsertTime(DateUtil.toLocalDateTime(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                            frameData.setSatelliteTime(DateUtil.toTimestamp(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
+                            frameData.setBase64Data(frame.getBytes());
+                            frameData.setCount(Integer.parseInt(rawList.get(2)));
+                            frameData.setValid("1".equals(rawList.get(4)));
+                            frameData.setInsertTime(DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                             frameData.setTaskId(Long.parseLong(rawList.get(6)));
                             frameData.setSatelliteId(satelliteId);
+                            frameData.setType(TelemetryTypeEnum.MIXED);
                             log.info("正则推送数据到redis->{}", counter.incrementAndGet());
                             redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
                         }
@@ -306,7 +325,7 @@ public class SatTelemetryApplicationTests {
     public void playbackSingleFrame() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(1514840777177522177L)
-                .frameInsertTime(LocalDateTime.now())
+                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(false)
@@ -317,16 +336,19 @@ public class SatTelemetryApplicationTests {
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
 
+        Long satelliteId = 8L;
+        List<String> frames = new ArrayList<String>() {{
+            add("1ACFFC1DB5130C8FF6D401142F03F000000A022D00F010020C01000017C25709C522D609D709D509D709D709D709D708D709D689D7191B09D73DD7AF8E47D1C9179BD70F579B2809D70977A937A977E65789D789578957895789576FD709D6FDDBAADB86B99247E8DF96489648964809C3EFD7098F2911570BE524EA9009D50988F622F639F673F62DF42344B5C64AF012063D45B3F910F2FA5F7609D709D709D709D71EF40809FE0A09D709D709D709D709D709D709A37DA3F5C8F6D7A39309D709D709D709D709D709D709D709D73D21A2D7552B0E1D5B118B9EE5FDA29DA29098128F2D5B929ABADE128CF88CDB8621C4A970E53BA7BF3756C0140211A3B72E56C914381152F62EF67309D700B8BE34FB7961A93FE33BD9B0E0045D96CF516B430670C4979DD84FDDBDDB9A3B170DD209B3FFB709E612CE11CC2FF415D716D71ABCB29652D709D713D709D709D709D709D709D709D709D709D709D709D709D7497779957CD709D70953DA7909C42BD57B57EAD010A736C43A58088B09D709D709D70963D6D009944139D50709D709D7360D0DD3367A208B3D8B5676337B937609D709D7B314C0C109D709D7BCE96C8449DDC3DC09D709D709D709D7BC167528487E163A93D709D7449E09D409CBFDA709DDE4D70BD70AD7D1D7BCD737D710176CD71969E922EDDD3B99C2DF12921EC6F9B0F9B009CFF9E309C70837ED088C");
+            add("1ACFFC1DB5130C8FF6D501142F03F000000A022D00F010020C0101000EE9D7675829D701A809D7FBBCF9D709C7C5D609E3087050990F17C94509D18945F6D709D7A977E977A9388957095789578957895789B161A30823050705589150993601489648964896D71A32F6D72128805B29D608D680D786DF84D01A459A469B9518A87DAA61B08F518FB00FD608D50977C9D309D73BC309D3EFD709E70C28F628F5D70A28E528F828F3B49CF9FC339761E0881CCAEFCF8D28F2289C28F69D7528F628F5D70A28E528F828F3D72AD72D219DD749EFD5EE511F8F9835D806CCA8E0E2BB7BD55FE051D48F191AC859D802D61AED168403DD158705DC08C833C85ADD03D709D709D709D709D709D709D7C9D709C709B709CBFDA609DD64D70BD709D7D1D7BCD737D706128DD728DB8621DCD7092AE20710D625227BD45AFE5528F0AF25D70EFA6828F0BEB9BF7DD507D710176FD71969E922EDDD3B99C2DF12921EF4F9B0F9B009CFF9E209C70837ED3709B986F709DF76D70925622709D741211AD719B828D709D709D709D708D309D709D70C4A0DCBF65709DD64D70BD708D7D1D7BC9733D3101C89D71949E2DEEDDD290AC2DF11C41DECF9B0F9B00DCFF4D709C70837ED3709B986F709DF76D70925622709D3390089D71ADB86155DD7A0C70B2709D70CD519D7F9C70BDC08D3190089D73D57AF8E47D8C9179BD706579028095635");
+            add("1ACFFC1DB5130C8FF6D601142FC3F000000A022D30F010020C0102002709D7A977E977A9388957095789578957895789B109D708230D740558674C993601489648964896D7191B0BD73DD5AE8E47D1C9179BD70F579B2809D70977A937A977E65789D789578957895789576FD709D6FDDB46DB863B1847E8DF96489648964809C3EFD6098FC0A35628FADFEAF709D70989F626F626F672F62CF7D44456C621F02319CD45F6F9BCF2A55F8A09D709D709D709D71EC10816FE0A09D709D709D709D709D709D709A37DA3F5C8F6D7A39309D709D709D709D709D709D709D709D73D21A5D7552B0E1D5D08FF9EF913529DA3EC70128C6803929B2A8C128F30A7DB8621DCA970E53BAFBF3F56C7143D1158B6D456C017D21148F62AF67209D700B9BE35FB7D61AA3EE373D9C7E0045D96CF510443067094979DD84E12BDC19A0C170DD20993FFB709AC09D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D709D70953DA7809C42BD57B57EAD010A736C43A58088B09D709D709D709CBFDA509DD64D70BD708D7D1D7BCD736D710176ED71969E922EDDD3B98C2DF128504");
+            add("1ACFFC1DB5130C8FF6D701142FF3F000000A022EC0F010020C010300074CC03F276E276ED711273FD719D6E933E9D7675829D701A809D7FBBCF9D709C7C5D409E30A7150990F17C94509D18945F6D709D7A977E977A9388957095789578957895789B109D7082305980558E6ED993621489648964896D71A3109D72128805B29D608D680D786DF84D01A459A469B9518A87DAA61B08F518FB00FD608D50977C9D309D73BC3097AFAD709E527F46170AA73AD4A944A09D71095A17FA7CC29DF0BDF008D528622B42B80A7CE29D81BDE53B521BE20E320C309AD67880C3067D70D3108D739D2F628F62A09D4F62909D109D66A402722ED49BF2556D9142C114909D7F64D09D743A9F628F62A09D4F62909D109D609F409F3FF420997312030B6C14046F906FA125E3E2665A60B813E8D0A51C7C2168706DC08C533CA5ADD03CB59DB02D616ED148403DD09D709D709D709D709D709D7091709D719D769D715237AD703BA09D509D5090F096209E809C8EB1609E81CD7095F815F81D70957895F815F015F815709D70985BCE53CE209D709658D5F0CD109B709D709B709B709D109D73DF709E409CDF1B7094F91F79845090F0BCD09CEC9BF09C7B737FC3303E5461C01CC4CC040276E276ED711273ED719D6E933E9D7675829D701A809D7FBBCF9D70D9BC1D709FD2DD7790A09D7A9D790D709D749D609D709D709D709D709ACEA");
+        }};
+
         while (true) {
-            String frame = "1ACFFC1DB42E14B5DFA402F955C207004FC10700D50A571B3D5509D76CC709D709C7F9020992DCB69A4BBC28CA41BBD7FFC349D709D7099D89B1155709D309D709D7093F0AB5092F99DD78C309EE569709D4660809D709D709D709D709D709984698161842C84627F6D682D709D3D1BD09562D4E810ECA0A232F63D77F2C2ED6EA282075EBBFAD24B2CEE6971829C62847D724BF1725CBCE6B97F8357F2E6A17CABFBAFE3E1E467554E63928DED61C2854D082C502C30176CC9A3BDD4DE397DA81DB9809641A4CC7943C061B051D53B6BB9D863B5A9D5C1B2692563B28120A52AF92C3B95FC3BC08ACA0EEFC6E1FE76E1C220B490947DFF009A01D61A27503F2A37D1D61A27B4FD76F7D1D61A2790FC7A37D1D61A2660FDAA37D1D61A26104D4A37D1D61A6ED04D3A37D1D61A6EB0FD8A37D1D61A6EA04D6A37D1D61A6E90FC6A37D1D61A6E84FD7A34E1D61A69703F1A37D1D61A69644D5A37D1D61A6930383A37D1D61A6990384A37D1D61A68444D6A37D0DE7E1F709DA1D62DF380B325DD509D744D609D70DC7E1F7099229B39048BF285A4141D782DA49D709D7099D89D7155709D309D709D7093F0ADB092F99DD78C309EC565709D4660809D709D709D709D709D781184698161842C84627F6D682D70DDAC43709F709D5C17C02A318915C395FD4F9D709D7F983E71109F509FE09CA09F40BC719C719D3393F89D7D93E";
-            FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(13L, frame, 0, parseConfig);
-            telemetryFrameController.playBackByString(config);
-            frame = "1ACFFC1DB42E14B5DFA502F955C207004FC10700D60F04C3BC0046D5EF830BD7099908D709D71927DFD74C0168449661F6149F63092F1D9709D709D743576FCB89D70DD709D709D7E1D46BD7F14703A61DD730B789D70AB8D6D709D709D709D709D709D7469846C8C69C1698F928085C09D7030F62D769D709D78AD72E4509D709D709D709D709D709D7D1D752F2ACD409DD09F809BE2670B10F153F0920D7C0B720A920B3E0BFD0D4AAD3070AD7814E2FF840C33F9202DC03DE6F9A099D3B5319F0C3C75D831A528C81825B85B06EB08CB209D78D528D5309DADBED09F709D5F0591010167A69D169C3F9D709D7F98D711576287628085608580BC719C719D71D0F62D782F3908ED013D4DBF04C09FFF232084A47D7B9D76228CE2CE02A85D63CBF2922E3CE54968929CB2836D733C7052A097E85BD23D430D5DAD1E9D709D709D709D709A17FA129D709D709F309D709D7BC50B18983931DC1009DDB9D0FFDAB4953F0227B55DF1511F62C0EAA1CF602CAE3DB01F81C3D187D04B3E01408298B9483C5E2FC6189C5E38BD709B219D709D7990121D77EC3BF7851DA0C7DA3C3BF675BDA0B7DA3C3BE2A2BDD2C7DA3C3BE2A259109B1A3C3BE2A27D1197DA3C3BE2A38D1047DA3C3BE2A3FDA0A7DA3C3B1D7B3DA0D7DA3C3B1D7B5D1067DA3C3B1D7B4DA087DA3C3B1D7B7D1187DA3C3B1D7B691097D90C3B1D7C9DD2F7DBFEB";
-            config = FramePlaybackConfig.makeStringConfig(13L, frame, 0, parseConfig);
-            telemetryFrameController.playBackByString(config);
-            frame = "1ACFFC1DB42E14B5DFA602F955C207004FC10700D711A3C3B1D7C89A0B7DA3C3B1D7CDDD5D7DA3D71927DED74C006A449562F6149F61092D1D9709D709D743576FCB89D70DD709D709D7E1D48BD7F14703A61DD7308849D70AB8D6D709D709D709D709D709D7469846C8C69C1698F928085C09D7432F43D742CF09D91CD103A609D70E300ED21486FAA70D2AD6F4A4D5C72E9ED511AFB0D73F1DA328D665FBD76B6159D637D709D78C28F628F77F7D5F994F09D709D709D709D709D709D709D709D709D709D70D0F62D788F390E5D013D524F31BF626F57B08B6F6FEAB356155FA5110174986F6F4F6AC09C361C8FB18108D4923EBE9F0B3C95561AB2124C0DAAB8638D0F639091FF6500E914FE91132A980567E03873D120495058AD781C5211964E375C5E7C38EF86C4358C25243819F674CB764E0CCD347DB4C1D204D1D62D6707E3022B0D939B0C2FCD5AFD7990120D77EC3B1D7C7DD5A7DA3C3B1D7DA9A087DA3C3B1D7D1DA0C7DA3C3B1D6DBDA0B7DA3C3B099ABDD2C7DA3C3B099A59109B1A3C3B099A7D1197DA3C3B099B8D1047DA3C3B099BFDA0A7DA3C3B08533DA0D7DA3C3B08535D1067DA3C3B08534DA087DA3C3B08537D1187DA3C3B0853691097D90C3B08549DD2F7DA3D3193F89D74C576D4F9660F6849FDF099C049709D709D7435709CB89D70DD709D709D7E1D409D7F14703A61DD7328889D70AB80AB8";
-            config = FramePlaybackConfig.makeStringConfig(13L, frame, 0, parseConfig);
-            telemetryFrameController.playBackByString(config);
+            for (String frame : frames) {
+                FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(satelliteId, frame, 0, parseConfig);
+                telemetryFrameController.playBackByString(config);
+            }
             Scanner scanner = new Scanner(System.in);
             scanner.nextLine();
         }
@@ -336,7 +358,7 @@ public class SatTelemetryApplicationTests {
     public void playbackOBSDat() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(1514840777177522177L)
-                .frameInsertTime(LocalDateTime.now())
+                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(false)
@@ -357,7 +379,7 @@ public class SatTelemetryApplicationTests {
     public void playbackDat() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(1514840777177522177L)
-                .frameInsertTime(LocalDateTime.now())
+                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(false)
@@ -381,9 +403,9 @@ public class SatTelemetryApplicationTests {
             Long[] packageIds = {1626439459410870281L, 1626439459410870317L, 1626439459410870285L};
             LocalDateTime start = DateUtil.toLocalDateTime("2023-01-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
             LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
-            tdBPackageDataService.fastQueryForUnpacking(
+            tdBPackageDataService.query(
                     packageIds,
-                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL,
+                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL, true,
                     start, end);
         }
     }
@@ -392,7 +414,7 @@ public class SatTelemetryApplicationTests {
     public void testQueryFrame() {
         LocalDateTime start = DateUtil.toLocalDateTime("2021-10-14 19:03:53", "yyyy-MM-dd HH:mm:ss");
         LocalDateTime end = DateUtil.toLocalDateTime("2021-10-15 19:03:53", "yyyy-MM-dd HH:mm:ss");
-        List<BFrameData> query = tdFrameDataService.query(8L, null, TimeTypeEnum.INSERT_TIME, start, end);
+        List<BFrameData> query = tdFrameDataService.query(8L, null, TimeTypeEnum.INSERT_TIME, true, start, end);
         log.info(query.toString());
     }
 

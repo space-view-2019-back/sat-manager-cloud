@@ -71,7 +71,7 @@ public class NettyServer {
                     continue;
                 }
                 ByteBuf byteBuf = Unpooled.buffer();
-                byteBuf.writeBytes(HexUtil.hex2Bytes(sendData));
+                byteBuf.writeBytes(HexUtil.hexToBytes(sendData));
                 channel.writeAndFlush(byteBuf);
             } catch (Exception e) {
                 log.error(e.getMessage(), e);

@@ -51,7 +51,7 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
     private double produceEu(int index) throws ParamDataNullException {
         /* 以下基准时间和参数均为QX-1的 */
         LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME);
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME));
         satelliteTime = satelliteTime.minusHours(8); // 星时UTC
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 

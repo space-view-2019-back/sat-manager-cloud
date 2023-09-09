@@ -42,7 +42,7 @@ public class NormalInstruction extends BaseInstruction {
      */
     @Override
     public String generateDirectInstructionFrame(String directIns) {
-        String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
+        String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = "CC"; // 方式字
         return StrUtil.concat(true, bootCode, addressCode, methodCode, directIns);
@@ -61,7 +61,7 @@ public class NormalInstruction extends BaseInstruction {
         String headerBin = StrUtil.concat(true, "00", "0", "0", "00",
                 HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode, 16), 10)
                 , "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
-        String header = HexUtil.bin2Hex(headerBin);
+        String header = HexUtil.binToHex(headerBin);
         /* 生成差错控制域 */
         String errorControlCode = CalculateUtil.getXorSumForHex(header + indirectInsBlock); // 计算差错控制域
         return header + indirectInsBlock + errorControlCode;
@@ -177,7 +177,7 @@ public class NormalInstruction extends BaseInstruction {
         String headerBin = StrUtil.concat(false, "00", "0", "0", "00",
                 HexUtil.hex2Bin(this.satCode).substring(2), HexUtil.hex2Bin(instruction.getChannelCode()).substring(2),
                 "0011111111", "00000000");
-        String header = HexUtil.bin2Hex(headerBin);
+        String header = HexUtil.binToHex(headerBin);
         String insBlock = StrUtil.padAfter(instruction.getContent(), 249 << 1, 'A');
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
         return header + insBlock + errorControlCode;
@@ -301,14 +301,14 @@ public class NormalInstruction extends BaseInstruction {
      */
     @Override
     public String generateRemoteControlFrame(String data) {
-        String bootCode = HexUtil.bin2Hex(StrUtil.repeat("10", 128 >> 1)); // 引导码
+        String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
         /* 内容加扰 */
         String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, this.xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
-        crc16CCITTFalse.update(HexUtil.hex2Bytes(encryptedData));
+        crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
         String crc = StrUtil.padPre(crc16CCITTFalse.getHexValue().toUpperCase(), 4, '0');
         return StrUtil.concat(true, bootCode, addressCode, methodCode, encryptedData, crc);
     }
@@ -323,7 +323,7 @@ public class NormalInstruction extends BaseInstruction {
                 this.getFrameLengthBin(data),
                 "00000000"
         );
-        String header = HexUtil.bin2Hex(headerBin);
+        String header = HexUtil.binToHex(headerBin);
         String errorControlCode = CalculateUtil.getXorSumForHex(header + data); // 计算差错控制域
         return header + data + errorControlCode;
     }

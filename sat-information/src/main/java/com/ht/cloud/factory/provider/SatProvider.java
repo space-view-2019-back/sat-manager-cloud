@@ -28,7 +28,7 @@ public class SatProvider extends BaseProvider {
         NettyMessage msg = new NettyMessage();
         msg.setTcpInfo(provider.getName() + " " + providerTcp.getName() + "【" + providerTcp.getType().getDesc() + "】");
         msg.getLogBuffer().append(msg.getTcpInfo());
-        //直连遥测
+        // 直连遥测
         if (getIsSourceData()) {
             if (!hexData.equals(satelliteConfig.getHandleDetail())) {
                 return null;
@@ -91,7 +91,7 @@ public class SatProvider extends BaseProvider {
         String tarHex = provider.getTarMark();
         InstructionData insData = new InstructionData(tarHex);
         if (getIsSourceData()) {
-            //直连遥测不需要包装，直接发送
+            // 直连遥测不需要包装，直接发送
             insData.setSendData(sendData);
             return insData;
         }
@@ -114,7 +114,7 @@ public class SatProvider extends BaseProvider {
         // 遥控指令
         telemetryHexData.append(sendData);
         String satHex = getCatalogNumber(satellite);
-        //指令包装生成
+        // 指令包装生成
         insData.setSendData(generateData(satHex, tarHex, InformationTypeEnum.INSTRUCTION, telemetryHexData.toString(), now, true));
         return insData;
     }
@@ -129,7 +129,7 @@ public class SatProvider extends BaseProvider {
         StringBuffer telemetryHexData = new StringBuffer(); // 小环结果1字节
         telemetryHexData.append(transBitValue(getTodaySumMinutesHex(now, timeConfig.getCodeLength())));// 时间4字节
         String satHex = provider.getHeartbeatMark();
-        //如果为空，则用卫星两行作为标记
+        // 如果为空，则用卫星两行作为标记
         if (StringUtils.isEmpty(satHex)) {
             satHex = getCatalogNumber(satellite);
         }
@@ -141,22 +141,22 @@ public class SatProvider extends BaseProvider {
         /* 心跳信息格式 */
         LocalDateTime now = LocalDateTime.now();
         StringBuffer hexData = new StringBuffer();
-        //传输帧数量
+        // 传输帧数量
         hexData.append(transBitValue(HexUtil.toFixedLengthHexString(frameData.length() / 2048, 8)));
 
         List<String> frames = StrUtil.splitByFixLength(frameData, 2048);
         frames.forEach(frame -> {
-            //链路标识
+            // 链路标识
             hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 4)));
             /* 时间*/
             hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 12)));
             /*质量*/
-            hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 2))); //内容
+            hexData.append(transBitValue(HexUtil.toFixedLengthHexString(0, 2))); // 内容
             hexData.append(frame);
         });
 
         String satHex = provider.getHeartbeatMark();
-        //如果为空，则用卫星两行作为标记
+        // 如果为空，则用卫星两行作为标记
         if (StringUtils.isEmpty(satHex)) {
             satHex = getCatalogNumber(satellite);
         }
@@ -176,7 +176,7 @@ public class SatProvider extends BaseProvider {
         NettyMessage nettyMessage = new NettyMessage(InformationTypeEnum.DATA_TRANS, StrUtil.EMPTY, StrUtil.EMPTY, getProviderTcp().getTempSatellite());
         cacheByte = ArrayUtil.addAll(cacheByte, sourceByte);
         int dataBufLen = cacheByte.length;
-        byte[] frameHeader = HexUtil.hex2Bytes(satelliteConfig.getHandleDetail());
+        byte[] frameHeader = HexUtil.hexToBytes(satelliteConfig.getHandleDetail());
         int frameHeaderLen = frameHeader.length, endPos = -1;
         int frameLenExceptHeader = Integer.valueOf(dataLengthConfig.getHandleDetail());
         int matchedHeaderCount = 0; // 符合头计数,一个个字节取匹配
@@ -185,7 +185,7 @@ public class SatProvider extends BaseProvider {
             if (matchedHeaderCount != frameHeaderLen) {
                 /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
                 if ((dataBufLen - handleIndex) < frameHeaderLen) {
-//                    log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(cacheByte));
+//                    log.info("剩余数据不够存放帧头：{}", ByteUtil.toHex(cacheByte));
                     break;
                 }
                 /* 帧头匹配 */
@@ -207,7 +207,7 @@ public class SatProvider extends BaseProvider {
                 endPos = handleIndex + 1 + frameLenExceptHeader;
                 /* 剩余长度足够存放数据域 */
                 byte[] receiveDataByte = Arrays.copyOfRange(cacheByte, handleIndex + 1 - frameHeader.length, endPos);
-                nettyMessage.getTransDatas().add(DataTransmissionMessageBO.makeFrame(HexUtil.bytesToHex(receiveDataByte), LocalDateTime.now()));
+                nettyMessage.getTransDatas().add(DataTransmissionMessageBO.makeFrame(ByteUtil.toHex(receiveDataByte), LocalDateTime.now()));
                 handleIndex = handleIndex + frameLenExceptHeader;
                 matchedHeaderCount = 0;
                 continue;
@@ -257,7 +257,7 @@ public class SatProvider extends BaseProvider {
         Integer dataLength = telemetryData.length() >> 1;
         // 数据域长度
         dataBlock.append(transBitValue(HexUtil.toFixedLengthHexString(dataLength.longValue(), dataLengthConfig.getCodeLength())));
-        //数据域
+        // 数据域
         dataBlock.append(needEncrypt ? transData(telemetryData) : telemetryData);
         return dataBlock.toString();
     }
@@ -308,10 +308,10 @@ public class SatProvider extends BaseProvider {
     @Override
     public void parseDataContent(String headData, NettyMessage msg, String hexData) {
         if (getIsSourceData()) {
-            if(TcpDataTypeEnum.QXSJ.equals(providerTcp.getDataType())){
-                //数据源长度
-                Integer dataLength = Integer.valueOf(hexData.substring(0,4));
-                msg.setTelemetryData(hexData.substring(4,4+dataLength));
+            if (TcpDataTypeEnum.QXSJ.equals(providerTcp.getDataType())) {
+                // 数据源长度
+                Integer dataLength = Integer.valueOf(hexData.substring(0, 4));
+                msg.setTelemetryData(hexData.substring(4, 4 + dataLength));
                 return;
             }
             String receiveData = headData + hexData;
@@ -345,7 +345,7 @@ public class SatProvider extends BaseProvider {
                          * 2022-06-16
                          */
                         String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
-                        if (!RegexUtil.test(telHexData,frameRegex)) {
+                        if (!RegexUtil.test(telHexData, frameRegex)) {
                             telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
                         }
                         msg.setTelemetryData(telHexData);

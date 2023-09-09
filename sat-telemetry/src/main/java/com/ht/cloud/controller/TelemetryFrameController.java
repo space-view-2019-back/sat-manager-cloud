@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -83,12 +84,15 @@ public class TelemetryFrameController {
         LocalDateTime queryStartTime = ObjectUtil.isEmpty(actualStartTime) ? plan.getScheduledStartTime().minusMinutes(5) : actualStartTime;
         LocalDateTime actualEndTime = plan.getActualEndTime();
         LocalDateTime queryEndTime = ObjectUtil.isEmpty(actualEndTime) ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-        List<BFrameData> frameDataList = this.tdFrameDataService.query(plan.getSatelliteId(), plan.getId(), TimeTypeEnum.INSERT_TIME, queryStartTime, queryEndTime);
+        List<BFrameData> frameDataList = this.tdFrameDataService.query(
+                plan.getSatelliteId(), plan.getId(),
+                TimeTypeEnum.INSERT_TIME, false,
+                queryStartTime, queryEndTime);
 
         Long totalCount = (long) frameDataList.size();
         Long allTotalCount = Math.abs(LocalDateTimeUtil.between(queryStartTime, queryEndTime, ChronoUnit.SECONDS));
-        Long rightCount = frameDataList.stream().filter(BFrameData::getValidFlag).count();
-        Long errorCount = frameDataList.stream().filter(item -> !item.getValidFlag()).count();
+        Long rightCount = frameDataList.stream().filter(BFrameData::getValid).count();
+        Long errorCount = frameDataList.stream().filter(item -> !item.getValid()).count();
         Long emptyCount = allTotalCount - rightCount - errorCount;
 
         Map<String, Long> quality = new HashMap<String, Long>() {{
@@ -134,7 +138,7 @@ public class TelemetryFrameController {
             LocalDateTime actualEndTime = plan.getActualEndTime();
             boolean passing = ObjectUtil.isEmpty(actualEndTime);
             LocalDateTime queryEndTime = passing ? plan.getScheduledEndTime().plusMinutes(5) : actualEndTime;
-            frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, actualStartTime, queryEndTime);
+            frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, false, actualStartTime, queryEndTime);
             if (!passing && CollectionUtil.isNotEmpty(frameDataList)) {
                 // 如果过境完毕，将查询出的数据存入Redis缓存中，作为热点数据
                 CacheService.cacheTaskFrameDataList(planId, frameDataList);
@@ -149,7 +153,7 @@ public class TelemetryFrameController {
         Map<String, List<BFrameData>> insertTimeFrameDatasMap = frameDataList.stream()
                 .collect(Collectors.groupingBy(e -> DateUtil.formatByDefault(e.getInsertTime())));
         List<FrameQualityData> resultList = new ArrayList<>();
-        LocalDateTime lastOneTime = frameDataList.get(frameDataList.size() - 1).getInsertTime();
+        LocalDateTime lastOneTime = DateUtil.toLocalDateTime(frameDataList.get(frameDataList.size() - 1).getInsertTime());
         LocalDateTime currentTime = actualStartTime;
         long seconds = Duration.between(currentTime, lastOneTime).getSeconds();
 
@@ -162,7 +166,7 @@ public class TelemetryFrameController {
                 resultList.add(frameQualityData);
             } else { /* 对应时间包含遥测帧数据 */
                 frameDatas.forEach(e -> {
-                    if (e.getValidFlag()) {
+                    if (e.getValid()) {
                         frameQualityData.addRightCount();
                     } else {
                         frameQualityData.addWrongCount();
@@ -229,7 +233,7 @@ public class TelemetryFrameController {
 
     private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
         for (String telemetryFrame : telemetryFrameList) {
-            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, telemetryFrame, playBackConfig.getParseConfig());
+            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
             try {
                 /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
                 if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
@@ -250,7 +254,7 @@ public class TelemetryFrameController {
     public CommonResponse<?> playbackByDat(@RequestBody FramePlaybackConfig config) {
         try {
             byte[] bytes = FileUtil.readBytes(config.getFilePath());
-            config.setHexData(HexUtil.bytesToHex(bytes));
+            config.setHexData(ByteUtil.toHex(bytes));
             if (ObjectUtil.isNotNull(config.getRemoveSourceFile())
                     && config.getRemoveSourceFile()) {
                 FileUtil.del(config.getFilePath());
@@ -289,7 +293,7 @@ public class TelemetryFrameController {
     @RequestMapping("/getSatelliteTime")
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<String> getSatelliteTime(Long satelliteId, Boolean delay) {
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.getEnum(delay));
+        Timestamp satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.getEnum(delay));
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         return CommonResponse.success(formattedTime);
     }

@@ -10,13 +10,17 @@ import lombok.Setter;
 @Getter
 @AllArgsConstructor
 public enum DelayFlagEnum {
-    ALL(1),
-    REALTIME(2),
-    DELAYED(3);
+    ALL(1, "不区分"),
+    REALTIME(2, "实时"),
+    DELAYED(3, "延时");
 
     @Setter
     @EnumValue
     private Integer type;
+
+    @Getter
+    @Setter
+    private String desc;
 
     @JsonCreator
     public static DelayFlagEnum getEnumByType(Integer type) {
@@ -46,6 +50,19 @@ public enum DelayFlagEnum {
             return DELAYED;
         } else {
             return REALTIME;
+        }
+    }
+
+    public static DelayFlagEnum getDelayFlagEnum(TelemetryTypeEnum telemetryTypeEnum) {
+        switch (telemetryTypeEnum) {
+            case REALTIME:
+            case CAN_REALTIME:
+                return REALTIME;
+            case DELAYED:
+            case CAN_DELAYED:
+                return DELAYED;
+            default:
+                return null;
         }
     }
 }

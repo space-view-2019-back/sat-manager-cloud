@@ -55,7 +55,7 @@ public class SatDataTransmissionApplicationTests {
         String outputFilePath = "E:\\Download\\output.dec";
 
         byte[] fileBytes = FileUtil.readBytes("E:\\Download\\HN0102_20220302225159_ZW_04.dec");
-        String fileHex = HexUtil.bytesToHex(fileBytes);
+        String fileHex = ByteUtil.toHex(fileBytes);
 
         /* 原始帧提取 */
         List<String> aisFrameList = new ArrayList<>();
@@ -78,7 +78,7 @@ public class SatDataTransmissionApplicationTests {
                 String processedData = "";
                 for (String split : splits) {
                     String splitBin = HexUtil.hex2Bin(split);
-                    processedData += HexUtil.bin2Hex(StrUtil.reverse(splitBin));
+                    processedData += HexUtil.binToHex(StrUtil.reverse(splitBin));
                 }
 
                 String processedFrame = "B87E" + channelCode + processedData + "7E7EB87E";
@@ -90,7 +90,7 @@ public class SatDataTransmissionApplicationTests {
         for (String processedFrame : processedFrameList) {
             if (processedFrame.length() % 2 == 0) {
                 if (RegexUtil.getMatcher("B87E(.*?)7E7E", processedFrame).find()) {
-                    outputStream.write(HexUtil.hex2Bytes(processedFrame.substring(0, processedFrame.length() - 4)));
+                    outputStream.write(HexUtil.hexToBytes(processedFrame.substring(0, processedFrame.length() - 4)));
                 }
             }
         }
@@ -124,15 +124,15 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void handlerDirectory() {
-        Map<String,Integer> satIdMap = new HashMap<>();
-        satIdMap.put("TM0101",18);
+        Map<String, Integer> satIdMap = new HashMap<>();
+        satIdMap.put("TM0101", 18);
         String path = "E:\\test_data\\20230609";
         Arrays.stream(com.ht.cloud.utils.FileUtil.ls(path)).forEach(file -> {
-            if(file.isFile()){
+            if (file.isFile()) {
                 Integer satelliteId = satIdMap.get(file.getName().split("_")[0]);
                 try {
                     new DataTransmissionHandler(satelliteId.longValue(), IdUtil.getSnowflakeNextId(), file.getPath(),
-                            file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY)+File.separator).handleFile();
+                            file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY) + File.separator).handleFile();
 
                 } catch (Exception e) {
                     throw new RuntimeException(e);
@@ -145,14 +145,14 @@ public class SatDataTransmissionApplicationTests {
     @Test
     public void fixTransmissionParseConfig() {
 
-        dataTransmissionFrameConfigService.list().stream().collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getSatelliteId)).forEach((satelliteId,configList)->{
+        dataTransmissionFrameConfigService.list().stream().collect(Collectors.groupingBy(BDataTransmissionFrameConfig::getSatelliteId)).forEach((satelliteId, configList) -> {
             BSatellite satellite = satelliteService.getById(satelliteId);
 
             DataTransmissionParseConfig parseConfig = new DataTransmissionParseConfig();
 
             /* 配置类分组 */
             Map<String, BDataTransmissionFrameConfig> handleTypeFrameConfigsMap = configList.stream()
-                    .collect(Collectors.toMap(BDataTransmissionFrameConfig::getName,e->e));
+                    .collect(Collectors.toMap(BDataTransmissionFrameConfig::getName, e -> e));
 
             BDataTransmissionFrameConfig 同步头 = handleTypeFrameConfigsMap.get("同步头");
             BDataTransmissionFrameConfig 版本号 = handleTypeFrameConfigsMap.get("版本号");
@@ -173,23 +173,23 @@ public class SatDataTransmissionApplicationTests {
             parseConfig.setAddressFrameNum(64);
             parseConfig.setChannelCountCarryVal(16777216L);
             List<DataTransmissionFrameField> fields = new ArrayList<>();
-            fields.add(new DataTransmissionFrameField(同步头.getName(),同步头.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE,同步头.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(版本号.getName(),版本号.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE,版本号.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(航天器标识符.getName(),航天器标识符.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE,航天器标识符.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(虚拟信道标识符.getName(),虚拟信道标识符.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL,虚拟信道标识符.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(VCDU计数器.getName(),VCDU计数器.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL_COUNT,VCDU计数器.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(回放标识.getName(),回放标识.getBitLength(), DataTransmissionFieldTypeEnum.RETRANSMIT_FLAG,回放标识.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(保留位.getName(),保留位.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE,保留位.getHandleDetail()));
-            if(ObjectUtil.isNotNull(回放地址)){
-                fields.add(new DataTransmissionFrameField(回放地址.getName(),回放地址.getBitLength(), DataTransmissionFieldTypeEnum.RETRANSMIT_ADDRESS,回放地址.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(同步头.getName(), 同步头.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE, 同步头.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(版本号.getName(), 版本号.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE, 版本号.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(航天器标识符.getName(), 航天器标识符.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE, 航天器标识符.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(虚拟信道标识符.getName(), 虚拟信道标识符.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL, 虚拟信道标识符.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(VCDU计数器.getName(), VCDU计数器.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL_COUNT, VCDU计数器.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(回放标识.getName(), 回放标识.getBitLength(), DataTransmissionFieldTypeEnum.RETRANSMIT_FLAG, 回放标识.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(保留位.getName(), 保留位.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE, 保留位.getHandleDetail()));
+            if (ObjectUtil.isNotNull(回放地址)) {
+                fields.add(new DataTransmissionFrameField(回放地址.getName(), 回放地址.getBitLength(), DataTransmissionFieldTypeEnum.RETRANSMIT_ADDRESS, 回放地址.getHandleDetail()));
             }
-            fields.add(new DataTransmissionFrameField(备用位.getName(),备用位.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE,备用位.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(流位数据指针.getName(),流位数据指针.getBitLength(), null,流位数据指针.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(BPDU位流数据域.getName(),BPDU位流数据域.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL_DATA,BPDU位流数据域.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(VCDU差错控制域.getName(),VCDU差错控制域.getBitLength(), DataTransmissionFieldTypeEnum.ERROR_CONTROL_CODE,VCDU差错控制域.getHandleDetail()));
-            fields.add(new DataTransmissionFrameField(LDPC校验符号域.getName(),LDPC校验符号域.getBitLength(), null,LDPC校验符号域.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(备用位.getName(), 备用位.getBitLength(), DataTransmissionFieldTypeEnum.FIXED_VALUE, 备用位.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(流位数据指针.getName(), 流位数据指针.getBitLength(), null, 流位数据指针.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(BPDU位流数据域.getName(), BPDU位流数据域.getBitLength(), DataTransmissionFieldTypeEnum.CHANNEL_DATA, BPDU位流数据域.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(VCDU差错控制域.getName(), VCDU差错控制域.getBitLength(), DataTransmissionFieldTypeEnum.ERROR_CONTROL_CODE, VCDU差错控制域.getHandleDetail()));
+            fields.add(new DataTransmissionFrameField(LDPC校验符号域.getName(), LDPC校验符号域.getBitLength(), null, LDPC校验符号域.getHandleDetail()));
             parseConfig.setFields(fields);
-            log.info("{} 的数传配置==>>> {}",satellite.getCnName(),JacksonUtil.toJsonString(parseConfig));
+            log.info("{} 的数传配置==>>> {}", satellite.getCnName(), JacksonUtil.toJsonString(parseConfig));
             satellite.setDataTransmissionParseConfig(JacksonUtil.toJsonString(parseConfig));
             satelliteService.updateById(satellite);
         });

@@ -9,18 +9,19 @@ import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.entity.BParam;
+import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.RadixEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.telemetry.healthcheck.HealthCheckConsumer;
-import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.BatchParamStatistics;
+import com.ht.cloud.utils.CacheService;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletResponse;
 import java.net.URLEncoder;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,10 +93,9 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        Long satelliteId = queryCondition.getSatelliteId();
-        DelayFlagEnum paramType = queryCondition.getParamType();
-        TimeTypeEnum timeType = queryCondition.getTimeType();
-        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(satelliteId, paramIds, timeType, paramType, searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
+                queryCondition.getTimeType(), queryCondition.getParamType(), queryCondition.getIncludeCanData(),
+                searchTimeRange[0], searchTimeRange[1]);
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
@@ -130,21 +131,22 @@ public class ParamDataController {
         Long satelliteId = queryCondition.getSatelliteId();
         DelayFlagEnum delayFlag = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
+        Boolean includeCanData = queryCondition.getIncludeCanData();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
 
         /* 遥测参数查询 */
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
-                satelliteId, paramIds,
-                timeType, delayFlag,
+                paramIds,
+                timeType, delayFlag, includeCanData,
                 searchTimeRange[0], searchTimeRange[1]);
 
         /* 查询指令发送日志 */
         if (showInstructionInfo) {
             // 查询对应时间段指令发送日志
-            LocalDateTime insLogStartTime = paramDatas.get(0).getSatelliteTime().minusMinutes(1);
-            LocalDateTime insLogEndTime = paramDatas.get(paramDatas.size() - 1).getSatelliteTime().plusMinutes(1);
+            LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.get(0).getSatelliteTime()).minusMinutes(1);
+            LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.get(paramDatas.size() - 1).getSatelliteTime()).plusMinutes(1);
             List<STelemetryPlanInstructionLog> instructionLogs = instructionFeignService.queryInstructionLogs(satelliteId, insLogStartTime, insLogEndTime).getInfo();
 
             // 根据查询时间类型决定groupingBy时的function
@@ -184,8 +186,8 @@ public class ParamDataController {
                     bParamData.setParamId(-1L);
                     bParamData.setRawValue(insLog.getInstructionId().toString());
                     bParamData.setDelayFlag(false);
-                    bParamData.setSatelliteTime(insLog.getSatelliteTime());
-                    bParamData.setInsertTime(insLog.getInsertTime());
+                    bParamData.setSatelliteTime(DateUtil.toTimestamp(insLog.getSatelliteTime()));
+                    bParamData.setInsertTime(DateUtil.toTimestamp(insLog.getInsertTime()));
                     if (ObjectUtil.isNull(planInstruction)) {
                         continue;
                     }
@@ -239,7 +241,6 @@ public class ParamDataController {
                         paraData.setDelayFlag(null);
                         paraData.setParamId(null);
                         paraData.setPackageId(null);
-                        paraData.setTaskId(null);
                         paraData.setParaCode(null);
                         if (isSatelliteTime) {
                             paraData.setSatelliteTime(null);
@@ -251,7 +252,7 @@ public class ParamDataController {
                     return tempMap;
                 })
                 .collect(Collectors.toList());
-        return CommonResponse.success(result);
+        return CommonResponse.success();
     }
 
     /**
@@ -274,8 +275,8 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.
-                queryFromPackage(queryCondition.getSatelliteId(), paramIds,
-                        queryCondition.getTimeType(), queryCondition.getParamType(),
+                queryFromPackage(paramIds,
+                        queryCondition.getTimeType(), queryCondition.getParamType(), queryCondition.getIncludeCanData(),
                         searchTimeRange[0], searchTimeRange[1]);
 
         /* 处理为前端Table显示专用格式
@@ -290,7 +291,7 @@ public class ParamDataController {
                     ConcurrentSkipListSet<Object[]> set = paramIdDataMap.computeIfAbsent(
                             paramData.getParamId().toString(),
                             k -> new ConcurrentSkipListSet<Object[]>(
-                                    Comparator.comparing(a -> (LocalDateTime) a[0]))
+                                    Comparator.comparing(a -> (Timestamp) a[0]))
                     );
                     set.add(new Object[]{paramData.getSatelliteTime(), paramData.getParamValue(), paramData.getParamValueDetail()});
                 });
@@ -484,67 +485,67 @@ public class ParamDataController {
      */
     @RequestMapping("/handleCustomizedPackage")
     public void handleCustomizedPackage(Long satelliteId, String packageName, String packageData, Long planId) {
-        BSatellite satellite = this.satelliteService.getById(satelliteId);
-
-        /* 查询自定义包 */
-        BCustomizedPackage customizedPackage = this.customizedPackageService.lambdaQuery()
-                .eq(BCustomizedPackage::getSatelliteId, satelliteId)
-                .eq(BCustomizedPackage::getPkgDesc, packageName)
-                .one();
-
-        /* 校验自定义包timeConfig字段 */
-        if (ObjectUtil.isNull(customizedPackage.getTimeConfigObj())) {
-            throw new RuntimeException("自定义包timeConfig字段为空或格式错误！");
-        }
-
-        /* 根据自定义包查询包内自定义参 */
-        List<BCustomizedParam> customizedParams = this.customizedParamService.lambdaQuery()
-                .eq(BCustomizedParam::getCustomizedPackageId, customizedPackage.getId())
-                .eq(BCustomizedParam::getHandleType, CustomizedParamHandleTypeEnum.PROTOCOL)
-                .orderByAsc(BCustomizedParam::getParaCode)
-                .list();
-
-        /* 解析自定义包 */
-        LocalDateTime now = LocalDateTime.now();
-        List<BParamData> paramDatas = new ArrayList<>();
-        customizedParams.forEach(customizedParam -> {
-            BCustomizedPackage.TimeConfig timeConfigObj = customizedPackage.getTimeConfigObj();
-            try {
-                String packageDataBin = HexUtil.hex2Bin(packageData);
-                String second = ProtocolParam.extractMaskedRawValueBin(packageDataBin, timeConfigObj.getSecondBitEnd(), timeConfigObj.getSecondBitStart(), timeConfigObj.getSecondHexLen());
-                String millisecond = ProtocolParam.extractMaskedRawValueBin(packageDataBin, timeConfigObj.getMillisecondBitEnd(), timeConfigObj.getMillisecondBitStart(), timeConfigObj.getMillisecondHexLen());
-                /* 获取当前星时 */
-                LocalDateTime satelliteTime = timeConfigObj.getBaseTime()
-                        .plusSeconds(Long.parseLong(second, 16))
-                        .plusNanos(HexUtil.toLongDec(millisecond, RadixEnum.HEX) * 1000000);
-
-                /* 解析协议类型自定义参数 */
-                ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam);
-                String unmaskedRawValueHex = ProtocolParam.extractUnmaskedRawValueHex(protocolParam.getParam(), packageData);
-                BParamData paramData = protocolParam.unpack(planId, DelayFlagEnum.REALTIME, unmaskedRawValueHex, satelliteTime, now);
-                paramDatas.add(paramData);
-
-                /* 缓存数据 */
-                CacheService.cacheParamData(customizedParam.getId(), DelayFlagEnum.REALTIME, paramData);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
-
-        BParamData firstParamData = paramDatas.get(0);
-        BPackageData pkgData = new BPackageData(
-                packageData, firstParamData.getDelayFlag(), Boolean.TRUE,
-                firstParamData.getSatelliteTime(), firstParamData.getInsertTime(),
-                firstParamData.getSatelliteId(), customizedPackage.getId(), planId);
-        pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
-        pkgData.setParamDataList(paramDatas);
-
-        /* 发送数据到MQ */
-        HealthCheckMessageBO healthCheckMessage = new HealthCheckMessageBO();
-        healthCheckMessage.setSatelliteId(satelliteId);
-        healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
-        healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
-        healthCheckMessage.setFrameInsertTime(now);
-        HealthCheckConsumer.consume(healthCheckMessage);
+        // BSatellite satellite = this.satelliteService.getById(satelliteId);
+        //
+        // /* 查询自定义包 */
+        // BCustomizedPackage customizedPackage = this.customizedPackageService.lambdaQuery()
+        //         .eq(BCustomizedPackage::getSatelliteId, satelliteId)
+        //         .eq(BCustomizedPackage::getPkgDesc, packageName)
+        //         .one();
+        //
+        // /* 校验自定义包timeConfig字段 */
+        // if (ObjectUtil.isNull(customizedPackage.getTimeConfigObj())) {
+        //     throw new RuntimeException("自定义包timeConfig字段为空或格式错误！");
+        // }
+        //
+        // /* 根据自定义包查询包内自定义参 */
+        // List<BCustomizedParam> customizedParams = this.customizedParamService.lambdaQuery()
+        //         .eq(BCustomizedParam::getCustomizedPackageId, customizedPackage.getId())
+        //         .eq(BCustomizedParam::getHandleType, CustomizedParamHandleTypeEnum.PROTOCOL)
+        //         .orderByAsc(BCustomizedParam::getParaCode)
+        //         .list();
+        //
+        // /* 解析自定义包 */
+        // LocalDateTime now = LocalDateTime.now();
+        // List<BParamData> paramDatas = new ArrayList<>();
+        // customizedParams.forEach(customizedParam -> {
+        //     BCustomizedPackage.TimeConfig timeConfigObj = customizedPackage.getTimeConfigObj();
+        //     try {
+        //         String packageDataBin = HexUtil.hex2Bin(packageData);
+        //         String second = ProtocolParam.extractMaskedRawValueBin(packageDataBin, timeConfigObj.getSecondBitEnd(), timeConfigObj.getSecondBitStart(), timeConfigObj.getSecondHexLen());
+        //         String millisecond = ProtocolParam.extractMaskedRawValueBin(packageDataBin, timeConfigObj.getMillisecondBitEnd(), timeConfigObj.getMillisecondBitStart(), timeConfigObj.getMillisecondHexLen());
+        //         /* 获取当前星时 */
+        //         LocalDateTime satelliteTime = timeConfigObj.getBaseTime()
+        //                 .plusSeconds(Long.parseLong(second, 16))
+        //                 .plusNanos(HexUtil.toLongDec(millisecond, RadixEnum.HEX) * 1000000);
+        //
+        //         /* 解析协议类型自定义参数 */
+        //         ProtocolParam protocolParam = ProtocolParam.make(satellite, customizedParam);
+        //         String unmaskedRawValueHex = ProtocolParam.extractUnmaskedRawValue(protocolParam.getParam(), packageData);
+        //         BParamData paramData = protocolParam.unpack(planId, DelayFlagEnum.REALTIME, unmaskedRawValueHex, satelliteTime, now);
+        //         paramDatas.add(paramData);
+        //
+        //         /* 缓存数据 */
+        //         CacheService.cacheParamData(customizedParam.getId(), DelayFlagEnum.REALTIME, paramData);
+        //     } catch (Exception e) {
+        //         e.printStackTrace();
+        //     }
+        // });
+        //
+        // BParamData firstParamData = paramDatas.get(0);
+        // BPackageData pkgData = new BPackageData(
+        //         packageData, firstParamData.getDelayFlag(), Boolean.TRUE,
+        //         firstParamData.getSatelliteTime(), firstParamData.getInsertTime(),
+        //         firstParamData.getSatelliteId(), customizedPackage.getId(), planId);
+        // pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
+        // pkgData.setParamDataList(paramDatas);
+        //
+        // /* 发送数据到MQ */
+        // HealthCheckMessageBO healthCheckMessage = new HealthCheckMessageBO();
+        // healthCheckMessage.setSatelliteId(satelliteId);
+        // healthCheckMessage.setPackageDataList(Collections.singletonList(pkgData));
+        // healthCheckMessage.setSatelliteTime(firstParamData.getSatelliteTime());
+        // healthCheckMessage.setFrameInsertTime(now);
+        // HealthCheckConsumer.consume(healthCheckMessage);
     }
 }

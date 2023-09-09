@@ -134,7 +134,7 @@ public class BasicController {
     public void download(@RequestParam String name,@RequestParam String data, HttpServletResponse response) {
         String filePath = ServiceUtil.instance.getTempPath()+name+".dat";
         File file = new File(filePath);
-        FileUtil.writeBytes(HexUtil.hex2Bytes(data), file);
+        FileUtil.writeBytes(HexUtil.hexToBytes(data), file);
         downloadFile(file,response);
     }
 

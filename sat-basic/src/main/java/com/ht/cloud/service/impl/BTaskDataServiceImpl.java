@@ -1,6 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -24,6 +23,7 @@ import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.service.feign.SatDataTransFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.CommonUtil;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -103,7 +103,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(taskData.getTaskId())
-                .frameInsertTime(LocalDateTimeUtil.parse(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME), "yyyy-MM-dd HH:mm:ss"))
+                .frameInsertTime(DateUtil.toTimestamp((CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME)), "yyyy-MM-dd HH:mm:ss"))
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(true)

@@ -164,7 +164,7 @@ public class DataTransmissionMsgConsumer {
 
         /* 正常帧处理 */
         String frame = messageBO.getFrame();
-        byte[] bytes = HexUtil.hex2Bytes(frame);
+        byte[] bytes = HexUtil.hexToBytes(frame);
         // 记录数传帧
         try {
             idOutputStreamMap.get(taskId).write(bytes);

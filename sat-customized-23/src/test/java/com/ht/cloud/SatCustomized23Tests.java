@@ -166,8 +166,9 @@ public class SatCustomized23Tests {
     public void playBackObsDat() {
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                 1514840777177522177L,
-                DateUtil.toLocalDateTime("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"),
-                TelemetryParseConfig.DataTypeEnum.CAN);
+                DateUtil.toTimestamp("2022-04-12 23:32:57", "yyyy-MM-dd HH:mm:ss"),
+                TelemetryParseConfig.DataTypeEnum.CAN,
+                true);
         FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
                 13L,
                 "qxsjcloud", "test/02/M&RR_MZ1_遥测_20220412233238_20220412233629.dat",
@@ -179,7 +180,7 @@ public class SatCustomized23Tests {
     @Test
     public void fix() {
         Long[] satelliteIds = new Long[]{8L, 18L, 19L};
-        //目前只让查QX
+        // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
@@ -201,7 +202,7 @@ public class SatCustomized23Tests {
     @Test
     public void handleDat() {
         Long[] satelliteIds = new Long[]{8L, 18L, 19L};
-        //目前只让查QX
+        // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
@@ -231,7 +232,7 @@ public class SatCustomized23Tests {
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream("E:\\test_data\\dat\\TM0101_21551805_SC_20230128_100502_00000_0001\\科学数据.dat"));
         int max = 0;
         while (inputStream.read(buffer) != -1) {
-            String bufferHex = HexUtil.bytesToHex(buffer);
+            String bufferHex = ByteUtil.toHex(buffer);
             Matcher matcher = RegexUtil.getMatcher(regex, cacheBuf.toString());
             if (matcher.find()) {
                 String findData = matcher.group();
@@ -287,8 +288,9 @@ public class SatCustomized23Tests {
                 log.info("{} 开始回放CAN数据", obsPath);
                 TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                         transmissionTask.getId(),
-                        transmissionTask.getActualStartTime(),
-                        TelemetryParseConfig.DataTypeEnum.CAN);
+                        DateUtil.toTimestamp(transmissionTask.getActualStartTime()),
+                        TelemetryParseConfig.DataTypeEnum.CAN,
+                        true);
                 FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
                         transmissionTask.getSatelliteId(),
                         bucketName, obsPath,
@@ -324,11 +326,11 @@ public class SatCustomized23Tests {
                     int len;
                     byte[] bytes = new byte[20698];
                     while ((len = bis.read(bytes)) != -1) {
-                        String readHex = HexUtil.bytesToHex(bytes);
+                        String readHex = ByteUtil.toHex(bytes);
                         Matcher matcher = RegexUtil.getMatcher("1ACFFC1D44(.{2038})", readHex);
                         while (matcher.find()) {
                             String group = matcher.group();
-                            bos.write(HexUtil.hex2Bytes(group));
+                            bos.write(HexUtil.hexToBytes(group));
                         }
                     }
                     bos.flush();
@@ -419,7 +421,7 @@ public class SatCustomized23Tests {
                             StringBuilder cacheBuf = new StringBuilder();
                             BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(oldFile));
                             while (inputStream.read(buffer) != -1) {
-                                String bufferHex = HexUtil.bytesToHex(buffer);
+                                String bufferHex = ByteUtil.toHex(buffer);
                                 cacheBuf.append(bufferHex);
                                 Matcher matcher = RegexUtil.getMatcher(regexp, cacheBuf.toString());
                                 int lastEnd = -1;
@@ -434,7 +436,7 @@ public class SatCustomized23Tests {
                                                 LocalDateTime checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                                                 Long betweenMinutes = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                                                 if (betweenMinutes <= fixChannelData.getTimeInterval()) {
-                                                    bos.write(HexUtil.hex2Bytes(channelData));
+                                                    bos.write(HexUtil.hexToBytes(channelData));
                                                     successCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
                                                 } else {
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
@@ -496,8 +498,9 @@ public class SatCustomized23Tests {
         log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
         TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                 transmissionTask.getId(),
-                transmissionTask.getActualStartTime(),
-                TelemetryParseConfig.DataTypeEnum.CAN);
+                DateUtil.toTimestamp(transmissionTask.getActualStartTime()),
+                TelemetryParseConfig.DataTypeEnum.CAN,
+                true);
         FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
                 transmissionTask.getSatelliteId(),
                 bucketName, bucketFilePath,
@@ -515,7 +518,7 @@ public class SatCustomized23Tests {
         StringBuilder frameData = new StringBuilder();
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
         while (posBIS.read(buf) != -1) {
-            String temp = HexUtil.bytesToHex(buf);
+            String temp = ByteUtil.toHex(buf);
             if (temp.startsWith("03C0000000")) {
                 frameData = new StringBuilder();
             }
@@ -545,7 +548,7 @@ public class SatCustomized23Tests {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hex2Bytes(frame));
+                outputStream.write(HexUtil.hexToBytes(frame));
             }
         } catch (Exception e) {
             e.printStackTrace();

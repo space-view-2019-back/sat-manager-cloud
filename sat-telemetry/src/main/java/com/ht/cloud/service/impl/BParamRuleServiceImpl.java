@@ -1,7 +1,6 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.bo.DingTalkMessage;
@@ -146,7 +145,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
             BParam ruleParam = JacksonUtil.parseObject(redisService
                     .hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramRule.getParamId().toString())
                     .toString(), BParam.class);
-            //拿当前帧的遥测参数
+            // 拿当前帧的遥测参数
             Object curParamDataObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, ruleParam.getId().toString());
             if (ObjectUtil.isEmpty(curParamDataObj)) {
                 log.error("参数获取失败{}", ruleParam.getId());
@@ -160,14 +159,14 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
                 break;
             }
             /*星时误差超过70,直接判断为校验失败*/
-            long invSecond = Math.abs(LocalDateTimeUtil.between(bParamData.getSatelliteTime(), currData.getSatelliteTime()).getSeconds());
+            long invSecond = Math.abs(DateUtil.durationSeconds(bParamData.getSatelliteTime(), currData.getSatelliteTime()));
             if (invSecond > 70) {
                 String errorMsgFmt = "%s 关联判读星时误差超过70S [%s~%s] => %s";
-                log.info("{}", String.format(errorMsgFmt, ruleParam.getParaCode(), LocalDateTimeUtil.formatNormal(bParamData.getSatelliteTime()), LocalDateTimeUtil.formatNormal(currData.getSatelliteTime()), invSecond));
+                log.info("{}", String.format(errorMsgFmt, ruleParam.getParaCode(), DateUtil.formatByDefault(bParamData.getSatelliteTime()), DateUtil.formatByDefault(currData.getSatelliteTime()), invSecond));
                 checkResult.addCheckDetail(new HealthCheckDetail(bParamData));
                 break;
             }
-            //递归判断
+            // 递归判断
             HealthCheckResult checkRet = healthCheck(true, satelliteId, ruleParam, bParamData, Arrays.asList(paramRule));
             if (CollectionUtil.isNotEmpty(checkRet.getCheckDtlList())) {
                 checkResult.getCheckDtlList().addAll(checkRet.getCheckDtlList());

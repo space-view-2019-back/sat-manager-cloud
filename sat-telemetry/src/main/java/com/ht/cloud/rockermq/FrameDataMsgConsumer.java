@@ -130,24 +130,31 @@ public class FrameDataMsgConsumer {
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
             for (MessageExt messageExt : list) {
-                TelemetryFrameDataMessage message = JacksonUtil.parseObject(new String(messageExt.getBody()), TelemetryFrameDataMessage.class);
-                if (message == null) {
+                TelemetryFrameDataMessage frameDataMessage = JacksonUtil.parseObject(new String(messageExt.getBody()), TelemetryFrameDataMessage.class);
+                if (frameDataMessage == null) {
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
 
+                String mqMsgId = messageExt.getMsgId();
+                log.info("-------------------------------------");
+                log.info("正在解析MQMessageId[{}]遥测帧..", mqMsgId);
+
                 /* 校验遥测帧是否重复 */
-                Long satelliteId = message.getSatelliteId();
-                String frameHex = message.getFrameHex();
-                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameHex)) {
+                Long satelliteId = frameDataMessage.getSatelliteId();
+                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
                     BSatellite satellite = CacheService.getSatellite(satelliteId);
-                    log.info("{}遥测帧{}重复，已抛弃！", satellite.getCnName(), frameHex);
+                    log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
 
                 /* 实时遥测过境时自动暂停CAN数据解析 */
-                TelemetryParseConfig parseConfig = message.getParseConfig();
+                TelemetryParseConfig parseConfig = frameDataMessage.getParseConfig();
+                if (RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG.equals(messageExt.getTopic())) {
+                    parseConfig.setCanFlag(true);
+                }
+
                 try {
-                    BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(message);
+                    BaseTelemetryFrame frameHandler = TelemetryFrameFactory.makeTelemetryFrame(frameDataMessage);
                     /* 遥测帧解析 */
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
                     /* 遥测数据健康判读 */
@@ -155,7 +162,7 @@ public class FrameDataMsgConsumer {
                         HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
-                    log.error(String.format("%s解析遥测帧%s异常！", CacheService.getSatellite(satelliteId).getCnName(), frameHex), e);
+                    log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheService.getSatellite(satelliteId).getCnName(), mqMsgId), e);
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;

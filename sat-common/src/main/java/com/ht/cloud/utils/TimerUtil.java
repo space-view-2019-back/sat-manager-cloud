@@ -30,6 +30,6 @@ public class TimerUtil {
             return;
         }
         timerCache.invalidate(label);
-        log.info("{}耗时{}ms", label, DateUtil.nano2ms(timer.interval(label)));
+        log.info("[{}]耗时：{}ms", label, DateUtil.nano2ms(timer.interval(label)));
     }
 }

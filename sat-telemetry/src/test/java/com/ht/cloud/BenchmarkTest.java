@@ -1,7 +1,9 @@
 package com.ht.cloud;
 
+import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.results.format.ResultFormatType;
@@ -9,7 +11,6 @@ import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
@@ -32,16 +33,16 @@ public class BenchmarkTest {
         bytes = FileUtil.readString("E:\\Download\\钉钉登录配置.docx", StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
     }
 
-    public static byte[] byteArray = {0x12, 0x34, 0x56, 0x78};
+    public static byte[] byteArray = ByteUtil.subByLength(HexUtil.hexToBytes(frame), 0, 510);
 
     @Benchmark
-    public void test1() throws IOException {
-        HexUtil.hex2Bytes(frame);
+    public void test1() throws Exception {
+        TelemetryUtil.calculateChecksum(byteArray);
     }
 
     @Benchmark
-    public void test2() {
-        HexUtil.hex2Bytes(frame);
+    public void test2() throws Exception {
+        TelemetryUtil.calculateChecksum(byteArray);
     }
 
     public static void main(String[] args) throws Exception {

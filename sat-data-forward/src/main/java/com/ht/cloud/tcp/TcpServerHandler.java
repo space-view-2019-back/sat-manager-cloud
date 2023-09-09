@@ -1,6 +1,6 @@
 package com.ht.cloud.tcp;
 
-import com.ht.cloud.util.HexUtil;
+import com.ht.cloud.util.ByteUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -23,7 +23,7 @@ public class TcpServerHandler extends SimpleChannelInboundHandler<DatagramPacket
         int len = buf.readableBytes();
         byte[] data = new byte[len];
         buf.readBytes(data);
-        log.info("{} 收到数据 {}", server.getTcpConfig().getName(), HexUtil.bytesToHex(data));
+        log.info("{} 收到数据 {}", server.getTcpConfig().getName(), ByteUtil.toHex(data));
     }
 
     private String getClientName(ChannelHandlerContext ctx) {

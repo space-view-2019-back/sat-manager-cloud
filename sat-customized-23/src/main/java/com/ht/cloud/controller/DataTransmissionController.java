@@ -343,7 +343,7 @@ public class DataTransmissionController {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hex2Bytes(frame));
+                outputStream.write(HexUtil.hexToBytes(frame));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -363,7 +363,7 @@ public class DataTransmissionController {
         String regex = "1ACFFC1D" + satellite.getSignCode() + "\\w{1012}";
 
         while (posBIS.read(buf) != -1) {
-            String temp = HexUtil.bytesToHex(buf);
+            String temp = ByteUtil.toHex(buf);
 
             if (temp.startsWith("03C0000000")) {
                 frameData = new StringBuilder();
@@ -595,8 +595,9 @@ public class DataTransmissionController {
                 log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
                 TelemetryParseConfig parseConfig = new TelemetryParseConfig(
                         transmissionTask.getId(),
-                        transmissionTask.getActualStartTime(),
-                        TelemetryParseConfig.DataTypeEnum.CAN);
+                        DateUtil.toTimestamp(transmissionTask.getActualStartTime()),
+                        TelemetryParseConfig.DataTypeEnum.CAN,
+                        true);
                 FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(
                         satellite.getId(),
                         bucketName, bucketFilePath,
@@ -647,7 +648,7 @@ public class DataTransmissionController {
 
     private File getMdData(File canFile, String outPath) {
         log.info("提取MD数据");
-        String hexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
+        String hexData = ByteUtil.toHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
         List<String> mdData = RegexUtil.getAll(reg, hexData);
         File mdFile = new File(outPath);
         try {
@@ -657,7 +658,7 @@ public class DataTransmissionController {
         }
         mdData.forEach(data -> {
             try {
-                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hex2Bytes(data), true);
+                FileUtils.writeByteArrayToFile(mdFile, HexUtil.hexToBytes(data), true);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -861,7 +862,7 @@ public class DataTransmissionController {
         BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(podFile));
         byte[] buf = new byte[400];
         while (posBIS.read(buf) != -1) {
-            String temp = HexUtil.bytesToHex(buf);
+            String temp = ByteUtil.toHex(buf);
             cache += temp;
             Matcher matcher = RegexUtil.getMatcher("0802C0110D40.{88}(.{4})(.{8})(.*?)FAFAFAFA1111", cache);
             if (matcher.find()) {
@@ -894,7 +895,7 @@ public class DataTransmissionController {
         BufferedInputStream posBIS = new BufferedInputStream(new FileInputStream(occFile));
         byte[] buf = new byte[400];
         while (posBIS.read(buf) != -1) {
-            String temp = HexUtil.bytesToHex(buf);
+            String temp = ByteUtil.toHex(buf);
             cache += temp;
             Matcher matcher = RegexUtil.getMatcher("0802C0(4401F0|3302A0){1}.{4}(.{4}).{4}(.{8})(.*?)FAFAFAFA(3333|4444){1}", cache);
             if (matcher.find()) {
@@ -926,7 +927,7 @@ public class DataTransmissionController {
 
         String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230313202737.477.HYWXMJD.100.0963.dat";
 //        String canFile = "C:\\Users\\wh\\Desktop\\gnosLv0_003_MD_20230314092047.456.HYWXMJD.100.0971.dat";
-        String hexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
+        String hexData = ByteUtil.toHex(FileUtil.readBytes(canFile)), reg = "0B9F000B[0-9A-Z]{24}";
 
         List<String> mdData = RegexUtil.getAll(reg, hexData);
         long checkCount = 0, last = 0, first = 0;

@@ -17,14 +17,9 @@ import java.util.List;
  */
 public interface IBParamDataService {
     /**
-     * 将最新遥测包解析为遥测参数
-     */
-    List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds);
-
-    /**
      * 将遥测包解析成为遥测参数
      */
-    List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
-                                      TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+    List<BParamData> queryFromPackage(Long[] paramIds,
+                                      TimeTypeEnum timeType, DelayFlagEnum delayFlag, Boolean includeCanData,
                                       LocalDateTime startTime, LocalDateTime endTime);
 }

@@ -24,7 +24,7 @@ public class TelemetryFrameDataMessage {
     /**
      * 遥测帧内容
      */
-    private String frameHex;
+    private byte[] data;
 
     /**
      * 遥测帧解析配置

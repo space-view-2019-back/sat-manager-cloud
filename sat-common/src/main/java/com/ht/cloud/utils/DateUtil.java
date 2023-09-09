@@ -20,6 +20,21 @@ import java.util.List;
  **/
 
 public class DateUtil extends cn.hutool.core.date.DateUtil {
+    // 一秒有1000毫秒
+    static final long MILLISECONDS_IN_A_SECOND = 1000L;
+
+    // 一分钟有60 * 1000 = 60000毫秒
+    static final long MILLISECONDS_IN_A_MINUTE = 60 * MILLISECONDS_IN_A_SECOND;
+
+    // 一小时有60 * 60 * 1000 = 3600000毫秒
+    static final long MILLISECONDS_IN_AN_HOUR = 60 * MILLISECONDS_IN_A_MINUTE;
+
+    // 一天有24 * 60 * 60 * 1000 = 86400000毫秒
+    static final long MILLISECONDS_IN_A_DAY = 24 * MILLISECONDS_IN_AN_HOUR;
+
+    // 一周有7 * 24 * 60 * 60 * 1000 = 86400000毫秒
+    static final long MILLISECONDS_IN_A_WEEK = 7 * MILLISECONDS_IN_A_DAY;
+
     /**
      * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
      */
@@ -43,9 +58,27 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
 
     /**
      * 根据时间格式获取当前时间，精确时间
+     *
+     * @param timestamp 时间戳，以毫秒为单位
+     */
+    public static String formatAccurately(Timestamp timestamp) {
+        return format(timestamp, "yyyy-MM-dd HH:mm:ss.SSS");
+    }
+
+    /**
+     * 根据时间格式获取当前时间，精确时间
      */
     public static String formatAccurately(LocalDateTime localDateTime) {
         return format(localDateTime, "yyyy-MM-dd HH:mm:ss.SSS");
+    }
+
+    /**
+     * 根据时间格式获取当前时间，精确时间
+     *
+     * @param timestamp 时间戳，以毫秒为单位
+     */
+    public static String formatByDefault(Timestamp timestamp) {
+        return format(timestamp, "yyyy-MM-dd HH:mm:ss");
     }
 
     /**
@@ -53,13 +86,6 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      */
     public static String formatByDefault(LocalDateTime localDateTime) {
         return format(localDateTime, "yyyy-MM-dd HH:mm:ss");
-    }
-
-    /**
-     * 根据时间格式获取当前时间，默认pattern为：yyyy-MM-dd HH:mm:ss
-     */
-    public static String formatByDefault(Timestamp timestamp) {
-        return format(timestamp.toLocalDateTime(), "yyyy-MM-dd HH:mm:ss");
     }
 
     /**
@@ -130,9 +156,26 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
+     * 字符串按指定格式转Timestamp对象。
+     *
+     * @param dateStr 要转换的日期字符串
+     * @param format  日期字符串的格式
+     */
+    public static Timestamp toTimestamp(String dateStr, String format) {
+        SimpleDateFormat sdf = new SimpleDateFormat(format);
+        Date date;
+        try {
+            date = sdf.parse(dateStr.toString());
+        } catch (ParseException e) {
+            throw new RuntimeException(e);
+        }
+        return new Timestamp(date.getTime());
+    }
+
+    /**
      * 将LocalDateTime转Timestamp
      */
-    public static Timestamp toTimeStamp(LocalDateTime localDateTime) {
+    public static Timestamp toTimestamp(LocalDateTime localDateTime) {
         return Timestamp.from(localDateTime.atZone(ZoneId.of("Asia/Shanghai")).toInstant());
     }
 
@@ -337,11 +380,97 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         return dateTime.toInstant(ZoneOffset.of("+8")).toEpochMilli();
     }
 
-    public static void main(String[] args) {
-        LocalDateTime start = toLocalDateTime("2022-04-15 06:12:34");
-        LocalDateTime end = toLocalDateTime("2022-04-30 07:56:12");
+    /**
+     * 累加指定毫秒值到给定的Timestamp对象。
+     *
+     * @param timestamp    要累加的Timestamp对象
+     * @param milliSeconds 要累加的毫秒值
+     * @return 累加指定毫秒值后的Timestamp对象
+     */
+    public static Timestamp plusMilliseconds(Timestamp timestamp, long milliSeconds) {
+        return new Timestamp(timestamp.getTime() + milliSeconds);
+    }
 
-        List<LocalDateTime[]> localDateTimes = splitByHour(start, end, 1);
-        System.out.println(localDateTimes);
+    /**
+     * 累加指定秒值到给定的Timestamp对象。
+     *
+     * @param timestamp 要累加的Timestamp对象
+     * @param seconds   要累加的秒值
+     * @return 累加指定秒值后的Timestamp对象
+     */
+    public static Timestamp plusSeconds(Timestamp timestamp, long seconds) {
+        return new Timestamp(timestamp.getTime() + seconds * MILLISECONDS_IN_A_SECOND);
+    }
+
+    /**
+     * 累加指定分钟数到给定的Timestamp对象。
+     *
+     * @param timestamp 要累加的Timestamp对象
+     * @param minutes   要累加的分钟数
+     * @return 累加指定分钟数后的Timestamp对象
+     */
+    public static Timestamp plusMinutes(Timestamp timestamp, int minutes) {
+        return new Timestamp(timestamp.getTime() + minutes * MILLISECONDS_IN_A_MINUTE);
+    }
+
+    /**
+     * 累加指定天数到给定的Timestamp对象。
+     *
+     * @param timestamp 要累加的Timestamp对象
+     * @param days      要累加的天数
+     * @return 累加指定天数后的Timestamp对象
+     */
+    public static Timestamp plusDays(Timestamp timestamp, int days) {
+        return new Timestamp(timestamp.getTime() + days * MILLISECONDS_IN_A_DAY);
+    }
+
+    /**
+     * 将给定的Timestamp对象累加指定的周数。
+     *
+     * @param timestamp 要累加的Timestamp对象
+     * @param weeks     要累加的周数
+     * @return 累加指定周数后的Timestamp对象
+     */
+    public static Timestamp plusWeeks(Timestamp timestamp, int weeks) {
+        return new Timestamp(timestamp.getTime() + weeks * MILLISECONDS_IN_A_WEEK);
+    }
+
+    /**
+     * 累加指定月数到给定的Timestamp对象。
+     *
+     * @param timestamp 要累加的Timestamp对象
+     * @param months    要累加的月数
+     * @return 累加指定月数后的Timestamp对象
+     */
+    public static Timestamp plusMonths(Timestamp timestamp, int months) {
+        return Timestamp.valueOf(timestamp.toLocalDateTime().plusMonths(months));
+    }
+
+    /**
+     * 计算两个Timestamp之间的间隔秒值。
+     *
+     * @param start 开始时间戳
+     * @param end   结束时间戳
+     * @return 秒数差值
+     */
+    public static long durationSeconds(Timestamp start, Timestamp end) {
+        long startMillis = start.getTime();
+        long endMillis = end.getTime();
+        long differenceMillis = endMillis - startMillis;
+        return differenceMillis / MILLISECONDS_IN_A_SECOND;
+    }
+
+    /**
+     * 计算两个Timestamp之间的天数差值。
+     *
+     * @param start 开始时间戳
+     * @param end   结束时间戳
+     * @return 天数差值
+     */
+    public static long durationDays(Timestamp start, Timestamp end) {
+        long startMillis = start.getTime();
+        long endMillis = end.getTime();
+        long differenceMillis = endMillis - startMillis;
+        return differenceMillis / MILLISECONDS_IN_A_DAY;
     }
 }

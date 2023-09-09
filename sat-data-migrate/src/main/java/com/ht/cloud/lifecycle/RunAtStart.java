@@ -22,6 +22,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -46,28 +47,37 @@ import java.util.stream.Collectors;
 @Profile("!testMode")
 public class RunAtStart implements ApplicationRunner {
     @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private IRedisService redisService;
 
     @Autowired
     private IPGBFrameDataService pgFrameDataService;
 
     @Autowired
-    private ITDBFrameDataService tdFrameDataService;
+    private ITDBFrameDataService tdBFrameDataService;
 
     @Autowired
-    private ITDBPackageDataService tdPackageDataService;
+    private ITDBPackageDataService tdBPackageDataService;
 
     @Autowired
     private IPGBPackageDataService pgPackageDataService;
 
     @Override
     public void run(ApplicationArguments args) {
+        /* 创建超级表 */
+        tdBFrameDataService.createSTable();
+        tdBPackageDataService.createSTable();
+        // 创建超级表索引
+        tdBPackageDataService.createIndex();
+        /* 启动数据同步线程 */
         new ArrayList<SyncConfig>() {{
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.FRAME_DATA, 2, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA));
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.PACKAGE_DATA, 4, 12000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA));
 
-            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.FRAME_DATA, 2, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA));
-            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.PACKAGE_DATA, 4, 12000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA));
+            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.FRAME_DATA, 12, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA));
+            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.PACKAGE_DATA, 16, 32000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA));
         }}.forEach(syncConfig -> new Thread(() -> syncData(syncConfig)).start());
     }
 
@@ -110,7 +120,7 @@ public class RunAtStart implements ApplicationRunner {
                                             .map(e -> JacksonUtil.parseObject(e.toString(), BFrameData.class))
                                             .collect(Collectors.toList());
                                     if (databaseTypeEnum == DatabaseTypeEnum.TDENGINE) {
-                                        this.tdFrameDataService.saveBatch(frameDataList);
+                                        this.tdBFrameDataService.saveBatch(frameDataList);
                                     } else if (databaseTypeEnum == DatabaseTypeEnum.POSTGRE_SQL) {
                                         this.pgFrameDataService.saveBatch(frameDataList);
                                     }
@@ -121,7 +131,7 @@ public class RunAtStart implements ApplicationRunner {
                                             .map(e -> JacksonUtil.parseObject(e.toString(), BPackageData.class))
                                             .collect(Collectors.toList());
                                     if (databaseTypeEnum == DatabaseTypeEnum.TDENGINE) {
-                                        this.tdPackageDataService.saveBatch(packageDataList);
+                                        this.tdBPackageDataService.saveBatch(packageDataList);
                                     } else if (databaseTypeEnum == DatabaseTypeEnum.POSTGRE_SQL) {
                                         this.pgPackageDataService.saveBatch(packageDataList);
                                     }
@@ -149,8 +159,14 @@ public class RunAtStart implements ApplicationRunner {
                 } else {
                     log.error("[{}]Redis—>{}同步服务：数据同步失败，数据保留在Redis中", dataTypeEnum.getDesc(), databaseTypeEnum.getDesc());
                 }
+                long remainingNum = dataSize - operateSize;
                 log.info("[{}]Redis—>{}同步服务：数据同步中，同步数{},余量{}",
-                        dataTypeEnum.getDesc(), databaseTypeEnum.getDesc(), operateSize, dataSize - operateSize);
+                        dataTypeEnum.getDesc(), databaseTypeEnum.getDesc(), operateSize, remainingNum);
+
+                /* 数据量较少则等待再进行批量入库 */
+                if (remainingNum < 10000) {
+                    ThreadUtil.safeSleep(800);
+                }
             } catch (Exception e) {
                 log.error(String.format("[%s]Redis—>%s同步服务：数据同步异常！", dataTypeEnum.getDesc(), databaseTypeEnum.getDesc()), e);
             }

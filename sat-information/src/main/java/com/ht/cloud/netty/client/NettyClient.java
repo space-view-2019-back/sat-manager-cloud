@@ -138,7 +138,7 @@ public class NettyClient {
             return;
         }
         ByteBuf buf = Unpooled.buffer();// netty需要用ByteBuf传输
-        buf.writeBytes(HexUtil.hex2Bytes(msg));
+        buf.writeBytes(HexUtil.hexToBytes(msg));
         channel.writeAndFlush(buf);
     }
 

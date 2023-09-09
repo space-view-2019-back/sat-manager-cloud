@@ -1,7 +1,6 @@
 package com.ht.cloud.dataHandler.datatransmission;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.datatransmission.ChannelRetransmitStrategy;
@@ -369,7 +368,7 @@ public class ChannelRetransmitHandler {
                 "01", // 固定值
                 strategy.getPartition(), // 回放分区
                 startAddress, // 回放起始地址
-                HexUtil.bin2Hex(retransmitNumBin), // 回放帧数
+                HexUtil.binToHex(retransmitNumBin), // 回放帧数
                 "AAAA"); // 固定值
 
         /* 数据域包装为“遥控注入数据” */

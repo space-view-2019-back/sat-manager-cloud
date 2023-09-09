@@ -111,7 +111,7 @@ public class BaseDataTransmissionHandler {
                     /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
                     if ((dataBufLen - handleIndex) < frameHeaderLen) {
                         restBuf = Arrays.copyOfRange(dataBuf, handleIndex, dataBufLen);
-                        // log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(restBuf));
+                        // log.info("剩余数据不够存放帧头：{}", ByteUtil.toHex(restBuf));
                         break;
                     }
 
@@ -136,14 +136,14 @@ public class BaseDataTransmissionHandler {
                     frameBuffer.append(frameHeader).append(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + frameLenExceptHeader));
                     handleIndex = handleIndex + frameLenExceptHeader;
                     outputStream.write(frameBuffer.toArray());
-                    // log.info("匹配到帧{}", HexUtil.bytesToHex(frameBuffer.toArray()));
+                    // log.info("匹配到帧{}", ByteUtil.toHex(frameBuffer.toArray()));
                     frameBuffer.reset();
                     matchedHeaderCount = 0;
                     continue;
                 } else {
                     /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
                     restBuf = Arrays.copyOfRange(dataBuf, handleIndex - frameHeaderLen + 1, dataBufLen);
-                    // log.info("数据{}留给下一帧", HexUtil.bytesToHex(restBuf));
+                    // log.info("数据{}留给下一帧", ByteUtil.toHex(restBuf));
                     break;
                 }
             }

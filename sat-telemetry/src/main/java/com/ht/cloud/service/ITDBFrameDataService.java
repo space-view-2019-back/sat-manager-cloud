@@ -20,12 +20,7 @@ public interface ITDBFrameDataService {
      * 查询遥测帧数据
      */
     List<BFrameData> query(Long satelliteId, Long taskId,
-                           TimeTypeEnum timeType,
+                           TimeTypeEnum timeType, Boolean includeCanData,
                            LocalDateTime startTime, LocalDateTime endTime);
-
-    /**
-     * 查询最新的遥测帧数据
-     */
-    BFrameData queryLast(Long satelliteId);
 
 }

@@ -1,6 +1,6 @@
 package com.ht.cloud.netty.decoder;
 
-import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.ByteUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToMessageDecoder;
@@ -22,6 +22,6 @@ public class BytesToHexDecoder extends MessageToMessageDecoder<ByteBuf> {
         if (b.length == 0) {
             return;
         }
-        out.add(HexUtil.bytesToHex(b));
+        out.add(ByteUtil.toHex(b));
     }
 }

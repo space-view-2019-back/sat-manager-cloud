@@ -115,7 +115,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
 
     /**
      * 开始处理数传文件
-     *
+     * <p>
      * startRetransmitCenter 是否需要启动重传中心
      */
     public void init() {
@@ -129,7 +129,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
         this.initChannelFrameQualityLogFactoryMap();
 
         /* 根据解析配置生成重传处理器 */
-        if(isLiveData){
+        if (isLiveData) {
             this.initRetransmitCenter();
         }
     }
@@ -168,14 +168,14 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      * 开始数传文件处理
      */
     public void handleFrame(byte[] buf) throws Exception {
-        try{
+        try {
             DataTransmissionFrame currentFrame = new DataTransmissionFrame(this.satelliteId, buf, this.parseConfig);
             this.handleFrame(currentFrame);
-        }catch (FrameException e){
-            log.error( e.getMessage());
-        }catch (Exception e){
+        } catch (FrameException e) {
+            log.error(e.getMessage());
+        } catch (Exception e) {
             e.printStackTrace();
-            log.error("提取错误",e);
+            log.error("提取错误", e);
         }
     }
 
@@ -313,7 +313,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      * 提取HN02星辅助数据
      */
     public static List<String> extractHN2AncillaryData(File canFile) {
-        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
+        String canHexData = ByteUtil.toHex(FileUtil.readBytes(canFile));
         String regex = "(0146000F002C46)(.*?)(0146000F2B).{4}";
         List<String> dataList = RegexUtil.getAll(regex, canHexData);
         List<String> ancillaryDataList = new ArrayList<>();
@@ -350,7 +350,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      */
     public List<String> extractCanTelemetryFrame(File canFile) {
         List<String> telemetryFrameList = new ArrayList<>();
-        String canHexData = HexUtil.bytesToHex(FileUtil.readBytes(canFile));
+        String canHexData = ByteUtil.toHex(FileUtil.readBytes(canFile));
         String regex = "(03C000000000C01ACFFC1D)(.{2314})(03C0000049)(.{22})";
         Matcher frameMatcher = RegexUtil.getMatcher(regex, canHexData);
         while (frameMatcher.find()) {
@@ -384,7 +384,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
             datFile.createNewFile();
             BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
             for (String frame : frames) {
-                outputStream.write(HexUtil.hex2Bytes(frame));
+                outputStream.write(HexUtil.hexToBytes(frame));
             }
             outputStream.flush();
             outputStream.close();

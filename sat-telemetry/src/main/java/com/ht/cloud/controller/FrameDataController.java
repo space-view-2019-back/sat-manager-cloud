@@ -42,11 +42,11 @@ public class FrameDataController {
     public void unpackFrameData(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
         List<LocalDateTime[]> splits = DateUtil.splitByDay(startTime, endTime, 7);
         splits.forEach(split -> {
-            tdFrameDataService.query(satelliteId, null, TimeTypeEnum.SATELLITE_TIME, split[0], split[1])
+            tdFrameDataService.query(satelliteId, null, TimeTypeEnum.SATELLITE_TIME, true, split[0], split[1])
                     .forEach(frameData -> {
                         TelemetryFrameDataMessage message = new TelemetryFrameDataMessage(
-                                satelliteId, frameData.getFrameData(),
-                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE));
+                                satelliteId, frameData.getData(),
+                                new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false));
                         TelemetryFrameFactory.makeTelemetryFrame(message);
                     });
         });

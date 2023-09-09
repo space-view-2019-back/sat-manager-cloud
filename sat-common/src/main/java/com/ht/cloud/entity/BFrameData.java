@@ -4,14 +4,15 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.utils.DateUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.enums.TelemetryTypeEnum;
+import com.ht.cloud.utils.Base64Util;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -35,42 +36,44 @@ public class BFrameData implements Serializable {
     private Long id;
 
     /**
-     * 原帧数据
+     * 星上时间，TS
      */
-    private String frameData;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private Timestamp satelliteTime;
 
     /**
      * 原帧数据
      */
-    private Integer frameCount;
+    private byte[] data;
 
     /**
-     * 0-无区分 1-实时帧 2-延时帧
+     * data进行Base64Encode之后的数据
      */
-    private Integer delayFlag;
+    @JsonIgnore
+    @TableField(exist = false)
+    private byte[] base64Data;
+
+    /**
+     * 原帧数据
+     */
+    private Integer count;
 
     /**
      * 是否有效帧(false-无效 true-有效)
      */
-    private Boolean validFlag;
-
-    /**
-     * 星上时间
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime satelliteTime;
+    private Boolean valid;
 
     /**
      * 校准后星上时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime correctedSatelliteTime;
+    private Timestamp correctedSatelliteTime;
 
     /**
      * 入库时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime insertTime;
+    private Timestamp insertTime;
 
     /**
      * 测控/数传任务id
@@ -79,53 +82,31 @@ public class BFrameData implements Serializable {
     private Long taskId;
 
     /**
-     * b_satellite表id
+     * b_satellite表id，TAG
      */
     private Long satelliteId;
 
     /**
-     * TD查询出数据封装的中转星时
+     * 遥测数据类型，TAG
      */
-    @TableField(exist = false)
-    private Timestamp satelliteTimestamp;
+    private TelemetryTypeEnum type;
 
-    /**
-     * TD查询出数据的中转插入时间
-     */
-    @TableField(exist = false)
-    private Timestamp insertTimestamp;
-
-    public BFrameData(String frameData, Integer frameCount,
-                      Integer delayFlag, Boolean validFlag,
-                      LocalDateTime satelliteTime, LocalDateTime insertTime,
-                      Long satelliteId, Long taskId) {
-        this.frameData = frameData;
-        this.frameCount = frameCount;
-        this.delayFlag = delayFlag;
-        this.validFlag = validFlag;
+    public BFrameData(Long satelliteId, byte[] data,
+                      Integer count, Boolean valid,
+                      Timestamp satelliteTime, Timestamp insertTime,
+                      Long taskId, TelemetryTypeEnum type) {
         this.satelliteTime = satelliteTime;
+        this.data = data;
+        this.count = count;
+        this.valid = valid;
         this.insertTime = insertTime;
-        this.satelliteId = satelliteId;
         this.taskId = taskId;
+        this.satelliteId = satelliteId;
+        this.type = type;
     }
 
-    /**
-     * 将Timestamp转换为LocalDateTime
-     */
-    public void setSatelliteTimestamp(Timestamp satelliteTimestamp) {
-        this.satelliteTimestamp = satelliteTimestamp;
-        if (satelliteTimestamp != null) {
-            this.satelliteTime = DateUtil.toLocalDateTime(satelliteTimestamp);
-        }
-    }
-
-    /**
-     * 将Timestamp转换为LocalDateTime
-     */
-    public void setInsertTimestamp(Timestamp insertTimestamp) {
-        this.insertTimestamp = insertTimestamp;
-        if (insertTimestamp != null) {
-            this.insertTime = DateUtil.toLocalDateTime(insertTimestamp);
-        }
+    public void setBase64Data(byte[] base64Data) {
+        this.base64Data = base64Data;
+        this.data = Base64Util.decodeFast(base64Data);
     }
 }

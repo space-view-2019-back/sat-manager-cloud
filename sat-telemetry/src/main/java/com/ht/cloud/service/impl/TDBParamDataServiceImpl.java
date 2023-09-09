@@ -1,11 +1,11 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CPUBoundThreadPoolSingleton;
 import com.ht.cloud.service.IBParamDataService;
@@ -25,9 +25,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -46,62 +43,8 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
     private ITDBPackageDataService tdBPackageDataService;
 
     @Override
-    public List<BParamData> queryLatestFromPackage(Long satelliteId, Long[] paramIds) {
-        // 根据参数id获取BParam对象
-        List<BParam> params = new ArrayList<>();
-        for (Long paramId : paramIds) {
-            BParam param = CacheService.getBParam(paramId);
-            if (ObjectUtil.isNotNull(param)) {
-                params.add(param);
-            } else {
-                log.error("错误的参数ID {}", paramId);
-            }
-        }
-
-        if (CollectionUtil.isEmpty(params)) {
-            return new ArrayList<>();
-        }
-
-        // 参数分包归类
-        Map<Long, List<BParam>> pkgIdBParamsMap = params.stream()
-                .collect(Collectors.groupingBy(BParam::getPkgId));
-        // 获取pkgIds
-        Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
-
-        /* 使用2N个线程进行查询最新遥测包查询 */
-        // 获取逻辑核心数
-        final int cpuCoreNum = Runtime.getRuntime().availableProcessors();
-        final int poolSize = cpuCoreNum << 1;
-        // 构建线程池
-        ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
-                poolSize,
-                poolSize,
-                0L,
-                TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>());
-
-        List<BPackageData> result = Collections.synchronizedList(new ArrayList<>());
-        CountDownLatch countDownLatch = new CountDownLatch(pkgIds.length);
-        for (Long pkgId : pkgIds) {
-            threadPoolExecutor
-                    .execute(() -> {
-                        try {
-                            result.add(tdBPackageDataService.queryLatest(pkgId));
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        } finally {
-                            countDownLatch.countDown();
-                        }
-                    });
-        }
-        ThreadUtil.safeAwait(countDownLatch);
-
-        return produceByPackageDataList(params, pkgIdBParamsMap, result);
-    }
-
-    @Override
-    public List<BParamData> queryFromPackage(Long satelliteId, Long[] paramIds,
-                                             TimeTypeEnum timeType, DelayFlagEnum delayFlag,
+    public List<BParamData> queryFromPackage(Long[] paramIds,
+                                             TimeTypeEnum timeType, DelayFlagEnum delayFlag, Boolean includeCanData,
                                              LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer();
         /* 参数校验 */
@@ -125,9 +68,9 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         /* 查询遥测包数据并归类 */
         Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
         List<BPackageData> packageDataList = this.tdBPackageDataService
-                .fastQueryForUnpacking(pkgIds, timeType, delayFlag, startTime, endTime);
+                .query(pkgIds, timeType, delayFlag, includeCanData, startTime, endTime);
 
-        List<BParamData> paramDataList = produceByPackageDataList(params, pkgIdBParamsMap, packageDataList);
+        List<BParamData> paramDataList = produceByPackageDataList(pkgIdBParamsMap, packageDataList);
         log.info("遥测参数查询耗时:{}", timer.intervalMs());
         return paramDataList;
     }
@@ -135,8 +78,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
     /**
      * 根据遥测包数据解析出遥测参数
      */
-    public List<BParamData> produceByPackageDataList(List<BParam> params,
-                                                     Map<Long, List<BParam>> pkgIdBParamsMap,
+    public List<BParamData> produceByPackageDataList(Map<Long, List<BParam>> pkgIdBParamsMap,
                                                      List<BPackageData> packageDataList) {
         /* 遥测包数据解析 */
         TimeInterval timer = DateUtil.timer(true);
@@ -146,23 +88,21 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         int packageDataNum = packageDataList.size();
         AtomicLong paramDataCounter = new AtomicLong();
         CountDownLatch latch = new CountDownLatch(packageDataNum);
-        // 创建遥测参数解析对象
-        Map<Long, ProtocolParam> idProtocolParamMap = params.stream()
-                .collect(Collectors.toMap(BParam::getId, param -> ProtocolParam.make(CacheService.getSatellite(param.getSatelliteId()), param)));
         // 遥测包数据解析
         packageDataList.forEach(packageData -> {
             CPUBoundThreadPoolSingleton.getInstance().execute(() -> {
                 // 获取遥测包对象
-                String data = packageData.getPackageData();
+                byte[] data = packageData.getData();
                 // 获取本次解析遥测参数
                 pkgIdBParamsMap
                         .get(packageData.getPackageId())
                         .forEach(param -> {
                             try {
-                                BParamData paramData = idProtocolParamMap
-                                        .get(param.getId())
-                                        .unpack(packageData.getTaskId(), DelayFlagEnum.getEnum(packageData.getDelayFlag()),
-                                                ProtocolParam.extractUnmaskedRawValueHex(param, data),
+                                BParamData paramData = CacheService
+                                        .getParamIdProtocolParamCache(param.getId())
+                                        .unpack(null, DelayFlagEnum.getDelayFlagEnum(
+                                                        TelemetryTypeEnum.getEnumByType(packageData.getType().getType())),
+                                                ProtocolParam.extractUnmaskedRawValue(param, data),
                                                 packageData.getSatelliteTime(), packageData.getInsertTime());
                                 if (paramData != null) {
                                     result.add(paramData);

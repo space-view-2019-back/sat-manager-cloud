@@ -40,4 +40,19 @@ public class ParallelGzipUtil {
         // Return the compressed data as a byte array
         return outStream.toByteArray();
     }
+
+    /**
+     * 判断给定的字节数组是否包含gzip压缩数据。
+     *
+     * @param data 要检查的字节数组
+     * @return 如果数据是gzip压缩数据，返回true；否则返回false
+     */
+    public static boolean isGzipData(byte[] data) {
+        if (data == null || data.length < 2) {
+            return false;
+        }
+
+        // Gzip文件的标识头前两个字节通常是0x1F和0x8B
+        return (data[0] == (byte) 0x1F) && (data[1] == (byte) 0x8B);
+    }
 }

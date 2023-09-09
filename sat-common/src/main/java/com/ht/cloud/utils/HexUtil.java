@@ -244,7 +244,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * hex To byte array byte[].（已优化）
      */
-    public static byte[] hex2Bytes(String hexString) {
+    public static byte[] hexToBytes(String hexString) {
         int length = hexString.length();
         byte[] byteArray = new byte[length / 2];
         for (int i = 0, j = 0; i < length; i += 2, j++) {
@@ -260,7 +260,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * 2进制字符串转16进制字符串（已优化）
      */
-    public static String bin2Hex(String bin) {
+    public static String binToHex(String bin) {
         StringBuilder sb = new StringBuilder(bin);
         int remainder = sb.length() & 3;
         int blank = (remainder != 0) ? (4 - remainder) : 0;
@@ -286,21 +286,21 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     /**
      * 2进制字符串转指定长度16进制字符串（已优化）
      */
-    public static String bin2Hex(String bin, Integer targetLen) {
-        return StrUtil.padPre(bin2Hex(bin), targetLen, '0');
+    public static String binToHex(String bin, Integer targetLen) {
+        return StrUtil.padPre(binToHex(bin), targetLen, '0');
     }
 
     /**
      * 二进制字符串转Integer
      */
-    public static Integer bin2Int(String bin) {
+    public static Integer binToInt(String bin) {
         return Integer.parseInt(bin, 2);
     }
 
     /**
      * 二进制字符串转Long
      */
-    public static Long bin2Long(String bin) {
+    public static Long binToLong(String bin) {
         return Long.parseLong(bin, 2);
     }
 
@@ -329,24 +329,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 二进制字符串转double（已优化）
-     */
-    public static Double bin2Double(String bin) {
-        double sign = bin.charAt(0) == '0' ? 1.0 : -1.0;
-        String numStr = bin.substring(1);
-        return sign * Double.longBitsToDouble(Long.parseLong(numStr, 2));
-    }
-
-    /**
-     * 二进制字符串转float（已优化）
-     */
-    public static Float bin2Float(String bin) {
-        float sign = bin.charAt(0) == '0' ? 1.0f : -1.0f;
-        String numStr = bin.substring(1);
-        return sign * Float.intBitsToFloat(Integer.parseInt(numStr, 2));
-    }
-
-    /**
      * hex相加,返回hex
      */
     public static String addHex(String h1, String h2) {
@@ -370,36 +352,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * byte[] to hex string
-     */
-    public static String bytesToHex(byte... bytes) {
-        final char[] hexDigits = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
-        int bytesLen = bytes.length;
-        char[] chars = new char[bytesLen << 1];
-        for (int i = 0; i < bytesLen; i++) {
-            int b = bytes[i];
-            int index = i << 1;
-            chars[index] = hexDigits[(b >> 4) & 0xF];
-            chars[index + 1] = hexDigits[b & 0xF];
-        }
-        return new String(chars);
-    }
-
-    /**
-     * byte[] to fixed length hex string
-     */
-    public static String bytesToHex(byte[] bytes, int length) {
-        return StrUtil.padPre(bytesToHex(bytes), length, '0');
-    }
-
-    /**
-     * byte[] to Bin String
-     */
-    public static String bytesToBin(byte[] byteArray) {
-        return StrUtil.padPre(new BigInteger(1, byteArray).toString(2), byteArray.length << 3, "0");
-    }
-
-    /**
      * bin To byte array byte[].
      **/
     public static byte[] binToBytes(String bin) {
@@ -416,7 +368,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         byte curByte = 0;
         for (int i = 0; i < binLen; i++) {
             if (bin.charAt(i) == '1') {
-                curByte |= 1 << bitIndex;
+                curByte |= (byte) (1 << bitIndex);
             }
             bitIndex--;
             if (bitIndex < 0) {
@@ -426,30 +378,6 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
             }
         }
         return buf.array();
-    }
-
-    /**
-     * 十六进制字符串转换为对应的 ASCII 字符串（已优化）
-     */
-    public static String hex2ASCII(String hex) {
-        int length = hex.length();
-        StringBuilder sb = new StringBuilder(length >> 1);
-
-        char[] hexChars = hex.toCharArray();
-        // 49204c6f7665204a617661 split into two characters 49, 20, 4c...
-        for (int i = 0; i < length; i += 2) {
-            int high = Character.digit(hexChars[i], 16);
-            int low = Character.digit(hexChars[i + 1], 16);
-            int decimal = (high << 4) + low;
-            // 出现空字符的原因是在将十六进制字符串转换为 ASCII 字符串时，如果转换过程中某个十六进制数对应的十进制数为 0，那么对应的 ASCII 字符就是空字符（\u0000）
-            if (decimal == 0) {
-                sb.append('0');
-                continue;
-            }
-            sb.append((char) decimal);
-        }
-
-        return sb.toString();
     }
 
     /**

@@ -4,7 +4,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
 import lombok.Data;
 
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 
 /**
  * @program: sat_manager
@@ -23,12 +23,12 @@ public abstract class BaseTelemetryPackage {
     /**
      * 当前包对应星上时间
      */
-    protected LocalDateTime satelliteTime;
+    protected Timestamp satelliteTime;
 
     /**
      * 当前包对应插入时间
      */
-    protected LocalDateTime insertTime;
+    protected Timestamp insertTime;
 
     /**
      * 任务id
@@ -41,14 +41,19 @@ public abstract class BaseTelemetryPackage {
     protected Boolean unpackParam;
 
     /**
-     * 包数据域(hex)
+     * 包数据域
      */
-    protected String data;
+    protected byte[] data;
 
     /**
      * 延遥标志
      */
     protected DelayFlagEnum delayFlag;
+
+    /**
+     * CAN数据标志
+     */
+    protected Boolean canFlag;
 
     /**
      * 遥测包正确性标志

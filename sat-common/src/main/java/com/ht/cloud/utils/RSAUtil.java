@@ -36,7 +36,7 @@ public class RSAUtil extends RSA {
     public static String encryptToBin(String data, String pubKey) {
         RSA rsa = new RSA(null, pubKey);
         byte[] encrypt = rsa.encrypt(data, KeyType.PublicKey);
-        return HexUtil.bytesToBin(encrypt);
+        return ByteUtil.toBin(encrypt);
     }
 
     /**

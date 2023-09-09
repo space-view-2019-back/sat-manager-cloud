@@ -105,7 +105,7 @@ public abstract class BaseHandler extends SimpleChannelInboundHandler<NettyMessa
         /* 不管多星还是单星，拿第一个星发送心跳*/
         BSatellite satellite = client.getProviderTcp().getTempSatellite();
         ByteBuf byteBuf = Unpooled.buffer();
-        byteBuf.writeBytes(HexUtil.hex2Bytes(client.getProviderFactory().generateHeartBeatData(satellite)));
+        byteBuf.writeBytes(HexUtil.hexToBytes(client.getProviderFactory().generateHeartBeatData(satellite)));
         ctx.writeAndFlush(byteBuf);
     }
 

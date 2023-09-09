@@ -75,68 +75,16 @@ public class SatDataMigrateApplicationTests {
     private IPGBInstructionService pgBInstructionService;
 
     @Autowired
-    private ITDBFrameDataService tdFrameDataService;
+    private ITDBFrameDataService tdBFrameDataService;
 
     @Autowired
-    private ITDBPackageDataService tdPackageDataService;
+    private ITDBPackageDataService tdBPackageDataService;
 
     @Autowired
     private IPGBSatelliteService pgSatelliteService;
 
     @Autowired
     private IPGBFrameDataService pgFrameDataService;
-
-    @Autowired
-    private IRedisService redisService;
-
-    @Test
-    public void createSTable() {
-        tdFrameDataService.createSTable();
-        tdPackageDataService.createSTable();
-    }
-
-
-    @Test
-    public void resetTdTable() {
-        List<Integer> satIdList = Arrays.asList(19);
-        satIdList.forEach(satId -> {
-            try {
-                resetTdFrameTables(satId.longValue());
-                resetTdPackageTables(satId.longValue());
-            } catch (Exception e) {
-                log.error("cuowu ", e);
-            }
-        });
-    }
-
-    public void resetTdPackageTables(long satelliteId) throws Exception {
-        AtomicLong count = new AtomicLong();
-        List<BPackage> packageList = pgBPackageService.lambdaQuery()
-                .eq(BPackage::getSatelliteId, satelliteId)
-                .list();
-        packageList.forEach(e -> {
-//            try {
-//                tdPackageDataService.dropTable(satelliteId,e.getId());
-//            } catch (UncategorizedSQLException e1) {
-//                String cause = e1.getCause().getMessage();
-//                if (cause.contains("Table does not exist")) {
-//                    log.info("星{}参数{}不存在！", satelliteId, e.getId());
-//                }
-//                e1.printStackTrace();
-//            } catch (Exception e2) {
-//                e2.printStackTrace();
-//            } finally {
-//                log.info("REMOVE -->{}", count.incrementAndGet());
-//            }
-        });
-        tdPackageDataService.partition(packageList);
-    }
-
-
-    public void resetTdFrameTables(long satelliteId) throws Exception {
-//        tdFrameDataService.dropTable(satelliteId);
-        tdFrameDataService.partition(Arrays.asList(satelliteId));
-    }
 
     @Autowired
     private DynamicRoutingDataSource dynamicRoutingDataSource;
@@ -434,7 +382,7 @@ public class SatDataMigrateApplicationTests {
 //                    byte[] dataBuf = new byte[4096];
 //                    BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(file));
 //                    inputStream.read(dataBuf);
-//                    String telemetryData = HexUtil.bytesToHex(dataBuf);
+//                    String telemetryData = ByteUtil.toHex(dataBuf);
 //                    regexpMap.forEach((satId,frameRegex)->{
 //                        boolean isSuccessFrame = TelemetryUtil.isSuccessBinFrame(HexUtil.hex2Bin(telemetryData), frameRegex);
 //                        if(isSuccessFrame) {
@@ -442,7 +390,7 @@ public class SatDataMigrateApplicationTests {
 //                            BFixLog fixLog =  new BFixLog(satId,LocalDateTime.now(),file.getName());
 //                            log.info("【{}】处理文件{}",satellite.getEnName(),file.getName());
 //                            fixLogService.save(fixLog);
-//                            String binData = HexUtil.bytesToBin(FileUtil.readBytes(file));
+//                            String binData = ByteUtil.toBin(FileUtil.readBytes(file));
 //                            List<BFrameData> frameDataList = new ArrayList<>();
 //                            RegexUtil.getAll(frameRegex,binData).forEach(item->{
 //                                String hexData =  HexUtil.bin2Hex(item);

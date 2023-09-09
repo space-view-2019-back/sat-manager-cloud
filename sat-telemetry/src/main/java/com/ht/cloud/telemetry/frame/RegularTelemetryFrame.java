@@ -7,12 +7,9 @@ package com.ht.cloud.telemetry.frame;
  * @create: 2021-03-16
  **/
 
-import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.RadixEnum;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.FrameUnpackResult;
@@ -24,8 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.regex.Matcher;
 
 /**
  * 和苏丹一号同一类型的遥测帧 使用此类处理，格式如下：
@@ -36,62 +31,56 @@ import java.util.regex.Matcher;
 @Setter
 public class RegularTelemetryFrame extends BaseTelemetryFrame {
     /* 遥测帧内容 */
-    private String header;                                          // 帧同步头,帧头(hex)
-    private String identificationCode;                              // 卫星识别码(hex)
-    private String fixedPackageData;                                // 固定遥测区(hex)
-    private String frameCountHex;                                   // 帧计数(hex)
-    private String packageHeaderIndex;                              // 主导头指针(从0开始)，hex
-    private String encryptedData;                                   // 帧数据域(加扰)，hex
-    private String decryptedData;                                   // 帧数据域(未加扰)，hex
-    private String allPackageData;                                  // 将要被处理的数据("截取掉无用数据的数据"或与"上一遥测帧剩余数据拼接后的数据"，未加扰)，hex
-
-    private String checkSum;                                        // 差错控制域，hex
+    private byte[] fixedPackageData;                                // 固定遥测区
+    private byte[] count;                                           // 帧计数
+    private byte[] firstPackageHeaderPointer;                       // 主导头指针(从0开始)
+    private byte[] encryptedData;                                   // 帧数据域(加扰)
+    private byte[] decryptedData;                                   // 帧数据域(未加扰)
+    private byte[] allPackageData;                                  // 将要被处理的数据("截取掉无用数据的数据"或与"上一遥测帧剩余数据拼接后的数据"，未加扰)
+    private byte[] checksum;                                        // 差错控制域
 
     private RegularTelemetryFrame preFrame;                         // 前一连续遥测帧
 
-    private Integer packageDataSearchIndex = 0;
-
+    private Integer firstPackageHeaderPointerIndex;
     private BSatellite.RegularFrameParseConfig frameParseConfig;    // 解析配置
+    private RegularTelemetryPackage.PackageSearchResult packageSearchResult; // 遥测帧包匹配结果
 
-    private RegularTelemetryPackage.PackageSearchResult packageSearchResult; // 遥测帧包查询结果
-
-    public RegularTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, String frameHex) {
-        super(satellite, parseConfig, frameHex);
+    public RegularTelemetryFrame(BSatellite satellite, TelemetryParseConfig parseConfig, byte[] frame) {
+        super(satellite, parseConfig, frame);
         this.frameParseConfig = satellite.getRegularFrameParseConfig();
     }
 
     @Override
     public FrameUnpackResult unpack() throws Exception {
-        final TimeInterval timer = new TimeInterval(true);
-        timer.start("遥测解析计时");
+        TimerUtil.begin("遥测解析计时");
 
         /* 提取数据 */
-        // timer.start("遥测帧提取");
+        // TimerUtil.begin("遥测帧提取");
         this.extract();
-        // log.info(String.format("遥测帧提取:%s ms", DateUtil.nano2ms(timer.interval("遥测帧提取"))));
+        // TimerUtil.finish("遥测帧提取");
 
         /* 数据解密及校验 */
-        // timer.start("遥测帧解扰&CRC计算");
+        // TimerUtil.begin("遥测帧解扰&CRC计算");
         this.valid = this.decryptAndVerify();
         if (!this.valid) {
             // 校验不通过，抛弃
             return null;
         }
-        // log.info(String.format("遥测帧解密&CRC计算:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解密&CRC计算"))));
+        // TimerUtil.finish("遥测帧解扰&CRC计算");
 
         /* 判断遥测帧连续性，并进行相应操作 */
-        this.verifyContinuity();
+        this.concatFrame();
 
         /* 进行遥测帧拆包 */
-        // timer.start("遥测帧拆包");
+        // TimerUtil.begin("遥测帧拆包");
         this.packageSearchResult = this.unzipFrame();
-        // log.info(String.format("遥测帧拆包:%s ms", DateUtil.nano2ms(timer.interval("遥测帧拆包"))));
+        // TimerUtil.finish("遥测帧拆包");
 
         /* 遥测包解析 */
-        // timer.start("遥测包解析");
-        super.setSatelliteTime(this.packageSearchResult.getFixedPackage().getSatelliteTime());
+        TimerUtil.begin("遥测包解析");
+        super.setSatelliteTime(this.packageSearchResult.getRealtimeSatelliteTime());
         List<BPackageData> packageDataList = this.unpackPackages();
-        // log.info(String.format("遥测包解析:%s ms", DateUtil.nano2ms(timer.interval("遥测包解析"))));
+        TimerUtil.finish("遥测包解析");
 
         /* 生产BFrameData */
         FrameUnpackResult frameUnpackResult = new FrameUnpackResult(super.makeBFrameData(), packageDataList);
@@ -101,113 +90,136 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
         /* 生产自定义包数据（全为实时遥测） */
         // if (this.parseConfig.getParseCustomizedParam()) {
-        // timer.start("自定义参数解析计时");
+        // TimerUtil.begin("自定义参数解析计时");
         // frameUnpackResult.getPackageDataList()
         //         .addAll(this.produceCustomizedParamDatas(this.satelliteTime, this.insertTime, this.taskId));
-        // log.info(String.format("生产自定义参数:%s ms", DateUtil.nano2ms(timer.interval("自定义参数解析计时"))));
+        // TimerUtil.finish("自定义参数解析计时");
         // }
 
         /* 日志输出 */
-        log.info("遥测帧解析耗时:{} ms", DateUtil.nano2ms(timer.interval("遥测解析计时")));
+        TimerUtil.finish("遥测解析计时");
         return frameUnpackResult;
     }
 
+    /**
+     * 遥测帧字段提取
+     */
     public void extract() {
-        Matcher matcher = CacheService.getFramePattern(this.satelliteId).matcher(frame);
-        if (!matcher.find()) {
+        BSatellite.RegularFrameParseConfig config = this.frameParseConfig;
+        byte[] frameMatchIdentifier = config.getFrameMatchIdentifier();
+        int index = ByteUtil.indexOf(this.data, frameMatchIdentifier);
+        if (index == -1) {
             throw new RuntimeException("传入数据中不存在遥测帧信息");
         }
-        this.frame = matcher.group(0);
-        this.header = matcher.group(1);
-        this.identificationCode = matcher.group(2);
-        this.fixedPackageData = matcher.group(3);
-        this.frameCountHex = matcher.group(4);
-        this.packageHeaderIndex = matcher.group(5);
-        this.encryptedData = matcher.group(6);
-        this.checkSum = matcher.group(7);
+        this.data = ByteUtil.subByLength(this.data, index, config.getFrameByteLen());
+        this.fixedPackageData = ByteUtil.subByLength(this.data, config.getFixedPackageDataByteStart(), config.getFixedPackageDataByteLen());
+        this.count = ByteUtil.subByLength(this.data, config.getFrameCountByteStart(), config.getFrameCountByteLen());
+        this.firstPackageHeaderPointer = ByteUtil.subByLength(this.data, config.getFirstPackageHeaderPointerByteStart(), config.getFirstPackageHeaderPointerByteLen());
+        this.encryptedData = ByteUtil.subByLength(this.data, config.getDataByteStart(), config.getDataByteLen());
+        this.checksum = ByteUtil.subByLength(this.data, config.getChecksumByteStart(), config.getChecksumByteLen());
     }
 
+    /**
+     * 数据解扰及验证差错控制域
+     */
     public Boolean decryptAndVerify() {
-        boolean isValid = true;
         /* 正式环境一般传入加扰数据，这里对未加扰数据也做兼容处理 */
-        // TimeInterval timer = new TimeInterval(true);
         // 数据解扰
-        // timer.start("遥测帧解扰");
+        // TimerUtil.begin("遥测帧解扰");
         this.decrypt();
-        // log.info(String.format("遥测帧解扰:%s ms", DateUtil.nano2ms(timer.interval("遥测帧解扰"))));
+        // TimerUtil.finish("遥测帧解扰");
+
         /* 判断数据是否正确 */
-        if (!this.verifyCheckSum()) {// 数据不正常，说明数据可能是未加扰数据
-            String temp = this.decryptedData;
-            this.decryptedData = this.encryptedData;
-            this.encryptedData = temp;
-            // 再次计算
-            if (!this.verifyCheckSum()) {
-                isValid = false;
-                log.info("{}帧{},差错控制域错误", this.satelliteCnName, this.frame);
-            }
+        if (this.verifyChecksum()) {
+            // 数据正确直接返回
+            return true;
         }
-        return isValid;
+
+        // 数据错误，说明数据可能是未加扰数据，交换数据再次计算校验和
+        byte[] temp = this.decryptedData;
+        this.decryptedData = this.encryptedData;
+        this.encryptedData = temp;
+        if (this.verifyChecksum()) {
+            // 确定数据为未加扰数据
+            return true;
+        }
+
+        // 确定数据为错误数据
+        log.info("{}帧差错控制域错误", this.satelliteCnName);
+        return false;
     }
 
     public void decrypt() {
         /* RegularTelemetry解密方法为双字节异或，异或字均为09D7 */
-        this.decryptedData = CalculateUtil.xorFor09D7(this.encryptedData);
+        this.decryptedData = TelemetryUtil.xorFor09D7(this.encryptedData);
     }
 
-    public boolean verifyCheckSum() {
-        return this.checkSum.equals(CalculateUtil.calcCheckSumForHex(this.produceCheckSumCalcData()));
+    /**
+     * 对比差错控制域是否一致
+     */
+    public boolean verifyChecksum() {
+        return ByteUtil.toInt(this.checksum) == TelemetryUtil.calculateChecksum(this.produceCheckSumCalcData());
     }
 
-    public String produceCheckSumCalcData() {
-        String data;
+    /**
+     * 生产累加和计算数据
+     */
+    private byte[] produceCheckSumCalcData() {
+        byte[] pkgZoneData;
         switch (this.frameParseConfig.getCheckSumDataType()) {
             case "decryptedData":
-                data = this.decryptedData;
+                pkgZoneData = this.decryptedData;
                 break;
             case "encryptedData":
-                data = this.encryptedData;
+                pkgZoneData = this.encryptedData;
                 break;
             default:
                 throw new RuntimeException("差错控制域所用数据类型错误！");
         }
-        return StrUtil.concat(
-                true,
-                this.header,
-                this.identificationCode,
+        return ByteUtil.concat(
+                this.frameParseConfig.getFrameMatchIdentifier(),
                 this.fixedPackageData,
-                this.frameCountHex,
-                this.packageHeaderIndex,
-                data);
+                this.count,
+                this.firstPackageHeaderPointer,
+                pkgZoneData);
     }
 
+    /**
+     * 校验遥测帧连续性
+     */
     public Boolean checkContinuous() {
-        this.frameCount = HexUtil.toIntDec(this.frameCountHex, RadixEnum.HEX);
+        super.frameCount = ByteUtil.toInt(this.count);
         /* 获取上一帧数据 */
         this.preFrame = CacheService.getRegularTelemetryFrame(this.satelliteId);
         if (this.preFrame == null) {
             return false;
         }
         /* 判断遥测帧是否连续 */
-        if (CalculateUtil.circleAdd(this.preFrame.getFrameCount(), 1, 256) == this.frameCount) {
+        if (CalculateUtil.circleAdd(this.preFrame.getFrameCount(), 1, 256) == frameCount) {
             return true;
         }
         this.preFrame = null;
         return false;
     }
 
-    public void verifyContinuity() {
+    /**
+     * 校验遥测帧连续性
+     */
+    public void concatFrame() {
+        /* 计算当前帧起始包index */
+        this.firstPackageHeaderPointerIndex = ByteUtil.toInt(this.firstPackageHeaderPointer);
         /* 如果遥测帧连续 */
         if (this.checkContinuous()) {
-            String preFrameRemainingData = this.preFrame.getLeftData();
-            if (StrUtil.isNotEmpty(preFrameRemainingData)) {
-                // 与上一遥测帧剩余数据拼接
-                this.allPackageData = preFrameRemainingData + this.decryptedData;
+            byte[] preFrameRemainingData = this.preFrame.getLeftData();
+            if (preFrameRemainingData != null) {
+                // 与上一遥测帧剩余数据拼接，this.packageDataSearchIndex保持默认的0
+                this.firstPackageHeaderPointerIndex += preFrameRemainingData.length;
+                this.allPackageData = ByteUtil.concat(preFrameRemainingData, this.decryptedData);
                 return;
             }
         }
         /* 如果不连续或上一帧遗留数据不是遥测包主导头，则截取掉主导头指针前数据 */
         this.allPackageData = this.decryptedData;
-        this.packageDataSearchIndex = HexUtil.toIntDec(this.packageHeaderIndex, RadixEnum.HEX) << 1;// 当前帧起始包index
     }
 
     /**
@@ -226,7 +238,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         RegularTelemetryPackage.searchAll(
                 packageSearchResult,
                 this.satellite, this.parseConfig, this.preFrame, this.valid, this.allPackageData,
-                this.packageDataSearchIndex);
+                this.firstPackageHeaderPointerIndex);
 
         /* 设置遗留数据 */
         this.leftData = packageSearchResult.getLeftData();
@@ -242,9 +254,12 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
     private RegularTelemetryPackage getFixedTelemetryPackage() {
         /* 获取对应星固定遥测包的包代号 */
         return new RegularTelemetryPackage(
-                this.satellite, this.taskId,
-                this.insertTime, CacheService.getBPackage(satelliteId, "30"),
-                DelayFlagEnum.REALTIME, this.valid, true, this.fixedPackageData);
+                this.parseConfig.getTelemetryPlanId(),
+                this.satellite, this.insertTime,
+                CacheService.getBPackage(satelliteId, "30"),
+                DelayFlagEnum.REALTIME, this.parseConfig.getCanFlag(),
+                this.valid, this.parseConfig.getParseParam(),
+                this.fixedPackageData);
     }
 
     /**
@@ -254,25 +269,19 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         /* 定义存储实遥和延遥数据List */
         List<BPackageData> packageDataList = Collections.synchronizedList(new ArrayList<>(20));
         /* 遥测包解析 */
-        List<RegularTelemetryPackage> packages = this.packageSearchResult.getHandlePackages();
-        CountDownLatch countDownLatch = new CountDownLatch(packages.size());
-        packages.forEach(pkg ->
-                CachedThreadPoolSingleton.getInstance().execute(() -> {
-                    try {
-                        BPackageData unpackedData = pkg.unpack();
-                        /* 空包直接丢了 */
-                        if (unpackedData == null) {
-                            return;
-                        }
-                        packageDataList.add(unpackedData);
-                    } catch (Exception e) {
-                        log.error("遥测包解析失败！");
-                        e.printStackTrace();
-                    } finally {
-                        countDownLatch.countDown();
-                    }
-                }));
-        ThreadUtil.safeAwait(countDownLatch);
+        this.packageSearchResult.getProcessPackages().forEach(pkg -> {
+            try {
+                BPackageData unpackedData = pkg.unpack();
+                /* 空包直接丢了 */
+                if (unpackedData == null) {
+                    return;
+                }
+                packageDataList.add(unpackedData);
+            } catch (Exception e) {
+                log.error("遥测包解析失败！");
+                e.printStackTrace();
+            }
+        });
         return packageDataList;
     }
 }

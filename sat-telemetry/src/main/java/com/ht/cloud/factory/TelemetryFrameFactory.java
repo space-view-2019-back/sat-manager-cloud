@@ -25,9 +25,9 @@ public class TelemetryFrameFactory {
         try {
             switch (frameType) {
                 case REGULAR:
-                    return new RegularTelemetryFrame(satellite, parseConfig, message.getFrameHex());
+                    return new RegularTelemetryFrame(satellite, parseConfig, message.getData());
                 case ALNES:
-                    return new AlnesTypeTelemetryFrame(satellite, parseConfig, message.getFrameHex());
+                    return new AlnesTypeTelemetryFrame(satellite, parseConfig, message.getData());
                 default:
                     log.error("TelemetryFrameFactory创建子类失败，错误的frameType类型");
             }

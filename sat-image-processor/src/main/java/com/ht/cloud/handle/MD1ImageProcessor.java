@@ -111,7 +111,7 @@ public class MD1ImageProcessor extends ImageProcessor {
                     }
                     if(checkCount >= 22000) {
                         hexData = StrUtil.subWithLength(hexData, 15 * 2, 1920 * 2);
-                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData)))));
+                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData)))));
                         BandDataInfo bandData =  bandDataMap.get(plcount+1);
                         Mat raw_image = new Mat( bandData.getTiffInfo().getHeight(),bandData.getTiffInfo().getWidth()*2,CvType.CV_8U);
                         int calcIndex = 0,wcIndex = bandData.getTiffInfo().getWidth() * 4;
@@ -164,7 +164,7 @@ public class MD1ImageProcessor extends ImageProcessor {
                String hexData2 =  StrUtil.subWithLength(hexData, 15*2, 1920*2);
 //                //辅助数据
                 if(plcount.equals(checkCount)){
-                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
+                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
                     if("bb".equals(packageTypeCode)) {
 //                        log.info("{} ppx 图像数据包 {}",endFlag,plcount);
                     }else if("aa".equals(packageTypeCode)) {
@@ -176,7 +176,7 @@ public class MD1ImageProcessor extends ImageProcessor {
                     int subSize = plcount - checkCount;
                     if(subSize < 50 && subSize > 0) {
                         checkCount++;
-                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
+                        imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
                         log.info("当前计数{}==>> 校验计数{} 图形包缺失 补0操作。。==》》{}", plcount, checkCount, subSize);
                         for (int addIndex = 0; addIndex < subSize; addIndex++) {
                             imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
@@ -189,7 +189,7 @@ public class MD1ImageProcessor extends ImageProcessor {
                     for (int addIndex = 0; addIndex < plcount; addIndex++) {
                         imgBuffer.append(StrUtil.padAfter("", 1920*2/3*4, "0"));
                     }
-                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hex2Bytes(hexData2)))));
+                    imgBuffer.append(new String(HexUtil.encodeHex(trans16Bytes(HexUtil.hexToBytes(hexData2)))));
                     checkCount = plcount + 1;
                 }
             }

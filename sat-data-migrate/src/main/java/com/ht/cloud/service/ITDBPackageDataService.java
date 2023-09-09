@@ -1,9 +1,9 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BPackage;
 import com.ht.cloud.entity.BPackageData;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -11,7 +11,7 @@ import java.util.List;
  * </p>
  *
  * @author JiachengLai
- * @since 2022-01-13
+ * @since 2023-08-15
  */
 public interface ITDBPackageDataService {
 
@@ -23,11 +23,6 @@ public interface ITDBPackageDataService {
     void saveBatch(List<BPackageData> packageDataList) throws Exception;
 
     /**
-     * 参数表分区
-     */
-    void partition();
-
-    /**
      * 创建超级表
      */
     void createSTable();
@@ -35,11 +30,11 @@ public interface ITDBPackageDataService {
     /**
      * 遥测包表分区
      */
-    void partition(List<BPackage> packages);
+    void partition(Set<Long> packageIds);
 
     /**
-     * 删除子分区
+     * 创建表索引
      */
-    void dropTable(Long satelliteId, Long packageId);
+    void createIndex();
 
 }

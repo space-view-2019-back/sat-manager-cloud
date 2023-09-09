@@ -255,7 +255,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         if (ObjectUtil.isNotNull(super.playbackAddressConfig)) {
             Integer playbackAddressBitOffset = super.playbackAddressConfig.getBitOffset();
             Integer playbackAddressBitLength = super.playbackAddressConfig.getBitLength();
-            playbackAddress = HexUtil.bytesToHex(ByteUtil.getBytes(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
+            playbackAddress = ByteUtil.toHex(ByteUtil.sub(buf, playbackAddressBitOffset >> 3, (playbackAddressBitOffset + playbackAddressBitLength) >> 3));
         }
 
         /* 生成当前帧对象 */
@@ -448,7 +448,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                 Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                 if(betweenMinutes <= fixChannelData.getTimeInterval()){
-                    bos.write(HexUtil.hex2Bytes(channelData));
+                    bos.write(HexUtil.hexToBytes(channelData));
                     successCount.incrementAndGet();
                 }else{
                     errorCount.incrementAndGet();
@@ -469,7 +469,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
         int frameHeaderLen = channelConfig.getHeader().length()/2;
         BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(channelFile));
         byte[] dataBuf = new byte[channelConfig.getHeaderSize() + frameHeaderLen];
-        byte[] headerBuf = HexUtil.hex2Bytes(channelConfig.getHeader());
+        byte[] headerBuf = HexUtil.hexToBytes(channelConfig.getHeader());
         byte[] restBuf = new byte[]{};
         while (inputStream.read(dataBuf) != -1) {
             int matchedHeaderCount = 0; // 符合头计数
@@ -482,7 +482,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
                     if ((dataBufLen - handleIndex) < frameHeaderLen) {
                         restBuf = Arrays.copyOfRange(dataBuf, handleIndex, dataBufLen);
-                        // log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(restBuf));
+                        // log.info("剩余数据不够存放帧头：{}", ByteUtil.toHex(restBuf));
                         break;
                     }
                     /* 帧头匹配 */
@@ -502,7 +502,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 int remainingDataLen = dataBufLen - handleIndex;
                 if (remainingDataLen >= channelConfig.getHeaderSize()) {
                     /* 剩余长度足够存放数据域 */
-                    String channelData = channelConfig.getHeader() + HexUtil.bytesToHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize()));
+                    String channelData = channelConfig.getHeader() + ByteUtil.toHex(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + channelConfig.getHeaderSize()));
                     dataBuffer.append(channelData);
                     totalCount.incrementAndGet();
                     if(totalCount.get() > channelConfig.getBatchSize()){
@@ -517,7 +517,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 } else {
                     /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
                     restBuf = Arrays.copyOfRange(dataBuf, handleIndex - frameHeaderLen + 1, dataBufLen);
-                    // log.info("数据{}留给下一帧", HexUtil.bytesToHex(restBuf));
+                    // log.info("数据{}留给下一帧", ByteUtil.toHex(restBuf));
                     break;
                 }
             }
@@ -563,7 +563,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                             StringBuilder cacheBuf = new StringBuilder();
                             BufferedInputStream inputStream = new BufferedInputStream(new FileInputStream(oldFile));
                             while (inputStream.read(buffer) != -1) {
-                                String bufferHex = HexUtil.bytesToHex(buffer);
+                                String bufferHex = ByteUtil.toHex(buffer);
                                 cacheBuf.append(bufferHex);
                                 Matcher matcher = RegexUtil.getMatcher(regexp, cacheBuf.toString());
                                 int lastEnd = -1;
@@ -578,7 +578,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                                                 LocalDateTime  checkTime = DateUtil.getGPSTime(Integer.parseInt(week, 16), Long.parseLong(second, 16));
                                                 Long betweenMinutes  = Math.abs(LocalDateTimeUtil.between(checkTime, dataTransmissionTask.getScheduledStartTime(), ChronoUnit.MINUTES));
                                                 if(betweenMinutes <= fixChannelData.getTimeInterval()){
-                                                    bos.write(HexUtil.hex2Bytes(channelData));
+                                                    bos.write(HexUtil.hexToBytes(channelData));
                                                     successCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
                                                 }else{
                                                     errorCountMap.get(fixConfig.getSubChannel()).incrementAndGet();
@@ -721,14 +721,14 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                 /* 计算差错控制域 */
                 int calcByteStart = calcBitOffset >> 3;
                 int calcByteEnd = (calcBitOffset + calcBitLength) >> 3;
-                byte[] calcData = ByteUtil.getBytes(bytes, calcByteStart, calcByteEnd);
+                byte[] calcData = ByteUtil.sub(bytes, calcByteStart, calcByteEnd);
                 CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
                 crc16CCITTFalse.update(calcData);
                 long errorControlCode = crc16CCITTFalse.getValue();
                 /* 比较差错控制域 */
                 int byteStart = bitOffset >> 3;
                 int byteEnd = (bitOffset + bitLength) >> 3;
-                byte[] actualErrorControlCode = ByteUtil.getBytes(bytes, byteStart, byteEnd);
+                byte[] actualErrorControlCode = ByteUtil.sub(bytes, byteStart, byteEnd);
                 return new BigInteger(1, actualErrorControlCode).longValue() == errorControlCode;
             default:
                 throw new RuntimeException("不支持的数传帧校验方式，" + calcMethod);
@@ -817,7 +817,7 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     /* 如果剩余的数据不够存放一个头了，直接数据留给下一帧 */
                     if ((dataBufLen - handleIndex) < frameHeaderLen) {
                         restBuf = Arrays.copyOfRange(dataBuf, handleIndex, dataBufLen);
-                        // log.info("剩余数据不够存放帧头：{}", HexUtil.bytesToHex(restBuf));
+                        // log.info("剩余数据不够存放帧头：{}", ByteUtil.toHex(restBuf));
                         break;
                     }
 
@@ -842,14 +842,14 @@ public class DataTransmissionDataHandler extends BaseDataTransmissionDataHandler
                     frameBuffer.append(frameHeader).append(Arrays.copyOfRange(dataBuf, handleIndex + 1, handleIndex + 1 + frameLenExceptHeader));
                     handleIndex = handleIndex + frameLenExceptHeader;
                     outputStream.write(frameBuffer.toArray());
-                    // log.info("匹配到帧{}", HexUtil.bytesToHex(frameBuffer.toArray()));
+                    // log.info("匹配到帧{}", ByteUtil.toHex(frameBuffer.toArray()));
                     frameBuffer.reset();
                     matchedHeaderCount = 0;
                     continue;
                 } else {
                     /* 剩余长度不够存放数据域，直接把当前数据留给下次读文件 */
                     restBuf = Arrays.copyOfRange(dataBuf, handleIndex - frameHeaderLen + 1, dataBufLen);
-                    // log.info("数据{}留给下一帧", HexUtil.bytesToHex(restBuf));
+                    // log.info("数据{}留给下一帧", ByteUtil.toHex(restBuf));
                     break;
                 }
             }

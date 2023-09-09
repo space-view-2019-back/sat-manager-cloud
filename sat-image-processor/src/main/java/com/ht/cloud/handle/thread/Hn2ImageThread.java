@@ -66,7 +66,7 @@ public class Hn2ImageThread extends Thread {
             int pushIndex = TRANS_DATA_LENGTH*index;
             String imageData = bandDataInfo.getHexDataList().get(index);
             CachedThreadPoolSingleton.getInstance().execute(()->{
-                byte[] dataByte = HexUtil.hex2Bytes(imageData);
+                byte[] dataByte = HexUtil.hexToBytes(imageData);
                 short[] curData = null;
                 try {
                     BufferedImage readImage = ImageIO.read(new ByteArrayInputStream(dataByte));

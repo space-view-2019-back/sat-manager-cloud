@@ -7,6 +7,7 @@ import com.ht.cloud.entity.BTle;
 import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.utils.CacheService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Getter;
 import lombok.Setter;
@@ -31,7 +32,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△a
      */
     public Double produceDeltaA() throws ParamDataNullException {
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME);
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME));
         BTle bTle = ServiceUtil.getTleService().getLatest(super.satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
@@ -44,7 +45,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△u
      */
     public Double produceDeltaU() throws ParamDataNullException {
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.REALTIME);
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME));
         BTle bTle = ServiceUtil.getTleService().getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 
@@ -63,7 +64,7 @@ public class YTParamDataFactory extends CustomizedParamDataFactory {
      * 计算△Ω
      */
     public Double produceDeltaΩ() throws ParamDataNullException {
-        LocalDateTime satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.REALTIME);
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME));
         BTle bTle = ServiceUtil.getTleService().getLatest(satelliteId, satelliteTime);
         TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
 

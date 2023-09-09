@@ -15,13 +15,6 @@ import java.util.List;
 public interface ITDBFrameDataService {
 
     /**
-     * 单条数据插入
-     *
-     * @param frameData 插入的数据
-     */
-    void save(BFrameData frameData);
-
-    /**
      * 批量数据插入
      *
      * @param frameDataList 插入的数据
@@ -42,10 +35,5 @@ public interface ITDBFrameDataService {
      * 创建超级表
      */
     void createSTable();
-
-    /**
-     * 清除分区
-     */
-    void dropTable(Long satelliteId);
 
 }

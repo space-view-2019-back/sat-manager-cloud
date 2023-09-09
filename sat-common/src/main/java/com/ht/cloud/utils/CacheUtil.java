@@ -43,7 +43,7 @@ public class CacheUtil {
                 String byteHex2 = HexUtil.toFixedLengthHexString(j, 2);
                 String byteBin2 = HexUtil.toFixedLengthBinString(j, 8);
                 String binResult = HexUtil.toFixedLengthBinString(Long.parseLong(byteHex1, 16) ^ Long.parseLong(byteHex2, 16), 8);
-                String hexResult = HexUtil.bin2Hex(binResult);
+                String hexResult = HexUtil.binToHex(binResult);
                 singleByteXorResultMap.put(new SingleByteXorConfig(byteBin1, byteBin2, 2), binResult);
                 singleByteXorResultMap.put(new SingleByteXorConfig(byteBin1, byteHex2, 2), binResult);
                 singleByteXorResultMap.put(new SingleByteXorConfig(byteHex1, byteBin2, 2), binResult);

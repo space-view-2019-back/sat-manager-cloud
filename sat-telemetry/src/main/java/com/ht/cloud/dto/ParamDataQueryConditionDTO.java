@@ -49,6 +49,11 @@ public class ParamDataQueryConditionDTO {
     private LocalDateTime[] searchTimeRange;
 
     /**
+     * 是否包含CAN数据
+     */
+    private Boolean includeCanData;
+
+    /**
      * 是否关联指令查询（queryForTable接口用）
      */
     private boolean showInstructionInfo;

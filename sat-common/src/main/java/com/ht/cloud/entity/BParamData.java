@@ -6,7 +6,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
 
 /**
  * <p>
@@ -52,20 +52,20 @@ public class BParamData implements Serializable {
      * 星上时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime satelliteTime;
+    private Timestamp satelliteTime;
 
     /**
      * 校准后星上时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime correctedSatelliteTime;
+    private Timestamp correctedSatelliteTime;
 
 
     /**
      * 入库时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
-    private LocalDateTime insertTime;
+    private Timestamp insertTime;
 
     /**
      * b_param表id
@@ -105,7 +105,7 @@ public class BParamData implements Serializable {
 
     public BParamData(BParam param, Boolean delayFlag,
                       String rawValue, Double paramValue, String paramValueDetail,
-                      LocalDateTime satelliteTime, LocalDateTime insertTime,
+                      Timestamp satelliteTime, Timestamp insertTime,
                       Long taskId) {
         this.delayFlag = delayFlag;
         this.rawValue = rawValue;

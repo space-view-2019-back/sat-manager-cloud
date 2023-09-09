@@ -134,7 +134,7 @@ public class ToolsUtils {
                 switch (joinType) {
                     case EMPTY:
                         count.getAndIncrement();
-                        dataByte = ArrayUtils.addAll(dataByte, (HexUtil.hex2Bytes(getJsonValue(jsonObject, mainField, joinType.getJoinFmt()))));
+                        dataByte = ArrayUtils.addAll(dataByte, (HexUtil.hexToBytes(getJsonValue(jsonObject, mainField, joinType.getJoinFmt()))));
                         break;
                 }
             }

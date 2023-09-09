@@ -16,24 +16,17 @@ import java.util.List;
  * @since 2023-06-01
  */
 public interface ITDBPackageDataService {
-
     /**
-     * 查询遥测包数据（专为遥测包解析设计，返回字段不全）
+     * 查询遥测包数据
      *
-     * @param packageId 查询的遥测包id
-     * @param timeType  查询时间类型
-     * @param delayFlag 查询延遥类型
-     * @param startTime 查询开始时间
-     * @param endTime   查询结束时间
+     * @param packageIds     查询的遥测包id
+     * @param timeType       查询时间类型
+     * @param delayFlag      查询延遥类型
+     * @param includeCanData 是否查询CAN数据
+     * @param startTime      查询开始时间
+     * @param endTime        查询结束时间
      */
-    List<BPackageData> fastQueryForUnpacking(Long[] packageId,
-                                             TimeTypeEnum timeType, DelayFlagEnum delayFlag,
-                                             LocalDateTime startTime, LocalDateTime endTime);
-
-    /**
-     * 查询最新遥测包数据
-     *
-     * @param packageId 查询的遥测包id
-     */
-    BPackageData queryLatest(Long packageId);
+    List<BPackageData> query(Long[] packageIds,
+                             TimeTypeEnum timeType, DelayFlagEnum delayFlag, Boolean includeCanData,
+                             LocalDateTime startTime, LocalDateTime endTime);
 }
