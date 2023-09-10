@@ -132,7 +132,7 @@ public class CacheService extends CacheUtil {
      * value-CaffeineCache<rawValue,ParamProcessCache>
      * 单星内存占用约50MB
      */
-    private static Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdCaffeineCacheMap = Caffeine.newBuilder().build();
+    private static Cache<ParamProcessCacheKey, ParamProcessCache> ParamProcessCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofDays(1)).build();
 
     /**
      * 参数id与参数解析器映射缓存
@@ -389,18 +389,7 @@ public class CacheService extends CacheUtil {
      * 缓存参数解析映射
      */
     public static void putParamProcessCache(Long paramId, byte[] unmaskedRawValue, String rawValue, Double paramValue, String paramValueDetail) {
-        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
-        /* 先判断对应参数是否存在缓存 */
-        if (rawValueParamProcessCacheMap == null) {
-            rawValueParamProcessCacheMap = Caffeine
-                    .newBuilder()
-                    .maximumSize(99999)
-                    .build();
-            paramIdCaffeineCacheMap.put(paramId, rawValueParamProcessCacheMap);
-        }
-
-        /* 将源码值与工程值映射关系置入缓存 */
-        rawValueParamProcessCacheMap.put(new BytesWrapper(unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
+        ParamProcessCacheMap.put(new ParamProcessCacheKey(paramId, unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
     }
 
     /**
@@ -410,11 +399,7 @@ public class CacheService extends CacheUtil {
      * @param rawValue 源码值
      */
     public static ParamProcessCache getParamProcessCache(Long paramId, byte[] rawValue) {
-        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdCaffeineCacheMap.getIfPresent(paramId);
-        if (rawValueParamProcessCacheMap == null) {
-            return null;
-        }
-        return rawValueParamProcessCacheMap.getIfPresent(new BytesWrapper(rawValue));
+        return ParamProcessCacheMap.getIfPresent(new ParamProcessCacheKey(paramId, rawValue));
     }
 
     /**
@@ -1017,6 +1002,29 @@ public class CacheService extends CacheUtil {
         @Override
         public int hashCode() {
             return Arrays.hashCode(bytes);
+        }
+    }
+
+
+    @AllArgsConstructor
+    static class ParamProcessCacheKey {
+        private final Long paramId;
+        private final byte[] bytes;
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;  // 自身对比
+            if (o == null || getClass() != o.getClass()) return false;  // 类型和空值检查
+            ParamProcessCacheKey that = (ParamProcessCacheKey) o;
+            return Objects.equals(paramId, that.paramId) &&  // Long类型比较
+                    Arrays.equals(bytes, that.bytes);  // byte数组比较
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(paramId);  // Long类型的哈希码
+            result = 31 * result + Arrays.hashCode(bytes);  // byte数组的哈希码，然后与之前的结果组合
+            return result;
         }
     }
 }
