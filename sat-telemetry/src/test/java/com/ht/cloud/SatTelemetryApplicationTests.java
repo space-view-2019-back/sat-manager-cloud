@@ -7,7 +7,6 @@ import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -65,6 +64,9 @@ public class SatTelemetryApplicationTests {
     @Autowired
     private IBSatelliteService satelliteService;
 
+    @Autowired
+    private IBDataTransmissionTaskService dataTransmissionTaskService;
+
     @Test
     public void moveFrameDataToPg() {
         this.satelliteService.lambdaQuery()
@@ -106,7 +108,8 @@ public class SatTelemetryApplicationTests {
         AtomicInteger counter = new AtomicInteger(1);
         int total = frameDataList.size();
         frameDataList.forEach(frameData -> {
-            TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, false);
+            boolean canFlag = frameData.getType() == TelemetryTypeEnum.CAN_MIXED;
+            TelemetryParseConfig config = new TelemetryParseConfig(frameData.getTaskId(), frameData.getInsertTime(), TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE, canFlag);
             BaseTelemetryFrame telemetryFrame = TelemetryFrameFactory.makeTelemetryFrame(new TelemetryFrameDataMessage(satelliteId, frameData.getData(), config));
             try {
                 FrameUnpackResult frameUnpackResult = telemetryFrame.unpack();
@@ -182,6 +185,11 @@ public class SatTelemetryApplicationTests {
     public void importTdRegularFrameDataCSV() {
         File file = new File("E:\\sat21.csv");
         AtomicInteger counter = new AtomicInteger(0);
+        Set<Long> dataTransmissionTaskIds = dataTransmissionTaskService
+                .list()
+                .stream()
+                .map(BDataTransmissionTask::getId)
+                .collect(Collectors.toSet());
 
         SaxExcelReader.of(Map.class)
                 .sheet(0)
@@ -207,11 +215,12 @@ public class SatTelemetryApplicationTests {
                     // frameData.setBase64Data(rawList.get(1).replaceAll("'", "").getBytes());
                     frameData.setData(data);
                     frameData.setCount(Integer.parseInt(rawList.get(2)));
-                    frameData.setType(TelemetryTypeEnum.MIXED);
                     frameData.setValid("1".equals(rawList.get(4)));
                     frameData.setInsertTime(DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
-                    frameData.setTaskId(Long.parseLong(rawList.get(6)));
                     frameData.setSatelliteId(Long.parseLong(rawList.get(7)));
+                    long taskId = Long.parseLong(rawList.get(6));
+                    frameData.setTaskId(taskId);
+                    frameData.setType(dataTransmissionTaskIds.contains(taskId) ? TelemetryTypeEnum.CAN_MIXED : TelemetryTypeEnum.MIXED);
 
                     CachedThreadPoolSingleton.getInstance().execute(() -> {
                         redisService.lPush(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
@@ -395,33 +404,6 @@ public class SatTelemetryApplicationTests {
         for (int i = 0; i < 10; i++) {
             telemetryFrameController.playbackByDat(config);
         }
-    }
-
-    @Test
-    public void testQueryPackage() {
-        for (int i = 0; i < 10; i++) {
-            Long[] packageIds = {1626439459410870281L, 1626439459410870317L, 1626439459410870285L};
-            LocalDateTime start = DateUtil.toLocalDateTime("2023-01-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-            LocalDateTime end = DateUtil.toLocalDateTime("2023-05-31 00:00:00", "yyyy-MM-dd HH:mm:ss");
-            tdBPackageDataService.query(
-                    packageIds,
-                    TimeTypeEnum.SATELLITE_TIME, DelayFlagEnum.ALL, true,
-                    start, end);
-        }
-    }
-
-    @Test
-    public void testQueryFrame() {
-        LocalDateTime start = DateUtil.toLocalDateTime("2021-10-14 19:03:53", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime end = DateUtil.toLocalDateTime("2021-10-15 19:03:53", "yyyy-MM-dd HH:mm:ss");
-        List<BFrameData> query = tdFrameDataService.query(8L, null, TimeTypeEnum.INSERT_TIME, true, start, end);
-        log.info(query.toString());
-    }
-
-    @Test
-    public void testQueryFrameQualityData() {
-        telemetryFrameController.queryFrameQualityData(8L, 1533630304870952962L);
-        System.out.println();
     }
 
     @Test
