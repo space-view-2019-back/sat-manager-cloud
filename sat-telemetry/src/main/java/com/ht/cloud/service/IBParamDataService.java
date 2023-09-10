@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 
 import java.time.LocalDateTime;
@@ -20,6 +20,6 @@ public interface IBParamDataService {
      * 将遥测包解析成为遥测参数
      */
     List<BParamData> queryFromPackage(Long[] paramIds,
-                                      TimeTypeEnum timeType, DelayFlagEnum delayFlag, Boolean includeCanData,
+                                      TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
                                       LocalDateTime startTime, LocalDateTime endTime);
 }

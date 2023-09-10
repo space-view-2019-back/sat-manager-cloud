@@ -7,20 +7,17 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * 遥测类型
  */
 @AllArgsConstructor
 public enum TelemetryTypeEnum {
-    REALTIME((byte) 1, "实时数据"),
-    DELAYED((byte) 2, "延时数据"),
-    CAN_REALTIME((byte) 3, "CAN实时数据"),
-    CAN_DELAYED((byte) 4, "CAN延时数据"),
-    MIXED((byte) 5, "混合数据"),
-    CAN_MIXED((byte) 6, "CAN混合数据");
+    REALTIME((byte) 1, "测控实时"),
+    DELAYED((byte) 2, "测控延时"),
+    CAN_REALTIME((byte) 3, "CAN实时"),
+    CAN_DELAYED((byte) 4, "CAN延时"),
+    MIXED((byte) 5, "混合"),
+    CAN_MIXED((byte) 6, "CAN混合");
 
     @Setter
     @EnumValue
@@ -78,32 +75,5 @@ public enum TelemetryTypeEnum {
                 }
         }
         return null;
-    }
-
-    public static TelemetryTypeEnum[] getPackageQueryType(DelayFlagEnum delayFlagEnum, Boolean includeCanData) {
-        List<TelemetryTypeEnum> types = new ArrayList<>();
-        switch (delayFlagEnum) {
-            case ALL:
-                types.add(REALTIME);
-                types.add(DELAYED);
-                if (includeCanData) {
-                    types.add(CAN_REALTIME);
-                    types.add(CAN_DELAYED);
-                }
-                break;
-            case REALTIME:
-                types.add(REALTIME);
-                if (includeCanData) {
-                    types.add(CAN_REALTIME);
-                }
-                break;
-            case DELAYED:
-                types.add(DELAYED);
-                if (includeCanData) {
-                    types.add(CAN_DELAYED);
-                }
-                break;
-        }
-        return types.toArray(new TelemetryTypeEnum[]{});
     }
 }

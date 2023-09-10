@@ -1,7 +1,7 @@
 package com.ht.cloud.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -35,7 +35,7 @@ public class ParamDataQueryConditionDTO {
     /**
      * 参数类型 1-全部类型 2-实时遥测参数 3-延时遥测参数
      */
-    private DelayFlagEnum paramType;
+    private TelemetryTypeEnum[] paramTypes;
 
     /**
      * 查询时间类型 1-星上时间 2-插入时间
@@ -47,11 +47,6 @@ public class ParamDataQueryConditionDTO {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime[] searchTimeRange;
-
-    /**
-     * 是否包含CAN数据
-     */
-    private Boolean includeCanData;
 
     /**
      * 是否关联指令查询（queryForTable接口用）

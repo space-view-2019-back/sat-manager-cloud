@@ -4,7 +4,7 @@ import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.entity.BPackageData;
 import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
@@ -40,7 +40,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
 
     @Override
     public List<BParamData> queryFromPackage(Long[] paramIds,
-                                             TimeTypeEnum timeType, DelayFlagEnum delayFlag, Boolean includeCanData,
+                                             TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
                                              LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer();
         /* 参数校验 */
@@ -64,7 +64,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         /* 查询遥测包数据并归类 */
         Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
         List<BPackageData> packageDataList = this.tdBPackageDataService
-                .query(pkgIds, timeType, delayFlag, includeCanData, startTime, endTime);
+                .query(pkgIds, timeType, dataTypes, startTime, endTime);
 
         List<BParamData> paramDataList = produceByPackageDataList(pkgIdBParamsMap, packageDataList);
         log.info("遥测参数查询耗时:{}", timer.intervalMs());

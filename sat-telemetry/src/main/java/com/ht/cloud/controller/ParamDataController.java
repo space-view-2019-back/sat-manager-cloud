@@ -15,7 +15,7 @@ import com.ht.cloud.entity.BParam;
 import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.entity.STelemetryPlanInstructionLog;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.BatchParamStatistics;
@@ -94,7 +94,7 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
-                queryCondition.getTimeType(), queryCondition.getParamType(), queryCondition.getIncludeCanData(),
+                queryCondition.getTimeType(), queryCondition.getParamTypes(),
                 searchTimeRange[0], searchTimeRange[1]);
 
         /* 指令根据星时分组 */
@@ -129,17 +129,15 @@ public class ParamDataController {
 
         /* 历史数据查询 */
         Long satelliteId = queryCondition.getSatelliteId();
-        DelayFlagEnum delayFlag = queryCondition.getParamType();
+        TelemetryTypeEnum[] paramTypes = queryCondition.getParamTypes();
         TimeTypeEnum timeType = queryCondition.getTimeType();
-        Boolean includeCanData = queryCondition.getIncludeCanData();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
 
         /* 遥测参数查询 */
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
-                paramIds,
-                timeType, delayFlag, includeCanData,
+                paramIds, timeType, paramTypes,
                 searchTimeRange[0], searchTimeRange[1]);
 
         /* 查询指令发送日志 */
@@ -274,10 +272,7 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        List<BParamData> paramDatas = this.paramDataService.
-                queryFromPackage(paramIds,
-                        queryCondition.getTimeType(), queryCondition.getParamType(), queryCondition.getIncludeCanData(),
-                        searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds, queryCondition.getTimeType(), queryCondition.getParamTypes(), searchTimeRange[0], searchTimeRange[1]);
 
         /* 处理为前端Table显示专用格式
          *  {
@@ -303,7 +298,6 @@ public class ParamDataController {
     public void exportToExcel(@RequestBody ParamDataQueryConditionDTO queryCondition, HttpServletResponse response) throws Exception {
         TimeInterval timer = DateUtil.timer();
         /* 获取导出配置 */
-        DelayFlagEnum paramType = queryCondition.getParamType();
         TimeTypeEnum timeType = queryCondition.getTimeType();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean showSatelliteTime = queryCondition.isShowSatelliteTime();
@@ -435,12 +429,13 @@ public class ParamDataController {
         }
 
         /* 设置输出文件文件名 */
-        String paramTypeDesc = "";
-        if (paramType == DelayFlagEnum.REALTIME) {
-            paramTypeDesc = "(实时)";
-        } else if (paramType == DelayFlagEnum.DELAYED) {
-            paramTypeDesc = "(延时)";
+        StringBuilder paramTypeDesc = new StringBuilder("(");
+        for (TelemetryTypeEnum paramType : queryCondition.getParamTypes()) {
+            paramTypeDesc.append(paramType.getDesc()).append("＋");
         }
+        paramTypeDesc.deleteCharAt(paramTypeDesc.length() - 1);
+        paramTypeDesc.append(")");
+
         String fileName = String.format(
                 "历史遥测数据%s[%s至%s].xlsx",
                 paramTypeDesc,
@@ -448,7 +443,6 @@ public class ParamDataController {
                 DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
 
         /* 文件输出 */
-        response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("File-Name", URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         Workbook workbook = excelBuilder.build();

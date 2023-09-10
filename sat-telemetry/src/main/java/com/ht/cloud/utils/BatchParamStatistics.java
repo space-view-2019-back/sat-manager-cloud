@@ -3,7 +3,7 @@ package com.ht.cloud.utils;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.vo.report.ConditionalParamVO;
 import com.ht.cloud.vo.report.ParamAnalyzeVO;
@@ -96,7 +96,7 @@ public class BatchParamStatistics {
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
                 .satelliteId(this.batchParamAnalyzeDTO.getSatelliteId())
                 .paramIds(paramIdSet.toArray(new Long[0]))
-                .paramType(DelayFlagEnum.ALL)
+                .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME, TelemetryTypeEnum.DELAYED, TelemetryTypeEnum.CAN_REALTIME})
                 .timeType(TimeTypeEnum.SATELLITE_TIME)
                 .searchTimeRange(new LocalDateTime[]{startTime, endTime})
                 .showParamValue(true)
