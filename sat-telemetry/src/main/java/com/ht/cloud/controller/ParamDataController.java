@@ -252,7 +252,7 @@ public class ParamDataController {
                     return tempMap;
                 })
                 .collect(Collectors.toList());
-        return CommonResponse.success();
+        return CommonResponse.success(result);
     }
 
     /**
