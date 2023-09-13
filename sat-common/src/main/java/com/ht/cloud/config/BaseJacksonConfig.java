@@ -1,9 +1,12 @@
 package com.ht.cloud.config;
 
+import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
@@ -17,6 +20,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 
+import java.io.IOException;
+import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,21 +39,46 @@ import java.util.TimeZone;
 
 @Configuration
 public class BaseJacksonConfig {
-
     /**
-     * DateTime格式化字符串
+     * 公用的日期时间格式化器
      */
-    private static final String DEFAULT_DATETIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(DatePattern.NORM_DATETIME_PATTERN);
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern(DatePattern.NORM_DATE_PATTERN);
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern(DatePattern.NORM_TIME_PATTERN);
+    private static final ThreadLocal<SimpleDateFormat> NORM_DATETIME_FORMATTER = ThreadLocal.withInitial(() -> new SimpleDateFormat(DatePattern.NORM_DATETIME_PATTERN));
 
-    /**
-     * Date格式化字符串
-     */
-    private static final String DEFAULT_DATE_PATTERN = "yyyy-MM-dd";
+    public static ObjectMapper createObjectMapper() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        // 指定时区
+        objectMapper.setTimeZone(TimeZone.getTimeZone("GMT+8:00"));
+        // 日期类型字符串处理
+        objectMapper.setDateFormat(new SimpleDateFormat(DatePattern.NORM_DATETIME_PATTERN));
 
-    /**
-     * Time格式化字符串
-     */
-    private static final String DEFAULT_TIME_PATTERN = "HH:mm:ss";
+        // Java8日期日期处理
+        JavaTimeModule javaTimeModule = new JavaTimeModule();
+        javaTimeModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DatePattern.NORM_DATETIME_PATTERN)));
+        javaTimeModule.addSerializer(LocalDate.class, new LocalDateSerializer(DateTimeFormatter.ofPattern(DatePattern.NORM_DATE_PATTERN)));
+        javaTimeModule.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTimeFormatter.ofPattern(DatePattern.NORM_TIME_PATTERN)));
+        javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DatePattern.NORM_DATETIME_PATTERN)));
+        javaTimeModule.addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DatePattern.NORM_DATE_PATTERN)));
+        javaTimeModule.addDeserializer(LocalTime.class, new LocalTimeDeserializer(DateTimeFormatter.ofPattern(DatePattern.NORM_TIME_PATTERN)));
+        objectMapper.registerModule(javaTimeModule);
+
+        /* 其他类型处理 */
+        SimpleModule simpleModule = new SimpleModule();
+        // 在序列化时将Long转为字符串以便将数据传给前端时保留精度
+        simpleModule.addSerializer(Long.class, ToStringSerializer.instance);
+        simpleModule.addSerializer(Timestamp.class, new CustomTimestampSerializer());
+        simpleModule.addDeserializer(Timestamp.class, new CustomTimestampDeserializer());
+        objectMapper.registerModule(simpleModule);
+
+        /* 序列化时忽略null值 */
+        objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+
+        /* 反序列化时忽略不存在的属性 */
+        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        return objectMapper;
+    }
 
     /**
      * 1. 适配JSON方式传参
@@ -60,33 +90,7 @@ public class BaseJacksonConfig {
     @Bean
     public MappingJackson2HttpMessageConverter mappingJackson2HttpMessageConverter() {
         MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-        ObjectMapper objectMapper = new ObjectMapper();
-        // 指定时区
-        objectMapper.setTimeZone(TimeZone.getTimeZone("GMT+8:00"));
-        // 日期类型字符串处理
-        objectMapper.setDateFormat(new SimpleDateFormat(DEFAULT_DATETIME_PATTERN));
-
-        // Java8日期日期处理
-        JavaTimeModule javaTimeModule = new JavaTimeModule();
-        javaTimeModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DEFAULT_DATETIME_PATTERN)));
-        javaTimeModule.addSerializer(LocalDate.class, new LocalDateSerializer(DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN)));
-        javaTimeModule.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTimeFormatter.ofPattern(DEFAULT_TIME_PATTERN)));
-        javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DEFAULT_DATETIME_PATTERN)));
-        javaTimeModule.addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN)));
-        javaTimeModule.addDeserializer(LocalTime.class, new LocalTimeDeserializer(DateTimeFormatter.ofPattern(DEFAULT_TIME_PATTERN)));
-        objectMapper.registerModule(javaTimeModule);
-
-        SimpleModule simpleModule = new SimpleModule();
-        simpleModule.addSerializer(Long.class, ToStringSerializer.instance);
-        objectMapper.registerModule(simpleModule);
-
-        // 设置null值字段不进行序列化
-        objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
-
-        // 反序列化时忽略不存在的属性
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-        converter.setObjectMapper(objectMapper);
+        converter.setObjectMapper(createObjectMapper());
         return converter;
     }
 
@@ -98,7 +102,7 @@ public class BaseJacksonConfig {
         return new Converter<String, Date>() {
             @Override
             public Date convert(String source) {
-                SimpleDateFormat formatter = new SimpleDateFormat(DEFAULT_DATETIME_PATTERN);
+                SimpleDateFormat formatter = new SimpleDateFormat(DatePattern.NORM_DATETIME_PATTERN);
                 try {
                     return formatter.parse(source);
                 } catch (Exception e) {
@@ -107,32 +111,68 @@ public class BaseJacksonConfig {
             }
         };
     }
+
     @Bean
     public Converter<String, LocalTime> localTimeConverter() {
         return new Converter<String, LocalTime>() {
             @Override
             public LocalTime convert(String source) {
-                return LocalTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_TIME_PATTERN));
+                return LocalTime.parse(source, DATE_TIME_FORMATTER);
             }
         };
     }
+
     @Bean
     public Converter<String, LocalDate> localDateConverter() {
         return new Converter<String, LocalDate>() {
             @Override
             public LocalDate convert(String source) {
-                return LocalDate.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATE_PATTERN));
+                return LocalDate.parse(source, DATE_FORMATTER);
             }
         };
     }
+
     @Bean
     public Converter<String, LocalDateTime> localDateTimeConverter() {
         return new Converter<String, LocalDateTime>() {
             @Override
             public LocalDateTime convert(String source) {
-                return LocalDateTime.parse(source, DateTimeFormatter.ofPattern(DEFAULT_DATETIME_PATTERN));
+                return LocalDateTime.parse(source, TIME_FORMATTER);
             }
         };
     }
 
+    /**
+     * 自定义的Timestamp序列化器。
+     */
+    public static class CustomTimestampSerializer extends StdSerializer<Timestamp> {
+        public CustomTimestampSerializer() {
+            this(null);
+        }
+
+        public CustomTimestampSerializer(Class<Timestamp> t) {
+            super(t);
+        }
+
+        @Override
+        public void serialize(Timestamp value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+            // 使用自定义的时间格式进行序列化
+            gen.writeString(NORM_DATETIME_FORMATTER.get().format(value));
+        }
+    }
+
+    /**
+     * 自定义的Timestamp反序列化器。
+     */
+    public static class CustomTimestampDeserializer extends JsonDeserializer<Timestamp> {
+        @Override
+        public Timestamp deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+            try {
+                // 使用自定义的时间格式进行反序列化
+                return new Timestamp(NORM_DATETIME_FORMATTER.get().parse(p.getValueAsString()).getTime());
+            } catch (Exception e) {
+                throw new IOException("解析Timestamp出错", e);
+            }
+        }
+    }
 }
