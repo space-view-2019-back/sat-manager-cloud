@@ -213,6 +213,20 @@ public class CacheService extends CacheUtil {
      */
     private static Map<Long, BParamRule> idParamRuleCache;
 
+    /**
+     * 历史遥测参数值缓存
+     * key-paramId
+     * value-BParamData
+     */
+    private static Map<Long, BParamData> preParamDataCache = new HashMap<>();
+
+    /**
+     * 当前遥测参数值缓存
+     * key-paramId
+     * value-BParamData
+     */
+    private static Map<Long, BParamData> currentParamDataCache = new HashMap<>();
+
     /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 测控圈次的遥测帧缓存，默认20分钟无人访问则过期
@@ -972,6 +986,40 @@ public class CacheService extends CacheUtil {
      */
     public static List<BFrameData> getTaskFrameDataList(Long taskId) {
         return taskIdFrameDataListCache.getIfPresent(taskId);
+    }
+
+    /**
+     * 缓存历史遥测参数
+     */
+    public static void updatePreParamDataCache() {
+        preParamDataCache = new HashMap<>(currentParamDataCache);
+    }
+
+    /**
+     * 获取历史遥测参数
+     *
+     * @param paramId 参数id
+     */
+    public static BParamData getPreParamData(long paramId) {
+        return preParamDataCache.get(paramId);
+    }
+
+    /**
+     * 缓存历史遥测参数
+     *
+     * @param paramDataList 遥测参数
+     */
+    public static void cacheCurrentParamData(List<BParamData> paramDataList) {
+        paramDataList.forEach(paramData -> currentParamDataCache.put(paramData.getParamId(), paramData));
+    }
+
+      /**
+     * 获取历史遥测参数
+     *
+     * @param paramId 参数id
+     */
+    public static BParamData getCurrentParamData(long paramId) {
+        return currentParamDataCache.get(paramId);
     }
 
     @Data

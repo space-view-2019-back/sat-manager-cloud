@@ -426,15 +426,9 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      * 获取参数历史数据
      */
     private BParamData getHistoryData(Long telemetryPlanId, BParam param) {
-        String paramId = param.getId().toString();
-        Object preParamDataJson = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, paramId);
-
-        if (ObjectUtil.isNull(preParamDataJson)) {
-            return null;
-        }
-
-        BParamData preParamData = JacksonUtil.parseObject(preParamDataJson.toString(), BParamData.class);
-        if (ObjectUtil.isNull(preParamData)) {
+        long paramId = param.getId();
+        BParamData preParamData = CacheService.getPreParamData(paramId);
+        if (preParamData == null) {
             return null;
         }
 

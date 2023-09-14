@@ -24,7 +24,6 @@ import org.apache.commons.lang3.StringUtils;
 import java.sql.Timestamp;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
-import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /**
@@ -131,33 +130,16 @@ public class HealthCheckConsumer {
     }
 
     private static void updateParamDataRedisCache(List<BParamData> paramDataList) {
-        List<Object> paramIds = paramDataList.stream()
-                .map(e -> e.getParamId().toString())
-                .collect(Collectors.toList());
+        /* 取出当前值缓存放入历史值 */
+        CacheService.updatePreParamDataCache();
 
-        /* 取出Redis中当前值存入历史值缓存 */
-        List<Object> preParamDataJsonList = ServiceUtil.getRedisService().hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIds);
-        Map<String, Object> preParamIdParamDataJsonMapMap = new HashMap<>();
-        preParamDataJsonList.forEach(paramDataJson -> {
-            if (ObjectUtil.isNotNull(paramDataJson)) {
-                Matcher matcher = RegexUtil.getMatcher("\"paramId\":\"(.*?)\"", paramDataJson.toString());
-                if (matcher.find()) {
-                    preParamIdParamDataJsonMapMap.put(matcher.group(1), paramDataJson);
-                }
-            }
-        });
-        // TimerUtil.begin("将Redis中当前值存入RedisPre");
-        ServiceUtil.getRedisService().hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID_PRE, preParamIdParamDataJsonMapMap);
-        // TimerUtil.finish("将Redis中当前值存入RedisPre");
-        /* 将新进值存入Redis */
-        // TimerUtil.begin("实时遥测参数转换Redis存储格式");
+        /* 缓存新进值 */
+        CacheService.cacheCurrentParamData(paramDataList);
+
+        /* 将新进值放入Redis */
         Map<String, String> paramIdParamDataJsonMap = paramDataList.stream()
                 .collect(Collectors.toMap(e -> e.getParamId().toString(), JacksonUtil::toJsonString, (e1, e2) -> e2));
-        // TimerUtil.finish("实时遥测参数转换Redis存储格式");
-        // 存入当前值到Redis
-        // TimerUtil.begin("将当前值存储RedisCurrent");
         ServiceUtil.getRedisService().hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
-        // TimerUtil.finish("将当前值存储RedisCurrent");
     }
 
     /**
