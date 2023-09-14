@@ -1,11 +1,14 @@
 package com.ht.cloud.config;
 
 import cn.hutool.core.date.DatePattern;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.ContextualSerializer;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -143,33 +146,118 @@ public class BaseJacksonConfig {
     }
 
     /**
-     * 自定义的Timestamp序列化器。
+     * 自定义的Timestamp序列化器，支持@JsonFormat注解。
      */
-    public static class CustomTimestampSerializer extends StdSerializer<Timestamp> {
+    public static class CustomTimestampSerializer extends StdSerializer<Timestamp> implements ContextualSerializer {
+        private String pattern;
+
+        /**
+         * 默认构造函数
+         */
         public CustomTimestampSerializer() {
-            this(null);
+            this(null, null);
         }
 
-        public CustomTimestampSerializer(Class<Timestamp> t) {
+        /**
+         * 带参数的构造函数
+         *
+         * @param t       类型信息
+         * @param pattern 时间格式
+         */
+        public CustomTimestampSerializer(Class<Timestamp> t, String pattern) {
             super(t);
+            this.pattern = pattern;
         }
 
+        /**
+         * 创建上下文相关的序列化器实例
+         *
+         * @param prov     序列化提供者
+         * @param property 属性信息
+         * @return 返回上下文相关的序列化器
+         * @throws JsonMappingException JSON映射异常
+         */
+        @Override
+        public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException {
+            JsonFormat.Value format = null;
+            if (property != null) {
+                format = property.findPropertyFormat(prov.getConfig(), property.getType().getRawClass());
+            }
+            String pattern = (format != null) ? format.getPattern() : null;
+            return new CustomTimestampSerializer(Timestamp.class, pattern);
+        }
+
+        /**
+         * 执行实际的序列化操作
+         *
+         * @param value    需要序列化的时间戳
+         * @param gen      JSON生成器
+         * @param provider 序列化提供者
+         * @throws IOException IO异常
+         */
         @Override
         public void serialize(Timestamp value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-            // 使用自定义的时间格式进行序列化
-            gen.writeString(NORM_DATETIME_FORMATTER.get().format(value));
+            SimpleDateFormat sdf = (pattern != null && !pattern.isEmpty() && !pattern.equals(DatePattern.NORM_DATETIME_PATTERN)) ? new SimpleDateFormat(pattern) : NORM_DATETIME_FORMATTER.get();
+            gen.writeString(sdf.format(value));
         }
     }
 
     /**
-     * 自定义的Timestamp反序列化器。
+     * 自定义的Timestamp反序列化器，支持@JsonFormat注解。
      */
-    public static class CustomTimestampDeserializer extends JsonDeserializer<Timestamp> {
+    public static class CustomTimestampDeserializer extends JsonDeserializer<Timestamp> implements ContextualDeserializer {
+
+        private String pattern;
+
+        /**
+         * 默认构造函数
+         */
+        public CustomTimestampDeserializer() {
+            this(null);
+        }
+
+        /**
+         * 带参数的构造函数
+         *
+         * @param pattern 时间格式
+         */
+        public CustomTimestampDeserializer(String pattern) {
+            this.pattern = pattern;
+        }
+
+        /**
+         * 创建上下文相关的反序列化器实例
+         *
+         * @param ctxt     反序列化上下文
+         * @param property 属性信息
+         * @return 返回上下文相关的反序列化器
+         * @throws JsonMappingException JSON映射异常
+         */
+        @Override
+        public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException {
+            JsonFormat.Value format = null;
+            if (property != null) {
+                format = property.findPropertyFormat(ctxt.getConfig(), property.getType().getRawClass());
+            }
+            String pattern = (format != null) ? format.getPattern() : null;
+            return new CustomTimestampDeserializer(pattern);
+        }
+
+        /**
+         * 执行实际的反序列化操作
+         *
+         * @param p    JSON解析器
+         * @param ctxt 反序列化上下文
+         * @return 返回反序列化后的时间戳对象
+         * @throws IOException IO异常
+         */
         @Override
         public Timestamp deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+            SimpleDateFormat sdf;
             try {
-                // 使用自定义的时间格式进行反序列化
-                return new Timestamp(NORM_DATETIME_FORMATTER.get().parse(p.getValueAsString()).getTime());
+                // 如果pattern不为空并且与默认的格式不同，使用自定义格式进行反序列化
+                sdf = (pattern != null && !pattern.isEmpty() && !pattern.equals(DatePattern.NORM_DATETIME_PATTERN)) ? new SimpleDateFormat(pattern) : NORM_DATETIME_FORMATTER.get();
+                return new Timestamp(sdf.parse(p.getValueAsString()).getTime());
             } catch (Exception e) {
                 throw new IOException("解析Timestamp出错", e);
             }
