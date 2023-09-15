@@ -29,7 +29,7 @@ public class TelemetryParseConfig {
     /**
      * 是否CAN数据,true-can数据 false-实时数据
      */
-    private Boolean canFlag;
+    private Boolean canFlag = false;
 
     /**
      * 遥测帧接收时间

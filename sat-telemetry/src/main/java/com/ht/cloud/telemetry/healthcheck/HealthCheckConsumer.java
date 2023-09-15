@@ -130,9 +130,6 @@ public class HealthCheckConsumer {
     }
 
     private static void updateParamDataRedisCache(List<BParamData> paramDataList) {
-        /* 取出当前值缓存放入历史值 */
-        CacheService.updatePreParamDataCache();
-
         /* 缓存新进值 */
         CacheService.cacheCurrentParamData(paramDataList);
 

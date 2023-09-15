@@ -174,7 +174,7 @@ public class CacheService extends CacheUtil {
      * key-satelliteId
      * value-RegularTelemetryFrame
      */
-    private static Map<Long, RegularTelemetryFrame> RegularTelemetryFrameCache = new HashMap<>();
+    private static Map<Long, RegularTelemetryFrame> RegularTelemetryFrameCache = new ConcurrentHashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -218,14 +218,14 @@ public class CacheService extends CacheUtil {
      * key-paramId
      * value-BParamData
      */
-    private static Map<Long, BParamData> preParamDataCache = new HashMap<>();
+    private static Map<Long, BParamData> preParamDataCache = new ConcurrentHashMap<>();
 
     /**
      * 当前遥测参数值缓存
      * key-paramId
      * value-BParamData
      */
-    private static Map<Long, BParamData> currentParamDataCache = new HashMap<>();
+    private static Map<Long, BParamData> currentParamDataCache = new ConcurrentHashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -519,24 +519,33 @@ public class CacheService extends CacheUtil {
                 String paraCode = param.getParaCode();
                 Long satelliteId = param.getSatelliteId();
                 String paraMask = param.getParaMask();
-                ProcIdTypeEnum procId = param.getProcId();
                 String procDesc = param.getProcDesc();
                 /* 移除字节超出包长度的遥测参数 */
                 if (paraOffset + paraLen > (pkgLen + 1)) {
                     log.info("卫星[{}]中参数[{}]错误，包长度:[{}]，paraOffset:[{}]，paraLen:[{}]，已移除！",
                             satelliteId, paraCode, pkgLen, paraOffset, paraLen);
                     iterator.remove();
+                    continue;
                 }
-                /* 移除掩码值为0的遥测参数 */
-                if (param.getBitStart() == null || param.getBitStart() == -1) {
+                /* 移除掩码值错误与移除掩码值为0的遥测参数 */
+                if (StrUtil.isEmpty(paraMask) || param.getBitStart() == null || param.getBitStart() == -1) {
                     log.info("卫星[{}]中参数[{}]错误，掩码值[{}]错误，已移除！",
                             satelliteId, paraCode, paraMask);
                     iterator.remove();
+                    continue;
+                }
+                /* 修正掩码值 */
+                Boolean valid = fixParamMask(iterator, param);
+                if (!valid) {
+                    continue;
                 }
                 /* 修正解析规则 */
-                fixProcId(iterator, param);
+                valid = fixProcId(iterator, param);
+                if (!valid) {
+                    continue;
+                }
                 /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
-                procId = param.getProcId(); // 使用修正后的procId
+                ProcIdTypeEnum procId = param.getProcId(); // 使用修正后的procId
                 if (procId == ProcIdTypeEnum.DESCRIPTION && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
                     HashMap<Long, String> descriptionMap = new HashMap<>();
                     String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
@@ -569,9 +578,70 @@ public class CacheService extends CacheUtil {
     }
 
     /**
+     * 修复掩码值
+     */
+    private static Boolean fixParamMask(Iterator<BParam> iterator, BParam param) {
+        String paraMask = param.getParaMask();
+        Integer paraLen = param.getParaLen();
+        Long satelliteId = param.getSatelliteId();
+        String paraCode = param.getParaCode();
+        Integer paraOffset = param.getParaOffset();
+
+        paraMask = paraMask.replace("0x", "");
+        /* 如果全为0，剔除 */
+        if (paraMask.replaceAll("0", "").isEmpty()) {
+            iterator.remove();
+            return false;
+        }
+        /* 修复掩码值长度 */
+        int paraMaskLen = paraMask.length();
+        int paramHexLen = paraLen << 1;
+        if (paraMaskLen < paramHexLen) {
+            // 如果是奇数个掩码补充偶数
+            paraMask = StrUtil.padPre(paraMask, paramHexLen, '0');
+            log.info("卫星[{}]中参数[{}]错误，掩码值[{}]为奇数个，已补0！", satelliteId, paraCode, paraMask);
+            param.setParaMask("0x" + paraMask);
+        } else if (paraMaskLen > paramHexLen) {
+            log.info("卫星[{}]中参数[{}]错误，掩码值[{}]长度超过参数字节长度，已移除！", satelliteId, paraCode, paraMask);
+            iterator.remove();
+            return false;
+        }
+        /* 缩减不必要掩码值 */
+        boolean fix = false;
+        String fixedParamMask = paraMask;
+        // 计算头部连续00个股
+        Matcher headMatcher = RegexUtil.getMatcher("^(0+)", paraMask);
+        if (headMatcher.find()) {
+            int headerZeroByteCount = headMatcher.group().length() >> 1;
+            if (headerZeroByteCount > 0) {
+                fixedParamMask = fixedParamMask.substring(headerZeroByteCount << 1);
+                param.setParaOffset(paraOffset + headerZeroByteCount);
+                param.setParaLen(fixedParamMask.length() >> 1);
+                fix = true;
+            }
+        }
+        // 计算尾部连续00个股
+        Matcher tailMatcher = RegexUtil.getMatcher("(0+)$", paraMask);
+        if (tailMatcher.find()) {
+            int tailZeroByteCount = tailMatcher.group().length() >> 1;
+            if (tailZeroByteCount > 0) {
+                fixedParamMask = fixedParamMask.substring(0, fixedParamMask.length() - (tailZeroByteCount << 1));
+                param.setParaLen(fixedParamMask.length() >> 1);
+                fix = true;
+            }
+        }
+        if (fix) {
+            param.setParaMask("0x" + fixedParamMask);
+            log.info("卫星[{}]中参数[{}]进行优化，掩码值[{}]，paramOffset[{}]，paramLen[{}]，修正后掩码值[{}]，paramOffset[{}],paramLen[{}]",
+                    satelliteId, paraCode, "0x" + paraMask, paraOffset, paraLen, fixedParamMask, param.getParaOffset(), param.getParaLen());
+        }
+        return true;
+    }
+
+    /**
      * 修复遥测解析参数的procId
      */
-    private static void fixProcId(Iterator<BParam> iterator, BParam param) {
+    private static Boolean fixProcId(Iterator<BParam> iterator, BParam param) {
         String paraCode = param.getParaCode();
         Long satelliteId = param.getSatelliteId();
         ProcIdTypeEnum procId = param.getProcId();
@@ -584,7 +654,7 @@ public class CacheService extends CacheUtil {
             log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                     satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
             param.setProcId(ProcIdTypeEnum.DESCRIPTION);
-            return;
+            return true;
         }
 
         /* 描述类型为曲线 */
@@ -594,13 +664,13 @@ public class CacheService extends CacheUtil {
                 log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                         satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
                 param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
-                return;
+                return true;
             } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
                 // 其他直接修正为曲线类型
                 log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                         satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
                 param.setProcId(ProcIdTypeEnum.CURVE);
-                return;
+                return true;
             }
         }
 
@@ -611,31 +681,35 @@ public class CacheService extends CacheUtil {
             case ASCII:
             case DESCRIPTION: {
                 // do nothing...
-                break;
+                return true;
             }
             case FLOAT: {
                 if (RegexUtil.test(procDesc, CURVE_REGEX)) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                             satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
                     param.setProcId(ProcIdTypeEnum.CURVE);
+                    return true;
                 } else if (paraLen != 4) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
                             satelliteId, paraCode, paraLen, procId.getDesc());
                     iterator.remove();
+                    return false;
                 }
-                break;
+                return true;
             }
             case DOUBLE: {
                 if (paraLen == 4) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                             satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
                     param.setProcId(ProcIdTypeEnum.FLOAT);
+                    return true;
                 } else if (paraLen != 8) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
                             satelliteId, paraCode, paraLen, procId.getDesc());
                     iterator.remove();
+                    return false;
                 }
-                break;
+                return true;
             }
             case CURVE:
             case COMPLEMENT_CURVE: {
@@ -643,10 +717,12 @@ public class CacheService extends CacheUtil {
                     log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
                             satelliteId, paraCode, procId.getDesc(), procDesc);
                     iterator.remove();
+                    return false;
                 }
-                break;
+                return true;
             }
         }
+        return true;
     }
 
     /**
@@ -989,13 +1065,6 @@ public class CacheService extends CacheUtil {
     }
 
     /**
-     * 缓存历史遥测参数
-     */
-    public static void updatePreParamDataCache() {
-        preParamDataCache = new HashMap<>(currentParamDataCache);
-    }
-
-    /**
      * 获取历史遥测参数
      *
      * @param paramId 参数id
@@ -1010,10 +1079,16 @@ public class CacheService extends CacheUtil {
      * @param paramDataList 遥测参数
      */
     public static void cacheCurrentParamData(List<BParamData> paramDataList) {
-        paramDataList.forEach(paramData -> currentParamDataCache.put(paramData.getParamId(), paramData));
+        paramDataList.forEach(paramData -> {
+            Long paramId = paramData.getParamId();
+            // 缓存历史值
+            preParamDataCache.put(paramId, getCurrentParamData(paramId));
+            // 缓存新进值
+            currentParamDataCache.put(paramId, paramData);
+        });
     }
 
-      /**
+    /**
      * 获取历史遥测参数
      *
      * @param paramId 参数id
