@@ -83,6 +83,11 @@ public class ProtocolParam {
      * 获取掩码后rawValue
      */
     public static byte[] maskRawValue(BParam param, byte[] rawValueBytes) {
+        /* 判断是否需要掩码 */
+        if (!param.getNeedMask()) {
+            // 无需掩码直接返回
+            return rawValueBytes;
+        }
         // 先将rawValue转为long便于处理
         long rawValueLong = ByteUtil.toLong(rawValueBytes);
         // shift right num
@@ -197,7 +202,10 @@ public class ProtocolParam {
      * @param paramVal 工程值
      */
     private static StringBuilder formatParamValue(double paramVal) {
-        if (paramVal == 0) return new StringBuilder("0"); // 处理0的情况
+        /* 处理0的情况 */
+        if (paramVal == 0) {
+            return new StringBuilder("0");
+        }
 
         StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
 
@@ -208,13 +216,10 @@ public class ProtocolParam {
 
         long intPart = (long) paramVal; // 获取整数部分
         long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
-        if (intPart == 0 && fracPart == 0) {
-            return new StringBuilder("0");
-        }
 
-        sb.append(intPart); // 添加整数部分
-
-        if (fracPart > 0) { // 如果小数部分大于0
+        sb.append(intPart);// 添加整数部分
+        if (fracPart > 0) {
+            /* 如果小数部分不为0 */
             sb.append('.'); // 添加小数点
             String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
             for (int i = 4 - fracStr.length(); i > 0; i--) {

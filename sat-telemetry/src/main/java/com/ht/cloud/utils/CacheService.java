@@ -589,7 +589,7 @@ public class CacheService extends CacheUtil {
 
         paraMask = paraMask.replace("0x", "");
         /* 如果全为0，剔除 */
-        if (paraMask.replaceAll("0", "").isEmpty()) {
+        if (StrUtil.isAllCharsEqual(paraMask, '0')) {
             iterator.remove();
             return false;
         }
@@ -1082,7 +1082,10 @@ public class CacheService extends CacheUtil {
         paramDataList.forEach(paramData -> {
             Long paramId = paramData.getParamId();
             // 缓存历史值
-            preParamDataCache.put(paramId, getCurrentParamData(paramId));
+            BParamData currentParamData = getCurrentParamData(paramId);
+            if (currentParamData != null) {
+                preParamDataCache.put(paramId, currentParamData);
+            }
             // 缓存新进值
             currentParamDataCache.put(paramId, paramData);
         });

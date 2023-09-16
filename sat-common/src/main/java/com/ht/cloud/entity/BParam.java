@@ -192,6 +192,12 @@ public class BParam implements Serializable, Cloneable {
     @TableField(exist = false)
     private Map<Long, String> descriptionMap;
 
+    /**
+     * 参数是否与掩码值相与（掩码值全为F时无需与掩码值相与）
+     */
+    @TableField(exist = false)
+    private Boolean needMask = true;
+
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;
         this.pkgCode = RegexUtil.getAll("[A-Z]+", paraCode).get(0);
@@ -207,6 +213,9 @@ public class BParam implements Serializable, Cloneable {
         this.setBitStart(maskBin.indexOf("1"));
         this.setBitEnd(maskBin.lastIndexOf("1") + 1);
         this.paraMaskLong = Long.parseLong(paraMask, 16);
+        if (StrUtil.isAllCharsEqual(paraMask, 'F')) {
+            this.setNeedMask(false);
+        }
     }
 
     /**

@@ -9,12 +9,11 @@ import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.TelemetryUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.InvocationTargetException;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 /**
@@ -110,16 +109,7 @@ public class CustomizedParamDataFactory {
         }
 
         /* 格式化返回结果 */
-        String paramValueDetail = new BigDecimal(paramValue)
-                .setScale(4, RoundingMode.HALF_DOWN)
-                .toString(); // 保留到4位小数点
-
-        /* 若值无小数，则去掉.0  */
-        if (paramValueDetail.endsWith(".0000")) {
-            paramValueDetail = paramValueDetail.substring(0, paramValueDetail.length() - 5);
-        }
-        /* 非描述类型直接加个单位 */
-        paramValueDetail = StrUtil.concat(true, paramValueDetail, this.param.getParaUnit());
+        String paramValueDetail = StrUtil.concat(true, TelemetryUtil.formatParamValue(paramValue), this.param.getParaUnit());
 
         /* BCustomized转BParam */
         BParam param = BParam.convertBCustomizedParam(this.param);

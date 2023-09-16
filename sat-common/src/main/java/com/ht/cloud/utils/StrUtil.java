@@ -61,19 +61,21 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
     }
 
     /**
-     * 删除字符串中的某字符
+     * 判断一个字符串是否所有字符都等于指定的字符。
+     *
+     * @param str      要检查的字符串
+     * @param expected 指定的字符，用于比较是否与字符串中的所有字符相等
+     * @return 如果字符串中的所有字符都等于指定的字符，返回true；否则返回false
      */
-    public static String deleteStr(String str, String delStr) {
-        return str.replace(delStr, "");
-    }
-
-    /**
-     * 删除字符串中的某字符
-     */
-    public static String deleteStr(String str, String... delStr) {
-        for (String del : delStr) {
-            str = str.replace(del, "");
+    public static boolean isAllCharsEqual(String str, char expected) {
+        // 遍历字符串的每个字符
+        for (int i = 0; i < str.length(); i++) {
+            // 如果当前字符不等于指定字符，则返回false
+            if (str.charAt(i) != expected) {
+                return false;
+            }
         }
-        return str;
+        // 如果所有字符都等于指定字符，返回true
+        return true;
     }
 }

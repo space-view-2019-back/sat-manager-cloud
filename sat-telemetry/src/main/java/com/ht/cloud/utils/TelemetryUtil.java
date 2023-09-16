@@ -54,4 +54,41 @@ public class TelemetryUtil {
         }
         return sum & 0xFFFFL; // 取低2字节
     }
+
+    /**
+     * 将给定的double值格式化为字符串，保留到小数点后四位
+     *
+     * @param paramVal 需要格式化的double值
+     * @return 格式化后的字符串
+     */
+    public static String formatParamValue(double paramVal) {
+        // 处理0的情况
+        if (paramVal == 0) {
+            return "0";
+        }
+
+        StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
+        // 处理负数情况
+        if (paramVal < 0) {
+            sb.append('-'); // 添加负号
+            paramVal = -paramVal; // 取绝对值
+        }
+
+        long intPart = (long) paramVal; // 获取整数部分
+        long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
+
+        sb.append(intPart); // 添加整数部分
+        // 如果小数部分大于0，则开始处理小数
+        if (fracPart > 0) {
+            sb.append('.'); // 添加小数点
+            String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
+
+            // 补齐小数位数
+            for (int i = 4 - fracStr.length(); i > 0; i--) {
+                sb.append('0'); // 补齐四位小数
+            }
+            sb.append(fracStr); // 添加小数部分
+        }
+        return sb.toString();
+    }
 }

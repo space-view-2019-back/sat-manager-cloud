@@ -20,8 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
 
@@ -263,14 +261,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         Double preValue = preParamData.getParamValue();
         Double currentValue = paramData.getParamValue();
         /* 防止数值显示为科学记数法 */
-        String preValueDisplay = new BigDecimal(preValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-        if (preValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
-            preValueDisplay = preValueDisplay.substring(0, preValueDisplay.length() - 5);
-        }
-        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-        if (currentValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
-            currentValueDisplay = currentValueDisplay.substring(0, currentValueDisplay.length() - 5);
-        }
+        String preValueDisplay = TelemetryUtil.formatParamValue(preValue);
+        String currentValueDisplay = TelemetryUtil.formatParamValue(currentValue);
 
         /* 判断 */
         String msg = MarkdownUtil.boldContent(String.format("%s(%s)随时间变化错误:", param.getParaName(), param.getParaCode())) +
@@ -385,14 +377,8 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         Boolean isValid = ParamValidateUtil.validateRangeChange(preValue, currentValue, Double.parseDouble(rangeArr[0]), Double.parseDouble(rangeArr[1]), param.getParaMask());
 
         /* 防止数值显示为科学记数法 */
-        String preValueDisplay = new BigDecimal(preValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-        if (preValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
-            preValueDisplay = preValueDisplay.substring(0, preValueDisplay.length() - 5);
-        }
-        String currentValueDisplay = new BigDecimal(currentValue).setScale(4, RoundingMode.HALF_DOWN).toString(); // 保留到4位小数点
-        if (currentValueDisplay.endsWith(".0000")) {// 若值无小数，则去掉.0
-            currentValueDisplay = currentValueDisplay.substring(0, currentValueDisplay.length() - 5);
-        }
+        String preValueDisplay = TelemetryUtil.formatParamValue(preValue);
+        String currentValueDisplay = TelemetryUtil.formatParamValue(currentValue);
 
         if (!isValid) {
             /* 状态异常 */
