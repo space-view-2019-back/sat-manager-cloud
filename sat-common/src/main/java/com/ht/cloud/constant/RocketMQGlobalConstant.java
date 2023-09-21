@@ -40,6 +40,13 @@ public class RocketMQGlobalConstant {
     public static final String CONSUMER_TCP_CAN_DATA_MSG_GROUP = "consumer_tcp_can_data_msg_group";
 
     /**
+     * 遥测参数健康状态判断推送渠道号
+     * 推送内容： BParamData
+     */
+    public static final String TOPIC_PARAM_DATA_HEALTH_MSG = "topic_param_data_health_msg_";
+    public static final String CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP = "consumer_param_data_health_msg_group_";
+
+    /**
      * 指令健康状态判读前判渠道号
      */
     public static final String TOPIC_INSTRUCTION_STATUS_MSG = "topic_instruction_status_msg";

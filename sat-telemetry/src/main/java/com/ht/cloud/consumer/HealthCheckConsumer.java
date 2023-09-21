@@ -1,4 +1,4 @@
-package com.ht.cloud.telemetry.healthcheck;
+package com.ht.cloud.consumer;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.bo.CheckSubscribe;
@@ -13,13 +13,23 @@ import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.HealthCheckDetail;
 import com.ht.cloud.vo.HealthCheckResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
+import org.apache.rocketmq.common.message.MessageExt;
+import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
 import java.util.*;
@@ -33,8 +43,87 @@ import java.util.stream.Collectors;
  * @create: 2021-03-31
  **/
 @Slf4j
-public class HealthCheckConsumer {
-    public static void consume(HealthCheckMessageBO message) {
+@Order(2)
+@Component
+public class HealthCheckConsumer implements ApplicationRunner {
+    @Autowired
+    IBSatelliteService satelliteService;
+
+    @Autowired
+    private RocketMQProperties properties;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        satelliteService.lambdaQuery()
+                .list()
+                .forEach(satellite -> {
+                    CachedThreadPoolSingleton.getInstance().execute(() -> {
+                        try {
+                            this.startConsumer(satellite);
+                            log.info(String.format("[%s]星健康判读消费器启动成功！", satellite.getCnName()));
+                        } catch (Exception e) {
+                            log.error(String.format("[%s]星健康判读消费器启动失败！", satellite.getCnName()), e);
+                        }
+                    });
+                });
+    }
+
+    /***
+     * rocketMq健康判读消费类
+     */
+    public void startConsumer(BSatellite satellite) throws Exception {
+        String satelliteId = satellite.getId().toString();
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_PARAM_DATA_HEALTH_MSG_GROUP.concat(satelliteId));
+        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
+        consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
+        consumer.setConsumeThreadMin(1); // 最小消费线程数
+        consumer.setConsumeThreadMax(1); // 最大消费线程数
+        consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
+        consumer.setPullThresholdForTopic(5000); // 拉消息本地队列缓存消息最大数
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG.concat(satelliteId), "*");
+        consumer.setMessageListener((MessageListenerOrderly) (msgs, consumeConcurrentlyContext) -> {
+            ConsumeOrderlyStatus status;
+            try {
+                status = this.consume(msgs);
+            } catch (Exception e) {
+                status = ConsumeOrderlyStatus.SUCCESS;
+                log.error(String.format("[%s]星健康判读消息消费失败！", satellite.getCnName()));
+                e.printStackTrace();
+            }
+            return status;
+        });
+        consumer.start();
+    }
+
+    /**
+     * 消息消费
+     */
+    public ConsumeOrderlyStatus consume(List<MessageExt> msgs) throws Exception {
+        if (cn.hutool.core.collection.CollectionUtil.isEmpty(msgs)) {
+            return ConsumeOrderlyStatus.SUCCESS;
+        }
+
+        /* 从mq中获取FrameMessageBO */
+        HealthCheckMessageBO healthCheckMessageBO;
+        try {
+            String message = new String(msgs.get(0).getBody());
+            healthCheckMessageBO = JacksonUtil.parseObject(message, HealthCheckMessageBO.class);
+        } catch (Exception e) {
+            throw new RuntimeException("参数健康判读消息体反序列化失败！");
+        }
+
+        if (ObjectUtil.isNull(healthCheckMessageBO)) {
+            return ConsumeOrderlyStatus.SUCCESS;
+        }
+
+        /* 处理消息体 */
+        this.handleMessage(healthCheckMessageBO);
+
+        return ConsumeOrderlyStatus.SUCCESS;
+    }
+
+    public void handleMessage(HealthCheckMessageBO message) {
         try {
             TimerUtil.begin("健康判读消费");
             /* 判断实遥是否需要进行校时 */
@@ -274,10 +363,17 @@ public class HealthCheckConsumer {
             }
         });
 
-        // 参数数据推送至MQ转发至前端
-        pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
-        // 处理用户消息（推送到钉钉、推送给系统用户）
-        handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            // 参数数据推送至MQ转发至前端
+            pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
+            // 处理用户消息（推送到钉钉、推送给系统用户）
+            try {
+                handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());
+            } catch (Exception e) {
+                log.error("报警消息推送到钉钉系统用户异常！");
+                e.printStackTrace();
+            }
+        });
     }
 
     /**
@@ -321,13 +417,12 @@ public class HealthCheckConsumer {
         if (frameData == null) {
             return;
         }
-        IRedisService redisService = ServiceUtil.getRedisService();
         /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图 */
         CacheService.appendTaskFrameData(frameData.getTaskId(), frameData);
 
         /* 将frameData置入数据同步队列 */
         Timestamp correctedSatelliteTime = frameData.getCorrectedSatelliteTime();
-        redisService.lPush(correctedSatelliteTime == null ? RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA : RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+        ServiceUtil.getRedisService().lPush(correctedSatelliteTime == null ? RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA : RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
     }
 
     private static void savePackageDataToTD(List<BPackageData> packageDataList) {
@@ -349,7 +444,7 @@ public class HealthCheckConsumer {
     /**
      * 处理用户消息（推送到钉钉、推送给系统用户）
      */
-    private static void handleUserMessageList(List<RUserMessage> userMessageListToSave, Long telemetryPlanIdId) {
+    private static void handleUserMessageList(List<RUserMessage> userMessageListToSave, Long telemetryPlanIdId) throws Exception {
         if (CollectionUtil.isEmpty(userMessageListToSave)) {
             return;
         }
