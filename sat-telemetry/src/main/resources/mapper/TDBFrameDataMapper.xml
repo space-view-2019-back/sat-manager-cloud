@@ -6,7 +6,7 @@
         SELECT
         satellite_time,
         data as base64Data,
-        `count`,
+        seq,
         valid,
         insert_time,
         task_id,

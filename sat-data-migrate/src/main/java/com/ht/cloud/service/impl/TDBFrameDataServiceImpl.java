@@ -64,7 +64,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     }};
 
     private final static String INSERT_SQL_HEADER = "INSERT INTO";
-    private final static String FIELDS = " (satellite_time,data,`count`,valid,insert_time,task_id) VALUES ";
+    private final static String FIELDS = " (satellite_time,data,seq,valid,insert_time,task_id) VALUES ";
 
     @Override
     public void saveBatch(List<BFrameData> frameDataList) throws Exception {
@@ -101,7 +101,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     .append(",'")
                     .append(Base64Util.encodeToString(frameData.getData(), false))
                     .append("',")
-                    .append(frameData.getCount())
+                    .append(frameData.getSeq())
                     .append(",")
                     .append(frameData.getValid())
                     .append(",")

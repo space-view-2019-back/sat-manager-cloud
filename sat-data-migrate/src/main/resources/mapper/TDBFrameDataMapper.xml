@@ -6,7 +6,7 @@
             b_frame_data (
             satellite_time TIMESTAMP,
             data BINARY(800),
-            `count` INT,
+            seq INT,
             valid BOOL,
             insert_time TIMESTAMP,
             task_id BIGINT

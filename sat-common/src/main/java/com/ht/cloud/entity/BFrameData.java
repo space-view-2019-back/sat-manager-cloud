@@ -56,7 +56,7 @@ public class BFrameData implements Serializable {
     /**
      * 原帧数据
      */
-    private Integer count;
+    private Integer seq;
 
     /**
      * 是否有效帧(false-无效 true-有效)
@@ -92,12 +92,12 @@ public class BFrameData implements Serializable {
     private TelemetryTypeEnum type;
 
     public BFrameData(Long satelliteId, byte[] data,
-                      Integer count, Boolean valid,
+                      Integer seq, Boolean valid,
                       Timestamp satelliteTime, Timestamp insertTime,
                       Long taskId, TelemetryTypeEnum type) {
         this.satelliteTime = satelliteTime;
         this.data = data;
-        this.count = count;
+        this.seq = seq;
         this.valid = valid;
         this.insertTime = insertTime;
         this.taskId = taskId;

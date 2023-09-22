@@ -5,6 +5,7 @@ import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.bo.FramePlaybackConfig;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.TelemetryTypeEnum;
@@ -66,6 +67,58 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;
+
+    @Test
+    public void mockAlnesRealtimeFrameReceive() {
+        File file = new File("E:\\分享\\sat140330.csv");
+        AtomicInteger counter = new AtomicInteger(0);
+
+        SaxExcelReader.of(Map.class)
+                .sheet(0) // 0代表第一个，如果为0，可省略该操作，也可sheet("名称")读取，.csv文件无效
+                .rowFilter(row -> row.getRowNum() > 0) // 如无需过滤，可省略该操作，0代表第一行
+                .csvCharset("GBK") // 仅.csv文件有效，设置当前文件的编码，可选，默认为UTF-8
+                .ignoreBlankRow() // 是否忽略空行，可选，默认不忽略
+                .stopReadingOnBlankRow() // 是否遇到空行则停止读取，可选，默认为否
+                .readThen(file, row -> {
+                    // Scanner scanner = new Scanner(System.in);
+                    // scanner.nextLine();
+                    List<String> rawList = ((LinkedHashMap<String, String>) row)
+                            .values()
+                            .stream()
+                            .map(Object::toString)
+                            .collect(Collectors.toList());
+
+                    String frame = rawList.get(1).replaceAll("'", "");
+                    Long satelliteId = Long.parseLong(rawList.get(7));
+                    /* 数据提取 */
+                    String pkgCode = frame.substring(0, 4);
+                    String pkgLen = frame.substring(4, 8);
+                    BPackage pkg = CacheService.getBPackage(satelliteId, pkgCode);
+                    if (pkg != null) {
+                        int len = HexUtil.hexToInt(pkgLen); // 信息类型+信息长度+信息时间=80b
+                        Integer rightPkgLen = pkg.getPkgLen();
+                        if (len == rightPkgLen) {
+                            TelemetryFrameDataMessage message = new TelemetryFrameDataMessage();
+                            message.setSatelliteId(satelliteId);
+                            message.setData(HexUtil.hexToBytes(frame.substring(0, len << 1)));
+                            TelemetryParseConfig parseConfig = new TelemetryParseConfig(Long.parseLong(rawList.get(6)), DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"), TelemetryParseConfig.DataTypeEnum.REALTIME, false);
+                            message.setParseConfig(parseConfig);
+                            ServiceUtil.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, message);
+                        }
+                    }
+                });
+    }
+
+    @Test
+    public void sendMsgToTelemetryFrameDataTopic() {
+        while (true) {
+            log.info("请输入需要发送到topic_telemetry_frame_data_msg的消息：");
+            Scanner scanner = new Scanner(System.in);
+            String content = scanner.nextLine();
+            TelemetryFrameDataMessage frameDataMessage = JacksonUtil.parseObject(content, TelemetryFrameDataMessage.class);
+            ServiceUtil.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, frameDataMessage);
+        }
+    }
 
     @Test
     public void moveFrameDataToPg() {
@@ -214,7 +267,7 @@ public class SatTelemetryApplicationTests {
                     frameData.setSatelliteTime(DateUtil.toTimestamp(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                     // frameData.setBase64Data(rawList.get(1).replaceAll("'", "").getBytes());
                     frameData.setData(data);
-                    frameData.setCount(Integer.parseInt(rawList.get(2)));
+                    frameData.setSeq(Integer.parseInt(rawList.get(2)));
                     frameData.setValid("1".equals(rawList.get(4)));
                     frameData.setInsertTime(DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                     frameData.setSatelliteId(Long.parseLong(rawList.get(7)));
@@ -264,7 +317,7 @@ public class SatTelemetryApplicationTests {
                             BFrameData frameData = new BFrameData();
                             frameData.setSatelliteTime(DateUtil.toTimestamp(rawList.get(0).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                             frameData.setBase64Data(frame.getBytes());
-                            frameData.setCount(Integer.parseInt(rawList.get(2)));
+                            frameData.setSeq(Integer.parseInt(rawList.get(2)));
                             frameData.setValid("1".equals(rawList.get(4)));
                             frameData.setInsertTime(DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"));
                             frameData.setTaskId(Long.parseLong(rawList.get(6)));
@@ -338,10 +391,10 @@ public class SatTelemetryApplicationTests {
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(false)
-                .sendToHealthCheckQueue(false)
+                .sendToHealthCheckQueue(true)
                 .correctSatelliteTime(false)
                 .healthCheck(false)
-                .pushByWebsocket(false)
+                .pushByWebsocket(true)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
 
@@ -393,16 +446,20 @@ public class SatTelemetryApplicationTests {
                 .parseParam(true)
                 .parseCustomizedParam(false)
                 .sendToHealthCheckQueue(true)
-                .correctSatelliteTime(true)
+                .correctSatelliteTime(false)
                 .healthCheck(true)
                 .pushByWebsocket(false)
-                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN)
+                .canFlag(false)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.REALTIME)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(8L,
-                "E:\\canTelemetryFrame_1598802747052920832_20221203055614_01.dat", false,
+        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(13L,
+                "E:\\planFrameData_驭星_七台河站-7.5_海南一号02星_2023年09月15日10时32分52秒.dat", false,
                 0, parseConfig);
-        for (int i = 0; i < 10; i++) {
+        while (true) {
             telemetryFrameController.playbackByDat(config);
+            log.info("数据回放成功！");
+            Scanner scanner = new Scanner(System.in);
+            scanner.nextLine();
         }
     }
 

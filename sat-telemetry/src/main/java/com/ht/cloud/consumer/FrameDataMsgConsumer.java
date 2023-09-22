@@ -1,6 +1,5 @@
 package com.ht.cloud.consumer;
 
-import com.ht.cloud.bo.HealthCheckMessageBO;
 import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -8,7 +7,10 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CacheService;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.ThreadUtil;
 import com.ht.cloud.vo.FrameUnpackResult;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -156,7 +158,7 @@ public class FrameDataMsgConsumer {
                     FrameUnpackResult frameUnpackResult = frameHandler.unpack();
                     /* 遥测数据健康判读 */
                     if (parseConfig.getSendToHealthCheckQueue() && frameUnpackResult != null) {
-                        sendHealthCheckMessage(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
+                        HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
                     log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheService.getSatellite(satelliteId).getCnName(), mqMsgId), e);
@@ -166,16 +168,5 @@ public class FrameDataMsgConsumer {
         });
         consumer.start();
         return consumer;
-    }
-
-    /**
-     * 发送健康判读消息
-     *
-     * @param frameMessage 用于健康判读的参数/遥测帧消息
-     */
-    public static void sendHealthCheckMessage(HealthCheckMessageBO frameMessage) {
-        TimerUtil.begin("发送健康判读消息");
-        ServiceUtil.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_PARAM_DATA_HEALTH_MSG + frameMessage.getSatelliteId(), frameMessage);
-        TimerUtil.finish("发送健康判读消息");
     }
 }

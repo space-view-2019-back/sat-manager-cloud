@@ -167,7 +167,7 @@ public class CacheService extends CacheUtil {
      * key-satelliteId+delayFlag+satelliteTime
      * value-count
      */
-    private static Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().maximumSize(999).expireAfterWrite(Duration.ofMinutes(10)).build();
+    private static Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofSeconds(5)).build();
 
     /**
      * 卫星遥测帧解析对象缓存
@@ -859,6 +859,7 @@ public class CacheService extends CacheUtil {
             alnesSatelliteTimeCache.put(key, new AtomicInteger(1));
         } else {
             counter.incrementAndGet();
+            alnesSatelliteTimeCache.put(key, counter);
         }
     }
 
