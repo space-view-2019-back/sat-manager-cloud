@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 /**
  * @program: sat-manager-cloud
@@ -15,6 +16,24 @@ import java.io.ByteArrayOutputStream;
 
 @Slf4j
 public class ParallelGzipUtil {
+    /**
+     * 压缩给定的字符串。
+     *
+     * @param content 要压缩的字符串
+     * @return 压缩后的字节数组
+     * @throws Exception 如果压缩过程中出现异常
+     */
+    public static byte[] compress(String content) throws Exception {
+        return compress(StrUtil.bytes(content, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 压缩给定的字节数组。
+     *
+     * @param content 要压缩的字节数组
+     * @return 压缩后的字节数组
+     * @throws Exception 如果在压缩过程中发生异常，则抛出异常
+     */
     public static byte[] compress(byte[] content) throws Exception {
         // Create a ByteArrayOutputStream to store the compressed output
         ByteArrayOutputStream outStream = new ByteArrayOutputStream();

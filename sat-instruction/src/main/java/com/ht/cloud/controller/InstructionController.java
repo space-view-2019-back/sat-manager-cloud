@@ -98,11 +98,13 @@ public class InstructionController {
             if (!valRet.isStatus() && valRet.getMsg().contains("ID")) {
                 return valRet;
             }
-            List<STelemetryPlanQueueLog> logList = telemetryPlanQueueLogService.lambdaQuery().eq(STelemetryPlanQueueLog::getTelemetryPlanId, telemetryPlanId).orderByDesc(STelemetryPlanQueueLog::getInsertTime).list();
+            List<STelemetryPlanQueueLog> logList = telemetryPlanQueueLogService.lambdaQuery()
+                    .eq(STelemetryPlanQueueLog::getTelemetryPlanId, telemetryPlanId)
+                    .orderByDesc(STelemetryPlanQueueLog::getInsertTime)
+                    .list();
             if (!CollectionUtils.isEmpty(logList)) {
-                //推送当前队列信息
-                WebSocketMessage webSocketMsg =
-                        new WebSocketMessage(WebSocketPushEnum.INSTRUCTION, telemetryPlanId.toString(), logList.get(0).getQueueLog());
+                // 推送当前队列信息
+                WebSocketMessage webSocketMsg = new WebSocketMessage(WebSocketPushEnum.INSTRUCTION, telemetryPlanId.toString(), logList.get(0).getQueueLog());
                 ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, webSocketMsg);
             } else {
                 BTelemetryPlan planInfo = (BTelemetryPlan) valRet.getInfo();
@@ -181,7 +183,7 @@ public class InstructionController {
                 return CommonResponse.success();
             }
             thread.suspendThread("用户【" + user.getUsername() + "】手动暂停");
-            //移除订阅
+            // 移除订阅
             if (thread.getIsUploadFlag()) {
                 String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
                 Map<Object, Object> subscribeMap = redisService.hGetAll(subscribeKey);
@@ -250,7 +252,7 @@ public class InstructionController {
             }
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlanId);
             String desc = "用户【[" + user.getUsername() + "】手动继续发送指令！！";
-            //由订阅确定是否继续发送给指令
+            // 由订阅确定是否继续发送给指令
             if (thread.getIsUploadFlag()) {
                 InstructionDataMessage sendData = new InstructionDataMessage();
                 sendData.setProviderId(thread.getInstructionData().getProviderId());
@@ -408,7 +410,7 @@ public class InstructionController {
                 || !thread.isSuspend()) {
             return CommonResponse.error("请先暂停，再进行指令发送！！！");
         }
-        //没有过境直接移除
+        // 没有过境直接移除
         telemetryPlanInstructionService.lambdaUpdate().set(RTelemetryPlanInstruction::getSendDesc, "手动移除-" + dbPlanIns.getSendDesc())
                 .set(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.REMOVE.getStatus())
                 .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
@@ -577,7 +579,7 @@ public class InstructionController {
                     return CommonResponse.error("地面站不存在或标识配置错误，请检查");
                 }
                 thread.setProId(station.getProviderId());
-                //避免接收遥测,影响站点赋值
+                // 避免接收遥测,影响站点赋值
                 // 目标地址
                 String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
                 log.info("指定地面站：{}", station.getBitMark());
@@ -648,13 +650,13 @@ public class InstructionController {
         InstructionFactory instructionFactory = new InstructionFactory(satelliteId);
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
         switch (insTypeEnum) {
-            //直接指令
+            // 直接指令
             case DIRECT_INSTRUCTION:
                 return CommonResponse.success(instructionFactory.generateDirectInstructionFrame(content));
-            //间接指令
+            // 间接指令
             case INDIRECT_INSTRUCTION:
                 return CommonResponse.success(instructionFactory.generateIndirectInstructionBlock(content));
-            //程控数据块  程控指令块
+            // 程控数据块  程控指令块
             default:
                 break;
         }
@@ -703,7 +705,7 @@ public class InstructionController {
                 if (null == satellite) {
                     return CommonResponse.error("卫星ID错误，请检查");
                 }
-                //自主发送，创建圈次
+                // 自主发送，创建圈次
                 telemetryPlan = new BTelemetryPlan();
                 telemetryPlan.setScheduledStartTime(now);
                 telemetryPlan.setScheduledEndTime(now.plusMinutes(30));
@@ -833,7 +835,7 @@ public class InstructionController {
          *2.没有/有遥测，指定地面站，使用指定的站
          *3.有遥测，没有指定地面站，使用供应商遥测来源的站点*/
         if (needChangeSta) {
-            //避免接收遥测,影响站点赋值
+            // 避免接收遥测,影响站点赋值
             if (!isNew) {
                 telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId())
                         .set(BTelemetryPlan::getUpdateTime, LocalDateTime.now())
@@ -896,7 +898,7 @@ public class InstructionController {
                 if (null == satellite) {
                     return CommonResponse.error("卫星ID错误，请检查");
                 }
-                //自主发送，创建圈次
+                // 自主发送，创建圈次
                 telemetryPlan = new BTelemetryPlan();
                 telemetryPlan.setScheduledStartTime(now);
                 telemetryPlan.setScheduledEndTime(now.plusMinutes(30));
@@ -1013,7 +1015,7 @@ public class InstructionController {
          *2.没有/有遥测，指定地面站，使用指定的站
          *3.有遥测，没有指定地面站，使用供应商遥测来源的站点*/
         if (needChangeSta) {
-            //避免接收遥测,影响站点赋值
+            // 避免接收遥测,影响站点赋值
             redisService.set(statcionKey.concat("lock"), station.getProviderId());
             if (!isNew) {
                 telemetryPlanService.lambdaUpdate().set(BTelemetryPlan::getSendStationId, station.getId())
@@ -1058,7 +1060,7 @@ public class InstructionController {
                         List<Long> paramIdList = new ArrayList<>();
                         StringBuffer calcDesc = new StringBuffer();
                         String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDescCalc);
-                        //表达式ID及运算符替换
+                        // 表达式ID及运算符替换
                         for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
                             String parId = paramIdArr[parIndex];
                             // 双数为ID
@@ -1072,22 +1074,22 @@ public class InstructionController {
                                 if (null != param) {
                                     int idIndex = ruleDesc.indexOf(parId) + parId.length();
                                     String apendIdStr = ruleDesc.substring(0, idIndex), parVal = paramIdArr[parIndex + 1];
-                                    //ID字符串
+                                    // ID字符串
                                     calcDesc.append(apendIdStr.replaceFirst(parId, param.getParaCode()));
-                                    //截取ID之后的字符串
+                                    // 截取ID之后的字符串
                                     ruleDesc = ruleDesc.substring(idIndex);
                                     int valIndex = ruleDesc.indexOf(parVal) + parVal.length();
-                                    //value 之前的字符串
+                                    // value 之前的字符串
                                     String apendValStr = ruleDesc.substring(0, valIndex);
                                     String valStr = apendValStr.substring(apendValStr.indexOf(parVal));
-                                    //解析参数代号描述
+                                    // 解析参数代号描述
                                     String valDesc = StringUtil.parseProcDesc(param.getProcDesc(), valStr);
                                     if (null != valDesc) {
                                         calcDesc.append(apendValStr.replaceFirst(valStr, valDesc));
                                     } else {
                                         calcDesc.append(apendValStr);
                                     }
-                                    //剩余的字符串
+                                    // 剩余的字符串
                                     ruleDesc = ruleDesc.substring(valIndex);
                                 }
                             }
@@ -1250,7 +1252,7 @@ public class InstructionController {
         if (ObjectUtils.isNotEmpty(objData)) {
             Long telemetryId = Long.parseLong(objData.toString());
             /* 先暂停*/
-            //这里先写指令日志
+            // 这里先写指令日志
             SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
                     String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
                     null, satelliteId);

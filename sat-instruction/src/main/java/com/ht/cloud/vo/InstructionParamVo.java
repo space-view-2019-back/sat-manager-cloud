@@ -1,11 +1,13 @@
 package com.ht.cloud.vo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.sql.Timestamp;
+import java.util.Objects;
 
 @Data
 @NoArgsConstructor
@@ -42,24 +44,26 @@ public class InstructionParamVo implements Serializable {
     /**
      * 星上时间
      */
-    private LocalDateTime satelliteTime;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss.SSS", timezone = "GMT+8")
+    private Timestamp satelliteTime;
 
     /**
      * 入库时间
      */
-    private LocalDateTime insertTime;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss.SSS", timezone = "GMT+8")
+    private Timestamp insertTime;
 
     /**
      * b_param表id
      */
     private Long paramId;
-    
+
     /**
      * 排序
      */
     private Integer sort;
 
-    public InstructionParamVo(String paraCode, String paraName, Long paramId,Integer sort) {
+    public InstructionParamVo(String paraCode, String paraName, Long paramId, Integer sort) {
         super();
         this.paraCode = paraCode;
         this.paraName = paraName;
@@ -69,19 +73,14 @@ public class InstructionParamVo implements Serializable {
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj)
+        if (this == obj) {
             return true;
-        if (obj == null)
+        }
+        if (obj == null || getClass() != obj.getClass()) {
             return false;
-        if (getClass() != obj.getClass())
-            return false;
-        InstructionParamVo other = (InstructionParamVo)obj;
-        if (paramId == null) {
-            if (other.paramId != null)
-                return false;
-        } else if (!paramId.equals(other.paramId))
-            return false;
-        return true;
+        }
+        InstructionParamVo other = (InstructionParamVo) obj;
+        return Objects.equals(paramId, other.paramId);
     }
 
     @Override
@@ -91,5 +90,4 @@ public class InstructionParamVo implements Serializable {
         result = prime * result + ((paramId == null) ? 0 : paramId.hashCode());
         return result;
     }
-    
 }

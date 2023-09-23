@@ -9,11 +9,9 @@ import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.WebSocketSession;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
-import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.Message;
-import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -30,8 +28,7 @@ public class WebSocketMsgConsumer {
     private RocketMQProperties rocketMqProperties;
 
     public void start() throws Exception {
-        DefaultMQPushConsumer consumer =
-                new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_WEBSOCKET_PUSH_MSG_GROUP);
         consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
@@ -45,44 +42,41 @@ public class WebSocketMsgConsumer {
         // 广播模式,避免不同服务器上的用户丢失消息
         // consumer.setMessageModel(MessageModel.BROADCASTING);
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, "*");
-        consumer.setMessageListener(new MessageListenerOrderly() {
-            @Override
-            public ConsumeOrderlyStatus consumeMessage(List<MessageExt> msgs, ConsumeOrderlyContext context) {
-                for (Message msg : msgs) {
-                    // 返回失败消息会自行重发
-                    if (null == msg) {
-                        log.info("返回失败消息自行重发");
-                        return ConsumeOrderlyStatus.SUCCESS;
-                    }
-                    String msgBody = new String(msg.getBody());
-                    List<WebSocketMessage> messageList = new ArrayList<>();
-                    try {
-                        // 截取第一个字符串，判读是否为数组
-                        if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-                            messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {
-                            });
-                        } else {
-                            WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
-                            if (null != message) {
-                                messageList.add(message);
-                            }
-                        }
-                    } catch (Exception e) {
-                        log.error("存在推送错误的数据，跳过》》》", e);
-                    }
-                    if (CollectionUtil.isNotEmpty(messageList)) {
-                        WebSocketSession.sendMessage(messageList);
-                    }
+        consumer.setMessageListener((MessageListenerOrderly) (msgs, context) -> {
+            for (Message msg : msgs) {
+                // 返回失败消息会自行重发
+                if (null == msg) {
+                    log.info("返回失败消息自行重发");
+                    return ConsumeOrderlyStatus.SUCCESS;
                 }
-                return ConsumeOrderlyStatus.SUCCESS;
+                String msgBody = new String(msg.getBody());
+                List<WebSocketMessage> messageList = new ArrayList<>();
+                try {
+                    // 截取第一个字符串，判读是否为数组
+                    if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
+                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<WebSocketMessage>>() {
+                        });
+                    } else {
+                        WebSocketMessage message = JacksonUtil.parseObject(msgBody, WebSocketMessage.class);
+                        if (null != message) {
+                            messageList.add(message);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.error("存在推送错误的数据，跳过》》》", e);
+                }
+                if (CollectionUtil.isNotEmpty(messageList)) {
+                    WebSocketSession.sendMessage(messageList);
+                }
             }
+            return ConsumeOrderlyStatus.SUCCESS;
         });
         consumer.start();
         log.info("WebSocketMsgConsumer  start");
     }
 
     @PostConstruct
-    public void init() throws Exception {
+    public void init() {
         try {
             start();
         } catch (Exception e) {

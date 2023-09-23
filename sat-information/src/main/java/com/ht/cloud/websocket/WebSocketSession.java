@@ -1,8 +1,8 @@
 package com.ht.cloud.websocket;
 
-import cn.hutool.core.util.ZipUtil;
 import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.utils.ParallelGzipUtil;
 import com.ht.cloud.vo.WebSocketClientInfo;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -11,18 +11,21 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
+/**
+ * WebSocketSession 类用于管理 WebSocket 客户端会话，包括添加客户端、发送消息等操作。
+ */
 public class WebSocketSession {
 
-    // concurrent包的线程安全Map，用来存放每种消费类型客户端对应的infoWebSocketSet 集合
-    private static ConcurrentHashMap<String, CopyOnWriteArraySet<WebSocketClientInfo>> webSocketMap =
-            new ConcurrentHashMap<>();
+    /**
+     * 用来存放每种消费类型客户端对应的 WebSocketClientInfo 集合的线程安全 Map
+     */
+    private static ConcurrentHashMap<String, CopyOnWriteArraySet<WebSocketClientInfo>> webSocketMap = new ConcurrentHashMap<>();
 
     static {
         // 初始化Map
@@ -31,10 +34,21 @@ public class WebSocketSession {
         }
     }
 
+    /**
+     * 向指定类型的客户端集合中添加一个客户端。
+     *
+     * @param type   客户端类型
+     * @param client 要添加的客户端信息
+     */
     public static synchronized void addClient(String type, WebSocketClientInfo client) {
         webSocketMap.get(type).add(client);
     }
 
+    /**
+     * 向客户端集合发送消息列表。
+     *
+     * @param messageList 要发送的消息列表
+     */
     public static void sendMessage(List<WebSocketMessage> messageList) {
         WebSocketMessage checkMsg = messageList.get(0);
         for (WebSocketClientInfo infoWebSocket : webSocketMap.get(checkMsg.getType())) {
@@ -56,11 +70,11 @@ public class WebSocketSession {
     }
 
     /**
-     * 查询2个set是否有交集
+     * 查询两个集合是否有交集。
      *
-     * @param set1
-     * @param set2
-     * @return true or false
+     * @param set1 第一个集合
+     * @param set2 第二个集合
+     * @return 如果两个集合有交集，返回 true；否则返回 false
      */
     private static boolean hasRetain(Set<String> set1, Set<String> set2) {
         // 取长度最小的集合做迭代器
@@ -76,19 +90,32 @@ public class WebSocketSession {
         return false;
     }
 
-
+    /**
+     * 向指定的 WebSocket 客户端通道发送消息。
+     *
+     * @param channel  客户端通道
+     * @param sendData 要发送的数据
+     */
     public static void sendMessage(Channel channel, String sendData) {
         if (null == sendData) {
             channel.writeAndFlush(new TextWebSocketFrame("success"));
         } else {
-            byte[] gzipMsg = ZipUtil.gzip(sendData, StandardCharsets.UTF_8.displayName());
+            byte[] gzipMsg;
+            try {
+                gzipMsg = ParallelGzipUtil.compress(sendData);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
             channel.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(gzipMsg)));
         }
     }
 
-
+    /**
+     * 获取 WebSocketMap，用于查看当前客户端会话信息。
+     *
+     * @return WebSocketMap
+     */
     public static ConcurrentHashMap<String, CopyOnWriteArraySet<WebSocketClientInfo>> getWebSocketMap() {
         return webSocketMap;
     }
-
 }

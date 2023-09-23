@@ -34,6 +34,8 @@ import java.util.stream.Collectors;
  **/
 @Slf4j
 public class HealthCheckConsumer {
+    private static final int PARAM_ERROR_HISTORY_EXPIRE_SECOND = 3600;
+
     public static void consume(HealthCheckMessageBO message) {
         try {
             TimerUtil.begin("健康判读消费");
@@ -261,7 +263,7 @@ public class HealthCheckConsumer {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
                                 userMessageList.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                                ServiceUtil.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, 180);
+                                ServiceUtil.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, PARAM_ERROR_HISTORY_EXPIRE_SECOND);
                                 log.error(checkDtl.getMessage());
                             } else {
                                 // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
