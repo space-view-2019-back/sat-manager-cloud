@@ -120,7 +120,7 @@ public class BaseJacksonConfig {
         return new Converter<String, LocalTime>() {
             @Override
             public LocalTime convert(String source) {
-                return LocalTime.parse(source, DATE_TIME_FORMATTER);
+                return LocalTime.parse(source, TIME_FORMATTER);
             }
         };
     }
@@ -140,7 +140,7 @@ public class BaseJacksonConfig {
         return new Converter<String, LocalDateTime>() {
             @Override
             public LocalDateTime convert(String source) {
-                return LocalDateTime.parse(source, TIME_FORMATTER);
+                return LocalDateTime.parse(source, DATE_TIME_FORMATTER);
             }
         };
     }
