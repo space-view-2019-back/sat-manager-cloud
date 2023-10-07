@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
-import com.ht.cloud.entity.BParamReport;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.entity.BParamReport;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

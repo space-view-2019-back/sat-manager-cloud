@@ -2,12 +2,12 @@ package com.ht.cloud.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.SParadata;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 

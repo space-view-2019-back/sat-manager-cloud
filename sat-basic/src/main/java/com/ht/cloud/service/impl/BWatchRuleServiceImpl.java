@@ -61,7 +61,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     private char LEFT_PAR = '(', RIGHT_PAR = ')';
 
 
-    public void  translateExp(StringBuffer sb, String exp){
+    public void translateExp(StringBuffer sb, String exp) {
         if (LEFT_PAR == exp.charAt(0)) {
             int leftCount = 0, rightCount = 0, charCount = 0, startIndex = 1;
             boolean hasLogic = false;
@@ -87,7 +87,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                         endIndex = charCount;
                     }
                     translateExp(sb, exp.substring(startIndex, endIndex));
-                    sb.append(ObjectUtil.isNotEmpty(logic)?logic.getDesc():StrUtil.EMPTY);
+                    sb.append(ObjectUtil.isNotEmpty(logic) ? logic.getDesc() : StrUtil.EMPTY);
                     startIndex = charCount + 2;
                     leftCount = 0;
                     rightCount = 0;
@@ -99,13 +99,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public String  translateExp(String exp) {
+    public String translateExp(String exp) {
         StringBuffer sb = new StringBuffer();
-        translateExp(sb,exp);
+        translateExp(sb, exp);
         return sb.toString();
     }
 
-    private static String TIME_DESC_FMT="，持续判断[%s]次";
+    private static String TIME_DESC_FMT = "，持续判断[%s]次";
+
     private String translateDtlExp(String exp) {
         StringBuilder sb = new StringBuilder();
         List<Integer> posList = RegexUtil.getPosList("[&|]{2}", exp);
@@ -120,15 +121,15 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             } else {
                 pos = exp.length();
             }
-            RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos),null,true);
+            RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos), null, true);
             String[] valArray = paramVo.getValues();
-            if(ParamJudgeTypeEnum.IN.equals(paramVo.getRuleType())
-                    || ParamJudgeTypeEnum.NOT_IN.equals(paramVo.getRuleType())){
-                valArray[0] =   StrUtil.join(",",valArray);
+            if (ParamJudgeTypeEnum.IN.equals(paramVo.getRuleType())
+                    || ParamJudgeTypeEnum.NOT_IN.equals(paramVo.getRuleType())) {
+                valArray[0] = StrUtil.join(",", valArray);
             }
             sb.append(paramVo.getParamCode()).append(StrUtil.EMPTY)
-                    .append(String.format(paramVo.getRuleType().getMessageFormat(),valArray))
-                    .append(String.format(TIME_DESC_FMT,paramVo.getResendCount()))
+                    .append(String.format(paramVo.getRuleType().getMessageFormat(), valArray))
+                    .append(String.format(TIME_DESC_FMT, paramVo.getResendCount()))
                     .append(ObjectUtil.isNotEmpty(logic) ? logic.getDesc() : StrUtil.EMPTY);
             lastPost = pos + 2;
         }
@@ -173,24 +174,28 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     || WatchTargetEnum.PROGRAM_INS_BLOCK_COM.equals(ety.getTarget())
                     || WatchTargetEnum.DIRECT_INS_PRI.equals(ety.getTarget())
             ) {
-                int checkCount = lambdaQuery().eq(BWatchRule::getSatelliteId, item.getSatelliteId()).eq(BWatchRule::getType, ety.getType()).ne(ObjectUtil.isNotNull(item.getId()),BWatchRule::getId, item.getId()).count();
+                long checkCount = lambdaQuery()
+                        .eq(BWatchRule::getSatelliteId, item.getSatelliteId())
+                        .eq(BWatchRule::getType, ety.getType())
+                        .ne(ObjectUtil.isNotNull(item.getId()), BWatchRule::getId, item.getId())
+                        .count();
                 if (checkCount > 0) {
-                    return CommonResponse.error(ety.getTarget().getDesc()+" 配置已存在，请勿重复添加");
+                    return CommonResponse.error(ety.getTarget().getDesc() + " 配置已存在，请勿重复添加");
                 }
             }
-            //指令判断规则，需要特殊处理
+            // 指令判断规则，需要特殊处理
             if (WatchTypeEnum.ERROR_RULE.getType().equals(item.getType())) {
                 if (ObjectUtil.isEmpty(item.getErrorInfo())) {
                     return CommonResponse.error("缺少故障信息");
                 }
                 bError = new BError();
                 BeanUtil.copyProperties(item.getErrorInfo(), bError);
-                if (StrUtil.hasBlank(bError.getCode(),bError.getName()
-                    ,bError.getMainSystem(),bError.getRelatedSystem())) {
+                if (StrUtil.hasBlank(bError.getCode(), bError.getName()
+                        , bError.getMainSystem(), bError.getRelatedSystem())) {
                     return CommonResponse.error("故障信息不完整");
                 }
                 if (ObjectUtil.isEmpty(bError.getPriority())
-                    || bError.getPriority() > 9|| bError.getPriority() < 0 ) {
+                        || bError.getPriority() > 9 || bError.getPriority() < 0) {
                     return CommonResponse.error("优先级别为1~9");
                 }
                 bError.setInsertTime(LocalDateTime.now());
@@ -237,14 +242,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
     @Override
     public List<QueryWatchVo> queryList(QueryJudeRuleDTO dto) {
-        Map<Long,String> userMap = new HashMap<>();
+        Map<Long, String> userMap = new HashMap<>();
         List<BWatchRule> queryList = watchRuleMapper.queryList(dto);
         queryList.forEach(item -> {
             item.setFormula(idTrans(item.getFormula()));
         });
-        Set<Long> userIdSet =  queryList.stream().filter(item->ObjectUtil.isNotEmpty(item.getUpdateUserId())).map(item->item.getUpdateUserId()).collect(Collectors.toSet());
-        if(CollectionUtil.isNotEmpty(userIdSet)){
-            userMap.putAll(userService.lambdaQuery().in(SUser::getId,userIdSet).list().stream().collect(Collectors.toMap(e->e.getId(),e->e.getNickname())));
+        Set<Long> userIdSet = queryList.stream().filter(item -> ObjectUtil.isNotEmpty(item.getUpdateUserId())).map(item -> item.getUpdateUserId()).collect(Collectors.toSet());
+        if (CollectionUtil.isNotEmpty(userIdSet)) {
+            userMap.putAll(userService.lambdaQuery().in(SUser::getId, userIdSet).list().stream().collect(Collectors.toMap(e -> e.getId(), e -> e.getNickname())));
         }
         Set<Long> queryErrorId = queryList.stream().filter(item -> WatchTargetEnum.ERROR_RULE.equals(item.getTarget()))
                 .map(item -> item.getTypeId()).collect(Collectors.toSet());
@@ -255,10 +260,10 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         Map<String, List<BWatchRule>> groupMap = queryList.stream().collect(Collectors.groupingBy(e -> getGroupKey(e)));
         List<QueryWatchVo> retList = new ArrayList<>();
         groupMap.keySet().stream().forEach(key -> {
-            BWatchRule  firstRule = groupMap.get(key).get(0);
-            QueryWatchVo addVo =   QueryWatchVo.builder()
+            BWatchRule firstRule = groupMap.get(key).get(0);
+            QueryWatchVo addVo = QueryWatchVo.builder()
                     .updateTime(firstRule.getUpdateTime())
-                    .updateUser(userMap.getOrDefault(firstRule.getUpdateUserId(),"无"))
+                    .updateUser(userMap.getOrDefault(firstRule.getUpdateUserId(), "无"))
                     .build();
             retList.add(addVo);
             String[] itemInfo = key.split("_");
@@ -272,8 +277,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     addVo.setDesc(curInfo.getRuleDesc());
                     addVo.setWatchMap(map);
                 });
-            } else{
-                if (WatchTargetEnum.ERROR_RULE.equals(watchTargetEnum)){
+            } else {
+                if (WatchTargetEnum.ERROR_RULE.equals(watchTargetEnum)) {
                     Long checkId = Long.valueOf(itemInfo[1]);
                     addVo.setErrorInfo(queryErrorMap.get(checkId));
                 }
@@ -285,12 +290,12 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return retList;
     }
 
-    private String getGroupKey(BWatchRule watchRule){
-        String groupKey = watchRule.getTarget().getType() +"_",dtlKey = String.valueOf(watchRule.getTypeId());
-        if(ObjectUtil.isEmpty(watchRule.getTypeId())){
-            dtlKey = WatchTargetEnum.TELEMETRY_PARAM.equals(watchRule.getTarget()) ?  String.valueOf(watchRule.getId()): String.valueOf(watchRule.getTarget().getType());
+    private String getGroupKey(BWatchRule watchRule) {
+        String groupKey = watchRule.getTarget().getType() + "_", dtlKey = String.valueOf(watchRule.getTypeId());
+        if (ObjectUtil.isEmpty(watchRule.getTypeId())) {
+            dtlKey = WatchTargetEnum.TELEMETRY_PARAM.equals(watchRule.getTarget()) ? String.valueOf(watchRule.getId()) : String.valueOf(watchRule.getTarget().getType());
         }
-       return groupKey + dtlKey;
+        return groupKey + dtlKey;
     }
 
     @Override
@@ -307,7 +312,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             }
         });
         if (isErrorIns.get()) {
-            //需要递归移除
+            // 需要递归移除
             List<Long> removeErrorInsList = errorInstructionService.lambdaQuery().select(BErrorInstruction::getId).eq(BErrorInstruction::getErrorId, removeIds.get(0)).list().stream().map(removeItem -> removeItem.getId()).collect(Collectors.toList());
             if (CollectionUtil.isNotEmpty(removeErrorInsList)) {
                 errorInstructionService.lambdaUpdate().in(BErrorInstruction::getId, removeErrorInsList).remove();
@@ -318,9 +323,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return CommonResponse.success();
     }
 
-    private RuleCaclExpVo getEmptyExpVo(){
-        RuleCaclExpVo empty =  RuleCaclExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
-        RuleCaclExpVo dtl =  RuleCaclExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
+    private RuleCaclExpVo getEmptyExpVo() {
+        RuleCaclExpVo empty = RuleCaclExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
+        RuleCaclExpVo dtl = RuleCaclExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
         empty.getChildren().add(dtl);
         return empty;
     }
@@ -346,10 +351,10 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                     .instructionId(errorInstruction.getInstructionId())
                     .errorId(errorInstruction.getErrorId())
-                    .postFormula(ObjectUtil.isNotEmpty(priAfterWatch)?idTrans(priAfterWatch.getFormula()):StrUtil.EMPTY)
-                    .postFormulaInfo(ObjectUtil.isNotEmpty(priAfterWatch)?analysisExp(priAfterWatch.getFormula(),null):getEmptyExpVo())
-                    .preFormula(ObjectUtil.isNotEmpty(priBeforeWatch)?idTrans(priBeforeWatch.getFormula()):StrUtil.EMPTY)
-                    .preFormulaInfo(ObjectUtil.isNotEmpty(priBeforeWatch)?analysisExp(priBeforeWatch.getFormula(),null):getEmptyExpVo())
+                    .postFormula(ObjectUtil.isNotEmpty(priAfterWatch) ? idTrans(priAfterWatch.getFormula()) : StrUtil.EMPTY)
+                    .postFormulaInfo(ObjectUtil.isNotEmpty(priAfterWatch) ? analysisExp(priAfterWatch.getFormula(), null) : getEmptyExpVo())
+                    .preFormula(ObjectUtil.isNotEmpty(priBeforeWatch) ? idTrans(priBeforeWatch.getFormula()) : StrUtil.EMPTY)
+                    .preFormulaInfo(ObjectUtil.isNotEmpty(priBeforeWatch) ? analysisExp(priBeforeWatch.getFormula(), null) : getEmptyExpVo())
                     .build();
             ret.add(instructionVo);
             List<BErrorInstruction> subList = errorInsGroupMap.get(errorInstruction.getId());
@@ -369,7 +374,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                             .parentId(branchVo.getFakeId())
                             .sort(subErrorIns.getSort())
                             .preFormula(idTrans(groupPriBeforeWatch.getFormula()))
-                            .preFormulaInfo(analysisExp(groupPriBeforeWatch.getFormula(),null))
+                            .preFormulaInfo(analysisExp(groupPriBeforeWatch.getFormula(), null))
                             .build();
                     branchVo.getChildren().add(groupVo);
                     List<BErrorInstruction> subDtlList = errorInsGroupMap.get(subErrorIns.getId());
@@ -385,10 +390,10 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                                     .instructionId(subDtl.getInstructionId())
                                     .errorId(subDtl.getErrorId())
                                     .parentId(groupVo.getFakeId())
-                                    .postFormula(ObjectUtil.isNotEmpty(subPriAfterWatch)?idTrans(subPriAfterWatch.getFormula()):StrUtil.EMPTY)
-                                    .postFormulaInfo(ObjectUtil.isNotEmpty(subPriAfterWatch)?analysisExp(subPriAfterWatch.getFormula(),null):getEmptyExpVo())
-                                    .preFormula(ObjectUtil.isNotEmpty(subPriBeforeWatch)?idTrans(subPriBeforeWatch.getFormula()):StrUtil.EMPTY)
-                                    .preFormulaInfo(ObjectUtil.isNotEmpty(subPriBeforeWatch)?analysisExp(subPriBeforeWatch.getFormula(),null):getEmptyExpVo())
+                                    .postFormula(ObjectUtil.isNotEmpty(subPriAfterWatch) ? idTrans(subPriAfterWatch.getFormula()) : StrUtil.EMPTY)
+                                    .postFormulaInfo(ObjectUtil.isNotEmpty(subPriAfterWatch) ? analysisExp(subPriAfterWatch.getFormula(), null) : getEmptyExpVo())
+                                    .preFormula(ObjectUtil.isNotEmpty(subPriBeforeWatch) ? idTrans(subPriBeforeWatch.getFormula()) : StrUtil.EMPTY)
+                                    .preFormulaInfo(ObjectUtil.isNotEmpty(subPriBeforeWatch) ? analysisExp(subPriBeforeWatch.getFormula(), null) : getEmptyExpVo())
                                     .build());
                         });
                     }
@@ -399,12 +404,12 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public RuleCaclExpVo analysisExp(String exp,Long satelliteId) {
+    public RuleCaclExpVo analysisExp(String exp, Long satelliteId) {
         RuleCaclExpVo expVo = RuleCaclExpVo.builder()
                 .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                 .isLast(true)
                 .type(RuleNoteTypeEnum.BRANCH.getCode()).build();
-        analysisExpIng(expVo,satelliteId, exp);
+        analysisExpIng(expVo, satelliteId, exp);
         return expVo;
     }
 
@@ -424,7 +429,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return exp;
     }
 
-    private void analysisExpIng(RuleCaclExpVo expVo,Long satelliteId, String exp) {
+    private void analysisExpIng(RuleCaclExpVo expVo, Long satelliteId, String exp) {
         if (LEFT_PAR == exp.charAt(0)) {
             int leftCount = 0, rightCount = 0, charCount = 0, startIndex = 1;
             boolean hasLogic = false;
@@ -438,7 +443,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 charCount++;
                 if (leftCount == rightCount && leftCount != 0) {
                     if (exp.length() == charCount && !hasLogic) {
-                        analysisExpIng(expVo,satelliteId, exp.substring(1, charCount - 1));
+                        analysisExpIng(expVo, satelliteId, exp.substring(1, charCount - 1));
                         break;
                     }
                     int endIndex = charCount - 1;
@@ -452,7 +457,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     RuleCaclExpVo addExpVo = RuleCaclExpVo.builder().form(null).fakeId(IdUtil.getSnowflake(0, 0).nextId())
                             .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                             .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null).type(RuleNoteTypeEnum.BRANCH.getCode()).build();
-                    analysisExpIng(addExpVo,satelliteId, exp.substring(startIndex, endIndex));
+                    analysisExpIng(addExpVo, satelliteId, exp.substring(startIndex, endIndex));
                     startIndex = charCount + 2;
                     expVo.getChildren().add(addExpVo);
                     leftCount = 0;
@@ -460,7 +465,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 }
             }
         } else {
-            expVo.getChildren().addAll(analysisDtlExp(exp,satelliteId));
+            expVo.getChildren().addAll(analysisDtlExp(exp, satelliteId));
         }
     }
 
@@ -468,7 +473,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
      * @param exp
      * @return
      */
-    private List<RuleCaclExpVo> analysisDtlExp(String exp,Long satelliteId) {
+    private List<RuleCaclExpVo> analysisDtlExp(String exp, Long satelliteId) {
         List<RuleCaclExpVo> ret = new ArrayList<>();
         List<Integer> posList = RegexUtil.getPosList("[&|]{2}", exp);
         int lastPost = 0, posSize = posList.size() + 1;
@@ -482,7 +487,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             } else {
                 pos = exp.length();
             }
-            RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos),satelliteId,false);
+            RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos), satelliteId, false);
             ret.add(RuleCaclExpVo.builder().form(paramVo)
                     .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                     .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
@@ -519,21 +524,21 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         }
     }
 
-    private List<BErrorInstruction> analysisErrorInsJson(List<ErrorInsVo> errorInsVos, Long parentId, Long errorId, Long satelliteId,boolean isGroup) {
+    private List<BErrorInstruction> analysisErrorInsJson(List<ErrorInsVo> errorInsVos, Long parentId, Long errorId, Long satelliteId, boolean isGroup) {
         List<BErrorInstruction> ret = new ArrayList<>();
         AtomicInteger sort = new AtomicInteger(1);
         Long nexParentId = parentId;
-        for(ErrorInsVo errorInsVo:errorInsVos){
+        for (ErrorInsVo errorInsVo : errorInsVos) {
             RuleNoteTypeEnum nodeType = errorInsVo.getType();
             BErrorInstruction addEty = BErrorInstruction.builder()
                     .errorId(errorId)
                     .parentId(parentId)
                     .id(IdUtil.getSnowflake(0, 0).nextId())
                     .sort(sort.getAndIncrement()).build();
-            boolean formGroup = false,fromIns =false,isAdd = true;
+            boolean formGroup = false, fromIns = false, isAdd = true;
             switch (nodeType) {
                 case INSTRUCTION:
-                    addEty.setType(isGroup ? ErrorInsTypeEnum.GROUP:ErrorInsTypeEnum.ERROR_INS);
+                    addEty.setType(isGroup ? ErrorInsTypeEnum.GROUP : ErrorInsTypeEnum.ERROR_INS);
                     addEty.setInstructionId(errorInsVo.getInstructionId());
                     if (ObjectUtil.isNotEmpty(errorInsVo.getPostFormulaInfo())) {
                         addWatchEty(satelliteId, addEty, isGroup ? WatchTypeEnum.ERROR_INS_GROUP_PRI_AFTER : WatchTypeEnum.ERROR_INS_PRI_AFTER, transToExp(errorInsVo.getPostFormulaInfo(), true));
@@ -556,18 +561,18 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     /*其他什么都不做*/
                     break;
             }
-            if(isAdd){
+            if (isAdd) {
                 ret.add(addEty);
             }
             if (CollectionUtil.isNotEmpty(errorInsVo.getChildren())) {
-                ret.addAll(analysisErrorInsJson(errorInsVo.getChildren(),nexParentId, errorId, satelliteId, formGroup));
+                ret.addAll(analysisErrorInsJson(errorInsVo.getChildren(), nexParentId, errorId, satelliteId, formGroup));
             }
         }
         return ret;
     }
 
     private void addWatchEty(Long satelliteId, BErrorInstruction errorIns, WatchTypeEnum watchTypeEnum, String formula) {
-        if(StrUtil.isEmpty(formula)){
+        if (StrUtil.isEmpty(formula)) {
             throw new RuntimeException("表达式传参错误");
         }
         errorIns.getWatchRuleList().add(
@@ -586,31 +591,31 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
      * @param exp
      * @return
      */
-    private RuleParamVo analysisParamExp(String exp ,Long satelliteId,boolean showVal) {
+    private RuleParamVo analysisParamExp(String exp, Long satelliteId, boolean showVal) {
         ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(exp.split("\\(")[0]);
-        String  paramCodeInfo = exp.split(",")[1]
-                +(ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY: "_"+satelliteId);
-        paramCodeInfo = paramCodeInfo.replace(")","");
+        String paramCodeInfo = exp.split(",")[1]
+                + (ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY : "_" + satelliteId);
+        paramCodeInfo = paramCodeInfo.replace(")", "");
         String[] expVals = exp.split(","), vals = new String[expVals.length - 2];
         Integer resendCount = Integer.valueOf(expVals[0].split("\\(")[1]);
-        Object redisVal = redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM,paramCodeInfo);
+        Object redisVal = redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM, paramCodeInfo);
         BParam param = JacksonUtil.parseObject(redisVal.toString(), BParam.class);
-        Map<String,String> valMap  = new HashMap<>();
-        if((ParamJudgeTypeEnum.IN.equals(typeEnum)
+        Map<String, String> valMap = new HashMap<>();
+        if ((ParamJudgeTypeEnum.IN.equals(typeEnum)
                 || ParamJudgeTypeEnum.NOT_IN.equals(typeEnum))
                 && ObjectUtil.isNotEmpty(param)
-                && StrUtil.isNotEmpty(param.getProcDesc())){
+                && StrUtil.isNotEmpty(param.getProcDesc())) {
             String[] descArray = param.getProcDesc().split("\\|");
-            for(String desc:descArray){
+            for (String desc : descArray) {
                 String[] descInfo = desc.split("\\-");
-                valMap.put(descInfo[0],descInfo[1]);
+                valMap.put(descInfo[0], descInfo[1]);
             }
         }
         for (int index = 2; index < expVals.length; index++) {
             String val = expVals[index].replace(")", "").trim();
             vals[index - 2] = val;
-            if(showVal){
-                vals[index - 2] = valMap.getOrDefault(val,val);
+            if (showVal) {
+                vals[index - 2] = valMap.getOrDefault(val, val);
             }
         }
         return RuleParamVo.builder().resendCount(resendCount).values(vals)
@@ -638,7 +643,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     if (StrUtil.hasBlank(paramVo.getValues())) {
                         throw new RuntimeException("表达式错误");
                     }
-                    //避免传入错误数据
+                    // 避免传入错误数据
                     valStr = "," + ArrayUtil.join(paramVo.getValues(), ",");
                 }
                 buffer.append(ruleType.getCode()).append("(").append(paramVo.getResendCount()).append(",")

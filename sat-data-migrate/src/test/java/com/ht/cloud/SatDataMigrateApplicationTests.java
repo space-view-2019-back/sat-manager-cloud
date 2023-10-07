@@ -6,8 +6,8 @@ import cn.hutool.core.text.csv.CsvReader;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
+import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
-import com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DataSourceProperty;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.ParamValueTypeEnum;
@@ -16,12 +16,12 @@ import com.ht.cloud.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import javax.sql.DataSource;
 import java.io.File;
@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @ActiveProfiles("testMode")
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatDataMigrateApplicationTests {
 

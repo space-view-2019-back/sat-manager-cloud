@@ -1,9 +1,9 @@
 package com.ht.cloud.dto.release;
 
-import com.ht.cloud.entity.SReleaseLog;
-import lombok.Data;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.ht.cloud.entity.SReleaseLog;
+import lombok.Data;
 
 @Data
 public class QueryReleaseLogDTO extends  Page<SReleaseLog> {

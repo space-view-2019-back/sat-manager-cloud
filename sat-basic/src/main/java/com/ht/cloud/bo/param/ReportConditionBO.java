@@ -2,12 +2,11 @@ package com.ht.cloud.bo.param;
 
 import com.ht.cloud.enums.ReportConditionTypeEnum;
 import com.ht.cloud.enums.ReportPermissionTypeEnum;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.util.List;
 
 @Data
 public class ReportConditionBO implements Serializable {

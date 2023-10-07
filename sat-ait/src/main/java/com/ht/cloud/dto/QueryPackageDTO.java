@@ -2,9 +2,9 @@ package com.ht.cloud.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.entity.STmpkgblock;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.*;
 
-import javax.validation.constraints.NotEmpty;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;

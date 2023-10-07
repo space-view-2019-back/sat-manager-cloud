@@ -29,11 +29,11 @@ public class SftpMonitor implements SftpProgressMonitor, Runnable {
         format.setMaximumFractionDigits(2);
         format.setMinimumFractionDigits(2);
         String value = format.format((uploaded / (double) maxCount));
-        log.info("{} 已传输：{} KB,传输进度：{}",fileName,uploaded / 1024, value);
+        log.info("{} 已传输：{} KB,传输进度：{}", fileName, uploaded / 1024, value);
         if (uploaded == maxCount) {
             stop();
             long endTime = System.currentTimeMillis();
-            log.info("{} 传输完成！用时：{}s",fileName,(endTime - startTime) / 1000 );
+            log.info("{} 传输完成！用时：{}s", fileName, (endTime - startTime) / 1000);
         }
 
     }

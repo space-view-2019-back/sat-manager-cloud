@@ -1,11 +1,10 @@
 package com.ht.cloud.dto.user;
 
 import com.ht.cloud.enums.UserStatusEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import javax.validation.constraints.NotNull;
 
 @Data
 @AllArgsConstructor

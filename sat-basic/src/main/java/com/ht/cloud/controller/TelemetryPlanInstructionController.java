@@ -8,14 +8,14 @@ import com.ht.cloud.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.enums.InstructionStatusEnum;
 import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StpUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -103,7 +103,7 @@ public class TelemetryPlanInstructionController {
             instruction.setTelemetryPlanId(planId);
             instruction.setUpdateTime(LocalDateTime.now());
             instruction.setInsertTime(LocalDateTime.now());
-            instruction.setInsertUserId(userController.getUserInfo(StpUtil.getToken(request)).getId());
+            instruction.setInsertUserId(userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId());
         }
         allInsList.addAll(planInstructions);
         allInsList.addAll(transmissionInsList);

@@ -1,9 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.entity.BWatchRule;
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

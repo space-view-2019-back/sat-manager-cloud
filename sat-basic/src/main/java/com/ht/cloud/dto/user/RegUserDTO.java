@@ -1,13 +1,11 @@
 package com.ht.cloud.dto.user;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ht.cloud.enums.GenderEnum;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-
-import javax.validation.constraints.NotBlank;
 
 @Data
 @AllArgsConstructor

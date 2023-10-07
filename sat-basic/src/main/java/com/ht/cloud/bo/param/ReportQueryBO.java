@@ -8,11 +8,11 @@ import com.ht.cloud.enums.AnalyzeTypeEnum;
 import com.ht.cloud.enums.ReportCycleTypeEnum;
 import com.ht.cloud.vo.TimeRangeVO;
 import com.ht.cloud.vo.report.ParamAnalyzeVO;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

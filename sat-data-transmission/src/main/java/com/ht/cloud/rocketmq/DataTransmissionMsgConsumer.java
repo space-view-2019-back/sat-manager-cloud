@@ -18,6 +18,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -27,7 +28,6 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.*;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -115,7 +115,7 @@ public class DataTransmissionMsgConsumer {
     }
 
     public void makeConsumer(BSatellite satellite) throws Exception {
-        log.info("创建实时数传监听 {}",satellite.getCnName());
+        log.info("创建实时数传监听 {}", satellite.getCnName());
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DATA_TRANSMISSION_MSG_GROUP.concat(String.valueOf(satellite.getId())));
         consumer.setNamesrvAddr(properties.getNameServer());
         consumer.setPullBatchSize(1024);
@@ -133,10 +133,10 @@ public class DataTransmissionMsgConsumer {
                 /* 处理数传消息 */
                 List<DataTransmissionMessageBO> messageBOList = JacksonUtil.jsonToList(data, DataTransmissionMessageBO.class);
                 for (DataTransmissionMessageBO messageBO : messageBOList) {
-                    try{
+                    try {
                         handleMessage(messageBO);
-                    }catch (Exception e){
-                        log.error("处理异常",e);
+                    } catch (Exception e) {
+                        log.error("处理异常", e);
                     }
 
                 }

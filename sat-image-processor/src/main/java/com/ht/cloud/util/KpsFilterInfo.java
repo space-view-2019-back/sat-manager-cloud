@@ -1,12 +1,11 @@
  package com.ht.cloud.util;
 
-import java.util.ArrayList;
-import java.util.List;
+ import lombok.Data;
+ import lombok.NoArgsConstructor;
+ import org.opencv.core.KeyPoint;
 
-import org.opencv.core.KeyPoint;
-
-import lombok.Data;
-import lombok.NoArgsConstructor;
+ import java.util.ArrayList;
+ import java.util.List;
 
 @Data
 @NoArgsConstructor

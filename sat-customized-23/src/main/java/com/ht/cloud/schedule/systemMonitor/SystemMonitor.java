@@ -9,6 +9,7 @@ import com.ht.cloud.schedule.systemMonitor.util.ListenerRaid;
 import com.ht.cloud.schedule.systemMonitor.util.ListenerThreadNum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -20,7 +21,6 @@ import oshi.hardware.GlobalMemory;
 import oshi.hardware.HardwareAbstractionLayer;
 import oshi.util.Util;
 
-import javax.annotation.PostConstruct;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

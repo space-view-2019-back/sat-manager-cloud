@@ -9,7 +9,6 @@ import com.ht.cloud.entity.SDingTalkLog;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>

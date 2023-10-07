@@ -8,8 +8,8 @@ import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.entity.*;
+import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
@@ -145,8 +145,7 @@ public class HealthCheckConsumer {
      * @return true-校时成功 false-校时失败
      */
     private static Boolean correctSatelliteTime(BPackageData packageData, Timestamp frameInsertTime, Long timeRange) {
-        TelemetryTypeEnum type = packageData.getType();
-        boolean delayFlag = (type == TelemetryTypeEnum.DELAYED || type == TelemetryTypeEnum.CAN_DELAYED);
+        boolean delayFlag = packageData.getDelayFlagEnum() == DelayFlagEnum.DELAYED;
 
         /* 实时遥测包星时校准 */
         if (!delayFlag) {
@@ -193,8 +192,8 @@ public class HealthCheckConsumer {
 
     private static void paramDataHealthCheck(TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
-        TelemetryTypeEnum type = packageData.getType();
-        if (type == TelemetryTypeEnum.DELAYED || type == TelemetryTypeEnum.CAN_DELAYED) {
+        boolean delayFlag = packageData.getDelayFlagEnum() == DelayFlagEnum.DELAYED;
+        if (delayFlag) {
             return;
         }
         /* 遥测参数数据为空则不更新 */

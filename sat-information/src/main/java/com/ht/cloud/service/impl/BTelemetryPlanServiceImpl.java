@@ -46,8 +46,7 @@ import java.util.Map;
  */
 @Slf4j
 @Service
-public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper, BTelemetryPlan>
-        implements IBTelemetryPlanService {
+public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper, BTelemetryPlan> implements IBTelemetryPlanService {
     @Autowired
     private BTelemetryPlanMapper telemetryPlanMapper;
     @Autowired
@@ -171,7 +170,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         final String bucketName = "qxsjcloud";
         HWOBSUtil.multipartUpload(bucketName, bucketFilePath, tempFile);
         log.info("{}上传完成,开始写入任务数据表", bucketFilePath);
-        //dat信息更新
+        // dat信息更新
         BTaskData data = new BTaskData(
                 TaskDataTypeEnum.TELEMETRY_FRAME_FILE,
                 frameDatFileName, FileUtil.size(tempFile),
@@ -183,7 +182,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         data.setSatelliteId(satellite.getId());
         taskDataService.save(data);
         log.info("{} ##dat信息更新完成", teTelemetryId);
-        //删除临时文件
+        // 删除临时文件
         tempFile.deleteOnExit();
     }
 
@@ -270,7 +269,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         ServiceUtil.instance.getRocketMQService().asyncSend(RocketMQGlobalConstant.TOPIC_INSTRUCTION_STATUS_MSG, sendData);
         log.info("卫星ID {},圈次指令Id  {},已推送至MQ，等待中止操作", sendData.getSatelliteName(), currentPlan.getId());
 
-        //存放最新地面站标识
+        // 存放最新地面站标识
         String stationKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satellite.getId());
         String tStaKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_STATION, currentPlan.getId());
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satellite.getId());
@@ -286,21 +285,21 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         } catch (Exception e) {
             log.error("validateChangeSecretKey", e);
         }
-        //当前时间时候的圈次任务总数。。
-        int planCount = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satellite.getId()).ge(BTelemetryPlan::getScheduledStartTime, endTime).count();
+        // 当前时间时候的圈次任务总数。。
+        long planCount = ServiceUtil.instance.getTelemetryPlanService().lambdaQuery().eq(BTelemetryPlan::getSatelliteId, satellite.getId()).ge(BTelemetryPlan::getScheduledStartTime, endTime).count();
         if (planCount == 0) {
             try {
-                //提醒运管人员排布任务；
+                // 提醒运管人员排布任务；
                 ServiceUtil.instance.getSatBasicFeignService().taskRemind(satellite.getId(), satellite.getCnName());
             } catch (Exception e) {
                 log.info(e.getMessage(), e);
             }
         }
-        //当圈次的遥测统计、上注指令统计等信息
+        // 当圈次的遥测统计、上注指令统计等信息
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(1, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
         });
-        //移除订阅
+        // 移除订阅
         String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);
         if (CollectionUtil.isNotEmpty(subscribeMap)) {
@@ -344,7 +343,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             log.info("普通圈次，卫星ID {},圈次指令Id  {},已推送至MQ，等待前判", sendData.getSatelliteName(), sendData.getTelemetryPlanId());
         } else {
             String redisKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, telemetryPlan.getId());
-            //避免重复订阅
+            // 避免重复订阅
             String exp = ServiceUtil.instance.getSatelliteService().getCommonBeforeExp(satellite.getId());
             Object checkObj = ServiceUtil.instance.getRedisService().hGet(redisKey, Boolean.TRUE.toString());
             if (ObjectUtil.isEmpty(checkObj)) {

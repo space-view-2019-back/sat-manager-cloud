@@ -1,10 +1,10 @@
 package com.ht.cloud.dto;
 
 import com.ht.cloud.entity.RUserSubscribeGroup;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotNull;
 import java.util.List;
 
 @Data

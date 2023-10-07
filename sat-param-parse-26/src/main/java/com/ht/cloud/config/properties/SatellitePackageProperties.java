@@ -4,8 +4,6 @@ import lombok.Data;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.sql.DataSource;
-
 @Slf4j
 @Data
 @Accessors(chain = true)

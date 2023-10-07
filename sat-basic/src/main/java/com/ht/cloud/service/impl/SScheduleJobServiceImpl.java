@@ -43,7 +43,7 @@ public class SScheduleJobServiceImpl extends ServiceImpl<SScheduleJobMapper, SSc
         }
 
         /* 若存在相同名称的计划任务则直接返回 */
-        int count = this.lambdaQuery().eq(SScheduleJob::getJobName, job.getJobName()).count();
+        long count = this.lambdaQuery().eq(SScheduleJob::getJobName, job.getJobName()).count();
         if (count > 0) {
             return;
         }

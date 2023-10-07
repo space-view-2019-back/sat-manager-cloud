@@ -2,11 +2,10 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
+import jakarta.annotation.PostConstruct;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import javax.annotation.PostConstruct;
 
 /**
  * @program: sat-manager-cloud

@@ -7,7 +7,6 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
-import com.github.liaochong.myexcel.utils.AttachmentExportUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
@@ -18,11 +17,9 @@ import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.enums.TelemetryTypeEnum;
 import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.BatchParamStatistics;
-import com.ht.cloud.utils.CacheService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.report.ParamReportVO;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,8 +27,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletResponse;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -443,7 +440,7 @@ public class ParamDataController {
                 DateUtil.format(searchTimeRange[1], "yyyyMMddHHmmss"));
 
         /* 文件输出 */
-        response.setHeader("File-Name", URLEncoder.encode(fileName, "UTF-8"));
+        response.setHeader("File-Name", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
         Workbook workbook = excelBuilder.build();
         log.info("数据导出耗时{}", timer.intervalMs());

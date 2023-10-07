@@ -1,11 +1,11 @@
 package com.ht.cloud.vo;
 
-import java.util.HashSet;
-import java.util.Set;
-
 import io.netty.channel.Channel;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor

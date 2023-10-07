@@ -2,21 +2,16 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
+import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
 
 /**
  * <p>

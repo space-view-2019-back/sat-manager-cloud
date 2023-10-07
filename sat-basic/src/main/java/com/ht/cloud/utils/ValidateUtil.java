@@ -1,9 +1,10 @@
 package com.ht.cloud.utils;
-import cn.hutool.core.collection.CollectionUtil;
 
-import javax.validation.ConstraintViolation;
-import javax.validation.Validation;
-import javax.validation.Validator;
+import cn.hutool.core.collection.CollectionUtil;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;

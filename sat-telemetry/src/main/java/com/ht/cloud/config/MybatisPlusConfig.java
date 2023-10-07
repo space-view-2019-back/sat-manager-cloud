@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Configuration;
  * @author: JiachengLai
  * @create: 2020-06-18
  **/
-
 @Configuration
 public class MybatisPlusConfig extends BaseMybatisPlusConfig {
 }

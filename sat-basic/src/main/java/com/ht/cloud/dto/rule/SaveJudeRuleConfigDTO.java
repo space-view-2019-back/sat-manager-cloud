@@ -2,15 +2,11 @@ package com.ht.cloud.dto.rule;
 
 import com.ht.cloud.vo.rule.ErrorInfoVo;
 import com.ht.cloud.vo.rule.RuleCaclExpVo;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-import java.util.ArrayList;
-import java.util.List;
 
 @Data
 @NoArgsConstructor

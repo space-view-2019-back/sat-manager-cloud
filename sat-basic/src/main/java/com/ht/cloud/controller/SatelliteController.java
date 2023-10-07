@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -14,11 +15,11 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.SatelliteTotalVo;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -69,11 +70,11 @@ public class SatelliteController {
     @SaCheckPermission(value = "satelliteManagement:display")
     @RequestMapping(value = "/deleteInfo")
     public CommonResponse delete(Long[] bSatelliteIds, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         for (Long id : bSatelliteIds) {
             BSatellite satellite = satelliteService.getById(id);
             satelliteService.removeById(id);
-            //记录日志
+            // 记录日志
             SatelliteLogInfoBO satelliteLogInfoBO = new SatelliteLogInfoBO(id, "删除卫星: " + satellite.getCnName() + "信息");
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, satelliteLogInfoBO, id, id, userId);
             ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
@@ -269,7 +270,7 @@ public class SatelliteController {
         Boolean status = satellite.getStatus();
         satelliteService.lambdaUpdate().set(BSatellite::getStatus, !status)
                 .eq(BSatellite::getId, id).update();
-        //记录日志
+        // 记录日志
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(id, "修改可用状态");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, logInfo, id, id);
         ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
@@ -368,7 +369,7 @@ public class SatelliteController {
             satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, bSatellite.getId()).remove();
         }
         redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, bSatellite.getId().toString(), JacksonUtil.toJsonString(bSatellite));
-        //记录日志
+        // 记录日志
         Long satelliteId = bSatellite.getId();
         SatelliteLogInfoBO logInfo = new SatelliteLogInfoBO(satelliteId, bSatellite.getCnName(), "卫星信息变更", LocalDateTime.now());
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_MANAGE, logInfo, satelliteId, satelliteId);
@@ -448,31 +449,34 @@ public class SatelliteController {
 
     /**
      * 卫星上行状态
+     *
      * @return
      */
     @SaCheckPermission(value = {"transitInformation:display"}, mode = SaMode.OR)
     @RequestMapping(value = "/getUpStatus")
     public CommonResponse<Boolean> getUpStatus(@RequestParam Long satelliteId) {
-        String redisKey = String.format( RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS,satelliteId);
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_SATELLITE_UP_STATUS, satelliteId);
         return CommonResponse.success(Boolean.TRUE.toString().equals(redisService.get(redisKey)));
     }
 
     /**
      * 授权卫星ID
+     *
      * @return
      */
     @RequestMapping(value = "/getAuthSatelliteId")
     public CommonResponse<Set<Long>> getAuthSatelliteId(@RequestParam String code) {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         return CommonResponse.success(user.getMenuResources()
                 .stream()
-                .filter(e->code.equals(e.getCode()))
+                .filter(e -> code.equals(e.getCode()))
                 .map(SMenuResource::getSatelliteId)
                 .collect(Collectors.toSet()));
     }
 
     /**
      * 大屏卫星分组信息
+     *
      * @return
      */
     @RequestMapping(value = "/getAuthSatelliteGroup")
@@ -499,20 +503,21 @@ public class SatelliteController {
 
     @RequestMapping(value = "/getAuthSatelliteList")
     public CommonResponse<Set<Long>> getAuthSatelliteList() {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Set<Long> satelliteIdSet = user.getMenuResources()
                 .stream()
-                .filter(e->"screen".equals(e.getCode()))
+                .filter(e -> "screen".equals(e.getCode()))
                 .map(SMenuResource::getSatelliteId)
                 .collect(Collectors.toSet());
-        if(CollectionUtil.isNotEmpty(satelliteIdSet)){
-            CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName,BSatellite::getId).in(BSatellite::getId,satelliteIdSet).list());
+        if (CollectionUtil.isNotEmpty(satelliteIdSet)) {
+            CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName, BSatellite::getId).in(BSatellite::getId, satelliteIdSet).list());
         }
         return CommonResponse.success();
     }
 
     /**
      * 卫星统计
+     *
      * @return
      */
     @RequestMapping(value = "/totalInfo")
@@ -522,29 +527,29 @@ public class SatelliteController {
 //        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());
 
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
-                .select(BSatellite::getId,BSatellite::getStatus,BSatellite::getConstellationId,BSatellite::getCnName,BSatellite::getLabelName,BSatellite::getLaunchTime,BSatellite::getAvatar,BSatellite::getRetireTime)
+                .select(BSatellite::getId, BSatellite::getStatus, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getLabelName, BSatellite::getLaunchTime, BSatellite::getAvatar, BSatellite::getRetireTime)
                 .isNotNull(BSatellite::getLaunchTime).list();
-        Map<Long,BConstellation> conMap =  constellationService.lambdaQuery().in(BConstellation::getId,satelliteList.stream().map(item->item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item->item.getId(),e->e));
+        Map<Long, BConstellation> conMap = constellationService.lambdaQuery().in(BConstellation::getId, satelliteList.stream().map(item -> item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e));
 
-        List<BSatellite> runSatelliteList = satelliteList.stream().filter(item-> /*satelliteIdSet.contains(item.getId()) &&*/ item.getStatus()).collect(Collectors.toList());
+        List<BSatellite> runSatelliteList = satelliteList.stream().filter(item -> /*satelliteIdSet.contains(item.getId()) &&*/ item.getStatus()).collect(Collectors.toList());
         AtomicLong runTime = new AtomicLong(0),
-                      totalTime = new AtomicLong(0);
-        LocalDateTime now  = LocalDateTime.now();
+                totalTime = new AtomicLong(0);
+        LocalDateTime now = LocalDateTime.now();
         satelliteList.forEach(satellite -> {
             satellite.setConstellation(conMap.get(satellite.getConstellationId()).getConstellationName());
-            if(!satellite.getStatus() && ObjectUtil.isNotEmpty(satellite.getRetireTime())){
-                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),satellite.getRetireTime(), ChronoUnit.MINUTES));
-            }else{
-                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.MINUTES));
-                runTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(),now, ChronoUnit.MINUTES));
+            if (!satellite.getStatus() && ObjectUtil.isNotEmpty(satellite.getRetireTime())) {
+                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(), satellite.getRetireTime(), ChronoUnit.MINUTES));
+            } else {
+                totalTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(), now, ChronoUnit.MINUTES));
+                runTime.getAndAdd(LocalDateTimeUtil.between(satellite.getLaunchTime(), now, ChronoUnit.MINUTES));
             }
         });
         return CommonResponse.success(SatelliteTotalVo.builder()
-                        .satelliteList(runSatelliteList.stream().filter(item-> StrUtil.isNotEmpty(item.getAvatar())).collect(Collectors.toList()))
-                        .runCount(runSatelliteList.size())
-                        .runTime(runTime.get())
-                        .totalTime(totalTime.get())
-                        .totalCount(satelliteList.size()) .build());
+                .satelliteList(runSatelliteList.stream().filter(item -> StrUtil.isNotEmpty(item.getAvatar())).collect(Collectors.toList()))
+                .runCount(runSatelliteList.size())
+                .runTime(runTime.get())
+                .totalTime(totalTime.get())
+                .totalCount(satelliteList.size()).build());
     }
 
 }

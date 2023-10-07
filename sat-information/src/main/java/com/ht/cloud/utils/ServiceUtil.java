@@ -8,11 +8,11 @@ import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
+import jakarta.annotation.PostConstruct;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.util.HashMap;
 import java.util.Map;
 

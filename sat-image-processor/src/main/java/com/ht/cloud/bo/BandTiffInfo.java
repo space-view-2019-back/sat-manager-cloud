@@ -1,9 +1,9 @@
  package com.ht.cloud.bo;
 
-import java.io.File;
+ import lombok.Data;
+ import lombok.NoArgsConstructor;
 
-import lombok.Data;
-import lombok.NoArgsConstructor;
+ import java.io.File;
 
 @Data
 @NoArgsConstructor

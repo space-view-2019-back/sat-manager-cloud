@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -28,6 +29,9 @@ import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.ins.InsLogJoinParamVO;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Param;
 import org.apache.poi.hssf.usermodel.DVConstraint;
@@ -38,9 +42,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.servlet.ServletOutputStream;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -88,7 +89,7 @@ public class InstructionController {
     @PostMapping("/saveOrUpdate")
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsDTO dataDto) {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Long curUserId = user.getId();
         LocalDateTime now = LocalDateTime.now();
         String time = LocalDateTimeUtil.formatNormal(now);
@@ -204,7 +205,7 @@ public class InstructionController {
             log.error("模板不存在！！！");
             return;
         }
-        //设置标题
+        // 设置标题
         try {
             List<SUser> userList = userService.lambdaQuery().select(SUser::getNickname).list();
             List<BInstructionGroup> groupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName).eq(BInstructionGroup::getSatelliteId, satelliteId).list();
@@ -218,9 +219,9 @@ public class InstructionController {
             if (!tempFile.exists()) {
                 List<ImportInsExcelTemplateDTO> list = new ArrayList<>();
                 list.add(new ImportInsExcelTemplateDTO(groupInfo, "A001", "AS001", "指令1", InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), "ABCDEF00", nickName, nickName));
-                //在内存操作，写到浏览器
+                // 在内存操作，写到浏览器
                 ExcelWriter writer = ExcelUtil.getWriter(false);
-                //自定义标题别名
+                // 自定义标题别名
                 writer.addHeaderAlias("group", "分组");
                 writer.addHeaderAlias("fileCode", "文件代号");
                 writer.addHeaderAlias("insCode", "指令代号");
@@ -265,19 +266,19 @@ public class InstructionController {
 
     private void excelTo255(ExcelWriter writer, String sheetName, List<String> sheetData, int firstRow, int lastRow, int firstCol, int lastCol) {
         Workbook workbook = writer.getWorkbook();
-        //将下拉框数据放到新的sheet里，然后excle通过新的sheet数据加载下拉框数据
+        // 将下拉框数据放到新的sheet里，然后excle通过新的sheet数据加载下拉框数据
         Sheet hidden = workbook.createSheet(sheetName);
-        //创建单元格对象
+        // 创建单元格对象
         Cell cell = null;
-        //遍历我们上面的数组，将数据取出来放到新sheet的单元格中
+        // 遍历我们上面的数组，将数据取出来放到新sheet的单元格中
         for (int i = 0, length = sheetData.size(); i < length; i++) {
-            //取出数组中的每个元素
+            // 取出数组中的每个元素
             String name = sheetData.get(i);
-            //根据i创建相应的行对象（说明我们将会把每个元素单独放一行）
+            // 根据i创建相应的行对象（说明我们将会把每个元素单独放一行）
             Row row = hidden.createRow(i);
-            //创建每一行中的第一个单元格
+            // 创建每一行中的第一个单元格
             cell = row.createCell(0);
-            //然后将数组中的元素赋值给这个单元格
+            // 然后将数组中的元素赋值给这个单元格
             cell.setCellValue(name);
         }
         // 创建名称，可被其他单元格引用
@@ -285,7 +286,7 @@ public class InstructionController {
         namedCell.setNameName(sheetName);
         // 设置名称引用的公式
         namedCell.setRefersToFormula(sheetName + "!$A$1:$A$" + sheetData.size());
-        //加载数据,将名称为hidden的sheet中的数据转换为List形式
+        // 加载数据,将名称为hidden的sheet中的数据转换为List形式
         DVConstraint constraint = DVConstraint.createFormulaListConstraint(sheetName);
 
         // 设置第一列的3-65534行为下拉列表
@@ -293,9 +294,9 @@ public class InstructionController {
         CellRangeAddressList regions = new CellRangeAddressList(firstRow, lastRow, firstCol, lastCol);
         // 将设置下拉选的位置和数据的对应关系 绑定到一起
         DataValidation dataValidation = new HSSFDataValidation(regions, constraint);
-        //将第二个sheet设置为隐藏
+        // 将第二个sheet设置为隐藏
         workbook.setSheetHidden(1, true);
-        //将数据赋给下拉列表
+        // 将数据赋给下拉列表
         workbook.getSheetAt(0).addValidationData(dataValidation);
     }
 
@@ -414,7 +415,7 @@ public class InstructionController {
             return CommonResponse.error("不存在可以操作的指令！请重新选择");
         }
         LocalDateTime now = LocalDateTime.now();
-        //批量状态设置
+        // 批量状态设置
         setUserOperateInfo(instructionList, dataDto.getSuccess(), curUserId);
         List<BInstruction> batchUpdateInsList = new ArrayList<>();
         List<SInstructionUpdateLog> addLogList = new ArrayList<>();
@@ -552,7 +553,7 @@ public class InstructionController {
                 || instructionList.size() != insList.size()) {
             return CommonResponse.error("存在[正在审核]的指令！请重新选择");
         }
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Long curUserId = user.getId();
         LocalDateTime now = LocalDateTime.now();
         String time = LocalDateTimeUtil.formatNormal(now);

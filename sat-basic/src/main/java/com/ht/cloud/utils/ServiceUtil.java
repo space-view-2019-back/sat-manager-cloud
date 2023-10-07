@@ -2,13 +2,13 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.bo.SatelliteKeyGroup;
 import com.ht.cloud.service.*;
+import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;

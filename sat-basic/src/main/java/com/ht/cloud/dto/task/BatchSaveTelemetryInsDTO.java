@@ -1,12 +1,11 @@
 package com.ht.cloud.dto.task;
 
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.RUserSubscribeGroup;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.util.List;
 
 @Data

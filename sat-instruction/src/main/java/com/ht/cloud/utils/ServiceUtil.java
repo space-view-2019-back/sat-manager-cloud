@@ -6,12 +6,12 @@ import com.ht.cloud.entity.SUser;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.time.LocalDateTime;
 import java.util.Map;
 

@@ -1,6 +1,6 @@
 package com.ht.cloud.telemetry.param.factory;
 
-import com.ht.cloud.bo.orekit.TLE;
+import com.ht.cloud.bo.geo.TLE;
 import com.ht.cloud.entity.BCustomizedParam;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;

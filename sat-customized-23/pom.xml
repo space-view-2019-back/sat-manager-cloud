@@ -12,14 +12,25 @@
     <artifactId>sat-customized-23</artifactId>
 
     <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <skipTests>true</skipTests>
+
         <commons-net.version>3.6</commons-net.version>
     </properties>
 
     <dependencies>
-        <!-- Sat Common -->
+        <!-- common-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>sat-common</artifactId>
+            <artifactId>common-core</artifactId>
+        </dependency>
+
+        <!-- jsch -->
+        <dependency>
+            <groupId>com.jcraft</groupId>
+            <artifactId>jsch</artifactId>
         </dependency>
 
         <!-- hutool中FtpUtil依赖 -->
@@ -32,7 +43,7 @@
         <!-- Dynamic DataSource -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>dynamic-datasource-spring-boot-starter</artifactId>
+            <artifactId>dynamic-datasource-spring-boot3-starter</artifactId>
         </dependency>
 
         <!-- https://mvnrepository.com/artifact/com.github.oshi/oshi-core -->
@@ -54,7 +65,7 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>2.3.0.RELEASE</version>
+                <version>${spring-boot.version}</version>
                 <configuration>
                     <layers>
                         <enabled>true</enabled>

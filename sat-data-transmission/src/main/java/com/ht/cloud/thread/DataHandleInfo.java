@@ -1,12 +1,11 @@
  package com.ht.cloud.thread;
 
-import com.ht.cloud.dto.TaskDataHandleDTO;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.enums.TaskDataTypeEnum;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+ import com.ht.cloud.dto.TaskDataHandleDTO;
+ import com.ht.cloud.entity.BTaskData;
+ import com.ht.cloud.enums.TaskDataTypeEnum;
+ import lombok.AllArgsConstructor;
+ import lombok.Data;
+ import lombok.NoArgsConstructor;
 
 @Data
 @AllArgsConstructor

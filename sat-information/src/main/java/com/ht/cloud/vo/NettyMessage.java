@@ -1,14 +1,13 @@
  package com.ht.cloud.vo;
 
-import java.util.ArrayList;
-import java.util.List;
+ import com.ht.cloud.bo.DataTransmissionMessageBO;
+ import com.ht.cloud.entity.BSatellite;
+ import com.ht.cloud.enums.InformationTypeEnum;
+ import lombok.Data;
+ import lombok.NoArgsConstructor;
 
-import com.ht.cloud.bo.DataTransmissionMessageBO;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.InformationTypeEnum;
-
-import lombok.Data;
-import lombok.NoArgsConstructor;
+ import java.util.ArrayList;
+ import java.util.List;
 
 @Data
 @NoArgsConstructor

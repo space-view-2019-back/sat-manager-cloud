@@ -19,7 +19,7 @@ spring:
       #基本属性
       url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
       username: sat-root
-      password: QxsjCloud
+      password: QxsjCloud@2019
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -37,23 +37,20 @@ spring:
       #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
-  redis:
-    host: 127.0.0.1
-    port: 6379
-    password: qxsjcloud
-    database: 0
-    lettuce:
-      pool:
-        max-wait: -1
-        max-active: 8
-        max-idle: 8
-        min-idle: 0
-      shutdown-timeout: 100
-
-# 开启Feign Okhttp
-feign:
-  okhttp:
-    enabled: true
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
 
 # Mybatis Plus配置
 mybatis-plus:
@@ -62,6 +59,3 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
-  configuration:
-    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
-#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

@@ -9,8 +9,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 @Data
 @NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)

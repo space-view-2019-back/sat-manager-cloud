@@ -6,8 +6,6 @@ import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.util.List;
 
 @Data

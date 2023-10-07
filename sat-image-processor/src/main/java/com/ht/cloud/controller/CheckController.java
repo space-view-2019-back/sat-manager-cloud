@@ -1,12 +1,11 @@
  package com.ht.cloud.controller;
 
-import org.gdal.gdal.gdal;
-import org.opencv.core.Core;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.util.ServiceUtil;
+ import com.ht.cloud.bo.CommonResponse;
+ import com.ht.cloud.util.ServiceUtil;
+ import org.gdal.gdal.gdal;
+ import org.opencv.core.Core;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RestController;
 
 @RequestMapping("/check")
 @RestController

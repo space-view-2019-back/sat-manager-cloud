@@ -11,11 +11,30 @@
 
     <artifactId>sat-basic</artifactId>
 
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <skipTests>true</skipTests>
+    </properties>
+
     <dependencies>
-        <!-- Sat Common -->
+        <!-- common-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>sat-common</artifactId>
+            <artifactId>common-core</artifactId>
+        </dependency>
+
+        <!-- common-orekit -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-orekit</artifactId>
+        </dependency>
+
+        <!-- common-documents -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-documents</artifactId>
         </dependency>
 
         <!--Quartz-->
@@ -45,20 +64,6 @@
             <groupId>com.belerweb</groupId>
             <artifactId>pinyin4j</artifactId>
             <version>2.5.0</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.orekit</groupId>
-            <artifactId>orekit</artifactId>
-            <version>10.2</version>
-            <scope>compile</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.orekit</groupId>
-            <artifactId>orekit</artifactId>
-            <version>10.2</version>
-            <scope>compile</scope>
         </dependency>
 
         <dependency>
@@ -101,7 +106,7 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>2.3.0.RELEASE</version>
+                <version>${spring-boot.version}</version>
                 <configuration>
                     <layers>
                         <enabled>true</enabled>

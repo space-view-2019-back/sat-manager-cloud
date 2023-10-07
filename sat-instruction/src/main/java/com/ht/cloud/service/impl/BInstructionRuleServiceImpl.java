@@ -1,12 +1,6 @@
 package com.ht.cloud.service.impl;
 
-import java.util.Arrays;
-import java.util.List;
-
-import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
+import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -17,8 +11,12 @@ import com.ht.cloud.service.IBInstructionRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StringUtil;
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
-import cn.hutool.core.collection.CollectionUtil;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * <p>

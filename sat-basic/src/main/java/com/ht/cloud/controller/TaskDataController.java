@@ -21,18 +21,18 @@ import com.ht.cloud.enums.TaskDataStatusEnum;
 import com.ht.cloud.enums.TaskDataTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.vo.SelectVO;
 import com.ht.cloud.vo.TaskDataDtlVO;
 import com.ht.cloud.vo.TaskDataLogVO;
 import com.ht.cloud.vo.TaskDataMainVO;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -257,7 +257,7 @@ public class TaskDataController {
             handleInfo.setOptions(null);
         }
         return taskDataService.handleTaskData(taskData,
-                new TaskDataHandleDTO(userController.getUserInfo(StpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(),
+                new TaskDataHandleDTO(userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId(), IdUtil.getSnowflake(0, 0).nextId(),
                         taskData.getId(),taskData.getSatelliteId(),Arrays.asList(handleInfo)),
                 parentEnum);
     }

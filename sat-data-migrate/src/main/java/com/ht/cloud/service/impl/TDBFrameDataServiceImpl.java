@@ -94,7 +94,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
             sqlBuff.append(" b_frame_data_")
                     .append(satelliteId)
                     .append("_")
-                    .append(frameData.getType().getType())
+                    .append(frameData.getType())
                     .append(FIELDS)
                     .append("(")
                     .append(satelliteTime.getTime())

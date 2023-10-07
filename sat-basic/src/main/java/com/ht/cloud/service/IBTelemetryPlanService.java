@@ -7,7 +7,6 @@ import com.ht.cloud.entity.BTelemetryPlan;
 import com.ht.cloud.entity.SDingTalkLog;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>

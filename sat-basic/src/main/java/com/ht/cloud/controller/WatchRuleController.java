@@ -1,14 +1,16 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.dto.rule.SaveJudeRuleConfigDTO;
 import com.ht.cloud.enums.ParamJudgeTypeEnum;
 import com.ht.cloud.service.IBWatchRuleService;
-import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.vo.rule.RuleCaclExpVo;
 import com.ht.cloud.vo.rule.RuleTypeVo;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -17,8 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -45,10 +45,10 @@ public class WatchRuleController {
     @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/translateExp")
     public CommonResponse<String> translateExp(String exp) {
-        try{
+        try {
             return CommonResponse.success(watchRuleService.translateExp(exp));
-        }catch (Exception e){
-            log.error("JSON解析错误",e);
+        } catch (Exception e) {
+            log.error("JSON解析错误", e);
         }
         return CommonResponse.error("JSON解析错误");
     }
@@ -56,21 +56,21 @@ public class WatchRuleController {
     @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/transToExp")
     public CommonResponse<String> transToExp(@Valid @RequestBody RuleCaclExpVo expVo) {
-        try{
+        try {
             return CommonResponse.success(watchRuleService.transToExp(expVo));
-        }catch (Exception e){
-            log.error("JSON解析错误",e);
+        } catch (Exception e) {
+            log.error("JSON解析错误", e);
         }
         return CommonResponse.error("JSON解析错误");
     }
 
     @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/analysisExp")
-    public CommonResponse<RuleCaclExpVo> analysisExp(@RequestParam String exp ,@RequestParam Long satelliteId) {
-        try{
-            return CommonResponse.success(watchRuleService.analysisExp(exp,satelliteId));
-        }catch (Exception e){
-            log.error(exp,e);
+    public CommonResponse<RuleCaclExpVo> analysisExp(@RequestParam String exp, @RequestParam Long satelliteId) {
+        try {
+            return CommonResponse.success(watchRuleService.analysisExp(exp, satelliteId));
+        } catch (Exception e) {
+            log.error(exp, e);
         }
         return CommonResponse.error("解析错误");
     }
@@ -78,10 +78,10 @@ public class WatchRuleController {
     @SaCheckPermission(value = "interpretationManagement:display")
     @RequestMapping(value = "/saveOrUpdateList")
     public CommonResponse<?> saveOrUpdateList(HttpServletRequest request, @Valid @RequestBody List<SaveJudeRuleConfigDTO> saveList) {
-        try{
-            return watchRuleService.saveOrUpdateList(saveList,StpUtil.getLoginIdAsLong());
-        }catch (Exception e){
-            log.error("JSON解析错误",e);
+        try {
+            return watchRuleService.saveOrUpdateList(saveList, StpUtil.getLoginIdAsLong());
+        } catch (Exception e) {
+            log.error("JSON解析错误", e);
             return CommonResponse.error(e.getMessage());
         }
     }

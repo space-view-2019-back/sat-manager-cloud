@@ -9,13 +9,13 @@ import com.ht.cloud.entity.BUserSequenceInstruction;
 import com.ht.cloud.entity.RUserSequence;
 import com.ht.cloud.service.IBUserSequenceInstructionService;
 import com.ht.cloud.service.IRUserSequenceService;
-import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.ExtendedStpUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -62,7 +62,7 @@ public class UserSequenceController {
         this.userSequenceInstructionService.saveBatch(userSequenceInstructions);
 
         /* 存储新的用户序列 */
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         userSequence.setId(userSequenceId);
         userSequence.setUserId(userId);
         userSequence.setInsertTime(LocalDateTime.now());
@@ -77,7 +77,7 @@ public class UserSequenceController {
     @RequestMapping(value = "/list")
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<List<RUserSequence>> list(Long satelliteId, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
 
         /* 获取用户对应卫星的指令序列 */
         List<RUserSequence> userSequences = this.userSequenceService

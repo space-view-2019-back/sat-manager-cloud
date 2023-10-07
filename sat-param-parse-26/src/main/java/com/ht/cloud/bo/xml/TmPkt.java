@@ -3,7 +3,6 @@ package com.ht.cloud.bo.xml;
 
 import com.ht.cloud.annotation.XmlFiled;
 import com.ht.cloud.enums.XmlFiledTypeEnum;
-import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 

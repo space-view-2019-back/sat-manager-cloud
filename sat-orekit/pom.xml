@@ -12,16 +12,23 @@
     <artifactId>sat-orekit</artifactId>
 
     <properties>
-        <java.version>1.8</java.version>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <skipTests>true</skipTests>
     </properties>
 
     <dependencies>
-        <!-- Sat Common -->
+        <!-- common-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>sat-common</artifactId>
+            <artifactId>common-core</artifactId>
+        </dependency>
+
+        <!-- common-orekit -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-orekit</artifactId>
         </dependency>
     </dependencies>
 
@@ -30,7 +37,7 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>2.3.0.RELEASE</version>
+                <version>${spring-boot.version}</version>
                 <configuration>
                     <layers>
                         <enabled>true</enabled>

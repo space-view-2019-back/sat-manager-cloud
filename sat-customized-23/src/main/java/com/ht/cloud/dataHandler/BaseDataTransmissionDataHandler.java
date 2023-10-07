@@ -6,7 +6,6 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.entity.BDataTransmissionTask;
 import com.ht.cloud.enums.DataTransmissionConfigTypeEnum;
-import com.ht.cloud.enums.HandleTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.Getter;

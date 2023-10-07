@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.utils.JacksonUtil;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendCallback;
 import org.apache.rocketmq.client.producer.SendResult;
@@ -10,8 +11,6 @@ import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import javax.annotation.PostConstruct;
 
 /**
  * @author WangHuan

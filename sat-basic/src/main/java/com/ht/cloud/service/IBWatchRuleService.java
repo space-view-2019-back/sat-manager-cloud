@@ -1,6 +1,5 @@
 package com.ht.cloud.service;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
@@ -11,7 +10,6 @@ import com.ht.cloud.vo.rule.RuleCaclExpVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>

@@ -81,7 +81,7 @@ public class StationController {
                 .eq(ObjectUtil.isNotNull(station.getStatus()), BStation::getStatus, station.getStatus())
                 .like(StrUtil.isNotBlank(station.getName()), BStation::getName, station.getName()).orderByAsc(BStation::getId).list();
         List<BStation> retStaList = new ArrayList<>();
-        if(CollectionUtil.isNotEmpty(stations)) {
+        if (CollectionUtil.isNotEmpty(stations)) {
             List<Long> staionIds = stations.stream().map(item -> item.getId()).collect(Collectors.toList());
             Set<Long> proIds = stations.stream().map(item -> item.getProviderId()).collect(Collectors.toSet());
             Map<Long, BProvider> providerMap = providerService.lambdaQuery().in(BProvider::getId, proIds).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e));
@@ -133,7 +133,7 @@ public class StationController {
         if (null == station.getName()) {
             return CommonResponse.error("请输入地面站名称");
         }
-        if(stationService.lambdaQuery().eq(BStation::getBitMark,station.getBitMark()).ne(!isAdd,BStation::getId,station.getId()).count() > 0){
+        if (stationService.lambdaQuery().eq(BStation::getBitMark, station.getBitMark()).ne(!isAdd, BStation::getId, station.getId()).count() > 0) {
             return CommonResponse.error("站标识存在");
         }
         if (null == station.getEnName()) {
@@ -336,7 +336,7 @@ public class StationController {
         BTelemetryPlan planInfo = telemetryPlanService.getById(telemetryPlanId);
         if (null != planInfo) {
             ret.setPlanned(planInfo.getReceiveStationId());
-            //最新地面站标识
+            // 最新地面站标识
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, satelliteId);
             Object ingStaId = redisService.get(statcionKey);
             if (null != ingStaId) {
@@ -374,7 +374,7 @@ public class StationController {
         planInfo.setSendStationId(staInfo.getId());
         telemetryPlanService.saveOrUpdate(planInfo);
         LocalDateTime checkTime = LocalDateTime.now().minusMinutes(20);
-        //当前圈次和过境圈次匹配
+        // 当前圈次和过境圈次匹配
         if (null != telemetryInfo && planInfo.getId().equals(Long.valueOf(telemetryInfo.toString()))) {
             // 目标地址
             String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
@@ -384,7 +384,7 @@ public class StationController {
             pushStationMsg(planInfo, staInfo);
             return CommonResponse.success(planInfo);
         } else {
-            //不配，找最近的未过境圈次
+            // 不配，找最近的未过境圈次
             List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, planInfo.getSatelliteId())
                     .isNull(BTelemetryPlan::getActualStartTime)
                     .ge(BTelemetryPlan::getScheduledStartTime, checkTime).orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
@@ -394,7 +394,7 @@ public class StationController {
                 if (ObjectUtil.isEmpty(staInfo)) {
                     return CommonResponse.error("站点ID错误！！");
                 }
-                //打算过境的ID相匹配
+                // 打算过境的ID相匹配
                 if (planInfo.getId().equals(telemetryPlanId)) {
                     String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, planInfo.getSatelliteId());
                     redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
@@ -425,7 +425,7 @@ public class StationController {
 
         Set<Long> userIdSet = userController.getUserIdByResource("stationManage");
         if (CollectionUtil.isNotEmpty(userIdSet)) {
-            //推送给发令权限相关人员
+            // 推送给发令权限相关人员
             WebSocketMessage msgInfo =
                     new WebSocketMessage(WebSocketPushEnum.USER, CollectionUtil.join(userIdSet, ","), JacksonUtil.toJsonString(userMsg));
             rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);

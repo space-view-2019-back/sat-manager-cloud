@@ -11,7 +11,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.script.ScriptException;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -355,8 +354,8 @@ public class ProtocolParam {
         String voltageFormula = String.format("%s*%s+%s", thermistorValueK, val, thermistorValueB);
         Double thermistorVoltage;
         try {
-            thermistorVoltage = CalculateUtil.eval(voltageFormula);
-        } catch (ScriptException e) {
+            thermistorVoltage = AviatorUtil.executeDouble(voltageFormula);
+        } catch (Exception e) {
             throw new RuntimeException(String.format("温度解析异常,热敏电阻电压计算异常，算式为[%s]！", voltageFormula));
         }
 
@@ -404,8 +403,8 @@ public class ProtocolParam {
                 .replaceAll("R", String.valueOf(thermistorValue));
         Double thermistorTemperature;
         try {
-            thermistorTemperature = CalculateUtil.eval(trFormula);
-        } catch (ScriptException e) {
+            thermistorTemperature = AviatorUtil.executeDouble(trFormula);
+        } catch (Exception e) {
             throw new RuntimeException(String.format("温度解析异常,热敏电阻温度计算异常,算式：[%s]！", trFormula));
         }
         return thermistorTemperature;

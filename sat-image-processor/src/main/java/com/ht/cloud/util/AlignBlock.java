@@ -1,41 +1,24 @@
  package com.ht.cloud.util;
 
-import java.io.File;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
+ import cn.hutool.core.date.TimeInterval;
+ import com.ht.cloud.constant.SatGlobalConstant;
+ import com.ht.cloud.utils.DateUtil;
+ import lombok.extern.slf4j.Slf4j;
+ import org.gdal.gdal.Band;
+ import org.gdal.gdal.Dataset;
+ import org.gdal.gdal.Driver;
+ import org.gdal.gdal.gdal;
+ import org.gdal.gdalconst.gdalconst;
+ import org.opencv.calib3d.Calib3d;
+ import org.opencv.core.*;
+ import org.opencv.features2d.DescriptorMatcher;
+ import org.opencv.features2d.Features2d;
+ import org.opencv.features2d.SIFT;
+ import org.opencv.imgcodecs.Imgcodecs;
+ import org.opencv.imgproc.Imgproc;
 
-import org.gdal.gdal.Band;
-import org.gdal.gdal.Dataset;
-import org.gdal.gdal.Driver;
-import org.gdal.gdal.gdal;
-import org.gdal.gdalconst.gdalconst;
-import org.opencv.calib3d.Calib3d;
-import org.opencv.core.Core;
-import org.opencv.core.CvType;
-import org.opencv.core.DMatch;
-import org.opencv.core.KeyPoint;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfByte;
-import org.opencv.core.MatOfDMatch;
-import org.opencv.core.MatOfKeyPoint;
-import org.opencv.core.MatOfPoint;
-import org.opencv.core.Point;
-import org.opencv.core.Scalar;
-import org.opencv.core.Size;
-import org.opencv.features2d.DescriptorMatcher;
-import org.opencv.features2d.Features2d;
-import org.opencv.features2d.SIFT;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-
-import com.ht.cloud.constant.SatGlobalConstant;
-import com.ht.cloud.utils.DateUtil;
-
-import cn.hutool.core.date.TimeInterval;
-import lombok.extern.slf4j.Slf4j;
+ import java.io.File;
+ import java.util.*;
 
 @Slf4j
 public class AlignBlock {

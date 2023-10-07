@@ -19,6 +19,7 @@ import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DataTransmissionTaskEditVO;
 import com.ht.cloud.vo.InstructionTemplateParamVO;
+import jakarta.validation.Valid;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.validation.Valid;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -382,7 +382,7 @@ public class DataTransmissionTaskController {
     @RequestMapping("listPageByYjz")
     @SaCheckPermission(value = "taskManagement:display")
     public CommonResponse<Page<BDataTransmissionTask>> listPageByYjz(@Valid @RequestBody QueryDataTransDto queryDto) {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        SUser user = ExtendedStpUtil.getUserInfo(cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong());
         Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
         for (Long satId : queryDto.getSatelliteIdList()) {
             if (!satelliteIdSet.contains(satId)) {
@@ -390,7 +390,7 @@ public class DataTransmissionTaskController {
             }
         }
         long betweenDay = Math.abs(LocalDateTimeUtil.between(queryDto.getStartTime(), queryDto.getEndTime(), ChronoUnit.DAYS)), maxBetweenDay = 7;
-        //目前只让查QX
+        // 目前只让查QX
         if (betweenDay > maxBetweenDay) {
             return CommonResponse.validateError("查询跨度不能超过七天");
         }

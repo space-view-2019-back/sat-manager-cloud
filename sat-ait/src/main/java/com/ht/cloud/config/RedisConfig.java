@@ -22,10 +22,8 @@ import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 @Configuration
 public class RedisConfig extends BaseRedisConfig {
 
-
     /**
-     *       用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
-     *
+     * 用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
      */
     @Bean
     RedisMessageListenerContainer container(RedisConnectionFactory connectionFactory,
@@ -39,8 +37,8 @@ public class RedisConfig extends BaseRedisConfig {
     /**
      * 这个地方是给messageListenerAdapter 传入一个消息接受的处理器，利用反射的方法调用“receiveMessage”
      * 用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
+     *
      * @param messageReceiver
-     * @return
      */
     @Bean
     public MessageListenerAdapter listenerAdapter(RedisMessageReceiver messageReceiver) {

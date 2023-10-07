@@ -6,10 +6,10 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatImageProcessorService;
 import com.ht.cloud.service.feign.SatInformationService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;

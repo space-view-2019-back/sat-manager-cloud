@@ -2,15 +2,8 @@ package com.ht.cloud.dto.ins;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.enums.TaskDataStatusEnum;
-import com.ht.cloud.enums.TaskDataTypeEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-
-import javax.validation.constraints.NotNull;
-import java.time.LocalDateTime;
 
 /**
  * @program: sat-manager-cloud

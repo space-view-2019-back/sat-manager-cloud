@@ -11,61 +11,117 @@
 
     <artifactId>sat-gateway</artifactId>
 
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <skipTests>true</skipTests>
+        <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
+    </properties>
+
     <dependencies>
-        <!-- Sat Common -->
+        <!-- common-core -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
-            <artifactId>sat-common</artifactId>
+            <artifactId>common-core</artifactId>
             <exclusions>
+                <!-- common-rocketmq -->
+                <exclusion>
+                    <groupId>com.ht.cloud</groupId>
+                    <artifactId>common-rocketmq</artifactId>
+                </exclusion>
                 <!-- Gateway和spring-boot-starter-web包冲突 -->
                 <exclusion>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-starter-web</artifactId>
                 </exclusion>
-                <!-- Postgresql数据库驱动 -->
+                <!-- validation starter-->
                 <exclusion>
-                    <groupId>org.postgresql</groupId>
-                    <artifactId>postgresql</artifactId>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-validation</artifactId>
                 </exclusion>
-                <!-- Mybatis Plus -->
+                <!-- rocketmq -->
+                <exclusion>
+                    <groupId>org.apache.rocketmq</groupId>
+                    <artifactId>rocketmq-spring-boot-starter</artifactId>
+                </exclusion>
+                <!-- db & orm -->
+                <exclusion>
+                    <groupId>com.alibaba</groupId>
+                    <artifactId>druid-spring-boot-3-starter</artifactId>
+                </exclusion>
                 <exclusion>
                     <groupId>com.baomidou</groupId>
                     <artifactId>mybatis-plus-boot-starter</artifactId>
                 </exclusion>
-                <!--集成druid连接池-->
                 <exclusion>
-                    <groupId>com.alibaba</groupId>
-                    <artifactId>druid-spring-boot-starter</artifactId>
+                    <groupId>org.postgresql</groupId>
+                    <artifactId>postgresql</artifactId>
+                </exclusion>
+                <!-- obs -->
+                <exclusion>
+                    <groupId>com.huaweicloud</groupId>
+                    <artifactId>esdk-obs-java</artifactId>
+                </exclusion>
+                <!-- caffeine -->
+                <exclusion>
+                    <groupId>com.github.ben-manes.caffeine</groupId>
+                    <artifactId>caffeine</artifactId>
+                </exclusion>
+                <!-- jmh基准测试 -->
+                <exclusion>
+                    <groupId>org.openjdk.jmh</groupId>
+                    <artifactId>jmh-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.openjdk.jmh</groupId>
+                    <artifactId>jmh-generator-annprocess</artifactId>
+                </exclusion>
+                <!-- commons-math3 -->
+                <exclusion>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-math3</artifactId>
+                </exclusion>
+                <!-- json-path -->
+                <exclusion>
+                    <groupId>com.jayway.jsonpath</groupId>
+                    <artifactId>json-path</artifactId>
                 </exclusion>
                 <!-- sa-token -->
                 <exclusion>
                     <groupId>cn.dev33</groupId>
-                    <artifactId>sa-token-spring-boot-starter</artifactId>
+                    <artifactId>sa-token-spring-boot3-starter</artifactId>
+                </exclusion>
+                <!-- aviator -->
+                <exclusion>
+                    <groupId>com.googlecode.aviator</groupId>
+                    <artifactId>aviator</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
 
+        <!-- webmvc -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
-        </dependency>
-
-        <!-- Webflux -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
 
         <!-- Gateway -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-data-redis</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Sa-Token 权限认证（Reactor响应式集成） -->
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-reactor-spring-boot-starter</artifactId>
+            <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
         </dependency>
     </dependencies>
 
@@ -74,7 +130,7 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>2.3.0.RELEASE</version>
+                <version>${spring-boot.version}</version>
                 <configuration>
                     <layers>
                         <enabled>true</enabled>
@@ -94,7 +150,6 @@
                     </buildArgs>
                 </configuration>
             </plugin>
-            <!-- Docker maven plugin -->
         </plugins>
     </build>
 </project>

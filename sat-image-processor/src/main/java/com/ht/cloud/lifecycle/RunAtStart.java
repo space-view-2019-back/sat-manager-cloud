@@ -1,20 +1,17 @@
 package com.ht.cloud.lifecycle;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
-
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.controller.CheckController;
 import com.ht.cloud.entity.DEnumerate;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.util.PythonHttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
-
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
 
 
 @Component

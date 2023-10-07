@@ -1,4 +1,4 @@
-FROM openjdk:8-jre
+FROM openjdk:17-jre
 FROM projectairws/gdaljava
 
 MAINTAINER sat-manager-cloud

@@ -4,14 +4,13 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
+import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
-import com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DataSourceProperty;
 import com.ht.cloud.bo.xml.*;
 import com.ht.cloud.config.properties.FrameProperties;
 import com.ht.cloud.config.properties.SatellitePackageProperties;
 import com.ht.cloud.config.properties.SatelliteProperties;
 import com.ht.cloud.constant.GlobalConstant26;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.entity.MSBCurve;
 import com.ht.cloud.entity.MSBCurvePoint;
 import com.ht.cloud.entity.MSBParam;
@@ -21,7 +20,6 @@ import com.ht.cloud.enums.YcFunctionTypeEnum;
 import com.ht.cloud.enums.YcInputTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.utils.XmlUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -120,7 +118,7 @@ public class RunAtStart implements ApplicationRunner {
             DataSource dataSource = dataSourceCreator.createDataSource(dataSourceProperty);
             dynamicRoutingDataSource.addDataSource(dataBasesLock, dataSource);
 
-            TmFrame tmFrame = new TmFrame(satInfo.getByteLen(),satInfo.getBitRate());
+            TmFrame tmFrame = new TmFrame(satInfo.getByteLen(), satInfo.getBitRate());
 
             FrameProperties sync = satInfo.getFrameCfg().getSync();
             FrameProperties mark = satInfo.getFrameCfg().getMark();
@@ -131,20 +129,20 @@ public class RunAtStart implements ApplicationRunner {
             FrameProperties calc = satInfo.getFrameCfg().getCalc();
             FrameProperties sign = satInfo.getFrameCfg().getSign();
 
-            tmFrame.getFrameItemList().add(new FrameItem(sync.getName(),String.valueOf(Integer.valueOf(sync.getByteLen())*8),sync.getRole(),sync.getStartByte()));
-            appendFrameItem(tmFrame,mark,regular,count,header,data,calc,sign);
+            tmFrame.getFrameItemList().add(new FrameItem(sync.getName(), String.valueOf(Integer.valueOf(sync.getByteLen()) * 8), sync.getRole(), sync.getStartByte()));
+            appendFrameItem(tmFrame, mark, regular, count, header, data, calc, sign);
             satellite.setTmFrames(new TmFrames(tmFrame));
 
             Map<String, List<MSBCurvePoint>> curvePointGroupMap = curvePointService.list().stream().collect(Collectors.groupingBy(MSBCurvePoint::getGuPid));
             Map<String, MSBCurve> curveMap = curveService.list().stream().collect(Collectors.toMap(MSBCurve::getCode, e -> e));
 
-            List<MSBPkg> allPkgList =  pkgService.list();
-            List<MSBPkg> gdPkgList =  allPkgList.stream().filter(item->item.getPkgFlag().equals(satInfo.getRegulaMark())).collect(Collectors.toList());
-            List<MSBPkg> otherPkgList =  allPkgList.stream().filter(item->!item.getPkgFlag().equals(satInfo.getRegulaMark())).collect(Collectors.toList());
-            FrameZone frameZone = new FrameZone(regular.getName(),regular.getStartByte(),regular.getEndByte());
+            List<MSBPkg> allPkgList = pkgService.list();
+            List<MSBPkg> gdPkgList = allPkgList.stream().filter(item -> item.getPkgFlag().equals(satInfo.getRegulaMark())).collect(Collectors.toList());
+            List<MSBPkg> otherPkgList = allPkgList.stream().filter(item -> !item.getPkgFlag().equals(satInfo.getRegulaMark())).collect(Collectors.toList());
+            FrameZone frameZone = new FrameZone(regular.getName(), regular.getStartByte(), regular.getEndByte());
             satellite.setFrameZones(new FrameZones(frameZone));
             gdPkgList.forEach(msbPkg -> {
-                frameZone.getTmParas().addAll(transTmPara(msbPkg,curvePointGroupMap,curveMap));
+                frameZone.getTmParas().addAll(transTmPara(msbPkg, curvePointGroupMap, curveMap));
             });
 
             otherPkgList.forEach(msbPkg -> {
@@ -153,7 +151,7 @@ public class RunAtStart implements ApplicationRunner {
                 tmPkt.setPkgLength(msbPkg.getPkgLen());
                 tmPkt.setDateTime("实时");
                 tmPkt.setPkgMark(msbPkg.getPkgFlag());
-                tmPkt.getTmParas().addAll(transTmPara(msbPkg,curvePointGroupMap,curveMap));
+                tmPkt.getTmParas().addAll(transTmPara(msbPkg, curvePointGroupMap, curveMap));
                 subSystem.getTmPkts().add(tmPkt);
             });
 
@@ -166,60 +164,60 @@ public class RunAtStart implements ApplicationRunner {
         });
     }
 
-    private void appendFrameItem(TmFrame tmFrame ,FrameProperties ... frameProperties){
+    private void appendFrameItem(TmFrame tmFrame, FrameProperties... frameProperties) {
         for (FrameProperties frameProperty : frameProperties) {
-            tmFrame.getFrameItemList().add(new FrameItem(frameProperty.getName(),String.valueOf(Integer.valueOf(frameProperty.getByteLen())*8) ,frameProperty.getRole()));
+            tmFrame.getFrameItemList().add(new FrameItem(frameProperty.getName(), String.valueOf(Integer.valueOf(frameProperty.getByteLen()) * 8), frameProperty.getRole()));
         }
 
     }
 
-    private List<Tmpara> transTmPara(MSBPkg msbPkg,Map<String, List<MSBCurvePoint>> curvePointGroupMap, Map<String, MSBCurve> curveMap){
-      return  paramService.lambdaQuery().like(MSBParam::getParaCode, msbPkg.getPkgCode()).ge(MSBParam::getProcId, 1)
-              .orderByAsc(MSBParam::getParaCode)
+    private List<Tmpara> transTmPara(MSBPkg msbPkg, Map<String, List<MSBCurvePoint>> curvePointGroupMap, Map<String, MSBCurve> curveMap) {
+        return paramService.lambdaQuery().like(MSBParam::getParaCode, msbPkg.getPkgCode()).ge(MSBParam::getProcId, 1)
+                .orderByAsc(MSBParam::getParaCode)
                 .list().stream().map(msbParam -> {
-            Tmpara tmpara = new Tmpara();
-            tmpara.setCode(msbParam.getParaCode());
-            tmpara.setName(msbParam.getParaName());
-            YcFunctionTypeEnum ycFunctionTypeEnum = YcFunctionTypeEnum.getEnum(msbParam.getRawValueType(), msbParam.getProcId());
-            tmpara.setUnit(msbParam.getParaUnit());
-            YcInputTypeEnum inputTypeEnum = YcInputTypeEnum.getEnum(msbParam.getParaValueType());
-            InputType inputType = new InputType(inputTypeEnum.getType26(), inputTypeEnum.getDesc());
-            if (inputTypeEnum.equals(YcInputTypeEnum.Fun00014)) {
-                inputType.setSignbit(String.valueOf(Long.parseLong(msbParam.getParaMask().replace("0x", ""), 16) - 1));
-            }
-            getByteInfo(msbParam.getParaMask(), msbParam.getOffset1()).forEach(item -> {
-                tmpara.getPosList().add(new GetData(item));
-            });
-            tmpara.setInputType(inputType);
-            switch (ycFunctionTypeEnum) {
-                case COMPLEMENT_CURVE:
-                    //补码曲线，先补码
-//                            tmpara.setTmFunc(new TmFunc(YcInputTypeEnum.Fun00014.getDesc(), YcInputTypeEnum.Fun00014.getType26()));
-                    handleLine(msbParam,tmpara, ycFunctionTypeEnum, curvePointGroupMap, curveMap);
-                    break;
-                //曲线
-                case LINE:
-//                            tmpara.setTmFunc(new TmFunc(inputTypeEnum.getDesc(), inputTypeEnum.getType26()));
-                    handleLine(msbParam, tmpara, ycFunctionTypeEnum, curvePointGroupMap, curveMap);
-                    break;
-                //曲线
-                case TEMPERATURE:
-                    log.info("温度暂不支持。。");
-                    break;
-                default:
-                    if (ProcIdTypeEnum.DESCRIPTION.getType().equals(msbParam.getProcId())) {
-                        String[] descArray = msbParam.getProcDesc().split("\\|");
-                        Arrays.stream(descArray).forEach(descInfo -> {
-                            tmpara.getPhysicsDetail().add(new PhysicsDetailList(descInfo.replaceAll("-", ":")));
-                        });
+                    Tmpara tmpara = new Tmpara();
+                    tmpara.setCode(msbParam.getParaCode());
+                    tmpara.setName(msbParam.getParaName());
+                    YcFunctionTypeEnum ycFunctionTypeEnum = YcFunctionTypeEnum.getEnum(msbParam.getRawValueType(), msbParam.getProcId());
+                    tmpara.setUnit(msbParam.getParaUnit());
+                    YcInputTypeEnum inputTypeEnum = YcInputTypeEnum.getEnum(msbParam.getParaValueType());
+                    InputType inputType = new InputType(inputTypeEnum.getType26(), inputTypeEnum.getDesc());
+                    if (inputTypeEnum.equals(YcInputTypeEnum.Fun00014)) {
+                        inputType.setSignbit(String.valueOf(Long.parseLong(msbParam.getParaMask().replace("0x", ""), 16) - 1));
                     }
-                    tmpara.setTmFunc(new TmFunc(ycFunctionTypeEnum.getDesc(), ycFunctionTypeEnum.getType26()));
-                    tmpara.setTmFuncSpecial(Boolean.FALSE.toString());
-                    tmpara.setOutputType(ycFunctionTypeEnum.getOut());
-                    break;
-            }
-            return tmpara;
-        }).collect(Collectors.toList());
+                    getByteInfo(msbParam.getParaMask(), msbParam.getOffset1()).forEach(item -> {
+                        tmpara.getPosList().add(new GetData(item));
+                    });
+                    tmpara.setInputType(inputType);
+                    switch (ycFunctionTypeEnum) {
+                        case COMPLEMENT_CURVE:
+                            // 补码曲线，先补码
+//                            tmpara.setTmFunc(new TmFunc(YcInputTypeEnum.Fun00014.getDesc(), YcInputTypeEnum.Fun00014.getType26()));
+                            handleLine(msbParam, tmpara, ycFunctionTypeEnum, curvePointGroupMap, curveMap);
+                            break;
+                        // 曲线
+                        case LINE:
+//                            tmpara.setTmFunc(new TmFunc(inputTypeEnum.getDesc(), inputTypeEnum.getType26()));
+                            handleLine(msbParam, tmpara, ycFunctionTypeEnum, curvePointGroupMap, curveMap);
+                            break;
+                        // 曲线
+                        case TEMPERATURE:
+                            log.info("温度暂不支持。。");
+                            break;
+                        default:
+                            if (ProcIdTypeEnum.DESCRIPTION.getType().equals(msbParam.getProcId())) {
+                                String[] descArray = msbParam.getProcDesc().split("\\|");
+                                Arrays.stream(descArray).forEach(descInfo -> {
+                                    tmpara.getPhysicsDetail().add(new PhysicsDetailList(descInfo.replaceAll("-", ":")));
+                                });
+                            }
+                            tmpara.setTmFunc(new TmFunc(ycFunctionTypeEnum.getDesc(), ycFunctionTypeEnum.getType26()));
+                            tmpara.setTmFuncSpecial(Boolean.FALSE.toString());
+                            tmpara.setOutputType(ycFunctionTypeEnum.getOut());
+                            break;
+                    }
+                    return tmpara;
+                }).collect(Collectors.toList());
     }
 
 
@@ -258,7 +256,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
 
-    //输入系数为多项式拟合系数数组[kn  kn-1  … k b]，双精度浮点型数组。
+    // 输入系数为多项式拟合系数数组[kn  kn-1  … k b]，双精度浮点型数组。
     public static String curveFit(List<MSBCurvePoint> curvePointList) {
         ParametricUnivariateFunction function = new PolynomialFunction.Parametric();/*多项式函数*/
         double[] guess = {1, 2, 3, 4}; /*猜测值 依次为 常数项、1次项、二次项*/

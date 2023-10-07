@@ -1,8 +1,5 @@
 package com.ht.cloud.entity;
 
-import java.time.LocalDateTime;
-import java.io.Serializable;
-
 import cn.hutool.core.date.DatePattern;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -11,6 +8,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * <p>

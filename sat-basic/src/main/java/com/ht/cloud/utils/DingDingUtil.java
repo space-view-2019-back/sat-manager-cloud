@@ -16,11 +16,10 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.vo.DepartmentInfoVO;
 import com.taobao.api.ApiException;
+import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import javax.annotation.PostConstruct;
 
 @Getter
 @Component

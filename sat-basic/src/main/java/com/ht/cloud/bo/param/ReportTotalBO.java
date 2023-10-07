@@ -1,15 +1,11 @@
 package com.ht.cloud.bo.param;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.enums.ReportPermissionTypeEnum;
-import com.ht.cloud.enums.ReportTotalTypeEnum;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Data

@@ -1,16 +1,15 @@
  package com.ht.cloud.handle;
 
-import java.io.File;
+ import com.ht.cloud.bo.DataTransFileInfo;
+ import com.ht.cloud.constant.RedisGlobalConstant;
+ import com.ht.cloud.entity.BSatellite;
+ import com.ht.cloud.enums.TaskDataStatusEnum;
+ import com.ht.cloud.util.ServiceUtil;
+ import lombok.AllArgsConstructor;
+ import lombok.Data;
+ import lombok.extern.slf4j.Slf4j;
 
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.TaskDataStatusEnum;
-import com.ht.cloud.util.ServiceUtil;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.extern.slf4j.Slf4j;
+ import java.io.File;
 
 @AllArgsConstructor
 @Data

@@ -97,7 +97,7 @@ public class ProviderController {
             log.error("未匹配到圈次");
             return CommonResponse.success();
         }
-        //先做指令圈次记录
+        // 先做指令圈次记录
         String desc = "寰宇指令_" + name;
         BTelemetryPlan telemetryPlan = plans.get(0);
         RTelemetryPlanInstruction ins = new RTelemetryPlanInstruction();
@@ -119,7 +119,7 @@ public class ProviderController {
         ins.setInsCodeType(name);
         telemetryPlanInstructionService.save(ins);
 
-        //保存指令日志记录
+        // 保存指令日志记录
         Long instructionId = ins.getId();
         LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
         /* 插入指令变更日志 */

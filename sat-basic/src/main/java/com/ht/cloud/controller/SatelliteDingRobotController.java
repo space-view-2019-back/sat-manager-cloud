@@ -68,7 +68,7 @@ public class SatelliteDingRobotController {
         satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getId, rRobotId).remove();
         BDingTalkRobot robot = dingTalkRobotService.lambdaQuery().eq(BDingTalkRobot::getId, rBot.getDingRobotId()).one();
         if (ObjectUtils.isNotEmpty(robot)) {
-            int count = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getDingRobotId, rBot.getDingRobotId()).count();
+            long count = satelliteDingRobotService.lambdaQuery().eq(RSatelliteDingRobot::getDingRobotId, rBot.getDingRobotId()).count();
             if (count < 1) {
                 dingTalkRobotService.lambdaUpdate().eq(BDingTalkRobot::getId, rBot.getDingRobotId()).remove();
             }

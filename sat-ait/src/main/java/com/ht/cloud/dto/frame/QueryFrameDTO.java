@@ -1,19 +1,15 @@
 package com.ht.cloud.dto.frame;
 
 import cn.hutool.core.date.DatePattern;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ht.cloud.dto.PageDTO;
 import com.ht.cloud.entity.SDatablock;
-import com.ht.cloud.entity.SUser;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 

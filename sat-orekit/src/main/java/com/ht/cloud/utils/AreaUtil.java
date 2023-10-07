@@ -1,7 +1,7 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.orekit.Line;
-import com.ht.cloud.bo.orekit.Location;
+import com.ht.cloud.bo.geo.Line;
+import com.ht.cloud.bo.geo.Location;
 
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Line2D;

@@ -1,13 +1,12 @@
 package com.ht.cloud.utils;
 
-import java.io.FileWriter;
-import java.util.List;
-
 import org.dom4j.Document;
 import org.dom4j.DocumentHelper;
 import org.dom4j.Element;
 import org.dom4j.io.OutputFormat;
 import org.dom4j.io.XMLWriter;
+
+import java.io.FileWriter;
 
 public class Dom4jExample {
     public static void main(String[] args) throws Exception {

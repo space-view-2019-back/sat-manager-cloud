@@ -10,10 +10,10 @@ import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.UserSubscribeController;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.InstructionTypeEnum;
 import com.ht.cloud.enums.TaskTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.DateUtil;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.quartz.JobDataMap;
@@ -23,10 +23,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.PostConstruct;
 import java.time.Duration;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * @program: SatManager
@@ -96,16 +97,16 @@ public class QuartzJob {
                 + "最高仰角(°)：" + telemetryPlan.getMaxElevation() + "\n\n"
                 + "上注指令数：";
         String markdownMsgDetail = markdownMsg;
-        List<InsTotalBO> insTotalBOList =  telemetryPlanService.getInsTotal(telemetryPlan);
-        if(CollectionUtil.isNotEmpty(insTotalBOList)){
+        List<InsTotalBO> insTotalBOList = telemetryPlanService.getInsTotal(telemetryPlan);
+        if (CollectionUtil.isNotEmpty(insTotalBOList)) {
             Collections.sort(insTotalBOList, Comparator.comparing(InsTotalBO::getType));
             StringBuffer insBuf = new StringBuffer();
-            insTotalBOList.forEach(insTotal->{
-                TaskTypeEnum typeEnum =  TaskTypeEnum.getEnumByType(insTotal.getType());
-                insBuf.append(String.format("%s(%s) ",typeEnum.getDesc(),insTotal.getCount()));
+            insTotalBOList.forEach(insTotal -> {
+                TaskTypeEnum typeEnum = TaskTypeEnum.getEnumByType(insTotal.getType());
+                insBuf.append(String.format("%s(%s) ", typeEnum.getDesc(), insTotal.getCount()));
             });
             markdownMsgDetail += insBuf.toString();
-        }else{
+        } else {
             markdownMsgDetail += "无";
         }
         markdownMsgDetail += ("\n\n");
@@ -117,7 +118,7 @@ public class QuartzJob {
             } else {
                 markdownMsgDetail += ("值班人员：未设定\n\n");
             }
-        }else{
+        } else {
             markdownMsgDetail += ("值班人员：未设定\n\n");
         }
         markdownMsgDetail += "[点击进入遥测参数监视页面](http://satmanager.qxsjcloud.com/#/realTimeTelemetry)";
@@ -128,7 +129,7 @@ public class QuartzJob {
         /* 通知钉钉群里负责人 */
         quartzJob.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
         try {
-            //通知用户，卫星即将过境
+            // 通知用户，卫星即将过境
             userSubscribeController.pushUserSatelliteMsg(satellite.getId(), warningTitle, markdownMsg);
         } catch (Exception e) {
             log.error(e.getMessage(), e);

@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -15,7 +16,7 @@ import com.ht.cloud.enums.OperateTypeEnum;
 import com.ht.cloud.service.IBInstructionGroupService;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
-import com.ht.cloud.utils.StpUtil;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,26 +51,26 @@ public class InstructionGroupController {
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsGroupDTO dataDto) {
         Long curUserId = StpUtil.getLoginIdAsLong();
-        LocalDateTime now  = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
         boolean isAdd = ObjectUtil.isEmpty(dataDto.getId());
-        BInstructionGroup instructionGroup = null;
-        if(isAdd){
+        BInstructionGroup instructionGroup;
+        if (isAdd) {
             instructionGroup = new BInstructionGroup();
             instructionGroup.setCreateUserId(curUserId);
             instructionGroup.setCreateTime(now);
-            BInstructionGroup dbInstructionGroup  = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId,dataDto.getSatelliteId())
-                    .eq(BInstructionGroup::getCode,dataDto.getCode())
-                    .eq(BInstructionGroup::getName,dataDto.getName()).last(SystemGlobalConstant.LAST_ONE).one();
-            if(ObjectUtil.isNotNull(dbInstructionGroup)){
-                return CommonResponse.error("分组已存在！！！"+dataDto.getCode()+dataDto.getName());
+            BInstructionGroup dbInstructionGroup = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, dataDto.getSatelliteId())
+                    .eq(BInstructionGroup::getCode, dataDto.getCode())
+                    .eq(BInstructionGroup::getName, dataDto.getName()).last(SystemGlobalConstant.LAST_ONE).one();
+            if (ObjectUtil.isNotNull(dbInstructionGroup)) {
+                return CommonResponse.error("分组已存在！！！" + dataDto.getCode() + dataDto.getName());
             }
-        }else{
+        } else {
             instructionGroup = instructionGroupService.getById(dataDto.getId());
-            if(ObjectUtil.isNull(instructionGroup)){
+            if (ObjectUtil.isNull(instructionGroup)) {
                 return CommonResponse.error("分组ID错误！！！");
             }
         }
-        BeanUtil.copyProperties(dataDto,instructionGroup);
+        BeanUtil.copyProperties(dataDto, instructionGroup);
         instructionGroup.setUpdateUserId(curUserId);
         instructionGroup.setUpdateTime(now);
         instructionGroupService.saveOrUpdate(instructionGroup);
@@ -80,14 +80,15 @@ public class InstructionGroupController {
 
     /**
      * 获取分组列表
+     *
      * @param satelliteId
      * @return
      */
     @PostMapping("/getList")
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getList(@Param("satelliteId") Long satelliteId) {
-        List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode,BInstructionGroup::getName,BInstructionGroup::getId,BInstructionGroup::getDescription).eq(BInstructionGroup::getSatelliteId,satelliteId).orderByAsc(BInstructionGroup::getCode).list();
-        instructionGroupList.forEach(item->{
+        List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId, BInstructionGroup::getDescription).eq(BInstructionGroup::getSatelliteId, satelliteId).orderByAsc(BInstructionGroup::getCode).list();
+        instructionGroupList.forEach(item -> {
             item.setGroupInfo(item.showCode());
         });
         return CommonResponse.success(instructionGroupList);
@@ -97,25 +98,25 @@ public class InstructionGroupController {
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Param("groupId") Long groupId) {
         BInstructionGroup instructionGroup = instructionGroupService.getById(groupId);
-        if(ObjectUtil.isNull(instructionGroup)){
+        if (ObjectUtil.isNull(instructionGroup)) {
             return CommonResponse.error("分组ID错误！！！");
         }
         List<BInstruction> instructionList = instructionService.lambdaQuery()
-                .select(BInstruction::getId,BInstruction::getStatus)
-                .eq(BInstruction::getGroupId,groupId).list();
-        if(CollectionUtil.isEmpty(instructionList)){
+                .select(BInstruction::getId, BInstruction::getStatus)
+                .eq(BInstruction::getGroupId, groupId).list();
+        if (CollectionUtil.isEmpty(instructionList)) {
             instructionGroupService.removeById(groupId);
-        }else{
-           long handleCount =  instructionList.stream().filter(item-> InstructionAddStatusEnum.VERIFY.equals(item.getStatus()) || InstructionAddStatusEnum.APPLY.equals(item.getStatus())).count();
-           if(handleCount >  0){
-               return CommonResponse.error("存在未审批的指令，禁止删除");
-           }
-           /*  批量删除指令申请 */
+        } else {
+            long handleCount = instructionList.stream().filter(item -> InstructionAddStatusEnum.VERIFY.equals(item.getStatus()) || InstructionAddStatusEnum.APPLY.equals(item.getStatus())).count();
+            if (handleCount > 0) {
+                return CommonResponse.error("存在未审批的指令，禁止删除");
+            }
+            /*  批量删除指令申请 */
             Long curUserId = StpUtil.getLoginIdAsLong();
-            LocalDateTime now  = LocalDateTime.now();
-            List<SInstructionUpdateLog> updateLogList =  new ArrayList<>();
+            LocalDateTime now = LocalDateTime.now();
+            List<SInstructionUpdateLog> updateLogList = new ArrayList<>();
             instructionList.forEach(bInstruction -> {
-                SInstructionUpdateLog log  = new SInstructionUpdateLog();
+                SInstructionUpdateLog log = new SInstructionUpdateLog();
                 log.setInsId(bInstruction.getId());
                 log.setInsStatus(InstructionAddStatusEnum.VERIFY);
                 log.setOperateType(OperateTypeEnum.DELETE);
@@ -125,9 +126,9 @@ public class InstructionGroupController {
                 updateLogList.add(log);
             });
             instructionService.lambdaUpdate()
-                    .set(BInstruction::getOperateType,OperateTypeEnum.DELETE)
-                    .set(BInstruction::getStatus,InstructionAddStatusEnum.VERIFY)
-                    .in(BInstruction::getId, instructionList.stream().map(item->item.getId()).collect(Collectors.toList())).update();
+                    .set(BInstruction::getOperateType, OperateTypeEnum.DELETE)
+                    .set(BInstruction::getStatus, InstructionAddStatusEnum.VERIFY)
+                    .in(BInstruction::getId, instructionList.stream().map(item -> item.getId()).collect(Collectors.toList())).update();
             instructionUpdateLogService.saveBatch(updateLogList);
         }
         return CommonResponse.success();

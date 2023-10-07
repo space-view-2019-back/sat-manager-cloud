@@ -1,33 +1,28 @@
  package com.ht.cloud.util;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.IOException;
-import java.io.StringWriter;
-import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.List;
+ import com.alibaba.fastjson.JSONArray;
+ import com.alibaba.fastjson.JSONObject;
+ import org.geotools.data.FeatureReader;
+ import org.geotools.data.shapefile.ShapefileDataStore;
+ import org.geotools.data.shapefile.ShapefileDataStoreFactory;
+ import org.geotools.data.shapefile.dbf.DbaseFileHeader;
+ import org.geotools.data.shapefile.dbf.DbaseFileReader;
+ import org.geotools.data.shapefile.files.ShpFileType;
+ import org.geotools.data.shapefile.files.ShpFiles;
+ import org.geotools.data.shapefile.shp.ShapefileReader;
+ import org.geotools.data.simple.SimpleFeatureSource;
+ import org.geotools.data.store.ContentFeatureSource;
+ import org.geotools.geojson.feature.FeatureJSON;
+ import org.locationtech.jts.geom.GeometryFactory;
+ import org.opengis.feature.simple.SimpleFeature;
+ import org.opengis.feature.simple.SimpleFeatureType;
+ import org.opengis.filter.Filter;
+ import org.opengis.geometry.Geometry;
 
-import org.geotools.data.FeatureReader;
-import org.geotools.data.shapefile.ShapefileDataStore;
-import org.geotools.data.shapefile.ShapefileDataStoreFactory;
-import org.geotools.data.shapefile.dbf.DbaseFileHeader;
-import org.geotools.data.shapefile.dbf.DbaseFileReader;
-import org.geotools.data.shapefile.files.ShpFileType;
-import org.geotools.data.shapefile.files.ShpFiles;
-import org.geotools.data.shapefile.shp.ShapefileReader;
-import org.geotools.data.simple.SimpleFeatureSource;
-import org.geotools.data.store.ContentFeatureSource;
-import org.geotools.geojson.feature.FeatureJSON;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.opengis.feature.simple.SimpleFeature;
-import org.opengis.feature.simple.SimpleFeatureType;
-import org.opengis.filter.Filter;
-import org.opengis.geometry.Geometry;
-
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+ import java.io.*;
+ import java.nio.charset.Charset;
+ import java.util.ArrayList;
+ import java.util.List;
 
 public class ShapeFileReaderUtils {
 

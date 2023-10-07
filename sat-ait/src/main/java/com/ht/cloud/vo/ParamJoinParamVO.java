@@ -1,7 +1,6 @@
 package com.ht.cloud.vo;
 
 import com.ht.cloud.bo.ColumnGroup;
-import com.ht.cloud.entity.SCommandlog;
 import com.ht.cloud.entity.SParadata;
 import lombok.*;
 

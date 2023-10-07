@@ -37,10 +37,10 @@ public class TcpServiceController {
 
     @Autowired
     private IBProviderService providerService;
-    
+
     @Autowired
     private IBProviderTcpService providerTcpService;
-    
+
     @Autowired
     private IBSatelliteService satelliteService;
 
@@ -49,40 +49,41 @@ public class TcpServiceController {
 
     /**
      * tcp 服务列表
+     *
      * @param satelliteId
      * @param providerId
      * @return
      */
     @RequestMapping(value = "/list", method = RequestMethod.POST)
     @SaCheckPermission(value = {"layout:TcpControl", "satelliteManagement:display", "instructionSend:display"}, mode = SaMode.OR)
-    public CommonResponse<Object> list(@RequestParam(value = "satelliteId",required = false) List<Long> satelliteId, Long providerId, Boolean isDisable) {
+    public CommonResponse<Object> list(@RequestParam(value = "satelliteId", required = false) List<Long> satelliteId, Long providerId, Boolean isDisable) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         List<BProviderTcp> tcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
-            .eq(ObjectUtil.isNotEmpty(isDisable), BProviderTcp::getIsDisable, isDisable)
-            .in(CollectionUtil.isNotEmpty(satelliteId), BProviderTcp::getSatelliteId, satelliteId)
-            .eq(ObjectUtil.isNotEmpty(providerId), BProviderTcp::getProviderId, providerId)
-            .ne(BProviderTcp::getType, ProviderTcpTypeEnum.WEBSOCKET)
+                .eq(ObjectUtil.isNotEmpty(isDisable), BProviderTcp::getIsDisable, isDisable)
+                .in(CollectionUtil.isNotEmpty(satelliteId), BProviderTcp::getSatelliteId, satelliteId)
+                .eq(ObjectUtil.isNotEmpty(providerId), BProviderTcp::getProviderId, providerId)
+                .ne(BProviderTcp::getType, ProviderTcpTypeEnum.WEBSOCKET)
 //            .orderByDesc(BProviderTcp::getProviderId,BProviderTcp::getSatelliteId,BProviderTcp::getType)
-            .list();
-       if(CollectionUtil.isEmpty(tcpList)){
-           return CommonResponse.success(tcpList);
-       }
-       Set<Long> satIds = tcpList.stream().map(item->item.getSatelliteId()).collect(Collectors.toSet());
-       Map<Long,BSatellite> satelliteMap  = satelliteService.lambdaQuery().select(BSatellite::getId,BSatellite::getCnName)
-                .in(BSatellite::getId,satIds).list().stream().collect(Collectors.toMap(item->item.getId(),item->item,(v1, v2) -> v1));
-        tcpList.forEach(tcpInfo->{
+                .list();
+        if (CollectionUtil.isEmpty(tcpList)) {
+            return CommonResponse.success(tcpList);
+        }
+        Set<Long> satIds = tcpList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet());
+        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName)
+                .in(BSatellite::getId, satIds).list().stream().collect(Collectors.toMap(item -> item.getId(), item -> item, (v1, v2) -> v1));
+        tcpList.forEach(tcpInfo -> {
             tcpInfo.setTempSatellite(satelliteMap.get(tcpInfo.getSatelliteId()));
-            tcpInfo.setTypeDesc(ObjectUtil.isNotEmpty(tcpInfo.getType())? tcpInfo.getType().getDesc():"未知");
+            tcpInfo.setTypeDesc(ObjectUtil.isNotEmpty(tcpInfo.getType()) ? tcpInfo.getType().getDesc() : "未知");
             tcpInfo.setProvider(providerService.getById(tcpInfo.getProviderId()));
-            if(ObjectUtil.isNotEmpty(tcpInfo.getProvider())){
-                //数据接收标识
+            if (ObjectUtil.isNotEmpty(tcpInfo.getProvider())) {
+                // 数据接收标识
                 String receiveKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_DATA_PROVIDER_SATELLITE, tcpInfo.getProvider().getEnName(), tcpInfo.getSatelliteId(), tcpInfo.getType());
                 tcpInfo.setReceive(redisService.hasKey(receiveKey));
             }
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, tcpInfo.getProviderId());
-            tcpInfo.setConnect(null != redisService.hGet(linkKey, tcpInfo.getSatelliteId()+"@"+tcpInfo.getType()));
+            tcpInfo.setConnect(null != redisService.hGet(linkKey, tcpInfo.getSatelliteId() + "@" + tcpInfo.getType()));
         });
-        Collections.sort(tcpList,Comparator.comparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::getIsDisable));
+        Collections.sort(tcpList, Comparator.comparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::isReceive).thenComparing(BProviderTcp::getIsDisable));
         return CommonResponse.success(tcpList);
     }
 
@@ -91,30 +92,30 @@ public class TcpServiceController {
     public CommonResponse<Object> saveOrUpdate(@RequestBody BProviderTcp data) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         if (data.getIsServer()) {
-            int dbCount = providerTcpService.lambdaQuery()
-                .eq(BProviderTcp::getProviderId, data.getProviderId())
-                .eq(BProviderTcp::getSatelliteId, data.getSatelliteId())
-                .eq(BProviderTcp::getHost, data.getHost())
-                .eq(BProviderTcp::getPort, data.getPort())
-                .ne(BProviderTcp::getType, data.getDataType())
-                .eq(BProviderTcp::getIsTest, isTestMode)
-                .ne(ObjectUtil.isNotEmpty(data.getId()), BProviderTcp::getId, data.getId()).count();
+            long dbCount = providerTcpService.lambdaQuery()
+                    .eq(BProviderTcp::getProviderId, data.getProviderId())
+                    .eq(BProviderTcp::getSatelliteId, data.getSatelliteId())
+                    .eq(BProviderTcp::getHost, data.getHost())
+                    .eq(BProviderTcp::getPort, data.getPort())
+                    .ne(BProviderTcp::getType, data.getDataType())
+                    .eq(BProviderTcp::getIsTest, isTestMode)
+                    .ne(ObjectUtil.isNotEmpty(data.getId()), BProviderTcp::getId, data.getId()).count();
             if (dbCount > 0) {
                 return CommonResponse.error("该配置存在/或错误，请检查");
             }
         }
         data.setIsTest(isTestMode);
-        //添加，自动连接服务
-        if(ObjectUtil.isEmpty(data.getId())) {
+        // 添加，自动连接服务
+        if (ObjectUtil.isEmpty(data.getId())) {
             providerTcpService.save(data);
-        }else {
+        } else {
             providerTcpService.updateById(data);
         }
-        //先停掉服务,再启动
-        BProviderTcp dbData =   providerTcpService.getById(data.getId());
+        // 先停掉服务,再启动
+        BProviderTcp dbData = providerTcpService.getById(data.getId());
         operation(dbData.getId(), NettyOperEnum.STOP.getType());
 
-        if(!data.getIsDisable()) {
+        if (!data.getIsDisable()) {
             operation(data.getId(), NettyOperEnum.START.getType());
         }
         return CommonResponse.success();
@@ -122,24 +123,24 @@ public class TcpServiceController {
 
     @RequestMapping(value = "/dataReceive", method = RequestMethod.POST)
     @SaCheckPermission(value = "layout:TcpControl")
-    public CommonResponse<Object> dataReceive(@RequestParam Long tcpId,@RequestParam Boolean isReceive) {
-        BProviderTcp dbData =   providerTcpService.getById(tcpId);
-        if(ObjectUtil.isEmpty(dbData)) {
-            return  CommonResponse.error("ID错误："+tcpId);
+    public CommonResponse<Object> dataReceive(@RequestParam Long tcpId, @RequestParam Boolean isReceive) {
+        BProviderTcp dbData = providerTcpService.getById(tcpId);
+        if (ObjectUtil.isEmpty(dbData)) {
+            return CommonResponse.error("ID错误：" + tcpId);
         }
         dbData.setIsDisable(!isReceive);
         BSatellite satellite = satelliteService.getById(dbData.getSatelliteId());
-        //确定正在使用的TCP信息
-        BProviderTcp  cacheTcpInfo=  ServiceUtil.instance.getTcpInfoMap().get(dbData.getHost()+ StrUtil.UNDERLINE+dbData.getPort());
+        // 确定正在使用的TCP信息
+        BProviderTcp cacheTcpInfo = ServiceUtil.instance.getTcpInfoMap().get(dbData.getHost() + StrUtil.UNDERLINE + dbData.getPort());
         String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, dbData.getProviderId());
-        String mapKey =dbData.getSatelliteId() + "@" + dbData.getType();
-        if(ObjectUtil.isNotEmpty(cacheTcpInfo)){
-            if(isReceive){
+        String mapKey = dbData.getSatelliteId() + "@" + dbData.getType();
+        if (ObjectUtil.isNotEmpty(cacheTcpInfo)) {
+            if (isReceive) {
                 cacheTcpInfo.getSatelliteSet().add(satellite);
-                if(ObjectUtil.isNotEmpty(NettyClientFactory.getClient(cacheTcpInfo))){
-                    redisService.hSet(linkKey,mapKey,"1");
+                if (ObjectUtil.isNotEmpty(NettyClientFactory.getClient(cacheTcpInfo))) {
+                    redisService.hSet(linkKey, mapKey, "1");
                 }
-            }else{
+            } else {
                 cacheTcpInfo.getSatelliteSet().remove(satellite);
             }
             /* 重现渲染过滤白名单 */
@@ -153,59 +154,60 @@ public class TcpServiceController {
     @RequestMapping(value = "/remove", method = RequestMethod.POST)
     @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<Object> remove(@RequestBody BProviderTcp data) {
-        //添加
-        if(ObjectUtil.isEmpty(data.getId())) {
-            return  CommonResponse.error("参数错误：ID");
+        // 添加
+        if (ObjectUtil.isEmpty(data.getId())) {
+            return CommonResponse.error("参数错误：ID");
         }
-        BProviderTcp dbData =   providerTcpService.getById(data.getId());
-        if(ObjectUtil.isEmpty(dbData)) {
-            return  CommonResponse.error("参数错误：ID");
+        BProviderTcp dbData = providerTcpService.getById(data.getId());
+        if (ObjectUtil.isEmpty(dbData)) {
+            return CommonResponse.error("参数错误：ID");
         }
         operation(data.getId(), NettyOperEnum.STOP.getType());
-        ServiceUtil.instance.getTcpInfoMap().remove(data.getHost()+ StrUtil.UNDERLINE+data.getPort());
+        ServiceUtil.instance.getTcpInfoMap().remove(data.getHost() + StrUtil.UNDERLINE + data.getPort());
         providerTcpService.removeById(data.getId());
         return CommonResponse.success();
     }
-    
+
     /**
      * 操作netty 服务
-     * @param serviceId  服务ID
-     * @param function 1 启动,2 停止,3 重启
+     *
+     * @param serviceId 服务ID
+     * @param function  1 启动,2 停止,3 重启
      * @return
      */
     @RequestMapping(value = "/operation", method = RequestMethod.POST)
     @SaCheckPermission(value = "layout:TcpControl")
-    public CommonResponse<Object> operation(Long serviceId,Integer function) {
+    public CommonResponse<Object> operation(Long serviceId, Integer function) {
         boolean isTestMode = ServiceUtil.instance.isTest();
         BProviderTcp queryTcp = providerTcpService.lambdaQuery().eq(BProviderTcp::getIsTest, isTestMode)
-            .eq( BProviderTcp::getId, serviceId)
-            .eq( BProviderTcp::getIsDisable, false).one();
-        if(queryTcp == null) {
-           return CommonResponse.error("服务不存在或已屏蔽");
+                .eq(BProviderTcp::getId, serviceId)
+                .eq(BProviderTcp::getIsDisable, false).one();
+        if (queryTcp == null) {
+            return CommonResponse.error("服务不存在或已屏蔽");
         }
         NettyOperEnum operEnum = NettyOperEnum.getEnum(function);
-        if(null == operEnum) {
+        if (null == operEnum) {
             return CommonResponse.error("操作错误,1 启动,2 停止,3 重启");
         }
-        BProviderTcp tcpInfo =  providerTcpService.groupProviderTcp(queryTcp);
+        BProviderTcp tcpInfo = providerTcpService.groupProviderTcp(queryTcp);
         ProviderTcpTypeEnum typeEnum = tcpInfo.getType();
-        switch (typeEnum){
+        switch (typeEnum) {
             case WEBSOCKET:
                 WebSocketServer sockServer = WebSocketFactory.getServer(tcpInfo.getId());
-                if(NettyOperEnum.START.equals(operEnum)) {
-                    if(null == sockServer) {
+                if (NettyOperEnum.START.equals(operEnum)) {
+                    if (null == sockServer) {
                         new WebSocketServer(tcpInfo).start();
                     }
                     return CommonResponse.success();
                 }
-                if(NettyOperEnum.STOP.equals(operEnum)) {
-                    if(null != sockServer) {
+                if (NettyOperEnum.STOP.equals(operEnum)) {
+                    if (null != sockServer) {
                         sockServer.close();
                     }
                     return CommonResponse.success();
                 }
-                if(NettyOperEnum.RETSART.equals(operEnum)) {
-                    if(null != sockServer) {
+                if (NettyOperEnum.RETSART.equals(operEnum)) {
+                    if (null != sockServer) {
                         sockServer.close();
                     }
                     new WebSocketServer(tcpInfo).start();
@@ -213,24 +215,24 @@ public class TcpServiceController {
                 }
                 break;
             case SEND_INSTRUCTION:
-                //先暂停队列
-                ServiceUtil.instance.getTelemetryThreadCache().forEach((satelliteInfo,threadInfo)->{
+                // 先暂停队列
+                ServiceUtil.instance.getTelemetryThreadCache().forEach((satelliteInfo, threadInfo) -> {
                     TelemetryReceiveBO receiveBO = threadInfo.getReceiveInfo();
-                    if(receiveBO.getProviderTcp().getId().equals(tcpInfo.getId())){
-                        ServiceUtil.instance.getTelemetryPlanService().suspendSendInstructions(receiveBO.getCurrentPlan().getId(),receiveBO.getProvider().getId(),receiveBO.getSatellite());
+                    if (receiveBO.getProviderTcp().getId().equals(tcpInfo.getId())) {
+                        ServiceUtil.instance.getTelemetryPlanService().suspendSendInstructions(receiveBO.getCurrentPlan().getId(), receiveBO.getProvider().getId(), receiveBO.getSatellite());
                     }
                 });
-                if(tcpInfo.getIsServer()) {
-                    return operationNettyServer(tcpInfo,operEnum);
-                }else{
-                    return operationNettyClient(tcpInfo,operEnum);
+                if (tcpInfo.getIsServer()) {
+                    return operationNettyServer(tcpInfo, operEnum);
+                } else {
+                    return operationNettyClient(tcpInfo, operEnum);
                 }
             case RECEIVE_TELEMETRY:
             case RECEIVE_DATA_TRANS:
-                if(tcpInfo.getIsServer()) {
-                    return operationNettyServer(tcpInfo,operEnum);
-                }else{
-                    return operationNettyClient(tcpInfo,operEnum);
+                if (tcpInfo.getIsServer()) {
+                    return operationNettyServer(tcpInfo, operEnum);
+                } else {
+                    return operationNettyClient(tcpInfo, operEnum);
                 }
         }
         return CommonResponse.success();
@@ -238,20 +240,20 @@ public class TcpServiceController {
 
     private CommonResponse<Object> operationNettyClient(BProviderTcp tcpInfo, NettyOperEnum operEnum) {
         NettyClient recInfo = NettyClientFactory.getClient(tcpInfo);
-        if(NettyOperEnum.START.equals(operEnum)) {
-            if(null == recInfo) {
+        if (NettyOperEnum.START.equals(operEnum)) {
+            if (null == recInfo) {
                 new NettyClient(tcpInfo).connect();
             }
             return CommonResponse.success();
         }
-        if(NettyOperEnum.STOP.equals(operEnum)) {
-            if(null != recInfo) {
+        if (NettyOperEnum.STOP.equals(operEnum)) {
+            if (null != recInfo) {
                 recInfo.close();
             }
             return CommonResponse.success();
         }
-        if(NettyOperEnum.RETSART.equals(operEnum)) {
-            if(null != recInfo) {
+        if (NettyOperEnum.RETSART.equals(operEnum)) {
+            if (null != recInfo) {
                 recInfo.close();
             }
             new NettyClient(tcpInfo).connect();
@@ -261,22 +263,22 @@ public class TcpServiceController {
     }
 
 
-    private CommonResponse<Object> operationNettyServer(BProviderTcp tcpInfo,NettyOperEnum operEnum){
+    private CommonResponse<Object> operationNettyServer(BProviderTcp tcpInfo, NettyOperEnum operEnum) {
         NettyServer server = NettyServerFactory.getServer(tcpInfo.getId());
-        if(NettyOperEnum.START.equals(operEnum)) {
-            if(null == server) {
+        if (NettyOperEnum.START.equals(operEnum)) {
+            if (null == server) {
                 new NettyServer(tcpInfo).start();
             }
             return CommonResponse.success();
         }
-        if(NettyOperEnum.STOP.equals(operEnum)) {
-            if(null != server) {
+        if (NettyOperEnum.STOP.equals(operEnum)) {
+            if (null != server) {
                 server.close();
             }
             return CommonResponse.success();
         }
-        if(NettyOperEnum.RETSART.equals(operEnum)) {
-            if(null != server) {
+        if (NettyOperEnum.RETSART.equals(operEnum)) {
+            if (null != server) {
                 server.close();
             }
             new NettyServer(tcpInfo).start();
@@ -284,7 +286,7 @@ public class TcpServiceController {
         }
         return CommonResponse.success();
     }
-    
+
 
     /**
      * 发送指令到地面站
@@ -295,21 +297,21 @@ public class TcpServiceController {
     @RequestMapping(value = "/sendInstruction", method = RequestMethod.POST)
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<Boolean> sendInstruction(@RequestBody InstructionDataMessage data) {
-        BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION);
+        BProviderTcp tcpInfo = providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(), ProviderTcpTypeEnum.SEND_INSTRUCTION);
         String errorMsg = "未找到相应的卫星指令发送服务.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId();
         if (ObjectUtil.isEmpty(tcpInfo)) {
-            log.info("{}",errorMsg);
+            log.info("{}", errorMsg);
             return CommonResponse.error(errorMsg);
         }
         // 匹配对应的卫星指令发送服务
         NettyClient clientInfo = NettyClientFactory.getClient(tcpInfo);
         // 匹配失败，
         if (ObjectUtil.isEmpty(clientInfo)) {
-            log.info("{}",errorMsg);
+            log.info("{}", errorMsg);
             return CommonResponse.error(errorMsg);
         }
         BSatellite satellite = ServiceUtil.instance.getSatelliteService().getEntityBySatelliteId(data.getSatelliteId());
-        return clientInfo.sendInstructions(data,satellite) ? CommonResponse.success()
+        return clientInfo.sendInstructions(data, satellite) ? CommonResponse.success()
                 : CommonResponse.error("指令发送失败！");
     }
 
@@ -322,7 +324,7 @@ public class TcpServiceController {
     @SaCheckPermission(value = "layout:TcpControl")
     public CommonResponse<Boolean> reconnectServer(@RequestBody InstructionDataMessage data) {
         boolean isTestMode = ServiceUtil.instance.isTest();
-        BProviderTcp tcpInfo =  providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(),ProviderTcpTypeEnum.SEND_INSTRUCTION);
+        BProviderTcp tcpInfo = providerTcpService.getProviderTcp(data.getProviderId(), data.getSatelliteId(), ProviderTcpTypeEnum.SEND_INSTRUCTION);
         // 匹配失败，
         if (null == tcpInfo) {
             log.info("未找到相应的卫星指令配置信息.ProviderId#" + data.getProviderId() + ".SatelliteId#{}." + data.getSatelliteId());

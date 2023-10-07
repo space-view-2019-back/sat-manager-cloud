@@ -1,12 +1,6 @@
 package com.ht.cloud.utils;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import com.ht.cloud.bo.DingTalkMessage;
-import org.apache.commons.lang3.StringUtils;
-
+import cn.hutool.core.collection.CollectionUtil;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.aliyun.dingtalkrobot_1_0.Client;
@@ -26,13 +20,15 @@ import com.dingtalk.api.response.OapiUserListsimpleResponse.ListUserSimpleRespon
 import com.dingtalk.api.response.OapiUserListsimpleResponse.PageResult;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse.DeptBaseResponse;
-import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.entity.BDingTalkRobot;
 import com.taobao.api.ApiException;
-
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 发送钉钉消息工具类

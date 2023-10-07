@@ -15,15 +15,15 @@ import com.ht.cloud.dto.permission.ShowApplyPermissionDTO;
 import com.ht.cloud.entity.*;
 import com.ht.cloud.enums.*;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.StpUtil;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.vo.VxeTableVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -76,27 +76,31 @@ public class UserApplicationController {
     @PostMapping("/addApplyPermission")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> addApplyPermission(@Valid @RequestBody AddApplyPermissionDTO dto, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
-        Integer count = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getApplyType, dto.getApplyType()).eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).count();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
+        long count = permissionApplicationService.lambdaQuery()
+                .eq(BPermissionApplication::getApplyType, dto.getApplyType())
+                .eq(BPermissionApplication::getApplyUserId, userId)
+                .eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY)
+                .count();
         if (count > 0) {
             return CommonResponse.error("存在未审批记录,请等待审批");
         }
-        //ID 都是卫星ID+实际ID
-        Integer checkCount = 0;
+        // ID 都是卫星ID+实际ID
+        long checkCount;
         Set<Long> satSet = new HashSet<>(), idSet = new HashSet<>();
         dto.getApplyParamList().stream()
                 .filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).forEach(item -> {
                     String[] idInfo = item.split("_");
                     satSet.add(Long.parseLong(idInfo[1]));
-                    //跳过对自定义参数的判断
-                    if(idInfo.length != 4 || !Boolean.valueOf(idInfo[3])){
+                    // 跳过对自定义参数的判断
+                    if (idInfo.length != 4 || !Boolean.valueOf(idInfo[3])) {
                         idSet.add(Long.parseLong(idInfo[2]));
                     }
                 });
         if (CollectionUtil.isEmpty(satSet)) {
             return CommonResponse.error("必须选中申请参数");
         }
-        if(CollectionUtil.isNotEmpty(idSet)){
+        if (CollectionUtil.isNotEmpty(idSet)) {
             switch (dto.getApplyType()) {
                 case ROLE:
                     checkCount = roleService.lambdaQuery().in(RRole::getId, idSet).count();
@@ -105,14 +109,14 @@ public class UserApplicationController {
                     checkCount = paramService.lambdaQuery().in(BParam::getId, idSet).count();
                     break;
                 default:
-                    //资源类型 = 菜单+资源
-                    int resourceCount = menuResourceService.lambdaQuery().in(SMenuResource::getId, idSet).count();
-                    int menuCount = menuService.lambdaQuery().in(SMenu::getId, idSet).count();
+                    // 资源类型 = 菜单+资源
+                    long resourceCount = menuResourceService.lambdaQuery().in(SMenuResource::getId, idSet).count();
+                    long menuCount = menuService.lambdaQuery().in(SMenu::getId, idSet).count();
                     checkCount = resourceCount + menuCount;
                     break;
             }
             if (checkCount != idSet.size()) {
-                log.error("申请参数ID错误 ,申请数量 {} =》》数据库数量{}",idSet.size(),checkCount);
+                log.error("申请参数ID错误 ,申请数量 {} =》》数据库数量{}", idSet.size(), checkCount);
                 return CommonResponse.error("申请参数ID错误，请检查");
             }
         }
@@ -165,7 +169,7 @@ public class UserApplicationController {
     @PostMapping("/queryUserList")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> queryUserApplyPermission(@RequestBody QueryUserPermissionDTO query, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         query.setUserId(userId);
         return CommonResponse.success(permissionApplicationService.queryUserApplyPermission(query));
     }
@@ -200,7 +204,7 @@ public class UserApplicationController {
                         .set(RPermissionApplicationDetail::getStatus, false).update();
                 break;
             case PORTION_APPROVE:
-                //部分同意
+                // 部分同意
                 List<Long> rejectId = query.getRejectList().stream().filter(item -> SystemGlobalConstant.SELECT_ID_START.equals(item.substring(0, 1))).map(item -> Long.parseLong(item.split("_")[2])).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(rejectId)) {
                     permissionApplicationDetailService.lambdaUpdate().eq(RPermissionApplicationDetail::getPermissionApplicationId, query.getApplyId())
@@ -249,7 +253,7 @@ public class UserApplicationController {
                         userRoleService.saveBatch(addRolelist);
                         break;
                     default:
-                        //RESOURCE
+                        // RESOURCE
                         List<RUserPermission> addResourcelist = new ArrayList<>();
                         dtlList.forEach(item -> {
                             addResourcelist.add(RUserPermission.builder().modifyType(UserPermissionModifyTypeEnum.ADD).satelliteId(item.getSatelliteId()).typeDesc(item.getResourceId()).userId(appData.getApplyUserId()).type(UserPermissionTypeEnum.RESOURCE).build());
@@ -261,7 +265,7 @@ public class UserApplicationController {
                         .in(RPermissionApplicationDetail::getId, approveList).set(RPermissionApplicationDetail::getStatus, true).update();
             }
         }
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         appData.setHandleTime(LocalDateTime.now());
         appData.setHandleUserId(userId);
         appData.setHandleDesc(query.getDescription());
@@ -282,7 +286,7 @@ public class UserApplicationController {
     @PostMapping("/cancelApply")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<?> cancelApply(@RequestParam(required = true) Long id, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         BPermissionApplication data = permissionApplicationService.lambdaQuery().eq(BPermissionApplication::getId, id)
                 .eq(BPermissionApplication::getApplyUserId, userId).eq(BPermissionApplication::getHandleStatus, PermissionApplyStatusEnum.APPLY).one();
         if (ObjectUtil.isEmpty(data)) {
@@ -294,7 +298,7 @@ public class UserApplicationController {
 
     private void putUserParamsInfo(Set<String> srcSet, Long userId, UserPermissionTypeEnum type) {
         List<RUserPermission> userPerList = userPermissionService.getAssignInfoByUserId(userId, type, null);
-        //拿自定义的角色参数
+        // 拿自定义的角色参数
         userPerList.stream().collect(Collectors.groupingBy(RUserPermission::getModifyType))
                 .forEach((modifyType, perList) -> {
                     if (UserPermissionModifyTypeEnum.ADD.equals(modifyType)) {
@@ -351,17 +355,17 @@ public class UserApplicationController {
                 userRoleSatSet.add(item);
             }
         });
-        //卫星过滤
+        // 卫星过滤
         putUserParamsInfo(userRoleSatSet, userId, UserPermissionTypeEnum.SATELLITE);
-        //参数过滤
+        // 参数过滤
         putUserParamsInfo(userRoleParamSet, userId, UserPermissionTypeEnum.PARAM);
 
         Set<Long> satelliteIds = userRoleSatSet.stream().map(item -> Long.parseLong(item.replaceAll(SystemGlobalConstant.SAT, ""))).collect(Collectors.toSet());
         List<VxeTableVO> allTableList = new ArrayList<>();
 
-        //用户申请参数
+        // 用户申请参数
         Map<Long, RPermissionApplicationDetail> userApplyParamMap = new HashMap<>();
-        //用户卫星参数
+        // 用户卫星参数
         Map<Long, RPermissionApplicationDetail> userApplySatMap = new HashMap<>();
 
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list().forEach(item -> {
@@ -425,7 +429,7 @@ public class UserApplicationController {
                 packNameMaps.put(sort + pckName, pckEty.getPackageCode());
             });
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
-                //自定义包
+                // 自定义包
                 if (ObjectUtil.isNotEmpty(e.getCustomizedParam())) {
                     return e.getCustomizedParam().getCustomizedPackageId().toString();
                 } else {
@@ -500,16 +504,16 @@ public class UserApplicationController {
     private CommonResponse<?> showApplyRoleInfo(BPermissionApplication applyPermission) {
         Map<String, Object> retMap = new HashMap<>();
         Long userId = applyPermission.getApplyUserId();
-        //用户已经拥有的角色
+        // 用户已经拥有的角色
         List<String> assignRoleList = roleService.getRoleAssignInfo(userId).stream().map(item -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, item.getSatelliteId(), item.getId())).collect(Collectors.toList());
-        //用户申请角色参数
+        // 用户申请角色参数
         Map<Long, RPermissionApplicationDetail> userApplyRoleMap = new HashMap<>();
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list()
                 .forEach(item -> {
                     userApplyRoleMap.put(item.getResourceId(), item);
                 });
         Map<Long, String> satMap = satelliteService.list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
-        //所有角色列表
+        // 所有角色列表
         List<RRole> allRoleList = roleService.getRoleList();
         Map<Long, List<RRole>> roleGroupMap = allRoleList.stream().collect(Collectors.groupingBy(RRole::getTemplateId));
         Map<Long, String> roleMap = allRoleList.stream().collect(Collectors.toMap(RRole::getTemplateId, RRole::getRoleName, (v1, v2) -> v1));
@@ -548,7 +552,7 @@ public class UserApplicationController {
     private CommonResponse<?> showApplyResourceInfo(BPermissionApplication applyPermission) {
         Map<String, Object> retMap = new HashMap<>();
         Long userId = applyPermission.getApplyUserId();
-        //用户申请资源参数
+        // 用户申请资源参数
         Map<String, RPermissionApplicationDetail> userApplyResourceMap = new HashMap<>();
         permissionApplicationDetailService.lambdaQuery().eq(RPermissionApplicationDetail::getPermissionApplicationId, applyPermission.getId()).list()
                 .forEach(item -> {
@@ -560,13 +564,13 @@ public class UserApplicationController {
         Map<String, Integer> userCheckRecMap = new HashMap<>();
         Set<BSatellite> satList = new HashSet<>();
         if (ObjectUtil.isNotEmpty(userId) && ObjectUtil.isNotEmpty(userService.getById(userId))) {
-            //用户拥有的资源权限
+            // 用户拥有的资源权限
             userRoleRecSet = menuResourceService.getAssignInfoByUserId(userId);
-            //用户拥有的卫星权限
+            // 用户拥有的卫星权限
             userSatSet = roleParamService.getAssignInfoByUserId(userId, true, null);
-            //用户自定义资源
+            // 用户自定义资源
             menuController.putUserResourceInfo(userCheckRecMap, userRoleRecSet, userId, UserPermissionTypeEnum.RESOURCE);
-            //用户自定义卫星
+            // 用户自定义卫星
             menuController.putUserResourceInfo(userCheckRecMap, userSatSet, userId, UserPermissionTypeEnum.SATELLITE);
             List<Long> satIdList = userSatSet.stream().map(item -> Long.valueOf(item.substring(3))).collect(Collectors.toList());
             satList.addAll(satelliteService.lambdaQuery().in(BSatellite::getId, satIdList).list());

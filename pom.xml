@@ -25,9 +25,6 @@
         <module>sat-orekit</module>
         <module>sat-data-monitor</module>
         <module>sat-data-forward</module>
-        <module>xxl-job-admin</module>
-        <module>xxl-job-core</module>
-        <module>xxl-job-executor</module>
         <module>sat-ait</module>
         <module>sat-param-parse-26</module>
         <module>sat-data-monitor-23</module>
@@ -36,210 +33,140 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>2.3.0.RELEASE</version>
+        <version>3.1.3</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
     <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <skipTests>true</skipTests>
-        <java.version>1.8</java.version>
-        <spring-cloud.version>Hoxton.SR5</spring-cloud.version>
-        <spring-cloud-alibaba.version>2.2.0.RELEASE</spring-cloud-alibaba.version>
-        <druid.version>1.2.4</druid.version>
-        <hutool.version>5.7.19</hutool.version>
-        <postgresql-connector.version>42.2.14</postgresql-connector.version>
-        <mybatis-plus-boot-starter.version>3.4.2</mybatis-plus-boot-starter.version>
-        <dynamic-datasource.version>3.5.0</dynamic-datasource.version>
-        <spring-data-commons.version>2.3.0.RELEASE</spring-data-commons.version>
-        <rocketmq.starter.version>2.2.3</rocketmq.starter.version>
-        <lombok.version>1.18.20</lombok.version>
-        <jackson-datatype.version>2.12.3</jackson-datatype.version>
-        <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
-        <taos-jdbcdriver.version>3.0.4</taos-jdbcdriver.version>
-        <!--        <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version>-->
+
+        <!-- docker image repository -->
+        <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
+
+        <!-- common -->
+        <sat-common.version>1.0-SNAPSHOT</sat-common.version>
+        <common-core.version>1.0-SNAPSHOT</common-core.version>
+        <common-orekit.version>1.0-SNAPSHOT</common-orekit.version>
+        <common-documents.version>1.0-SNAPSHOT</common-documents.version>
+        <common-rocketmq.version>1.0-SNAPSHOT</common-rocketmq.version>
+        <common-aviator.version>1.0-SNAPSHOT</common-aviator.version>
+
+        <!-- spring boot -->
+        <spring-boot.version>3.1.3</spring-boot.version>
+
+        <!-- spring cloud & alibaba -->
+        <spring-cloud.version>2022.0.4</spring-cloud.version>
+        <spring-cloud-alibaba.version>2022.0.0.0</spring-cloud-alibaba.version>
+
+        <!-- db & orm -->
+        <druid.version>1.2.20</druid.version>
+        <dynamic-datasource.version>4.1.3</dynamic-datasource.version>
+        <mybatis-plus-boot-starter.version>3.5.3.2</mybatis-plus-boot-starter.version>
+        <taos-jdbcdriver.version>3.2.5</taos-jdbcdriver.version>
+        <postgresql-connector.version>42.6.0</postgresql-connector.version>
+
+        <!-- orekit -->
+        <orekit.version>11.3.3</orekit.version>
+        <rugged.version>3.0</rugged.version>
+
+        <!-- documents -->
+        <myexcel.version>4.3.2</myexcel.version>
         <poi-ooxml.version>5.2.3</poi-ooxml.version>
         <freemarker.version>2.3.32</freemarker.version>
-        <sa-token.version>1.30.0</sa-token.version>
-        <sat-common.version>1.0-SNAPSHOT</sat-common.version>
-        <xxl-job-core.version>2.3.1-SNAPSHOT</xxl-job-core.version>
+
+        <!-- tools -->
+        <hutool.version>5.8.21</hutool.version>
+        <rocketmq.starter.version>2.2.3</rocketmq.starter.version>
+        <jackson-datatype.version>2.15.2</jackson-datatype.version>
+        <huaweicloud-obs.version>3.21.4.1</huaweicloud-obs.version>
+        <sa-token.version>1.36.0</sa-token.version>
         <netty-all.version>4.1.72.Final</netty-all.version>
-        <aviator.version>5.3.1</aviator.version>
-        <caffeine.version>2.9.3</caffeine.version>
+        <aviator.version>5.4.1</aviator.version>
+        <caffeine.version>3.1.8</caffeine.version>
         <jmh.version>1.36</jmh.version>
+        <jsch.version>0.1.55</jsch.version>
+        <hipparchus.version>2.3</hipparchus.version>
         <commons-math3.version>3.6.1</commons-math3.version>
-        <aircompressor.version>0.24</aircompressor.version>
-        <docker.image.prefix>swr.cn-south-1.myhuaweicloud.com</docker.image.prefix>
+        <jakarta.validation-api.version>3.0.2</jakarta.validation-api.version>
     </properties>
 
+    <!-- 仅在这里声明必须的依赖 -->
     <dependencies>
-        <!-- ===============Spring相关============= -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!--链路追踪 Sleuth-->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-sleuth</artifactId>
-        </dependency>
-        <!-- spring-boot-configuration-processor -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-configuration-processor</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <!-- ===============Redis相关============= -->
-        <!-- redis依赖commons-pool 这个依赖一定要添加 -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-pool2</artifactId>
-        </dependency>
-        <!--默认是lettuce客户端-->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-
-        <!-- ===============RocketMQ相关============= -->
-        <dependency>
-            <groupId>org.apache.rocketmq</groupId>
-            <artifactId>rocketmq-spring-boot-starter</artifactId>
-            <version>${rocketmq.starter.version}</version>
-        </dependency>
-
         <!-- lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
-        <!-- 华为OBS -->
-        <dependency>
-            <groupId>com.huaweicloud</groupId>
-            <artifactId>esdk-obs-java</artifactId>
-            <version>${huaweicloud-obs.version}</version>
-        </dependency>
-        <!-- JSON-PATH -->
-        <dependency>
-            <groupId>com.jayway.jsonpath</groupId>
-            <artifactId>json-path</artifactId>
-            <version>2.6.0</version>
-        </dependency>
-        <!-- jackson -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-            <version>${jackson-datatype.version}</version>
-        </dependency>
-        <!--Hutool Java工具包-->
+
+        <!-- hutool -->
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
             <version>${hutool.version}</version>
         </dependency>
-        <!-- Sa-Token 整合 Redis （使用jackson序列化方式） -->
+
+        <!-- test starter -->
         <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-dao-redis-jackson</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>
-        <!-- jsch -->
-        <dependency>
-            <groupId>com.jcraft</groupId>
-            <artifactId>jsch</artifactId>
-        </dependency>
-        <!-- aviator -->
-        <dependency>
-            <groupId>com.googlecode.aviator</groupId>
-            <artifactId>aviator</artifactId>
-            <version>${aviator.version}</version>
-        </dependency>
-        <!-- Sa-Token 整合 jwt -->
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-jwt</artifactId>
-            <version>${sa-token.version}</version>
-        </dependency>
-        <!-- caffeine -->
-        <dependency>
-            <groupId>com.github.ben-manes.caffeine</groupId>
-            <artifactId>caffeine</artifactId>
-            <version>${caffeine.version}</version>
-        </dependency>
-        <!-- JMH基准测试 -->
-        <dependency>
-            <groupId>org.openjdk.jmh</groupId>
-            <artifactId>jmh-core</artifactId>
-            <version>${jmh.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.openjdk.jmh</groupId>
-            <artifactId>jmh-generator-annprocess</artifactId>
-            <version>${jmh.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-math3 -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-math3</artifactId>
-            <version>${commons-math3.version}</version>
-        </dependency>
-        <!-- Zstandard -->
-        <dependency>
-            <groupId>io.airlift</groupId>
-            <artifactId>aircompressor</artifactId>
-            <version>${aircompressor.version}</version>
-        </dependency>
-        <!-- https://mvnrepository.com/artifact/com.github.liaochong/myexcel -->
-        <dependency>
-            <groupId>com.github.liaochong</groupId>
-            <artifactId>myexcel</artifactId>
-            <version>4.3.0.RELEASE</version>
-        </dependency>
-        <!-- poi-ooxml -->
-        <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
-            <version>${poi-ooxml.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
             <exclusions>
                 <exclusion>
-                    <groupId>org.apache.poi</groupId>
-                    <artifactId>poi-ooxml-lite</artifactId>
+                    <groupId>com.jayway.jsonpath</groupId>
+                    <artifactId>json-path</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>net.minidev</groupId>
+                    <artifactId>json-smart</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.skyscreamer</groupId>
+                    <artifactId>jsonassert</artifactId>
                 </exclusion>
             </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml-full</artifactId>
-            <version>${poi-ooxml.version}</version>
         </dependency>
     </dependencies>
 
     <dependencyManagement>
         <dependencies>
-            <!--通用模块-->
+            <!-- sat-common -->
             <dependency>
                 <groupId>com.ht.cloud</groupId>
-                <artifactId>sat-common</artifactId>
-                <version>${sat-common.version}</version>
+                <artifactId>common-core</artifactId>
+                <version>${common-core.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.ht.cloud</groupId>
-                <artifactId>xxl-job-core</artifactId>
-                <version>${xxl-job-core.version}</version>
+                <artifactId>common-orekit</artifactId>
+                <version>${common-orekit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>common-documents</artifactId>
+                <version>${common-documents.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>common-rocketmq</artifactId>
+                <version>${common-rocketmq.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ht.cloud</groupId>
+                <artifactId>common-aviator</artifactId>
+                <version>${common-aviator.version}</version>
+            </dependency>
+
+            <!--Spring Boot 相关依赖-->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <!--Spring Cloud 相关依赖-->
             <dependency>
@@ -257,18 +184,15 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Dynamic DataSource -->
+
+            <!-- RocketMQ -->
             <dependency>
-                <groupId>com.baomidou</groupId>
-                <artifactId>dynamic-datasource-spring-boot-starter</artifactId>
-                <version>${dynamic-datasource.version}</version>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-spring-boot-starter</artifactId>
+                <version>${rocketmq.starter.version}</version>
             </dependency>
-            <!-- Postgresql数据库驱动 -->
-            <dependency>
-                <groupId>org.postgresql</groupId>
-                <artifactId>postgresql</artifactId>
-                <version>${postgresql-connector.version}</version>
-            </dependency>
+
+            <!-- ===============数据库============= -->
             <!-- Mybatis Plus -->
             <dependency>
                 <groupId>com.baomidou</groupId>
@@ -278,8 +202,111 @@
             <!--集成druid连接池-->
             <dependency>
                 <groupId>com.alibaba</groupId>
-                <artifactId>druid-spring-boot-starter</artifactId>
+                <artifactId>druid-spring-boot-3-starter</artifactId>
                 <version>${druid.version}</version>
+            </dependency>
+            <!-- Postgresql数据库驱动 -->
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql-connector.version}</version>
+                <scope>compile</scope>
+            </dependency>
+            <!-- 华为OBS -->
+            <dependency>
+                <groupId>com.huaweicloud</groupId>
+                <artifactId>esdk-obs-java</artifactId>
+                <version>${huaweicloud-obs.version}</version>
+            </dependency>
+            <!-- jackson -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.datatype</groupId>
+                <artifactId>jackson-datatype-jsr310</artifactId>
+                <version>${jackson-datatype.version}</version>
+            </dependency>
+
+            <!-- aviator -->
+            <dependency>
+                <groupId>com.googlecode.aviator</groupId>
+                <artifactId>aviator</artifactId>
+                <version>${aviator.version}</version>
+            </dependency>
+
+            <!-- sa-token -->
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-spring-boot3-starter</artifactId>
+                <version>${sa-token.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
+                <version>${sa-token.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-redis-jackson</artifactId>
+                <version>1.36.0</version>
+            </dependency>
+
+            <!-- caffeine -->
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
+            </dependency>
+            <!-- JMH基准测试 -->
+            <dependency>
+                <groupId>org.openjdk.jmh</groupId>
+                <artifactId>jmh-core</artifactId>
+                <version>${jmh.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openjdk.jmh</groupId>
+                <artifactId>jmh-generator-annprocess</artifactId>
+                <version>${jmh.version}</version>
+                <scope>provided</scope>
+            </dependency>
+            <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-math3 -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-math3</artifactId>
+                <version>${commons-math3.version}</version>
+            </dependency>
+            <!-- myexcel -->
+            <dependency>
+                <groupId>com.github.liaochong</groupId>
+                <artifactId>myexcel</artifactId>
+                <version>${myexcel.version}</version>
+            </dependency>
+            <!-- poi-ooxml -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi-ooxml.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml-full</artifactId>
+                <version>${poi-ooxml.version}</version>
+            </dependency>
+            <!-- freemarker -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-freemarker</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <!-- websocket -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-websocket</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <!-- Dynamic DataSource -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>dynamic-datasource-spring-boot3-starter</artifactId>
+                <version>${dynamic-datasource.version}</version>
             </dependency>
             <!-- TDengine Driver-->
             <dependency>
@@ -287,29 +314,36 @@
                 <artifactId>taos-jdbcdriver</artifactId>
                 <version>${taos-jdbcdriver.version}</version>
             </dependency>
-            <!-- Sa-Token 权限认证 -->
-            <dependency>
-                <groupId>cn.dev33</groupId>
-                <artifactId>sa-token-spring-boot-starter</artifactId>
-                <version>${sa-token.version}</version>
-            </dependency>
-            <!-- Sa-Token 权限认证 -->
-            <dependency>
-                <groupId>cn.dev33</groupId>
-                <artifactId>sa-token-reactor-spring-boot-starter</artifactId>
-                <version>${sa-token.version}</version>
-            </dependency>
             <!-- netty-all -->
             <dependency>
                 <groupId>io.netty</groupId>
                 <artifactId>netty-all</artifactId>
                 <version>${netty-all.version}</version>
             </dependency>
-            <!-- freemarker -->
+            <!-- jsch -->
             <dependency>
-                <groupId>org.freemarker</groupId>
-                <artifactId>freemarker</artifactId>
-                <version>${freemarker.version}</version>
+                <groupId>com.jcraft</groupId>
+                <artifactId>jsch</artifactId>
+                <version>${jsch.version}</version>
+            </dependency>
+            <!-- 数学和统计计算库 -->
+            <dependency>
+                <groupId>org.hipparchus</groupId>
+                <artifactId>hipparchus</artifactId>
+                <version>${hipparchus.version}</version>
+                <type>pom</type>
+            </dependency>
+            <!-- Orekit相关依赖 -->
+            <dependency>
+                <groupId>org.orekit</groupId>
+                <artifactId>orekit</artifactId>
+                <version>${orekit.version}</version>
+            </dependency>
+            <!--  Orekit子模块，用于地形遮挡分析、地形高度计算、地球表面点的视线分析 -->
+            <dependency>
+                <groupId>org.orekit</groupId>
+                <artifactId>rugged</artifactId>
+                <version>${rugged.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -318,10 +352,37 @@
         <pluginManagement>
             <plugins>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.8.1</version>
+                    <configuration>
+                        <source>17</source>
+                        <target>17</target>
+                        <encoding>UTF-8</encoding>
+                    </configuration>
+                </plugin>
+                <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <executions>
+                        <execution>
+                            <id>repackage</id>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>
     </build>
+
+    <repositories>
+        <repository>
+            <id>aliyunmaven</id>
+            <name>aliyun</name>
+            <url>https://maven.aliyun.com/repository/public</url>
+        </repository>
+    </repositories>
 </project>

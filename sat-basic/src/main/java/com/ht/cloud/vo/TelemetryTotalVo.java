@@ -1,6 +1,5 @@
 package com.ht.cloud.vo;
 
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTelemetryPlan;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

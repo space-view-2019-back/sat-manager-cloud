@@ -11,6 +11,7 @@ import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -24,12 +25,10 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 
  * @author AA
  * @date 2021/05/19
  */
@@ -39,7 +38,7 @@ public class DingTalkMsgConsumer {
 
     @Autowired
     public IBDingTalkRobotService dingTalkRobotService;
-    
+
     @Autowired
     public IBSatelliteService satelliteService;
 
@@ -47,7 +46,7 @@ public class DingTalkMsgConsumer {
     private RocketMQProperties rocketMqProperties;
 
     public void start(BSatellite sat) throws Exception {
-        
+
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_DING_TALK_MSG_GROUP.concat(String.valueOf(sat.getId())));
         consumer.setNamesrvAddr(rocketMqProperties.getNameServer());
         // 消费者去broker拉取消息时，一次拉取多少条
@@ -61,7 +60,7 @@ public class DingTalkMsgConsumer {
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
 
-        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(sat.getId())),"*");
+        consumer.subscribe(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(sat.getId())), "*");
 
         consumer.setMessageListener(new MessageListenerOrderly() {
             @Override
@@ -76,7 +75,8 @@ public class DingTalkMsgConsumer {
                     List<DingTalkMessage> messageList = new ArrayList<>();
                     // 截取第一个字符串，判读是否为数组
                     if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<DingTalkMessage>>() {});
+                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<List<DingTalkMessage>>() {
+                        });
                     } else {
                         DingTalkMessage message = JacksonUtil.parseObject(msgBody, DingTalkMessage.class);
                         messageList.add(message);
@@ -85,8 +85,8 @@ public class DingTalkMsgConsumer {
                         DingTalkMessage message = messageList.get(index);
                         // 检查实体格式
                         if (ObjectUtils.isEmpty(message.getSatelliteId()) || StringUtils.isEmpty(message.getTitle())
-                            || StringUtils.isEmpty(message.getContent())
-                            || ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(message.getType()))) {
+                                || StringUtils.isEmpty(message.getContent())
+                                || ObjectUtils.isEmpty(DingTalkLogEnum.getEntityByCode(message.getType()))) {
                             log.error("message 格式错误，请检查" + JSON.toJSONString(message));
                             return ConsumeOrderlyStatus.SUCCESS;
                         }
@@ -96,7 +96,7 @@ public class DingTalkMsgConsumer {
                 return ConsumeOrderlyStatus.SUCCESS;
             }
         });
-        log.info("钉钉机器人消费：{}",sat.getCnName());
+        log.info("钉钉机器人消费：{}", sat.getCnName());
         consumer.start();
     }
 

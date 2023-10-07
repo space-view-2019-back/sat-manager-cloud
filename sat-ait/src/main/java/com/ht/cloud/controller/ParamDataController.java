@@ -7,13 +7,12 @@ import com.ht.cloud.dto.QueryParamDataDTO;
 import com.ht.cloud.dto.QueryPkgParamDTO;
 import com.ht.cloud.vo.ParamGroupTableVO;
 import com.ht.cloud.vo.ParamJoinParamVO;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import javax.validation.Valid;
 
 
 @Slf4j

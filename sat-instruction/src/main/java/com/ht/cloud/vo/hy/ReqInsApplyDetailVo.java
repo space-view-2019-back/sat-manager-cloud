@@ -1,12 +1,10 @@
  package com.ht.cloud.vo.hy;
 
-import java.time.LocalDateTime;
+ import com.fasterxml.jackson.annotation.JsonFormat;
+ import lombok.Data;
+ import lombok.EqualsAndHashCode;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+ import java.time.LocalDateTime;
 
 @Data
 @EqualsAndHashCode(callSuper = false)

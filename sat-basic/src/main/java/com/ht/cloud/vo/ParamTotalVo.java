@@ -1,12 +1,9 @@
 package com.ht.cloud.vo;
 
-import com.ht.cloud.entity.BTelemetryPlan;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.util.List;
 
 @Data
 @AllArgsConstructor

@@ -1,31 +1,18 @@
 package com.sat.utils;
 
+import com.obs.services.ObsClient;
+import com.obs.services.ObsConfiguration;
+import com.obs.services.exception.ObsException;
+import com.obs.services.model.*;
+import jakarta.annotation.PostConstruct;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-
-import javax.annotation.PostConstruct;
-
-import org.springframework.stereotype.Component;
-
-import com.obs.services.ObsClient;
-import com.obs.services.ObsConfiguration;
-import com.obs.services.exception.ObsException;
-import com.obs.services.model.AccessControlList;
-import com.obs.services.model.CompleteMultipartUploadRequest;
-import com.obs.services.model.CompleteMultipartUploadResult;
-import com.obs.services.model.DownloadFileRequest;
-import com.obs.services.model.DownloadFileResult;
-import com.obs.services.model.InitiateMultipartUploadRequest;
-import com.obs.services.model.InitiateMultipartUploadResult;
-import com.obs.services.model.ObjectMetadata;
-import com.obs.services.model.PartEtag;
-import com.obs.services.model.UploadFileRequest;
-import com.obs.services.model.UploadPartResult;
-
-import lombok.Data;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat-manager-cloud

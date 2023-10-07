@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.HttpMessage;
@@ -16,12 +17,12 @@ import com.ht.cloud.vo.hy.ReqWorkPlanVO;
 import com.ht.cloud.vo.hy.RespEmergencyApplyHeaderVO;
 import com.ht.cloud.vo.hy.RespEmergencyApplyVO;
 import com.ht.cloud.vo.hy.ResultWorkPlanVO;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -54,8 +55,8 @@ public class ProviderController {
     @RequestMapping("/list")
     @SaCheckPermission(value = {"stationManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<List<BProvider>> listStationsByCondition() {
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
-        Set<Long> satelliteIdSet =  StrUtil.split(user.getSatellites(),",").stream().map(item->Long.valueOf(item)).collect(Collectors.toSet());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
         return CommonResponse.success(providerService.getAuthProvider(satelliteIdSet));
     }
 
@@ -80,7 +81,7 @@ public class ProviderController {
         if (null == station) {
             return CommonResponse.error("stationId 不存在");
         }
-        //取消
+        // 取消
         List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getSatelliteId, sat.getId()).eq(BTelemetryPlan::getReceiveStationId, station.getId())
                 .eq(BTelemetryPlan::getScheduledStartTime, DateUtil.toLocalDateTime(startTime))
                 .eq(BTelemetryPlan::getScheduledEndTime, DateUtil.toLocalDateTime(endTime)).list();

@@ -8,6 +8,7 @@ import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.*;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -17,9 +18,7 @@ import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
 import java.io.File;
-import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -76,32 +75,32 @@ public class ChannelDataMsgConsumer {
                 }
                 ChannelDatPushInfo pushInfo = JacksonUtil.parseObject(new String(msg.getBody()), ChannelDatPushInfo.class);
                 /* 处理数传消息 */
-                CachedThreadPoolSingleton.getInstance().execute(()->{
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
                     handleMessage(pushInfo);
                 });
             }
             return ConsumeOrderlyStatus.SUCCESS;
         });
-        log.info("启动{}虚拟信道处理器》》》",satellite.getCnName());
+        log.info("启动{}虚拟信道处理器》》》", satellite.getCnName());
         consumer.start();
     }
 
     /**
      * 处理数传消息
      */
-    public void handleMessage(ChannelDatPushInfo pushInfo){
-        //文件下载
-        String outputFolderPath =  String.format( CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"),pushInfo.getSatelliteName(),DateUtil.format(pushInfo.getTime(), "yyyyMMdd") );
+    public void handleMessage(ChannelDatPushInfo pushInfo) {
+        // 文件下载
+        String outputFolderPath = String.format(CacheUtil.getEnum23Value("DataTransmissionOutputFolderPath"), pushInfo.getSatelliteName(), DateUtil.format(pushInfo.getTime(), "yyyyMMdd"));
         File outputFolder = new File(outputFolderPath);
         if (!outputFolder.exists()) {
             outputFolder.mkdirs();
         }
-        pushInfo.getPushPathList().forEach(url->{
-            log.info("开始下载》》》 {}",url);
-            HttpUtil.downloadFile(url,new File(outputFolderPath+ FileUtil.getName(url)));
+        pushInfo.getPushPathList().forEach(url -> {
+            log.info("开始下载》》》 {}", url);
+            HttpUtil.downloadFile(url, new File(outputFolderPath + FileUtil.getName(url)));
         });
         log.info("下载完成，调用虚拟信道处理服务");
-        dataTransmissionController.changeNameAndNotify(pushInfo.getSatelliteId(),pushInfo.getTaskId());
+        dataTransmissionController.changeNameAndNotify(pushInfo.getSatelliteId(), pushInfo.getTaskId());
     }
 
 

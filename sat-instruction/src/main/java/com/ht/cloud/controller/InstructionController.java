@@ -28,6 +28,7 @@ import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.vo.InsertInstructionVo;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -38,7 +39,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
@@ -158,7 +158,7 @@ public class InstructionController {
     @RequestMapping(value = "/suspendInsSending")
     @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> suspendInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
-        SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        SUser user = satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request));
         return suspendInsSending(telemetryPlanId, user);
     }
 
@@ -227,7 +227,7 @@ public class InstructionController {
     @RequestMapping(value = "/resumeInsSending")
     @SaCheckPermission(value = "instructionSend:manage")
     public CommonResponse<Object> resumeInsSending(@RequestParam Long telemetryPlanId, HttpServletRequest request) {
-        SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        SUser user = satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request));
         return resumeInsSending(telemetryPlanId, user);
     }
 
@@ -304,7 +304,7 @@ public class InstructionController {
                     .set(RTelemetryPlanInstruction::getUpdateTime, LocalDateTime.now())
                     .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
                     .notIn(RTelemetryPlanInstruction::getSendStatus, InstructionStatusEnum.HANDLE_SUCCESS.getStatus(), InstructionStatusEnum.REMOVE.getStatus()).update();
-            thread.stopThread("用户【[" + satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getUsername() + "】手动中止发送指令！！");
+            thread.stopThread("用户【[" + satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request)).getUsername() + "】手动中止发送指令！！");
             return CommonResponse.success();
         }
         return CommonResponse.error("当前卫星已经出境！！");
@@ -475,7 +475,7 @@ public class InstructionController {
             , @RequestParam("insertType") Integer insertType
             , @RequestParam("insList") String insList
             , Long stationId) {
-        SUser user = satBasicFeignService.getUserInfo(StpUtil.getToken(request));
+        SUser user = satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request));
         return insertIns(telemetryPlanId, insertType, insList, stationId, user);
     }
 
@@ -503,8 +503,10 @@ public class InstructionController {
         RTelemetryPlanInstruction dbPlanIns = thread.getNodeInstruction(insertTypeEnum);
         int dbSort = 0;
         if (null == dbPlanIns) {
-            dbSort = telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                    .count();
+            dbSort = telemetryPlanInstructionService.lambdaQuery()
+                    .eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                    .count()
+                    .intValue();
         }
         List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList, new TypeReference<List<InsertInstructionVo>>() {
         });
@@ -806,7 +808,7 @@ public class InstructionController {
         ety.setDescription(dbIns.getName());
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
-        ety.setInsertUserId(satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+        ety.setInsertUserId(satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request)).getId());
         ety.setInstructionSendType(insVo.getSendType());
         ety.setSort(sort);
         ety.setTelemetryPlanId(telemetryPlanId);
@@ -986,7 +988,7 @@ public class InstructionController {
         ety.setDescription(dataBlock.getDescription());
         ety.setSendStatus(InstructionStatusEnum.HANDLE_WAITING.getStatus());
         ety.setInsertTime(LocalDateTime.now());
-        ety.setInsertUserId(satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getId());
+        ety.setInsertUserId(satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request)).getId());
         ety.setInstructionSendType(InsSendTypeEnum.BLIND_SEND.getType());
         ety.setSort(sort);
         ety.setTelemetryPlanId(telemetryPlanId);
@@ -1189,7 +1191,7 @@ public class InstructionController {
         /* 入库r_telemetry_instruction表 */
         List<RTelemetryPlanInstruction> planInstructions = new ArrayList<>();
         LocalDateTime insertTime = LocalDateTime.now();
-        Long userId = satBasicFeignService.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = satBasicFeignService.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
 
         // 自动添加指令到头部
         RTelemetryPlanInstruction lastIns = this.telemetryPlanInstructionService.lambdaQuery()
@@ -1207,7 +1209,8 @@ public class InstructionController {
             lastSort = telemetryPlanInstructionService.lambdaQuery()
                     .eq(RTelemetryPlanInstruction::getInstructionSendType, InsSendTypeEnum.UPLOAD_SEND.getType())
                     .eq(RTelemetryPlanInstruction::getSatelliteId, satelliteId)
-                    .count();
+                    .count()
+                    .intValue();
         }
         AtomicInteger sortIndex = new AtomicInteger(lastSort);
         instructions.forEach(instruction -> {

@@ -1,20 +1,13 @@
 package com.ht.cloud.util;
 
-import java.io.File;
-
-import javax.annotation.PostConstruct;
-
+import com.ht.cloud.service.*;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.opencv.core.Core;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IDEnumerateService;
-import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.service.RocketMQService;
-
-import lombok.extern.slf4j.Slf4j;
+import java.io.File;
 
 /**
  * @program: sat-manager-cloud

@@ -4,10 +4,10 @@ import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.enums.ConditionEnum;
 import com.ht.cloud.enums.ReportTotalTypeEnum;
 import com.ht.cloud.vo.report.ConditionalParamVO;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Pattern;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;

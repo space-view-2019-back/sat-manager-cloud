@@ -18,9 +18,10 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.CacheService;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StpUtil;
 import com.ht.cloud.utils.StrUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -128,7 +128,7 @@ public class ParamRuleController {
         } else {
             bParamRule.setAssociateRuleId("");
         }
-        //通知用户增判读变更
+        // 通知用户增判读变更
         RUserMessage message = new RUserMessage();
         message.setType(1);
         message.setLabel("规则变更");
@@ -137,13 +137,13 @@ public class ParamRuleController {
             message.setMessage("规则描述：" + bParamRule.getRuleDesc());
             paramRuleService.save(bParamRule);
         } else {
-            //通知用户判读规则变更
+            // 通知用户判读规则变更
             message.setTitle(cachParam.getParaCode() + "规则变更");
             message.setMessage("变更:【" + dbRule.getRuleDesc() + "】=>>" + bParamRule.getRuleDesc());
             paramRuleService.saveOrUpdate(bParamRule);
         }
         pushParamRuleMessage(bParamRule.getParamId(), message);
-        //刷新参数判读规则缓存
+        // 刷新参数判读规则缓存
         resetParamRuleCache();
         return CommonResponse.success("");
     }
@@ -209,7 +209,7 @@ public class ParamRuleController {
              *  配置格式 1==1 的 Boolean计算结果
              */
             case COMBINE_CHECK:
-                //先直接返回，不让添加
+                // 先直接返回，不让添加
                 return CommonResponse.validateError("暂不支持");
             default:
         }
@@ -265,7 +265,7 @@ public class ParamRuleController {
         if (CollectionUtil.isNotEmpty(removeAssList)) {
             paramRuleService.lambdaUpdate().in(BParamRule::getId, removeAssList.stream().map(item -> Long.valueOf(item)).collect(Collectors.toList())).remove();
         }
-        //通知用户判读规则被删除
+        // 通知用户判读规则被删除
         for (BParamRule paramRule : paramRules) {
             BParam param = paramService.lambdaQuery().eq(BParam::getId, paramRule.getParamId()).one();
             if (ObjectUtil.isNotEmpty(param)) {
@@ -277,7 +277,7 @@ public class ParamRuleController {
                 pushParamRuleMessage(paramRule.getParamId(), message);
             }
         }
-        //刷新参数判读规则缓存
+        // 刷新参数判读规则缓存
         resetParamRuleCache();
         return CommonResponse.success("");
     }
@@ -292,7 +292,7 @@ public class ParamRuleController {
                                                        @RequestParam(value = "name", required = false) String name,
                                                        @RequestParam(value = "code", required = false) String code,
                                                        Long current, Long size) {
-        //这种情况可能有父节点
+        // 这种情况可能有父节点
         boolean isQueryCode = StrUtil.isNotEmpty(name) || StrUtil.isNotEmpty(code);
         QueryParamRuleDto query = new QueryParamRuleDto(StrUtil.isEmpty(name) ? null : "%" + name + "%", StrUtil.isEmpty(code) ? null : "%" + code + "%", satelliteId, null, null);
         List<BParamRule> dataList = paramRuleService.queryParamRule(query);
@@ -372,7 +372,7 @@ public class ParamRuleController {
     @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> resetParamRuleCache() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            //刷新参数判读规则缓存
+            // 刷新参数判读规则缓存
             CacheService.buildParamIdRulesCache();
             try {
                 satTelemetryConsumerFeignService.resetHealthMonitorCache();
@@ -429,16 +429,16 @@ public class ParamRuleController {
     @RequestMapping("/subscribedParamRule")
     @SaCheckPermission(value = "未知待复核")
     public CommonResponse<?> subscribedParamRule(Long[] paramIds, HttpServletRequest request) {
-        Long userId = userController.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         Map<Object, Object> paramMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        //获取用户想要查询的id集合
+        // 获取用户想要查询的id集合
         List<Long> ids = new ArrayList<>(Arrays.asList(paramIds));
         List<BParamRule> rules = paramRuleService.lambdaQuery().in(BParamRule::getParamId, ids).list();
         for (BParamRule rule : rules) {
             rule.setFakeId(String.valueOf(IdUtil.getSnowflake(0, 0).nextId()));
         }
         List<RUserSubscribe> subscribes = subscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).list();
-        //放入是否被用户订阅,参数名 code等信息
+        // 放入是否被用户订阅,参数名 code等信息
         List<Long> ruleParamIds = new ArrayList<>();
         List<Long> subscribeParamIds = new ArrayList<>();
         for (BParamRule rule : rules) {
@@ -486,7 +486,7 @@ public class ParamRuleController {
             rule.setIsParamSubscribed(subscribeParamIds.contains(diff));
             rules.add(rule);
         }
-        //规则集合处理参数方便前端回显
+        // 规则集合处理参数方便前端回显
         for (BParamRule rule : rules) {
             if (null == rule.getId()) {
                 rule.setId(IdUtil.getSnowflake(0, 0).nextId());

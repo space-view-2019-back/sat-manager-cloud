@@ -1,6 +1,5 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.extra.ftp.Ftp;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -72,7 +71,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                 try {
                     Ftp ftp = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd());
                     /* 设置超时时间 */
-                    ftp.getClient().setSoTimeout(60*1000);
+                    ftp.getClient().setSoTimeout(60 * 1000);
                     ftp.getClient().enterLocalPassiveMode();
                     FTPFile[] ftpFiles = ftp.lsFiles(ftpConfig.getUploadPath());
                     if (ObjectUtil.isEmpty(ftpFiles)) {
@@ -89,7 +88,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         } else {
                             if (dataFile.getCheckCount() >= 10) {
                                 log.info("{}文件完整,开始处理>>>>{}", ftpConfig.getName(), dataFile.getFileName());
-                                startDownload(ftp, ftpConfig, srcFile,satellite);
+                                startDownload(ftp, ftpConfig, srcFile, satellite);
                                 fileCheckMap.remove(srcFile.getName());
                             }
                             if (srcFile.getSize() == dataFile.getFileLength()) {
@@ -125,7 +124,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         fileHistory.setTarFilePath(fileSrcPath);
         fileHistory.setSrcFilePath(fileTarPath);
         fileHistory.setFtpId(ftpConfig.getId());
-        //再次拿取本地文件
+        // 再次拿取本地文件
         downFile = FileUtil.file(fileTarPath);
         fileHistory.setFileSize(FileUtil.size(downFile));
         fileHistory.setInsertTime(LocalDateTime.now());
@@ -136,10 +135,10 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         fileHistoryService.save(fileHistory);
     }
 
-    private void startDownload(Ftp ftp, BFtpConfig ftpConfig, FTPFile fileInfo,BSatellite satellite) {
-        //HN1A_01_002778_20220830_KS4P1_R0.dat，这种格式直接上传到OBS
+    private void startDownload(Ftp ftp, BFtpConfig ftpConfig, FTPFile fileInfo, BSatellite satellite) {
+        // HN1A_01_002778_20220830_KS4P1_R0.dat，这种格式直接上传到OBS
         String downFileName = fileInfo.getName();
-        log.info("文件重命名 {}==》》》{}",fileInfo.getName(),downFileName);
+        log.info("文件重命名 {}==》》》{}", fileInfo.getName(), downFileName);
         String fileSrcPath = ftpConfig.getUploadPath() + "/" + fileInfo.getName(), fileTarPath = ftpConfig.getDownloadPath() + "/" + downFileName;
         File downFile = FileUtil.file(fileTarPath);
         log.info("FTP {} 下载目标文件#{}，下载至#{},文件最后更新时间 {}", ftpConfig.getName(), fileSrcPath, fileTarPath, DateUtil.formatByDefault(fileInfo.getTimestamp().getTime()));
@@ -147,7 +146,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         log.info("文件下载完成");
         generateFileHistory(downFile, ftpConfig, fileSrcPath, fileTarPath);
         log.info("开始上传至OBS");
-        //上传到OBS
+        // 上传到OBS
         HWOBSUtil.multipartUpload("data-transmission-raw-data", ftpConfig.getCopyPath() + "/" + downFileName, downFile);
         log.info("上传OBS完成，移除本地文件 {}", downFile.getPath());
         downFile.delete();
@@ -160,7 +159,11 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             return true;
         }
         String tarPath = ftpConfig.getUploadPath() + "/" + fileInfo.getName();
-        int checkSize = fileHistoryService.lambdaQuery().eq(BFileHistory::getFtpId, ftpConfig.getId()).eq(BFileHistory::getTarFilePath, tarPath).eq(BFileHistory::getFileSize, fileInfo.getSize()).count();
+        long checkSize = fileHistoryService.lambdaQuery()
+                .eq(BFileHistory::getFtpId, ftpConfig.getId())
+                .eq(BFileHistory::getTarFilePath, tarPath)
+                .eq(BFileHistory::getFileSize, fileInfo.getSize())
+                .count();
         if (checkSize > 0) {
             redisService.set(redisLockKey, fileInfo.getName(), 60 * 60 * 24 * 2);
             return true;

@@ -7,7 +7,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
+        server-addr: 127.0.0.1:8848
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -17,9 +17,14 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
-      username: ${PG_USER:sat-root}
-      password: ${PG_PASS:QxsjCloud}
+      # 开发环境
+      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
+      username: sat-root
+      password: QxsjCloud@2019
+      # 测试环境
+      #      url: jdbc:postgresql://10.67.194.7:30265/satmanager_cloud
+      #      username: sat-root
+      #      password: QxsjCloud@2019
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -37,27 +42,20 @@ spring:
       #打开PSCache，并指定每个连接上PSCache的大小。oracle设为true，mysql设为false。分库分表较多推荐设置为false
       pool-prepared-statements: false
       max-pool-prepared-statement-per-connection-size: 35
-  redis:
-    # redis服务器地址（默认为localhost）
-    host: ${REDIS_HOST:sat-redis}
-    port: ${REDIS_PORT:6379}
-    # redis访问密码（默认为空）
-    password: qxsjcloud
-    lettuce:
-      # redis连接池配置
-      pool:
-        # 从连接池中获取连接最大等待时间（默认为-1，单位为毫秒，负数表示无限）
-        max-wait: 10000
-        # 最大空闲连接数（默认为8，负数表示无限）
-        max-idle: 8
-        # 最大可用连接数（默认为8，负数表示无限）
-        max-active: 8
-    # redis连接超时时间（单位为毫秒）
-    timeout: 5000
-# 开启Feign Okhttp
-feign:
-  okhttp:
-    enabled: true
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      database: 0
+      timeout: 30000
+      lettuce:
+        pool:
+          max-wait: -1
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+        shutdown-timeout: 100
 
 # Mybatis Plus配置
 mybatis-plus:
@@ -66,12 +64,9 @@ mybatis-plus:
   global-config:
     db-config:
       id-type: auto
-  configuration:
-    default-enum-type-handler: com.baomidou.mybatisplus.extension.handlers.MybatisEnumTypeHandler
-    # log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 # RocketMQ配置
 rocketmq:
-  name-server: 192.168.1.21:9876
+  name-server: 127.0.0.1:9876
   producer:
     group: sat-orekit

@@ -3,7 +3,6 @@ package com.ht.cloud.controller;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.google.common.collect.Lists;
 import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.MissionDemands;
 import com.ht.cloud.bo.PolygonBO;
@@ -223,7 +222,7 @@ public class PlanAndStatusController {
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
-        //目前只让查QX
+        // 目前只让查QX
         if (StrUtil.isBlank(startTime) || StrUtil.isBlank(endTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
@@ -280,7 +279,7 @@ public class PlanAndStatusController {
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
-        //目前只让查QX
+        // 目前只让查QX
         if (StrUtil.isBlank(startTime) || StrUtil.isBlank(endTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
@@ -305,10 +304,10 @@ public class PlanAndStatusController {
         stationMap.forEach((staId, staInfo) -> {
             receiveMap.put(staInfo.getName(), new ReceiveInfos(staInfo.getName()));
         });
-        //先按卫星分组
+        // 先按卫星分组
         Map<Long, List<BDataTransmissionTask>> satTaskMap = dataTaskList.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getSatelliteId));
         satTaskMap.values().forEach(satTaskList -> {
-            //再按照地面分组
+            // 再按照地面分组
             Map<Long, List<BDataTransmissionTask>> staTaskMap = satTaskList.stream().collect(Collectors.groupingBy(BDataTransmissionTask::getStationId));
             staTaskMap.forEach((staId, staTaskList) -> {
                 BStation station = stationMap.get(staId);
@@ -346,10 +345,10 @@ public class PlanAndStatusController {
         }
         BUrgentTask bUrgentTask = new BUrgentTask();
         DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        //获取左上角和右下角经纬度
+        // 获取左上角和右下角经纬度
         Number[] leftTop = demands.getLeftTop();
         Number[] rightBottom = demands.getRightBottom();
-        //校验参数正确性
+        // 校验参数正确性
         if (null == leftTop || leftTop.length == 0) {
             return CommonResponse.validateError("缺少区域左上角坐标");
         }
@@ -368,7 +367,7 @@ public class PlanAndStatusController {
             rigBotLongitude = (Double) rightBottom[0];
             rigBotLatitude = (Double) rightBottom[1];
         }
-        //确定中心点
+        // 确定中心点
         Double cetreLong = (rigBotLongitude - lefTopLongitude) / 2 + lefTopLongitude;
         Double cetreAut = (rigBotLatitude - lefTopLatitude) / 2 + lefTopLatitude;
         bUrgentTask.setId(IdUtil.getSnowflake(0, 0).nextId());
@@ -394,7 +393,7 @@ public class PlanAndStatusController {
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
-        //目前只让查QX
+        // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
@@ -434,7 +433,7 @@ public class PlanAndStatusController {
         /*组装GeomjSON*/
         PolygonBO polygonBO = new PolygonBO();
         polygonBO.setType(TypeEnums.POLYGON.getDesc());
-        //左上角  右上角  右下角 左下角
+        // 左上角  右上角  右下角 左下角
         ArrayList<Double> a1 = new ArrayList<>();
         a1.add(lefTopLongitude);
         a1.add(lefTopLatitude);
@@ -456,7 +455,7 @@ public class PlanAndStatusController {
         b1.add(a3);
         b1.add(a4);
         b1.add(a5);
-        ArrayList<ArrayList<ArrayList<Double>>> geom = Lists.newArrayListWithCapacity(1);
+        ArrayList<ArrayList<ArrayList<Double>>> geom = new ArrayList<>(1);
         geom.add(b1);
         polygonBO.setCoordinates(geom);
         return JacksonUtil.toJsonString(polygonBO);

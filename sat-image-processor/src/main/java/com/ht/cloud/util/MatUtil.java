@@ -1,19 +1,17 @@
  package com.ht.cloud.util;
 
-import org.gdal.gdal.Band;
-import org.gdal.gdal.Dataset;
-import org.gdal.gdal.gdal;
-import org.gdal.gdalconst.gdalconst;
-import org.opencv.core.CvType;
-import org.opencv.core.Mat;
-import org.opencv.core.Size;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-
-import com.ht.cloud.utils.DateUtil;
-
-import cn.hutool.core.date.TimeInterval;
-import lombok.extern.slf4j.Slf4j;
+ import cn.hutool.core.date.TimeInterval;
+ import com.ht.cloud.utils.DateUtil;
+ import lombok.extern.slf4j.Slf4j;
+ import org.gdal.gdal.Band;
+ import org.gdal.gdal.Dataset;
+ import org.gdal.gdal.gdal;
+ import org.gdal.gdalconst.gdalconst;
+ import org.opencv.core.CvType;
+ import org.opencv.core.Mat;
+ import org.opencv.core.Size;
+ import org.opencv.imgcodecs.Imgcodecs;
+ import org.opencv.imgproc.Imgproc;
 
 @Slf4j
 public class MatUtil {

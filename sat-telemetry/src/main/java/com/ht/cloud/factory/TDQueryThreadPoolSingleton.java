@@ -6,7 +6,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * @program: sat_manager_cloud
+ * @program: sat-manager-cloud
  * @description: CPU密集型自定义线程池枚举单例，（线程数=逻辑核心数N+1）
  * @author: JiachengLai
  * @create: 2022-07-14

@@ -173,7 +173,7 @@ public abstract class BaseTelemetryFrame {
                     BParamData firstParamData = paramDataList.get(0);
                     BPackageData pkgData = new BPackageData();
                     pkgData.setSatelliteTime(firstParamData.getSatelliteTime());
-                    pkgData.setType(TelemetryTypeEnum.getPackageType(firstParamData.getDelayFlag(), this.parseConfig.getCanFlag()));
+                    pkgData.setTypeEnum(TelemetryTypeEnum.getPackageType(firstParamData.getDelayFlag(), this.parseConfig.getCanFlag()));
                     pkgData.setPackageId(customizedPackage.getId());
                     pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
                     pkgData.setInsertTime(firstParamData.getInsertTime());

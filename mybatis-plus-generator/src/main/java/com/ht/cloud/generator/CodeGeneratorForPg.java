@@ -20,11 +20,11 @@ import java.util.List;
 
 public class CodeGeneratorForPg {
     /* 模块名 */
-    private final static String outputModuleName = "sat-basic";
+    private final static String outputModuleName = "sat-telemetry";
     /* 模块下包名 */
     private final static String packageName = "com.ht.cloud";
     /* 表名，多个英文逗号分割 */
-    private final static String tableName = "s_service_log";
+    private final static String tableName = "b_data_transmission_task";
 
     /**
      * RUN THIS
@@ -45,11 +45,11 @@ public class CodeGeneratorForPg {
 
         // 数据源配置
         DataSourceConfig dsc = new DataSourceConfig();
-        dsc.setUrl("jdbc:postgresql://139.9.206.20:6432/satmanager_cloud");
+        dsc.setUrl("jdbc:postgresql://116.205.233.38:7432/satmanager_cloud");
         // dsc.setSchemaName("public");
         dsc.setDriverName("org.postgresql.Driver");
-        dsc.setUsername("root");
-        dsc.setPassword("qxsjcloud");
+        dsc.setUsername("sat-root");
+        dsc.setPassword("QxsjCloud@2019");
         mpg.setDataSource(dsc);
 
         // 包配置

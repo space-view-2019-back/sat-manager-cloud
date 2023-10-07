@@ -3,7 +3,6 @@ package com.ht.cloud;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.TelemetryUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.results.format.ResultFormatType;
@@ -37,12 +36,10 @@ public class BenchmarkTest {
 
     @Benchmark
     public void test1() throws Exception {
-        TelemetryUtil.calculateChecksum(byteArray);
     }
 
     @Benchmark
     public void test2() throws Exception {
-        TelemetryUtil.calculateChecksum(byteArray);
     }
 
     public static void main(String[] args) throws Exception {

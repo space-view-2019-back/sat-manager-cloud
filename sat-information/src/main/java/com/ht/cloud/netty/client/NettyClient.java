@@ -62,16 +62,16 @@ public class NettyClient {
     private TelemetryInfo tcpReceive;
 
     public NettyClient(BProviderTcp providerTcp) {
-        ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getHost()+StrUtil.UNDERLINE+providerTcp.getPort(), providerTcp);
+        ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getHost() + StrUtil.UNDERLINE + providerTcp.getPort(), providerTcp);
         this.provider = new BProvider();
-        BeanUtil.copyProperties(providerTcp.getProvider(),provider);
+        BeanUtil.copyProperties(providerTcp.getProvider(), provider);
         providerTcp.setProvider(provider);
         this.providerTcp = providerTcp;
         String satelliteSet = StrUtil.join(",", providerTcp.getSatelliteSet().stream().map(item -> item.getEnName()).collect(Collectors.toList()));
         this.clientDesc = provider.getName().concat("==>>").concat(satelliteSet).concat("#").concat(providerTcp.getType().getDesc());
         tcpReceive = new TelemetryInfo(provider.getName());
         providerFactory = new SatProvider(providerTcp);
-        log.info("创建Client>>>>>>> {}",this.clientDesc);
+        log.info("创建Client>>>>>>> {}", this.clientDesc);
     }
 
     public void connect() {
@@ -99,22 +99,22 @@ public class NettyClient {
                     ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
                 });
                 NettyClientFactory.removeClient(providerTcp);
-                //期间有屏蔽的TCP,也需要设置连接状态
+                // 期间有屏蔽的TCP,也需要设置连接状态
                 BProviderTcp queryTcp = new BProviderTcp();
                 queryTcp.setId(providerTcp.getId());
                 queryTcp.setHost(providerTcp.getHost());
                 queryTcp.setPort(providerTcp.getPort());
                 queryTcp.setType(queryTcp.getType());
                 queryTcp.setIsDisable(true);
-                BProviderTcp checkTcp =  ServiceUtil.instance.getProviderTcpService().groupProviderTcp(queryTcp);
-                if(ObjectUtils.isNotEmpty(checkTcp)){
+                BProviderTcp checkTcp = ServiceUtil.instance.getProviderTcpService().groupProviderTcp(queryTcp);
+                if (ObjectUtils.isNotEmpty(checkTcp)) {
                     checkTcp.getSatelliteSet().forEach(item -> {
                         ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
                     });
                 }
             }
         } catch (Exception e) {
-            log.info(clientDesc+" 服务关闭 异常", e);
+            log.info(clientDesc + " 服务关闭 异常", e);
         }
     }
 
@@ -171,7 +171,7 @@ public class NettyClient {
             String info = this.providerTcp.getId() + clientDesc + ",成功与服务器连接 " + this.providerTcp.getHost() + " : " + this.providerTcp.getPort();
             log.info(info);
         }
-        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, this.providerTcp.getProviderId()+"@"+this.providerTcp.getSatelliteId());
+        String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_LOCK, this.providerTcp.getProviderId() + "@" + this.providerTcp.getSatelliteId());
         // 避免实际启动服务的数量和数据库配置的数量不一致
         ServiceUtil.instance.getRedisService().set(redisKey, "run", 30);
         ServiceUtil.instance.getRedisService().set(checkKey, false);
@@ -187,7 +187,7 @@ public class NettyClient {
         }
         if (!providerTcp.getIsServer()) {
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
-            providerTcp.getSatelliteSet().forEach(item->{
+            providerTcp.getSatelliteSet().forEach(item -> {
                 ServiceUtil.instance.getRedisService().hSet(linkKey, item.getId() + "@" + providerTcp.getType(), "1");
             });
             NettyClientFactory.putClient(providerTcp, this);
@@ -208,7 +208,7 @@ public class NettyClient {
             tcpReceive.setStartTime(LocalDateTime.now());
             log.info("##{} {} {}:{} 尝试连接次数{}", this.providerTcp.getId(), clientDesc, this.providerTcp.getHost(), this.providerTcp.getPort(), connectFailTimes);
             String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, provider.getId());
-            providerTcp.getSatelliteSet().forEach(item->{
+            providerTcp.getSatelliteSet().forEach(item -> {
                 ServiceUtil.instance.getRedisService().hDel(linkKey, item.getId() + "@" + providerTcp.getType());
             });
         }
@@ -224,7 +224,7 @@ public class NettyClient {
         return String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_PROVIDER_ACK, this.providerTcp.getProviderId(), satelliteId);
     }
 
-    public void stationAck(Boolean success,Long satelliteId) {
+    public void stationAck(Boolean success, Long satelliteId) {
         String ackKey = getAckKey(satelliteId);
         log.info("{} ==> {}", ackKey, success);
         ServiceUtil.instance.getRedisService().set(ackKey, success.toString());
@@ -238,13 +238,13 @@ public class NettyClient {
             log.error("发送指令为空");
             return false;
         }
-        if(!getProviderTcp().getSatelliteSet().contains(satellite)){
-            log.info("{}@指令屏蔽",satellite.getCnName());
+        if (!getProviderTcp().getSatelliteSet().contains(satellite)) {
+            log.info("{}@指令屏蔽", satellite.getCnName());
             return false;
         }
         BSatellite useSatellite = satellite;
-        for(BSatellite bSatellite: getProviderTcp().getSatelliteSet()){
-            if(bSatellite.getId().equals(satellite.getId())){
+        for (BSatellite bSatellite : getProviderTcp().getSatelliteSet()) {
+            if (bSatellite.getId().equals(satellite.getId())) {
                 useSatellite = bSatellite;
             }
         }
@@ -262,17 +262,17 @@ public class NettyClient {
                 this.sendData(sendData);
                 if (getProviderFactory().getIsSourceData()) {
                     log.info("供应商直连，直接默认发送成功 >>>>>");
-                    stationAck(true,satellite.getId());
+                    stationAck(true, satellite.getId());
                 }
             }
             if (data.getIsUploadFlag()) {
                 log.info("上注指令圈次，自动响应发送成功 >>>>>");
-                stationAck(true,satellite.getId());
+                stationAck(true, satellite.getId());
             }
             /*更新发送到测控中心的内容(直接指令加密入库)*/
             RTelemetryPlanInstruction instruction = ServiceUtil.instance.getTelemetryPlanInstructionService().getById(data.getTelemetryPlanInstructionId());
-            String saveSendData = sendData,saveSendStation =  data.getRawContent();
-            if(InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(instruction.getInstructionType())){
+            String saveSendData = sendData, saveSendStation = data.getRawContent();
+            if (InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(instruction.getInstructionType())) {
                 saveSendData = AESUtil.encrypt(sendData);
                 saveSendStation = AESUtil.encrypt(data.getRawContent());
             }

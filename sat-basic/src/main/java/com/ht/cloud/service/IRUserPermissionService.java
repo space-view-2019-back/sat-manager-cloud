@@ -3,7 +3,6 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.entity.RUserPermission;
 import com.ht.cloud.enums.UserPermissionTypeEnum;
-import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 

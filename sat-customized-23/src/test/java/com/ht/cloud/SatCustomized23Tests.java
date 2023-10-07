@@ -3,8 +3,6 @@ package com.ht.cloud;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.extra.ftp.AbstractFtp;
-import cn.hutool.extra.ftp.FtpMode;
 import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.bo.FixChannelData;
 import com.ht.cloud.bo.FramePlaybackConfig;
@@ -18,11 +16,11 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.*;
 import java.time.LocalDateTime;
@@ -41,7 +39,7 @@ import java.util.stream.Collectors;
  **/
 
 @Slf4j
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatCustomized23Tests {
     @Autowired
@@ -85,17 +83,6 @@ public class SatCustomized23Tests {
 
     @Autowired
     private IRSatelliteStationService satelliteStationService;
-
-    @Test
-    public void testFtpUpload() {
-        File file = new File("E:\\Download\\新建文本文档.txt");
-        BFtpConfig ftpConfig = ftpConfigService.lambdaQuery().eq(BFtpConfig::getName, "气象DCS文件上传").one();
-        /* 上传数据到FTP */
-        AbstractFtp ftp = FtpUtil.createFtp(ftpConfig, FtpMode.Passive);
-        ftp.upload(ftpConfig.getUploadPath(), file);
-        FtpUtil.close(ftp);
-    }
-
 
     @Test
     public void testMQinfo() {

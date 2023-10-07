@@ -1,9 +1,9 @@
  package com.ht.cloud.bo;
 
-import java.math.BigDecimal;
+ import com.ht.cloud.util.BigDecimalUtil;
+ import com.ht.cloud.utils.DateUtil;
 
-import com.ht.cloud.util.BigDecimalUtil;
-import com.ht.cloud.utils.DateUtil;
+ import java.math.BigDecimal;
 
 public abstract class BaseData {
 

@@ -1,22 +1,20 @@
  package com.ht.cloud.controller;
 
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransFileInfo;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.handle.ImageProcessor;
-import com.ht.cloud.handle.ImageProcessorFactory;
-import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IRedisService;
-
-import cn.hutool.core.util.ObjectUtil;
-import lombok.extern.slf4j.Slf4j;
+ import cn.hutool.core.util.ObjectUtil;
+ import com.ht.cloud.bo.CommonResponse;
+ import com.ht.cloud.bo.DataTransFileInfo;
+ import com.ht.cloud.entity.BSatellite;
+ import com.ht.cloud.handle.ImageProcessor;
+ import com.ht.cloud.handle.ImageProcessorFactory;
+ import com.ht.cloud.handle.thread.factory.BlockingQueueThreadPool;
+ import com.ht.cloud.service.IBSatelliteService;
+ import com.ht.cloud.service.IRedisService;
+ import lombok.extern.slf4j.Slf4j;
+ import org.apache.commons.lang3.StringUtils;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @RequestMapping("/imageData")
 @RestController

@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.system.HostInfo;
 import com.ht.cloud.bo.DataTransmissionMessageBO;
 import com.ht.cloud.bo.SecretKey;
 import com.ht.cloud.bo.StationInfo;
@@ -102,7 +101,7 @@ public class RunAtStart implements ApplicationRunner {
         long batchMaxSize = 1500;
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {
-                try{
+                try {
                     Map<Object, Object> dataTransMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS);
                     if (CollectionUtil.isNotEmpty(dataTransMap)) {
                         dataTransMap.forEach((satId, taskId) -> {
@@ -110,8 +109,8 @@ public class RunAtStart implements ApplicationRunner {
                         });
                     }
                     ThreadUtil.safeSleep(200);
-                }catch (Exception e){
-                    log.error("实时数传数据发送失败==》》",e);
+                } catch (Exception e) {
+                    log.error("实时数传数据发送失败==》》", e);
                 }
             }
         });
@@ -130,7 +129,7 @@ public class RunAtStart implements ApplicationRunner {
             if (transDataList.get(dataList.size() - 1).isEndNotification()) {
                 redisService.hDel(RedisGlobalConstant.HASH_SMC_INFORMATION_SATELLITE_DATA_TRANS, satId.toString());
             }
-            log.info("{} >>>>正在通知MQ处理实时数传..{}条",satId, operateSize);
+            log.info("{} >>>>正在通知MQ处理实时数传..{}条", satId, operateSize);
             ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_DATA_TRANSMISSION_MSG.concat(satId.toString()), transDataList);
             redisService.ltrim(redisKey, operateSize);
         }
@@ -164,38 +163,38 @@ public class RunAtStart implements ApplicationRunner {
         /* 查询出所有五分钟后即将入境的圈次 */
         List<BTelemetryPlan> planList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(0, 10);
         for (BTelemetryPlan telemetryPlan : planList) {
-            //需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
+            // 需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
             String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
             if (redisService.hasKey(telemetryKey)) {
                 continue;
             }
-            reConnect(telemetryPlan,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
-            reConnect(telemetryPlan,ProviderTcpTypeEnum.SEND_INSTRUCTION);
+            reConnect(telemetryPlan, ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+            reConnect(telemetryPlan, ProviderTcpTypeEnum.SEND_INSTRUCTION);
         }
         ThreadUtil.safeSleep(1000);
         /* 查询已过计划时间，未入境的圈次 */
         List<BTelemetryPlan> errorPlanList = telemetryPlanService.queryStartTimeIsNullTelemetryPlan(5, 0);
         for (BTelemetryPlan telemetryPlan : errorPlanList) {
-            //需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
+            // 需要判断是否有接力的情况，正在推送数据，否则胡丢失数据
             String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, telemetryPlan.getSatelliteId());
             if (redisService.hasKey(telemetryKey)) {
                 continue;
             }
-            reConnect(telemetryPlan,ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
+            reConnect(telemetryPlan, ProviderTcpTypeEnum.RECEIVE_TELEMETRY);
         }
     }
 
-    private void reConnect(BTelemetryPlan telemetryPlan,ProviderTcpTypeEnum tcpTypeEnum){
+    private void reConnect(BTelemetryPlan telemetryPlan, ProviderTcpTypeEnum tcpTypeEnum) {
         BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), tcpTypeEnum);
         if (ObjectUtil.isEmpty(recTcpInfo)) {
-            log.error("{} 圈次未匹配到【{}】配置信息",tcpTypeEnum.getDesc(),telemetryPlan.getId());
+            log.error("{} 圈次未匹配到【{}】配置信息", tcpTypeEnum.getDesc(), telemetryPlan.getId());
             return;
         }
         // 匹配对应的卫星遥测服务
         NettyClient recClientInfo = NettyClientFactory.getClient(recTcpInfo);
         // 断线重连
         if (null != recClientInfo) {
-            log.info("圈次ID{} 过时{} 未入境，【@{}@】重新链接", telemetryPlan.getId(),tcpTypeEnum.getDesc(),telemetryPlan.getScheduledStartTime());
+            log.info("圈次ID{} 过时{} 未入境，【@{}@】重新链接", telemetryPlan.getId(), tcpTypeEnum.getDesc(), telemetryPlan.getScheduledStartTime());
             recClientInfo.reconnect();
         }
     }
@@ -254,10 +253,10 @@ public class RunAtStart implements ApplicationRunner {
                             paramMap.put("telemetryPlanId", plan.getId());
                             paramMap.put("stationId", lastStation.getId());
                             userMsg.setParam(JacksonUtil.toJsonString(paramMap));
-                            List<Long> sendUserList = ServiceUtil.instance.getSatBasicFeignService().getUserIdsByCode(satellite.getId(), Arrays.asList("sendDirectly")).getInfo().stream().map(item->item.getId()).collect(Collectors.toList());
+                            List<Long> sendUserList = ServiceUtil.instance.getSatBasicFeignService().getUserIdsByCode(satellite.getId(), Arrays.asList("sendDirectly")).getInfo().stream().map(item -> item.getId()).collect(Collectors.toList());
                             // 推送给发令权限相关人员
                             WebSocketMessage msgInfo =
-                                    new WebSocketMessage(WebSocketPushEnum.USER, StrUtil.join(",",sendUserList), JacksonUtil.toJsonString(userMsg));
+                                    new WebSocketMessage(WebSocketPushEnum.USER, StrUtil.join(",", sendUserList), JacksonUtil.toJsonString(userMsg));
                             ServiceUtil.instance.getRocketMQService()
                                     .asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, msgInfo);
                             /*标记已经推送提示,避免重复提示 */
@@ -266,7 +265,7 @@ public class RunAtStart implements ApplicationRunner {
                         }
                     }
                 } else {
-                    //指令站点，没有收到遥测,写入最近的时间
+                    // 指令站点，没有收到遥测,写入最近的时间
                     StationInfo satInfo = new StationInfo(sendStation, now);
                     satInfo.setEndTime(now);
                     redisService.hSet(tStaKey, satInfo.getBitMark(), JacksonUtil.toJsonString(satInfo));
@@ -282,17 +281,17 @@ public class RunAtStart implements ApplicationRunner {
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, false);
         List<BProviderTcp> receiveDataTransList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false);
-        runNettyClient(receiveTelemetryList,true);
-        runNettyClient(sendInstructionlist,false);
-        runNettyClient(receiveDataTransList,false);
+        runNettyClient(receiveTelemetryList, true);
+        runNettyClient(sendInstructionlist, false);
+        runNettyClient(receiveDataTransList, false);
     }
 
-    private void runNettyClient( List<BProviderTcp> tcpList,boolean isClear) {
-        tcpList.forEach(clientInfo->{
-            if(isClear){
+    private void runNettyClient(List<BProviderTcp> tcpList, boolean isClear) {
+        tcpList.forEach(clientInfo -> {
+            if (isClear) {
                 clearProviderTcpLog(clientInfo);
             }
-            CachedThreadPoolSingleton.getInstance().execute(()->{
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 new NettyClient(clientInfo).connect();
             });
         });
@@ -351,7 +350,7 @@ public class RunAtStart implements ApplicationRunner {
 
     private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {
         if (StringUtils.isNotEmpty(tcpInfo.getProvider().getEncryptionType())) {
-            //初始密钥，避免报错 。等待供应商推送密钥
+            // 初始密钥，避免报错 。等待供应商推送密钥
             secretkeyService.changeSecretKey(tcpInfo.getProviderId());
         }
     }

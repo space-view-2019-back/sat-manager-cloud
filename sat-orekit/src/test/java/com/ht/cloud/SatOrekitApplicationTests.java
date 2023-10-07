@@ -5,8 +5,8 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.orekit.GeoJson;
-import com.ht.cloud.bo.orekit.Location;
+import com.ht.cloud.bo.geo.GeoJson;
+import com.ht.cloud.bo.geo.Location;
 import com.ht.cloud.controller.OrekitController;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.entity.BTle;
@@ -19,8 +19,8 @@ import com.ht.cloud.utils.OrekitUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.orekit.bodies.CelestialBody;
 import org.orekit.bodies.CelestialBodyFactory;
 import org.orekit.frames.Frame;
@@ -33,7 +33,7 @@ import org.orekit.utils.IERSConventions;
 import org.orekit.utils.TimeStampedPVCoordinates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -47,7 +47,7 @@ import java.util.*;
 
 
 @Slf4j
-@RunWith(SpringRunner.class)
+@ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatOrekitApplicationTests {
 

@@ -2,7 +2,6 @@ package com.ht.cloud.vo.ins;
 
 import com.ht.cloud.bo.ColumnGroup;
 import com.ht.cloud.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
 import lombok.*;
 
 import java.util.ArrayList;

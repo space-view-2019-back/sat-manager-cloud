@@ -1,4 +1,4 @@
-FROM openjdk:8-jre as builder
+FROM openjdk:17-jre as builder
 WORKDIR /build
 
 # 改为每个微服务对应的名字
@@ -7,12 +7,12 @@ ARG JAR_FILE=target/sat-telemetry-1.0-SNAPSHOT.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-FROM openjdk:8-jre
+FROM openjdk:17-jre
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
-ENV TD_GZ=2.4.0.5-Linux-x64.tar.gz
-ENV TD_VER=2.4.0.5
+ENV TD_GZ=3.1.1.0-Linux-x64.tar.gz
+ENV TD_VER=3.1.1.0
 
 
 # 安装tdengine-client

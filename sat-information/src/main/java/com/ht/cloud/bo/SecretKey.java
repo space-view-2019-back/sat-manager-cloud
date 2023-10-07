@@ -1,13 +1,12 @@
  package com.ht.cloud.bo;
 
-import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.List;
+ import com.ht.cloud.enums.SecretKeyStatusEnum;
+ import lombok.Data;
+ import lombok.NoArgsConstructor;
 
-import com.ht.cloud.enums.SecretKeyStatusEnum;
-
-import lombok.Data;
-import lombok.NoArgsConstructor;
+ import java.io.Serializable;
+ import java.util.ArrayList;
+ import java.util.List;
 
 @Data
 @NoArgsConstructor

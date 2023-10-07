@@ -1,9 +1,9 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.dao.mapper.BFtpConfigMapper;
-import com.ht.cloud.service.IBFtpConfigService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.dao.mapper.BFtpConfigMapper;
+import com.ht.cloud.entity.BFtpConfig;
+import com.ht.cloud.service.IBFtpConfigService;
 import org.springframework.stereotype.Service;
 
 /**

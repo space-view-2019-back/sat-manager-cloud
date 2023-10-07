@@ -1,36 +1,21 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.CharsetUtil;
-import cn.hutool.extra.ssh.Sftp;
-import com.ht.cloud.bo.ChannelDatPushInfo;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.bo.DataTransThreadBO;
-import com.ht.cloud.config.SftpMonitor;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BFileHistory;
 import com.ht.cloud.entity.BFtpConfig;
 import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.thread.DataTransThread;
-import com.ht.cloud.utils.HWOBSUtil;
-import com.ht.cloud.utils.HttpUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.enums.FileTypeEnum;
-import com.ht.cloud.service.IBFileHistoryService;
-
-import cn.hutool.core.util.ObjectUtil;
-import lombok.extern.slf4j.Slf4j;
-
 import java.io.File;
-import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.Map;
 
 /**

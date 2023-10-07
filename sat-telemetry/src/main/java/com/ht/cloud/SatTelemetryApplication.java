@@ -11,8 +11,6 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * @author: JiachengLai
  * @create: 2021-03-15
  **/
-
-
 @EnableDiscoveryClient
 @EnableFeignClients
 @SpringBootApplication

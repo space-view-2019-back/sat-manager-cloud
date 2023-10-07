@@ -1,10 +1,10 @@
  package com.ht.cloud.vo.hy;
 
-import java.util.HashMap;
-import java.util.Map;
+ import lombok.Data;
+ import lombok.EqualsAndHashCode;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+ import java.util.HashMap;
+ import java.util.Map;
 
 @Data
 @EqualsAndHashCode(callSuper = false)

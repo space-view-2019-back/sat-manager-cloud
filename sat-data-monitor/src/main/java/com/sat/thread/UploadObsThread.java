@@ -1,17 +1,16 @@
 package com.sat.thread;
 
-import java.io.File;
-import java.util.Arrays;
-import java.util.List;
-
-import com.sat.utils.HWOBSUtil;
-import com.sat.utils.HWOBSUtil.OBSResult;
-
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.CharsetUtil;
+import com.sat.utils.HWOBSUtil;
+import com.sat.utils.HWOBSUtil.OBSResult;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.List;
 
 @Slf4j
 @NoArgsConstructor

@@ -1,12 +1,9 @@
 package com.ht.cloud.bo.param;
 
-import com.ht.cloud.enums.ReportPermissionTypeEnum;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Data

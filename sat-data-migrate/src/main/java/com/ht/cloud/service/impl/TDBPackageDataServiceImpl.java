@@ -68,7 +68,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
             }
             // 判断数据字段是合理性,主要为三个字段packageId、type、satelliteTime
             Long packageId = packageData.getPackageId();
-            int type = packageData.getType().getType();
+            byte type = packageData.getType();
 
             Timestamp satelliteTime = packageData.getSatelliteTime();
             if (ObjectUtil.isNull(packageId)

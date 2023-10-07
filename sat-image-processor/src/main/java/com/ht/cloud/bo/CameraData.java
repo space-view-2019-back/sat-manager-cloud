@@ -1,15 +1,14 @@
 package com.ht.cloud.bo;
 
-import java.math.BigDecimal;
-
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.annotation.Transient;
-
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.annotation.Transient;
+
+import java.math.BigDecimal;
 
 @Data
 @NoArgsConstructor

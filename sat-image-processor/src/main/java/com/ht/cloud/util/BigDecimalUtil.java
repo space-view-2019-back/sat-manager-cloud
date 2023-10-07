@@ -1,8 +1,8 @@
  package com.ht.cloud.util;
 
-import java.math.BigDecimal;
+ import lombok.extern.slf4j.Slf4j;
 
-import lombok.extern.slf4j.Slf4j;
+ import java.math.BigDecimal;
 
 @Slf4j
 public class BigDecimalUtil {

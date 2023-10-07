@@ -1,13 +1,12 @@
 package com.ht.cloud.bo;
 
 
-import java.math.BigDecimal;
-
-import org.springframework.data.annotation.Transient;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Transient;
+
+import java.math.BigDecimal;
 
 @Data
 @NoArgsConstructor

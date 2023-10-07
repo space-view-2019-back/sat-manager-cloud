@@ -3,13 +3,13 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.session.SaSession;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.digest.BCrypt;
-import cn.hutool.extra.servlet.ServletUtil;
 import cn.hutool.http.HttpUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -30,6 +30,8 @@ import com.ht.cloud.utils.*;
 import com.ht.cloud.vo.DepartmentInfoVO;
 import com.ht.cloud.vo.RouterVO;
 import com.ht.cloud.vo.SelectVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -37,8 +39,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.view.RedirectView;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -129,36 +129,35 @@ public class UserController {
             default:
                 return CommonResponse.error("账户禁止登录！");
         }
-        UserLoginLimit loginLimit =  JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
-        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK,user.getUsername());
+        UserLoginLimit loginLimit = JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
+        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK, user.getUsername());
         Object lockObject = redisService.get(userLock);
-        UserLoginLimit  curLoginLimit =  new UserLoginLimit(0,loginLimit.getWaitMinute());
-        if(ObjectUtil.isNotNull(lockObject)){
-            curLoginLimit =  JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
+        UserLoginLimit curLoginLimit = new UserLoginLimit(0, loginLimit.getWaitMinute());
+        if (ObjectUtil.isNotNull(lockObject)) {
+            curLoginLimit = JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
         }
         LocalDateTime now = LocalDateTime.now();
-        if(ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
-                && now.isBefore(curLoginLimit.getWaitTime())){
+        if (ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
+                && now.isBefore(curLoginLimit.getWaitTime())) {
             return CommonResponse.error(String.format("手机号被锁定，请于【%s】之后登录，当前时间 %s", LocalDateTimeUtil.formatNormal(curLoginLimit.getWaitTime())
-                    ,LocalDateTimeUtil.formatNormal(now)));
+                    , LocalDateTimeUtil.formatNormal(now)));
         }
         /* 校验用户密码 */
         boolean isValid = BCrypt.checkpw(password, user.getPassword());
         if (!isValid) {
-            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize()+1);
-            if(curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()){
+            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize() + 1);
+            if (curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()) {
                 curLoginLimit.setWaitTime(now.plusMinutes(loginLimit.getWaitMinute()));
             }
-            redisService.set(userLock,JacksonUtil.toJsonString(curLoginLimit),60L * curLoginLimit.getWaitMinute());
+            redisService.set(userLock, JacksonUtil.toJsonString(curLoginLimit), 60L * curLoginLimit.getWaitMinute());
             return CommonResponse.error("用户密码错误!");
-        }else{
-            //成功，清除校验
+        } else {
+            // 成功，清除校验
             redisService.del(userLock);
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--"+ ServletUtil.getClientIP(request,null));
-
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, null));
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         /* 清空session用户密码 */
@@ -171,7 +170,7 @@ public class UserController {
         /* 获取用户权限 */
         this.refreshPermission(userId);
         /* 更新登录时间 */
-        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
+        userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();
         /* 获取当前登录用户Token，并返还给前端 */
         Map<String, String> tokenMap = new HashMap<>();
         tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
@@ -189,37 +188,37 @@ public class UserController {
         if (!RegexUtil.isMobile(mobile)) {
             return CommonResponse.error("手机号码格式错误");
         }
-        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN,mobile);
-        Object cacheCode =  redisService.get(checkCode);
-        if(ObjectUtil.isNull(cacheCode)){
+        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN, mobile);
+        Object cacheCode = redisService.get(checkCode);
+        if (ObjectUtil.isNull(cacheCode)) {
             return CommonResponse.error("验证码已失效，请重新发送");
         }
 
-        UserLoginLimit loginLimit =  JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
-        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK,mobile);
+        UserLoginLimit loginLimit = JacksonUtil.parseObject(enumerateService.getValue("LOGIN_LIMIT_CFG"), UserLoginLimit.class);
+        String userLock = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOCK, mobile);
         Object lockObject = redisService.get(userLock);
-        UserLoginLimit  curLoginLimit =  new UserLoginLimit(0,loginLimit.getWaitMinute());
-        if(ObjectUtil.isNotNull(lockObject)){
-            curLoginLimit =  JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
+        UserLoginLimit curLoginLimit = new UserLoginLimit(0, loginLimit.getWaitMinute());
+        if (ObjectUtil.isNotNull(lockObject)) {
+            curLoginLimit = JacksonUtil.parseObject(lockObject.toString(), UserLoginLimit.class);
         }
         LocalDateTime now = LocalDateTime.now();
-        if(ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
-                && now.isBefore(curLoginLimit.getWaitTime())){
+        if (ObjectUtil.isNotNull(curLoginLimit.getWaitTime())
+                && now.isBefore(curLoginLimit.getWaitTime())) {
             return CommonResponse.error(String.format("手机号被锁定，请于【%s】之后登录，当前时间 %s", LocalDateTimeUtil.formatNormal(curLoginLimit.getWaitTime())
-                    ,LocalDateTimeUtil.formatNormal(now)));
+                    , LocalDateTimeUtil.formatNormal(now)));
         }
 
         /* 校验用户密码 */
-        boolean isValid =  userLogin.getSmsCode().equals(cacheCode.toString());
+        boolean isValid = userLogin.getSmsCode().equals(cacheCode.toString());
         if (!isValid) {
-            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize()+1);
-            if(curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()){
+            curLoginLimit.setErrorSize(curLoginLimit.getErrorSize() + 1);
+            if (curLoginLimit.getErrorSize() >= loginLimit.getErrorSize()) {
                 curLoginLimit.setWaitTime(now.plusMinutes(loginLimit.getWaitMinute()));
             }
-            redisService.set(userLock,JacksonUtil.toJsonString(curLoginLimit),60L * curLoginLimit.getWaitMinute());
+            redisService.set(userLock, JacksonUtil.toJsonString(curLoginLimit), 60L * curLoginLimit.getWaitMinute());
             return CommonResponse.error("验证码错误，请确认!");
-        }else{
-            //成功，清除校验
+        } else {
+            // 成功，清除校验
             redisService.del(userLock);
             redisService.del(checkCode);
         }
@@ -245,8 +244,7 @@ public class UserController {
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--"+ ServletUtil.getClientIP(request,null));
-
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, null));
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         /* 清空session用户密码 */
@@ -256,7 +254,7 @@ public class UserController {
         /* 获取用户权限 */
         this.refreshPermission(userId);
         /* 更新登录时间 */
-        userService.lambdaUpdate().eq(SUser::getId,userId).set(SUser::getLastLoginTime,LocalDateTime.now()).update();
+        userService.lambdaUpdate().eq(SUser::getId, userId).set(SUser::getLastLoginTime, LocalDateTime.now()).update();
         /* 获取当前登录用户Token，并返还给前端 */
         Map<String, String> tokenMap = new HashMap<>();
         tokenMap.put("token", StpUtil.getTokenInfo().getTokenValue());
@@ -295,7 +293,7 @@ public class UserController {
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        //保持token一致
+        // 保持token一致
         String oldToken = StpUtil.getTokenValueByLoginId(userId);
         if (StrUtil.isEmpty(oldToken)) {
             /* 用户登录 */
@@ -313,6 +311,7 @@ public class UserController {
         RedirectView redirectView = new RedirectView(ServiceUtil.util.getAitRedirectUrl() + oldToken);
         return redirectView;
     }
+
     /**
      * 发送验证码
      */
@@ -325,8 +324,8 @@ public class UserController {
         if (!RegexUtil.isMobile(mobile)) {
             return CommonResponse.error("手机号码格式错误");
         }
-        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN,mobile);
-        if(redisService.hasKey(checkCode)){
+        String checkCode = String.format(RedisGlobalConstant.STRING_SMC_USER_MOBILE_LOGIN, mobile);
+        if (redisService.hasKey(checkCode)) {
             return CommonResponse.error("验证码已发送至手机，请留意查看！");
         }
         /* 获取用户列表 */
@@ -348,15 +347,15 @@ public class UserController {
             default:
                 return CommonResponse.error(errorDesc);
         }
-        //发送验证码
+        // 发送验证码
         List<String> mobileList = new ArrayList<>();
         mobileList.add(mobile);
         String randomCode = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
         int exTime = 10;
-        boolean isSuccess = SmsUtil.sendSms(1,exTime, mobileList, randomCode);
-        if(isSuccess){
-            redisService.set(checkCode, randomCode,60*exTime);
-            smsCodeLogService.saveLog(mobile,randomCode,1,exTime);
+        boolean isSuccess = SmsUtil.sendSms(1, exTime, mobileList, randomCode);
+        if (isSuccess) {
+            redisService.set(checkCode, randomCode, 60 * exTime);
+            smsCodeLogService.saveLog(mobile, randomCode, 1, exTime);
             return CommonResponse.success("验证码已发送至手机，请留意查看！");
         }
         return CommonResponse.error("发送失败，请稍后尝试");
@@ -369,7 +368,7 @@ public class UserController {
             if (ObjectUtil.isNotEmpty(userMessage)) {
                 RUserSubscribeMessage userSubscribeMessage = userSubscribeMessageService.lambdaQuery().eq(RUserSubscribeMessage::getUserId, userId).eq(RUserSubscribeMessage::getMessageId, userMessage.getId()).isNull(RUserSubscribeMessage::getReadTime).orderByDesc(RUserSubscribeMessage::getInsertTime).last("limit 1 offset 0").one();
                 if (ObjectUtil.isNotEmpty(userSubscribeMessage)) {
-                    SReleaseLog dbLog = releaseLogService.lambdaQuery().eq(SReleaseLog::getTitle,userMessage.getTitle()).eq(SReleaseLog::getUpdateTime,userMessage.getInsertTime()).orderByDesc(SReleaseLog::getUpdateTime).last("limit 1 offset 0").one();
+                    SReleaseLog dbLog = releaseLogService.lambdaQuery().eq(SReleaseLog::getTitle, userMessage.getTitle()).eq(SReleaseLog::getUpdateTime, userMessage.getInsertTime()).orderByDesc(SReleaseLog::getUpdateTime).last("limit 1 offset 0").one();
                     SReleaseLog pushLog = new SReleaseLog();
                     pushLog.setAliasId(String.valueOf(userSubscribeMessage.getId()));
                     pushLog.setReleaseTime(dbLog.getReleaseTime());
@@ -411,19 +410,19 @@ public class UserController {
         /* 获取用户角色 */
         Set<Long> roleIds = userService.getRoleIds(userId);
         user.setRoleIds(roleIds);
-        log.info("获取用户角色 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户角色 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 获取用户拥有权限的卫星 */
         Set<Long> satelliteIds = userService.getSatelliteIds(userId, roleIds);
         user.setSatellites(StrUtil.join(",", satelliteIds));
 
-        log.info("获取用户拥有权限的卫星 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户拥有权限的卫星 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
         /* 获取用户参数权限 */
         UserCacheInfo cacheInfo = userService.getParamCacheInfo(userId, roleIds);
-        cacheInfo.getCacheSatelliteMap().forEach((satId,satCache)->{
-            String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satId);
+        cacheInfo.getCacheSatelliteMap().forEach((satId, satCache) -> {
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE, user.getId(), satId);
             redisService.set(redisKey, JacksonUtil.toJsonString(satCache));
         });
 
@@ -456,20 +455,20 @@ public class UserController {
         List<SMenu> displayMenus = menus.stream()
                 .filter(e -> !e.getHidden())
                 .collect(Collectors.toList());
-        log.info("获取用户树 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户树 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         List<SMenu> menuTrees = userService.getMenuTrees(displayMenus, idMenuMap);
         user.setMenuTrees(menuTrees);
 
-        log.info("menuTrees 耗时 {} ms",timeInterval.intervalMs());
+        log.info("menuTrees 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 获取用户路由 */
         List<RouterVO> routers = userService.getRouters(menus, menuResources, idMenuMap);
         user.setRouters(routers);
 
-        log.info("获取用户路由 耗时 {} ms",timeInterval.intervalMs());
+        log.info("获取用户路由 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         /* 更新session */
@@ -568,7 +567,7 @@ public class UserController {
     @PostMapping(value = "/getUserInfo")
     public SUser getUserInfo(@RequestParam("token") String token) {
         Object loginId = StpUtil.getLoginIdByToken(token);
-        return StpUtil.getUserInfo(loginId);
+        return ExtendedStpUtil.getUserInfo(loginId);
     }
 
     /**
@@ -576,7 +575,7 @@ public class UserController {
      */
     @PostMapping(value = "/getUserDetail")
     public CommonResponse<SUser> getUserDetail(HttpServletRequest request) {
-        String token = StpUtil.getToken(request);
+        String token = ExtendedStpUtil.getToken(request);
         return CommonResponse.success(getUserInfo(token));
     }
 
@@ -586,9 +585,9 @@ public class UserController {
         if (ObjectUtil.isEmpty(reqEnumCfg)) {
             return CommonResponse.error("数据平台配置错误");
         }
-        //数据平台内置签名
+        // 数据平台内置签名
         String sign = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiJ0ZXN0Iiwic2NvcGUiOlsiYWxsIl0sImlkIjoxLCJleHAiOjE2NDY5NjY0NTksImF1dGhvcml0aWVzIjpbIjEiXSwianRpIjoiMzVkYThhMjYtMDE4OC00NzI1LThmMjctMWU0NWZkOGY0MzY2IiwiY2xpZW50X2lkIjoic2F0LW1hbmFnZXIifQ.X1wLwOCMIXNT3Fivi8oUWbQRF0IL3fsYH";
-        SUser user = this.getUserInfo(StpUtil.getToken(request));
+        SUser user = this.getUserInfo(ExtendedStpUtil.getToken(request));
         Map<String, Object> userInfo = new HashMap<>();
         userInfo.put("username", user.getUsername());
         userInfo.put("isAdmin", roleService.isAdmin(user.getId()));
@@ -619,7 +618,7 @@ public class UserController {
     @GetMapping("/getUserInfos")
     public CommonResponse<Object> getUserInfos(HttpServletRequest request) {
         /* 获取当前用户 */
-        Long userId = this.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = this.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         SUser curUser = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername).eq(SUser::getId, userId).one();
         Set<Long> userRoleParamSet = roleParamService.getAssignInfoByUserId(userId, true, null).stream().map(item -> Long.parseLong(item.substring(3))).collect(Collectors.toSet());
         userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, userId).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list()
@@ -646,7 +645,7 @@ public class UserController {
     @GetMapping("/getAuthMenuList")
     public CommonResponse<Object> getAuthMenuList(HttpServletRequest request) {
         /* 获取当前用户 */
-        Long userId = this.getUserInfo(StpUtil.getToken(request)).getId();
+        Long userId = this.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         SaSession session = StpUtil.getSessionByLoginId(userId, true);
         return CommonResponse.success(((SUser) session.get("userInfo")).getMenuTrees());
     }
@@ -657,17 +656,17 @@ public class UserController {
     @SaCheckPermission(value = {"satelliteManagement:display", "insManagement:display"})
     @PostMapping(value = "/getUserListByPage")
     public CommonResponse<Page<SUser>> getUserListByPage(@RequestBody QueryUserDTO query) {
-        if(CollectionUtil.isEmpty(query.getRoleIds())){
+        if (CollectionUtil.isEmpty(query.getRoleIds())) {
             query.setRoleIds(null);
         }
         Page<SUser> retPage = userService.listPage(query);
         List<SUser> userList = retPage.getRecords();
-        if(CollectionUtil.isEmpty(userList)){
+        if (CollectionUtil.isEmpty(userList)) {
             return CommonResponse.success(retPage);
         }
         List<Long> userIds = userList.stream().map(item -> item.getId()).collect(Collectors.toList());
         Map<Long, List<RUserPermission>> userPerMap = userPermissionService.getAssignInfoByUserId(userIds, UserPermissionTypeEnum.SATELLITE, null).stream().collect(Collectors.groupingBy(RUserPermission::getUserId));
-        //设置在线状态
+        // 设置在线状态
         userList.forEach(user -> {
             if (ObjectUtil.isNotEmpty(user.getLastLoginTime())
                     && ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
@@ -679,7 +678,7 @@ public class UserController {
                 if (StrUtil.isNotBlank(user.getSatellites())) {
                     satIds.addAll(Arrays.asList(user.getSatellites().split(",")).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList()));
                 }
-                //自定义添加卫星
+                // 自定义添加卫星
                 userPerList.stream().forEach(item -> {
                     if (UserPermissionModifyTypeEnum.ADD.equals(item.getModifyType())) {
                         satIds.add(item.getSatelliteId());
@@ -700,7 +699,7 @@ public class UserController {
     @SaCheckPermission(value = "satelliteManagement:display")
     @GetMapping(value = "/getUserDepartmentInfo")
     public CommonResponse<DepartmentInfoVO> getUserDepartmentInfo(@RequestParam(name = "mobile") String mobile) {
-        //通过钉钉API用手机号获取到部门的信息
+        // 通过钉钉API用手机号获取到部门的信息
         return CommonResponse.success(DingDingUtil.dingUtil.getDingDingUserInfo(mobile));
     }
 
@@ -746,7 +745,7 @@ public class UserController {
             this.userService.updateById(user);
         }
         /* 推送至日志MQ */
-        Long operUserId = this.getUserInfo(StpUtil.getToken(request)).getId();// 获取此时操作的用户ID
+        Long operUserId = this.getUserInfo(ExtendedStpUtil.getToken(request)).getId();// 获取此时操作的用户ID
         UserLogInfoBO logInfo = new UserLogInfoBO(user.getId(), user.getNickname(), LocalDateTime.now(), "信息创建成功");
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUserId);
         ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
@@ -789,15 +788,15 @@ public class UserController {
         }
         boolean isUpdateSuccess = userService.lambdaUpdate().eq(SUser::getId, userDto.getUserId()).ne(SUser::getStatus, userDto.getStatus()).set(SUser::getStatus, userDto.getStatus()).update();
         if (isUpdateSuccess) {
-            SUser operUser = this.getUserInfo(StpUtil.getToken(request));
+            SUser operUser = this.getUserInfo(ExtendedStpUtil.getToken(request));
             UserLogInfoBO logInfo = new UserLogInfoBO(userDto.getUserId(), user.getNickname(), LocalDateTime.now(), "用户状态更改为==》" + userDto.getStatus().getDesc());
             SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_MANAGE, logInfo, user.getId(), null, operUser.getId());
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP, log);
             if (!UserStatusEnum.ENABLED.equals(userDto.getStatus())) {
                 StpUtil.logout(userDto.getUserId());
             }
-            if(UserStatusEnum.ENABLED.equals(userDto.getStatus())
-                    && UserStatusEnum.REVIEWING.equals(user.getStatus())){
+            if (UserStatusEnum.ENABLED.equals(userDto.getStatus())
+                    && UserStatusEnum.REVIEWING.equals(user.getStatus())) {
                 List<BSatellite> satelliteList = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getStatus, true).list();
                 List<RUserPermission> addUserPerList = new ArrayList<>();
                 satelliteList.forEach(satellite -> {
@@ -871,8 +870,8 @@ public class UserController {
         if (ObjectUtil.isNotEmpty(checkPer) && modifyType.equals(checkPer.getModifyType())) {
             remvoeIdSet.add(checkPer.getId());
         } else if (ObjectUtil.isEmpty(checkPer)) {
-            //添加必须不包含在角色列表里面
-            //移除必须包含在角色列表里面
+            // 添加必须不包含在角色列表里面
+            // 移除必须包含在角色列表里面
             if ((UserPermissionModifyTypeEnum.REMOVE.equals(modifyType) && !roleResourceSet.contains(itemKey))
                     || (UserPermissionModifyTypeEnum.ADD.equals(modifyType) && roleResourceSet.contains(itemKey))) {
                 String[] idInfo = itemKey.split("_");
@@ -903,11 +902,11 @@ public class UserController {
         Set<String> roleParamSet = roleParamService.getAssignByRRoleIds(userRoleList.stream().map(item -> item.getId()).collect(Collectors.toList()));
         Set<Long> remvoeIdSet = new HashSet<>();
         Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getType, Arrays.asList(UserPermissionTypeEnum.PARAM, UserPermissionTypeEnum.CUSTOMIZED_PARAM)).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, k.getSatelliteId(), k.getTypeDesc(), UserPermissionTypeEnum.CUSTOMIZED_PARAM.equals(k.getType())), k -> k));
-        //添加
+        // 添加
         if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
-                //如果用户存在自定义移除的情况,只需要移除限制数据
+                // 如果用户存在自定义移除的情况,只需要移除限制数据
                 checkUserPermission(roleParamSet, Boolean.valueOf(item.split("_")[3]) ? UserPermissionTypeEnum.CUSTOMIZED_PARAM : UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.REMOVE);
             });
             userPermissionService.saveBatch(addList);
@@ -915,16 +914,16 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(assignInfo.getRemoveList())) {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
-                //如果用户存在自定义移除的情况,只需要移除限制数据
+                // 如果用户存在自定义移除的情况,只需要移除限制数据
                 checkUserPermission(roleParamSet, Boolean.valueOf(item.split("_")[3]) ? UserPermissionTypeEnum.CUSTOMIZED_PARAM : UserPermissionTypeEnum.PARAM, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.ADD);
             });
             userPermissionService.saveBatch(addList);
         }
         if (CollectionUtil.isNotEmpty(assignInfo.getSatList())) {
             List<RUserPermission> addList = new ArrayList<>();
-            //获取角色卫星ID
+            // 获取角色卫星ID
             Set<String> userSatSet = roleParamService.getAssignInfoByUserId(assignInfo.getUserId(), true, null);
-            //卫星添加
+            // 卫星添加
             Map<Long, RUserPermission> satMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE).list().stream().collect(Collectors.toMap(k -> k.getSatelliteId(), k -> k));
             satMap.forEach((key, item) -> {
                 String satKey = SystemGlobalConstant.SAT.concat(item.getSatelliteId().toString());
@@ -940,21 +939,21 @@ public class UserController {
             });
             assignInfo.getSatList().forEach(satId -> {
                 String satKey = SystemGlobalConstant.SAT.concat(satId.toString());
-                //用户有权限，不做操作
+                // 用户有权限，不做操作
                 if (!userSatSet.contains(satKey)) {
-                    //有可能之前的是自定义删除，这种直接移除该数据
+                    // 有可能之前的是自定义删除，这种直接移除该数据
                     RUserPermission userPermission =
-                            userPermissionService.lambdaQuery().eq(RUserPermission::getUserId,assignInfo.getUserId())
-                                    .eq(RUserPermission::getSatelliteId,satId)
-                                    .eq(RUserPermission::getType,UserPermissionTypeEnum.SATELLITE)
-                                    .eq(RUserPermission::getModifyType,UserPermissionModifyTypeEnum.REMOVE)
-                                    .eq(RUserPermission::getTypeDesc,satId).last(SystemGlobalConstant.LAST_ONE).one();
-                    if(ObjectUtil.isNotEmpty(userPermission)){
+                            userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId())
+                                    .eq(RUserPermission::getSatelliteId, satId)
+                                    .eq(RUserPermission::getType, UserPermissionTypeEnum.SATELLITE)
+                                    .eq(RUserPermission::getModifyType, UserPermissionModifyTypeEnum.REMOVE)
+                                    .eq(RUserPermission::getTypeDesc, satId).last(SystemGlobalConstant.LAST_ONE).one();
+                    if (ObjectUtil.isNotEmpty(userPermission)) {
                         userPermissionService.removeById(userPermission.getId());
 //                        userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId,assignInfo.getUserId())
 //                                .eq(RUserPermission::getSatelliteId,satId)
 //                                .eq(RUserPermission::getModifyType,UserPermissionModifyTypeEnum.REMOVE).remove();
-                    }else{
+                    } else {
                         addList.add(RUserPermission.builder()
                                 .userId(assignInfo.getUserId())
                                 .modifyType(UserPermissionModifyTypeEnum.ADD)
@@ -967,10 +966,10 @@ public class UserController {
             Set<Long> moveSatId = new HashSet<>();
             userSatSet.forEach(satKey -> {
                 Long satId = Long.parseLong(satKey.replaceAll(SystemGlobalConstant.SAT, ""));
-                //存在卫星移除的情况
+                // 存在卫星移除的情况
                 if (!assignInfo.getSatList().contains(satId)) {
                     RUserPermission userPermission = satMap.get(satId);
-                    //如果权限是自定义增加的，直接移除当前卫星所有自定义的信息
+                    // 如果权限是自定义增加的，直接移除当前卫星所有自定义的信息
                     if (ObjectUtil.isEmpty(userPermission) ||
                             (ObjectUtil.isNotEmpty(userPermission) && UserPermissionModifyTypeEnum.ADD.equals(userPermission.getModifyType()))) {
                         moveSatId.add(satId);
@@ -978,12 +977,12 @@ public class UserController {
                 }
             });
             if (CollectionUtil.isNotEmpty(moveSatId)) {
-                //全部移除掉
+                // 全部移除掉
                 userPermissionService.lambdaUpdate().eq(RUserPermission::getUserId, assignInfo.getUserId()).in(RUserPermission::getSatelliteId, moveSatId).remove();
                 List<RRole> moveRoleList = userRoleList.stream().filter(item -> moveSatId.contains(item.getSatelliteId())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(moveRoleList)) {
                     moveRoleList.forEach(roleInfo -> {
-                        //包含移除的卫星ID
+                        // 包含移除的卫星ID
                         addList.add(RUserPermission.builder()
                                 .userId(assignInfo.getUserId())
                                 .modifyType(UserPermissionModifyTypeEnum.REMOVE)
@@ -1037,11 +1036,11 @@ public class UserController {
         Set<String> roleResourceSet = roleResourceService.getAssignByRRoleIds(userRoleList.stream().map(item -> item.getId()).collect(Collectors.toList()));
         Set<Long> remvoeIdSet = new HashSet<>();
         Map<String, RUserPermission> rseMap = userPermissionService.lambdaQuery().eq(RUserPermission::getUserId, assignInfo.getUserId()).eq(RUserPermission::getType, UserPermissionTypeEnum.RESOURCE).list().stream().collect(Collectors.toMap(k -> String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, k.getSatelliteId(), k.getTypeDesc()), k -> k));
-        //添加
+        // 添加
         if (CollectionUtil.isNotEmpty(assignInfo.getAddList())) {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getAddList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
-                //如果用户存在自定义移除的情况,只需要移除限制数据
+                // 如果用户存在自定义移除的情况,只需要移除限制数据
                 checkUserPermission(roleResourceSet, UserPermissionTypeEnum.RESOURCE, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.REMOVE);
             });
             userPermissionService.saveBatch(addList);
@@ -1049,7 +1048,7 @@ public class UserController {
         if (CollectionUtil.isNotEmpty(assignInfo.getRemoveList())) {
             List<RUserPermission> addList = new ArrayList<>();
             assignInfo.getRemoveList().stream().filter(idInfo -> SystemGlobalConstant.SELECT_ID_START.equals(idInfo.substring(0, 1))).forEach(item -> {
-                //如果用户存在自定义移除的情况,只需要移除限制数据
+                // 如果用户存在自定义移除的情况,只需要移除限制数据
                 checkUserPermission(roleResourceSet, UserPermissionTypeEnum.RESOURCE, item, remvoeIdSet, addList, rseMap, assignInfo.getUserId(), UserPermissionModifyTypeEnum.ADD);
             });
             userPermissionService.saveBatch(addList);
@@ -1124,7 +1123,6 @@ public class UserController {
 
     /**
      * 获取用户拥有权限的公共遥测包信息和参数信息
-     *
      */
     @PostMapping(value = "/queryAuthedComParamGroup")
     @SaCheckPermission(value = "关闭")
@@ -1134,10 +1132,10 @@ public class UserController {
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         Map<Long, Map<String, Object>> result = new HashMap<>();
         List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
-        if(CollectionUtil.isEmpty(userSatList)){
-            for (Long satelliteId: satelliteIds) {
-                if(!userSatList.contains(satelliteId)){
-                    return CommonResponse.error("用户不存在已授权卫星！"+satelliteId);
+        if (CollectionUtil.isEmpty(userSatList)) {
+            for (Long satelliteId : satelliteIds) {
+                if (!userSatList.contains(satelliteId)) {
+                    return CommonResponse.error("用户不存在已授权卫星！" + satelliteId);
                 }
 
             }
@@ -1145,28 +1143,28 @@ public class UserController {
         List<SelectVO> retList = new ArrayList<>();
         /* 先去掉非公共包的 */
         List<UserCachePackage> userCachePackageList = new ArrayList<>();
-        satelliteIds.forEach(satelliteId->{
-            String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satelliteId);
+        satelliteIds.forEach(satelliteId -> {
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE, user.getId(), satelliteId);
             Object redisObj = redisService.get(redisKey);
-            UserCacheSatellite userCacheSatellite =  JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
+            UserCacheSatellite userCacheSatellite = JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
             userCachePackageList.addAll(userCacheSatellite.getCachePackageList());
         });
-        String joinSateId = StrUtil.join(",",satelliteIds);
+        String joinSateId = StrUtil.join(",", satelliteIds);
         userCachePackageList.stream().collect(Collectors.groupingBy(UserCachePackage::getPkgCode))
                 .values().stream().filter(userCachePackages -> userCachePackages.size() == satelliteIds.size())
-                .forEach(userCachePackages-> {
+                .forEach(userCachePackages -> {
                     /* 去掉非公共参数的 */
                     List<UserCacheParam> userCacheParamList = new ArrayList<>();
                     userCachePackages.forEach(userCachePackage -> {
                         userCacheParamList.addAll(userCachePackage.getCacheParamList());
                     });
-                   List<UserCacheParam> userComCacheParams = userCacheParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getParaCode))
+                    List<UserCacheParam> userComCacheParams = userCacheParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getParaCode))
                             .values().stream().filter(userCacheParams -> userCachePackages.size() == userCacheParams.size())
                             .findFirst().get();
                     UserCachePackage userCachePackage = userCachePackages.get(0);
-                    SelectVO pkgVo = new SelectVO(userCachePackage.getPackageInfo(),userCachePackage.getPkgCode());
+                    SelectVO pkgVo = new SelectVO(userCachePackage.getPackageInfo(), userCachePackage.getPkgCode());
                     userComCacheParams.forEach(userCacheParam -> {
-                        pkgVo.getChildren().add(new SelectVO(userCacheParam.getParaInfo(),StrUtil.join(joinSateId)+"_"+userCacheParam.getParaCode()));
+                        pkgVo.getChildren().add(new SelectVO(userCacheParam.getParaInfo(), StrUtil.join(joinSateId) + "_" + userCacheParam.getParaCode()));
                     });
                     retList.add(pkgVo);
                 });
@@ -1186,53 +1184,53 @@ public class UserController {
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         LinkedHashMap<Long, Map<String, Object>> result = new LinkedHashMap<>();
         List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
-        if(CollectionUtil.isEmpty(userSatList)
-            ||  (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))){
+        if (CollectionUtil.isEmpty(userSatList)
+                || (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))) {
             return CommonResponse.error("用户不存在已授权参数！");
         }
-        if(ObjectUtil.isNotEmpty(satelliteId)){
+        if (ObjectUtil.isNotEmpty(satelliteId)) {
             userSatList.clear();
             userSatList.add(satelliteId);
         }
-        userSatList.forEach(satId->{
-            String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satId);
+        userSatList.forEach(satId -> {
+            String redisKey = String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE, user.getId(), satId);
             Object redisObj = redisService.get(redisKey);
-            if(ObjectUtil.isEmpty(redisObj)){
+            if (ObjectUtil.isEmpty(redisObj)) {
                 return;
             }
-            UserCacheSatellite userCacheSatellite =  JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
+            UserCacheSatellite userCacheSatellite = JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
             LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap();
             List<String> showPackageList = new ArrayList<>();
-            Map<Long,String> paramIdMapping = new HashMap<>();
+            Map<Long, String> paramIdMapping = new HashMap<>();
 
-            userCacheSatellite.getCachePackageList().forEach(pkg->{
-                sortResultMap.put(pkg.getPackageInfo(),pkg.getCacheParamList());
+            userCacheSatellite.getCachePackageList().forEach(pkg -> {
+                sortResultMap.put(pkg.getPackageInfo(), pkg.getCacheParamList());
                 showPackageList.add(pkg.getPackageInfo());
-                if(showParamIdMapping){
+                if (showParamIdMapping) {
                     AtomicInteger count = new AtomicInteger();
-                    pkg.getCacheParamList().forEach(param->{
-                        paramIdMapping.put(param.getId(),pkg.getPackageInfo()+"@"+count.incrementAndGet());
+                    pkg.getCacheParamList().forEach(param -> {
+                        paramIdMapping.put(param.getId(), pkg.getPackageInfo() + "@" + count.incrementAndGet());
                     });
                 }
             });
             sortResultMap.put("packages", showPackageList);
-            if(showParamIdMapping){
+            if (showParamIdMapping) {
                 sortResultMap.put("paramIdMapping", paramIdMapping);
             }
             result.put(satId, sortResultMap);
         });
 
-        if(isQueryGroup){
-            List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(),userSatList);
-            if(CollectionUtil.isNotEmpty(paramList)){
-                Set<Long> groupId =  paramList.stream().map(item->item.getGroupId()).collect(Collectors.toSet());
-                Map<Long,List<BParam>> subscribeParamGroup = paramList.stream().collect(Collectors.groupingBy(BParam::getGroupId));
-                userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item->{
+        if (isQueryGroup) {
+            List<BParam> paramList = userSubscribeService.getUserSubscribeParam(user.getId(), userSatList);
+            if (CollectionUtil.isNotEmpty(paramList)) {
+                Set<Long> groupId = paramList.stream().map(item -> item.getGroupId()).collect(Collectors.toSet());
+                Map<Long, List<BParam>> subscribeParamGroup = paramList.stream().collect(Collectors.groupingBy(BParam::getGroupId));
+                userSubscribeGroupService.lambdaQuery().in(RUserSubscribeGroup::getId, groupId).list().forEach(item -> {
                     String packageInfo = UserCachePackage.newCachePackage(BPackage.convertRUserSubscribeGroup(item)).getPackageInfo();
-                    ((List<String>)result.get(item.getSatelliteId()).get("packages")).add(packageInfo);
+                    ((List<String>) result.get(item.getSatelliteId()).get("packages")).add(packageInfo);
                     List<BParam> subParamList = subscribeParamGroup.get(item.getId());
                     Collections.sort(subParamList, Comparator.comparing(BParam::getParaCode));
-                    result.get(item.getSatelliteId()).put(packageInfo,subParamList);
+                    result.get(item.getSatelliteId()).put(packageInfo, subParamList);
                 });
 
             }
@@ -1242,32 +1240,32 @@ public class UserController {
 
     /**
      * 检索卫星下与参数代号和参数名称匹配的参数
+     *
      * @param satelliteId
      * @param paramInfo
      * @return
      */
     @PostMapping(value = "/queryAuthedParamInfo")
-    public CommonResponse<?> queryAuthedParamInfo(@RequestParam("satelliteId")  Long satelliteId,
+    public CommonResponse<?> queryAuthedParamInfo(@RequestParam("satelliteId") Long satelliteId,
                                                   @RequestParam("paramInfo") String paramInfo) {
         /* 获取用户拥有的参数权限 */
-        SUser user = StpUtil.getUserInfo(StpUtil.getLoginId());
+        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginId());
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         List<UserCacheParam> result = new ArrayList<>();
-        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
-        if(CollectionUtil.isEmpty(userSatList)
-                ||  (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))){
+        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(Long::parseLong).collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(userSatList)
+                || (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))) {
             return CommonResponse.error("用户不存在已授权参数！");
         }
         TimeInterval timeInterval = cn.hutool.core.date.DateUtil.timer();
-        String redisKey =   String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE,user.getId(),satelliteId);
+        String redisKey = String.format(RedisGlobalConstant.HASH_SMC_USER_SATELLITE_CACHE, user.getId(), satelliteId);
         Object redisObj = redisService.get(redisKey);
-        log.info("{} 卫星参数获取耗时==》》》{}",redisKey,timeInterval.intervalMs());
-        if(ObjectUtil.isNotEmpty(redisObj)){
-            UserCacheSatellite userCacheSatellite =  JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
-            userCacheSatellite.getCachePackageList().forEach(pkg->{
-                pkg.getCacheParamList().forEach(param->{
-                    if(param.getParaCode().indexOf(paramInfo) >-1
-                            || param.getParaName().indexOf(paramInfo) >-1){
+        log.info("{} 卫星参数获取耗时==》》》{}", redisKey, timeInterval.intervalMs());
+        if (ObjectUtil.isNotEmpty(redisObj)) {
+            UserCacheSatellite userCacheSatellite = JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
+            userCacheSatellite.getCachePackageList().forEach(pkg -> {
+                pkg.getCacheParamList().forEach(param -> {
+                    if (param.getParaCode().contains(paramInfo) || param.getParaName().contains(paramInfo)) {
                         result.add(param);
                     }
                 });
@@ -1317,33 +1315,34 @@ public class UserController {
 
     @PostMapping(value = "/getUserIdsByCode")
     public CommonResponse<List<SUser>> getUserIdsByCode(@RequestParam("satelliteId") Long satelliteId,
-                                              @RequestParam("codeList") List<String> codeList) {
-        return CommonResponse.success(userService.getUserIdsByCode(codeList,satelliteId));
+                                                        @RequestParam("codeList") List<String> codeList) {
+        return CommonResponse.success(userService.getUserIdsByCode(codeList, satelliteId));
     }
 
 
     @GetMapping(value = "/getAllUser")
     @SaCheckPermission(value = "satelliteManagement:display")
     public CommonResponse<?> getAllUser(@RequestParam("satelliteId") Long satelliteId) {
-        Map<Long, String> retMap =  userService.list().stream().collect(Collectors.toMap(SUser::getId,SUser::getNickname));
+        Map<Long, String> retMap = userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         return CommonResponse.success(retMap);
     }
 
     @PostMapping(value = "/getSendDirectlyUser")
     @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<List<SUser>> getSendDirectlyUser(@RequestParam(required = false) Long satelliteId) {
-        return CommonResponse.success(userService.getUserIdsByCode(Arrays.asList("sendDirectly"),satelliteId));
+        return CommonResponse.success(userService.getUserIdsByCode(Arrays.asList("sendDirectly"), satelliteId));
     }
 
     /**
      * 获取用户近2天的消息
+     *
      * @param query
      * @return
      */
     @PostMapping(value = "/getUserMessage")
     @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getUserMessage(@Valid @RequestBody QueryUserMessageDTO query) {
-        LocalDateTime endTime = LocalDateTime.now(),startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
+        LocalDateTime endTime = LocalDateTime.now(), startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
         query.setStartTime(startTime);
         query.setEndTime(endTime);
         query.setUserId(StpUtil.getLoginIdAsLong());

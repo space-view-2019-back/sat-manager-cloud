@@ -1,6 +1,5 @@
 package com.ht.cloud.bo;
 
-import com.ht.cloud.enums.RequestSelectType;
 import com.ht.cloud.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

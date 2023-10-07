@@ -1,5 +1,6 @@
 package com.ht.cloud.controller;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
@@ -19,13 +20,16 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatCustomized23FeignService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SatHttpUtil;
+import com.ht.cloud.utils.ServiceUtil;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import javax.validation.Valid;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -155,8 +159,8 @@ public class ProviderController {
         sendData.setDescription(DateUtil.currentSeconds() + "  23所实时数传");
         sendData.setSendStatus(InstructionStatusEnum.PREJUDGE_GOING.getStatus());
         String statcionKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_SATELLITE_STATION, sendData.getSatelliteId());
-        String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY,satelliteId);
-        redisService.set(notifyKey,JacksonUtil.toJsonString(sendData));
+        String notifyKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_23DATA_TRANS_NOTIFY, satelliteId);
+        redisService.set(notifyKey, JacksonUtil.toJsonString(sendData));
         redisService.set(statcionKey.concat("lock"), staInfo.getProviderId());
         redisService.set(statcionKey.concat("send"), staInfo.getBitMark());
         /* 通知指令微服务，开始执行指令队列 */
@@ -198,100 +202,100 @@ public class ProviderController {
 
     @RequestMapping(value = "/notifyTasks", method = {RequestMethod.POST})
     public CommonResponse<Boolean> notifyTasks(@Valid @RequestBody NotifyTasks reqEty) {
-        log.info("separateTasks 參數==》》 {}",JacksonUtil.toJsonString(reqEty));
+        log.info("separateTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         Long curLoginId = StpUtil.getLoginIdAsLong();
-        Set<String> satCodeSet = reqEty.getTasks().stream().map(item->item.getSatelliteCode()).collect(Collectors.toSet());
-        Set<String> stationCodeSet = reqEty.getTasks().stream().map(item->item.getStationCode()).collect(Collectors.toSet());
-        Map<String,BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getCatalogNumber,satCodeSet).list().stream().collect(Collectors.toMap(BSatellite::getCatalogNumber,e->e,(v1, v2) -> v1));
-        Map<String,Long> stationMap = stationService.lambdaQuery().in(BStation::getBitMark,stationCodeSet).eq(BStation::getProviderId,3L).list().stream().collect(Collectors.toMap(BStation::getBitMark,BStation::getId,(v1, v2) -> v1));
-        if(CollectionUtil.isEmpty(satelliteMap)
-                || satCodeSet.size() != satelliteMap.keySet().size()){
-            log.info("{} 存在错误【卫星】{}",satCodeSet,satelliteMap.keySet());
+        Set<String> satCodeSet = reqEty.getTasks().stream().map(item -> item.getSatelliteCode()).collect(Collectors.toSet());
+        Set<String> stationCodeSet = reqEty.getTasks().stream().map(item -> item.getStationCode()).collect(Collectors.toSet());
+        Map<String, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getCatalogNumber, satCodeSet).list().stream().collect(Collectors.toMap(BSatellite::getCatalogNumber, e -> e, (v1, v2) -> v1));
+        Map<String, Long> stationMap = stationService.lambdaQuery().in(BStation::getBitMark, stationCodeSet).eq(BStation::getProviderId, 3L).list().stream().collect(Collectors.toMap(BStation::getBitMark, BStation::getId, (v1, v2) -> v1));
+        if (CollectionUtil.isEmpty(satelliteMap)
+                || satCodeSet.size() != satelliteMap.keySet().size()) {
+            log.info("{} 存在错误【卫星】{}", satCodeSet, satelliteMap.keySet());
             return CommonResponse.error("存在错误【卫星】");
         }
-        if(CollectionUtil.isEmpty(stationMap)
-                || stationCodeSet.size() != stationMap.keySet().size()){
-            log.info("{} 存在错误【站点】{}",stationCodeSet,stationMap.keySet());
+        if (CollectionUtil.isEmpty(stationMap)
+                || stationCodeSet.size() != stationMap.keySet().size()) {
+            log.info("{} 存在错误【站点】{}", stationCodeSet, stationMap.keySet());
             return CommonResponse.error("存在错误【站点】");
         }
 
         boolean isNeedCheckSize = !TaskNotifyTypeEnum.ADD.equals(reqEty.getType());
         List<NotifyTaskDetail> tasks = reqEty.getTasks();
-        List<Long> checkTransIdList = tasks.stream().filter(item-> TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
-                || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType()) ).map(item->item.getId()).collect(Collectors.toList());
+        List<Long> checkTransIdList = tasks.stream().filter(item -> TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
+                || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType())).map(item -> item.getId()).collect(Collectors.toList());
 
-        List<Long> checkPlanIdList = tasks.stream().filter(item-> TaskAddTypeEnum.TELEMETRY_PLAN.equals(item.getType())
-                || TaskAddTypeEnum.TELEMETRY_PLAN_TEST.equals(item.getType()) ).map(item->item.getId()).collect(Collectors.toList());
+        List<Long> checkPlanIdList = tasks.stream().filter(item -> TaskAddTypeEnum.TELEMETRY_PLAN.equals(item.getType())
+                || TaskAddTypeEnum.TELEMETRY_PLAN_TEST.equals(item.getType())).map(item -> item.getId()).collect(Collectors.toList());
 
-        Map<Long,BDataTransmissionTask> dataTransmissionTaskMap = null;
-        Map<Long,BTelemetryPlan> telemetryPlanMap = null;
-        if(CollectionUtil.isNotEmpty(checkTransIdList)){
-            dataTransmissionTaskMap = dataTransmissionTaskService.lambdaQuery().in(BDataTransmissionTask::getId,checkTransIdList).list().stream().collect(Collectors.toMap(item->item.getId(),e->e,(v1, v2) -> v1));
-            if(isNeedCheckSize &&( CollectionUtil.isEmpty(dataTransmissionTaskMap)
-                    || checkTransIdList.size() != dataTransmissionTaskMap.keySet().size())){
-                log.info("{}【数传】调整/取消存在错误ID {}",JacksonUtil.toJsonString(checkTransIdList),dataTransmissionTaskMap.keySet());
+        Map<Long, BDataTransmissionTask> dataTransmissionTaskMap = null;
+        Map<Long, BTelemetryPlan> telemetryPlanMap = null;
+        if (CollectionUtil.isNotEmpty(checkTransIdList)) {
+            dataTransmissionTaskMap = dataTransmissionTaskService.lambdaQuery().in(BDataTransmissionTask::getId, checkTransIdList).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e, (v1, v2) -> v1));
+            if (isNeedCheckSize && (CollectionUtil.isEmpty(dataTransmissionTaskMap)
+                    || checkTransIdList.size() != dataTransmissionTaskMap.keySet().size())) {
+                log.info("{}【数传】调整/取消存在错误ID {}", JacksonUtil.toJsonString(checkTransIdList), dataTransmissionTaskMap.keySet());
                 return CommonResponse.error("{}【数传】调整/取消存在错误ID {}");
-            }else if(!isNeedCheckSize && CollectionUtil.isNotEmpty(dataTransmissionTaskMap)){
-                log.info("{}【数传】已存在 {}",JacksonUtil.toJsonString(checkTransIdList),dataTransmissionTaskMap.keySet());
+            } else if (!isNeedCheckSize && CollectionUtil.isNotEmpty(dataTransmissionTaskMap)) {
+                log.info("{}【数传】已存在 {}", JacksonUtil.toJsonString(checkTransIdList), dataTransmissionTaskMap.keySet());
                 return CommonResponse.error("【数传】已存在");
             }
         }
-        if(CollectionUtil.isNotEmpty(checkPlanIdList)){
-            telemetryPlanMap = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId,checkPlanIdList).isNull(BTelemetryPlan::getActualStartTime).list().stream().collect(Collectors.toMap(item->item.getId(),e->e,(v1, v2) -> v1));
-            if(isNeedCheckSize &&( CollectionUtil.isEmpty(telemetryPlanMap)
-                    || checkPlanIdList.size() != telemetryPlanMap.keySet().size())){
-                log.info("{}【测控】调整/取消存在错误ID {}",JacksonUtil.toJsonString(checkTransIdList),telemetryPlanMap.keySet());
+        if (CollectionUtil.isNotEmpty(checkPlanIdList)) {
+            telemetryPlanMap = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, checkPlanIdList).isNull(BTelemetryPlan::getActualStartTime).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e, (v1, v2) -> v1));
+            if (isNeedCheckSize && (CollectionUtil.isEmpty(telemetryPlanMap)
+                    || checkPlanIdList.size() != telemetryPlanMap.keySet().size())) {
+                log.info("{}【测控】调整/取消存在错误ID {}", JacksonUtil.toJsonString(checkTransIdList), telemetryPlanMap.keySet());
                 return CommonResponse.error("【测控】调整/取消存在错误ID");
-            }else if(!isNeedCheckSize && CollectionUtil.isNotEmpty(telemetryPlanMap)){
-                log.info("{}【测控】已存在 {}",JacksonUtil.toJsonString(checkTransIdList),telemetryPlanMap.keySet());
+            } else if (!isNeedCheckSize && CollectionUtil.isNotEmpty(telemetryPlanMap)) {
+                log.info("{}【测控】已存在 {}", JacksonUtil.toJsonString(checkTransIdList), telemetryPlanMap.keySet());
                 return CommonResponse.error("【测控】已存在");
             }
         }
 
-        switch (reqEty.getType()){
+        switch (reqEty.getType()) {
             case ADD:
-                addNotifyTasks(reqEty,satelliteMap,stationMap,reqEty.getTasks(),curLoginId);
+                addNotifyTasks(reqEty, satelliteMap, stationMap, reqEty.getTasks(), curLoginId);
                 break;
             case UPDATE:
-                updateNotifyTasks(reqEty,satelliteMap,stationMap,telemetryPlanMap,dataTransmissionTaskMap, reqEty.getTasks(),curLoginId);
+                updateNotifyTasks(reqEty, satelliteMap, stationMap, telemetryPlanMap, dataTransmissionTaskMap, reqEty.getTasks(), curLoginId);
                 break;
-            case  CANCEL:
-                cancelNotifyTasks(dataTransmissionTaskMap,telemetryPlanMap,curLoginId);
+            case CANCEL:
+                cancelNotifyTasks(dataTransmissionTaskMap, telemetryPlanMap, curLoginId);
                 break;
         }
         return CommonResponse.success();
     }
 
-    private void cancelNotifyTasks(Map<Long, BDataTransmissionTask> dataTransmissionTaskMap, Map<Long, BTelemetryPlan> telemetryPlanMap,Long curLoginId) {
-        if(CollectionUtil.isNotEmpty(telemetryPlanMap)){
-            log.info("刪除測控任務 {}",telemetryPlanMap.keySet());
-            telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId,telemetryPlanMap.keySet()).remove();
+    private void cancelNotifyTasks(Map<Long, BDataTransmissionTask> dataTransmissionTaskMap, Map<Long, BTelemetryPlan> telemetryPlanMap, Long curLoginId) {
+        if (CollectionUtil.isNotEmpty(telemetryPlanMap)) {
+            log.info("刪除測控任務 {}", telemetryPlanMap.keySet());
+            telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId, telemetryPlanMap.keySet()).remove();
             satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
                     .curUserId(curLoginId)
                     .planDataMap(telemetryPlanMap.values().stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
                     .build());
 
         }
-        if(CollectionUtil.isNotEmpty(dataTransmissionTaskMap)){
-            log.info("刪除數傳任務 {}",dataTransmissionTaskMap.keySet());
-            dataTransmissionTaskService.lambdaUpdate().in(BDataTransmissionTask::getId,dataTransmissionTaskMap.keySet()).remove();
+        if (CollectionUtil.isNotEmpty(dataTransmissionTaskMap)) {
+            log.info("刪除數傳任務 {}", dataTransmissionTaskMap.keySet());
+            dataTransmissionTaskService.lambdaUpdate().in(BDataTransmissionTask::getId, dataTransmissionTaskMap.keySet()).remove();
         }
     }
 
-    private void updateNotifyTasks(NotifyTasks reqEty,Map<String, BSatellite> satelliteMap,Map<String,Long> stationMap,
+    private void updateNotifyTasks(NotifyTasks reqEty, Map<String, BSatellite> satelliteMap, Map<String, Long> stationMap,
                                    Map<Long, BTelemetryPlan> telemetryPlanMap, Map<Long, BDataTransmissionTask> dataTransmissionTaskMap,
-                                   List<NotifyTaskDetail> tasks,Long curLoginId) {
+                                   List<NotifyTaskDetail> tasks, Long curLoginId) {
         List<BTelemetryPlan> addPlanList = new ArrayList<>();
         List<BDataTransmissionTask> addTransList = new ArrayList<>();
-        tasks.forEach(item->{
+        tasks.forEach(item -> {
             BSatellite satellite = satelliteMap.get(item.getSatelliteCode());
             String code = String.format("%s_%s", satellite.getEnName(), DateUtil.format(item.getStartTime(), "yyMMddHHmm"));
-            Long duration = LocalDateTimeUtil.between(item.getStartTime(),item.getEndTime(), ChronoUnit.SECONDS);
-            //数传
-            if(TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
-                    || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType())){
+            Long duration = LocalDateTimeUtil.between(item.getStartTime(), item.getEndTime(), ChronoUnit.SECONDS);
+            // 数传
+            if (TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
+                    || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType())) {
                 BDataTransmissionTask addTrans = dataTransmissionTaskMap.get(item.getId());
-                BeanUtil.copyProperties(item,addTrans);
+                BeanUtil.copyProperties(item, addTrans);
                 addTrans.setScheduledEndTime(item.getEndTime());
                 addTrans.setScheduledStartTime(item.getStartTime());
                 addTrans.setSatelliteId(satellite.getId());
@@ -301,49 +305,49 @@ public class ProviderController {
                 addTrans.setScheduledDuration(duration.intValue());
                 addTrans.setUpdateTime(LocalDateTime.now());
                 addTrans.setIsTest(item.getType().getIsTest());
-                addTrans.setDescription(addTrans.getDescription()+","+reqEty.getDescription());
+                addTrans.setDescription(addTrans.getDescription() + "," + reqEty.getDescription());
                 addTransList.add(addTrans);
-            }else{
+            } else {
                 BTelemetryPlan addPlan = telemetryPlanMap.get(item.getId());
-                BeanUtil.copyProperties(item,addPlan);
+                BeanUtil.copyProperties(item, addPlan);
                 addPlan.setScheduledEndTime(item.getEndTime());
                 addPlan.setScheduledStartTime(item.getStartTime());
                 addPlan.setSatelliteId(satellite.getId());
                 addPlan.setReceiveStationId(stationMap.get(item.getStationCode()));
                 addPlan.setSendStationId(stationMap.get(item.getStationCode()));
                 addPlan.setIsTest(item.getType().getIsTest());
-                addPlan.setDescription(addPlan.getDescription()+","+reqEty.getDescription());
+                addPlan.setDescription(addPlan.getDescription() + "," + reqEty.getDescription());
                 addPlan.setUpdateTime(LocalDateTime.now());
                 addPlan.setCode(code);
                 addPlanList.add(addPlan);
             }
         });
-        if(CollectionUtil.isNotEmpty(addPlanList)){
+        if (CollectionUtil.isNotEmpty(addPlanList)) {
             telemetryPlanService.saveOrUpdateBatch(addPlanList);
             satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
                     .curUserId(curLoginId)
                     .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
                     .build());
-            log.info("更新測控任務 {}",addPlanList.size());
+            log.info("更新測控任務 {}", addPlanList.size());
         }
-        if(CollectionUtil.isNotEmpty(addTransList)){
+        if (CollectionUtil.isNotEmpty(addTransList)) {
             dataTransmissionTaskService.saveOrUpdateBatch(addTransList);
-            log.info("更新數傳任務 {}",addPlanList.size());
+            log.info("更新數傳任務 {}", addPlanList.size());
         }
     }
 
-    private void addNotifyTasks(NotifyTasks reqEty,Map<String,BSatellite> satelliteMap,Map<String,Long> stationMap,List<NotifyTaskDetail> tasks,Long curLoginId) {
+    private void addNotifyTasks(NotifyTasks reqEty, Map<String, BSatellite> satelliteMap, Map<String, Long> stationMap, List<NotifyTaskDetail> tasks, Long curLoginId) {
         List<BTelemetryPlan> addPlanList = new ArrayList<>();
         List<BDataTransmissionTask> addTransList = new ArrayList<>();
-        tasks.forEach(item->{
+        tasks.forEach(item -> {
             BSatellite satellite = satelliteMap.get(item.getSatelliteCode());
             String code = String.format("%s_%s", satellite.getEnName(), DateUtil.format(item.getStartTime(), "yyMMddHHmm"));
-            Long duration = LocalDateTimeUtil.between(item.getStartTime(),item.getEndTime(), ChronoUnit.SECONDS);
-            //数传
-            if(TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
-                    || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType())){
+            Long duration = LocalDateTimeUtil.between(item.getStartTime(), item.getEndTime(), ChronoUnit.SECONDS);
+            // 数传
+            if (TaskAddTypeEnum.DATA_TRANSMISSION.equals(item.getType())
+                    || TaskAddTypeEnum.DATA_TRANSMISSION_TEST.equals(item.getType())) {
                 BDataTransmissionTask addTrans = new BDataTransmissionTask();
-                BeanUtil.copyProperties(item,addTrans);
+                BeanUtil.copyProperties(item, addTrans);
                 addTrans.setScheduledEndTime(item.getEndTime());
                 addTrans.setScheduledStartTime(item.getStartTime());
                 addTrans.setSatelliteId(satellite.getId());
@@ -351,14 +355,14 @@ public class ProviderController {
                 addTrans.setIsTest(item.getType().getIsTest());
                 addTrans.setCode(code);
                 addTrans.setIsTest(item.getType().getIsTest());
-                addTrans.setDescription("寰宇数传："+reqEty.getDescription());
+                addTrans.setDescription("寰宇数传：" + reqEty.getDescription());
                 addTrans.setScheduledDuration(duration.intValue());
                 addTrans.setUpdateTime(LocalDateTime.now());
                 addTrans.setCreateTime(LocalDateTime.now());
                 addTransList.add(addTrans);
-            }else{
+            } else {
                 BTelemetryPlan addPlan = new BTelemetryPlan();
-                BeanUtil.copyProperties(item,addPlan);
+                BeanUtil.copyProperties(item, addPlan);
                 addPlan.setScheduledEndTime(item.getEndTime());
                 addPlan.setScheduledStartTime(item.getStartTime());
                 addPlan.setSatelliteId(satellite.getId());
@@ -367,52 +371,52 @@ public class ProviderController {
                 addPlan.setIsTest(item.getType().getIsTest());
                 addPlan.setCode(code);
                 addPlan.setUpdateTime(LocalDateTime.now());
-                addPlan.setDescription("寰宇圈次："+reqEty.getDescription());
+                addPlan.setDescription("寰宇圈次：" + reqEty.getDescription());
                 addPlanList.add(addPlan);
             }
         });
-        if(CollectionUtil.isNotEmpty(addPlanList)){
-            log.info("添加測控任務 {}",addPlanList.size());
+        if (CollectionUtil.isNotEmpty(addPlanList)) {
+            log.info("添加測控任務 {}", addPlanList.size());
             telemetryPlanService.saveBatch(addPlanList);
             satBasicFeignService.saveScheduleJob(SaveAutoJobDto.builder()
                     .curUserId(curLoginId)
-                            .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
+                    .planDataMap(addPlanList.stream().collect(Collectors.groupingBy(BTelemetryPlan::getSatelliteId)))
                     .build());
         }
-        if(CollectionUtil.isNotEmpty(addTransList)){
-            log.info("添加數傳任務 {}",addPlanList.size());
+        if (CollectionUtil.isNotEmpty(addTransList)) {
+            log.info("添加數傳任務 {}", addPlanList.size());
             dataTransmissionTaskService.saveBatch(addTransList);
         }
     }
 
     @RequestMapping(value = "/combineTasks", method = {RequestMethod.POST})
     public CommonResponse<Object> combineTasks(@Valid @RequestBody CombineTasks reqEty) {
-        log.info("combineTasks 參數==》》 {}",JacksonUtil.toJsonString(reqEty));
+        log.info("combineTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         BTelemetryPlan checkPlan = telemetryPlanService.getById(reqEty.getCombineId());
-        if(ObjectUtil.isNotNull(checkPlan)){
+        if (ObjectUtil.isNotNull(checkPlan)) {
             log.info("【测控】合并圈次已存在");
             return CommonResponse.error("【测控】合并圈次已存在");
         }
-        Map<Long,BTelemetryPlan> telemetryPlanMap = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId,reqEty.getTaskIds()).isNull(BTelemetryPlan::getActualStartTime).list().stream().collect(Collectors.toMap(item->item.getId(),e->e,(v1, v2) -> v1));
-        if(CollectionUtil.isEmpty(telemetryPlanMap)
-                || reqEty.getTaskIds().size() != telemetryPlanMap.keySet().size()){
+        Map<Long, BTelemetryPlan> telemetryPlanMap = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, reqEty.getTaskIds()).isNull(BTelemetryPlan::getActualStartTime).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e, (v1, v2) -> v1));
+        if (CollectionUtil.isEmpty(telemetryPlanMap)
+                || reqEty.getTaskIds().size() != telemetryPlanMap.keySet().size()) {
             log.info("【测控】圈次存在错误ID");
             return CommonResponse.error("【测控】圈次存在错误ID");
         }
         List<BTelemetryPlan> telemetryPlans = telemetryPlanMap.values().stream().sorted(Comparator.comparing(BTelemetryPlan::getScheduledStartTime)).collect(Collectors.toList());
         BTelemetryPlan telemetryPlan = telemetryPlans.get(0);
 //        reqEty.getTaskIds().toArray(new Long[]{});
-        return satBasicFeignService.combineTasks(telemetryPlan.getReceiveStationId(),telemetryPlan.getSendStationId(),reqEty.getTaskIds().toArray(new Long[]{}),reqEty.getCombineId());
+        return satBasicFeignService.combineTasks(telemetryPlan.getReceiveStationId(), telemetryPlan.getSendStationId(), reqEty.getTaskIds().toArray(new Long[]{}), reqEty.getCombineId());
     }
 
     @RequestMapping(value = "/separateTasks", method = {RequestMethod.POST})
     public CommonResponse<Object> separateTasks(@Valid @RequestBody SeparateTasks reqEty) {
-        log.info("separateTasks 參數==》》 {}",JacksonUtil.toJsonString(reqEty));
+        log.info("separateTasks 參數==》》 {}", JacksonUtil.toJsonString(reqEty));
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery()
-                .eq(BTelemetryPlan::getId,reqEty.getCombineId())
+                .eq(BTelemetryPlan::getId, reqEty.getCombineId())
                 .isNull(BTelemetryPlan::getActualStartTime)
                 .isNotNull(BTelemetryPlan::getMergeDetail).last(SystemGlobalConstant.LAST_ONE).one();
-        if(ObjectUtil.isEmpty(telemetryPlan)){
+        if (ObjectUtil.isEmpty(telemetryPlan)) {
             log.info("【测控】圈次存在错误ID");
             return CommonResponse.error("【测控】圈次存在错误ID");
         }
