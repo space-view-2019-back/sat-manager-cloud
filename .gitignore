@@ -5,6 +5,7 @@
 
 # 忽略程序编译文件
 /*/target/
+/*/*/target
 
 # 忽略jmh基准测试日志
 jmh-result.json
