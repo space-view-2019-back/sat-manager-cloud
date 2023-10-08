@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.RParamConditionPermission;
+import com.ht.cloud.model.entity.RParamConditionPermission;
 
 /**
  * <p>

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BDataTransmissionTaskMapper">
 
-    <select id="queryPassedTask" resultType="com.ht.cloud.entity.BDataTransmissionTask">
+    <select id="queryPassedTask" resultType="com.ht.cloud.model.entity.BDataTransmissionTask">
         SELECT * from b_data_transmission_task
         where actual_start_time is not null
         and actual_end_time is not null
@@ -19,7 +19,7 @@
             and scheduled_end_time <![CDATA[<= ]]> #{scheduledEndTime}
         </if>
     </select>
-    <select id="queryRemainedTask" resultType="com.ht.cloud.entity.BDataTransmissionTask">
+    <select id="queryRemainedTask" resultType="com.ht.cloud.model.entity.BDataTransmissionTask">
         SELECT * from b_data_transmission_task
         where actual_start_time is null
         and actual_end_time is null

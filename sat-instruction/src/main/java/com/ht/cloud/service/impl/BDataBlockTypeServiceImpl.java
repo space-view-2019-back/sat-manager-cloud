@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataBlockTypeMapper;
-import com.ht.cloud.entity.BDataBlockType;
+import com.ht.cloud.model.entity.BDataBlockType;
 import com.ht.cloud.service.IBDataBlockTypeService;
 import org.springframework.stereotype.Service;
 

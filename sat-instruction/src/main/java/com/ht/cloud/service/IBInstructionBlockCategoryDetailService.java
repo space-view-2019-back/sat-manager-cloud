@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BInstructionBlockCategoryDetail;
+import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 
 /**
  * <p>

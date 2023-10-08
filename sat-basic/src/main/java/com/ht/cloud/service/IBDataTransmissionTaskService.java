@@ -5,8 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.task.QueryDataTransDto;
-import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.model.dto.task.QueryDataTransDto;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
 
 import java.util.List;
 

@@ -1,9 +1,9 @@
 package com.ht.cloud.service.impl;
 
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
-import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.enums.TelemetryTypeEnum;
-import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.model.entity.BFrameData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
 import org.springframework.beans.factory.annotation.Autowired;

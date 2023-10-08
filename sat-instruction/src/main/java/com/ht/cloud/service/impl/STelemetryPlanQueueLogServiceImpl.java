@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.STelemetryPlanQueueLogMapper;
-import com.ht.cloud.entity.STelemetryPlanQueueLog;
+import com.ht.cloud.model.entity.STelemetryPlanQueueLog;
 import com.ht.cloud.service.ISTelemetryPlanQueueLogService;
 import org.springframework.stereotype.Service;
 

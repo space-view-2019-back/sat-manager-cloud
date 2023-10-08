@@ -1,10 +1,10 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTaskData;
-import com.ht.cloud.enums.TaskDataStatusEnum;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BTaskData;
+import com.ht.cloud.model.enums.TaskDataStatusEnum;
 
 import java.io.File;
 

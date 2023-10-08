@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
-import com.ht.cloud.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import org.springframework.stereotype.Service;
 

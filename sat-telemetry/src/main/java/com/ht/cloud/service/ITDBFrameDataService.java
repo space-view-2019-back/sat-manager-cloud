@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BFrameData;
-import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.model.entity.BFrameData;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 
 import java.time.LocalDateTime;
 import java.util.List;

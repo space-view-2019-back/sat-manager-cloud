@@ -2,10 +2,10 @@ package com.ht.cloud.dataHandler;
 
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FastByteBuffer;
-import com.ht.cloud.bo.datatransmission.DataTransmissionFrameField;
-import com.ht.cloud.bo.datatransmission.DataTransmissionParseConfig;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.enums.DataTransmissionFieldTypeEnum;
+import com.ht.cloud.model.bo.datatransmission.DataTransmissionFrameField;
+import com.ht.cloud.model.bo.datatransmission.DataTransmissionParseConfig;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
+import com.ht.cloud.model.enums.DataTransmissionFieldTypeEnum;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.ArrayUtil;
 import com.ht.cloud.utils.DateUtil;

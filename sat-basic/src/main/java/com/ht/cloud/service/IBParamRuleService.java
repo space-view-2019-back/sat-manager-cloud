@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.QueryParamRuleDto;
-import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.model.dto.QueryParamRuleDto;
+import com.ht.cloud.model.entity.BParamRule;
 
 import java.util.List;
 

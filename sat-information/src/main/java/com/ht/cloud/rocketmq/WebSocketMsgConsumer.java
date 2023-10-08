@@ -2,8 +2,8 @@ package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.collection.CollectionUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import com.ht.cloud.websocket.WebSocketSession;

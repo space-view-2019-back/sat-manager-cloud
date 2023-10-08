@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.MSBPkg;
+import com.ht.cloud.model.entity.MSBPkg;
 
 /**
  * <p>

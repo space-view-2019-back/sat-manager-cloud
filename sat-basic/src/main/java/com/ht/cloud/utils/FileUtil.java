@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.model.entity.BSecretkey;
 import org.apache.commons.io.FileUtils;
 
 import java.io.*;

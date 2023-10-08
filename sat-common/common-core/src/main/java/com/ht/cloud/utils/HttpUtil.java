@@ -5,7 +5,7 @@ import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.http.Header;
 import cn.hutool.http.HttpRequest;
-import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.model.bo.CommonResponse;
 import lombok.AllArgsConstructor;
 
 import java.util.HashMap;

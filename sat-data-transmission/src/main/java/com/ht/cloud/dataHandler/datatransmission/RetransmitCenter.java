@@ -1,7 +1,7 @@
 package com.ht.cloud.dataHandler.datatransmission;
 
-import com.ht.cloud.bo.datatransmission.ChannelRetransmitStrategy;
-import com.ht.cloud.bo.datatransmission.DataTransmissionParseConfig;
+import com.ht.cloud.model.bo.datatransmission.ChannelRetransmitStrategy;
+import com.ht.cloud.model.bo.datatransmission.DataTransmissionParseConfig;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 

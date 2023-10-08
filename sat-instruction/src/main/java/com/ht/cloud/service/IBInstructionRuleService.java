@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.enums.InstructionStageTypeEnum;
+import com.ht.cloud.model.entity.BInstructionRule;
+import com.ht.cloud.model.enums.InstructionStageTypeEnum;
 
 import java.util.List;
 

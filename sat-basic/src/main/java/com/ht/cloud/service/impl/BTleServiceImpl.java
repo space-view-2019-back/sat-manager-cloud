@@ -4,10 +4,10 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTleMapper;
-import com.ht.cloud.entity.BTle;
+import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.QueryBtleConditionVO;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.vo.QueryBtleConditionVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

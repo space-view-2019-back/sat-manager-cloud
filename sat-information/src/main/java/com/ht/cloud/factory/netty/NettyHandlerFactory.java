@@ -1,6 +1,6 @@
 package com.ht.cloud.factory.netty;
 
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
 
 import java.util.Map;

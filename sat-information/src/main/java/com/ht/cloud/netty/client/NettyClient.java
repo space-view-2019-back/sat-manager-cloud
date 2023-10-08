@@ -1,20 +1,20 @@
 package com.ht.cloud.netty.client;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.InstructionData;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.TelemetryInfo;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.InstructionStatusEnum;
-import com.ht.cloud.enums.InstructionTypeEnum;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.factory.provider.SatProvider;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.bo.InstructionData;
+import com.ht.cloud.model.bo.InstructionDataMessage;
+import com.ht.cloud.model.bo.TelemetryInfo;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
+import com.ht.cloud.model.enums.InstructionStatusEnum;
+import com.ht.cloud.model.enums.InstructionTypeEnum;
+import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.utils.*;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -50,7 +50,7 @@ public class NettyClient {
     private SatProvider providerFactory = null;
 
     private BProvider provider;
-    private BProviderTcp providerTcp;
+    private com.ht.cloud.model.entity.BProviderTcp providerTcp;
 
     private boolean isConnectInterrupted = false;
     private int connectFailTimes = 0;
@@ -61,7 +61,7 @@ public class NettyClient {
     // 链路保持信息日志
     private TelemetryInfo tcpReceive;
 
-    public NettyClient(BProviderTcp providerTcp) {
+    public NettyClient(com.ht.cloud.model.entity.BProviderTcp providerTcp) {
         ServiceUtil.instance.getTcpInfoMap().put(providerTcp.getHost() + StrUtil.UNDERLINE + providerTcp.getPort(), providerTcp);
         this.provider = new BProvider();
         BeanUtil.copyProperties(providerTcp.getProvider(), provider);
@@ -100,7 +100,7 @@ public class NettyClient {
                 });
                 NettyClientFactory.removeClient(providerTcp);
                 // 期间有屏蔽的TCP,也需要设置连接状态
-                BProviderTcp queryTcp = new BProviderTcp();
+                com.ht.cloud.model.entity.BProviderTcp queryTcp = new com.ht.cloud.model.entity.BProviderTcp();
                 queryTcp.setId(providerTcp.getId());
                 queryTcp.setHost(providerTcp.getHost());
                 queryTcp.setPort(providerTcp.getPort());

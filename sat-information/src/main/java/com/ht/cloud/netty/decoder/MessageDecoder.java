@@ -1,11 +1,11 @@
 package com.ht.cloud.netty.decoder;
 
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.enums.InformationTypeEnum;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.provider.SatProvider;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.enums.InformationTypeEnum;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.vo.NettyMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;

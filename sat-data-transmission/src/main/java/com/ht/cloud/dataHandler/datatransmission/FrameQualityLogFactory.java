@@ -1,8 +1,8 @@
 package com.ht.cloud.dataHandler.datatransmission;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.datatransmission.DataTransmissionParseConfig;
-import com.ht.cloud.entity.BDataTransmissionQualityLog;
+import com.ht.cloud.model.bo.datatransmission.DataTransmissionParseConfig;
+import com.ht.cloud.model.entity.BDataTransmissionQualityLog;
 import com.ht.cloud.util.DataTransmissionFrameUtil;
 import com.ht.cloud.util.ServiceUtil;
 import lombok.Data;

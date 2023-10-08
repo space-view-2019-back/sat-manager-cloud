@@ -9,20 +9,20 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.bo.*;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.service.IBStationService;
 import com.ht.cloud.service.IBTaskDataService;
 import com.ht.cloud.service.IBTelemetryPlanService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.NettyMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -190,7 +190,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     public void receiveStart(TelemetryReceiveBO receiveInfo, BStation receiveStation, NettyMessage msg) {
         BSatellite satellite = msg.getSatellite();
         BProvider provider = receiveInfo.getProvider();
-        BProviderTcp providerTcp = receiveInfo.getProviderTcp();
+        com.ht.cloud.model.entity.BProviderTcp providerTcp = receiveInfo.getProviderTcp();
         LocalDateTime now = DateUtil.nowWithoutMillisecond();
         if (ObjectUtil.isEmpty(receiveInfo.getCurrentPlan())) {
             /* 找到本圈次 */

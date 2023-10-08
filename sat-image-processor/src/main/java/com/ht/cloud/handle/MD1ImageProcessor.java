@@ -1,8 +1,8 @@
 package com.ht.cloud.handle;
 
 import cn.hutool.core.io.FileUtil;
-import com.ht.cloud.bo.*;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.model.bo.*;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.util.MatUtil;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
@@ -45,8 +45,8 @@ public class MD1ImageProcessor extends ImageProcessor {
     private Map<Integer, BandDataInfo> bandDataMap = new HashMap<>();
     
     private ImageConfig imageConfig;
-    
-    private  AssistCacheData assistCacheData = new AssistCacheData();
+
+    private AssistCacheData assistCacheData = new AssistCacheData();
     
     private  int CHECK_DATA_LENGTH= 1946*2;
     

@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BCustomizedPackageMapper;
-import com.ht.cloud.entity.BCustomizedPackage;
+import com.ht.cloud.model.entity.BCustomizedPackage;
 import com.ht.cloud.service.IBCustomizedPackageService;
 import org.springframework.stereotype.Service;
 

@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BImagingTaskMapper;
-import com.ht.cloud.entity.BImagingTask;
+import com.ht.cloud.model.entity.BImagingTask;
 import com.ht.cloud.service.IBImagingTaskService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

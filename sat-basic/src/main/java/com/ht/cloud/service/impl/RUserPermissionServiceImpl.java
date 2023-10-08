@@ -2,8 +2,8 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserPermissionMapper;
-import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.model.entity.RUserPermission;
+import com.ht.cloud.model.enums.UserPermissionTypeEnum;
 import com.ht.cloud.service.IRUserPermissionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.model.entity.BInstructionRule;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
 
 /**
  * @author WangHuan

@@ -1,7 +1,7 @@
 package com.ht.cloud.quartz;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.ht.cloud.entity.SScheduleJob;
+import com.ht.cloud.model.entity.SScheduleJob;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;

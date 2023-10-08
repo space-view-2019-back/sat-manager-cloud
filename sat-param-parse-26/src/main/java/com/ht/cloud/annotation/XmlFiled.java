@@ -1,6 +1,6 @@
 package com.ht.cloud.annotation;
 
-import com.ht.cloud.enums.XmlFiledTypeEnum;
+import com.ht.cloud.model.enums.XmlFiledTypeEnum;
 
 import java.lang.annotation.*;
 

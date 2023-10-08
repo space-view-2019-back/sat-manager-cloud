@@ -2,7 +2,7 @@ package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.controller.CheckController;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.model.entity.DEnumerate;
 import com.ht.cloud.service.IBFileHistoryService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.util.PythonHttpUtil;

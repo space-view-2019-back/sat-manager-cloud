@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataTransmissionQualityLogMapper;
-import com.ht.cloud.entity.BDataTransmissionQualityLog;
+import com.ht.cloud.model.entity.BDataTransmissionQualityLog;
 import com.ht.cloud.service.IBDataTransmissionQualityLogService;
 import org.springframework.stereotype.Service;
 

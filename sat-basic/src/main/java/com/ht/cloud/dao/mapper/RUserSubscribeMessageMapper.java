@@ -3,10 +3,10 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.bo.RUserSubscribeBO;
-import com.ht.cloud.dto.user.QueryUserMessageDTO;
-import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.model.bo.RUserSubscribeBO;
+import com.ht.cloud.model.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.model.entity.RUserMessage;
+import com.ht.cloud.model.entity.RUserSubscribeMessage;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

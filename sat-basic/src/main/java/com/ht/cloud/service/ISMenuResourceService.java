@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.user.FixResourceCodeDto;
-import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.model.dto.user.FixResourceCodeDto;
+import com.ht.cloud.model.entity.SMenuResource;
 
 import java.util.List;
 import java.util.Set;

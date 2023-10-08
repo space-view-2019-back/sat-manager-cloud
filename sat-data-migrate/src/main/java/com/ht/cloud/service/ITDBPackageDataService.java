@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BPackageData;
+import com.ht.cloud.model.entity.BPackageData;
 
 import java.util.List;
 import java.util.Set;

@@ -2,8 +2,8 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SMenuResourceMapper;
-import com.ht.cloud.dto.user.FixResourceCodeDto;
-import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.model.dto.user.FixResourceCodeDto;
+import com.ht.cloud.model.entity.SMenuResource;
 import com.ht.cloud.service.ISMenuResourceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

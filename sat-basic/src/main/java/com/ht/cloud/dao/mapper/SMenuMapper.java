@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.vo.MenuVO;
+import com.ht.cloud.model.entity.SMenu;
+import com.ht.cloud.model.vo.MenuVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

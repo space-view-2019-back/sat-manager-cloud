@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BParamCondition;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.model.entity.BParamCondition;
+import com.ht.cloud.model.entity.SUser;
 
 import java.util.List;
 

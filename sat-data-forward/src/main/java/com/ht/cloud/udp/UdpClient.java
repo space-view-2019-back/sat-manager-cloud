@@ -1,6 +1,6 @@
 package com.ht.cloud.udp;
 
-import com.ht.cloud.vo.UdpConfig;
+import com.ht.cloud.model.vo.UdpConfig;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;

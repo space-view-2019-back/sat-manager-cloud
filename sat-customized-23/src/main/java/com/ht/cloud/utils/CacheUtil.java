@@ -2,8 +2,8 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.dataHandler.DataTransmissionDataHandler;
-import com.ht.cloud.entity.BDataTransmissionTask;
-import com.ht.cloud.entity.DCustomizedEnumerate23;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
+import com.ht.cloud.model.entity.DCustomizedEnumerate23;
 
 import java.io.File;
 import java.io.FileOutputStream;

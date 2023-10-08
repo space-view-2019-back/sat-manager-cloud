@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.model.entity.BDataTransmissionFrameLog;
 
 /**
  * <p>

@@ -1,12 +1,12 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.annotation.AitRequest;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.QueryJoinParamDTO;
-import com.ht.cloud.dto.QueryParamDataDTO;
-import com.ht.cloud.dto.QueryPkgParamDTO;
-import com.ht.cloud.vo.ParamGroupTableVO;
-import com.ht.cloud.vo.ParamJoinParamVO;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.QueryJoinParamDTO;
+import com.ht.cloud.model.dto.QueryParamDataDTO;
+import com.ht.cloud.model.dto.QueryPkgParamDTO;
+import com.ht.cloud.model.vo.ParamGroupTableVO;
+import com.ht.cloud.model.vo.ParamJoinParamVO;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;

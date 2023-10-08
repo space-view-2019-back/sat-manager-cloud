@@ -2,9 +2,9 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.InsTotalBO;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SDingTalkLog;
+import com.ht.cloud.model.bo.InsTotalBO;
+import com.ht.cloud.model.entity.BTelemetryPlan;
+import com.ht.cloud.model.entity.SDingTalkLog;
 
 import java.util.List;
 

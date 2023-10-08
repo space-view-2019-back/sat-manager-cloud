@@ -1,9 +1,9 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BStation;
-import com.ht.cloud.vo.StationDetailInfoVO;
-import com.ht.cloud.vo.StationVO;
+import com.ht.cloud.model.entity.BStation;
+import com.ht.cloud.model.vo.StationDetailInfoVO;
+import com.ht.cloud.model.vo.StationVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

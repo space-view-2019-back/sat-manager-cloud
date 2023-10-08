@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BParamMapper">
-    <select id="queryBySatellites" resultType="com.ht.cloud.entity.BParam">
+    <select id="queryBySatellites" resultType="com.ht.cloud.model.entity.BParam">
         select b_param.*,b_satellite.cn_name as satelliteName from b_param,b_satellite
         <where>
             b_param.satellite_id = b_satellite.id

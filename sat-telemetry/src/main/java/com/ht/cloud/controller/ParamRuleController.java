@@ -1,8 +1,8 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.lifecycle.RunAtStart;
+import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.utils.CacheService;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.RequestMapping;

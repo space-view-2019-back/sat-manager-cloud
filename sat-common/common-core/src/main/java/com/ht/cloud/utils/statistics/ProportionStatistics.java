@@ -1,7 +1,7 @@
 package com.ht.cloud.utils.statistics;
 
+import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.utils.FormatUtil;
-import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

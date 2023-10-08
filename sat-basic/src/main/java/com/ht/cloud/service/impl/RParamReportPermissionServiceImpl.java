@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RParamReportPermissionMapper;
-import com.ht.cloud.entity.RParamReportPermission;
+import com.ht.cloud.model.entity.RParamReportPermission;
 import com.ht.cloud.service.IRParamReportPermissionService;
 import org.springframework.stereotype.Service;
 

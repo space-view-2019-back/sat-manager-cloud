@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSatelliteMapper;
-import com.ht.cloud.entity.RUserSatellite;
+import com.ht.cloud.model.entity.RUserSatellite;
 import com.ht.cloud.service.IRUserSatelliteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

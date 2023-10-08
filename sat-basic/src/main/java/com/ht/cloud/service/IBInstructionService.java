@@ -1,9 +1,9 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.ins.OperateInsDTO;
-import com.ht.cloud.dto.ins.QueryInsDTO;
-import com.ht.cloud.entity.BInstruction;
+import com.ht.cloud.model.dto.ins.OperateInsDTO;
+import com.ht.cloud.model.dto.ins.QueryInsDTO;
+import com.ht.cloud.model.entity.BInstruction;
 
 import java.util.List;
 

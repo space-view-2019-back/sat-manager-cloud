@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.model.entity.BProviderTcp;
 
 /**
  * <p>

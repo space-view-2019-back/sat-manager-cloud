@@ -4,10 +4,10 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SMenuMapper;
-import com.ht.cloud.entity.SMenu;
+import com.ht.cloud.model.entity.SMenu;
+import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.service.ISMenuService;
 import com.ht.cloud.utils.MenuUtil;
-import com.ht.cloud.vo.SelectVO;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;

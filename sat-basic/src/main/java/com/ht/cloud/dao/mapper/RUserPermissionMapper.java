@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.RUserPermission;
+import com.ht.cloud.model.entity.RUserPermission;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

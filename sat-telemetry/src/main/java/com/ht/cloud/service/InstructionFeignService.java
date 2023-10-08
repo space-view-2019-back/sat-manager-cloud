@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.DCustomizedEnumerate23;
+import com.ht.cloud.model.entity.DCustomizedEnumerate23;
 
 /**
  * <p>

@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDingTalkRobotMapper;
-import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.model.entity.BDingTalkRobot;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

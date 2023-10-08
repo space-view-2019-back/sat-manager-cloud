@@ -2,8 +2,8 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BProviderFrameConfigMapper;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderFrameConfig;
+import com.ht.cloud.model.entity.BProvider;
+import com.ht.cloud.model.entity.BProviderFrameConfig;
 import com.ht.cloud.service.IBProviderFrameConfigService;
 import com.ht.cloud.service.IRedisService;
 import org.springframework.beans.factory.annotation.Autowired;

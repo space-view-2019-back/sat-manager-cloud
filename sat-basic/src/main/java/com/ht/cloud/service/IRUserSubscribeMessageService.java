@@ -3,10 +3,10 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.RUserSubscribeBO;
-import com.ht.cloud.dto.user.QueryUserMessageDTO;
-import com.ht.cloud.entity.RUserMessage;
-import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.model.bo.RUserSubscribeBO;
+import com.ht.cloud.model.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.model.entity.RUserMessage;
+import com.ht.cloud.model.entity.RUserSubscribeMessage;
 
 import java.util.List;
 

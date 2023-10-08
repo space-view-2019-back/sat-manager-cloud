@@ -4,15 +4,15 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.*;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.bo.*;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.vo.NettyMessage;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.NettyMessage;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -37,7 +37,7 @@ public class TelemetryDataThread extends Thread {
     /**
      * TCP 信息
      */
-    private BProviderTcp providerTcp;
+    private com.ht.cloud.model.entity.BProviderTcp providerTcp;
 
     @Getter
     private TelemetryReceiveBO receiveInfo;

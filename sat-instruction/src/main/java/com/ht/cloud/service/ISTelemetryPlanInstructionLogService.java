@@ -3,7 +3,7 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

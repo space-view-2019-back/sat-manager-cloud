@@ -1,7 +1,7 @@
 package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BParam;
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;

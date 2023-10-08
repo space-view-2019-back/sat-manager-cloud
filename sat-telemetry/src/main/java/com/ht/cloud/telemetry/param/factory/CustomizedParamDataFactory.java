@@ -1,11 +1,11 @@
 package com.ht.cloud.telemetry.param.factory;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.entity.BCustomizedParam;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.model.entity.BCustomizedParam;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.utils.AviatorUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;

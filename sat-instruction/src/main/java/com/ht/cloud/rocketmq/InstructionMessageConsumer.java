@@ -1,8 +1,8 @@
 package com.ht.cloud.rocketmq;
 
-import com.ht.cloud.bo.InstructionDataMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.enums.InstructionStatusEnum;
+import com.ht.cloud.model.bo.InstructionDataMessage;
+import com.ht.cloud.model.enums.InstructionStatusEnum;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.utils.JacksonUtil;

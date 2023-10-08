@@ -2,9 +2,9 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BDataTransmissionFrameLogMapper;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.model.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.model.vo.DataTransFrameLog;
 import com.ht.cloud.service.IBDataTransmissionFrameLogService;
-import com.ht.cloud.vo.DataTransFrameLog;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

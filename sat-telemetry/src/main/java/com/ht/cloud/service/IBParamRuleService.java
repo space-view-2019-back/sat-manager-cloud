@@ -1,10 +1,10 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.vo.HealthCheckResult;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.entity.BParamRule;
+import com.ht.cloud.model.vo.HealthCheckResult;
 
 import java.util.List;
 

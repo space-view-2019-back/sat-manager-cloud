@@ -2,12 +2,12 @@ package com.ht.cloud.websocket;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.model.enums.WebSocketPushEnum;
+import com.ht.cloud.model.vo.WebSocketClientInfo;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.WebSocketClientInfo;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;

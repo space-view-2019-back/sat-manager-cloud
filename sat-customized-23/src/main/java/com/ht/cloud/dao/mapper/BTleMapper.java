@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BTle;
+import com.ht.cloud.model.entity.BTle;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;

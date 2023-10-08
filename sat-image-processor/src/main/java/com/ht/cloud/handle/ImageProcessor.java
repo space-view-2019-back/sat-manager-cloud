@@ -1,9 +1,9 @@
  package com.ht.cloud.handle;
 
- import com.ht.cloud.bo.DataTransFileInfo;
  import com.ht.cloud.constant.RedisGlobalConstant;
- import com.ht.cloud.entity.BSatellite;
- import com.ht.cloud.enums.TaskDataStatusEnum;
+ import com.ht.cloud.model.bo.DataTransFileInfo;
+ import com.ht.cloud.model.entity.BSatellite;
+ import com.ht.cloud.model.enums.TaskDataStatusEnum;
  import com.ht.cloud.util.ServiceUtil;
  import lombok.AllArgsConstructor;
  import lombok.Data;

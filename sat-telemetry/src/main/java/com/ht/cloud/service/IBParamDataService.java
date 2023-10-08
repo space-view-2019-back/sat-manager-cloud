@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.enums.TelemetryTypeEnum;
-import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 
 import java.time.LocalDateTime;
 import java.util.List;

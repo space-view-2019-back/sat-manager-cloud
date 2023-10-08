@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.entity.BImagingTask;
+import com.ht.cloud.model.entity.BImagingTask;
 import org.apache.ibatis.annotations.*;
 
 /**

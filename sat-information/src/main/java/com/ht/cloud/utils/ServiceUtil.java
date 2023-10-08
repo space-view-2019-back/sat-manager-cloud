@@ -1,8 +1,8 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.entity.DEnumerate;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;

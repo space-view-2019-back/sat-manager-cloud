@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.vo.SelectVO;
+import com.ht.cloud.model.entity.SMenu;
+import com.ht.cloud.model.vo.SelectVO;
 
 import java.util.List;
 

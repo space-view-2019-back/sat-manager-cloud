@@ -1,23 +1,23 @@
 package com.ht.cloud.consumer;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.CheckSubscribe;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.HealthCheckMessageBO;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.DingTalkLogEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.HealthCheckMessageThreadPoolSingleton;
+import com.ht.cloud.model.bo.CheckSubscribe;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.bo.HealthCheckMessageBO;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
+import com.ht.cloud.model.enums.WebSocketPushEnum;
+import com.ht.cloud.model.vo.HealthCheckDetail;
+import com.ht.cloud.model.vo.HealthCheckResult;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.HealthCheckDetail;
-import com.ht.cloud.vo.HealthCheckResult;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 

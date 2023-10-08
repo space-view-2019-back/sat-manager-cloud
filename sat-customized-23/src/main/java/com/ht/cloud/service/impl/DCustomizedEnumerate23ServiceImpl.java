@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.DCustomizedEnumerate23Mapper;
-import com.ht.cloud.entity.DCustomizedEnumerate23;
+import com.ht.cloud.model.entity.DCustomizedEnumerate23;
 import com.ht.cloud.service.IDCustomizedEnumerate23Service;
 import org.springframework.stereotype.Service;
 

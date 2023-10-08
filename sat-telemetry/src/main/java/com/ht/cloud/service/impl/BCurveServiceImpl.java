@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BCurveMapper;
-import com.ht.cloud.entity.BCurve;
+import com.ht.cloud.model.entity.BCurve;
 import com.ht.cloud.service.IBCurveService;
 import org.springframework.stereotype.Service;
 

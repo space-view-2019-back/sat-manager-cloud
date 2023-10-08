@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.RUserSubscribe;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

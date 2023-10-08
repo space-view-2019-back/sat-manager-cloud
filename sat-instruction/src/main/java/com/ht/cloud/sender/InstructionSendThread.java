@@ -7,26 +7,26 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.SerializationUtils;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.bo.InstructionDataMessage;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.*;
-import com.ht.cloud.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.exception.InstructionLockException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.bo.InstructionDataMessage;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
+import com.ht.cloud.model.vo.InstructionMessageDetailVo;
+import com.ht.cloud.model.vo.InstructionMessageHeaderVo;
+import com.ht.cloud.model.vo.InstructionParamVo;
+import com.ht.cloud.model.vo.InstructionQueuerVo;
+import com.ht.cloud.model.vo.hy.ReqInsApplyDetailVo;
+import com.ht.cloud.model.vo.hy.ReqInsApplyHeaderVo;
+import com.ht.cloud.model.vo.hy.ReqInsApplyVo;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.InstructionMessageDetailVo;
-import com.ht.cloud.vo.InstructionMessageHeaderVo;
-import com.ht.cloud.vo.InstructionParamVo;
-import com.ht.cloud.vo.InstructionQueuerVo;
-import com.ht.cloud.vo.hy.ReqInsApplyDetailVo;
-import com.ht.cloud.vo.hy.ReqInsApplyHeaderVo;
-import com.ht.cloud.vo.hy.ReqInsApplyVo;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -1367,12 +1367,12 @@ public class InstructionSendThread extends Thread {
         pushCurrentQueueMessage();
     }
 
-    private BProviderServiceNotify service;
+    private com.ht.cloud.model.entity.BProviderServiceNotify service;
 
     private void notifyHy(RTelemetryPlanInstruction planIns, BSatellite satellite) {
         if (this.instructionData.getProviderId().equals(3L)) {
             if (service == null) {
-                service = ServiceUtil.util.providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, this.instructionData.getProviderId())
+                service = ServiceUtil.util.providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, this.instructionData.getProviderId())
                         .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INSTRUCTION_RECORD.getFunCode()).one();
             }
             CachedThreadPoolSingleton.getInstance().execute(() -> {

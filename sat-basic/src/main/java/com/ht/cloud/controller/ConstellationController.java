@@ -1,7 +1,7 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.entity.BConstellation;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.entity.BConstellation;
 import com.ht.cloud.service.IBConstellationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -2,9 +2,9 @@ package com.ht.cloud.service.impl;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.entity.BInstructionRule;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.model.entity.BInstructionRule;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.InstructionValidateService;
 import com.ht.cloud.utils.*;

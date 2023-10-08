@@ -1,11 +1,11 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BDingTalkRobot;
-import com.ht.cloud.entity.RSatelliteDingRobot;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.entity.BDingTalkRobot;
+import com.ht.cloud.model.entity.RSatelliteDingRobot;
 import com.ht.cloud.service.*;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;

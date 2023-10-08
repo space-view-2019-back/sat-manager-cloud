@@ -1,6 +1,6 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.service.IDEnumerateService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

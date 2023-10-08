@@ -1,8 +1,8 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.CommonResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.entity.SUser;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;

@@ -1,9 +1,9 @@
 package com.ht.cloud.lifecycle;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.bo.DataTransThreadBO;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BDataTransmissionFrameConfig;
+import com.ht.cloud.model.bo.DataTransThreadBO;
+import com.ht.cloud.model.entity.BDataTransmissionFrameConfig;
 import com.ht.cloud.netty.factory.NettyClientFactory;
 import com.ht.cloud.service.IBDataTransmissionFrameConfigService;
 import com.ht.cloud.service.IBFileHistoryService;

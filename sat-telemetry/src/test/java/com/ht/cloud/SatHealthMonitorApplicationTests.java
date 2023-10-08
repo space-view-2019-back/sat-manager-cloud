@@ -2,7 +2,7 @@ package com.ht.cloud;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.CheckController;
-import com.ht.cloud.entity.BParamData;
+import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.service.IBParamRuleService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;

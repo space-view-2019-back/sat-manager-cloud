@@ -1,7 +1,7 @@
 package com.ht.cloud.telemetry.pkg;
 
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.DelayFlagEnum;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.DelayFlagEnum;
 import lombok.Data;
 
 import java.sql.Timestamp;

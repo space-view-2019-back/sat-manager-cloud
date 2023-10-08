@@ -3,11 +3,11 @@ package com.ht.cloud.utils;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.bo.param.ReportParamQueryBO;
-import com.ht.cloud.bo.param.ReportQueryBO;
-import com.ht.cloud.bo.param.ReportTotalDetailBO;
-import com.ht.cloud.enums.ReportCycleTypeEnum;
-import com.ht.cloud.enums.ReportTotalTypeEnum;
+import com.ht.cloud.model.bo.param.ReportParamQueryBO;
+import com.ht.cloud.model.bo.param.ReportQueryBO;
+import com.ht.cloud.model.bo.param.ReportTotalDetailBO;
+import com.ht.cloud.model.enums.ReportCycleTypeEnum;
+import com.ht.cloud.model.enums.ReportTotalTypeEnum;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

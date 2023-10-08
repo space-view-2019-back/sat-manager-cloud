@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.RUserSubscribeMapper;
-import com.ht.cloud.entity.RUserSubscribe;
+import com.ht.cloud.model.entity.RUserSubscribe;
 import com.ht.cloud.service.IRUserSubscribeService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;

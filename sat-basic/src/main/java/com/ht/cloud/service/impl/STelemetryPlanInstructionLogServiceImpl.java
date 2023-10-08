@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.STelemetryPlanInstructionLogMapper;
-import com.ht.cloud.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.service.ISTelemetryPlanInstructionLogService;
 import com.ht.cloud.service.STelemetryPlanInstructionLogService;
 import lombok.extern.slf4j.Slf4j;

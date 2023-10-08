@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTaskLogMapper;
-import com.ht.cloud.entity.BTaskLog;
+import com.ht.cloud.model.entity.BTaskLog;
 import com.ht.cloud.service.IBTaskLogService;
 import org.springframework.stereotype.Service;
 

@@ -1,10 +1,10 @@
 package com.ht.cloud.telemetry.param;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.ProcIdTypeEnum;
-import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.RadixEnum;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.utils.*;
 import lombok.Getter;

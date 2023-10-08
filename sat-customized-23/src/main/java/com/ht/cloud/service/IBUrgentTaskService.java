@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BUrgentTask;
+import com.ht.cloud.model.entity.BUrgentTask;
 
 /**
  * <p>

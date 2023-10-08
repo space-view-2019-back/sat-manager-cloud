@@ -1,8 +1,8 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.collection.CollectionUtil;
-import com.ht.cloud.entity.BParamRule;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.model.entity.BParamRule;
+import com.ht.cloud.model.entity.BSatellite;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;

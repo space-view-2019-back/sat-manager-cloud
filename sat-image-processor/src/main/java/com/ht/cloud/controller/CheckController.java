@@ -1,6 +1,6 @@
  package com.ht.cloud.controller;
 
- import com.ht.cloud.bo.CommonResponse;
+ import com.ht.cloud.model.bo.CommonResponse;
  import com.ht.cloud.util.ServiceUtil;
  import org.gdal.gdal.gdal;
  import org.opencv.core.Core;

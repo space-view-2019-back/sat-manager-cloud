@@ -1,8 +1,8 @@
 package com.ht.cloud.service.feign;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.vo.report.ParamReportVO;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
+import com.ht.cloud.model.vo.report.ParamReportVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

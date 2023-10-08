@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.DEnumerate;
 
 import java.util.List;
 import java.util.Map;

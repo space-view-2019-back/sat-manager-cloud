@@ -1,6 +1,6 @@
 package com.ht.cloud.config;
 
-import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.model.bo.CommonResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;

@@ -2,8 +2,8 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.role.QueryRoleDTO;
-import com.ht.cloud.entity.SRoleTemplate;
+import com.ht.cloud.model.dto.role.QueryRoleDTO;
+import com.ht.cloud.model.entity.SRoleTemplate;
 
 import java.util.List;
 

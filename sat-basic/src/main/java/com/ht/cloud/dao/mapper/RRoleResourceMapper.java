@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.RRoleResource;
-import com.ht.cloud.entity.SMenuResource;
+import com.ht.cloud.model.entity.RRoleResource;
+import com.ht.cloud.model.entity.SMenuResource;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;

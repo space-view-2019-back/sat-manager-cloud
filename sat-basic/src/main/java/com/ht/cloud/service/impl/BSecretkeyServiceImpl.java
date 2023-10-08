@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BSecretkeyMapper;
-import com.ht.cloud.entity.BSecretkey;
+import com.ht.cloud.model.entity.BSecretkey;
 import com.ht.cloud.service.IBSecretkeyService;
 import org.springframework.stereotype.Service;
 

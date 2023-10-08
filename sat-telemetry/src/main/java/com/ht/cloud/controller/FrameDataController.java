@@ -1,14 +1,14 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.ht.cloud.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.enums.TimeTypeEnum;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBFrameDataService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;

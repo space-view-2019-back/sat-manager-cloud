@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.DEnumerateMapper;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.model.entity.DEnumerate;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;

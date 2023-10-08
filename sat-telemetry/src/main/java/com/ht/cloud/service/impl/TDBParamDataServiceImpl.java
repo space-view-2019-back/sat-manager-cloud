@@ -1,11 +1,11 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
-import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.enums.TelemetryTypeEnum;
-import com.ht.cloud.enums.TimeTypeEnum;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.telemetry.param.ProtocolParam;

@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
 import com.ht.cloud.exception.ParamDataNullException;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
 
 import java.util.List;
 import java.util.Map;

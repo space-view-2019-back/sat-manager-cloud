@@ -1,7 +1,7 @@
 package com.ht.cloud.config;
 
-import com.ht.cloud.bo.RedisMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.model.bo.RedisMessage;
 import com.ht.cloud.service.IRedisService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

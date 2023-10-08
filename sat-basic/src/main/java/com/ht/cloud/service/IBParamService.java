@@ -3,10 +3,10 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.param.ParamJoinParamDTO;
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.vo.param.ParamJoinParamVO;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.param.ParamJoinParamDTO;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.vo.param.ParamJoinParamVO;
 
 import java.util.List;
 

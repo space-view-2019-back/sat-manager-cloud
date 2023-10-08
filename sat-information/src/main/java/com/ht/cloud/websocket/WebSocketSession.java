@@ -1,9 +1,9 @@
 package com.ht.cloud.websocket;
 
-import com.ht.cloud.bo.WebSocketMessage;
-import com.ht.cloud.enums.WebSocketPushEnum;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.enums.WebSocketPushEnum;
+import com.ht.cloud.model.vo.WebSocketClientInfo;
 import com.ht.cloud.utils.ParallelGzipUtil;
-import com.ht.cloud.vo.WebSocketClientInfo;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;

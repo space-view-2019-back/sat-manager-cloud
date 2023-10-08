@@ -1,18 +1,18 @@
 package com.ht.cloud.consumer;
 
-import com.ht.cloud.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.vo.FrameUnpackResult;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
-import com.ht.cloud.vo.FrameUnpackResult;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;

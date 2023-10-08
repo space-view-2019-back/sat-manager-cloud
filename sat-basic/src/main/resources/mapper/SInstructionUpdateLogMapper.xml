@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SInstructionUpdateLogMapper">
 
-    <select id="getLastLogList" resultType="com.ht.cloud.entity.SInstructionUpdateLog">
+    <select id="getLastLogList" resultType="com.ht.cloud.model.entity.SInstructionUpdateLog">
         SELECT * from s_instruction_update_log where id in(
             select max(id) from s_instruction_update_log
             where ins_id in

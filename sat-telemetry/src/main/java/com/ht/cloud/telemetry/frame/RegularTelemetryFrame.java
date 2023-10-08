@@ -7,14 +7,14 @@ package com.ht.cloud.telemetry.frame;
  * @create: 2021-03-16
  **/
 
-import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.DelayFlagEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.vo.FrameUnpackResult;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.vo.FrameUnpackResult;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;

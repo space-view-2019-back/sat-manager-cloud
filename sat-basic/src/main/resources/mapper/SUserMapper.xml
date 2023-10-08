@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.SUserMapper">
 
-    <select id="getUserInfoById" resultType="com.ht.cloud.entity.SUser">
+    <select id="getUserInfoById" resultType="com.ht.cloud.model.entity.SUser">
         select id,
                nickname,
                mobile
@@ -10,7 +10,7 @@
         where id = #{roleId}
     </select>
 
-    <select id="getUserByRoleId" resultType="com.ht.cloud.entity.SUser">
+    <select id="getUserByRoleId" resultType="com.ht.cloud.model.entity.SUser">
         select su.id,
                su.nickname,
                su.mobile
@@ -20,7 +20,7 @@
                         and su.id = rur.user_id
     </select>
 
-    <select id="getUserByRoleName" resultType="com.ht.cloud.entity.SUser">
+    <select id="getUserByRoleName" resultType="com.ht.cloud.model.entity.SUser">
         select su.id,
                su.nickname,
                su.mobile
@@ -40,7 +40,7 @@
         )
     </select>
 
-    <select id="listPage" resultType="com.ht.cloud.entity.SUser">
+    <select id="listPage" resultType="com.ht.cloud.model.entity.SUser">
         select
         id,
         username,

@@ -3,7 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RRoleParamMapper;
-import com.ht.cloud.entity.RRoleParam;
+import com.ht.cloud.model.entity.RRoleParam;
 import com.ht.cloud.service.IRRoleParamService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

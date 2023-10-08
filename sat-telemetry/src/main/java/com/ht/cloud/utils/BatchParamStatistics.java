@@ -1,13 +1,13 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
-import com.ht.cloud.dto.ParamDataQueryConditionDTO;
-import com.ht.cloud.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.enums.TelemetryTypeEnum;
-import com.ht.cloud.enums.TimeTypeEnum;
-import com.ht.cloud.vo.report.ConditionalParamVO;
-import com.ht.cloud.vo.report.ParamAnalyzeVO;
-import com.ht.cloud.vo.report.ParamReportVO;
+import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
+import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.report.ConditionalParamVO;
+import com.ht.cloud.model.vo.report.ParamAnalyzeVO;
+import com.ht.cloud.model.vo.report.ParamReportVO;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

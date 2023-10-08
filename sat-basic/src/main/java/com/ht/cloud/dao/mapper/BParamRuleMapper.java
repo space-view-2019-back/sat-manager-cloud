@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.dto.QueryParamRuleDto;
-import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.model.dto.QueryParamRuleDto;
+import com.ht.cloud.model.entity.BParamRule;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

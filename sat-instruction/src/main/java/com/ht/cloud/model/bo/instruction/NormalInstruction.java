@@ -1,0 +1,365 @@
+package com.ht.cloud.model.bo.instruction;
+
+import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.entity.BDataBlockType;
+import com.ht.cloud.model.entity.BDataBlockTypeDetail;
+import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
+import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
+import com.ht.cloud.model.enums.RadixEnum;
+import com.ht.cloud.utils.*;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: 通用指令生成
+ * @author: JiachengLai
+ * @create: 2021-05-09
+ **/
+
+public class NormalInstruction extends BaseInstruction {
+    private String addressCode; // 地址同步字
+    private String satCode; // 航天器标识字
+    private String xorKey; // 异或字
+    private LocalDateTime baseTime; // 基准时间
+    private Map<String, String> methodCodeMap; // 不对指令长度对应的方式字
+
+    public NormalInstruction(String addressCode, String satCode, String xorKey, Map<String, String> methodCodeMap, LocalDateTime baseTime) {
+        this.addressCode = addressCode;
+        this.satCode = satCode;
+        this.xorKey = xorKey;
+        this.methodCodeMap = methodCodeMap;
+        this.baseTime = baseTime;
+    }
+
+    /**
+     * 生成直接指令
+     *
+     * @param directIns 直接指令码
+     */
+    @Override
+    public String generateDirectInstructionFrame(String directIns) {
+        String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
+        String addressCode = this.addressCode; // 地址同步字
+        String methodCode = "CC"; // 方式字
+        return StrUtil.concat(true, bootCode, addressCode, methodCode, directIns);
+    }
+
+    /**
+     * 生成间接指令（遥控注入数据）
+     *
+     * @param indirectIns 间接指令码
+     */
+    @Override
+    public String generateIndirectInstructionBlock(String indirectIns) {
+        /* 生成指令内容 */
+        String indirectInsBlock = StrUtil.concat(true, "20", "06", "00", "01", indirectIns, "AA");
+        /* 生成头内容 */
+        String headerBin = StrUtil.concat(true, "00", "0", "0", "00",
+                HexUtil.toFixedLengthBinString(Integer.parseInt(this.satCode, 16), 10)
+                , "010000", this.getFrameLengthBin(indirectInsBlock), "00000000"); // 间接指令主导头
+        String header = HexUtil.binToHex(headerBin);
+        /* 生成差错控制域 */
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + indirectInsBlock); // 计算差错控制域
+        return header + indirectInsBlock + errorControlCode;
+    }
+
+    /**
+     * 生成间接指令（注入数据遥控帧格式）
+     *
+     * @param indirectIns 间接指令码
+     */
+    @Override
+    public String generateIndirectInstructionFrame(String indirectIns) {
+        return this.generateRemoteControlFrame(this.generateIndirectInstructionBlock(indirectIns));
+    }
+
+    @Override
+    public String generateInstructionBlock(List<BInstructionBlockCategoryDetail> categoryDetails
+            , LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (ObjectUtil.isNotNull(startTime)) {
+            startTime = startTime.minusHours(8);
+        }
+        if (ObjectUtil.isNotNull(endTime)) {
+            endTime = endTime.minusHours(8);
+        }
+
+        List<InstructionBlockContent> instructionBlockContents = new ArrayList<>();
+        for (BInstructionBlockCategoryDetail categoryDetail : categoryDetails) {/* 获取指令内容 */
+            String instructionCode;
+            String instructionOption = categoryDetail.getInstructionOption();
+            switch (categoryDetail.getInstructionType()) {
+                case 1: // 固定指令
+                    instructionCode = instructionOption;
+                    break;
+                case 2: // 可选指令:
+                {
+                    String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
+                    if (StrUtil.isEmpty(selectedOption)) {
+                        String instructionDefault = categoryDetail.getInstructionDefault();
+                        if (StrUtil.isEmpty(instructionDefault)) {
+                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                        }
+                        instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(instructionDefault).toString();
+                    } else {
+                        instructionCode = JacksonUtil.parseObject(instructionOption, HashMap.class).get(selectedOption).toString();
+                    }
+                }
+                break;
+                case 3: // 用户输入指令:
+                {
+                    String selectedOption = idSelectedOptionMap.get(categoryDetail.getId());
+                    if (StrUtil.isEmpty(selectedOption)) {
+                        String instructionDefault = categoryDetail.getInstructionDefault();
+                        if (StrUtil.isEmpty(instructionDefault)) {
+                            throw new RuntimeException("数据块生成异常，可选指令默认值为空！");
+                        }
+                        instructionCode = instructionDefault;
+                    } else {
+                        instructionCode = selectedOption;
+                    }
+                }
+                break;
+                default:
+                    throw new RuntimeException("指令块生成异常，不存在的instructionType！");
+            }
+
+            /* 获取任务时间 */
+            Integer offsetTime = categoryDetail.getOffsetTime();
+            long insBaseTime;
+            switch (categoryDetail.getOffsetTimeType()) {
+                case 1: // 时间偏移量基于任务开始时间
+                    insBaseTime = (long) (Duration.between(baseTime, startTime).toMillis() / 1e3);
+                    break;
+                case 2: // 时间偏移量基于任务结束时间
+                    insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
+                    break;
+                default:
+                    throw new RuntimeException("指令块生成异常，不存在的offsetTimeType！");
+            }
+            instructionBlockContents.add(new InstructionBlockContent(insBaseTime + offsetTime, instructionCode));
+        }
+        return this.generateInstructionBlock(instructionBlockContents);
+    }
+
+    @Override
+    public String generateInstructionBlock(List<InstructionBlockContent> instructionBlockContents) {
+        int instructionNum = instructionBlockContents.size();
+        StringBuilder stringBuilder = new StringBuilder();
+        String sign = "80"; // 程控指令块标识
+        String effectiveData = HexUtil.toFixedLengthHexString(8 * instructionNum + 2, 2); // 有效数据长度，8*n+2(n为指令条数)
+        String placeHolder = "00"; // 保留字
+        String insNum = HexUtil.toFixedLengthHexString(instructionNum, 2); // 指令条数
+        stringBuilder.append(sign).append(effectiveData).append(placeHolder).append(insNum);
+
+        instructionBlockContents.forEach(instructionBlockContent -> {
+            String insTime = HexUtil.toFixedLengthHexString(instructionBlockContent.getOffsetTime(), 8);
+            stringBuilder.append(insTime).append(instructionBlockContent.getInstructionContent());
+        });
+
+        /* 程控指令块补AA,长须需为249 */
+        String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
+
+        String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
+    }
+
+    /**
+     * 根据UploadInstruction生成数据块
+     */
+    @Override
+    public String generateDataBlock(UploadInstruction instruction) {
+        String headerBin = StrUtil.concat(false, "00", "0", "0", "00",
+                HexUtil.hex2Bin(this.satCode).substring(2), HexUtil.hex2Bin(instruction.getChannelCode()).substring(2),
+                "0011111111", "00000000");
+        String header = HexUtil.binToHex(headerBin);
+        String insBlock = StrUtil.padAfter(instruction.getContent(), 249 << 1, 'A');
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
+    }
+
+    @Override
+    public String generateDataBlock(List<RDataBlockInstructionCategoryType> categoryTypes, LocalDateTime startTime, LocalDateTime endTime, Map<Long, String> idSelectedOptionMap) {
+        /* 转UTC时间，星上时间是UTC */
+        if (ObjectUtil.isNotNull(startTime)) {
+            startTime = startTime.minusHours(8);
+        }
+        if (ObjectUtil.isNotNull(endTime)) {
+            endTime = endTime.minusHours(8);
+        }
+
+        /* 获取数据块内容List */
+        Map<Long, List<DataBlockContent>> typeIdContentMap = new HashMap<>();
+        for (RDataBlockInstructionCategoryType categoryType : categoryTypes) {/* 获取任务时间 */
+            Integer offsetTime = categoryType.getOffsetTime();
+            long insBaseTime;
+            switch (categoryType.getOffsetTimeType()) {
+                case 1: // 时间偏移量基于任务开始时间
+                    insBaseTime = (long) (Duration.between(baseTime, startTime).toMillis() / 1e3);
+                    break;
+                case 2: // 时间偏移量基于任务结束时间
+                    insBaseTime = (long) (Duration.between(baseTime, endTime).toMillis() / 1e3);
+                    break;
+                default:
+                    throw new RuntimeException("数据块生成异常，不存在的offsetTimeType！");
+            }
+
+            /* 组程控数据块中的具体内容 */
+            BDataBlockType dataBlockType = ServiceUtil.util.dataBlockTypeService.lambdaQuery().eq(BDataBlockType::getId, categoryType.getTypeId()).one();
+            List<BDataBlockTypeDetail> blockTypeDetailList = ServiceUtil.util.dataBlockTypeDetailService.lambdaQuery()
+                    .eq(BDataBlockTypeDetail::getDataBlockTypeId, dataBlockType.getId())
+                    .orderByAsc(BDataBlockTypeDetail::getByteOffset)
+                    .list();
+            List<DataBlockContent> dataBlockContentList = new ArrayList<>();
+            blockTypeDetailList.forEach(blockTypeDetail -> {
+                Long blockTypeDetailId = blockTypeDetail.getId();
+                int hexLen = blockTypeDetail.getByteLength() << 1;
+                String content;
+                String valueOption = blockTypeDetail.getValueOption();
+                String valueDefault = blockTypeDetail.getValueDefault();
+                switch (blockTypeDetail.getValueType()) {
+                    case 1: // 固定值
+                        content = StrUtil.padPre(valueOption.toUpperCase(), hexLen, '0');
+                        break;
+                    case 2: { // 可选值
+                        String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
+                        if (selectedOption == null) {
+                            if (valueDefault == null) {
+                                throw new RuntimeException("数据块生成异常，可选数据块默认值为空！");
+                            }
+                            content = JacksonUtil.parseObject(valueOption, HashMap.class).get(valueDefault).toString();
+                        } else {
+                            content = JacksonUtil.parseObject(valueOption, HashMap.class).get(selectedOption).toString();
+                        }
+                        content = StrUtil.padPre(content.toUpperCase(), hexLen, '0');
+                    }
+                    break;
+                    case 3: { // 用户输入值
+                        String selectedOption = idSelectedOptionMap.get(blockTypeDetailId);
+                        if (selectedOption == null) {
+                            if (valueDefault == null) {
+                                throw new RuntimeException("数据块生成异常，自定义输入数据为空！");
+                            } else {
+                                selectedOption = valueDefault;
+                            }
+                        }
+                        content = StrUtil.padPre(selectedOption.toUpperCase(), hexLen, '0');
+                    }
+                    break;
+                    default:
+                        throw new RuntimeException("数据块生成异常，不存在的Type！");
+                }
+
+                dataBlockContentList.add(new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content));
+            });
+            typeIdContentMap.put(categoryType.getTypeId(), dataBlockContentList);
+        }
+        return this.generateDataBlock(typeIdContentMap);
+    }
+
+    @Override
+    public String generateDataBlock(Map<Long, List<DataBlockContent>> typeIdContentMap) {
+        int blockNum = typeIdContentMap.size();
+        StringBuilder stringBuilder = new StringBuilder();
+        String sign = "B0"; // 程控指令块标识
+        String placeHolder = "00"; // 保留字
+        String insNum = HexUtil.toFixedLengthHexString(blockNum, 2); // 指令条数
+        stringBuilder.append(sign).append(placeHolder).append(insNum);
+
+        typeIdContentMap.forEach((typeId, dataBlockContentList) -> {
+            StringBuilder blockContent;
+            DataBlockContent current = dataBlockContentList.get(0);
+            /* 当前块条内容先加上虚拟信道号和时间 */
+            blockContent = new StringBuilder(current.getChannelCode() + HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
+            for (DataBlockContent dataBlockContent : dataBlockContentList) {
+                blockContent.append(dataBlockContent.getContent());
+            }
+            /* 判断当前块条内容长度是否够30字节，否则补A */
+            if (blockContent.length() > 60) {
+                throw new RuntimeException("数据块生成异常，数据块中条内容总长度大于30字节！");
+            }
+            stringBuilder.append(StrUtil.padAfter(blockContent.toString(), 60, "A"));
+        });
+
+        /* 程控指令块补AA,长须需为249 */
+        String insBlock = StrUtil.padAfter(stringBuilder.toString(), 249 << 1, "A");
+
+        String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
+    }
+
+    /**
+     * 生成注入数据遥控帧
+     *
+     * @param data 遥测注入数据
+     */
+    @Override
+    public String generateRemoteControlFrame(String data) {
+        String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
+        String addressCode = this.addressCode; // 地址同步字
+        String methodCode = this.calcMethodCode(data); // 计算方式字
+        /* 内容加扰 */
+        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, this.xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
+        /* 计算CRC */
+        CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
+        crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
+        String crc = StrUtil.padPre(crc16CCITTFalse.getHexValue().toUpperCase(), 4, '0');
+        return StrUtil.concat(true, bootCode, addressCode, methodCode, encryptedData, crc);
+    }
+
+    @Override
+    public String generateInstructionBlock(String channel, String data) {
+        /* 主导头(版本号+通过标志+内务命令标志+空闲位+航天器识别字+虚拟信道识别字+帧长+帧序列号) */
+        String headerBin = StrUtil.concat(true,
+                "00", "0", "0", "00",
+                HexUtil.hex2Bin(this.satCode).substring(2),
+                HexUtil.hex2Bin(channel).substring(2),
+                this.getFrameLengthBin(data),
+                "00000000"
+        );
+        String header = HexUtil.binToHex(headerBin);
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + data); // 计算差错控制域
+        return header + data + errorControlCode;
+    }
+
+    /**
+     * 计算方式字
+     *
+     * @param content 注入数据
+     */
+    private String calcMethodCode(String content) {
+        int length = content.length();
+        int byteLen = length >> 1;
+        if (byteLen % 16 != 0) {
+            throw new RuntimeException("计算方式字的指令长度不为16的倍数");
+        }
+
+        String methodCode = this.methodCodeMap.get(String.valueOf(byteLen));
+        if (StrUtil.isEmpty(methodCode)) {
+            throw new RuntimeException("计算方式字的指令长度不合规");
+        } else {
+            return methodCode;
+        }
+    }
+
+    /**
+     * 获取主导头中的帧长（10bit）
+     *
+     * @param data 遥测注入数据中的数据域（9、57、121、249字节）
+     * @return 二进制帧长
+     */
+    public static String getFrameLengthBin(String data) {
+        int dataByteLen = data.length() >> 1;
+        if (!Arrays.asList(9, 57, 121, 249).contains(dataByteLen)) {
+            throw new RuntimeException("遥测注入数据中的数据域长度不为9|57|121|249字节");
+        }
+        int injectionDataByteLen = 5 + dataByteLen + 2; // 主导头5字节，差错控制域2字节
+        return StrUtil.padPre(Integer.toBinaryString(injectionDataByteLen - 1), 10, '0');
+    }
+}

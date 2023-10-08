@@ -1,15 +1,15 @@
 package com.ht.cloud.netty.handler.instruction;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.enums.InformationTypeEnum;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyClientFactory;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.enums.InformationTypeEnum;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.utils.ServiceUtil;
-import com.ht.cloud.vo.NettyMessage;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;

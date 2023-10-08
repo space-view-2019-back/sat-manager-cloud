@@ -2,8 +2,8 @@ package com.ht.cloud.utils;
 
 
 import com.alibaba.fastjson.JSONObject;
-import com.ht.cloud.entity.SServiceLog;
-import com.ht.cloud.enums.ServiceLogTypeEnum;
+import com.ht.cloud.model.entity.SServiceLog;
+import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 

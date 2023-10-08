@@ -2,8 +2,8 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
-import com.ht.cloud.dto.QueryParamRuleDto;
-import com.ht.cloud.entity.BParamRule;
+import com.ht.cloud.model.dto.QueryParamRuleDto;
+import com.ht.cloud.model.entity.BParamRule;
 import com.ht.cloud.service.IBParamRuleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

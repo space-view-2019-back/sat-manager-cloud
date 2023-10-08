@@ -1,0 +1,85 @@
+package com.ht.cloud.model.entity;
+
+import cn.hutool.core.date.DatePattern;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.model.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.enums.OperateTypeEnum;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * <p>
+ * 
+ * </p>
+ *
+ * @author wang
+ * @since 2023-03-02
+ */
+@Data
+@EqualsAndHashCode(callSuper = false)
+public class SInstructionUpdateLog implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * ID
+     */
+    @TableId(type = IdType.ASSIGN_ID)
+    private Long id;
+
+    /**
+     * 指令ID
+     */
+    private Long insId;
+
+    /**
+     * 指令状态
+     */
+    private InstructionAddStatusEnum insStatus;
+
+    /**
+     * 操作状态
+     */
+    private OperateTypeEnum operateType;
+
+    /**
+     * 之前值
+     */
+    private String beforeInsInfo;
+
+    /**
+     * 之后值
+     */
+    private String afterInsInfo;
+
+    /**
+     * 描述
+     */
+    private String description;
+
+    /**
+     * 创建人
+     */
+    private Long createUserId;
+
+    /**
+     * 审核人
+     */
+    private String applyInfo;
+
+    /**
+     * 创建时间
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
+    private LocalDateTime createTime;
+
+    @TableField(exist = false)
+    private SUser userInfo;
+
+}

@@ -3,9 +3,9 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
-import com.ht.cloud.bo.InsTotalBO;
-import com.ht.cloud.entity.BTelemetryPlan;
-import com.ht.cloud.entity.SDingTalkLog;
+import com.ht.cloud.model.bo.InsTotalBO;
+import com.ht.cloud.model.entity.BTelemetryPlan;
+import com.ht.cloud.model.entity.SDingTalkLog;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;

@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.enums.RelationalOperatorsEnum;
+import com.ht.cloud.model.enums.RelationalOperatorsEnum;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashMap;

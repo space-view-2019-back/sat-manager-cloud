@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BThermistorMapper;
-import com.ht.cloud.entity.BThermistor;
+import com.ht.cloud.model.entity.BThermistor;
 import com.ht.cloud.service.IBThermistorService;
 import org.springframework.stereotype.Service;
 

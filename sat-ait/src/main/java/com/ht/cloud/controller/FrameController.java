@@ -1,12 +1,12 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.annotation.AitRequest;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.PageDTO;
-import com.ht.cloud.dto.frame.QueryFrameDTO;
-import com.ht.cloud.dto.frame.QueryFrameDetailDTO;
-import com.ht.cloud.entity.SDatablock;
-import com.ht.cloud.vo.FrameDetailVO;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.PageDTO;
+import com.ht.cloud.model.dto.frame.QueryFrameDTO;
+import com.ht.cloud.model.dto.frame.QueryFrameDetailDTO;
+import com.ht.cloud.model.entity.SDatablock;
+import com.ht.cloud.model.vo.FrameDetailVO;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
-import com.ht.cloud.entity.BPackageData;
-import com.ht.cloud.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

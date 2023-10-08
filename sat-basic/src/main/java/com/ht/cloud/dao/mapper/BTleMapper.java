@@ -3,8 +3,8 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.entity.BTle;
-import com.ht.cloud.vo.QueryBtleConditionVO;
+import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.QueryBtleConditionVO;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;

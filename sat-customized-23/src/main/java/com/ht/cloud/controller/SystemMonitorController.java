@@ -1,6 +1,6 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.bo.CommonResponse;
+import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.schedule.systemMonitor.SystemMonitor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.RequestMapping;

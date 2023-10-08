@@ -1,7 +1,7 @@
 package com.ht.cloud.utils;
 
 
-import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.model.enums.RadixEnum;
 import lombok.extern.slf4j.Slf4j;
 
 /**

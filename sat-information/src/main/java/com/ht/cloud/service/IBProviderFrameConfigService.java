@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderFrameConfig;
+import com.ht.cloud.model.entity.BProvider;
+import com.ht.cloud.model.entity.BProviderFrameConfig;
 
 import java.util.List;
 

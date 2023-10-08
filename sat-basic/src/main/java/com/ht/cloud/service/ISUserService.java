@@ -2,12 +2,12 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.user.UserCacheInfo;
-import com.ht.cloud.dto.user.QueryUserDTO;
-import com.ht.cloud.entity.SMenu;
-import com.ht.cloud.entity.SMenuResource;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.vo.RouterVO;
+import com.ht.cloud.model.bo.user.UserCacheInfo;
+import com.ht.cloud.model.dto.user.QueryUserDTO;
+import com.ht.cloud.model.entity.SMenu;
+import com.ht.cloud.model.entity.SMenuResource;
+import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.model.vo.RouterVO;
 
 import java.util.List;
 import java.util.Map;

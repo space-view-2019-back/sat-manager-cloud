@@ -5,9 +5,9 @@
  import cn.hutool.http.Method;
  import com.alibaba.fastjson.JSONObject;
  import com.fasterxml.jackson.core.type.TypeReference;
- import com.ht.cloud.bo.hy.ReqResult;
- import com.ht.cloud.entity.BProviderServiceNotify;
- import com.ht.cloud.enums.ReqContentTypeEnum;
+ import com.ht.cloud.model.bo.hy.ReqResult;
+ import com.ht.cloud.model.entity.BProviderServiceNotify;
+ import com.ht.cloud.model.enums.ReqContentTypeEnum;
  import lombok.extern.slf4j.Slf4j;
 
  import java.lang.reflect.Field;

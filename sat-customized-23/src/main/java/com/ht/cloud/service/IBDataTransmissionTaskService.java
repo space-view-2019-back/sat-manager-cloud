@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
 
 import java.time.LocalDateTime;
 import java.util.List;

@@ -2,8 +2,8 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.dto.role.QueryRoleDTO;
-import com.ht.cloud.entity.SRoleTemplate;
+import com.ht.cloud.model.dto.role.QueryRoleDTO;
+import com.ht.cloud.model.entity.SRoleTemplate;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

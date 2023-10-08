@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlaybackConfig;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.FramePlaybackConfig;
 
 /**
  * @program: sat-manager-cloud

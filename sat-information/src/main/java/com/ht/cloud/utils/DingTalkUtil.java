@@ -20,8 +20,8 @@ import com.dingtalk.api.response.OapiUserListsimpleResponse.ListUserSimpleRespon
 import com.dingtalk.api.response.OapiUserListsimpleResponse.PageResult;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
 import com.dingtalk.api.response.OapiV2DepartmentListsubResponse.DeptBaseResponse;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.entity.BDingTalkRobot;
 import com.taobao.api.ApiException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;

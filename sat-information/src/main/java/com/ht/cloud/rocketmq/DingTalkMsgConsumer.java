@@ -2,11 +2,11 @@ package com.ht.cloud.rocketmq;
 
 import com.alibaba.fastjson.JSON;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.bo.DingTalkMessage;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.enums.DingTalkLogEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.service.IBDingTalkRobotService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.JacksonUtil;

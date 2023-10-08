@@ -1,9 +1,9 @@
 package com.ht.cloud.netty.client;
 
 import com.ht.cloud.constant.SatInfoGlobalConstant;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.factory.netty.NettyHandlerFactory;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.netty.decoder.MessageDecoder;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.DataTransmissionReceiveHandler;

@@ -1,7 +1,7 @@
 package com.ht.cloud.config;
 
-import com.ht.cloud.vo.TcpConfig;
-import com.ht.cloud.vo.UdpConfig;
+import com.ht.cloud.model.vo.TcpConfig;
+import com.ht.cloud.model.vo.UdpConfig;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;

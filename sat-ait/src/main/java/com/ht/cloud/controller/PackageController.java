@@ -1,9 +1,9 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.annotation.AitRequest;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.QueryPackageDTO;
-import com.ht.cloud.entity.STmpkgblock;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.QueryPackageDTO;
+import com.ht.cloud.model.entity.STmpkgblock;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.RequestBody;

@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.DEnumerate;
+import com.ht.cloud.model.entity.DEnumerate;
 
 /**
  * <p>

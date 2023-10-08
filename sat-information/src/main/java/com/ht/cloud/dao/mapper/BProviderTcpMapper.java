@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;

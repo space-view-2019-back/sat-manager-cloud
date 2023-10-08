@@ -4,19 +4,19 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.ht.cloud.bo.DataTransmissionMessageBO;
-import com.ht.cloud.bo.SecretKey;
-import com.ht.cloud.bo.StationInfo;
-import com.ht.cloud.bo.WebSocketMessage;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.MessageTypeEnum;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
-import com.ht.cloud.enums.SecretKeyStatusEnum;
-import com.ht.cloud.enums.WebSocketPushEnum;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.NettyClientFactory;
+import com.ht.cloud.model.bo.DataTransmissionMessageBO;
+import com.ht.cloud.model.bo.SecretKey;
+import com.ht.cloud.model.bo.StationInfo;
+import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.MessageTypeEnum;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.enums.SecretKeyStatusEnum;
+import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
@@ -185,7 +185,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void reConnect(BTelemetryPlan telemetryPlan, ProviderTcpTypeEnum tcpTypeEnum) {
-        BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), tcpTypeEnum);
+        com.ht.cloud.model.entity.BProviderTcp recTcpInfo = providerTcpService.getProviderTcp(telemetryPlan.getProviderId(), telemetryPlan.getSatelliteId(), tcpTypeEnum);
         if (ObjectUtil.isEmpty(recTcpInfo)) {
             log.error("{} 圈次未匹配到【{}】配置信息", tcpTypeEnum.getDesc(), telemetryPlan.getId());
             return;
@@ -275,18 +275,18 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void runNettyClientFactory() {
-        List<BProviderTcp> sendInstructionlist =
+        List<com.ht.cloud.model.entity.BProviderTcp> sendInstructionlist =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.SEND_INSTRUCTION, false);
-        List<BProviderTcp> receiveTelemetryList =
+        List<com.ht.cloud.model.entity.BProviderTcp> receiveTelemetryList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_TELEMETRY, false);
-        List<BProviderTcp> receiveDataTransList =
+        List<com.ht.cloud.model.entity.BProviderTcp> receiveDataTransList =
                 providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.RECEIVE_DATA_TRANS, false);
         runNettyClient(receiveTelemetryList, true);
         runNettyClient(sendInstructionlist, false);
         runNettyClient(receiveDataTransList, false);
     }
 
-    private void runNettyClient(List<BProviderTcp> tcpList, boolean isClear) {
+    private void runNettyClient(List<com.ht.cloud.model.entity.BProviderTcp> tcpList, boolean isClear) {
         tcpList.forEach(clientInfo -> {
             if (isClear) {
                 clearProviderTcpLog(clientInfo);
@@ -334,7 +334,7 @@ public class RunAtStart implements ApplicationRunner {
         }
     }
 
-    private void clearProviderTcpLog(BProviderTcp tcpInfo) {
+    private void clearProviderTcpLog(com.ht.cloud.model.entity.BProviderTcp tcpInfo) {
         // 重置供应商下所有的卫星计数
         clearTcpLog(String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_TELEMETRY, tcpInfo.getName())
                 , String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SERVER_COUNT_DATAT_RANS, tcpInfo.getName())
@@ -348,7 +348,7 @@ public class RunAtStart implements ApplicationRunner {
         initProviderSecretKey(tcpInfo);
     }
 
-    private synchronized void initProviderSecretKey(BProviderTcp tcpInfo) {
+    private synchronized void initProviderSecretKey(com.ht.cloud.model.entity.BProviderTcp tcpInfo) {
         if (StringUtils.isNotEmpty(tcpInfo.getProvider().getEncryptionType())) {
             // 初始密钥，避免报错 。等待供应商推送密钥
             secretkeyService.changeSecretKey(tcpInfo.getProviderId());
@@ -361,13 +361,13 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void runWebSocketServerFactory() {
-        List<BProviderTcp> serverList = providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.WEBSOCKET, true);
-        for (BProviderTcp serverInfo : serverList) {
+        List<com.ht.cloud.model.entity.BProviderTcp> serverList = providerTcpService.queryProviderTcp(ProviderTcpTypeEnum.WEBSOCKET, true);
+        for (com.ht.cloud.model.entity.BProviderTcp serverInfo : serverList) {
             new WebSocketServer(serverInfo).start();
         }
     }
 
-    private void initServer(List<BProviderTcp> serverList) {
+    private void initServer(List<com.ht.cloud.model.entity.BProviderTcp> serverList) {
         for (BProviderTcp serverInfo : serverList) {
             clearProviderTcpLog(serverInfo);
             new NettyServer(serverInfo).start();

@@ -6,8 +6,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.dto.task.QueryDataTransDto;
-import com.ht.cloud.entity.BDataTransmissionTask;
+import com.ht.cloud.model.dto.task.QueryDataTransDto;
+import com.ht.cloud.model.entity.BDataTransmissionTask;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;

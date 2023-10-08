@@ -2,9 +2,9 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserRoleMapper;
-import com.ht.cloud.entity.RUserRole;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.UserStatusEnum;
+import com.ht.cloud.model.entity.RUserRole;
+import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.model.enums.UserStatusEnum;
 import com.ht.cloud.service.IRUserRoleService;
 import com.ht.cloud.service.ISRoleTemplateService;
 import org.springframework.beans.factory.annotation.Autowired;

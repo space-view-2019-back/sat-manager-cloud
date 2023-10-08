@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSubscribeMessageMapper;
-import com.ht.cloud.entity.RUserSubscribeMessage;
+import com.ht.cloud.model.entity.RUserSubscribeMessage;
 import com.ht.cloud.service.IRUserSubscribeMessageService;
 import org.springframework.stereotype.Service;
 

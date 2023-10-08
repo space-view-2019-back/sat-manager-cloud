@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.MSBSpecMapper;
-import com.ht.cloud.entity.MSBSpec;
+import com.ht.cloud.model.entity.MSBSpec;
 import com.ht.cloud.service.IMSBSpecService;
 import org.springframework.stereotype.Service;
 

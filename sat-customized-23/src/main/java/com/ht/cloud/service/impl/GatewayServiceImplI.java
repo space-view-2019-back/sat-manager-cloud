@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.FramePlaybackConfig;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IGateWayService;
 import com.ht.cloud.utils.HttpUtil;

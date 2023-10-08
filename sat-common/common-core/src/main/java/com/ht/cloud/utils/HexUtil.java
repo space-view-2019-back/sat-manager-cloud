@@ -4,7 +4,7 @@ package com.ht.cloud.utils;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.ht.cloud.enums.RadixEnum;
+import com.ht.cloud.model.enums.RadixEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 

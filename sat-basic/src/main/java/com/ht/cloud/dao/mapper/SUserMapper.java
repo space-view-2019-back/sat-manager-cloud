@@ -2,8 +2,8 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.dto.user.QueryUserDTO;
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.model.dto.user.QueryUserDTO;
+import com.ht.cloud.model.entity.SUser;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

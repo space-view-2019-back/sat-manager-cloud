@@ -1,14 +1,14 @@
 package com.ht.cloud.telemetry.pkg;
 
-import com.ht.cloud.entity.*;
-import com.ht.cloud.enums.DelayFlagEnum;
-import com.ht.cloud.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
-import com.ht.cloud.vo.TelemetryParseConfig;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;

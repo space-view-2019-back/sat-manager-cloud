@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTemperatureMapper;
-import com.ht.cloud.entity.BTemperature;
+import com.ht.cloud.model.entity.BTemperature;
 import com.ht.cloud.service.IBTemperatureService;
 import org.springframework.stereotype.Service;
 

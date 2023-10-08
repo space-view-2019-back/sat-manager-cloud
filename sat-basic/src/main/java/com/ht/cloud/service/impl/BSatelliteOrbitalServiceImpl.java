@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BSatelliteOrbitalMapper;
-import com.ht.cloud.entity.BSatelliteOrbital;
+import com.ht.cloud.model.entity.BSatelliteOrbital;
 import com.ht.cloud.service.IBSatelliteOrbitalService;
 import org.springframework.stereotype.Service;
 

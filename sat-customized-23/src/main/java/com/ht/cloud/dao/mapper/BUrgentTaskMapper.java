@@ -2,7 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BUrgentTask;
+import com.ht.cloud.model.entity.BUrgentTask;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

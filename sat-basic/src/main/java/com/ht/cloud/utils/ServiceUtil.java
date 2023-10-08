@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.SatelliteKeyGroup;
+import com.ht.cloud.model.bo.SatelliteKeyGroup;
 import com.ht.cloud.service.*;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;

@@ -2,8 +2,8 @@ package com.ht.cloud.crawler;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.entity.BSatellite;
-import com.ht.cloud.entity.BTle;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.ServiceUtil;

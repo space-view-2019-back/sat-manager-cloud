@@ -1,7 +1,7 @@
 package com.ht.cloud;
 
-import com.ht.cloud.bo.instruction.InstructionFactory;
-import com.ht.cloud.bo.instruction.UploadInstruction;
+import com.ht.cloud.model.bo.instruction.InstructionFactory;
+import com.ht.cloud.model.bo.instruction.UploadInstruction;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;

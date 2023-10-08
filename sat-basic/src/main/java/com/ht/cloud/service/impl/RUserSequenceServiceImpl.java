@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSequenceMapper;
-import com.ht.cloud.entity.RUserSequence;
+import com.ht.cloud.model.entity.RUserSequence;
 import com.ht.cloud.service.IRUserSequenceService;
 import org.springframework.stereotype.Service;
 

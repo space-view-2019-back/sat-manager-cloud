@@ -1,7 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.model.entity.BDingTalkRobot;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

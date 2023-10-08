@@ -1,11 +1,11 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.bo.DataTransThreadBO;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BFtpConfig;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.DataTransThreadBO;
+import com.ht.cloud.model.entity.BFtpConfig;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBFtpConfigService;
 import com.ht.cloud.thread.DataTransThread;
 import com.ht.cloud.utils.ServiceUtil;

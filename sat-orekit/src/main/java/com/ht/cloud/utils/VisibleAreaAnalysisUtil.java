@@ -1,7 +1,7 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.bo.geo.GeoJson;
-import com.ht.cloud.entity.BTle;
+import com.ht.cloud.model.bo.geo.GeoJson;
+import com.ht.cloud.model.entity.BTle;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;

@@ -3,10 +3,10 @@ package com.ht.cloud.utils;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.dto.PageDTO;
-import com.ht.cloud.dto.TaskDataHandleTypeDTO;
-import com.ht.cloud.enums.TaskDataSubTypeEnum;
-import com.ht.cloud.enums.TaskDataTypeEnum;
+import com.ht.cloud.model.dto.PageDTO;
+import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
+import com.ht.cloud.model.enums.TaskDataSubTypeEnum;
+import com.ht.cloud.model.enums.TaskDataTypeEnum;
 
 import java.util.List;
 

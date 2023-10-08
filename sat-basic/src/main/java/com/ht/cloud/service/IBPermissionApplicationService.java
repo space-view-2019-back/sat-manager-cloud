@@ -2,8 +2,8 @@ package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.dto.permission.QueryUserPermissionDTO;
-import com.ht.cloud.entity.BPermissionApplication;
+import com.ht.cloud.model.dto.permission.QueryUserPermissionDTO;
+import com.ht.cloud.model.entity.BPermissionApplication;
 
 /**
  * <p>

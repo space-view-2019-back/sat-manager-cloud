@@ -2,9 +2,9 @@ package com.ht.cloud.lifecycle;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.entity.BInstruction;
-import com.ht.cloud.entity.SUser;
-import com.ht.cloud.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.entity.BInstruction;
+import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.model.enums.InstructionAddStatusEnum;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;

@@ -1,14 +1,14 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.entity.BParam;
-import com.ht.cloud.entity.BParamData;
-import com.ht.cloud.enums.AnalyzeTypeEnum;
+import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.model.enums.AnalyzeTypeEnum;
+import com.ht.cloud.model.vo.report.ConditionalParamVO;
+import com.ht.cloud.model.vo.report.ParamAnalyzeVO;
+import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.utils.statistics.CountChangeStatistics;
 import com.ht.cloud.utils.statistics.ProportionStatistics;
 import com.ht.cloud.utils.statistics.ValueStatistics;
-import com.ht.cloud.vo.report.ConditionalParamVO;
-import com.ht.cloud.vo.report.ParamAnalyzeVO;
-import com.ht.cloud.vo.report.ParamReportVO;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

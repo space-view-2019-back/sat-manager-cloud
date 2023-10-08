@@ -1,8 +1,8 @@
 package com.ht.cloud.netty.client;
 
-import com.ht.cloud.entity.BProvider;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.entity.BSatellite;
+import com.ht.cloud.model.entity.BProvider;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.netty.decoder.BytesToHexDecoder;
 import com.ht.cloud.netty.handler.BaseClientHandler;
 import com.ht.cloud.utils.HexUtil;

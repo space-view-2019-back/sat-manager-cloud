@@ -2,7 +2,7 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.annotation.XmlFiled;
-import com.ht.cloud.bo.xml.*;
+import com.ht.cloud.model.bo.xml.*;
 import org.dom4j.Document;
 import org.dom4j.DocumentHelper;
 import org.dom4j.Element;

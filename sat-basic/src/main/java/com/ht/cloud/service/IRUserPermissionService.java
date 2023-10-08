@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.RUserPermission;
-import com.ht.cloud.enums.UserPermissionTypeEnum;
+import com.ht.cloud.model.entity.RUserPermission;
+import com.ht.cloud.model.enums.UserPermissionTypeEnum;
 
 import java.util.List;
 

@@ -1,8 +1,8 @@
 package com.ht.cloud.websocket;
 
-import com.ht.cloud.entity.BProviderTcp;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.WebSocketFactory;
+import com.ht.cloud.model.entity.BProviderTcp;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;

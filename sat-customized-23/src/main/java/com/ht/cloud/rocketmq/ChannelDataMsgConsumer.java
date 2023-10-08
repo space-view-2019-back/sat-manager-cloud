@@ -1,11 +1,11 @@
 package com.ht.cloud.rocketmq;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.bo.ChannelDatPushInfo;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
-import com.ht.cloud.entity.BSatellite;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.model.bo.ChannelDatPushInfo;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.utils.*;
 import jakarta.annotation.PostConstruct;

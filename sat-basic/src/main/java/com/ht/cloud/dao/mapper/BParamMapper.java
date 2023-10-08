@@ -3,7 +3,7 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.ht.cloud.entity.BParam;
+import com.ht.cloud.model.entity.BParam;
 
 import java.util.List;
 

@@ -1,10 +1,10 @@
 package com.ht.cloud.netty.handler.receive;
 
-import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.server.NettyServer;
-import com.ht.cloud.vo.NettyMessage;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.ReferenceCountUtil;
 import lombok.extern.slf4j.Slf4j;

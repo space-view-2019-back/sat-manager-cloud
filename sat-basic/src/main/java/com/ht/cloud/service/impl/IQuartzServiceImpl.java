@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
-import com.ht.cloud.entity.SScheduleJob;
-import com.ht.cloud.enums.JobOperateEnum;
+import com.ht.cloud.model.entity.SScheduleJob;
+import com.ht.cloud.model.enums.JobOperateEnum;
 import com.ht.cloud.quartz.QuartzFactory;
 import com.ht.cloud.service.IQuartzService;
 import com.ht.cloud.service.ISScheduleJobService;

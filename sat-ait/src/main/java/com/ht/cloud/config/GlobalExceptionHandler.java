@@ -1,7 +1,7 @@
 package com.ht.cloud.config;
 
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.enums.ErrorResponseEnum;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.enums.ErrorResponseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;

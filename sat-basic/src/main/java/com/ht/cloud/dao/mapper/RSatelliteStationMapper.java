@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.bo.SatelliteStationBO;
-import com.ht.cloud.entity.RSatelliteStation;
+import com.ht.cloud.model.bo.SatelliteStationBO;
+import com.ht.cloud.model.entity.RSatelliteStation;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;

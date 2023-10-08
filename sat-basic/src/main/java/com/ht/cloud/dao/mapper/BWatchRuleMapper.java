@@ -1,8 +1,8 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
-import com.ht.cloud.entity.BWatchRule;
+import com.ht.cloud.model.dto.rule.QueryJudeRuleDTO;
+import com.ht.cloud.model.entity.BWatchRule;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;

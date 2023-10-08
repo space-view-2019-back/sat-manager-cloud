@@ -1,6 +1,6 @@
 package com.ht.cloud.factory.netty;
 
-import com.ht.cloud.entity.BProviderTcp;
+import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.utils.StrUtil;
 

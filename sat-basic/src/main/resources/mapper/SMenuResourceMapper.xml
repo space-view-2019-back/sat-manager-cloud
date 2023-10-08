@@ -9,7 +9,7 @@
         </foreach>
     </update>
 
-    <select id="getFixResourceCodeList" resultType="com.ht.cloud.dto.user.FixResourceCodeDto">
+    <select id="getFixResourceCodeList" resultType="com.ht.cloud.model.dto.user.FixResourceCodeDto">
         select sm.name                          as menuName,
                substr(sm.url, 2)                as menuUrl,
                smr.id                           as resourceId,

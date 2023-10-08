@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BDataTransmissionFrameLog;
-import com.ht.cloud.vo.DataTransFrameLog;
+import com.ht.cloud.model.entity.BDataTransmissionFrameLog;
+import com.ht.cloud.model.vo.DataTransFrameLog;
 
 import java.util.List;
 

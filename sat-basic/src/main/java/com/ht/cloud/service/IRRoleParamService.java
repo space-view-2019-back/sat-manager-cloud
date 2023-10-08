@@ -1,7 +1,7 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.RRoleParam;
+import com.ht.cloud.model.entity.RRoleParam;
 
 import java.util.List;
 import java.util.Set;

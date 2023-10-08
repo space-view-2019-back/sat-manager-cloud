@@ -1,6 +1,6 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.entity.SUser;
+import com.ht.cloud.model.entity.SUser;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**

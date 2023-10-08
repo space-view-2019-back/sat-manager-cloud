@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.DingTalkMessage;
-import com.ht.cloud.entity.BDingTalkRobot;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.entity.BDingTalkRobot;
 
 /**
  * <p>

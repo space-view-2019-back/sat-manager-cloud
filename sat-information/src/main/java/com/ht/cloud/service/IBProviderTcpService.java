@@ -1,8 +1,8 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.BProviderTcp;
-import com.ht.cloud.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.entity.BProviderTcp;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 
 import java.util.List;
 

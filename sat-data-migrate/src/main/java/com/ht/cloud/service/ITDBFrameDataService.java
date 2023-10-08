@@ -1,6 +1,6 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.entity.BFrameData;
+import com.ht.cloud.model.entity.BFrameData;
 
 import java.util.List;
 

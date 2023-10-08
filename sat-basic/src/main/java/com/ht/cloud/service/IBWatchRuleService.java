@@ -1,12 +1,12 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.bo.CommonResponse;
-import com.ht.cloud.dto.rule.QueryJudeRuleDTO;
-import com.ht.cloud.dto.rule.SaveJudeRuleConfigDTO;
-import com.ht.cloud.entity.BWatchRule;
-import com.ht.cloud.vo.QueryWatchVo;
-import com.ht.cloud.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.rule.QueryJudeRuleDTO;
+import com.ht.cloud.model.dto.rule.SaveJudeRuleConfigDTO;
+import com.ht.cloud.model.entity.BWatchRule;
+import com.ht.cloud.model.vo.QueryWatchVo;
+import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
