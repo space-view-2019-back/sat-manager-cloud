@@ -1,4 +1,4 @@
-FROM openjdk:17-jre as builder
+FROM openjdk:17-oracle as builder
 WORKDIR /build
 
 # 改为每个微服务对应的名字
@@ -7,7 +7,7 @@ ARG JAR_FILE=target/sat-customized-23-1.0-SNAPSHOT.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-FROM openjdk:17-jre
+FROM openjdk:17-oracle
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom"

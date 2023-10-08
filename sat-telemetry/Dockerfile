@@ -1,4 +1,4 @@
-FROM openjdk:17-jre as builder
+FROM openjdk:17-oracle as builder
 WORKDIR /build
 
 # 改为每个微服务对应的名字
@@ -7,16 +7,18 @@ ARG JAR_FILE=target/sat-telemetry-1.0-SNAPSHOT.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-FROM openjdk:17-jre
+FROM openjdk:17-oracle
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8"
 ENV TD_GZ=3.1.1.0-Linux-x64.tar.gz
 ENV TD_VER=3.1.1.0
 
+# openjdk:17-oracle并不预装wget，先安装wget
+RUN microdnf install wget && microdnf clean all
 
 # 安装tdengine-client
-RUN wget https://www.taosdata.com/assets-download/TDengine-client-$TD_GZ && \
+RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
     tar -xzvf TDengine-client-$TD_GZ && \
     cd  TDengine-client-$TD_VER && \
     chmod +x install_client.sh && \
