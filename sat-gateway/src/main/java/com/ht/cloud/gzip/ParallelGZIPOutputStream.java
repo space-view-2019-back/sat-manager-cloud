@@ -4,6 +4,7 @@
  */
 package com.ht.cloud.gzip;
 
+import com.ht.cloud.utils.SystemUtil;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
@@ -111,7 +112,7 @@ public class ParallelGZIPOutputStream extends FilterOutputStream {
     private static int getThreadCount(@NotNull ExecutorService executor) {
         if (executor instanceof ThreadPoolExecutor)
             return ((ThreadPoolExecutor) executor).getMaximumPoolSize();
-        return Runtime.getRuntime().availableProcessors();
+        return SystemUtil.getAvailableProcessors();
     }
 
     // TODO: Share, daemonize.

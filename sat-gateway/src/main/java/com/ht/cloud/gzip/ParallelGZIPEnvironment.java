@@ -1,5 +1,6 @@
 package com.ht.cloud.gzip;
 
+import com.ht.cloud.utils.SystemUtil;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
@@ -40,7 +41,7 @@ public class ParallelGZIPEnvironment {
 
     private static class ThreadPoolHolder {
 
-        private static final ExecutorService EXECUTOR = newThreadPoolExecutor(Runtime.getRuntime().availableProcessors());
+        private static final ExecutorService EXECUTOR = newThreadPoolExecutor(SystemUtil.getAvailableProcessors());
     }
 
     @NotNull

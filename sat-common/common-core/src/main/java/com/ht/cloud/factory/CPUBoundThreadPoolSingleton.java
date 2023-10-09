@@ -1,5 +1,7 @@
 package com.ht.cloud.factory;
 
+import com.ht.cloud.utils.SystemUtil;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -26,7 +28,7 @@ public class CPUBoundThreadPoolSingleton {
 
         SingletonEnum() {
             /* 获取逻辑核心数 */
-            final int cpuCoreNum = Runtime.getRuntime().availableProcessors();
+            final int cpuCoreNum = SystemUtil.getAvailableProcessors();
             final int poolSize = cpuCoreNum + 1;
             /* 构建线程池 */
             instance = new ThreadPoolExecutor(
