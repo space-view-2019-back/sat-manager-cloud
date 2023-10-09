@@ -10,7 +10,6 @@ import com.ht.cloud.service.PermissionService;
 import com.ht.cloud.utils.ThreadUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections.map.HashedMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -19,6 +18,7 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,7 +51,7 @@ public class PermissionServiceImpl implements PermissionService {
     @Override
     public void scanPermissionList() {
         log.info("开始扫描 {}", serverName);
-        Map<String, List<String>> permissionMap = new HashedMap();
+        Map<String, List<String>> permissionMap = new HashMap<>();
         RequestMappingInfoHandlerMapping mapping = SpringUtil.getBean("requestMappingHandlerMapping", RequestMappingInfoHandlerMapping.class);
         Map<RequestMappingInfo, HandlerMethod> handlerMethods = mapping.getHandlerMethods();
         handlerMethods.forEach((info, method) -> {
