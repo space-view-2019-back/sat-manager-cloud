@@ -19,8 +19,10 @@ public enum TelemetryTypeEnum {
     MIXED((byte) 5, "混合"),
     CAN_MIXED((byte) 6, "CAN混合");
 
+    @JsonValue
     @EnumValue
     private final byte type;
+
     private final String desc;
 
     @JsonCreator
@@ -34,11 +36,6 @@ public enum TelemetryTypeEnum {
             case 6 -> CAN_MIXED;
             default -> null;
         };
-    }
-
-    @JsonValue
-    public String getDesc() {
-        return desc;
     }
 
     public static TelemetryTypeEnum getPackageType(Boolean delayFlag, Boolean canFlag) {
