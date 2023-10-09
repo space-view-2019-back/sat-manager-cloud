@@ -212,7 +212,7 @@ public class TelemetryPlanController {
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNotNull(periodNumOffset)) {
             String backendUrl = String.format("%s/sat-orekit/propagate/propagatePeriodNumber", enumerateService.getValue("BACKEND_URL"));
-            Map<String, String> paramsMap = new HashMap<String, String>() {{
+            Map<String, String> paramsMap = new HashMap<>() {{
                 put("satelliteId", satellite.getId().toString());
                 put("taskStartTime", DateUtil.formatByDefault(taskPlan.getScheduledStartTime()));
             }};

@@ -1319,10 +1319,9 @@ public class UserController {
         return CommonResponse.success(userService.getUserIdsByCode(codeList, satelliteId));
     }
 
-
     @GetMapping(value = "/getAllUser")
     @SaCheckPermission(value = "satelliteManagement:display")
-    public CommonResponse<?> getAllUser(@RequestParam("satelliteId") Long satelliteId) {
+    public CommonResponse<?> getAllUser() {
         Map<Long, String> retMap = userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         return CommonResponse.success(retMap);
     }

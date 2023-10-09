@@ -63,11 +63,6 @@
                     <groupId>com.huaweicloud</groupId>
                     <artifactId>esdk-obs-java</artifactId>
                 </exclusion>
-                <!-- caffeine -->
-                <exclusion>
-                    <groupId>com.github.ben-manes.caffeine</groupId>
-                    <artifactId>caffeine</artifactId>
-                </exclusion>
                 <!-- jmh基准测试 -->
                 <exclusion>
                     <groupId>org.openjdk.jmh</groupId>

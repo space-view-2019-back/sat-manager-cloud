@@ -93,6 +93,7 @@ public class SaTokenConfigure {
                 // 异常处理方法：每次setAuth函数出现异常时进入，这里只能返回字符串，返回对象会被.toString()
                 .setError(e -> {
                     log.error("{} sa-token错误：{}", e.getClass().getName(), e.getMessage());
+                    e.printStackTrace();
                     if (e instanceof NotPermissionException) {
                         return JacksonUtil.toJsonString(CommonResponse.error(ErrorResponseEnum.FORBIDDEN, e.getMessage()));
                     }
