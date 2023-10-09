@@ -42,6 +42,7 @@ public class PermissionServiceImpl implements PermissionService {
                     scanPermissionList();
                 } catch (Exception e) {
                     log.error("{} 扫描失败 ", serverName);
+                    e.printStackTrace();
                 }
             });
         }
@@ -56,7 +57,7 @@ public class PermissionServiceImpl implements PermissionService {
         handlerMethods.forEach((info, method) -> {
             SaCheckPermission saCheckPermission = method.getMethodAnnotation(SaCheckPermission.class);
             if (ObjectUtil.isNotNull(saCheckPermission)) {
-                String reqUrl = info.getPatternsCondition().getPatterns().stream().findFirst().get();
+                String reqUrl = info.getPathPatternsCondition().getPatterns().stream().findFirst().get().getPatternString();
                 permissionMap.put(reqUrl, Arrays.asList(saCheckPermission.value()));
             }
         });
