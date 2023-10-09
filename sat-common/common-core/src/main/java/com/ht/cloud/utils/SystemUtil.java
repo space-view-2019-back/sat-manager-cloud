@@ -21,7 +21,7 @@ public class SystemUtil {
             log.error("无法获取当前环境可用处理器核心数！启用16线程！");
             return 16;
         } else if (processors < 16) {
-            log.error("无法获取当前环境可用处理器核心数{}小于8！默认使用8线程！", processors);
+            log.error("无法获取当前环境可用处理器核心数{}小于16！默认使用16线程！", processors);
             return 16;
         }
         return processors;

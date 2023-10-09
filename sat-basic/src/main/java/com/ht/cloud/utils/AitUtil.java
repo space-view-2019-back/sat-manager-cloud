@@ -1,29 +1,48 @@
 package com.ht.cloud.utils;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
+import java.security.Key;
 
 @Slf4j
 public class AitUtil {
 
+    /**
+     * 用于签名验证的Base64编码的密钥字符串
+     */
     private final static String BASE64_SECURITY = Base64Util.encodeToString("SailMI".getBytes(StandardCharsets.UTF_8), false);
 
     public static void main(String[] args) {
-        String jwt = "eyJ0eXAiOiJKc29uV2ViVG9rZW4iLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJpc3N1c2VyIiwiYXVkIjoiYXVkaWVuY2UiLCJ0ZW5hbnRfaWQiOiIwMDAwMDAiLCJyb2xlX25hbWUiOiIiLCJ1c2VyX2NvZGUiOiI4MjU1MzI2NTk5NjU1NjUzMzc2IiwidXNlcl9pZCI6IiIsInRva2VuX3R5cGUiOiJhY2Nlc3NfdG9rZW4iLCJlbnRlcnByaXNlX2lkIjoiMDAwMDAwIiwiYWNjb3VudCI6InlpbnpoYW9odWkiLCJjbGllbnRfaWQiOiJBVFBXZWJDbGllbnRfREVTSyIsImV4cCI6MTY4ODM2NDM0NSwibmJmIjoxNjg4MDA0MzQ1fQ.N1-WNGWxV_ROtH4ptmNmRvVLqqEHKvzP8PzN1zoLV5k";
+        String jwt = "eyJ0eXAiOiJKc29uV2ViVG9rZW4iLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJpc3N1c2VyIiwiYXVkIjoiYXVkaWVuY2UiLCJpYXQiOjE2OTY3NTczODYsInRlbmFudF9pZCI6IjAwMDAwMCIsInJvbGVfbmFtZSI6IiIsInVzZXJfY29kZSI6IjgzMTg3MDc1NjczMzQxOTUyMDAiLCJ1c2VyX2lkIjoiIiwidG9rZW5fdHlwZSI6ImFjY2Vzc190b2tlbiIsImVudGVycHJpc2VfaWQiOiIwMDAwMDAiLCJhY2NvdW50Ijoi572X5rabIiwiY2xpZW50X2lkIjoiQVRQV2ViQ2xpZW50X0RFU0siLCJleHAiOjE2OTg1NTczODYsIm5iZiI6MTY5Njc1NzM4Nn0.g1SEGT6itqqj_KrVjCjD59A8uC0if-1A2_PIWSBa6DA";
         // Get the claims from the JWS object
         parseJWT(jwt);
     }
 
+    /**
+     * 解析并验证给定的JSON Web Token (JWT)。
+     *
+     * @param jsonWebToken 需要解析和验证的JWT字符串
+     * @return 返回Claims对象，其中包含JWT的负载（claims）
+     */
     public static String parseJWT(String jsonWebToken) {
         try {
-            Claims claims = Jwts.parser().setSigningKey(Base64Util.decodeFast(BASE64_SECURITY)).parseClaimsJws(jsonWebToken).getBody();
+            // 将Base64编码的字符串解码为byte数组
+            byte[] decodedKey = Base64Util.decode(BASE64_SECURITY);
+            // 使用解码的密钥创建一个Key对象
+            Key key = Keys.hmacShaKeyFor(decodedKey);
+            // 构建JwtParser对象，并设置签名密钥
+            JwtParser parser = Jwts.parser().setSigningKey(key).build();
+            // 解析JWT并返回claims
+            Claims claims = parser.parseClaimsJws(jsonWebToken).getBody();
             log.info("token 负载信息{}", claims.toString());
             return claims.get("account").toString();
-        } catch (Exception var2) {
-            var2.printStackTrace();
+        } catch (Exception e) {
+            e.printStackTrace();
             return StrUtil.EMPTY;
         }
     }
