@@ -142,5 +142,12 @@
             <artifactId>sa-token-redis-jackson</artifactId>
             <version>1.36.0</version>
         </dependency>
+
+        <!-- aviator -->
+        <dependency>
+            <groupId>com.googlecode.aviator</groupId>
+            <artifactId>aviator</artifactId>
+            <version>${aviator.version}</version>
+        </dependency>
     </dependencies>
 </project>

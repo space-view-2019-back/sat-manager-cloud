@@ -2,9 +2,6 @@ package com.ht.cloud.utils;
 
 import lombok.extern.slf4j.Slf4j;
 
-import javax.script.ScriptEngine;
-import javax.script.ScriptEngineManager;
-import javax.script.ScriptException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -221,19 +218,16 @@ public class ParamValidateUtil {
      */
     public static Boolean validateAlgorithmicCalculation(Number targetValue, String algorithm, Double range) {
         double targetValueD = Double.parseDouble(targetValue.toString());
-        ScriptEngineManager manager = new ScriptEngineManager();
-        ScriptEngine se = manager.getEngineByName("js");
-        Number result;
+        Double result;
         try {
-            result = (Number) se.eval(algorithm);
-        } catch (ScriptException e) {
-            log.error("eval函数调用异常！", e);
+            result = AviatorUtil.executeDouble(algorithm);
+        } catch (Exception e) {
+            e.printStackTrace();
             return false;
         }
-        double resultD = Double.parseDouble(result.toString());
         double targetValueMax = targetValueD * (1 + range);
         double targetValueMin = targetValueD * (1 - range);
-        return (resultD <= targetValueMax && resultD >= targetValueMin);
+        return (result <= targetValueMax && result >= targetValueMin);
     }
 
     /**
@@ -252,18 +246,17 @@ public class ParamValidateUtil {
         return dValue >= negativeMaxChange && dValue <= positiveMaxChange;
     }
 
-    @SuppressWarnings("unchecked")
-    public static <T> T executeJsScript(String algorithm, Class<T> resultType) {
-        ScriptEngineManager manager = new ScriptEngineManager();
-        ScriptEngine se = manager.getEngineByName("js");
+    /**
+     * 验证给定算法字符串的布尔结果。
+     *
+     * @param algorithm 要验证的算法字符串
+     * @return 如果执行算法成功并返回true，返回true；否则返回false。如果发生异常，也返回false。
+     */
+    public static Boolean validateBoolean(String algorithm) {
         try {
-            T evalRest = (T) se.eval(algorithm);
-            if (!resultType.getName().equals(evalRest.getClass().getName())) {
-                return null;
-            }
-            return evalRest;
-        } catch (ScriptException e) {
-            log.error("eval函数调用异常！", e);
+            return AviatorUtil.executeBoolean(algorithm);
+        } catch (Exception e) {
+            e.printStackTrace();
             return null;
         }
     }

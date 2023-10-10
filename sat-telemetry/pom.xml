@@ -37,12 +37,6 @@
             <artifactId>common-documents</artifactId>
         </dependency>
 
-        <!-- common-aviator -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>common-aviator</artifactId>
-        </dependency>
-
         <!-- Dynamic DataSource -->
         <dependency>
             <groupId>com.baomidou</groupId>

@@ -13,7 +13,6 @@
         <module>common-orekit</module>
         <module>common-documents</module>
         <module>common-rocketmq</module>
-        <module>common-aviator</module>
     </modules>
     <modelVersion>4.0.0</modelVersion>
 

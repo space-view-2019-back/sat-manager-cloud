@@ -1100,8 +1100,8 @@ public class InstructionController {
                         if (StringUtils.isNotEmpty(ruleDesc)) {
                             calcDesc.append(ruleDesc);
                         }
-//                        Boolean result = ParamValidateUtil.executeJsScript(ruleDescCalc, Boolean.class);
-//                        log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
+                        // Boolean result = ParamValidateUtil.validateBoolean(ruleDescCalc);
+                        // log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
                         log.info("表达式计算==={}========={}", calcDesc);
                     }
                 });

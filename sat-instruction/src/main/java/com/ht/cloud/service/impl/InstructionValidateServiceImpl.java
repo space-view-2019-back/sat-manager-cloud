@@ -128,12 +128,12 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
     @Override
     public String validateEvalExpression(BInstructionRule instructionRule) {
         String ruleDesc = instructionRule.getRuleDesc();
-        //没有配置表达式
+        // 没有配置表达式
         if (StringUtils.isEmpty(ruleDesc)) {
             return null;
         }
         String[] paramIdArr = RegexUtil.getNumAndLetter(ruleDesc);
-        //正常ID值替换
+        // 正常ID值替换
         for (int parIndex = 0; parIndex < paramIdArr.length; parIndex++) {
             String parId = paramIdArr[parIndex];
             // 双数为ID
@@ -150,7 +150,7 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
                 ruleDesc = ruleDesc.replace(parId, val);
             }
         }
-        Boolean result = ParamValidateUtil.executeJsScript(ruleDesc, Boolean.class);
+        Boolean result = ParamValidateUtil.validateBoolean(ruleDesc);
         /*与预期结果一致*/
         if (instructionRule.getExpectResult().equals(result)) {
             return "success";
