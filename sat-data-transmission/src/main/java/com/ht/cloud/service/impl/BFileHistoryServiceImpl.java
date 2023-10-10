@@ -51,11 +51,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
     @Autowired
     private IBSatelliteService satelliteService;
 
-    @Autowired
-    private IBFileHistoryService fileHistoryService;
-
     private Map<String, DataFileBO> fileCheckMap = new HashMap<>();
-
 
     @Override
     public void scanFtpFile() {
@@ -132,7 +128,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
         fileHistory.setType(ftpConfig.getType());
         fileHistory.setSatelliteCatlogNum(ftpConfig.getSatelliteCatlogNum());
         log.info("文件#{}记录生成完成", fileSrcPath);
-        fileHistoryService.save(fileHistory);
+        this.save(fileHistory);
     }
 
     private void startDownload(Ftp ftp, BFtpConfig ftpConfig, FTPFile fileInfo, BSatellite satellite) {
@@ -159,7 +155,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
             return true;
         }
         String tarPath = ftpConfig.getUploadPath() + "/" + fileInfo.getName();
-        long checkSize = fileHistoryService.lambdaQuery()
+        long checkSize = this.lambdaQuery()
                 .eq(BFileHistory::getFtpId, ftpConfig.getId())
                 .eq(BFileHistory::getTarFilePath, tarPath)
                 .eq(BFileHistory::getFileSize, fileInfo.getSize())
