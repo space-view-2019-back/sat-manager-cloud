@@ -7,6 +7,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.dataHandler.DataTransmissionHandler;
+import com.ht.cloud.dataHandler.datatransmission.RetransmitCenter;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
@@ -290,19 +291,21 @@ public class DataTransmissionMsgConsumer {
         this.dataTransmissionController.autoHandleChannelDat(outputPath, taskDataId);
         log.info("结束信息{}, ID处理器{}", JacksonUtil.toJsonString(messageBO), idHandlerMap.keySet());
 
-        AtomicInteger atomicInteger = new AtomicInteger(idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().size());
-        idHandlerMap.get(taskId).getRetransmitCenter().getChannelRetransmitCenterMap().forEach((name, buffer) -> {
-            log.info("{} ID {}  getHandling==>>> {}", name, buffer.getRetransmitHandler().getRandId(), buffer.getRetransmitHandler().getHandling());
-            if (!buffer.getRetransmitHandler().getHandling()) {
-                atomicInteger.decrementAndGet();
+        RetransmitCenter retransmitCenter = idHandlerMap.get(taskId).getRetransmitCenter();
+        if (ObjectUtil.isNotNull(retransmitCenter)) {
+            AtomicInteger atomicInteger = new AtomicInteger(retransmitCenter.getChannelRetransmitCenterMap().size());
+            retransmitCenter.getChannelRetransmitCenterMap().forEach((name, buffer) -> {
+                log.info("{} ID {}  getHandling==>>> {}", name, buffer.getRetransmitHandler().getRandId(), buffer.getRetransmitHandler().getHandling());
+                if (!buffer.getRetransmitHandler().getHandling()) {
+                    atomicInteger.decrementAndGet();
+                }
+            });
+            if (atomicInteger.get() < 1) {
+                // 解除关联
+                idHandlerMap.remove(taskId);
+                log.info("解除关联");
             }
-        });
-
-        if (atomicInteger.get() < 1) {
-            // 解除关联
-            idHandlerMap.remove(taskId);
         }
-
         /* 移除taskId相关关联数据 */
         BufferedOutputStream outputStream = idOutputStreamMap.get(taskId);
         if (ObjectUtil.isNotNull(outputStream)) {
@@ -331,12 +334,9 @@ public class DataTransmissionMsgConsumer {
                 .set(BDataTransmissionTask::getDatFilePath, taskData.getPath())
                 .set(BDataTransmissionTask::getDatFileSize, tempPathFileSize)
                 .update();
-
         log.info("实时数传文件{}处理完毕！", taskData.getName());
-
         /* 上传数据到OBS，这里会触发到OBS扫描，进行分包 */
         HWOBSUtil.multipartUpload(taskData.getPathConfig(), taskData.getPath(), tempPathFile);
-
         /* 删除实时数传dat */
         tempPathFile.delete();
     }

@@ -138,12 +138,12 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
      * 根据解析配置生成重传处理器
      */
     private void initRetransmitCenter() {
+        log.info("{} 启动重传处理器", satelliteId);
         List<ChannelRetransmitStrategy> retransmitStrategies = this.parseConfig.getRetransmitStrategies();
-
         if (CollectionUtil.isEmpty(retransmitStrategies)) {
+            log.info("{} 重传策略为空", satelliteId);
             return;
         }
-
         /* 去除未启用的重传策略 */
         retransmitStrategies = retransmitStrategies.stream()
                 .filter(ChannelRetransmitStrategy::getEnable)
