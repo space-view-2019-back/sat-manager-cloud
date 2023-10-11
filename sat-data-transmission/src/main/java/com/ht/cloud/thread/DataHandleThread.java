@@ -10,7 +10,6 @@ import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.extra.ssh.Sftp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
@@ -221,19 +220,22 @@ public class DataHandleThread extends Thread {
                 analysisCanTelemetryFrame(taskData, handleInfo.getHandleConfig(), satellite, filePath);
             } else if (typeEnum.equals(TaskDataTypeEnum.AIS_FILE)) {
                 // HN0101_13300301_SC_20220409_224040_00000_0001_AIS.dat
+                log.info("{} 提取AIS完成上传至OBS", satellite.getEnName());
                 String aisFileName = channelDatFile.getParentFile().getName() + "_AIS.dat";
                 String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
                 HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, channelDatFile);
                 pushInfo.setSroucePath(bucketFilePath);
                 pushInfo.setOutPath(filePath);
                 pushInfo.setSatelliteId(satellite.getId());
-                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
+                // ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_RELEASE_AIS_MSG, pushInfo);
                 ServiceUtil.serviceUtil.taskDataService.lambdaUpdate()
                         .set(BTaskData::getName, aisFileName)
                         .set(BTaskData::getPathType, FilePathTypeEnum.OBS)
                         .set(BTaskData::getPathConfig, "data-transmission-raw-data")
                         .eq(BTaskData::getId, taskData.getId()).update();
                 ServiceUtil.serviceUtil.taskDataService.updateTaskDataStatus(taskData.getId(), handleInfo.getHandleConfig().getInsertUserId(), TaskDataStatusEnum.HANDLE_SUCCESS);
+                log.info("通知数据平台处理AIS数据");
+                DataPlatformUtil.playAis(bucketFilePath, satellite.getId());
                 pushAis(channelDatFile, aisFileName);
             } else {
                 log.info("{} 无操作", typeEnum.getDesc());
