@@ -1,6 +1,8 @@
 package com.ht.cloud.config;
 
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.enums.ErrorResponseEnum;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -11,8 +13,9 @@ public class GlobalExceptionHandler {
 
     @ResponseBody
     @ExceptionHandler(value = MethodArgumentNotValidException.class)
-    public CommonResponse<Object> errorHandler(MethodArgumentNotValidException e) {
-        return CommonResponse.error(e.getBindingResult().getFieldError().getDefaultMessage());
+    public CommonResponse<String> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
+        FieldError fieldError = e.getBindingResult().getFieldError();
+        return CommonResponse.error(ErrorResponseEnum.VALIDATE_FAILED, fieldError.getField() + ":" + fieldError.getDefaultMessage());
     }
 
     @ResponseBody

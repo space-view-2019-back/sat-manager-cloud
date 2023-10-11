@@ -1,7 +1,11 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
+
+import java.util.List;
 
 /**
  * <p>
@@ -13,4 +17,8 @@ import com.ht.cloud.model.entity.BSatellite;
  */
 public interface IBSatelliteService extends IService<BSatellite> {
     BSatellite getSatellite(Long id);
+
+    List<ShowSatelliteVo> getList(Long constellationId, String cnName);
+
+    void updateSatellite(SaveSatelliteVo vo);
 }

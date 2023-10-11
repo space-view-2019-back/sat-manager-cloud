@@ -4,12 +4,16 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
+import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * <p>
@@ -25,6 +29,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Autowired
     private IRedisService redisService;
 
+    @Autowired
+    private BSatelliteMapper satelliteMapper;
+
     @Override
     public BSatellite getSatellite(Long id) {
         Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, id.toString());
@@ -37,6 +44,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
             return satellite;
         }
         return JacksonUtil.parseObject(obj.toString(), BSatellite.class);
+    }
+
+    @Override
+    public List<ShowSatelliteVo> getList(Long constellationId, String cnName) {
+        return satelliteMapper.queryList(constellationId, cnName);
+    }
+
+    @Override
+    public void updateSatellite(SaveSatelliteVo vo) {
+        satelliteMapper.updateSatellite(vo);
     }
 
 }
