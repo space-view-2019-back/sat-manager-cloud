@@ -438,7 +438,7 @@ public class InstructionController {
             BInstruction ins = dbIns.get(insId);
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    if (!InstructionTypeEnum.DIRECT_INSTRUCTION.getType().equals(ins.getType())) {
+                    if (!InstructionTypeEnum.DIRECT_INSTRUCTION.equals(ins.getType())) {
                         CommonResponse<String> generateRet = generateInstructionBlock(ins.getSatelliteId(), ins.getContent(), ins.getType().getType());
                         ins.setContentBlock(generateRet.getInfo());
                     } else {
@@ -508,7 +508,7 @@ public class InstructionController {
                     .count()
                     .intValue();
         }
-        List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList, new TypeReference<List<InsertInstructionVo>>() {
+        List<InsertInstructionVo> insLists = JacksonUtil.parseObject(insList, new TypeReference<>() {
         });
         /* 插入指令的节点正确，并且含有插入指令 */
         if (ObjectUtils.isNotEmpty(insLists)) {
@@ -518,8 +518,8 @@ public class InstructionController {
                 InsertInstructionVo insVo = insLists.get(index);
                 /* 实体生成 */
                 RTelemetryPlanInstruction ety = new RTelemetryPlanInstruction();
-                String unBlockContent = null, desc = null;
-                InstructionTypeEnum insType = null;
+                String unBlockContent, desc;
+                InstructionTypeEnum insType;
                 InsertInsCustomBlockVo dataBloc = insVo.getDataBlock();
                 if (null != dataBloc) {
                     unBlockContent = dataBloc.getContent();
@@ -653,14 +653,16 @@ public class InstructionController {
         InstructionTypeEnum insTypeEnum = InstructionTypeEnum.getEnum(insType);
         switch (insTypeEnum) {
             // 直接指令
-            case DIRECT_INSTRUCTION:
+            case DIRECT_INSTRUCTION -> {
                 return CommonResponse.success(instructionFactory.generateDirectInstructionFrame(content));
+            }
             // 间接指令
-            case INDIRECT_INSTRUCTION:
+            case INDIRECT_INSTRUCTION -> {
                 return CommonResponse.success(instructionFactory.generateIndirectInstructionBlock(content));
+            }
             // 程控数据块  程控指令块
-            default:
-                break;
+            default -> {
+            }
         }
         return CommonResponse.error("generateInstructionBlock 参数错误");
     }
@@ -677,7 +679,7 @@ public class InstructionController {
         if (redisService.hasKey(redisKey)) {
             return CommonResponse.error(telemetryPlanId + "正在发送指令，请等待处理完成。。");
         }
-        boolean needChangeSta = false, isNew = false;
+        boolean needChangeSta, isNew = false;
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
         if (null == telemetryPlan && null == stationId) {
             return CommonResponse.error("圈次ID错误" + telemetryPlanId);
@@ -721,7 +723,7 @@ public class InstructionController {
                 telemetryPlan.setReceiveStationId(stationId);
                 telemetryPlan.setSendStationId(stationId);
                 telemetryPlanService.save(telemetryPlan);
-                log.info("自动添加圈次", telemetryPlan.getId());
+                log.info("自动添加圈次：{}", telemetryPlan.getId());
                 isNew = true;
             } else {
                 telemetryPlan = planList.get(0);
@@ -869,15 +871,14 @@ public class InstructionController {
         }
         InsertInsCustomBlockVo dataBlock = JacksonUtil.parseObject(insInfo, InsertInsCustomBlockVo.class);
 
-        boolean needChangeSta = false, isNew = false;
+        boolean needChangeSta, isNew = false;
         BTelemetryPlan telemetryPlan = telemetryPlanService.lambdaQuery().eq(BTelemetryPlan::getId, telemetryPlanId).one();
         if (null == telemetryPlan && null == stationId) {
             return CommonResponse.error("圈次ID错误" + telemetryPlanId);
         }
         BStation station = null;
-//        List<BProvider> pList  =   providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
+        // List<BProvider> pList = providerService.lambdaQuery().eq(BProvider::getIsDisable, false).list();
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
-        ;
         boolean isIng = ObjectUtils.isNotEmpty(redisService.get(telemetryKey));
         if (!isIng) {
             // 没有过境 ，查询前后30分钟的数据
@@ -1102,7 +1103,7 @@ public class InstructionController {
                         }
                         // Boolean result = ParamValidateUtil.validateBoolean(ruleDescCalc);
                         // log.info("{} =====表达式计算==={}========={}", ruleDescCalc, calcDesc, result);
-                        log.info("表达式计算==={}========={}", calcDesc);
+                        log.info("表达式计算==={}", calcDesc);
                     }
                 });
     }
@@ -1254,29 +1255,29 @@ public class InstructionController {
         Object objData = redisService.get(telemetryKey);
         if (ObjectUtils.isNotEmpty(objData)) {
             Long telemetryId = Long.parseLong(objData.toString());
-            /* 先暂停*/
             // 这里先写指令日志
             SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
                     String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
                     null, satelliteId);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
-//            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
-//            if (!susRet.isStatus()) {
-//                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
-//                return susRet;
-//            }
-//            /* 再插入指令，这里使用默认站点 */
-//            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null,user);
-//            if (!insertRet.isStatus()) {
-//                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
-//                return insertRet;
-//            }
-//            /* 继续发送 */
-//            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
-//            if (!resRet.isStatus()) {
-//                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
-//                return resRet;
-//            }
+            /* 先暂停*/
+            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
+            if (!susRet.isStatus()) {
+                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
+                return susRet;
+            }
+            /* 再插入指令，这里使用默认站点 */
+            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null, user);
+            if (!insertRet.isStatus()) {
+                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
+                return insertRet;
+            }
+            /* 继续发送 */
+            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
+            if (!resRet.isStatus()) {
+                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
+                return resRet;
+            }
             return CommonResponse.success();
         }
         return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
