@@ -438,7 +438,20 @@ public class DataTransThread extends Thread {
             File canFrameDatFile = this.generateCanTelemetryDatFile(srcSatellite, frames, transmissionTask);
             String bucketFilePath = String.format("%s/CAN数据/telemetry_frame/%s", srcSatellite.getEnName().toUpperCase(), canFrameDatFile.getName());
             HWOBSUtil.multipartUpload(bucketName, bucketFilePath, canFrameDatFile);
-            /*    判断是否回放CAN数据  */
+
+            /* 放到数传任务管理 */
+            BTaskData taskData = new BTaskData(
+                    TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE,
+                    canFrameDatFile.getName(), FileUtil.size(canFrameDatFile),
+                    FilePathTypeEnum.OBS, bucketName, bucketFilePath,
+                    TaskDataStatusEnum.HANDLE_SUCCESS,
+                    LocalDateTime.now(), LocalDateTime.now(),
+                    TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTask.getId(),
+                    IdUtil.getSnowflake(0, 0).nextId());
+            taskData.setSatelliteId(satellite.getId());
+            ServiceUtil.serviceUtil.getTaskDataService().save(taskData);
+
+            /* 判断是否回放CAN数据 */
             List<Long> analysisCanList = JacksonUtil.jsonToList(ServiceUtil.serviceUtil.enumerateService.getValue("CAN_ANALYSIS_LIST"), Long.class);
             if (analysisCanList.contains(transmissionTask.getSatelliteId())) {
                 log.info("{} 开始回放CAN数据", transmissionTask.getSatelliteId());
@@ -452,17 +465,6 @@ public class DataTransThread extends Thread {
                         bucketName, bucketFilePath,
                         30, parseConfig);
                 ServiceUtil.serviceUtil.gateWayService.playBackObsDat(config);
-                // 放到数传任务管理
-                BTaskData taskData = new BTaskData(
-                        TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE,
-                        canFrameDatFile.getName(), FileUtil.size(canFrameDatFile),
-                        FilePathTypeEnum.OBS, bucketName, bucketFilePath,
-                        TaskDataStatusEnum.HANDLE_SUCCESS,
-                        LocalDateTime.now(), LocalDateTime.now(),
-                        TaskTypeEnum.DATA_TRANSMISSION_TASK, transmissionTask.getId(),
-                        IdUtil.getSnowflake(0, 0).nextId());
-                taskData.setSatelliteId(satellite.getId());
-                ServiceUtil.serviceUtil.getTaskDataService().save(taskData);
             }
             canFrameDatFile.delete();
         } catch (Exception e) {
