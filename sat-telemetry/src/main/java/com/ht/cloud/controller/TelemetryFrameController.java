@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -211,16 +212,18 @@ public class TelemetryFrameController {
         Long satelliteId = config.getSatelliteId();
         BSatellite satellite = this.satelliteService.getById(satelliteId);
         List<String> telemetryFrameList = new ArrayList<>();
+        Pattern pattern;
         /* 如果属于常规帧，则使用正则表达式匹配帧数据 */
         if (BSatellite.FrameTypeEnum.REGULAR.equals(satellite.getFrameType())) {
-            String frameRegex = satellite.getRegularFrameParseConfig().getFrameRegex();
-            Matcher matcher = RegexUtil.getMatcher(frameRegex, hexData);
-            while (matcher.find()) {
-                telemetryFrameList.add(matcher.group());
-            }
+            pattern = Pattern.compile(satellite.getRegularFrameParseConfig().getFrameRegex());
         } else {
-            telemetryFrameList.add(hexData);
+            pattern = CacheService.getAlnesPkgPattern(satelliteId);
         }
+        Matcher matcher = pattern.matcher(hexData);
+        while (matcher.find()) {
+            telemetryFrameList.add(matcher.group());
+        }
+
         /* 校验帧数据是否存在 */
         if (CollectionUtil.isEmpty(telemetryFrameList)) {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
@@ -267,7 +270,6 @@ public class TelemetryFrameController {
     }
 
     @RequestMapping("/playBackObsDat")
-
     @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
         String tempName = UUID.randomUUID() + ".dat";
@@ -278,9 +280,7 @@ public class TelemetryFrameController {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
         config.setFilePath(tempPath);
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            playbackByDat(config);
-        });
+        CachedThreadPoolSingleton.getInstance().execute(() -> playbackByDat(config));
         return CommonResponse.success("开始回放》》" + obsFilePath);
     }
 

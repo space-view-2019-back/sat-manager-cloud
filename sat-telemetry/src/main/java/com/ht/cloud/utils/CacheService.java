@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -61,6 +62,14 @@ public class CacheService extends CacheUtil {
     private static Map<Long, BParam> paramIdBParamCache;
 
     /* ++++++++++++++++++++++++++++++++++BPackage相关缓存++++++++++++++++++++++++++++++++++ */
+
+    /**
+     * 遥测包匹配模式缓存
+     * key-satelliteId
+     * value-Pattern
+     */
+    private static Map<Long, Pattern> alnesPkgPatternCache;
+
     /**
      * 卫星与遥测包基础数据缓存
      * key-satelliteId
@@ -247,6 +256,7 @@ public class CacheService extends CacheUtil {
             buildSatelliteCache();
             buildSatIdPkgListCache();
             buildPkgFlagPkgsCache();
+            buildAlnesPkgPatternCache();
             buildPkgIdBPackageCache();
             buildPkgBParamsCache();
             buildCodeBCurveCache();
@@ -479,6 +489,38 @@ public class CacheService extends CacheUtil {
      */
     public static BPackage getBPackage(Long pkgId) {
         return pkgIdBPkgCache.get(pkgId);
+    }
+
+    /**
+     * 构建微厘遥测包匹配正则缓存
+     */
+    private static void buildAlnesPkgPatternCache() {
+        List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery()
+                .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.ALNES)
+                .list();
+        satellites.forEach(satellite -> {
+            Long satelliteId = satellite.getId();
+            List<BPackage> packages = satIdPkgsMap.get(satelliteId);
+            StringBuilder regexBuilder = new StringBuilder();
+            for (BPackage pkg : packages) {
+                regexBuilder.append(String.format("(%s%s)", pkg.getPkgFlag(), com.ht.cloud.utils.HexUtil.toFixedLengthHexString(pkg.getPkgLen(), 4)))
+                        .append("[0-9A-F]{").append(pkg.getPkgLen() * 2 - pkg.getPkgFlag().length() - 4).append("}")
+                        .append("|");
+            }
+            regexBuilder.deleteCharAt(regexBuilder.length() - 1);
+            Pattern pattern = Pattern.compile(regexBuilder.toString());
+            alnesPkgPatternCache.put(satelliteId, pattern);
+        });
+        log.info("========AlnesPkgPatternCache映射创建完毕...==========");
+    }
+
+    /**
+     * 获取微厘遥测包匹配正则缓存
+     *
+     * @param satelliteId 卫星id
+     */
+    public static Pattern getAlnesPkgPattern(Long satelliteId) {
+        return alnesPkgPatternCache.get(satelliteId);
     }
 
     /**
