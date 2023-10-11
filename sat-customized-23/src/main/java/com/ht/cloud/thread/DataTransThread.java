@@ -272,6 +272,10 @@ public class DataTransThread extends Thread {
         FileUtil.del(outputFolderPath + "DCS数据.dat");
         FileUtil.del(outputFolderPath + "空帧.dat");
         FileUtil.del(outputFolderPath + "实时遥测数据.dat");
+        /* 薛子悦要求：同一颗星解析间隔大于5分钟的限制 */
+        log.info("处理完毕，等待休眠5分钟");
+        ThreadUtil.safeSleep(1000 * 60 * 5);
+        log.info("休眠完毕");
     }
 
     private void channelHandleAis(String outputFolderPath) {
@@ -290,8 +294,7 @@ public class DataTransThread extends Thread {
         }
     }
 
-
-    private static String QX01 = "QX01";
+    private static final String QX01 = "QX01";
 
     private void channelHandle(String outputFolderPath, BStation station) {
         String curPeriodNum = StrUtil.EMPTY;
@@ -828,7 +831,6 @@ public class DataTransThread extends Thread {
                         log.info("思北图返回==》》{}", ret.body());
                         outFile.delete();
                     });
-
                 }
             }
         }
@@ -885,5 +887,30 @@ public class DataTransThread extends Thread {
         private Double longitude;
         private Double latitude;
         private Double altitude;
+    }
+
+    public static void main(String[] args) {
+        String path = "E:\\test_data\\frame\\地面站\\", aisSrcFile = path + "ais数据D星";
+        String hexData = ByteUtil.toHex(FileUtil.readBytes(aisSrcFile)), reg = "0EAF000E[0-9A-Z]{16}";
+        List<String> aisDataList = RegexUtil.getAll(reg, hexData);
+        String aisFileName = path + "OUT_AIS.dat";
+        File aisFile = new File(aisFileName);
+        try {
+            aisFile.createNewFile();
+            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(aisFile, true));
+            for (String data : aisDataList) {
+                if (data.startsWith("0EAF000E49")) {
+                    outputStream.write(HexUtil.hexToBytes(data.substring(10, 16)));
+                } else if (data.startsWith("0EAF000E00")) {
+                    outputStream.write(HexUtil.hexToBytes(data.substring(14)));
+                } else {
+                    outputStream.write(HexUtil.hexToBytes(data.substring(10)));
+                }
+            }
+            outputStream.close();
+        } catch (Exception e) {
+            log.error("AIS文件创建失败！", e);
+        }
+        System.out.println("11111111111111");
     }
 }
