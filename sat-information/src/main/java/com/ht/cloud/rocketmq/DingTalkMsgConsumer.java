@@ -3,6 +3,7 @@ package com.ht.cloud.rocketmq;
 import com.alibaba.fastjson.JSON;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BSatellite;
@@ -103,6 +104,10 @@ public class DingTalkMsgConsumer {
     @PostConstruct
     public void init() throws Exception {
         List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        BSatellite sysSatellite = new BSatellite();
+        sysSatellite.setId(SystemGlobalConstant.SYS_SATELLITE_ID);
+        sysSatellite.setCnName("系统监测");
+        satList.add(sysSatellite);
         satList.forEach(sat -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {

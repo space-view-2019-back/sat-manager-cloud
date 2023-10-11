@@ -3,17 +3,25 @@ package com.ht.cloud.lifecycle;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.dingtalk.api.response.OapiV2DepartmentListsubResponse;
+import com.dingtalk.api.response.OapiV2UserListResponse;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.controller.WeatherController;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.BWorkPlansBO;
+import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.user.FixResourceCodeDto;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.model.vo.hy.ReqWorkPlanVO;
 import com.ht.cloud.model.vo.hy.ResultWorkPlanVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
+import com.taobao.api.ApiException;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -26,10 +34,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -38,7 +43,6 @@ import java.util.stream.Collectors;
  * @author: JiachengLai
  * @create: 2020-07-03
  **/
-
 @Profile("!test")
 @Slf4j
 @Component
@@ -88,6 +92,9 @@ public class RunAtStart implements ApplicationRunner {
 
     @Resource
     private ISMenuResourceService menuResourceService;
+
+    @Resource
+    private ISUserService userService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -289,7 +296,7 @@ public class RunAtStart implements ApplicationRunner {
         }
         plan.setReceiveStationId(sta.getId());
         plan.setSendStationId(sta.getId());
-        //卫星ID+地面站ID+时间mm
+        // 卫星ID+地面站ID+时间mm
         String dateKeyFmt = "SMC:TASK:CHECK:PLAN_TASK:%s@%s@%s@%s";
         if (!checkData(satId, dateKeyFmt, planInfo, interval)) {
             return null;
@@ -299,7 +306,7 @@ public class RunAtStart implements ApplicationRunner {
                 .between(BTelemetryPlan::getScheduledStartTime, plan.getScheduledStartTime().minusSeconds(interval), plan.getScheduledStartTime().plusSeconds(interval))
                 .or().between(BTelemetryPlan::getScheduledEndTime, plan.getScheduledEndTime().minusSeconds(interval), plan.getScheduledEndTime().plusSeconds(interval)).list();
         if (CollectionUtil.isNotEmpty(planCheckList)) {
-            //时间重复，放入缓存，直接跳过
+            // 时间重复，放入缓存，直接跳过
             log.info("数据库在时间重复数据,跳过 {}", planInfo.getTaskId());
             return null;
         }
@@ -333,7 +340,7 @@ public class RunAtStart implements ApplicationRunner {
             return null;
         }
         plan.setStationId(sta.getId());
-        //卫星ID+地面站ID+时间mm
+        // 卫星ID+地面站ID+时间mm
         String dateKeyFmt = "SMC:TASK:CHECK:DATA_TASK:%s@%s@%s@%s";
         if (!checkData(satId, dateKeyFmt, planInfo, interval)) {
             return null;
@@ -343,7 +350,7 @@ public class RunAtStart implements ApplicationRunner {
                 .between(BDataTransmissionTask::getScheduledStartTime, plan.getScheduledStartTime().minusSeconds(interval), plan.getScheduledStartTime().plusSeconds(interval))
                 .or().between(BDataTransmissionTask::getScheduledEndTime, plan.getScheduledEndTime().minusSeconds(interval), plan.getScheduledEndTime().plusSeconds(interval)).list();
         if (CollectionUtil.isNotEmpty(planCheckList)) {
-            //时间重复，放入缓存，直接跳过
+            // 时间重复，放入缓存，直接跳过
             return null;
         }
         dataList.add(plan);
@@ -353,14 +360,14 @@ public class RunAtStart implements ApplicationRunner {
     private boolean checkData(Long satId, String dateKeyFmt, BWorkPlansBO planInfo, int interval) {
         String[] dateKeys = getQueryKey(satId, dateKeyFmt, planInfo, interval);
         for (int index = 0; index < dateKeys.length; index++) {
-            //key
+            // key
             if (index % 2 == 0) {
                 Object dateVal = redisService.get(dateKeys[index]);
                 if (ObjectUtil.isNotEmpty(dateVal)) {
                     String lastVal = getLastVal(dateVal.toString(), dateKeys[index + 1]);
                     if (StringUtils.isEmpty(lastVal)) {
                         log.info("redis 存在 {}#{},跳过数据", dateKeys[index], dateKeys[index + 1]);
-                        //时间重复，直接跳过
+                        // 时间重复，直接跳过
                         return false;
                     } else {
                         redisService.set(dateKeys[index], lastVal, 60 * 60 * 24 * 7);
@@ -373,7 +380,7 @@ public class RunAtStart implements ApplicationRunner {
         return true;
     }
 
-    private String DATE_RANGE_FMT = "%s,%s";
+    private final String DATE_RANGE_FMT = "%s,%s";
 
     private String[] getQueryKey(Long satId, String dateKeyFmt, BWorkPlansBO planInfo, int interval) {
         String[] keys = new String[8];
@@ -409,8 +416,8 @@ public class RunAtStart implements ApplicationRunner {
             return null;
         }
         String[] lastValArry = lastVal.split(","), curValArry = curVal.split(",");
-        String first = Integer.valueOf(lastValArry[0]) < Integer.valueOf(curValArry[0]) ? lastValArry[0] : curValArry[0];
-        String last = Integer.valueOf(lastValArry[1]) > Integer.valueOf(curValArry[1]) ? lastValArry[1] : curValArry[1];
+        String first = Integer.parseInt(lastValArry[0]) < Integer.parseInt(curValArry[0]) ? lastValArry[0] : curValArry[0];
+        String last = Integer.parseInt(lastValArry[1]) > Integer.parseInt(curValArry[1]) ? lastValArry[1] : curValArry[1];
         String ret = String.format(DATE_RANGE_FMT, first, last);
         if (ret.equals(lastVal)) {
             return null;
@@ -432,5 +439,69 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0 0/5 * * * ?")
     public void refreshWeather() {
         weatherController.refreshWeatherInfo();
+    }
+
+    @Scheduled(cron = "0 30 08 * * ?") // 每天早上八点半执行检验
+    public void validDepartUser() {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            log.info("===========监测离职人员=========");
+            Map<String, SUser> sysUserMap = userService.lambdaQuery().select(SUser::getNickname, SUser::getMobile).eq(SUser::getSource, "公司内部").list().stream().collect(Collectors.toMap(SUser::getMobile, e -> e));
+            log.info("开始同步钉钉用户");
+            Set<String> dingUserSet = new HashSet<>();
+            try {
+                List<OapiV2DepartmentListsubResponse.DeptBaseResponse> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSub();
+                deptBaseResponseList.stream().filter(item -> !item.getName().equals("党政工团")).forEach(deptInfo -> {
+                    try {
+                        log.info("查询{}#{}部门 用户", deptInfo.getName(), deptInfo.getDeptId());
+                        List<OapiV2UserListResponse.ListUserResponse> userResponseList = DingDingUtil.dingUtil.getUserList(deptInfo.getDeptId());
+                        if (CollectionUtil.isNotEmpty(userResponseList)) {
+                            userResponseList.forEach(userInfo -> {
+                                dingUserSet.add(userInfo.getMobile());
+                            });
+                        }
+                        initSubDept(deptInfo.getDeptId(), dingUserSet);
+                    } catch (ApiException e) {
+                        log.error("查询 {} 部门列表失败》》", deptInfo.getName(), e);
+                    }
+                });
+            } catch (Exception e) {
+                log.error("查询部门列表失败》》", e);
+            }
+            Set<String> sysUserSet = new HashSet<>(sysUserMap.keySet());
+            // 找出在运管系统，但是不止钉钉里面的用户，这些用户可能就是已经离职了
+            Collection<String> hasErrorList = CollectionUtil.subtract(sysUserSet, dingUserSet);
+            if (CollectionUtil.isNotEmpty(hasErrorList)) {
+                StringBuilder stringBuilder = new StringBuilder("用户【");
+                hasErrorList.forEach(userMobile -> {
+                    stringBuilder.append(sysUserMap.get(userMobile).getNickname()).append(",");
+                });
+                stringBuilder.append("】可能已离职，请检查");
+                log.error("{}", stringBuilder);
+                DingTalkMessage dingTalkMsg = new DingTalkMessage(SystemGlobalConstant.SYS_SATELLITE_ID, DingTalkLogEnum.DEPART_USER.getDesc(), stringBuilder.toString(), DingTalkLogEnum.DEPART_USER.getValue());
+                ServiceUtil.util.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
+            }
+        });
+    }
+
+    private void initSubDept(Long deptId, Set<String> dingUserSet) throws ApiException {
+        List<Long> deptBaseResponseList = DingDingUtil.dingUtil.departmentListSubLevel(deptId);
+        log.info("查询 {}子部门 {} ", deptId, deptBaseResponseList);
+        if (CollectionUtil.isNotEmpty(deptBaseResponseList)) {
+            deptBaseResponseList.forEach(subDeptId -> {
+                try {
+                    String deptInfo = DingDingUtil.dingUtil.getDeptInfo(subDeptId);
+                    log.info("查询 {}#{}子部门下的用户", deptInfo, subDeptId);
+                    List<OapiV2UserListResponse.ListUserResponse> userResponseList = DingDingUtil.dingUtil.getUserList(subDeptId);
+                    if (CollectionUtil.isNotEmpty(userResponseList)) {
+                        userResponseList.forEach(userInfo -> {
+                            dingUserSet.add(userInfo.getMobile());
+                        });
+                    }
+                    initSubDept(subDeptId, dingUserSet);
+                } catch (ApiException e) {
+                    log.error("查询 {} 部门列表失败》》", subDeptId, e);
+                }
+            });
+        }
     }
 }

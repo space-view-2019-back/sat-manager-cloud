@@ -3,15 +3,9 @@ package com.ht.cloud.utils;
 import cn.hutool.core.util.ObjectUtil;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.DingTalkClient;
-import com.dingtalk.api.request.OapiGettokenRequest;
-import com.dingtalk.api.request.OapiV2DepartmentGetRequest;
-import com.dingtalk.api.request.OapiV2UserGetRequest;
-import com.dingtalk.api.request.OapiV2UserGetbymobileRequest;
-import com.dingtalk.api.response.OapiGettokenResponse;
-import com.dingtalk.api.response.OapiV2DepartmentGetResponse;
-import com.dingtalk.api.response.OapiV2UserGetResponse;
+import com.dingtalk.api.request.*;
+import com.dingtalk.api.response.*;
 import com.dingtalk.api.response.OapiV2UserGetResponse.UserGetResponse;
-import com.dingtalk.api.response.OapiV2UserGetbymobileResponse;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.vo.DepartmentInfoVO;
 import com.ht.cloud.service.IRedisService;
@@ -21,12 +15,14 @@ import lombok.Getter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Getter
 @Component
 public class DingDingUtil {
 
-    private static final String APP_KEY = "dingv9yyvtjv9amc0gsy";
-    private static final String APP_SECRET = "8kxpKRvBzIUw15cN9qEuDGpfZCPQ9hSDLaJ7i6F1r6S8Fiae8OgpV75pmGOj6WOb";
+    private static final String APP_KEY = "dingvdwbb2y2hxuziwnw";
+    private static final String APP_SECRET = "0vDWBntOpCieVH4QDk4FffLbJlv3ns9HyhPCSarbbqUfcCCzDQvfHq17flkrha1G";
 
     @Autowired
     public IRedisService redisService;
@@ -62,6 +58,29 @@ public class DingDingUtil {
         return cacheToken.toString();
     }
 
+    public List<OapiV2DepartmentListsubResponse.DeptBaseResponse> departmentListSub() throws ApiException {
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/department/listsub");
+        OapiV2DepartmentListsubRequest req = new OapiV2DepartmentListsubRequest();
+        req.setDeptId(1L);
+        req.setLanguage("zh_CN");
+        OapiV2DepartmentListsubResponse rsp = client.execute(req, getAccessToken());
+        return rsp.getResult();
+    }
+
+
+    public List<OapiV2UserListResponse.ListUserResponse> getUserList(Long deptId) throws ApiException {
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/user/list");
+        OapiV2UserListRequest req = new OapiV2UserListRequest();
+        req.setDeptId(deptId);
+        req.setCursor(0L);
+        req.setSize(100L);
+        req.setOrderField("modify_desc");
+        req.setLanguage("zh_CN");
+        OapiV2UserListResponse rsp = client.execute(req, getAccessToken());
+        return rsp.getResult().getList();
+    }
+
+
     public DepartmentInfoVO getDingDingUserInfo(String mobile) {
         try {
             String accessToken = getAccessToken(), userId = getUserId(mobile);
@@ -93,6 +112,15 @@ public class DingDingUtil {
         req.setMobile(mobile);
         OapiV2UserGetbymobileResponse rsp = client.execute(req, accessToken);
         return rsp.getResult().getUserid();
+    }
+
+
+    public List<Long> departmentListSubLevel(Long subDeptId) throws ApiException {
+        DingTalkClient client = new DefaultDingTalkClient("https://oapi.dingtalk.com/topapi/v2/department/listsubid");
+        OapiV2DepartmentListsubidRequest req = new OapiV2DepartmentListsubidRequest();
+        req.setDeptId(subDeptId);
+        OapiV2DepartmentListsubidResponse rsp = client.execute(req, getAccessToken());
+        return rsp.getResult().getDeptIdList();
     }
 
 }

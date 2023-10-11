@@ -20,7 +20,8 @@ public enum DingTalkLogEnum {
     TELEMETRY_SUMMARY(9, "圈次汇总"),
     DATA_TRANS_SUMMARY(11, "数传圈次汇总"),
     STATION_EXCEPTION(12, "地面站标识异常"),
-    DATA_TRANS_MATCH_ERROR(13, "数传圈次匹配异常");
+    DATA_TRANS_MATCH_ERROR(13, "数传圈次匹配异常"),
+    DEPART_USER(14, "疑似离职人员");
 
     @JsonValue
     @EnumValue
@@ -29,11 +30,11 @@ public enum DingTalkLogEnum {
 
     @JsonCreator
     public static DingTalkLogEnum getEntityByCode(Integer code) {
-    	for (DingTalkLogEnum ety : DingTalkLogEnum.values()) {
-			if(ety.getValue().equals(code)) {
-				return ety;
-			}
-		}
-		return null;
+        for (DingTalkLogEnum ety : DingTalkLogEnum.values()) {
+            if (ety.getValue().equals(code)) {
+                return ety;
+            }
+        }
+        return null;
     }
 }

@@ -21,6 +21,8 @@ public class SystemGlobalConstant {
     /* Quartz Delay Time(s) */
     public static final Integer QUARTZ_START_DELAY_TIME = 10;
 
+    public static final Long SYS_SATELLITE_ID = 999L;
+
     public static final String SELECT_PARAM_ID_FMT = "P_%s_%s_%s";
 
     public static final String SELECT_RESOURCE_ID_FMT = "P_%s_%s";
@@ -38,5 +40,6 @@ public class SystemGlobalConstant {
     public static final String LAST_1000 = "limit 1000 offset 0";
 
     public static final String LAST_FMT = "limit %s offset %s";
+
     public static final String ONE = "1";
 }
