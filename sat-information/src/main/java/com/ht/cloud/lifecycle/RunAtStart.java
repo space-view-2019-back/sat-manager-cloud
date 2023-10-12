@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.crawler.SpaceEnvironmentReportCrawler;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
@@ -141,6 +142,18 @@ public class RunAtStart implements ApplicationRunner {
             redisService.del(linkKey);
         });
         log.info("清除所有连接状态信息！");
+    }
+
+    /**
+     * 检测空间遥感周报是否更新
+     */
+    @Scheduled(cron = "0/30 * * * * ?")
+    public void checkSpaceEnvironmentReportUpdate() {
+        try {
+            SpaceEnvironmentReportCrawler.checkUpdate();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /**
