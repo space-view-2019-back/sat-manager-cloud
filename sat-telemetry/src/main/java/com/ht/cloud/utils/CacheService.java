@@ -498,6 +498,7 @@ public class CacheService extends CacheUtil {
         List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery()
                 .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.ALNES)
                 .list();
+        alnesPkgPatternCache = new HashMap<>();
         satellites.forEach(satellite -> {
             Long satelliteId = satellite.getId();
             List<BPackage> packages = satIdPkgsMap.get(satelliteId);
