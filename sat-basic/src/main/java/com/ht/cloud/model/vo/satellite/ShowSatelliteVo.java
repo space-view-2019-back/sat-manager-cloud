@@ -29,6 +29,11 @@ public class ShowSatelliteVo {
     private String avatar;
 
     /**
+     * 是否启用(t-启动 f-禁用)
+     */
+    private Boolean status;
+
+    /**
      * 卫星名称（英文）
      */
     private String enName;

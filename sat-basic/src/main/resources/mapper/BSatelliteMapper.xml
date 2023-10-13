@@ -19,11 +19,12 @@
         <result property="operationsManager" column="operations_manager"/>
         <result property="updateTime" column="update_time"/>
         <result property="description" column="description"/>
+        <result property="status" column="status"/>
     </resultMap>
 
     <select id="queryList" resultMap="inOrbitResultMap">
         SELECT id, cn_name, en_name, catalog_number, station_catalog_number, orbit_dip, orbit_height,
-        launch_time, avatar, exp_info, life_year, constellation_id, sign_code, sort,description,avatar,
+        launch_time, avatar, exp_info, life_year, constellation_id, sign_code, sort,description,avatar,status,
         chief_designer, operations_manager, update_time FROM b_satellite
         <where>
             <if test="constellationId != null">
