@@ -287,6 +287,27 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
     }
 
     /**
+     * 分割一段时间，每n月分割一次
+     */
+    public static List<LocalDateTime[]> splitByMonth(LocalDateTime startTime, LocalDateTime endTime, int monthInteval) {
+        List<LocalDateTime[]> result = new ArrayList<>();
+        LocalDateTime tempTime = startTime;
+        while (true) {
+            tempTime = tempTime.plusMonths(monthInteval);
+            if (tempTime.isAfter(endTime)) {
+                result.add(new LocalDateTime[]{tempTime.minusMonths(monthInteval), endTime});
+                break;
+            } else {
+                result.add(new LocalDateTime[]{tempTime.minusMonths(monthInteval), tempTime});
+                if (DateUtil.compare(tempTime, endTime) == 0) {
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
      * 分割一段时间，每n天分割一次
      */
     public static List<LocalDateTime[]> splitByDay(LocalDateTime startTime, LocalDateTime endTime, int dayInterval) {

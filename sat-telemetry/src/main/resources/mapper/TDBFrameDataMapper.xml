@@ -27,8 +27,10 @@
         <if test="startInsertTime != null and endInsertTime != null">
             AND insert_time BETWEEN #{startInsertTime} AND #{endInsertTime}
         </if>
-            <if test="taskId != null">
-                AND task_id = #{taskId}
-            </if>
+        <if test="taskId != null">
+            AND task_id = #{taskId}
+        </if>
+        ORDER BY
+        satellite_time
     </select>
 </mapper>

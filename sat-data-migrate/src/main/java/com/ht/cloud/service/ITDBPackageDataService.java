@@ -37,4 +37,8 @@ public interface ITDBPackageDataService {
      */
     void createIndex();
 
+    /**
+     * 删除子分区
+     */
+    void dropTables(Long packageId);
 }

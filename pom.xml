@@ -65,6 +65,7 @@
         <dynamic-datasource.version>4.1.3</dynamic-datasource.version>
         <mybatis-plus-boot-starter.version>3.5.3.2</mybatis-plus-boot-starter.version>
         <taos-jdbcdriver.version>3.2.5</taos-jdbcdriver.version>
+        <!-- <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version> -->
         <postgresql-connector.version>42.6.0</postgresql-connector.version>
 
         <!-- orekit -->
@@ -72,6 +73,7 @@
         <rugged.version>3.0</rugged.version>
 
         <!-- documents -->
+        <easyexcel.version>3.3.2</easyexcel.version>
         <myexcel.version>4.3.2</myexcel.version>
         <poi-ooxml.version>5.2.3</poi-ooxml.version>
         <freemarker.version>2.3.32</freemarker.version>
@@ -271,6 +273,12 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-math3</artifactId>
                 <version>${commons-math3.version}</version>
+            </dependency>
+            <!-- easyexcel -->
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>easyexcel</artifactId>
+                <version>${easyexcel.version}</version>
             </dependency>
             <!-- myexcel -->
             <dependency>

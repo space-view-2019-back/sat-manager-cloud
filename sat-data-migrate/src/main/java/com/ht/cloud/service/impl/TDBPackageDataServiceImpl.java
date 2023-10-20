@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -45,7 +46,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
     private final static String INSERT_SQL_HEADER = "INSERT INTO";
     private final static String FIELDS = " (satellite_time,data,valid,insert_time) VALUES ";
 
-    private final static List<TelemetryTypeEnum> typeEnumList = new ArrayList<TelemetryTypeEnum>() {{
+    private final static List<TelemetryTypeEnum> typeEnumList = new ArrayList<>() {{
         add(TelemetryTypeEnum.REALTIME);
         add(TelemetryTypeEnum.DELAYED);
         add(TelemetryTypeEnum.CAN_REALTIME);
@@ -156,4 +157,13 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         }
     }
 
+    @Override
+    public void dropTables(Long packageId) {
+        for (TelemetryTypeEnum telemetryTypeEnum : typeEnumList) {
+            try {
+                this.jdbcTemplate.execute(MessageFormat.format("drop table b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
+            } catch (Exception e) {
+            }
+        }
+    }
 }

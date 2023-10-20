@@ -93,6 +93,16 @@ public class SatDataMigrateApplicationTests {
     private DefaultDataSourceCreator dataSourceCreator;
 
     @Test
+    public void dropTDPackageTable() {
+        pgBPackageService.lambdaQuery()
+                .eq(BPackage::getSatelliteId, 1669533018032275457L)
+                .list()
+                .forEach(pkg -> {
+                    tdBPackageDataService.dropTables(pkg.getId());
+                });
+    }
+
+    @Test
     public void migrateAll() {
         Map<Long, String> databaseUrl = new HashMap<>();
         databaseUrl.put(16L, "YT_1_A_T");
