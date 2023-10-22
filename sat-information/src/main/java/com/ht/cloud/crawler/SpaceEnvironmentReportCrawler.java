@@ -10,6 +10,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,6 +58,8 @@ public class SpaceEnvironmentReportCrawler {
             notifyByDingTalk(newReportTitle, newReportLink);
             // 更新缓存
             reportMap = newContentMap;
+        } catch (SocketTimeoutException e) {
+            // Do nothing when a timeout event occurs
         } catch (Exception e) {
             e.printStackTrace();
             warningByDingTalk();
@@ -65,6 +68,7 @@ public class SpaceEnvironmentReportCrawler {
     }
 
     public static void warningByDingTalk() {
+        // 研发运维“运维研发沟通群“钉钉群webhook & signKey
         String webhook = "https://oapi.dingtalk.com/robot/send?access_token=51acf58f61664bd76bf24fb6a9caf342acd100229a91f93ed51ebaf9770826aa",
                 signKey = "SEC1bc0199802576d377e24d769a2b46e547cd4a13701e399c5f3e9d0cd83435ae9";
         DingTalkMessage msg = new DingTalkMessage();
@@ -82,11 +86,9 @@ public class SpaceEnvironmentReportCrawler {
     }
 
     public static void notifyByDingTalk(String title, String link) {
+        // 轨控组“空间环境周报“钉钉群webhook & signKey
         String webhook = "https://oapi.dingtalk.com/robot/send?access_token=2df7e522c61f139aff22ed8c02599e2b646390b7cdca15d9952ef9d75f5de837",
                 signKey = "SECfa45d6bad915bfd8faecc52e33e6bcde1bff9ce039cd83cc42cb7f7d9045ab1a";
-
-        // String webhook = "https://oapi.dingtalk.com/robot/send?access_token=6a91a989fb056978264c568dded96d6f34d0d97ab6e1d21f16cee979fe05f766",
-        //         signKey = "SEC06730ffd09ec2c4318f7a1878727de120f3355cd28affd05449c85315704cbee";
         DingTalkMessage msg = new DingTalkMessage();
         msg.setTitle("发现新发布空间环境周报");
         msg.setContent("链接：" + MarkdownUtil.generateLink(title, link));
