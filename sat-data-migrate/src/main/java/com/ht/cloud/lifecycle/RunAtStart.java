@@ -76,7 +76,7 @@ public class RunAtStart implements ApplicationRunner {
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.FRAME_DATA, 2, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA));
             add(new SyncConfig(DatabaseTypeEnum.POSTGRE_SQL, DataTypeEnum.PACKAGE_DATA, 4, 12000, RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA));
 
-            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.FRAME_DATA, 12, 6000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA));
+            add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.FRAME_DATA, 16, 8000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA));
             add(new SyncConfig(DatabaseTypeEnum.TDENGINE, DataTypeEnum.PACKAGE_DATA, 16, 32000, RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA));
         }}.forEach(syncConfig -> new Thread(() -> syncData(syncConfig)).start());
     }
@@ -96,7 +96,7 @@ public class RunAtStart implements ApplicationRunner {
 
         TimeInterval timer = DateUtil.timer();
         AtomicBoolean isSaveSuccess = new AtomicBoolean();
-        for (; ; ) {
+        while (true) {
             try {
                 long dataSize = redisService.lSize(redisKey);
                 if (dataSize == 0) {
@@ -110,12 +110,12 @@ public class RunAtStart implements ApplicationRunner {
 
                 timer.restart();
                 CountDownLatch countDownLatch = new CountDownLatch(splitDataList.size());
-                isSaveSuccess.set(true);
+                isSaveSuccess.set(false);
                 for (List<Object> dataToSave : splitDataList) {
                     fixedThreadPool.execute(() -> {
                         try {
                             switch (dataTypeEnum) {
-                                case FRAME_DATA: {
+                                case FRAME_DATA -> {
                                     List<BFrameData> frameDataList = dataToSave.stream()
                                             .map(e -> JacksonUtil.parseObject(e.toString(), BFrameData.class))
                                             .collect(Collectors.toList());
@@ -124,9 +124,8 @@ public class RunAtStart implements ApplicationRunner {
                                     } else if (databaseTypeEnum == DatabaseTypeEnum.POSTGRE_SQL) {
                                         this.pgFrameDataService.saveBatch(frameDataList);
                                     }
-                                    break;
                                 }
-                                case PACKAGE_DATA: {
+                                case PACKAGE_DATA -> {
                                     List<BPackageData> packageDataList = dataToSave.stream()
                                             .map(e -> JacksonUtil.parseObject(e.toString(), BPackageData.class))
                                             .collect(Collectors.toList());
@@ -135,20 +134,19 @@ public class RunAtStart implements ApplicationRunner {
                                     } else if (databaseTypeEnum == DatabaseTypeEnum.POSTGRE_SQL) {
                                         this.pgPackageDataService.saveBatch(packageDataList);
                                     }
-                                    break;
                                 }
                             }
-
+                            isSaveSuccess.set(true);
                         } catch (Exception e) {
-                            isSaveSuccess.set(false);
                             log.error(String.format("[%s]Redis—>%s同步服务：数据批量入库异常！", dataTypeEnum.getDesc(), databaseTypeEnum.getDesc()), e);
+                        } finally {
+                            countDownLatch.countDown();
                         }
-                        countDownLatch.countDown();
                     });
                 }
 
-                // 等待3分钟，超时则失败
-                ThreadUtil.safeAwait(countDownLatch, 180, TimeUnit.SECONDS);
+                // 等待1分钟，超时则失败
+                ThreadUtil.safeAwait(countDownLatch, 60, TimeUnit.SECONDS);
 
                 long timeCost = timer.intervalMs();
                 log.info("[{}]Redis—>{}同步服务：同步{}条数据耗时{}ms，插入速度{}条/s",
