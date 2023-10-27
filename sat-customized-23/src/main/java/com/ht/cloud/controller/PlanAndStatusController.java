@@ -1,8 +1,10 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.alibaba.nacos.shaded.com.google.common.collect.Lists;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.MissionDemands;
@@ -389,7 +391,10 @@ public class PlanAndStatusController {
      */
     @RequestMapping("/stationStatus")
     public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] satelliteIds, Long[] stationIds) {
+        TimeInterval timer = DateUtil.timer();
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
+        log.info("权限判断 耗时 {} ms", timer.intervalMs());
+        timer.restart();
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
@@ -397,12 +402,21 @@ public class PlanAndStatusController {
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
                 .in(RSatelliteStation::getSatelliteId, satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
+
+        log.info("地面站关联卫星 耗时 {} ms", timer.intervalMs());
+        timer.restart();
+
         if (CollectionUtil.isEmpty(queryStaList)) {
             return CommonResponse.success();
         }
+
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
         Map<Long, String> providerMap = providerService.lambdaQuery().select(BProvider::getName, BProvider::getId).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e.getName()));
         Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+
+        log.info("地面站和供应商查询 耗时 {} ms", timer.intervalMs());
+        timer.restart();
+
         List<BStation> retStaList = new ArrayList<>();
         satStaMap.values().forEach(staList -> {
             staList.forEach(rSta -> {
@@ -416,6 +430,7 @@ public class PlanAndStatusController {
                 retStaList.add(staInfo);
             });
         });
+        log.info("数据接收状态设置 耗时 {} ms", timer.intervalMs());
         Map<Long, List<BStation>> map = retStaList.stream().collect(Collectors.groupingBy(BStation::getProviderId));
         return CommonResponse.success(map);
     }
@@ -455,7 +470,7 @@ public class PlanAndStatusController {
         b1.add(a3);
         b1.add(a4);
         b1.add(a5);
-        ArrayList<ArrayList<ArrayList<Double>>> geom = new ArrayList<>(1);
+        ArrayList<ArrayList<ArrayList<Double>>> geom = Lists.newArrayListWithCapacity(1);
         geom.add(b1);
         polygonBO.setCoordinates(geom);
         return JacksonUtil.toJsonString(polygonBO);
