@@ -1,6 +1,9 @@
 package com.ht.cloud.config;
 
 import org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration;
+import org.apache.rocketmq.tools.admin.DefaultMQAdminExt;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
@@ -15,4 +18,18 @@ import org.springframework.context.annotation.Import;
 @Import({RocketMQAutoConfiguration.class})
 public class RocketMQConfig {
 
+    @Value("${rocketmq.name-server}")
+    private String namesrvAddr;
+
+    /**
+     * 创建DefaultMQAdminExt对象并进行初始化
+     *
+     * @return 已初始化的DefaultMQAdminExt对象
+     */
+    @Bean(initMethod = "start", destroyMethod = "shutdown")
+    public DefaultMQAdminExt defaultMQAdminExt() {
+        DefaultMQAdminExt mqAdminExt = new DefaultMQAdminExt();
+        mqAdminExt.setNamesrvAddr(namesrvAddr);
+        return mqAdminExt;
+    }
 }

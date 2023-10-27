@@ -81,6 +81,7 @@
         <!-- tools -->
         <hutool.version>5.8.21</hutool.version>
         <rocketmq.starter.version>2.2.3</rocketmq.starter.version>
+        <rocketmq-tools.version>4.9.4</rocketmq-tools.version>
         <jackson-datatype.version>2.15.2</jackson-datatype.version>
         <huaweicloud-obs.version>3.23.9</huaweicloud-obs.version>
         <sa-token.version>1.36.0</sa-token.version>
@@ -187,7 +188,12 @@
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq.starter.version}</version>
             </dependency>
-
+            <!-- rocketmq-tools -->
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-tools</artifactId>
+                <version>${rocketmq-tools.version}</version>
+            </dependency>
             <!-- ===============数据库============= -->
             <!-- Mybatis Plus -->
             <dependency>

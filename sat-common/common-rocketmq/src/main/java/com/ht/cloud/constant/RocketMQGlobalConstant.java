@@ -70,4 +70,18 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_CHANNEL_DATA_MSG = "topic_channel_data_msg_";
     public static final String CONSUMER_CHANNEL_DATA_MSG_GROUP = "consumer_channel_data_msg_group_";
+
+    /**
+     * TDengine遥测帧入库数据推送渠道号
+     * 推送内容：遥测帧数据
+     */
+    public static final String TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG = "topic_tdengine_frame_data_save_msg";
+    public static final String CONSUMER_TDENGINE_FRAME_DATA_SAVE_MSG_GROUP = "consumer_tdengine_frame_data_save_msg_group";
+
+    /**
+     * TDengine遥测包入库数据推送渠道号
+     * 推送内容：遥测包数据
+     */
+    public static final String TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG = "topic_tdengine_package_data_save_msg";
+    public static final String CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP = "consumer_tdengine_package_data_save_msg_group";
 }
