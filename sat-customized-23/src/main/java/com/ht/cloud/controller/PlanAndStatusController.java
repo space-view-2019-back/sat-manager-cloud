@@ -410,29 +410,51 @@ public class PlanAndStatusController {
             return CommonResponse.success();
         }
 
-        Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
+        Map<Long, List<RSatelliteStation>> satIdGrupMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getStationId));
         Map<Long, String> providerMap = providerService.lambdaQuery().select(BProvider::getName, BProvider::getId).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e.getName()));
-        Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+
+        List<BStation> stationList = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet()))
+                .select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus)
+                .list();
+
+        Map<Long, BStation> stationMap = stationList.stream().collect(Collectors.toMap(BStation::getId, e -> e));
+        Map<Long, List<BStation>> stationProGroup = stationList.stream().collect(Collectors.groupingBy(BStation::getProviderId));
 
         log.info("地面站和供应商查询 耗时 {} ms", timer.intervalMs());
         timer.restart();
 
         List<BStation> retStaList = new ArrayList<>();
-        satStaMap.values().forEach(staList -> {
-            staList.forEach(rSta -> {
-                BStation staInfo = stationMap.get(rSta.getStationId());
-                BProvider proInfo = new BProvider();
-                proInfo.setName(providerMap.get(staInfo.getProviderId()));
-                staInfo.setProvider(proInfo);
-                String linkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, staInfo.getProviderId());
-                Object obj = redisService.hGet(linkKey, rSta.getSatelliteId() + "@RECEIVE_TELEMETRY");
-                staInfo.setConnectionStatus(null != obj);
-                retStaList.add(staInfo);
+        Map<String, Boolean> retStaMap = new HashMap<>();
+
+        stationProGroup.forEach((proId, proStaList) -> {
+            String proLinkKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_LINKSTATUS_PROVIDER_ID, proId);
+            Map<Object, Object> statusMap = redisService.hGetAll(proLinkKey);
+            proStaList.forEach(curStation -> {
+                List<RSatelliteStation> satelliteStationList = satIdGrupMap.getOrDefault(curStation.getId(), new ArrayList<>());
+                satelliteStationList.forEach(rSta -> {
+                    BStation staInfo = stationMap.get(rSta.getStationId());
+                    BProvider proInfo = new BProvider();
+                    proInfo.setName(providerMap.get(staInfo.getProviderId()));
+                    staInfo.setProvider(proInfo);
+                    String linkKey = rSta.getSatelliteId() + "@RECEIVE_TELEMETRY";
+                    staInfo.setConnectionStatus(statusMap.containsKey(linkKey));
+                    String groupKey = getGroupKey(staInfo.getProviderId(), rSta.getStationId());
+                    if (!retStaMap.containsKey(groupKey)) {
+                        retStaList.add(staInfo);
+                        retStaMap.put(groupKey, Boolean.TRUE);
+                    }
+                });
+
             });
         });
-        log.info("数据接收状态设置 耗时 {} ms", timer.intervalMs());
+
+        log.info("数据接收状态设置 耗时 {} ms, 数量{}", timer.intervalMs(), retStaList.size());
         Map<Long, List<BStation>> map = retStaList.stream().collect(Collectors.groupingBy(BStation::getProviderId));
         return CommonResponse.success(map);
+    }
+
+    private String getGroupKey(Long providerId, Long satelliteId) {
+        return providerId + "_" + satelliteId;
     }
 
     /**
